@@ -6,7 +6,7 @@ import { forCurrentUser } from "@/modules/auth";
 
 import { AiSettingsRepository, type OwnApiKey } from "./ai-settings-repository";
 import { defaultModelCatalog } from "./model-catalog";
-import { readBetterAuthSecret } from "./env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 import { readAnthropicApiKey } from "./server-key";
 
 export type AnalysisModelResolution =

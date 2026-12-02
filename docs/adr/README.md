@@ -88,3 +88,4 @@ supersedes or amends them and says so.
 | 0081 | Learning tracks are one catalog of lessons, grouped by level and topic (amends 0059)                                                                                        |
 | 0082 | The engine computes a probability of profit at expiry for a priced operation (amends 0013, 0067)                                                                            |
 | 0083 | Company fundamentals come from the CVM's DFP and ITR statements, stored point in time (#408, amends 0017, 0060)                                                             |
+| 0084 | Forex data is fetched on demand with each user's own provider key (amends 0007, 0068)                                                                                       |

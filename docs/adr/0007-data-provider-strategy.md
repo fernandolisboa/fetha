@@ -70,3 +70,11 @@ public B3 data service under its Market Data policy v3.0.4 §7.9/7.10 (end-of-da
 data redistributed free, no prior authorisation), not its paid index-services tier (§7.3,
 real-time/delayed intraday display, which this never does). HTML pages and intraday endpoints
 stay excluded. ADR-0062 records the full decision (the daily Ibovespa level, source `indexes`).
+
+## Amendment (2026-12-02, #412, ADR-0084): forex through each user's own key
+
+Forex candles and instrument rules come from Twelve Data (free Basic plan) and, optionally, OANDA,
+each with a key the user saves in Configurações, encrypted at rest. The `ForexDataProvider`
+interface in the `forex` module is this seam's forex side: one adapter per provider, data cached
+in the user's own space, fetched on demand only. Twelve Data's free data feeds computations only;
+candle charts draw OANDA data alone. ADR-0084 records the full decision.

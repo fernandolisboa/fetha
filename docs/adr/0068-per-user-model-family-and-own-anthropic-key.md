@@ -130,3 +130,10 @@ billed to the server.
 - Store the own key in plaintext, relying on database access control alone: fails LGPD data
   minimization for a credential that bills a third party directly; encrypted at rest with a
   scoped decrypt path is the same bar the rest of the app's secrets meet.
+
+## Amendment 2026-12-02: the cipher is shared with forex keys (#412, ADR-0084)
+
+The key cipher and `readBetterAuthSecret` moved to `apps/web/src/lib/secret-box.ts`, shared with
+the forex provider keys. The Anthropic key keeps this ADR's HKDF salt and info, so stored keys
+still open; each purpose has its own salt and info, so one purpose's ciphertext never opens as
+another's.

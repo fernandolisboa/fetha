@@ -1,5 +1,5 @@
 {
-  "id": "8fb6855c-ed97-48ee-a2e4-86df5f10b57b",
+  "id": "3d933790-82bf-4c78-91c1-87a76332f12b",
   "prevId": "0052267c-6020-4c8f-b3a8-c2ad529699a6",
   "version": "7",
   "dialect": "postgresql",
@@ -2647,6 +2647,442 @@
       },
       "isRLSEnabled": false
     },
+    "public.forex_candles": {
+      "name": "forex_candles",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pair": {
+          "name": "pair",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "time": {
+          "name": "time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_open": {
+          "name": "mid_open",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_high": {
+          "name": "mid_high",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_low": {
+          "name": "mid_low",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_close": {
+          "name": "mid_close",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bid_open": {
+          "name": "bid_open",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bid_high": {
+          "name": "bid_high",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bid_low": {
+          "name": "bid_low",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bid_close": {
+          "name": "bid_close",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ask_open": {
+          "name": "ask_open",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ask_high": {
+          "name": "ask_high",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ask_low": {
+          "name": "ask_low",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ask_close": {
+          "name": "ask_close",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "volume": {
+          "name": "volume",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "forex_candles_user_id_user_id_fk": {
+          "name": "forex_candles_user_id_user_id_fk",
+          "tableFrom": "forex_candles",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "forex_candles_user_id_source_pair_time_pk": {
+          "name": "forex_candles_user_id_source_pair_time_pk",
+          "columns": [
+            "user_id",
+            "source",
+            "pair",
+            "time"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "forex_candles_source": {
+          "name": "forex_candles_source",
+          "value": "\"forex_candles\".\"source\" in ('twelve_data', 'oanda')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.forex_instrument_specs": {
+      "name": "forex_instrument_specs",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pair": {
+          "name": "pair",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pip_size": {
+          "name": "pip_size",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_precision": {
+          "name": "display_precision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "minimum_trade_size": {
+          "name": "minimum_trade_size",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "margin_rate": {
+          "name": "margin_rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "financing": {
+          "name": "financing",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "forex_instrument_specs_user_id_user_id_fk": {
+          "name": "forex_instrument_specs_user_id_user_id_fk",
+          "tableFrom": "forex_instrument_specs",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "forex_instrument_specs_user_id_pair_pk": {
+          "name": "forex_instrument_specs_user_id_pair_pk",
+          "columns": [
+            "user_id",
+            "pair"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.forex_provider_calls": {
+      "name": "forex_provider_calls",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits": {
+          "name": "credits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "called_at": {
+          "name": "called_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "forex_provider_calls_user_source_called_at": {
+          "name": "forex_provider_calls_user_source_called_at",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "called_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "forex_provider_calls_user_id_user_id_fk": {
+          "name": "forex_provider_calls_user_id_user_id_fk",
+          "tableFrom": "forex_provider_calls",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "forex_provider_calls_source": {
+          "name": "forex_provider_calls_source",
+          "value": "\"forex_provider_calls\".\"source\" in ('twelve_data', 'oanda')"
+        },
+        "forex_provider_calls_credits": {
+          "name": "forex_provider_calls_credits",
+          "value": "\"forex_provider_calls\".\"credits\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.forex_settings": {
+      "name": "forex_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pairs": {
+          "name": "pairs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "twelve_data_key_ciphertext": {
+          "name": "twelve_data_key_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "twelve_data_key_last4": {
+          "name": "twelve_data_key_last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "twelve_data_key_updated_at": {
+          "name": "twelve_data_key_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oanda_token_ciphertext": {
+          "name": "oanda_token_ciphertext",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oanda_token_last4": {
+          "name": "oanda_token_last4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oanda_token_updated_at": {
+          "name": "oanda_token_updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oanda_environment": {
+          "name": "oanda_environment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'practice'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "forex_settings_user_id_user_id_fk": {
+          "name": "forex_settings_user_id_user_id_fk",
+          "tableFrom": "forex_settings",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "forex_settings_user_id_unique": {
+          "name": "forex_settings_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "forex_settings_oanda_environment": {
+          "name": "forex_settings_oanda_environment",
+          "value": "\"forex_settings\".\"oanda_environment\" in ('practice', 'live')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.lesson_progress": {
       "name": "lesson_progress",
       "schema": "",
@@ -2952,232 +3388,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.company_statements": {
-      "name": "company_statements",
-      "schema": "",
-      "columns": {
-        "cnpj": {
-          "name": "cnpj",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "form": {
-          "name": "form",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period_end": {
-          "name": "period_end",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "delivered_on": {
-          "name": "delivered_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company_name": {
-          "name": "company_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "basis": {
-          "name": "basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "chart": {
-          "name": "chart",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fiscal_year_start": {
-          "name": "fiscal_year_start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "quarter_start": {
-          "name": "quarter_start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revenue_quarter": {
-          "name": "revenue_quarter",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ebit_quarter": {
-          "name": "ebit_quarter",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_income_quarter": {
-          "name": "net_income_quarter",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revenue_year_to_date": {
-          "name": "revenue_year_to_date",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ebit_year_to_date": {
-          "name": "ebit_year_to_date",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "net_income_year_to_date": {
-          "name": "net_income_year_to_date",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "total_assets": {
-          "name": "total_assets",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "current_assets": {
-          "name": "current_assets",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cash": {
-          "name": "cash",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "short_term_investments": {
-          "name": "short_term_investments",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "property_plant_equipment": {
-          "name": "property_plant_equipment",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "current_liabilities": {
-          "name": "current_liabilities",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "short_term_debt": {
-          "name": "short_term_debt",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "long_term_debt": {
-          "name": "long_term_debt",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "equity": {
-          "name": "equity",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shares_on": {
-          "name": "shares_on",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "shares_pn": {
-          "name": "shares_pn",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "share_count_scale": {
-          "name": "share_count_scale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_url": {
-          "name": "document_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ingested_at": {
-          "name": "ingested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "company_statements_cnpj_delivered_on_idx": {
-          "name": "company_statements_cnpj_delivered_on_idx",
-          "columns": [
-            {
-              "expression": "cnpj",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "company_statements_cnpj_form_period_end_version_pk": {
-          "name": "company_statements_cnpj_form_period_end_version_pk",
-          "columns": [
-            "cnpj",
-            "form",
-            "period_end",
-            "version"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.company_tickers": {
       "name": "company_tickers",
       "schema": "",
@@ -3279,38 +3489,6 @@
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.cvm_statement_files": {
-      "name": "cvm_statement_files",
-      "schema": "",
-      "columns": {
-        "file": {
-          "name": "file",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_modified": {
-          "name": "last_modified",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
