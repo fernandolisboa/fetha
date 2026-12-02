@@ -13,7 +13,7 @@ const CNPJ = "12345678000195";
 function statement(overrides: Partial<CompanyStatement>): CompanyStatement {
   return {
     cnpj: CNPJ,
-    document: "itr",
+    form: "itr",
     periodEnd: "2025-03-31",
     version: 1,
     deliveredOn: "2025-05-10",
@@ -62,7 +62,7 @@ function annual(
   deliveredOn: string,
 ): CompanyStatement {
   return statement({
-    document: "dfp",
+    form: "dfp",
     periodEnd,
     fiscalYearStart,
     quarterStart: null,
@@ -138,8 +138,32 @@ describe("trailingTwelveMonths", () => {
   it("takes the annual statement itself when it is the newest", () => {
     const trailing = trailingTwelveMonths(fundamentalsAsOf(HISTORY, CNPJ, "2026-04-01"));
     expect(trailing?.periodEnd).toBe("2025-12-31");
-    expect(trailing?.document).toBe("dfp");
+    expect(trailing?.form).toBe("dfp");
     expect(trailing?.ebit?.toFixed()).toBe("1000");
+  });
+
+  it("leaves income unknown when the newest annual statement is a stub, not a year", () => {
+    const stub = annual("2025-12-31", "2025-07-01", "500.00", "2026-03-20");
+    const trailing = trailingTwelveMonths([stub]);
+    expect(trailing?.periodEnd).toBe("2025-12-31");
+    expect(trailing?.ebit).toBeNull();
+  });
+
+  it("leaves income unknown when the chain mixes consolidated and individual statements", () => {
+    const mixed = HISTORY.map((s) =>
+      s.form === "itr" ? { ...s, basis: "individual" as const } : s,
+    );
+    const trailing = trailingTwelveMonths(fundamentalsAsOf(mixed, CNPJ, "2026-06-01"));
+    expect(trailing?.periodEnd).toBe("2026-03-31");
+    expect(trailing?.ebit).toBeNull();
+  });
+
+  it("leaves income unknown when the chain mixes charts", () => {
+    const mixed = HISTORY.map((s, index) =>
+      index === 1 ? { ...s, chart: "financial" as const } : s,
+    );
+    const trailing = trailingTwelveMonths(fundamentalsAsOf(mixed, CNPJ, "2026-06-01"));
+    expect(trailing?.ebit).toBeNull();
   });
 
   it("leaves income unknown when a quarter in the chain is missing", () => {
@@ -150,7 +174,7 @@ describe("trailingTwelveMonths", () => {
 
   it("leaves a line unknown when any quarter lacks it", () => {
     const withoutRevenue = HISTORY.map((s) =>
-      s.document === "itr" ? { ...s, revenueQuarter: "1", revenueYearToDate: "1" } : s,
+      s.form === "itr" ? { ...s, revenueQuarter: "1", revenueYearToDate: "1" } : s,
     );
     const trailing = trailingTwelveMonths(fundamentalsAsOf(withoutRevenue, CNPJ, "2026-06-01"));
     expect(trailing?.revenue).toBeNull();

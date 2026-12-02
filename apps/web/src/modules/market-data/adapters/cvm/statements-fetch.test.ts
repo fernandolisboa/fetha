@@ -160,6 +160,39 @@ describe("fetchCompanyStatements", () => {
     expect(sent).toBeLessThanOrEqual(66);
   });
 
+  it("stops inflating an entry that grows past the cap, whatever its header declares", async () => {
+    const index = "itr_cia_aberta_2025.csv";
+    const zip = zipSync({ [index]: new Uint8Array(2 * 1024 * 1024).fill(59) });
+    // The first local header's uncompressed size (offset 22) understates the
+    // entry, so only the count of inflated bytes can catch it.
+    new DataView(zip.buffer, zip.byteOffset).setUint32(22, 10, true);
+    const { fetchImpl } = fetchReturning(
+      () => new Response(chunkedBody(zip, 64 * 1024), { status: 200 }),
+    );
+
+    await expect(
+      fetchCompanyStatements("itr", 2025, null, fetchImpl, { maxEntryBytes: 1024 * 1024 }),
+    ).rejects.toThrow(/too large/);
+  });
+
+  it("refuses a zip that repeats a needed entry", async () => {
+    const index = "itr_cia_aberta_2025.csv";
+    const decoy = "itr_cia_aberta_2025.cs_";
+    const entries = fixtureEntries("itr-2025");
+    const zip = zipSync({ ...entries, [decoy]: entries[index] ?? new Uint8Array() });
+    const decoyBytes = new TextEncoder().encode(decoy);
+    for (let offset = 0; offset + decoyBytes.length <= zip.length; offset += 1) {
+      if (decoyBytes.every((byte, position) => zip[offset + position] === byte)) {
+        zip[offset + decoyBytes.length - 1] = "v".charCodeAt(0);
+      }
+    }
+    const { fetchImpl } = fetchReturning(() => new Response(chunkedBody(zip), { status: 200 }));
+
+    await expect(fetchCompanyStatements("itr", 2025, null, fetchImpl)).rejects.toThrow(
+      /repeats entry/,
+    );
+  });
+
   it("fails on a zip without the document index", async () => {
     const entries = fixtureEntries("itr-2025");
     delete entries["itr_cia_aberta_2025.csv"];

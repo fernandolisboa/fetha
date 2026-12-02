@@ -38,7 +38,7 @@ _Avoid_: news, event, announcement
 
 **Company statement**:
 The curated lines of one financial statement a listed company delivered to the CVM: a quarterly
-ITR or an annual DFP, for one period end and one version (ADR-0083). Consolidated when the company
+ITR or an annual DFP (its form), for one period end and one version (ADR-0083). Consolidated when the company
 files one, else individual; its chart is standard, or financial for banks and insurers, which carry
 no EBIT or working-capital lines. Amounts are exact reais.
 _Avoid_: balance sheet (one part of it), report, filing (that is a company filing)

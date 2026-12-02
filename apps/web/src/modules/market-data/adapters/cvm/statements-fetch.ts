@@ -1,6 +1,6 @@
 import { Unzip, UnzipInflate } from "fflate";
 
-import type { StatementDocument } from "../../schema";
+import type { StatementForm } from "../../schema";
 
 import { CvmFetchError } from "./fetch";
 import {
@@ -18,12 +18,12 @@ const MAX_ZIP_BYTES = 64 * 1024 * 1024;
 const MAX_ENTRY_BYTES = 256 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30_000;
 
-export function statementsFileName(document: StatementDocument, year: number): string {
-  return `${document}_cia_aberta_${String(year)}.zip`;
+export function statementsFileName(form: StatementForm, year: number): string {
+  return `${form}_cia_aberta_${String(year)}.zip`;
 }
 
-export function statementsFileUrl(document: StatementDocument, year: number): string {
-  return `${CVM_OPEN_DATA}/${document.toUpperCase()}/DADOS/${statementsFileName(document, year)}`;
+export function statementsFileUrl(form: StatementForm, year: number): string {
+  return `${CVM_OPEN_DATA}/${form.toUpperCase()}/DADOS/${statementsFileName(form, year)}`;
 }
 
 export type StatementsFetch =
@@ -31,24 +31,39 @@ export type StatementsFetch =
   | { status: "unchanged" }
   | { status: "read"; lastModified: string | null; parsed: ParsedCompanyStatements };
 
+export interface StatementsFetchLimits {
+  maxEntryBytes: number;
+}
+
+const DEFAULT_LIMITS: StatementsFetchLimits = { maxEntryBytes: MAX_ENTRY_BYTES };
+
 // Inflates only the entries the parser reads, chunk by chunk as the
-// download arrives, and hands each line over as soon as it is complete: no
-// entry, and not even the zip itself, is ever held whole (docs/adr/0083).
+// download arrives, and hands each line over as soon as it is complete, so
+// no entry is ever held inflated whole. fflate still buffers the compressed
+// bytes of an entry until it reaches that entry's end, which the zip cap
+// bounds (docs/adr/0083). A wanted name that appears twice can only be a
+// crafted zip, and is refused rather than parsed twice.
 async function streamEntries(
   body: ReadableStream<Uint8Array>,
   wanted: ReadonlySet<string>,
   parser: StatementsParser,
   file: string,
+  limits: StatementsFetchLimits,
 ): Promise<ReadonlySet<string>> {
   const seen = new Set<string>();
   const decoder = new TextDecoder("latin1");
+  const maxInflatedBytes = wanted.size * limits.maxEntryBytes;
+  let inflatedInFile = 0;
   const unzip = new Unzip();
   unzip.register(UnzipInflate);
   unzip.onfile = (entry) => {
     if (!wanted.has(entry.name)) {
       return;
     }
-    if ((entry.originalSize ?? 0) > MAX_ENTRY_BYTES) {
+    if (seen.has(entry.name)) {
+      throw new CvmFetchError(`CVM zip ${file} repeats entry ${entry.name}`);
+    }
+    if ((entry.originalSize ?? 0) > limits.maxEntryBytes) {
       throw new CvmFetchError(`CVM entry ${entry.name} is too large`);
     }
     seen.add(entry.name);
@@ -59,7 +74,8 @@ async function streamEntries(
         throw new CvmFetchError(`CVM entry ${entry.name} does not inflate: ${error.message}`);
       }
       inflated += chunk.byteLength;
-      if (inflated > MAX_ENTRY_BYTES) {
+      inflatedInFile += chunk.byteLength;
+      if (inflated > limits.maxEntryBytes || inflatedInFile > maxInflatedBytes) {
         throw new CvmFetchError(`CVM entry ${entry.name} is too large`);
       }
       const lines = (rest + decoder.decode(chunk)).split("\n");
@@ -72,20 +88,27 @@ async function streamEntries(
   };
 
   const reader = body.getReader();
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
+  let completed = false;
+  try {
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      received += value.byteLength;
+      if (received > MAX_ZIP_BYTES) {
+        throw new CvmFetchError(`CVM zip ${file} is too large`);
+      }
+      unzip.push(value);
     }
-    received += value.byteLength;
-    if (received > MAX_ZIP_BYTES) {
-      await reader.cancel();
-      throw new CvmFetchError(`CVM zip ${file} is too large`);
+    unzip.push(new Uint8Array(0), true);
+    completed = true;
+  } finally {
+    if (!completed) {
+      await reader.cancel().catch(() => undefined);
     }
-    unzip.push(value);
   }
-  unzip.push(new Uint8Array(0), true);
   return seen;
 }
 
@@ -95,13 +118,14 @@ async function streamEntries(
 // its body discarded unread. `absent` is a 404: the year's file not
 // generated yet.
 export async function fetchCompanyStatements(
-  document: StatementDocument,
+  form: StatementForm,
   year: number,
   knownLastModified: string | null,
   fetchImpl: typeof fetch,
+  limits: StatementsFetchLimits = DEFAULT_LIMITS,
 ): Promise<StatementsFetch> {
-  const file = statementsFileName(document, year);
-  const response = await fetchImpl(statementsFileUrl(document, year), {
+  const file = statementsFileName(form, year);
+  const response = await fetchImpl(statementsFileUrl(form, year), {
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     ...(knownLastModified ? { headers: { "If-Modified-Since": knownLastModified } } : {}),
   });
@@ -124,10 +148,10 @@ export async function fetchCompanyStatements(
     throw new CvmFetchError(`CVM zip ${file} is too large`);
   }
 
-  const entries = statementEntries(document, year);
-  const parser = createStatementsParser(document, year);
-  const seen = await streamEntries(response.body, new Set(entries.keys()), parser, file);
-  if (!seen.has(`${document}_cia_aberta_${String(year)}.csv`)) {
+  const entries = statementEntries(form, year);
+  const parser = createStatementsParser(form, year);
+  const seen = await streamEntries(response.body, new Set(entries.keys()), parser, file, limits);
+  if (!seen.has(`${form}_cia_aberta_${String(year)}.csv`)) {
     throw new CvmFetchError(`CVM zip ${file} has no document index`);
   }
   return { status: "read", lastModified, parsed: parser.finish() };

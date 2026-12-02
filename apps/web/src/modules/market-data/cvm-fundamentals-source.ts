@@ -8,13 +8,13 @@ import {
   readCvmStatementFiles,
   recordCvmStatementFile,
 } from "./repositories/company-statement-repository";
-import type { StatementDocument } from "./schema";
+import type { StatementForm } from "./schema";
 
 // The oldest year the owner's manual backfill reaches (docs/adr/0083).
 const FIRST_BACKFILL_YEAR = 2019;
 
 interface StatementFile {
-  document: StatementDocument;
+  form: StatementForm;
   year: number;
 }
 
@@ -29,15 +29,15 @@ interface FileRead {
 // annual file (non-calendar fiscal years).
 export function nightlyStatementFiles(year: number): StatementFile[] {
   return [
-    { document: "itr", year },
-    { document: "dfp", year: year - 1 },
-    { document: "itr", year: year - 1 },
-    { document: "dfp", year },
+    { form: "itr", year },
+    { form: "dfp", year: year - 1 },
+    { form: "itr", year: year - 1 },
+    { form: "dfp", year },
   ];
 }
 
 function fileName(file: StatementFile): string {
-  return statementsFileName(file.document, file.year);
+  return statementsFileName(file.form, file.year);
 }
 
 // One transaction per file: its statements and the Last-Modified that marks
@@ -49,12 +49,7 @@ async function readStatementFile(
   today: string,
   fetchImpl: typeof fetch,
 ): Promise<FileRead> {
-  const result = await fetchCompanyStatements(
-    file.document,
-    file.year,
-    knownLastModified,
-    fetchImpl,
-  );
+  const result = await fetchCompanyStatements(file.form, file.year, knownLastModified, fetchImpl);
   switch (result.status) {
     case "unchanged":
       return { rowCount: 0, skippedRows: 0 };
@@ -128,7 +123,7 @@ export async function backfillCvmFundamentals(
   const newestYear = Number(today.slice(0, 4)) - 2;
   const candidates: StatementFile[] = [];
   for (let year = newestYear; year >= FIRST_BACKFILL_YEAR; year -= 1) {
-    candidates.push({ document: "itr", year }, { document: "dfp", year });
+    candidates.push({ form: "itr", year }, { form: "dfp", year });
   }
   const read = await readCvmStatementFiles(db, candidates.map(fileName));
   const missing = candidates.filter((file) => !read.has(fileName(file)));

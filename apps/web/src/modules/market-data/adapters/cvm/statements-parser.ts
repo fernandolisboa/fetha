@@ -1,11 +1,6 @@
 import { Decimal } from "decimal.js";
 
-import type {
-  ShareCountScale,
-  StatementBasis,
-  StatementChart,
-  StatementDocument,
-} from "../../schema";
+import type { ShareCountScale, StatementBasis, StatementChart, StatementForm } from "../../schema";
 
 import { CvmFileFormatError, digitsOf, failOnTooManySkipped } from "./parser";
 import {
@@ -31,10 +26,10 @@ type StatementEntry =
 // is never inflated. The individual statements are read only to stand in for
 // a company that files no consolidated one.
 export function statementEntries(
-  document: StatementDocument,
+  form: StatementForm,
   year: number,
 ): ReadonlyMap<string, StatementEntry> {
-  const prefix = `${document}_cia_aberta`;
+  const prefix = `${form}_cia_aberta`;
   const suffix = `${String(year)}.csv`;
   const entries = new Map<string, StatementEntry>([
     [`${prefix}_${suffix}`, { kind: "index" }],
@@ -87,9 +82,10 @@ const FINANCIAL_EQUITY = /^patrimônio líquido/;
 const FINANCIAL_NET_INCOME = /^lucro.*per[íi]odo$/;
 const CONTROLLING_SHARE = /^atribu[íi]do a(os)? s[óo]cios da (empresa )?controladora/;
 
-// An income period no longer than this is the quarter's own; a longer one
-// is the year to date.
-const MAX_QUARTER_DAYS = 100;
+// An income period no longer than this is a quarter; a longer one is the
+// year to date. It also bounds the gap between a nine-month statement and
+// its fiscal year's end (../../fundamentals.ts).
+export const MAX_QUARTER_DAYS = 100;
 
 // The ratio of shares implied by net income over earnings per share to the
 // shares filed must sit within half a decade of 1 (filed in units) or of
@@ -99,7 +95,8 @@ const THOUSAND_ORDER = new Decimal(3);
 
 // What a line's description says, decided as the line is read: keeping the
 // description itself would pin the whole inflated chunk it was sliced from.
-type AccountLabel = "standard" | "equity" | "net_income" | "controlling_share" | "other";
+type AccountLabel =
+  "standard" | "equity" | "net_income" | "controlling_share" | "ordinary_share" | "other";
 
 interface AccountLine {
   label: AccountLabel;
@@ -153,10 +150,13 @@ function labelOf(account: string, description: string): AccountLabel {
   if (FINANCIAL_NET_INCOME.test(text)) {
     return "net_income";
   }
+  if (text === "on") {
+    return "ordinary_share";
+  }
   return CONTROLLING_SHARE.test(text) ? "controlling_share" : "other";
 }
 
-function daysBetween(start: string, end: string): number {
+export function daysBetween(start: string, end: string): number {
   return (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
 }
 
@@ -240,13 +240,18 @@ function depthTwoMatching(
     .at(-1);
 }
 
+// The ON share's basic EPS, else the smallest non-zero class: a class line
+// filed per unit or per lot would otherwise skew the share-count check.
 function earningsPerShare(lines: Map<string, AccountLine>): Decimal | null {
   const basic = [...lines.entries()]
-    .filter(([code]) => code.startsWith("3.99.01."))
-    .map(([, line]) => line.amount.abs())
-    .filter((amount) => !amount.isZero());
+    .filter(([code, line]) => code.startsWith("3.99.01.") && !line.amount.isZero())
+    .map(([, line]) => line);
+  const ordinary = basic.find((line) => line.label === "ordinary_share");
+  if (ordinary) {
+    return ordinary.amount.abs();
+  }
   if (basic.length > 0) {
-    return Decimal.max(...basic);
+    return Decimal.min(...basic.map((line) => line.amount.abs()));
   }
   const total = lines.get("3.99")?.amount.abs();
   return total && !total.isZero() ? total : null;
@@ -301,7 +306,7 @@ function sharesOf(
 }
 
 function assemble(
-  document: StatementDocument,
+  form: StatementForm,
   draft: StatementDraft,
   basis: StatementBasis,
   index: StatementIndexRow,
@@ -311,7 +316,7 @@ function assemble(
   const fiscalYearStart = starts[0] ?? null;
   const lastStart = starts.at(-1);
   const quarterStart =
-    document === "itr" &&
+    form === "itr" &&
     lastStart !== undefined &&
     daysBetween(lastStart, index.referenceDate) <= MAX_QUARTER_DAYS
       ? lastStart
@@ -342,7 +347,7 @@ function assemble(
 
   return {
     cnpj: index.cnpj,
-    document,
+    form,
     periodEnd: index.referenceDate,
     version: index.version,
     deliveredOn: index.deliveredOn,
@@ -376,11 +381,8 @@ function assemble(
 // per (company, period, version, basis), so no entry is ever held whole.
 // The statement entries carry only each period's newest version; the index
 // lists every version, and gives the one present its delivery date.
-export function createStatementsParser(
-  document: StatementDocument,
-  year: number,
-): StatementsParser {
-  const entries = statementEntries(document, year);
+export function createStatementsParser(form: StatementForm, year: number): StatementsParser {
+  const entries = statementEntries(form, year);
   const headers = new Map<string, Columns>();
   const indexRows = new Map<string, StatementIndexRow>();
   const capitalRows = new Map<string, CapitalRow>();
@@ -517,7 +519,7 @@ export function createStatementsParser(
           continue;
         }
         const parsed = companyStatementSchema.safeParse(
-          assemble(document, draft, basis, index, capitalRows.get(key)),
+          assemble(form, draft, basis, index, capitalRows.get(key)),
         );
         if (!parsed.success) {
           skipped += 1;
@@ -525,18 +527,18 @@ export function createStatementsParser(
         }
         statements.push(parsed.data);
       }
-      failOnTooManySkipped(skipped, document.toUpperCase());
+      failOnTooManySkipped(skipped, form.toUpperCase());
       return { statements, skipped };
     },
   };
 }
 
 export function parseCompanyStatements(
-  document: StatementDocument,
+  form: StatementForm,
   year: number,
   entries: ReadonlyMap<string, string>,
 ): ParsedCompanyStatements {
-  const parser = createStatementsParser(document, year);
+  const parser = createStatementsParser(form, year);
   for (const [name, content] of entries) {
     for (const line of content.split("\n")) {
       parser.line(name, line);

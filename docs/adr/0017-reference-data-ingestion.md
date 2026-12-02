@@ -618,9 +618,9 @@ ADR-0010) fetches it again.
 
 ## Addendum: a ninth source, `cvm_fundamentals` (2026-12-02, #408, ADR-0083)
 
-| source                    | adapter (`apps/web/src/modules/market-data/adapters/`) | natural key                                                             | cadence                                                                        |
-| ------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| CVM statements (DFP, ITR) | `cvm` (`statements-fetch.ts`, `statements-parser.ts`)  | `company_statements (cnpj, document, period_end, version)`, insert-only | four yearly files per run, each skipped while its `Last-Modified` is unchanged |
+| source                    | adapter (`apps/web/src/modules/market-data/adapters/`) | natural key                                                         | cadence                                                                        |
+| ------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| CVM statements (DFP, ITR) | `cvm` (`statements-fetch.ts`, `statements-parser.ts`)  | `company_statements (cnpj, form, period_end, version)`, insert-only | four yearly files per run, each skipped while its `Last-Modified` is unchanged |
 
 Session-bound, one read shared by every gap session of an invocation, and out of `ingest().ok`,
 like `cvm_filings`. It runs last, after `ptax`, with its own 80% start budget and an 85% deadline

@@ -3,6 +3,7 @@
 import { getDb } from "@/db/client";
 import { recordAccess } from "@/modules/audit";
 import { isOwner } from "@/modules/auth";
+import { isOffCriticalPathSource } from "@/modules/market-data";
 
 import { runNightlyJobRecorded } from "./recorded-run";
 import { sourceRunStatus } from "./report";
@@ -57,10 +58,7 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
       (source) =>
         source.error !== undefined ||
         source.newestSessionComputed === false ||
-        (source.source !== "iv_index" &&
-          source.source !== "cvm_filings" &&
-          source.source !== "cvm_fundamentals" &&
-          source.deferred !== undefined),
+        (!isOffCriticalPathSource(source.source) && source.deferred !== undefined),
     )
   ) {
     return true;

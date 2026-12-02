@@ -76,7 +76,11 @@ function ingestOptions(options: NightlyJobOptions): IngestOptions {
   const instrumentsRecordingsDirectory = readE2EInstrumentsRecordingsDirectory();
   return {
     ...(options.session ? { session: options.session } : {}),
-    ...(options.backfillCvmFundamentals ? { backfillCvmFundamentals: true } : {}),
+    // The e2e suite, the only caller with recordings, never reads past
+    // years' statements, so it does not download them (docs/adr/0083).
+    ...(options.backfillCvmFundamentals && !instrumentsRecordingsDirectory
+      ? { backfillCvmFundamentals: true }
+      : {}),
     ...(instrumentsRecordingsDirectory ? { instrumentsRecordingsDirectory } : {}),
   };
 }

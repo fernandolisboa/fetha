@@ -7,7 +7,7 @@ import type { CompanyStatement } from "../adapters/cvm/schema";
 
 const CHUNK_SIZE = 500;
 
-// A (cnpj, document, period end, version) is immutable once CVM publishes
+// A (cnpj, form, period end, version) is immutable once CVM publishes
 // it, so a row already stored is left alone; returns how many rows were new.
 export async function insertCompanyStatements(
   db: Database | Transaction,
@@ -21,7 +21,7 @@ export async function insertCompanyStatements(
       .onConflictDoNothing({
         target: [
           companyStatements.cnpj,
-          companyStatements.document,
+          companyStatements.form,
           companyStatements.periodEnd,
           companyStatements.version,
         ],

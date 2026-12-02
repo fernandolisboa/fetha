@@ -57,7 +57,7 @@ describe("parseCompanyStatements", () => {
   it("curates a standard consolidated quarter, normalizing MIL to reais exactly", () => {
     expect(find(itr.statements, PETROBRAS, "2025-09-30")).toEqual({
       cnpj: PETROBRAS,
-      document: "itr",
+      form: "itr",
       periodEnd: "2025-09-30",
       version: 1,
       deliveredOn: "2025-11-06",
@@ -108,7 +108,7 @@ describe("parseCompanyStatements", () => {
 
   it("reads an annual statement's income as its year to date, with no quarter", () => {
     expect(find(dfp.statements, PETROBRAS, "2025-12-31")).toMatchObject({
-      document: "dfp",
+      form: "dfp",
       fiscalYearStart: "2025-01-01",
       quarterStart: null,
       revenueQuarter: null,
@@ -215,6 +215,25 @@ describe("parseCompanyStatements on malformed input", () => {
     );
     expect(parsed.skipped).toBe(1);
     expect(parsed.statements[0]?.ebitYearToDate).toBeNull();
+  });
+
+  it("checks the share-count unit against the ON share's EPS, not a larger per-lot class line", () => {
+    const eps = (account: string, description: string, amount: string) =>
+      resultRow(account, amount).replace(`;${account};Conta;`, `;${account};${description};`);
+    const entries = syntheticEntries([
+      resultRow("3.11", "1000"),
+      eps("3.99.01.01", "PN", "1000"),
+      eps("3.99.01.02", "ON", "1"),
+    ]);
+    entries.set(
+      "itr_cia_aberta_composicao_capital_2025.csv",
+      "CNPJ_CIA;DT_REFER;VERSAO;DENOM_CIA;QT_ACAO_ORDIN_CAP_INTEGR;QT_ACAO_PREF_CAP_INTEGR;QT_ACAO_TOTAL_CAP_INTEGR;QT_ACAO_ORDIN_TESOURO;QT_ACAO_PREF_TESOURO;QT_ACAO_TOTAL_TESOURO\r\n12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;600;400;1000;0;0;0\r\n",
+    );
+    expect(parseCompanyStatements("itr", 2025, entries).statements[0]).toMatchObject({
+      shareCountScale: "unit",
+      sharesOn: "600",
+      sharesPn: "400",
+    });
   });
 
   it("fails the whole file past the malformed-row threshold instead of landing part of it", () => {

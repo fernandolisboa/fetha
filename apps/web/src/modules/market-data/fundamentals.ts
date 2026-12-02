@@ -1,15 +1,12 @@
 import { Decimal } from "decimal.js";
 
-import type { StatementBasis, StatementChart, StatementDocument } from "./schema";
+import type { StatementBasis, StatementChart, StatementForm } from "./schema";
 import type { CompanyStatement } from "./adapters/cvm/schema";
-
-// An income period no longer than this is a quarter; it bounds both the
-// quarter lines and the gap between a nine-month statement and its year end.
-const MAX_QUARTER_DAYS = 100;
+import { daysBetween, MAX_QUARTER_DAYS } from "./adapters/cvm/statements-parser";
 
 export interface TrailingTwelveMonths {
   cnpj: string;
-  document: StatementDocument;
+  form: StatementForm;
   periodEnd: string;
   version: number;
   deliveredOn: string;
@@ -42,7 +39,14 @@ interface Income {
 
 interface Quarter extends Income {
   start: string;
+  from: readonly CompanyStatement[];
 }
+
+const UNKNOWN_INCOME: Income = { revenue: null, ebit: null, netIncome: null };
+
+// Shorter than this, an annual statement is a stub (a fiscal-year change),
+// not a year.
+const MIN_YEAR_DAYS = 360;
 
 function decimalOf(value: string | null): Decimal | null {
   return value === null ? null : new Decimal(value);
@@ -64,18 +68,17 @@ function dayBefore(isoDate: string): string {
   return date.toISOString().slice(0, 10);
 }
 
-function daysBetween(start: string, end: string): number {
-  return (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
-}
-
 function periodKey(statement: CompanyStatement): string {
-  return `${statement.document}|${statement.periodEnd}`;
+  return `${statement.form}|${statement.periodEnd}`;
 }
 
 // What a reader on `date` could have known (docs/adr/0083): each period's
 // newest version among those delivered on or before `date`. A restatement
 // delivered later stays invisible until its own delivery date, and the
-// version it replaces stays visible until then.
+// version it replaces stays visible until then. A statement delivered on
+// `date` itself is usually filed after that day's close, so a reader
+// pairing it with prices must use the next session's close, or pass the
+// day before.
 export function fundamentalsAsOf(
   statements: readonly CompanyStatement[],
   cnpj: string,
@@ -93,7 +96,7 @@ export function fundamentalsAsOf(
   }
   return [...byPeriod.values()].sort(
     (left, right) =>
-      left.periodEnd.localeCompare(right.periodEnd) || right.document.localeCompare(left.document),
+      left.periodEnd.localeCompare(right.periodEnd) || right.form.localeCompare(left.form),
   );
 }
 
@@ -111,9 +114,10 @@ function yearToDate(statement: CompanyStatement): Income {
 function quartersOf(statements: readonly CompanyStatement[]): Map<string, Quarter> {
   const quarters = new Map<string, Quarter>();
   for (const statement of statements) {
-    if (statement.document === "itr" && statement.quarterStart !== null) {
+    if (statement.form === "itr" && statement.quarterStart !== null) {
       quarters.set(statement.periodEnd, {
         start: statement.quarterStart,
+        from: [statement],
         revenue: decimalOf(statement.revenueQuarter),
         ebit: decimalOf(statement.ebitQuarter),
         netIncome: decimalOf(statement.netIncomeQuarter),
@@ -121,13 +125,13 @@ function quartersOf(statements: readonly CompanyStatement[]): Map<string, Quarte
     }
   }
   for (const annual of statements) {
-    if (annual.document !== "dfp" || annual.fiscalYearStart === null) {
+    if (annual.form !== "dfp" || annual.fiscalYearStart === null) {
       continue;
     }
     const nineMonths = statements
       .filter(
         (candidate) =>
-          candidate.document === "itr" &&
+          candidate.form === "itr" &&
           candidate.fiscalYearStart === annual.fiscalYearStart &&
           candidate.periodEnd < annual.periodEnd &&
           daysBetween(candidate.periodEnd, annual.periodEnd) <= MAX_QUARTER_DAYS,
@@ -140,6 +144,7 @@ function quartersOf(statements: readonly CompanyStatement[]): Map<string, Quarte
     const sofar = yearToDate(nineMonths);
     quarters.set(annual.periodEnd, {
       start: dayAfter(nineMonths.periodEnd),
+      from: [annual, nineMonths],
       revenue: minus(year.revenue, sofar.revenue),
       ebit: minus(year.ebit, sofar.ebit),
       netIncome: minus(year.netIncome, sofar.netIncome),
@@ -156,8 +161,11 @@ function sum(values: readonly (Decimal | null)[]): Decimal | null {
 }
 
 function trailingIncome(statements: readonly CompanyStatement[], newest: CompanyStatement): Income {
-  if (newest.document === "dfp") {
-    return yearToDate(newest);
+  if (newest.form === "dfp") {
+    const spansYear =
+      newest.fiscalYearStart !== null &&
+      daysBetween(newest.fiscalYearStart, newest.periodEnd) >= MIN_YEAR_DAYS;
+    return spansYear ? yearToDate(newest) : UNKNOWN_INCOME;
   }
   const quarters = quartersOf(statements);
   const chain: Quarter[] = [];
@@ -165,10 +173,17 @@ function trailingIncome(statements: readonly CompanyStatement[], newest: Company
   for (let count = 0; count < 4; count += 1) {
     const quarter = quarters.get(end);
     if (!quarter) {
-      return { revenue: null, ebit: null, netIncome: null };
+      return UNKNOWN_INCOME;
     }
     chain.push(quarter);
     end = dayBefore(quarter.start);
+  }
+  // Consolidated and individual figures, or two charts, do not add up.
+  const comparable = chain
+    .flatMap((quarter) => quarter.from)
+    .every((statement) => statement.basis === newest.basis && statement.chart === newest.chart);
+  if (!comparable) {
+    return UNKNOWN_INCOME;
   }
   return {
     revenue: sum(chain.map((quarter) => quarter.revenue)),
@@ -189,7 +204,7 @@ export function trailingTwelveMonths(
   }
   return {
     cnpj: newest.cnpj,
-    document: newest.document,
+    form: newest.form,
     periodEnd: newest.periodEnd,
     version: newest.version,
     deliveredOn: newest.deliveredOn,

@@ -251,8 +251,8 @@ export const companyTickers = pgTable(
   (table) => [index("company_tickers_cnpj_idx").on(table.cnpj)],
 );
 
-export const statementDocumentValues = ["itr", "dfp"] as const;
-export type StatementDocument = (typeof statementDocumentValues)[number];
+export const statementFormValues = ["itr", "dfp"] as const;
+export type StatementForm = (typeof statementFormValues)[number];
 export const statementBasisValues = ["consolidated", "individual"] as const;
 export type StatementBasis = (typeof statementBasisValues)[number];
 export const statementChartValues = ["standard", "financial"] as const;
@@ -262,7 +262,7 @@ export type ShareCountScale = (typeof shareCountScaleValues)[number];
 
 // A curated set of lines from each quarterly (ITR) or annual (DFP) statement
 // a company delivers to the CVM (docs/adr/0083), one row per
-// (cnpj, document, period end, version): a restatement is a new version and
+// (cnpj, form, period end, version): a restatement is a new version and
 // never rewrites the one before it, and each version is visible only from
 // its own delivery date. Amounts are reais, exact. Shared reference data,
 // written only by the nightly ingestion.
@@ -270,7 +270,7 @@ export const companyStatements = pgTable(
   "company_statements",
   {
     cnpj: text("cnpj").notNull(),
-    document: text("document").$type<StatementDocument>().notNull(),
+    form: text("form").$type<StatementForm>().notNull(),
     periodEnd: date("period_end", { mode: "string" }).notNull(),
     version: integer("version").notNull(),
     deliveredOn: date("delivered_on", { mode: "string" }).notNull(),
@@ -301,7 +301,7 @@ export const companyStatements = pgTable(
     ingestedAt: timestamp("ingested_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ columns: [table.cnpj, table.document, table.periodEnd, table.version] }),
+    primaryKey({ columns: [table.cnpj, table.form, table.periodEnd, table.version] }),
     index("company_statements_cnpj_delivered_on_idx").on(table.cnpj, table.deliveredOn),
   ],
 );

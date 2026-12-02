@@ -1,5 +1,5 @@
 {
-  "id": "67f9f0c9-3c21-4a97-9df3-983372b9d6fb",
+  "id": "8fb6855c-ed97-48ee-a2e4-86df5f10b57b",
   "prevId": "0052267c-6020-4c8f-b3a8-c2ad529699a6",
   "version": "7",
   "dialect": "postgresql",
@@ -2962,8 +2962,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "document": {
-          "name": "document",
+        "form": {
+          "name": "form",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -3163,11 +3163,11 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "company_statements_cnpj_document_period_end_version_pk": {
-          "name": "company_statements_cnpj_document_period_end_version_pk",
+        "company_statements_cnpj_form_period_end_version_pk": {
+          "name": "company_statements_cnpj_form_period_end_version_pk",
           "columns": [
             "cnpj",
-            "document",
+            "form",
             "period_end",
             "version"
           ]

@@ -32,7 +32,7 @@ in, statements out, before any database write; peak RSS includes Node's own base
 
 ## Decision
 
-**What is stored.** A curated, standardized set of lines per (CNPJ, document, period end,
+**What is stored.** A curated, standardized set of lines per (CNPJ, form, period end,
 version) in `company_statements`, not every line of every statement:
 
 | line                                  | standard chart account |
@@ -53,6 +53,8 @@ version) in `company_statements`, not every line of every statement:
 plus ON and PN shares outstanding (capital minus treasury, from `composicao_capital`), the chart
 (`standard` or `financial`), the basis (`consolidated` or `individual`), the fiscal year's start,
 the delivery date (`DT_RECEB`), the version (`VERSAO`) and the RAD link when the index has one.
+The form (`itr` or `dfp`) is the CVM's name for the kind of statement; the column is not called
+`document`, which already means the filed artifact a RAD link points to (ADR-0060).
 Income lines come twice from an ITR, for the quarter and for the year to date, and once from a
 DFP, for the year (its year to date); this is the statement's period kind: quarter, year to date
 or annual. Only the current period (`ORDEM_EXERC = ÚLTIMO`) is read; the comparative columns are
@@ -80,10 +82,11 @@ named "Lucro… do Período"), and leaves revenue, EBIT and every working-capita
 **Share counts.** `composicao_capital` carries no unit, and companies fill it in units or in
 thousands alike (Petrobras files 7,442,231,382 ON shares; Vale files 4,539,008 for about 4.5
 billion). Net income attributable to the controlling shareholders over basic earnings per share
-gives the count the company itself used; the base-10 order of its ratio to the filed count says
+(the ON line, else the smallest non-zero class, so a class filed per unit or per lot cannot skew
+it) gives the count the company itself used; the base-10 order of its ratio to the filed count says
 `unit` (within ±0.5 of 0) or `thousand` (within ±0.5 of 3), and the counts are stored in units. Any
 other ratio, a missing or zero EPS, or a missing capital table leaves the scale `unknown` and the
-counts empty rather than guessed. ITR 2025: 900 unit, 409 thousand, 776 unknown; spot checks of
+counts empty rather than guessed. ITR 2025: 903 unit, 409 thousand, 773 unknown; spot checks of
 Itaú, Ambev, WEG, B3, Magazine Luiza, Itaúsa and Engie come out right. A company that files both
 the counts and the EPS per thousand shares would pass as `unit` and be 1,000 times too small; the
 quant review of #409 must cross-check market capitalization before it ranks on it. The 2019 zips
@@ -102,20 +105,31 @@ date: late, never early. A delivery date past today is dropped and counted, as i
 `companyStatementsDeliveredBy(db, cnpj, date)` loads the versions delivered on or before `date`;
 `fundamentalsAsOf(statements, cnpj, date)` keeps each period's newest version among them; and
 `trailingTwelveMonths(statements)` returns trailing income and the newest balance sheet with
-`decimal.js`. When the newest statement is a DFP its year is the trailing figure; otherwise the
-last four quarters are chained back by date (each quarter starts the day after the previous one
-ends), where the fourth quarter of a fiscal year is the DFP's year minus the nine months of that
-year's third ITR. A broken chain or a quarter missing a line leaves that line empty.
+`decimal.js`. When the newest statement is a DFP its year is the trailing figure, provided it
+spans at least 360 days (a shorter one is a stub after a fiscal-year change, and leaves income
+empty); otherwise the last four quarters are chained back by date (each quarter starts the day
+after the previous one ends), where the fourth quarter of a fiscal year is the DFP's year minus
+the nine months of that year's third ITR. A broken chain or a quarter missing a line leaves that
+line empty, and so does any statement in the chain whose basis (consolidated or individual) or
+chart differs from the newest one's: those figures do not add up.
+
+"As of `date`" includes statements delivered on `date` itself. CVM receives them during the day,
+usually after the close, so a reader that pairs them with prices must use the next session's
+close, or ask for the day before in a historical run.
 
 **Parsing and size caps.** The zip is streamed (`fflate`'s `Unzip`): only the needed entries
 inflate, chunk by chunk as the download arrives, and each line is handed to the parser as soon as
-it is complete; no entry and not even the zip is held whole. The parser keeps only in-scope lines
+it is complete, so no entry is ever held inflated whole. fflate does buffer the compressed bytes
+of an entry until it reaches that entry's end, which the 64 MB zip cap bounds. The parser keeps
+only in-scope lines
 (per-row Zod, ADR-0060's rule: more than 20 malformed in-scope rows, wrong field counts included,
 fail the whole file) and keeps what an account's description says as a label rather than the
 string, which would pin its whole inflated chunk in memory (with the strings kept, ITR 2025 peaked
 at 597 MB RSS and did not fit a 256 MB heap; with labels it runs under a 96 MB heap). Caps: 64 MB
 per zip, checked on `Content-Length` and on the bytes received; 256 MB per entry, declared and
-inflated. The download times out after 30 s (ITR 2025 took 0.6 s from the sandbox).
+inflated (the inflated count is what holds, since a header can understate); and the needed
+entries' count times 256 MB for the whole file. A needed entry name that appears twice is refused:
+only a crafted zip does that. An error stops the read and cancels the download. The download times out after 30 s (ITR 2025 took 0.6 s from the sandbox).
 
 **Function limits.** The largest needed entry (ITR 2025 `BPP_ind`, 93 MB inflated) streams within
 the whole-file figures above: about 3.5 s and under 300 MB RSS, against a 2 GB function and a
@@ -152,8 +166,10 @@ figure.
 
 - Two shared reference tables, read-only to users (CLAUDE.md principle 5): `company_statements`
   and `cvm_statement_files`. No user-scoped table, so no isolation test.
-- No new cron and no environment variable. The e2e setup's manual triggers also backfill, one year
-  each, from the real CVM.
+- No new cron and no environment variable. The e2e suite's manual triggers do not backfill: the
+  nightly job skips the backfill whenever it replays recorded instruments registries
+  (`E2E_B3_INSTRUMENTS_DIR`, set only by CI's e2e job), so CI never downloads past years. The
+  session-bound read of the current files still runs there, against the real CVM.
 - Share counts are `unknown` for about a third of the statements, mostly closed or loss-making
   companies without a usable EPS; #409 excludes those companies rather than guess.
 - A company that changes CNPJ keeps its old statements under the old CNPJ, as with filings.

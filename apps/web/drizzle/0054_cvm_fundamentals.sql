@@ -1,6 +1,6 @@
 CREATE TABLE "company_statements" (
 	"cnpj" text NOT NULL,
-	"document" text NOT NULL,
+	"form" text NOT NULL,
 	"period_end" date NOT NULL,
 	"version" integer NOT NULL,
 	"delivered_on" date NOT NULL,
@@ -29,7 +29,7 @@ CREATE TABLE "company_statements" (
 	"share_count_scale" text NOT NULL,
 	"document_url" text,
 	"ingested_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "company_statements_cnpj_document_period_end_version_pk" PRIMARY KEY("cnpj","document","period_end","version")
+	CONSTRAINT "company_statements_cnpj_form_period_end_version_pk" PRIMARY KEY("cnpj","form","period_end","version")
 );
 --> statement-breakpoint
 CREATE TABLE "cvm_statement_files" (

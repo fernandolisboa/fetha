@@ -94,11 +94,17 @@ const PTAX_NEWEST_START_BUDGET_FRACTION = 0.75;
 // ends before the route's own deadline, and the files left are read next run.
 const CVM_FUNDAMENTALS_START_BUDGET_FRACTION = 0.8;
 const CVM_FUNDAMENTALS_FILE_DEADLINE_FRACTION = 0.85;
-const OUTSIDE_OK: ReadonlySet<IngestionSource> = new Set([
+const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([
   "iv_index",
   "cvm_filings",
   "cvm_fundamentals",
 ]);
+
+// Sources nothing later in the run reads (docs/adr/0054, 0060, 0083): their
+// errors stay out of `ok`, and a run that defers them is routine.
+export function isOffCriticalPathSource(source: IngestionSource): boolean {
+  return OFF_CRITICAL_PATH.has(source);
+}
 const FIRST_INGESTED_CALENDAR_YEAR = 2024;
 // The sentinel used when no macro point has ever been ingested for a series
 // is the day *before* the calendar's own coverage starts, not that first day
@@ -838,7 +844,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     outcome: mergeOutcomes("ptax", [ptaxOlderResult.outcome, ptaxNewestResult.outcome]),
   };
 
-  // Cumulative yearly files like cvm_filings': the first session attempted
+  // Cumulative yearly files like cvm_filings: the first session attempted
   // reads them and every other gap shares its outcome. Like cvm_filings it
   // stays out of `ok` (docs/adr/0083).
   const fundamentalsStartDeadline =
@@ -917,7 +923,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     session,
     okSessions,
     ok: sources
-      .filter((outcome) => !OUTSIDE_OK.has(outcome.source))
+      .filter((outcome) => !isOffCriticalPathSource(outcome.source))
       .every((outcome) => outcome.error === undefined),
     sources,
   };

@@ -68,8 +68,8 @@ function cvmFetch(served: Served): { fetchImpl: typeof fetch; requests: string[]
     const ifModifiedSince = new Headers(init?.headers).get("if-modified-since");
     requests.push(ifModifiedSince ? `${input} if-modified-since` : input);
     const match = /\/(ITR|DFP)\/DADOS\/\w+_(\d{4})\.zip$/.exec(input);
-    const document = match?.[1] === "ITR" ? "itr" : "dfp";
-    const file = match ? served[document]?.[Number(match[2])] : undefined;
+    const form = match?.[1] === "ITR" ? "itr" : "dfp";
+    const file = match ? served[form]?.[Number(match[2])] : undefined;
     if (!file) {
       return Promise.resolve(new Response("not found", { status: 404 }));
     }
@@ -118,7 +118,7 @@ describe("ingestCvmFundamentals", () => {
         and(eq(companyStatements.cnpj, PETROBRAS), eq(companyStatements.periodEnd, "2025-09-30")),
       );
     expect(petrobrasQ3).toMatchObject({
-      document: "itr",
+      form: "itr",
       version: 1,
       deliveredOn: "2025-11-06",
       chart: "standard",

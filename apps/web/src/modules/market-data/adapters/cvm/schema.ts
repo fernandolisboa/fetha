@@ -6,7 +6,7 @@ import {
   shareCountScaleValues,
   statementBasisValues,
   statementChartValues,
-  statementDocumentValues,
+  statementFormValues,
 } from "../../schema";
 
 export const companyFilingCategorySchema = z.enum(companyFilingCategoryValues);
@@ -41,13 +41,12 @@ export const companyTickerSchema = z.object({
 });
 export type CompanyTicker = z.infer<typeof companyTickerSchema>;
 
-export const statementDocumentSchema = z.enum(statementDocumentValues);
+export const statementFormSchema = z.enum(statementFormValues);
 
 const decimalStringSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
 const shareCountSchema = z.string().regex(/^\d{1,20}$/);
 
-// One line of a BPA, BPP or DRE entry, with the fields this ingestion reads
-// (docs/adr/0083). Balance-sheet entries carry no period start.
+// Balance-sheet entries (BPA, BPP) carry no period start.
 export const statementRowSchema = z.object({
   cnpj: cnpjSchema,
   referenceDate: sessionDateSchema,
@@ -64,8 +63,8 @@ export const statementRowSchema = z.object({
 });
 export type StatementRow = z.infer<typeof statementRowSchema>;
 
-// The document index entry (`<doc>_cia_aberta_<year>.csv`): one row per
-// delivered version, with its delivery date and RAD link.
+// The index lists every delivered version; the statement entries only the
+// newest (docs/adr/0083).
 export const statementIndexRowSchema = z.object({
   cnpj: cnpjSchema,
   referenceDate: sessionDateSchema,
@@ -89,7 +88,7 @@ export type CapitalRow = z.infer<typeof capitalRowSchema>;
 
 export const companyStatementSchema = z.object({
   cnpj: cnpjSchema,
-  document: statementDocumentSchema,
+  form: statementFormSchema,
   periodEnd: sessionDateSchema,
   version: z.number().int().positive(),
   deliveredOn: sessionDateSchema,
