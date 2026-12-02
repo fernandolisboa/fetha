@@ -980,6 +980,13 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type FillCostsInput = {
+  costModel: CostModel;
+  assetClass: "stock" | "option";
+  price: DecimalString;
+  quantity: Quantity;
+};
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -994,4 +1001,5 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  fillCosts(input: FillCostsInput): Centavos;
 }

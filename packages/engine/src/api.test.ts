@@ -107,7 +107,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the eleven frozen methods", () => {
+  it("exposes exactly the twelve frozen methods", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -120,12 +120,14 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "fillCosts"
     >();
   });
 
-  it("keeps capabilities and dataWindow synchronous", () => {
+  it("keeps capabilities, dataWindow and fillCosts synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
+    expectTypeOf<ReturnType<Engine["fillCosts"]>>().toEqualTypeOf<Centavos>();
   });
 
   it("makes every one of the eight computations async and wrapped in a Result", () => {

@@ -85,6 +85,35 @@ describe("engine", () => {
     expect(_typeCheck).toBe(engine);
   });
 
+  it("charges a fill the cost model's B3 fee by instrument class plus the order's brokerage (ADR-0040)", () => {
+    const costModel = {
+      b3FeeRate: decimalString("0.0003"),
+      b3OptionFeeRate: decimalString("0.00134"),
+      brokerage: { stockPerOrder: centavos(0), optionPerOrder: centavos(99) },
+      optionSlippageRate: decimalString("0.001"),
+      incomeTaxRate: decimalString("0.15"),
+      monthlyStockSalesExemption: centavos(2_000_000),
+    };
+    // R$ 30,00 × 100 = R$ 3.000,00 at 0,0300% = R$ 0,90, no stock brokerage.
+    expect(
+      engine.fillCosts({
+        costModel,
+        assetClass: "stock",
+        price: decimalString("30.00"),
+        quantity: quantity(100),
+      }),
+    ).toBe(90);
+    // R$ 1,50 × 100 = R$ 150,00 at 0,1340% = R$ 0,201, rounded to R$ 0,20, plus R$ 0,99.
+    expect(
+      engine.fillCosts({
+        costModel,
+        assetClass: "option",
+        price: decimalString("1.50"),
+        quantity: quantity(100),
+      }),
+    ).toBe(119);
+  });
+
   it("implements capabilities, dataWindow and indicators", async () => {
     expect(engine.capabilities().indicators).toEqual(["sma", "ema", "rsi", "atr", "iv_rank"]);
 

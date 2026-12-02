@@ -3564,3 +3564,12 @@ account, including the model, the reference values it was tested against and the
 `OperationPricing` as `jsonb`, so this is a shape change to a persisted artifact: `ENGINE_VERSION`
 moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by that version and, in
 `catch-up-evaluation.json`, the new field on each stock-only proposal (`null`).
+
+## Addendum: `fillCosts` (2026-12-02, #405, see ADR-0083)
+
+A twelfth method, `fillCosts(input: FillCostsInput): Centavos`, synchronous, exposes the cost
+model's own per-fill charge (ADR-0040: the B3 fee by instrument class on the gross traded value,
+rounded half-up to centavos, plus the order's brokerage) that `runBacktest` and `score` already
+apply internally. A paper fill's default costs come from it (ADR-0083), so `apps/web` never
+re-derives a fee. New type: `FillCostsInput` (`costModel`, `assetClass`, `price`, `quantity`).
+Nothing it returns is checkpointed or persisted by the engine, so `ENGINE_VERSION` does not move.

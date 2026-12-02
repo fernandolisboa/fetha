@@ -1,3 +1,4 @@
+import type { Centavos } from "@fetha/contracts";
 import type {
   AssetReading,
   AssetReadingInput,
@@ -8,6 +9,7 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  FillCostsInput,
   ImpliedVolatilityIndex,
   ImpliedVolatilityIndexInput,
   IndicatorSeries,
@@ -30,6 +32,7 @@ import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { fillCosts as computeFillCosts } from "./internal/fill-pricing";
 import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-index";
 import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
@@ -108,5 +111,9 @@ export const engine: Engine = {
     return Promise.resolve(
       computeAssetReading(input.view, input.ticker, input.at, provenanceBaseFor(input.view)),
     );
+  },
+
+  fillCosts(input: FillCostsInput): Centavos {
+    return computeFillCosts(input.costModel, input.price, input.quantity, input.assetClass);
   },
 };
