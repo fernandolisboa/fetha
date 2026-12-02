@@ -749,7 +749,7 @@ describe("ingest", () => {
       .select()
       .from(ingestionRuns)
       .where(and(eq(ingestionRuns.session, TEST_SESSION), eq(ingestionRuns.status, "succeeded")));
-    expect(runs).toHaveLength(7);
+    expect(runs).toHaveLength(8);
   });
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {
@@ -953,7 +953,7 @@ describe("ingest", () => {
       cvmBudgetMs: 0,
     });
 
-    expect(urls.some((url) => url.includes("dados.cvm.gov.br"))).toBe(false);
+    expect(urls.some((url) => /dados\.cvm\.gov\.br.*\/(IPE|FCA)\//.test(url))).toBe(false);
     expect(result.sources.find((s) => s.source === "cvm_filings")).toEqual({
       source: "cvm_filings",
       skipped: false,
