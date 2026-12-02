@@ -99,3 +99,8 @@ export {
   type CompanyFilingOfCompany,
   type CompanyOfTicker,
 } from "./repositories/company-filing-repository";
+// Point-in-time company fundamentals from the CVM's DFP and ITR statements
+// (docs/adr/0083), for the fundamentals screens (#409).
+export { fundamentalsAsOf, trailingTwelveMonths, type TrailingTwelveMonths } from "./fundamentals";
+export { companyStatementsDeliveredBy } from "./repositories/company-statement-repository";
+export type { CompanyStatement } from "./adapters/cvm/schema";
