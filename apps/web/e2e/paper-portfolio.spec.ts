@@ -40,7 +40,7 @@ test("create a paper portfolio, simulate a suggestion into it and see it marked"
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Detalhes" }).click();
   await card.getByRole("button", { name: "Simular" }).click();
-  const simulate = page.getByRole("dialog", { name: "Simular numa carteira simulada" });
+  const simulate = page.getByRole("dialog", { name: "Simular esta operação" });
   await expect(simulate.getByLabel("Carteira simulada")).toContainText(PAPER);
   await simulate.getByRole("button", { name: "Simular" }).click();
   await expect(simulate.getByRole("status")).toHaveText("Simulação registrada.");

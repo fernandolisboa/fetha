@@ -377,7 +377,7 @@ const en = {
     estimatedCosts: (costs: string) => `estimated costs ${costs}`,
     simulate: {
       action: "Simulate",
-      title: "Simulate in a simulated portfolio",
+      title: "Simulate this operation",
       description:
         "Records every leg as a simulated fill at the latest closed session's reference close, with the default cost model's costs, grouped into one operation.",
       target: "Simulated portfolio",
@@ -718,12 +718,12 @@ const ptBR = {
         `A rolagem colocaria duas pernas na mesma série (${ticker}).`,
       strike_width_changed: "A rolagem mudaria a distância entre os strikes das pernas.",
       unpriceable: "Não foi possível precificar a rolagem com os dados atuais.",
-      unpriced: "Este ativo não tem um fechamento de referência para partir.",
+      unpriced: "Não há fechamento de referência para este ativo.",
       not_paper_session:
         "Uma carteira simulada só aceita execuções no último pregão fechado ou hoje.",
       cap_reached:
         "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
-      no_session: "Ainda não há pregão fechado para tirar um fechamento de referência.",
+      no_session: "Ainda não há um pregão encerrado para servir de referência.",
     },
   },
   roll: {
@@ -782,7 +782,7 @@ const ptBR = {
     create: "Nova carteira simulada",
     createTitle: "Nova carteira simulada",
     createDescription:
-      "Um livro à parte para testar uma ideia: as mesmas execuções, operações e liquidações da carteira real, marcadas pelos mesmos fechamentos.",
+      "Uma carteira à parte para testar ideias: as mesmas execuções, operações e liquidações da carteira real, marcadas pelos mesmos fechamentos.",
     name: "Nome",
     namePlaceholder: "ex.: Venda coberta em bancos",
     startingCashHint: "Em reais. Os limites do perfil de risco valem como frações deste valor.",
@@ -801,8 +801,8 @@ const ptBR = {
     settleAll: "Confirmar tudo",
     settleAllResult: (settled: number, failed: number) =>
       failed === 0
-        ? `${String(settled)} liquidações confirmadas.`
-        : `${String(settled)} liquidações confirmadas; ${String(failed)} precisam de revisão uma a uma.`,
+        ? `${String(settled)} ${settled === 1 ? "liquidação confirmada" : "liquidações confirmadas"}.`
+        : `${String(settled)} confirmadas; ${String(failed)} ${failed === 1 ? "precisa" : "precisam"} de revisão uma a uma.`,
     paperFillHint:
       "Com preço e custos em branco, valem o fechamento de referência do último pregão e o modelo de custos padrão.",
     referenceClose: (price: string, session: string) =>
@@ -810,7 +810,7 @@ const ptBR = {
     estimatedCosts: (costs: string) => `custos estimados ${costs}`,
     simulate: {
       action: "Simular",
-      title: "Simular numa carteira simulada",
+      title: "Simular esta operação",
       description:
         "Registra cada perna como execução simulada, pelo fechamento de referência do último pregão e com os custos do modelo padrão, agrupadas numa operação.",
       target: "Carteira simulada",
@@ -823,8 +823,8 @@ const ptBR = {
         not_found: "Essa carteira simulada não está mais disponível.",
         cap_reached:
           "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
-        no_session: "Ainda não há pregão fechado para tirar um fechamento de referência.",
-        unpriced: "Uma das pernas não tem fechamento de referência para partir.",
+        no_session: "Ainda não há um pregão encerrado para servir de referência.",
+        unpriced: "Falta o fechamento de referência de uma das pernas.",
         rate_limited: "Muitas simulações em pouco tempo. Tente de novo em instantes.",
         other: "Não foi possível registrar esta simulação com os dados atuais.",
       },
