@@ -62,10 +62,11 @@ requests, so batching saves no credit.
    deferred to the next minute. A provider's 429 also reads as deferred. Errors and limits are
    typed results, never thrown.
 6. **The cache is the user's own.** `forex_candles` (hourly, mid OHLC, bid/ask OHLC and tick
-   volume when OANDA), `forex_instrument_specs` (OANDA only, refreshed at most daily; `pipSize`
+   volume when OANDA), `forex_instrument_specs` (OANDA only, refreshed daily or when a pair is added; `pipSize`
    from `10^pipLocation`, margin rate, signed annual financing rates with OANDA's days charged per
    weekday), `forex_provider_calls` (two days kept). Hourly bars older than 730 days are pruned on
-   each refresh. Removing a key deletes everything fetched with it; deleting the account cascades.
+   each refresh. Removing a key deletes everything fetched with it, removing a pair its bars and
+   rules; deleting the account cascades.
    The tables are unpartitioned: a user's cache is at most a few hundred thousand rows.
 7. **The data export says what is cached, not the prices.** Cached bars are the provider's market
    data licensed to the key, not the user's personal data: the export carries, per source and pair,

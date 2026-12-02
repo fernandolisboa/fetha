@@ -283,6 +283,44 @@ describe("refreshForexData", () => {
     expect(first?.volume).toBe(2112);
     expect((await repository.specs()).map((spec) => spec.pair)).toEqual(["EURUSD", "USDJPY"]);
     expect(await repository.creditsUsedToday("twelve_data", NOW)).toBe(0);
+
+    expect(
+      await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET }),
+    ).toMatchObject({ specs: "fresh" });
+    await repository.setPairs(["EURUSD", "GBPUSD"]);
+    expect(
+      await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET }),
+    ).toMatchObject({ specs: "updated" });
+  });
+
+  it("drops a pair's cached bars and rules when it leaves the list", async () => {
+    const db = getDb();
+    const owner = await newUser("pairs");
+    const repository = new ForexRepository(db, owner);
+    await repository.upsertHourlyBars("twelve_data", "EURUSD", [
+      bar("2026-12-02T20:00:00.000Z", "1.08"),
+    ]);
+    await repository.upsertHourlyBars("twelve_data", "GBPUSD", [
+      bar("2026-12-02T20:00:00.000Z", "1.27"),
+    ]);
+
+    await repository.setPairs(["EURUSD"]);
+
+    expect((await repository.coverage("twelve_data")).map((row) => row.pair)).toEqual(["EURUSD"]);
+  });
+
+  it("stores a page that repeats an hour once, keeping the last", async () => {
+    const db = getDb();
+    const owner = await newUser("repeat");
+    const repository = new ForexRepository(db, owner);
+
+    await repository.upsertHourlyBars("twelve_data", "EURUSD", [
+      bar("2026-12-02T20:00:00.000Z", "1.08"),
+      bar("2026-12-02T20:00:00.000Z", "1.09"),
+    ]);
+
+    const bars = await repository.hourlyBars("twelve_data", "EURUSD");
+    expect(bars.map((stored) => stored.mid.close)).toEqual(["1.09"]);
   });
 
   it("removing a key turns its provider off and drops what it fetched", async () => {

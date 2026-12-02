@@ -55,8 +55,13 @@ async function refreshSpecs(
   now: Date,
 ): Promise<"updated" | "fresh" | "failed" | "not_offered"> {
   if (provider.instrumentSpecs === null) return "not_offered";
-  const fetchedAt = await repository.specsFetchedAt();
-  if (fetchedAt !== null && now.getTime() - fetchedAt.getTime() < SPECS_MAX_AGE_MS) {
+  const [fetchedAt, stored] = await Promise.all([repository.specsFetchedAt(), repository.specs()]);
+  const storedPairs = new Set(stored.map((spec) => spec.pair));
+  if (
+    fetchedAt !== null &&
+    now.getTime() - fetchedAt.getTime() < SPECS_MAX_AGE_MS &&
+    pairs.every((pair) => storedPairs.has(pair))
+  ) {
     return "fresh";
   }
   const result = await provider.instrumentSpecs(pairs);

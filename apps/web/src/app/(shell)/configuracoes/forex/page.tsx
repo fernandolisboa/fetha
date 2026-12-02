@@ -9,6 +9,9 @@ import {
 
 import { SettingsSection } from "../_components/settings-section";
 
+// A first refresh asks up to 5000 hourly bars per pair and stores them all in one action.
+export const maxDuration = 300;
+
 export default async function ForexSettingsPage() {
   await requireUser();
   const settings = await getMyForexSettings();

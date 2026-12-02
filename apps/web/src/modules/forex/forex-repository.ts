@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, lt, max, min, sql, sum } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, lt, max, min, notInArray, sql, sum } from "drizzle-orm";
 
 import type { Transaction } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -194,15 +194,29 @@ export class ForexRepository extends UserScopedRepository {
     }
   }
 
+  // A pair leaving the list takes its cached bars and rules with it.
   async setPairs(pairs: readonly ForexPair[]): Promise<void> {
     const value = forexPairSchema.array().parse(pairs);
-    await this.db
-      .insert(forexSettings)
-      .values({ userId: this.userId, pairs: value })
-      .onConflictDoUpdate({
-        target: forexSettings.userId,
-        set: { pairs: value, updatedAt: new Date() },
-      });
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(forexSettings)
+        .values({ userId: this.userId, pairs: value })
+        .onConflictDoUpdate({
+          target: forexSettings.userId,
+          set: { pairs: value, updatedAt: new Date() },
+        });
+      await tx
+        .delete(forexCandles)
+        .where(and(eq(forexCandles.userId, this.userId), notInArray(forexCandles.pair, value)));
+      await tx
+        .delete(forexInstrumentSpecs)
+        .where(
+          and(
+            eq(forexInstrumentSpecs.userId, this.userId),
+            notInArray(forexInstrumentSpecs.pair, value),
+          ),
+        );
+    });
   }
 
   async pairStates(source: ForexSource, pairs: readonly ForexPair[]): Promise<PairState[]> {
@@ -290,8 +304,11 @@ export class ForexRepository extends UserScopedRepository {
     pair: ForexPair,
     bars: readonly ForexHourlyBar[],
   ): Promise<void> {
-    for (let start = 0; start < bars.length; start += INSERT_CHUNK) {
-      const rows = bars.slice(start, start + INSERT_CHUNK).map((bar) => ({
+    // One row per hour (the last one wins): a page repeating an hour would make a single
+    // INSERT ... ON CONFLICT touch the same row twice, which Postgres refuses.
+    const unique = [...new Map(bars.map((bar) => [bar.time, bar])).values()];
+    for (let start = 0; start < unique.length; start += INSERT_CHUNK) {
+      const rows = unique.slice(start, start + INSERT_CHUNK).map((bar) => ({
         userId: this.userId,
         source,
         pair,
@@ -399,6 +416,7 @@ export class ForexRepository extends UserScopedRepository {
 
   async replaceSpecs(specs: readonly ForexInstrumentSpec[], fetchedAt: Date): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-specs");
       await tx.delete(forexInstrumentSpecs).where(eq(forexInstrumentSpecs.userId, this.userId));
       if (specs.length === 0) return;
       await tx.insert(forexInstrumentSpecs).values(
