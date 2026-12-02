@@ -251,6 +251,70 @@ export const companyTickers = pgTable(
   (table) => [index("company_tickers_cnpj_idx").on(table.cnpj)],
 );
 
+export const statementDocumentValues = ["itr", "dfp"] as const;
+export type StatementDocument = (typeof statementDocumentValues)[number];
+export const statementBasisValues = ["consolidated", "individual"] as const;
+export type StatementBasis = (typeof statementBasisValues)[number];
+export const statementChartValues = ["standard", "financial"] as const;
+export type StatementChart = (typeof statementChartValues)[number];
+export const shareCountScaleValues = ["unit", "thousand", "unknown"] as const;
+export type ShareCountScale = (typeof shareCountScaleValues)[number];
+
+// A curated set of lines from each quarterly (ITR) or annual (DFP) statement
+// a company delivers to the CVM (docs/adr/0083), one row per
+// (cnpj, document, period end, version): a restatement is a new version and
+// never rewrites the one before it, and each version is visible only from
+// its own delivery date. Amounts are reais, exact. Shared reference data,
+// written only by the nightly ingestion.
+export const companyStatements = pgTable(
+  "company_statements",
+  {
+    cnpj: text("cnpj").notNull(),
+    document: text("document").$type<StatementDocument>().notNull(),
+    periodEnd: date("period_end", { mode: "string" }).notNull(),
+    version: integer("version").notNull(),
+    deliveredOn: date("delivered_on", { mode: "string" }).notNull(),
+    companyName: text("company_name").notNull(),
+    basis: text("basis").$type<StatementBasis>().notNull(),
+    chart: text("chart").$type<StatementChart>().notNull(),
+    fiscalYearStart: date("fiscal_year_start", { mode: "string" }),
+    quarterStart: date("quarter_start", { mode: "string" }),
+    revenueQuarter: numeric("revenue_quarter"),
+    ebitQuarter: numeric("ebit_quarter"),
+    netIncomeQuarter: numeric("net_income_quarter"),
+    revenueYearToDate: numeric("revenue_year_to_date"),
+    ebitYearToDate: numeric("ebit_year_to_date"),
+    netIncomeYearToDate: numeric("net_income_year_to_date"),
+    totalAssets: numeric("total_assets"),
+    currentAssets: numeric("current_assets"),
+    cash: numeric("cash"),
+    shortTermInvestments: numeric("short_term_investments"),
+    propertyPlantEquipment: numeric("property_plant_equipment"),
+    currentLiabilities: numeric("current_liabilities"),
+    shortTermDebt: numeric("short_term_debt"),
+    longTermDebt: numeric("long_term_debt"),
+    equity: numeric("equity"),
+    sharesOn: numeric("shares_on", { precision: 20, scale: 0 }),
+    sharesPn: numeric("shares_pn", { precision: 20, scale: 0 }),
+    shareCountScale: text("share_count_scale").$type<ShareCountScale>().notNull(),
+    documentUrl: text("document_url"),
+    ingestedAt: timestamp("ingested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.cnpj, table.document, table.periodEnd, table.version] }),
+    index("company_statements_cnpj_delivered_on_idx").on(table.cnpj, table.deliveredOn),
+  ],
+);
+
+// The `Last-Modified` of each CVM statements file last read in full, so a
+// night whose file has not been regenerated downloads nothing more
+// (docs/adr/0083). `null` when CVM sent no such header, or had no file.
+export const cvmStatementFiles = pgTable("cvm_statement_files", {
+  file: text("file").primaryKey(),
+  lastModified: text("last_modified"),
+  readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const ingestionSourceValues = [
   "cotahist",
   "instruments",
@@ -260,6 +324,7 @@ export const ingestionSourceValues = [
   "cvm_filings",
   "ptax",
   "indexes",
+  "cvm_fundamentals",
 ] as const;
 export type IngestionSource = (typeof ingestionSourceValues)[number];
 
