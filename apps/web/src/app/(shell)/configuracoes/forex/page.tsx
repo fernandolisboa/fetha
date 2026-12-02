@@ -1,5 +1,11 @@
 import { requireUser } from "@/modules/auth";
-import { ForexSettingsPanel, getMyForexSettings, t as forexStrings } from "@/modules/forex";
+import {
+  ForexDataPanel,
+  ForexKeysPanel,
+  ForexPairsPanel,
+  getMyForexSettings,
+  t as forexStrings,
+} from "@/modules/forex";
 
 import { SettingsSection } from "../_components/settings-section";
 
@@ -8,20 +14,33 @@ export default async function ForexSettingsPage() {
   const settings = await getMyForexSettings();
 
   return (
-    <SettingsSection
-      title={forexStrings.panel.title}
-      subtitle={forexStrings.panel.subtitle}
-      className="max-w-3xl"
-    >
-      <ForexSettingsPanel
-        pairs={settings.pairs}
-        oandaEnvironment={settings.oandaEnvironment}
-        twelveData={settings.twelveData}
-        oanda={settings.oanda}
-        source={settings.source}
-        coverage={settings.coverage}
-        creditsToday={settings.creditsToday}
-      />
-    </SettingsSection>
+    <div className="@container">
+      <div className="grid items-start gap-[14px] @min-[50rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <SettingsSection
+          title={forexStrings.panel.title}
+          subtitle={forexStrings.panel.subtitle}
+          className="min-w-0"
+        >
+          <ForexKeysPanel
+            twelveData={settings.twelveData}
+            oanda={settings.oanda}
+            oandaEnvironment={settings.oandaEnvironment}
+          />
+        </SettingsSection>
+
+        <div className="flex min-w-0 flex-col gap-[14px]">
+          <SettingsSection title={forexStrings.pairs.title} subtitle={forexStrings.pairs.help}>
+            <ForexPairsPanel pairs={settings.pairs} />
+          </SettingsSection>
+          <SettingsSection title={forexStrings.data.title} subtitle={forexStrings.data.subtitle}>
+            <ForexDataPanel
+              source={settings.source}
+              coverage={settings.coverage}
+              creditsToday={settings.creditsToday}
+            />
+          </SettingsSection>
+        </div>
+      </div>
+    </div>
   );
 }

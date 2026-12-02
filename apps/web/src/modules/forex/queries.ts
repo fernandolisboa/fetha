@@ -5,7 +5,12 @@ import { readBetterAuthSecret } from "@/lib/secret-box";
 import { forCurrentUser } from "@/modules/auth";
 
 import { barsOf } from "./forex-bars";
-import { ForexRepository, type ForexSettingsState, type PairCoverage } from "./forex-repository";
+import {
+  activeSource,
+  ForexRepository,
+  type ForexSettingsState,
+  type PairCoverage,
+} from "./forex-repository";
 import type {
   ForexBar,
   ForexInstrumentSpec,
@@ -13,7 +18,6 @@ import type {
   ForexSource,
   ForexTimeframe,
 } from "./forex-types";
-import { activeSource } from "./refresh";
 
 export interface ForexSettingsView extends ForexSettingsState {
   source: ForexSource | null;

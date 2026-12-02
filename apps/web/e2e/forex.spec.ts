@@ -20,17 +20,15 @@ test("forex stays off without a key, and its pairs can be edited", async ({
   await expect(page.getByText("Salve uma chave para ligar o módulo.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Atualizar agora" })).toHaveCount(0);
 
-  await page.getByLabel("Chave da Twelve Data").fill("not a key");
-  await page
-    .locator("section", { hasText: "Chave da Twelve Data" })
-    .getByRole("button", { name: "Salvar" })
-    .click();
+  const twelveData = page.getByRole("region", { name: "Chave da Twelve Data" });
+  await twelveData.getByRole("textbox", { name: "Chave da Twelve Data" }).fill("not a key");
+  await twelveData.getByRole("button", { name: "Salvar" }).click();
   await expect(page.getByText("Isso não parece uma chave deste provedor.")).toBeVisible();
   await expect(page.getByTestId("forex-key-twelve_data-status")).toHaveText("Nenhuma chave salva");
 
   await page.getByRole("button", { name: "Remover USD/BRL" }).click();
   await expect(page.getByRole("button", { name: "Remover USD/BRL" })).toHaveCount(0);
-  await page.getByLabel("Adicionar").fill("nzd/usd");
+  await page.getByRole("textbox", { name: "Adicionar" }).fill("nzd/usd");
   await page.getByRole("button", { name: "Adicionar", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remover NZD/USD" })).toBeVisible();
 

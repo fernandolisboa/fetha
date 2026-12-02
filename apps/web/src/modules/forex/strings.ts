@@ -14,7 +14,7 @@ const en = {
   },
   oanda: {
     title: "OANDA token (optional)",
-    help: "With a token, bars come from OANDA with both bid and ask (the real spread), each pair's rules (pip, margin, swap), and can be drawn on charts. A demo account is enough. Opening it is your call: the CVM has warned that OANDA is not authorized to solicit clients in Brazil; here it is only a data source.",
+    help: "With a token, bars come from OANDA with both bid and ask (the real spread), each pair's rules (pip, margin, swap), and can be drawn on charts. A demo account is enough, and safer: an OANDA token is not read-only, it can also trade on its account. Opening it is your call: the CVM has warned that OANDA is not authorized to solicit clients in Brazil; here it is only a data source.",
     link: "How to get an OANDA token",
     placeholder: "Your OANDA token",
     environment: "Account",
@@ -59,6 +59,7 @@ const en = {
   },
   data: {
     title: "Stored data",
+    subtitle: "Fetched only when you ask, with your key, and kept for you alone.",
     off: "Save a key to turn the module on.",
     source: { twelve_data: "Source in use: Twelve Data", oanda: "Source in use: OANDA" },
     credits: (used: number) => `Twelve Data credits used today: ${String(used)} of 800`,
@@ -105,7 +106,7 @@ const ptBR: typeof en = {
   },
   oanda: {
     title: "Token da OANDA (opcional)",
-    help: "Com o token, os candles vêm da OANDA com compra e venda (o spread real), as regras de cada par (pip, margem, swap) e podem aparecer em gráficos. Uma conta demo basta. Abrir a conta é decisão sua: a CVM já alertou que a OANDA não está autorizada a captar clientes no Brasil; aqui ela é só fonte de dados.",
+    help: "Com o token, os candles vêm da OANDA com compra e venda (o spread real), as regras de cada par (pip, margem, swap) e podem aparecer em gráficos. Uma conta demo basta e é mais segura: o token da OANDA não é só de leitura, ele também pode operar na conta. Abrir a conta é decisão sua: a CVM já alertou que a OANDA não está autorizada a captar clientes no Brasil; aqui ela é só fonte de dados.",
     link: "Como conseguir um token da OANDA",
     placeholder: "Seu token da OANDA",
     environment: "Conta",
@@ -150,6 +151,7 @@ const ptBR: typeof en = {
   },
   data: {
     title: "Dados guardados",
+    subtitle: "Buscados só quando você pede, com a sua chave, e guardados só para você.",
     off: "Salve uma chave para ligar o módulo.",
     source: { twelve_data: "Fonte em uso: Twelve Data", oanda: "Fonte em uso: OANDA" },
     credits: (used: number) => `Créditos da Twelve Data usados hoje: ${String(used)} de 800`,

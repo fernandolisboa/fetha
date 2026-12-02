@@ -4,7 +4,7 @@ import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
 import type { Database } from "@/db/client";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { encryptApiKey } from "@/modules/ai-models/crypto";
-import { readBetterAuthSecret } from "@/modules/ai-models/env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 import { aiSettings } from "@/modules/ai-models/schema";
 import { accessLog } from "@/modules/audit/schema";
 import { account, invites, session, termsAcceptances, user } from "@/modules/auth/schema";

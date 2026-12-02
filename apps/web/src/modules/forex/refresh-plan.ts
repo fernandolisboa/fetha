@@ -1,19 +1,8 @@
 import { latestClosedHourlyBar } from "./forex-calendar";
+import { MAX_BARS_PER_REQUEST, type QuotaLimits } from "./forex-data-provider";
 import type { ForexPair } from "./forex-types";
 
 const HOUR_MS = 60 * 60 * 1000;
-
-// Both providers cap one request at 5000 bars: a first fetch asks for that many hourly bars,
-// about ten months of forex hours.
-export const MAX_BARS_PER_REQUEST = 5000;
-
-export interface QuotaLimits {
-  perMinute: number;
-  perDay: number;
-}
-
-// Twelve Data Basic, the free plan: one credit per symbol per request (twelvedata.com/pricing).
-export const TWELVE_DATA_BASIC_LIMITS: QuotaLimits = { perMinute: 8, perDay: 800 };
 
 export interface QuotaUsage {
   lastMinute: number;

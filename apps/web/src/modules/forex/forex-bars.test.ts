@@ -79,6 +79,30 @@ describe("barsOf", () => {
     expect(barsOf(hours("2026-11-30T22:00:00Z", 3), "240m")).toEqual([]);
   });
 
+  it("drops a period whose opening or closing hours fall in a gap, keeps one missing an inner hour", () => {
+    const series = hours("2026-11-30T22:00:00Z", 72);
+    const sessions = (bars: ForexHourlyBar[]) => barsOf(bars, "D1").map((bar) => bar.session);
+
+    expect(sessions(series.filter((_, i) => i < 24 || i >= 32))).toEqual([
+      "2026-12-01",
+      "2026-12-03",
+    ]);
+    expect(sessions(series.filter((_, i) => i < 40 || i >= 48))).toEqual([
+      "2026-12-01",
+      "2026-12-03",
+    ]);
+    const innerGap = barsOf(
+      series.filter((_, i) => i !== 30),
+      "D1",
+    );
+    expect(innerGap.map((bar) => [bar.session, bar.volume])).toEqual([
+      ["2026-12-01", 24],
+      ["2026-12-02", 23],
+      ["2026-12-03", 24],
+    ]);
+    expect(innerGap[1]?.mid.open).toBe(series[24]?.mid.open);
+  });
+
   it("puts Sunday evening in Monday's session and drops hours the market is closed", () => {
     // 68 hours from Friday 2026-12-04 16:00 EST (21:00 UTC): the 48 from Friday 17:00 to Sunday
     // 17:00 are closed, leaving Friday's last hour and Monday's first 19.

@@ -1,4 +1,4 @@
-export { ForexSettingsPanel } from "./components/forex-settings-panel";
+export { ForexDataPanel, ForexKeysPanel, ForexPairsPanel } from "./components/forex-settings";
 export { ForexDataExport } from "./data-export";
 export {
   getMyForexBars,

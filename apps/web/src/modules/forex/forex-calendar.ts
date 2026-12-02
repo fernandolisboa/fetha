@@ -1,5 +1,7 @@
 import type { SessionDate } from "@fetha/contracts";
 
+import type { ForexTimeframe } from "./forex-types";
+
 // The forex week and day by market convention: open Sunday 17:00 New York, close Friday 17:00,
 // each session ending at 17:00 New York and dated by that close; no session on Dec 25 or Jan 1.
 // A stub of the engine's `forexCalendar` (#413): once it is on main, these answer from it.
@@ -64,7 +66,7 @@ export function latestClosedHourlyBar(now: Date): Date {
   return bar;
 }
 
-export function periodHours(timeframe: "60m" | "240m" | "D1"): number {
+export function periodHours(timeframe: ForexTimeframe): number {
   switch (timeframe) {
     case "60m":
       return 1;
@@ -77,7 +79,7 @@ export function periodHours(timeframe: "60m" | "240m" | "D1"): number {
 
 // The open of the `timeframe` bar holding the hour that opens at `at`: 240m bars open at 17, 21,
 // 01, 05, 09 and 13 New York, D1 bars at 17:00.
-export function periodOpen(at: Date, timeframe: "60m" | "240m" | "D1"): Date {
+export function periodOpen(at: Date, timeframe: ForexTimeframe): Date {
   const back = hoursSinceRoll(at) % periodHours(timeframe);
   return new Date(at.getTime() - back * HOUR_MS);
 }

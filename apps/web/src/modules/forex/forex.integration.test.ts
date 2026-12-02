@@ -7,9 +7,10 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
+import { TWELVE_DATA_BASIC_LIMITS } from "./adapters/twelve-data/provider";
 import { ForexRepository } from "./forex-repository";
-import type { ForexHourlyBar } from "./forex-types";
-import { planRefresh, TWELVE_DATA_BASIC_LIMITS } from "./refresh-plan";
+import { type ForexHourlyBar, forexInstrumentSpecSchema } from "./forex-types";
+import { planRefresh } from "./refresh-plan";
 import { refreshForexData } from "./refresh";
 import { forexCandles, forexProviderCalls, forexSettings } from "./schema";
 
@@ -126,6 +127,43 @@ describe("forex isolation", () => {
     expect(await new ForexRepository(db, userB).hourlyBars("twelve_data", "EURUSD")).toHaveLength(
       1,
     );
+  });
+
+  it("user A never sees or replaces user B's pair rules or credit log", async () => {
+    const db = getDb();
+    const userA = await newUser("specs-a");
+    const userB = await newUser("specs-b");
+    const repoB = new ForexRepository(db, userB);
+    await repoB.replaceSpecs(
+      [
+        forexInstrumentSpecSchema.parse({
+          pair: "EURUSD",
+          pipSize: "0.0001",
+          displayPrecision: 5,
+          minimumTradeSize: "1",
+          marginRate: "0.0333",
+          financing: null,
+        }),
+      ],
+      NOW,
+    );
+    await repoB.recordCredits("twelve_data", 5, NOW);
+    const states = [{ pair: "EURUSD" as const, latestBar: null }];
+
+    const repoA = new ForexRepository(db, userA);
+    expect(await repoA.specs()).toEqual([]);
+    expect(await repoA.specsFetchedAt()).toBeNull();
+    expect(await repoA.creditsUsedToday("twelve_data", NOW)).toBe(0);
+    const reserved = await repoA.reserveCredits("twelve_data", NOW, (usage) => {
+      expect(usage).toEqual({ lastMinute: 0, today: 0 });
+      return planRefresh(states, NOW, usage, TWELVE_DATA_BASIC_LIMITS);
+    });
+    expect(reserved.fetch).toHaveLength(1);
+    await repoA.replaceSpecs([], NOW);
+
+    expect(await repoB.specs()).toEqual([expect.objectContaining({ pair: "EURUSD" })]);
+    expect(await repoB.specsFetchedAt()).toEqual(NOW);
+    expect(await repoB.creditsUsedToday("twelve_data", NOW)).toBe(5);
   });
 
   it("a refresh by user A fetches with A's key only, into A's cache only", async () => {

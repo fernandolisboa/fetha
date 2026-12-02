@@ -4,7 +4,7 @@ import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { createOandaProvider } from "./adapters/oanda/provider";
 import { createTwelveDataProvider } from "./adapters/twelve-data/provider";
 import type { ForexDataProvider, ProviderFailure } from "./forex-data-provider";
-import { ForexRepository } from "./forex-repository";
+import { activeSource, ForexRepository } from "./forex-repository";
 import type { ForexPair, ForexSource } from "./forex-types";
 import { planRefresh, type PairState, type RefreshPlan } from "./refresh-plan";
 
@@ -33,17 +33,6 @@ export interface RefreshDeps {
   fetchImpl?: typeof fetch;
   now?: Date;
   secret: string;
-}
-
-// The source whose data the app reads: OANDA when its token is saved (it quotes both sides and
-// may be charted), Twelve Data otherwise; null with neither, and then nothing is fetched at all.
-export function activeSource(state: {
-  twelveData: { configured: boolean };
-  oanda: { configured: boolean };
-}): ForexSource | null {
-  if (state.oanda.configured) return "oanda";
-  if (state.twelveData.configured) return "twelve_data";
-  return null;
 }
 
 async function planFor(

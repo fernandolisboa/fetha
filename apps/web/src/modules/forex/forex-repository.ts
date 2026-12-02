@@ -77,6 +77,17 @@ function ohlc(
     : ({ open, high, low, close } as ForexOhlc);
 }
 
+// The source whose data the app reads: OANDA when its token is saved (it quotes both sides and
+// may be charted), Twelve Data otherwise; null with neither, and then nothing is fetched at all.
+export function activeSource(state: {
+  twelveData: { configured: boolean };
+  oanda: { configured: boolean };
+}): ForexSource | null {
+  if (state.oanda.configured) return "oanda";
+  if (state.twelveData.configured) return "twelve_data";
+  return null;
+}
+
 export class ForexRepository extends UserScopedRepository {
   private async settingsRow(): Promise<SettingsRow | undefined> {
     const [row] = await this.db

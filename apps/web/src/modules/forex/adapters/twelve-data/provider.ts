@@ -3,10 +3,10 @@ import {
   type ForexDataProvider,
   type KeyCheck,
   type ProviderResult,
+  type QuotaLimits,
 } from "../../forex-data-provider";
 import { isForexTradingHour } from "../../forex-calendar";
 import { forexPairLabel, type ForexHourlyBar, type ForexPair } from "../../forex-types";
-import { TWELVE_DATA_BASIC_LIMITS } from "../../refresh-plan";
 
 import {
   twelveDataApiUsageSchema,
@@ -15,6 +15,9 @@ import {
 } from "./schema";
 
 const BASE_URL = "https://api.twelvedata.com";
+
+// Twelve Data Basic, the free plan: one credit per symbol per request (twelvedata.com/pricing).
+export const TWELVE_DATA_BASIC_LIMITS: QuotaLimits = { perMinute: 8, perDay: 800 };
 const HOUR_MS = 60 * 60 * 1000;
 
 export function twelveDataTimeSeriesUrl(pair: ForexPair, count: number): string {

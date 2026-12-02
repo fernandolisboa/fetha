@@ -24,41 +24,49 @@ function mergeSide(first: ForexOhlc | null, next: ForexOhlc | null): ForexOhlc |
 }
 
 // Hourly bars, oldest first, into bars of `timeframe` aligned to the forex day. Hours outside a
-// session (weekend, Dec 25, Jan 1) are dropped. A period is kept only when the hourly data covers
-// it from its open to its close, so neither end of the series is a partial bar.
+// session (weekend, Dec 25, Jan 1) are dropped. A period is kept only when its own opening and
+// closing hours are present, so neither end of the series, nor either side of a gap in it, yields
+// a bar with a wrong open or close. A missing hour inside a period (no ticks) is tolerated.
 export function barsOf(hourly: readonly ForexHourlyBar[], timeframe: ForexTimeframe): ForexBar[] {
   const hours = periodHours(timeframe);
-  const trading = hourly.filter((bar) => isForexTradingHour(new Date(bar.time)));
-  const first = trading[0];
-  const last = trading.at(-1);
-  if (first === undefined || last === undefined) return [];
-  const dataStart = new Date(first.time).getTime();
-  const dataEnd = new Date(last.time).getTime() + HOUR_MS;
-
-  const bars: ForexBar[] = [];
-  for (const hour of trading) {
-    const openMs = periodOpen(new Date(hour.time), timeframe).getTime();
-    const open = instant(openMs);
-    const current = bars.at(-1);
-    if (current?.time === open) {
-      bars[bars.length - 1] = {
-        ...current,
-        mid: merge(current.mid, hour.mid),
-        bid: mergeSide(current.bid, hour.bid),
-        ask: mergeSide(current.ask, hour.ask),
-        volume:
-          current.volume === null || hour.volume === null ? null : current.volume + hour.volume,
+  const periods: { bar: ForexBar; firstHourOpen: number; lastHourClose: number }[] = [];
+  for (const hour of hourly) {
+    const hourOpen = new Date(hour.time);
+    if (!isForexTradingHour(hourOpen)) continue;
+    const openMs = periodOpen(hourOpen, timeframe).getTime();
+    const lastHourClose = hourOpen.getTime() + HOUR_MS;
+    const current = periods.at(-1);
+    if (current?.bar.time === instant(openMs)) {
+      const bar = current.bar;
+      periods[periods.length - 1] = {
+        bar: {
+          ...bar,
+          mid: merge(bar.mid, hour.mid),
+          bid: mergeSide(bar.bid, hour.bid),
+          ask: mergeSide(bar.ask, hour.ask),
+          volume: bar.volume === null || hour.volume === null ? null : bar.volume + hour.volume,
+        },
+        firstHourOpen: current.firstHourOpen,
+        lastHourClose,
       };
     } else {
-      bars.push({
-        ...hour,
-        time: open,
-        session: forexSessionOf(new Date(openMs)),
-        asOf: instant(openMs + hours * HOUR_MS),
+      periods.push({
+        bar: {
+          ...hour,
+          time: instant(openMs),
+          session: forexSessionOf(new Date(openMs)),
+          asOf: instant(openMs + hours * HOUR_MS),
+        },
+        firstHourOpen: hourOpen.getTime(),
+        lastHourClose,
       });
     }
   }
-  return bars.filter(
-    (bar) => new Date(bar.time).getTime() >= dataStart && new Date(bar.asOf).getTime() <= dataEnd,
-  );
+  return periods
+    .filter(
+      ({ bar, firstHourOpen, lastHourClose }) =>
+        firstHourOpen === new Date(bar.time).getTime() &&
+        lastHourClose === new Date(bar.asOf).getTime(),
+    )
+    .map(({ bar }) => bar);
 }

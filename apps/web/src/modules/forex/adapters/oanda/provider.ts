@@ -3,6 +3,7 @@ import type { DecimalString } from "@fetha/contracts";
 
 import {
   fetchJson,
+  MAX_BARS_PER_REQUEST,
   type ForexDataProvider,
   type KeyCheck,
   type ProviderResult,
@@ -15,7 +16,6 @@ import {
   type ForexPair,
   type OandaEnvironment,
 } from "../../forex-types";
-import { MAX_BARS_PER_REQUEST } from "../../refresh-plan";
 
 import {
   oandaAccountsSchema,

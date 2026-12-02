@@ -1,7 +1,9 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { MAX_BARS_PER_REQUEST, planRefresh, TWELVE_DATA_BASIC_LIMITS } from "./refresh-plan";
+import { TWELVE_DATA_BASIC_LIMITS } from "./adapters/twelve-data/provider";
+import { MAX_BARS_PER_REQUEST } from "./forex-data-provider";
+import { planRefresh } from "./refresh-plan";
 import type { ForexPair } from "./forex-types";
 
 const now = new Date("2026-12-02T22:47:00Z");

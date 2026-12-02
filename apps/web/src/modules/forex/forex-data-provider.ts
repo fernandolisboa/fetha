@@ -1,5 +1,13 @@
 import type { ForexHourlyBar, ForexInstrumentSpec, ForexPair, ForexSource } from "./forex-types";
-import type { QuotaLimits } from "./refresh-plan";
+
+// Both providers cap one request at 5000 bars: a first fetch asks for that many hourly bars,
+// about ten months of forex hours.
+export const MAX_BARS_PER_REQUEST = 5000;
+
+export interface QuotaLimits {
+  perMinute: number;
+  perDay: number;
+}
 
 export type ProviderFailure =
   "key_invalid" | "not_found" | "unexpected_shape" | "no_response" | "provider_error";

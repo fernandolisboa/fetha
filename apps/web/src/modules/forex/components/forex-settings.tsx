@@ -47,19 +47,17 @@ import { t } from "../strings";
 const TWELVE_DATA_KEYS_URL = "https://twelvedata.com/account/api-keys";
 const OANDA_GUIDE_URL = "https://developer.oanda.com/rest-live-v20/introduction/";
 
-export interface ForexSettingsPanelProps {
-  pairs: ForexPair[];
-  oandaEnvironment: OandaEnvironment;
+export function ForexKeysPanel({
+  twelveData,
+  oanda,
+  oandaEnvironment,
+}: {
   twelveData: KeyStatus;
   oanda: KeyStatus;
-  source: ForexSource | null;
-  coverage: PairCoverage[];
-  creditsToday: number | null;
-}
-
-export function ForexSettingsPanel(props: ForexSettingsPanelProps) {
+  oandaEnvironment: OandaEnvironment;
+}) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <p className="text-muted-foreground border-l-2 pl-3 text-xs">{t.panel.notice}</p>
       <KeySection
         source="twelve_data"
@@ -67,7 +65,7 @@ export function ForexSettingsPanel(props: ForexSettingsPanelProps) {
         help={t.twelveData.help}
         link={{ href: TWELVE_DATA_KEYS_URL, label: t.twelveData.link }}
         placeholder={t.twelveData.placeholder}
-        status={props.twelveData}
+        status={twelveData}
       />
       <KeySection
         source="oanda"
@@ -75,14 +73,8 @@ export function ForexSettingsPanel(props: ForexSettingsPanelProps) {
         help={t.oanda.help}
         link={{ href: OANDA_GUIDE_URL, label: t.oanda.link }}
         placeholder={t.oanda.placeholder}
-        status={props.oanda}
-        environment={props.oandaEnvironment}
-      />
-      <PairsSection pairs={props.pairs} />
-      <DataSection
-        source={props.source}
-        coverage={props.coverage}
-        creditsToday={props.creditsToday}
+        status={oanda}
+        environment={oandaEnvironment}
       />
     </div>
   );
@@ -259,7 +251,7 @@ function KeySection({
   );
 }
 
-function PairsSection({ pairs: initial }: { pairs: ForexPair[] }) {
+export function ForexPairsPanel({ pairs: initial }: { pairs: ForexPair[] }) {
   const [pairs, setPairs] = useState(initial);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -287,11 +279,7 @@ function PairsSection({ pairs: initial }: { pairs: ForexPair[] }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 border-t pt-4" aria-labelledby="forex-pairs-title">
-      <h3 id="forex-pairs-title" className="text-sm font-medium">
-        {t.pairs.title}
-      </h3>
-      <p className="text-muted-foreground text-xs">{t.pairs.help}</p>
+    <div className="flex flex-col gap-3">
       <ul className="flex flex-wrap gap-2">
         {pairs.map((pair) => (
           <li
@@ -339,7 +327,7 @@ function PairsSection({ pairs: initial }: { pairs: ForexPair[] }) {
         </Button>
       </form>
       {error ? <ErrorNotice>{error}</ErrorNotice> : null}
-    </section>
+    </div>
   );
 }
 
@@ -373,7 +361,7 @@ function refreshSummary(result: RefreshForexActionResult): { text: string; error
   }
 }
 
-function DataSection({
+export function ForexDataPanel({
   source,
   coverage,
   creditsToday,
@@ -402,10 +390,7 @@ function DataSection({
   }
 
   return (
-    <section className="flex flex-col gap-2 border-t pt-4" aria-labelledby="forex-data-title">
-      <h3 id="forex-data-title" className="text-sm font-medium">
-        {t.data.title}
-      </h3>
+    <div className="flex flex-col gap-3">
       {source === null ? (
         <p className="text-muted-foreground text-xs">{t.data.off}</p>
       ) : (
@@ -467,6 +452,6 @@ function DataSection({
           </p>
         )
       ) : null}
-    </section>
+    </div>
   );
 }

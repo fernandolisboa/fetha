@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-02
 ---
 
-# Forex data is fetched on demand with each user's own provider key (#412, amends 0007)
+# Forex data is fetched on demand with each user's own provider key (#412, amends 0007, 0068)
 
 ## Context
 
@@ -40,8 +40,8 @@ requests, so batching saves no credit.
    replaced by the other provider.
 3. **The owner's reading of the Twelve Data license: option (a), decided 2026-11-27 on #412.**
    Twelve Data's free data feeds computations only (signals, levels, sizes). Candle charts draw
-   only OANDA data: `getMyForexChartBars` answers null for any other source, so no screen can
-   chart Twelve Data bars by accident. Without an OANDA token there is no candle chart.
+   only OANDA data: `getMyForexChartBars` answers null for any other source, and it is the only
+   entry point a chart may read; `getMyForexBars` is for computations. Without an OANDA token there is no candle chart.
 4. **Hourly bars only, aggregated on read.** Each provider is asked for closed hourly bars
    (`interval=1h&timezone=UTC`, `granularity=H1&price=MBA`); a bar still forming, or opening while
    the market is closed, is dropped. 240m and D1 bars are built from them on read, aligned to the
@@ -49,7 +49,10 @@ requests, so batching saves no credit.
    neither end of the series a partial bar. This one rule sidesteps both providers' own daily
    cuts. Each bar carries its session date and close instant, the fields the engine's `Candle`
    takes. Until the engine's `forexCalendar` (#413, ADR-0083) is on `main`, the rule lives in one
-   stub file, `forex/forex-calendar.ts`, to be swapped for it.
+   stub file, `forex/forex-calendar.ts`, to be swapped for it, and the pair, timeframe and spec
+   types live in `forex/forex-types.ts`, to be replaced by `@fetha/contracts`' own. A bar is kept
+   only when its opening and closing hours are both cached, so a gap never yields a bar with a
+   wrong open or close.
 5. **On demand, within the quota.** No cron. A refresh skips pairs already holding the newest
    closed hourly bar (all of them over the weekend), asks the stalest first, a full 5000-bar page
    for a pair never fetched and only the missing hours otherwise, and never plans more Twelve Data
