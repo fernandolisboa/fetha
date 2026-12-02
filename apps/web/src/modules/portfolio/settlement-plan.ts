@@ -7,7 +7,12 @@ import {
   type SessionDate,
   type Ticker,
 } from "@fetha/contracts";
-import type { CorporateActionFactor, LegSettlement, SettlementOutcome } from "@fetha/engine";
+import type {
+  CorporateActionFactor,
+  LegSettlement,
+  SettlementOutcome,
+  SettlementProposal,
+} from "@fetha/engine";
 
 import { splitFactorProduct } from "./corporate-action-basis";
 import type { AssetClass, FillSide } from "./schema";
@@ -175,4 +180,39 @@ export function planSettlement(
     }
   }
   return { ok: true, fills };
+}
+
+export interface ShownSettlementLeg {
+  ticker: string;
+  quantity: number;
+  cashSettlementValue: number | null;
+}
+
+// The engine's own proposal as is: each option leg's proposed outcome at the engine's settlement
+// price (the strike when the leg has no delivery fill), no costs — what the settlement dialog shows
+// before any edit.
+export function acceptProposal(
+  proposal: SettlementProposal,
+  closing: ReadonlyMap<string, number>,
+  strikes: Readonly<Record<string, string>>,
+): { choices: LegChoice[]; shown: ShownSettlementLeg[] } {
+  const choices: LegChoice[] = [];
+  const shown: ShownSettlementLeg[] = [];
+  for (const settlement of proposal.legs) {
+    if (settlement.leg.role === "stock" || settlement.outcome === "kept") continue;
+    const ticker = settlement.leg.ticker;
+    const price = settlement.fills[0]?.price ?? strikes[ticker] ?? "0";
+    choices.push({
+      ticker,
+      outcome: settlement.outcome,
+      price: decimalStringSchema.parse(price),
+      costsCentavos: 0,
+    });
+    shown.push({
+      ticker,
+      quantity: closing.get(ticker) ?? settlement.leg.quantity,
+      cashSettlementValue: settlement.cashSettlementValue,
+    });
+  }
+  return { choices, shown };
 }

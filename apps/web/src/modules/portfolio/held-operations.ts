@@ -18,6 +18,8 @@ import {
   type SeriesByHolding,
 } from "./operation-plan";
 import { PortfolioRepository, type FillRecord } from "./portfolio-repository";
+import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
+import type { PortfolioKind } from "./schema";
 import { corporateActionsByUnderlying, hasExpired, seriesByHolding } from "./portfolio-service";
 import { realizedOperation, type RealizedOperationResult } from "./realized-operation";
 
@@ -28,6 +30,9 @@ export interface HeldOperation {
   openedAt: SessionDate;
   legs: OperationLeg[];
   fillIds: string[];
+  // Which ledger the operation sits in: a paper operation's decisions are scored like any other
+  // but kept out of the real track record (docs/adr/0083 item 2).
+  portfolioKind: PortfolioKind;
 }
 
 export class HeldOperationNotFoundError extends Error {
@@ -59,9 +64,10 @@ interface PlannedOperations {
 async function planMyOpenOperations(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   ids?: readonly string[],
 ): Promise<PlannedOperations> {
-  const repository = new PortfolioRepository(db, user);
+  const repository = new PortfolioRepository(db, user, portfolio);
   const wanted = ids ? new Set(ids) : null;
   const [operations, fills] = await Promise.all([
     repository.listOperations(),
@@ -105,7 +111,11 @@ export const getMyHeldOperation = cache(async (id: string): Promise<HeldOperatio
   const user = await requireUser();
   await recordAccess("portfolio_read");
   const db = getDb();
-  const planned = (await planMyOpenOperations(db, user, [id])).byId.get(id);
+  const portfolio = await new PortfoliosRepository(db, user).ofOperation(id);
+  if (!portfolio) {
+    throw new HeldOperationNotFoundError();
+  }
+  const planned = (await planMyOpenOperations(db, user, portfolio, [id])).byId.get(id);
   if (!planned?.plan.ok || planned.plan.state.legs.length === 0) {
     throw new HeldOperationNotFoundError();
   }
@@ -121,6 +131,7 @@ export const getMyHeldOperation = cache(async (id: string): Promise<HeldOperatio
     openedAt: state.openedAt,
     legs: state.legs,
     fillIds: planned.fillIds,
+    portfolioKind: portfolio.kind,
   };
 });
 
@@ -134,8 +145,24 @@ export async function getMyOpenOperationExpiries(
   }
   const user = await requireUser();
   await recordAccess("portfolio_read");
-  const { byId } = await planMyOpenOperations(getDb(), user, ids);
-  return new Map([...byId].map(([id, { plan }]) => [id, plan.ok ? heldExpiry(plan.state) : null]));
+  const db = getDb();
+  const portfolios = new PortfoliosRepository(db, user);
+  const idsByPortfolio = new Map<string, { portfolio: PortfolioRef; ids: string[] }>();
+  for (const id of new Set(ids)) {
+    const portfolio = await portfolios.ofOperation(id);
+    if (!portfolio) continue;
+    const entry = idsByPortfolio.get(portfolio.id) ?? { portfolio, ids: [] };
+    entry.ids.push(id);
+    idsByPortfolio.set(portfolio.id, entry);
+  }
+  const expiries = new Map<string, SessionDate | null>();
+  for (const { portfolio, ids: portfolioIds } of idsByPortfolio.values()) {
+    const { byId } = await planMyOpenOperations(db, user, portfolio, portfolioIds);
+    for (const [id, { plan }] of byId) {
+      expiries.set(id, plan.ok ? heldExpiry(plan.state) : null);
+    }
+  }
+  return expiries;
 }
 
 export interface OpenOperationPlanLeg extends OperationLeg {
@@ -165,8 +192,9 @@ export interface OpenOperationPlanRow {
 export async function openOperationPlansFor(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
 ): Promise<OpenOperationPlanRow[]> {
-  const { byId, series } = await planMyOpenOperations(db, user);
+  const { byId, series } = await planMyOpenOperations(db, user, portfolio);
   const rows: OpenOperationPlanRow[] = [];
   for (const [operationId, { underlying, plan }] of byId) {
     if (!plan.ok) continue;
@@ -204,7 +232,11 @@ export async function heldOperationForScoring(
   user: ScopedUser,
   request: HeldOperationScoringRequest,
 ): Promise<RealizedOperationResult | { ok: false; reason: "operation_not_found" }> {
-  const repository = new PortfolioRepository(db, user);
+  const portfolio = await new PortfoliosRepository(db, user).ofOperation(request.operationId);
+  if (!portfolio) {
+    return { ok: false, reason: "operation_not_found" };
+  }
+  const repository = new PortfolioRepository(db, user, portfolio);
   const [operations, fills] = await Promise.all([
     repository.listOperations(),
     repository.listFills(),

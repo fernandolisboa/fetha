@@ -18,8 +18,26 @@ export {
   type SaveContemplatedOperationInput,
 } from "./operations-repository";
 export { getMyOperation, getMyOperations } from "./operations-queries";
-export { getMyOperationSummary, getMyPortfolio, type OperationSummary } from "./portfolio-queries";
+export {
+  getMyOperationSummary,
+  getMyPortfolio,
+  getMyPortfolios,
+  type OperationSummary,
+} from "./portfolio-queries";
 export { loadPortfolio, recordFillsAsOperation } from "./portfolio-service";
+export {
+  MAX_ACTIVE_PAPER_PORTFOLIOS,
+  realPortfolioFor,
+  type PortfolioRef,
+} from "./portfolios-repository";
+export { deletePaperPortfolio, type DeletePaperPortfolioResult } from "./paper-deletion";
+export { paperEntryWindow, type PaperEntryWindow } from "./paper-entry";
+export {
+  simulateIntoPaper,
+  type SimulateResult,
+  type SimulateTarget,
+  type SimulatedLegs,
+} from "./paper-simulation";
 export type {
   PortfolioReadModel,
   OperationRow,

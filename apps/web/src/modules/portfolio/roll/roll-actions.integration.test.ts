@@ -1,5 +1,6 @@
 import { eq, like } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -39,6 +40,11 @@ vi.mock("@/modules/auth", async () => {
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
+async function realId(): Promise<string> {
+  if (!currentUser) throw new Error("test setup: no session");
+  return (await realPortfolio(getDb(), currentUser)).id;
+}
+
 vi.mock("@/modules/audit", async () => {
   const actual = await vi.importActual<typeof import("@/modules/audit")>("@/modules/audit");
   return { ...actual, recordAccess: () => Promise.resolve() };
@@ -46,7 +52,6 @@ vi.mock("@/modules/audit", async () => {
 
 const { buildRollProposalAction, recordRollAction } = await import("./roll-actions");
 const { recordFillAction, groupFillsAction } = await import("../portfolio-actions");
-const { PortfolioRepository } = await import("../portfolio-repository");
 
 function businessDays(startIso: string, count: number): string[] {
   const days: string[] = [];
@@ -240,6 +245,7 @@ async function signIn(label: string): Promise<CurrentUser> {
 
 async function openShortCall(market: Market): Promise<string> {
   const recorded = await recordFillAction({
+    portfolioId: await realId(),
     ticker: market.currentTicker,
     side: "sell",
     quantity: 100,
@@ -250,13 +256,17 @@ async function openShortCall(market: Market): Promise<string> {
   expect(recorded).toEqual({ status: "ok" });
   const user0 = currentUser;
   if (!user0) throw new Error("fixture setup failed");
-  const fill = (await new PortfolioRepository(getDb(), user0).listFills()).find(
+  const fill = (await (await realLedger(getDb(), user0)).listFills()).find(
     (candidate) => candidate.ticker === market.currentTicker,
   );
   if (!fill) throw new Error("fixture setup failed");
-  const grouped = await groupFillsAction({ fillIds: [fill.id], operationId: null });
+  const grouped = await groupFillsAction({
+    portfolioId: await realId(),
+    fillIds: [fill.id],
+    operationId: null,
+  });
   expect(grouped.status).toBe("ok");
-  const operation = (await new PortfolioRepository(getDb(), user0).listOperations()).find(
+  const operation = (await (await realLedger(getDb(), user0)).listOperations()).find(
     (candidate) => candidate.underlying === market.underlying,
   );
   if (!operation) throw new Error("fixture setup failed");
@@ -270,9 +280,10 @@ async function addClosedTickerHistory(market: Market, operationId: string): Prom
   const user0 = currentUser;
   if (!user0) throw new Error("fixture setup failed");
   const db = getDb();
-  const repository = new PortfolioRepository(db, user0);
+  const repository = await realLedger(db, user0);
 
   const opened = await recordFillAction({
+    portfolioId: await realId(),
     ticker: market.closedTicker,
     side: "sell",
     quantity: 100,
@@ -285,9 +296,13 @@ async function addClosedTickerHistory(market: Market, operationId: string): Prom
     (candidate) => candidate.ticker === market.closedTicker && candidate.operationId === null,
   );
   if (!openFill) throw new Error("fixture setup failed");
-  expect((await groupFillsAction({ fillIds: [openFill.id], operationId })).status).toBe("ok");
+  expect(
+    (await groupFillsAction({ portfolioId: await realId(), fillIds: [openFill.id], operationId }))
+      .status,
+  ).toBe("ok");
 
   const closed = await recordFillAction({
+    portfolioId: await realId(),
     ticker: market.closedTicker,
     side: "buy",
     quantity: 100,
@@ -300,7 +315,10 @@ async function addClosedTickerHistory(market: Market, operationId: string): Prom
     (candidate) => candidate.ticker === market.closedTicker && candidate.operationId === null,
   );
   if (!closeFill) throw new Error("fixture setup failed");
-  expect((await groupFillsAction({ fillIds: [closeFill.id], operationId })).status).toBe("ok");
+  expect(
+    (await groupFillsAction({ portfolioId: await realId(), fillIds: [closeFill.id], operationId }))
+      .status,
+  ).toBe("ok");
 }
 
 describe("buildRollProposalAction", () => {
@@ -309,7 +327,7 @@ describe("buildRollProposalAction", () => {
     await signIn("build-ok");
     const operationId = await openShortCall(market);
 
-    const result = await buildRollProposalAction({ operationId });
+    const result = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
     expect(result.proposal.underlying).toBe(market.underlying);
@@ -340,7 +358,7 @@ describe("buildRollProposalAction", () => {
     await signIn("build-unpriceable");
     const operationId = await openShortCall(market);
 
-    const result = await buildRollProposalAction({ operationId });
+    const result = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(result).toEqual({ status: "error", error: "unpriceable" });
   });
 
@@ -348,6 +366,7 @@ describe("buildRollProposalAction", () => {
     const market = await seedMarket();
     const owner = await signIn("no-option-legs");
     const recorded = await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 100,
@@ -356,13 +375,16 @@ describe("buildRollProposalAction", () => {
       costs: "",
     });
     expect(recorded).toEqual({ status: "ok" });
-    const fill = (await new PortfolioRepository(getDb(), owner).listFills())[0];
+    const fill = (await (await realLedger(getDb(), owner)).listFills())[0];
     if (!fill) throw new Error("fixture setup failed");
-    await groupFillsAction({ fillIds: [fill.id], operationId: null });
-    const operation = (await new PortfolioRepository(getDb(), owner).listOperations())[0];
+    await groupFillsAction({ portfolioId: await realId(), fillIds: [fill.id], operationId: null });
+    const operation = (await (await realLedger(getDb(), owner)).listOperations())[0];
     if (!operation) throw new Error("fixture setup failed");
 
-    const result = await buildRollProposalAction({ operationId: operation.id });
+    const result = await buildRollProposalAction({
+      portfolioId: await realId(),
+      operationId: operation.id,
+    });
     expect(result).toEqual({ status: "error", error: "no_option_legs" });
   });
 
@@ -372,7 +394,7 @@ describe("buildRollProposalAction", () => {
     const operationId = await openShortCall(market);
     await signIn("iso-b");
 
-    const result = await buildRollProposalAction({ operationId });
+    const result = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(result).toEqual({ status: "error", error: "not_found" });
   });
 });
@@ -383,7 +405,7 @@ describe("recordRollAction", () => {
     const owner = await signIn("record-ok");
     const operationId = await openShortCall(market);
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
@@ -395,6 +417,7 @@ describe("recordRollAction", () => {
       costs: "",
     });
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EXECUTION_SESSION,
       closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
@@ -403,7 +426,7 @@ describe("recordRollAction", () => {
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
 
-    const operations = await new PortfolioRepository(getDb(), owner).listOperations();
+    const operations = await (await realLedger(getDb(), owner)).listOperations();
     const source = operations.find((candidate) => candidate.id === operationId);
     const created = operations.find((candidate) => candidate.id === result.newOperationId);
     expect(source).toMatchObject({ status: "closed", rolledFromOperationId: null });
@@ -415,7 +438,7 @@ describe("recordRollAction", () => {
     const owner = await signIn("record-session");
     const operationId = await openShortCall(market);
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
@@ -427,6 +450,7 @@ describe("recordRollAction", () => {
       costs: "",
     });
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EXECUTION_SESSION,
       closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
@@ -436,7 +460,7 @@ describe("recordRollAction", () => {
     if (result.status !== "ok") return;
 
     expect(EXECUTION_SESSION).not.toBe(ANCHOR_SESSION);
-    const repository = new PortfolioRepository(getDb(), owner);
+    const repository = await realLedger(getDb(), owner);
     const operations = await repository.listOperations();
     const source = operations.find((candidate) => candidate.id === operationId);
     const created = operations.find((candidate) => candidate.id === result.newOperationId);
@@ -461,7 +485,7 @@ describe("recordRollAction", () => {
       })
       .onConflictDoNothing();
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
@@ -473,6 +497,7 @@ describe("recordRollAction", () => {
       costs: "",
     });
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EARLY_SESSION,
       closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
@@ -487,7 +512,7 @@ describe("recordRollAction", () => {
     const operationId = await openShortCall(market);
     await addClosedTickerHistory(market, operationId);
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
@@ -499,6 +524,7 @@ describe("recordRollAction", () => {
       costs: "",
     });
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EXECUTION_SESSION,
       closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
@@ -507,7 +533,7 @@ describe("recordRollAction", () => {
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
 
-    const operations = await new PortfolioRepository(getDb(), owner).listOperations();
+    const operations = await (await realLedger(getDb(), owner)).listOperations();
     expect(operations.find((candidate) => candidate.id === operationId)?.status).toBe("closed");
     expect(operations.find((candidate) => candidate.id === result.newOperationId)?.status).toBe(
       "open",
@@ -519,7 +545,7 @@ describe("recordRollAction", () => {
     await signIn("record-future-session");
     const operationId = await openShortCall(market);
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
@@ -531,6 +557,7 @@ describe("recordRollAction", () => {
       costs: "",
     });
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: NEXT_EXPIRY,
       closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
@@ -544,11 +571,12 @@ describe("recordRollAction", () => {
     await signIn("record-conflict");
     const operationId = await openShortCall(market);
 
-    const proposal = await buildRollProposalAction({ operationId });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
     expect(proposal.status).toBe("ok");
     if (proposal.status !== "ok") return;
 
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EXECUTION_SESSION,
       closingFills: [
@@ -574,6 +602,7 @@ describe("recordRollAction", () => {
     await signIn("record-iso-b");
 
     const result = await recordRollAction({
+      portfolioId: await realId(),
       operationId,
       session: EXECUTION_SESSION,
       closingFills: [

@@ -7,6 +7,7 @@ import { optionSeries } from "@/modules/market-data/schema";
 import type { FillSide } from "@/modules/portfolio/schema";
 import { planOperation } from "@/modules/portfolio/operation-plan";
 import { PortfolioRepository, type PlanFromFills } from "@/modules/portfolio/portfolio-repository";
+import { PortfoliosRepository, type PortfolioRef } from "@/modules/portfolio/portfolios-repository";
 import { seriesByHolding } from "@/modules/portfolio/portfolio-service";
 
 export interface StockFillSeed {
@@ -59,8 +60,13 @@ async function insertAndGroup(
   owner: ScopedUser,
   operationId: string | null,
   fills: readonly FillSeed[],
+  portfolio?: PortfolioRef,
 ): Promise<{ operationId: string; fillIds: string[] }> {
-  const repository = new PortfolioRepository(db, owner);
+  const portfolios = new PortfoliosRepository(db, owner);
+  const target =
+    (operationId ? await portfolios.ofOperation(operationId) : portfolio) ??
+    (await portfolios.real());
+  const repository = new PortfolioRepository(db, owner, target);
   await repository.insertFills(
     fills.map((fill) => ({
       ticker: fill.ticker,
@@ -71,7 +77,7 @@ async function insertAndGroup(
       session: fill.session,
       costsCentavos: fill.costsCentavos ?? 0,
       expiry: fill.expiry ?? null,
-      source: "manual" as const,
+      source: target.kind === "paper" ? ("paper" as const) : ("manual" as const),
       importKey: null,
     })),
   );
@@ -93,16 +99,17 @@ async function insertAndGroup(
   return { operationId: grouped.operationId, fillIds };
 }
 
-// A real-portfolio operation grouped from the given fills, the way the
-// /carteira grouping action builds one, for integration tests of the
-// held-operation decision origin (ADR-0022). Assumes the owner has no other
-// ungrouped fill.
+// An operation grouped from the given fills, the way the /carteira grouping
+// action builds one, for integration tests of the held-operation decision
+// origin (ADR-0022): in the real portfolio unless a paper one is given.
+// Assumes the portfolio has no other ungrouped fill.
 export function seedOperation(
   db: Database,
   owner: ScopedUser,
   fills: readonly FillSeed[],
+  portfolio?: PortfolioRef,
 ): Promise<{ operationId: string; fillIds: string[] }> {
-  return insertAndGroup(db, owner, null, fills);
+  return insertAndGroup(db, owner, null, fills, portfolio);
 }
 
 export function seedStockOperation(

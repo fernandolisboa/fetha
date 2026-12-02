@@ -61,6 +61,10 @@ export const heldOperationDecisionInputsSchema = z.strictObject({
   openedAt: sessionDateSchema,
   legs: z.array(contemplatedLegSchema.extend({ entryPrice: decimalStringSchema })).min(1),
   fillIds: z.array(z.string().min(1)).min(1),
+  // docs/adr/0083 item 2: a decision on a paper operation is scored like any other but kept out
+  // of the real track record. Absent on decisions recorded before paper portfolios existed, which
+  // were all on the real portfolio.
+  portfolioKind: z.enum(["real", "paper"]).optional(),
 });
 export type HeldOperationDecisionInputs = z.infer<typeof heldOperationDecisionInputsSchema>;
 

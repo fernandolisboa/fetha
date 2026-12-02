@@ -49,7 +49,14 @@ export const getMyDecisionScores = cache(
 export const getMyTrackRecordStats = cache(async (): Promise<TrackRecordStats> => {
   const repository = await forCurrentUser(getDb(), DecisionScoresRepository);
   await recordAccess("decisions_read");
-  return repository.trackRecordStats();
+  return repository.trackRecordStats("real");
+});
+
+// The paper portfolios' own record (docs/adr/0083 item 2), shown in its own panel.
+export const getMyPaperTrackRecordStats = cache(async (): Promise<TrackRecordStats> => {
+  const repository = await forCurrentUser(getDb(), DecisionScoresRepository);
+  await recordAccess("decisions_read");
+  return repository.trackRecordStats("paper");
 });
 
 // SignalRow's own "answered" state (brief item 5), batched over the given

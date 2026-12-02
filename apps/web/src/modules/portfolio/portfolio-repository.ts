@@ -10,10 +10,11 @@ import {
 
 import type { Database, Transaction } from "@/db/client";
 import { postgresErrorOf } from "@/db/pg-error";
-import { UserScopedRepository } from "@/lib/user-scoped-repository";
+import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
 import type { GroupRefusal } from "./operation-plan";
+import type { PortfolioRef } from "./portfolios-repository";
 import {
   fills,
   operations,
@@ -155,12 +156,26 @@ class RollRefusal extends Error {
   }
 }
 
+// One portfolio's ledger (docs/adr/0083): every read and write is scoped by the session user and
+// by a portfolio that user's own `PortfoliosRepository` resolved, never a raw id.
 export class PortfolioRepository extends UserScopedRepository {
+  constructor(
+    db: Database,
+    user: ScopedUser,
+    private readonly portfolio: PortfolioRef,
+  ) {
+    super(db, user);
+  }
+
+  private get portfolioId(): string {
+    return this.portfolio.id;
+  }
+
   async listFills(): Promise<FillRecord[]> {
     const rows = await this.db
       .select(FILL_COLUMNS)
       .from(fills)
-      .where(eq(fills.userId, this.userId))
+      .where(and(eq(fills.userId, this.userId), eq(fills.portfolioId, this.portfolioId)))
       .orderBy(asc(fills.session), asc(fills.seq));
     return rows.map(toFillRecord);
   }
@@ -169,7 +184,7 @@ export class PortfolioRepository extends UserScopedRepository {
     const rows = await this.db
       .select()
       .from(operations)
-      .where(eq(operations.userId, this.userId))
+      .where(and(eq(operations.userId, this.userId), eq(operations.portfolioId, this.portfolioId)))
       .orderBy(asc(operations.openedAt), asc(operations.createdAt));
     return rows.map(toOperationRecord);
   }
@@ -202,7 +217,7 @@ export class PortfolioRepository extends UserScopedRepository {
           .values(
             newFills
               .slice(start, start + INSERT_CHUNK)
-              .map((fill) => ({ ...fill, userId: this.userId })),
+              .map((fill) => ({ ...fill, userId: this.userId, portfolioId: this.portfolioId })),
           )
           .onConflictDoNothing({
             target: [fills.userId, fills.importKey],
@@ -226,14 +241,28 @@ export class PortfolioRepository extends UserScopedRepository {
       await this.db
         .update(fills)
         .set({ expiry })
-        .where(and(eq(fills.id, id), eq(fills.userId, this.userId), isNull(fills.expiry)));
+        .where(
+          and(
+            eq(fills.id, id),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+            isNull(fills.expiry),
+          ),
+        );
     }
   }
 
   async deleteUnassignedFill(id: string): Promise<WriteResult> {
     const deleted = await this.db
       .delete(fills)
-      .where(and(eq(fills.id, id), eq(fills.userId, this.userId), isNull(fills.operationId)))
+      .where(
+        and(
+          eq(fills.id, id),
+          eq(fills.userId, this.userId),
+          eq(fills.portfolioId, this.portfolioId),
+          isNull(fills.operationId),
+        ),
+      )
       .returning({ id: fills.id });
     return deleted.length === 1 ? { ok: true } : { ok: false, reason: "not_found" };
   }
@@ -262,6 +291,7 @@ export class PortfolioRepository extends UserScopedRepository {
             and(
               eq(operations.id, operationId),
               eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
               eq(operations.status, "open"),
             ),
           )
@@ -274,7 +304,12 @@ export class PortfolioRepository extends UserScopedRepository {
         .select(FILL_COLUMNS)
         .from(fills)
         .where(
-          and(inArray(fills.id, ids), eq(fills.userId, this.userId), isNull(fills.operationId)),
+          and(
+            inArray(fills.id, ids),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+            isNull(fills.operationId),
+          ),
         )
         .for("update");
       if (selected.length !== ids.length) {
@@ -284,7 +319,13 @@ export class PortfolioRepository extends UserScopedRepository {
         ? await tx
             .select(FILL_COLUMNS)
             .from(fills)
-            .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)))
+            .where(
+              and(
+                eq(fills.operationId, operationId),
+                eq(fills.userId, this.userId),
+                eq(fills.portfolioId, this.portfolioId),
+              ),
+            )
             .for("update")
         : [];
 
@@ -298,11 +339,17 @@ export class PortfolioRepository extends UserScopedRepository {
         await tx
           .update(operations)
           .set(planned.state)
-          .where(and(eq(operations.id, targetId), eq(operations.userId, this.userId)));
+          .where(
+            and(
+              eq(operations.id, targetId),
+              eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
+            ),
+          );
       } else {
         const [created] = await tx
           .insert(operations)
-          .values({ ...planned.state, userId: this.userId })
+          .values({ ...planned.state, userId: this.userId, portfolioId: this.portfolioId })
           .returning({ id: operations.id });
         targetId = created?.id ?? null;
       }
@@ -312,7 +359,13 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(fills)
         .set({ operationId: targetId })
-        .where(and(inArray(fills.id, ids), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            inArray(fills.id, ids),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true, operationId: targetId };
     };
     if (outerTx) {
@@ -341,6 +394,7 @@ export class PortfolioRepository extends UserScopedRepository {
           and(
             eq(operations.id, operationId),
             eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
             eq(operations.status, "open"),
           ),
         )
@@ -351,10 +405,22 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(fills)
         .set({ operationId: null })
-        .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            eq(fills.operationId, operationId),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       await tx
         .delete(operations)
-        .where(and(eq(operations.id, operationId), eq(operations.userId, this.userId)));
+        .where(
+          and(
+            eq(operations.id, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true };
     });
   }
@@ -376,6 +442,7 @@ export class PortfolioRepository extends UserScopedRepository {
           and(
             eq(operations.id, operationId),
             eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
             eq(operations.status, "open"),
           ),
         )
@@ -386,7 +453,13 @@ export class PortfolioRepository extends UserScopedRepository {
       const current = await tx
         .select({ id: fills.id })
         .from(fills)
-        .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            eq(fills.operationId, operationId),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       const expected = new Set(expectedFillIds);
       if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
         return { ok: false, reason: "conflict" };
@@ -396,6 +469,7 @@ export class PortfolioRepository extends UserScopedRepository {
           settlementFills.map((fill) => ({
             ...fill,
             userId: this.userId,
+            portfolioId: this.portfolioId,
             operationId,
             source: "settlement" as const,
             importKey: null,
@@ -405,7 +479,13 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(operations)
         .set({ status: "expired", closedAt })
-        .where(and(eq(operations.id, operationId), eq(operations.userId, this.userId)));
+        .where(
+          and(
+            eq(operations.id, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true };
     });
   }
@@ -435,6 +515,7 @@ export class PortfolioRepository extends UserScopedRepository {
             and(
               eq(operations.id, operationId),
               eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
               eq(operations.status, "open"),
             ),
           )
@@ -445,7 +526,13 @@ export class PortfolioRepository extends UserScopedRepository {
         const current = await tx
           .select(FILL_COLUMNS)
           .from(fills)
-          .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)))
+          .where(
+            and(
+              eq(fills.operationId, operationId),
+              eq(fills.userId, this.userId),
+              eq(fills.portfolioId, this.portfolioId),
+            ),
+          )
           .for("update");
         const expected = new Set(expectedFillIds);
         if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
@@ -459,7 +546,14 @@ export class PortfolioRepository extends UserScopedRepository {
           closingFills.length > 0
             ? await tx
                 .insert(fills)
-                .values(closingFills.map((fill) => ({ ...fill, userId: this.userId, operationId })))
+                .values(
+                  closingFills.map((fill) => ({
+                    ...fill,
+                    userId: this.userId,
+                    portfolioId: this.portfolioId,
+                    operationId,
+                  })),
+                )
                 .returning(FILL_COLUMNS)
             : [];
         const closedPlan = plan([...nonStockFills, ...insertedClosing].map(toFillRecord));
@@ -472,7 +566,13 @@ export class PortfolioRepository extends UserScopedRepository {
 
         const insertedOpening = await tx
           .insert(fills)
-          .values(openingFills.map((fill) => ({ ...fill, userId: this.userId })))
+          .values(
+            openingFills.map((fill) => ({
+              ...fill,
+              userId: this.userId,
+              portfolioId: this.portfolioId,
+            })),
+          )
           .returning(FILL_COLUMNS);
         const openedPlan = plan([...stockFills, ...insertedOpening].map(toFillRecord));
         if (!openedPlan.ok) {
@@ -485,13 +585,20 @@ export class PortfolioRepository extends UserScopedRepository {
         await tx
           .update(operations)
           .set({ status: "closed", closedAt: rolledAt })
-          .where(and(eq(operations.id, operationId), eq(operations.userId, this.userId)));
+          .where(
+            and(
+              eq(operations.id, operationId),
+              eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
+            ),
+          );
 
         const [created] = await tx
           .insert(operations)
           .values({
             ...openedPlan.state,
             userId: this.userId,
+            portfolioId: this.portfolioId,
             rolledFromOperationId: operationId,
           })
           .returning({ id: operations.id });
@@ -505,7 +612,13 @@ export class PortfolioRepository extends UserScopedRepository {
         await tx
           .update(fills)
           .set({ operationId: created.id })
-          .where(and(inArray(fills.id, carriedIds), eq(fills.userId, this.userId)));
+          .where(
+            and(
+              inArray(fills.id, carriedIds),
+              eq(fills.userId, this.userId),
+              eq(fills.portfolioId, this.portfolioId),
+            ),
+          );
         return created.id;
       });
       return { ok: true, newOperationId };

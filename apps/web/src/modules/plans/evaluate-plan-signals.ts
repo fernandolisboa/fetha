@@ -3,7 +3,7 @@ import { sessionDateSchema } from "@fetha/contracts";
 import type { Database } from "@/db/client";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { tradingSessionForDate } from "@/modules/market-data";
-import { loadPortfolio, type OperationRow } from "@/modules/portfolio";
+import { loadPortfolio, realPortfolioFor, type OperationRow } from "@/modules/portfolio";
 
 import { executedPlanUserIds } from "./executed-plan-users";
 import {
@@ -92,7 +92,12 @@ export async function evaluatePlanSignals(
     }
     const scopedUser: ScopedUser = { id: userId };
     try {
-      const portfolio = await loadPortfolio(db, scopedUser, at);
+      const portfolio = await loadPortfolio(
+        db,
+        scopedUser,
+        await realPortfolioFor(db, scopedUser),
+        at,
+      );
       const operationIds = portfolio.operations.map((row) => row.operation.id);
       const plans = await new PlanRulesRepository(db, scopedUser).listByOperations(operationIds);
       const signalsRepo = new PlanSignalsRepository(db, scopedUser);

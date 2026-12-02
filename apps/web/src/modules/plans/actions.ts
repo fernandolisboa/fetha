@@ -47,6 +47,7 @@ import {
   DEFAULT_RISK_PROFILE,
   getCurrentRiskProfile,
   OperationsRepository,
+  realPortfolioFor,
   riskLimitCentavos,
 } from "@/modules/portfolio";
 import { getSuggestion, SuggestionNotFoundError } from "@/modules/radar";
@@ -321,7 +322,12 @@ async function resolvePlanContext(target: ResolvedTarget): Promise<PlanContext> 
 
   const riskProfile = (await getCurrentRiskProfile()) ?? DEFAULT_RISK_PROFILE;
   const user = await requireUser();
-  const openOperationCount = await countLiveOpenOperations(getDb(), user, at);
+  const openOperationCount = await countLiveOpenOperations(
+    getDb(),
+    user,
+    await realPortfolioFor(getDb(), user),
+    at,
+  );
   const limitCentavos = riskLimitCentavos(riskProfile);
 
   return {

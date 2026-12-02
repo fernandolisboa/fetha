@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { and, eq, inArray, isNull, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Centavos, DecimalString } from "@fetha/contracts";
 import type { DecisionKind, Score } from "@fetha/engine";
 
@@ -194,7 +194,13 @@ export class DecisionScoresRepository extends UserScopedRepository {
   // `decisions` side of the join — so a future join
   // rewrite that drops the first `WHERE` cannot silently widen this past one
   // tenant.
-  async trackRecordStats(): Promise<TrackRecordStats> {
+  //
+  // `ledger` splits the record (docs/adr/0083 item 2): decisions on paper operations are scored
+  // like any other but never mixed into the real record. The kind is the decision's own snapshot
+  // (`inputs.portfolioKind`), so this stays a query on `decisions` alone; a decision without it
+  // predates paper portfolios and was on the real one.
+  async trackRecordStats(ledger: "real" | "paper" = "real"): Promise<TrackRecordStats> {
+    const portfolioKind = sql<string>`coalesce(${decisions.inputs}->>'portfolioKind', 'real')`;
     const rows = await this.db
       .select({
         claimHeld: decisionScores.claimHeld,
@@ -210,7 +216,7 @@ export class DecisionScoresRepository extends UserScopedRepository {
         decisions,
         and(eq(decisions.id, decisionScores.decisionId), eq(decisions.userId, this.userId)),
       )
-      .where(eq(decisionScores.userId, this.userId))
+      .where(and(eq(decisionScores.userId, this.userId), eq(portfolioKind, ledger)))
       .orderBy(decisions.horizon);
 
     return computeTrackRecordStats(rows);

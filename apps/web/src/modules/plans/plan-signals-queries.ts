@@ -26,6 +26,7 @@ export interface PlanSignalListEntry {
 // for a position the user no longer holds (#381 round 2 correctness finding).
 export const getMyPlanSignals = cache(async (): Promise<PlanSignalListEntry[]> => {
   const portfolio = await getMyPortfolio();
+  if (!portfolio) return [];
   const signalsRepo = await forCurrentUser(getDb(), PlanSignalsRepository);
   const signals = await signalsRepo.listMine();
   const underlyingByOperation = new Map(
