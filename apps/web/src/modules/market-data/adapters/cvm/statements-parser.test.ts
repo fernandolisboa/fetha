@@ -1,0 +1,249 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { CvmFileFormatError } from "./parser";
+import { parseCompanyStatements } from "./statements-parser";
+import type { CompanyStatement } from "./schema";
+
+// Recorded from dados.cvm.gov.br on 2026-12-02 (itr_cia_aberta_2025.zip,
+// dfp_cia_aberta_2025.zip and itr_cia_aberta_2026.zip, regenerated
+// 2026-11-29): real rows of Petrobras (standard chart, consolidated, MIL),
+// Banco do Brasil (financial chart), Longdis (individual only, UNIDADE) and
+// Vale's first quarter (a second version, share counts filed in thousands),
+// kept latin1 with CRLF line ends as CVM ships them, trimmed to the lines
+// this ingestion reads plus a few it must ignore.
+function readEntries(directory: string): Map<string, string> {
+  const folder = path.join(import.meta.dirname, "fixtures", "statements", directory);
+  return new Map(
+    readdirSync(folder).map((name) => [
+      name,
+      readFileSync(path.join(folder, name), { encoding: "latin1" }),
+    ]),
+  );
+}
+
+const PETROBRAS = "33000167000101";
+const BANCO_DO_BRASIL = "00000000000191";
+const LONGDIS = "02338534000158";
+const VALE = "33592510000154";
+
+function find(
+  statements: readonly CompanyStatement[],
+  cnpj: string,
+  periodEnd: string,
+): CompanyStatement {
+  const statement = statements.find(
+    (candidate) => candidate.cnpj === cnpj && candidate.periodEnd === periodEnd,
+  );
+  if (!statement) {
+    throw new Error(`no statement for ${cnpj} at ${periodEnd}`);
+  }
+  return statement;
+}
+
+describe("parseCompanyStatements", () => {
+  const itr = parseCompanyStatements("itr", 2025, readEntries("itr-2025"));
+  const dfp = parseCompanyStatements("dfp", 2025, readEntries("dfp-2025"));
+
+  it("reads one statement per company, period and delivered version, with no row skipped", () => {
+    expect(itr.skipped).toBe(0);
+    expect(dfp.skipped).toBe(0);
+    expect(itr.statements).toHaveLength(10);
+    expect(dfp.statements).toHaveLength(3);
+  });
+
+  it("curates a standard consolidated quarter, normalizing MIL to reais exactly", () => {
+    expect(find(itr.statements, PETROBRAS, "2025-09-30")).toEqual({
+      cnpj: PETROBRAS,
+      document: "itr",
+      periodEnd: "2025-09-30",
+      version: 1,
+      deliveredOn: "2025-11-06",
+      companyName: "PETROLEO BRASILEIRO S.A. PETROBRAS",
+      basis: "consolidated",
+      chart: "standard",
+      fiscalYearStart: "2025-01-01",
+      quarterStart: "2025-07-01",
+      revenueQuarter: "127906000000",
+      ebitQuarter: "43635000000",
+      netIncomeQuarter: "32847000000",
+      revenueYearToDate: "370178000000",
+      ebitYearToDate: "117143000000",
+      netIncomeYearToDate: "94952000000",
+      totalAssets: "1212038000000",
+      currentAssets: "149361000000",
+      cash: "47675000000",
+      shortTermInvestments: "14326000000",
+      propertyPlantEquipment: "912442000000",
+      currentLiabilities: "182367000000",
+      shortTermDebt: "64216000000",
+      longTermDebt: "311867000000",
+      equity: "424961000000",
+      sharesOn: "7442231382",
+      sharesPn: "5446501379",
+      shareCountScale: "unit",
+      documentUrl:
+        "https://www.rad.cvm.gov.br/ENETCONSULTA/frmDownloadDocumento.aspx?CodigoInstituicao=1&NumeroSequencialDocumento=152792",
+    });
+  });
+
+  it("keeps the delivered version the statement entries carry, dated by its own delivery", () => {
+    const restated = find(itr.statements, PETROBRAS, "2025-06-30");
+    expect(restated.version).toBe(2);
+    expect(restated.deliveredOn).toBe("2025-08-07");
+    expect(find(itr.statements, VALE, "2025-03-31")).toMatchObject({
+      version: 2,
+      deliveredOn: "2025-04-25",
+    });
+  });
+
+  it("reads a first quarter's single income period as both the quarter and the year to date", () => {
+    const first = find(itr.statements, PETROBRAS, "2025-03-31");
+    expect(first.quarterStart).toBe("2025-01-01");
+    expect(first.fiscalYearStart).toBe("2025-01-01");
+    expect(first.ebitQuarter).toBe(first.ebitYearToDate);
+  });
+
+  it("reads an annual statement's income as its year to date, with no quarter", () => {
+    expect(find(dfp.statements, PETROBRAS, "2025-12-31")).toMatchObject({
+      document: "dfp",
+      fiscalYearStart: "2025-01-01",
+      quarterStart: null,
+      revenueQuarter: null,
+      ebitQuarter: null,
+      netIncomeQuarter: null,
+      shareCountScale: "unit",
+    });
+  });
+
+  it("falls back to the individual statement only when no consolidated one exists, in UNIDADE", () => {
+    expect(find(itr.statements, LONGDIS, "2025-09-30")).toMatchObject({
+      basis: "individual",
+      chart: "standard",
+      ebitQuarter: "-26292",
+      ebitYearToDate: "-179813",
+      netIncomeYearToDate: "-179450",
+      cash: "1",
+      shortTermInvestments: "98306",
+      equity: "96265",
+      sharesOn: "11238268",
+      sharesPn: "0",
+      shareCountScale: "unit",
+    });
+    expect(find(itr.statements, PETROBRAS, "2025-09-30").basis).toBe("consolidated");
+  });
+
+  it("marks a bank's chart financial, with no standardized EBIT or working-capital lines", () => {
+    expect(find(itr.statements, BANCO_DO_BRASIL, "2025-09-30")).toMatchObject({
+      chart: "financial",
+      revenueQuarter: null,
+      ebitQuarter: null,
+      ebitYearToDate: null,
+      currentAssets: null,
+      cash: null,
+      shortTermInvestments: null,
+      propertyPlantEquipment: null,
+      currentLiabilities: null,
+      shortTermDebt: null,
+      longTermDebt: null,
+      totalAssets: "2540770431000",
+      equity: "187149880000",
+      netIncomeQuarter: "3006743000",
+      netIncomeYearToDate: "10766859000",
+      sharesOn: "5708463641",
+      sharesPn: "0",
+      shareCountScale: "unit",
+    });
+  });
+
+  it("scales share counts a company filed in thousands, checked against its earnings per share", () => {
+    expect(find(itr.statements, VALE, "2025-03-31")).toMatchObject({
+      sharesOn: "4268780000",
+      sharesPn: "0",
+      shareCountScale: "thousand",
+    });
+  });
+});
+
+const INDEX_HEADER = "CNPJ_CIA;DT_REFER;VERSAO;DENOM_CIA;CD_CVM;CATEG_DOC;ID_DOC;DT_RECEB;LINK_DOC";
+const BALANCE_HEADER =
+  "CNPJ_CIA;DT_REFER;VERSAO;DENOM_CIA;CD_CVM;GRUPO_DFP;MOEDA;ESCALA_MOEDA;ORDEM_EXERC;DT_FIM_EXERC;CD_CONTA;DS_CONTA;VL_CONTA;ST_CONTA_FIXA";
+const RESULT_HEADER =
+  "CNPJ_CIA;DT_REFER;VERSAO;DENOM_CIA;CD_CVM;GRUPO_DFP;MOEDA;ESCALA_MOEDA;ORDEM_EXERC;DT_INI_EXERC;DT_FIM_EXERC;CD_CONTA;DS_CONTA;VL_CONTA;ST_CONTA_FIXA";
+
+function syntheticEntries(results: readonly string[]): Map<string, string> {
+  return new Map([
+    [
+      "itr_cia_aberta_2025.csv",
+      `${INDEX_HEADER}\r\n12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;ITR;1;2025-05-10;\r\n`,
+    ],
+    [
+      "itr_cia_aberta_BPA_con_2025.csv",
+      `${BALANCE_HEADER}\r\n12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;DF Consolidado - Balanço Patrimonial Ativo;REAL;UNIDADE;ÚLTIMO;2025-03-31;1;Ativo Total;1000.5000000000;S\r\n`,
+    ],
+    ["itr_cia_aberta_DRE_con_2025.csv", [RESULT_HEADER, ...results].join("\r\n")],
+  ]);
+}
+
+function resultRow(account: string, amount: string): string {
+  return `12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;DF Consolidado - Demonstração do Resultado;REAL;UNIDADE;ÚLTIMO;2025-01-01;2025-03-31;${account};Conta;${amount};S`;
+}
+
+describe("parseCompanyStatements on malformed input", () => {
+  it("keeps an UNIDADE amount's cents exactly and leaves the RAD link out when the index has none", () => {
+    const parsed = parseCompanyStatements(
+      "itr",
+      2025,
+      syntheticEntries([resultRow("3.05", "123456789012345.6700000000")]),
+    );
+    expect(parsed.statements[0]).toMatchObject({
+      totalAssets: "1000.5",
+      ebitYearToDate: "123456789012345.67",
+      documentUrl: null,
+      shareCountScale: "unknown",
+      sharesOn: null,
+    });
+  });
+
+  it("counts an in-scope row its schema rejects as skipped, and ignores out-of-scope ones", () => {
+    const parsed = parseCompanyStatements(
+      "itr",
+      2025,
+      syntheticEntries([resultRow("3.05", "not-a-number"), resultRow("3.04.02", "garbage")]),
+    );
+    expect(parsed.skipped).toBe(1);
+    expect(parsed.statements[0]?.ebitYearToDate).toBeNull();
+  });
+
+  it("fails the whole file past the malformed-row threshold instead of landing part of it", () => {
+    const broken = Array.from({ length: 21 }, () => resultRow("3.05", "x"));
+    expect(() => parseCompanyStatements("itr", 2025, syntheticEntries(broken))).toThrow(
+      CvmFileFormatError,
+    );
+  });
+
+  it("counts a line whose field count differs from the header's as skipped", () => {
+    const parsed = parseCompanyStatements(
+      "itr",
+      2025,
+      syntheticEntries([`${resultRow("3.05", "10")};extra`]),
+    );
+    expect(parsed.skipped).toBe(1);
+  });
+
+  it("skips a statement whose version the index does not list", () => {
+    const entries = syntheticEntries([resultRow("3.05", "10")]);
+    entries.set("itr_cia_aberta_2025.csv", `${INDEX_HEADER}\r\n`);
+    const parsed = parseCompanyStatements("itr", 2025, entries);
+    expect(parsed.statements).toEqual([]);
+    expect(parsed.skipped).toBe(1);
+  });
+
+  it("fails on an entry missing a column it reads", () => {
+    const entries = syntheticEntries([]);
+    entries.set("itr_cia_aberta_2025.csv", "CNPJ_CIA;DT_REFER\r\n");
+    expect(() => parseCompanyStatements("itr", 2025, entries)).toThrow(CvmFileFormatError);
+  });
+});
