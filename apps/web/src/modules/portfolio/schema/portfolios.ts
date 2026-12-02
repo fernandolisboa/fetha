@@ -40,7 +40,7 @@ export const portfolios = pgTable(
     ),
     check(
       "portfolios_starting_cash_check",
-      sql`(${table.kind} = 'real' and ${table.startingCashCentavos} is null) or (${table.kind} = 'paper' and ${table.startingCashCentavos} > 0)`,
+      sql`(${table.kind} = 'real' and ${table.startingCashCentavos} is null) or (${table.kind} = 'paper' and coalesce(${table.startingCashCentavos}, 0) > 0)`,
     ),
     check(
       "portfolios_real_not_archived_check",

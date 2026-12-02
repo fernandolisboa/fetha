@@ -4171,7 +4171,7 @@
         },
         "portfolios_starting_cash_check": {
           "name": "portfolios_starting_cash_check",
-          "value": "(\"portfolios\".\"kind\" = 'real' and \"portfolios\".\"starting_cash_centavos\" is null) or (\"portfolios\".\"kind\" = 'paper' and \"portfolios\".\"starting_cash_centavos\" > 0)"
+          "value": "(\"portfolios\".\"kind\" = 'real' and \"portfolios\".\"starting_cash_centavos\" is null) or (\"portfolios\".\"kind\" = 'paper' and coalesce(\"portfolios\".\"starting_cash_centavos\", 0) > 0)"
         },
         "portfolios_real_not_archived_check": {
           "name": "portfolios_real_not_archived_check",

@@ -117,11 +117,13 @@ export function seedStockOperation(
   owner: ScopedUser,
   ticker: Ticker,
   fills: readonly StockFillSeed[],
+  portfolio?: PortfolioRef,
 ): Promise<{ operationId: string; fillIds: string[] }> {
   return seedOperation(
     db,
     owner,
     fills.map((fill) => ({ ...fill, ticker })),
+    portfolio,
   );
 }
 

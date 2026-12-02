@@ -7,7 +7,7 @@ CREATE TABLE "portfolios" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"archived_at" timestamp with time zone,
 	CONSTRAINT "portfolios_kind_check" CHECK ("portfolios"."kind" in ('real', 'paper')),
-	CONSTRAINT "portfolios_starting_cash_check" CHECK (("portfolios"."kind" = 'real' and "portfolios"."starting_cash_centavos" is null) or ("portfolios"."kind" = 'paper' and "portfolios"."starting_cash_centavos" > 0)),
+	CONSTRAINT "portfolios_starting_cash_check" CHECK (("portfolios"."kind" = 'real' and "portfolios"."starting_cash_centavos" is null) or ("portfolios"."kind" = 'paper' and coalesce("portfolios"."starting_cash_centavos", 0) > 0)),
 	CONSTRAINT "portfolios_real_not_archived_check" CHECK ("portfolios"."kind" = 'paper' or "portfolios"."archived_at" is null),
 	CONSTRAINT "portfolios_name_check" CHECK (char_length("portfolios"."name") between 1 and 60)
 );

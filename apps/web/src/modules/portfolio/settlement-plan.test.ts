@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
-import type { CorporateActionFactor, Fill, LegSettlement } from "@fetha/engine";
+import type { CorporateActionFactor, Fill, LegSettlement, SettlementProposal } from "@fetha/engine";
 
-import { closingQuantities, planSettlement, type LegChoice } from "./settlement-plan";
+import {
+  acceptProposal,
+  closingQuantities,
+  planSettlement,
+  type LegChoice,
+} from "./settlement-plan";
 
 const underlying = "PETR4" as Ticker;
 const openedAt = "2026-09-01" as SessionDate;
@@ -432,5 +437,63 @@ describe("closingQuantities (#282)", () => {
       [worthless(100)],
     );
     expect(closing?.get("PETR4C28")).toBe(100);
+  });
+});
+
+describe("acceptProposal (docs/adr/0083 item 3)", () => {
+  function proposalOf(legs: LegSettlement[]): SettlementProposal {
+    return {
+      operationId: "op",
+      expiry,
+      underlyingClose: "30.00" as DecimalString,
+      legs,
+      notes: [],
+      provenance: { engineVersion: "test", inputs: [] },
+    } as unknown as SettlementProposal;
+  }
+
+  it("takes each option leg's proposed outcome at the engine's delivery price, with no costs", () => {
+    const exercised = exercisedLeg();
+    const worthless = exercisedLeg({
+      leg: {
+        role: "put",
+        side: "sell",
+        ticker: "PETR4P24",
+        quantity: 1 as never,
+        entryPrice: "0.40" as DecimalString,
+      },
+      outcome: "expired_worthless",
+      fills: [],
+    });
+    const stock = exercisedLeg({
+      leg: { role: "stock", side: "buy", ticker: underlying, quantity: 100 as never },
+      outcome: "kept",
+      fills: [],
+    } as unknown as Partial<LegSettlement>);
+    const closing = new Map([
+      ["PETR4C28", 100],
+      ["PETR4P24", 100],
+    ]);
+
+    expect(
+      acceptProposal(proposalOf([stock, exercised, worthless]), closing, { PETR4P24: "24.00" }),
+    ).toEqual({
+      choices: [
+        { ticker: "PETR4C28", outcome: "exercised", price: "28.00", costsCentavos: 0 },
+        { ticker: "PETR4P24", outcome: "expired_worthless", price: "24.00", costsCentavos: 0 },
+      ],
+      shown: [
+        { ticker: "PETR4C28", quantity: 100, cashSettlementValue: null },
+        { ticker: "PETR4P24", quantity: 100, cashSettlementValue: null },
+      ],
+    });
+  });
+
+  it("produces choices planSettlement accepts as they are", () => {
+    const proposal = [exercisedLeg()];
+    const closing = closingQuantities(openedAt, expiry, noActions, proposal);
+    if (!closing) throw new Error("expected closing quantities");
+    const { choices } = acceptProposal(proposalOf(proposal), closing, {});
+    expect(planSettlement(underlying, expiry, closing, proposal, choices).ok).toBe(true);
   });
 });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  quantitySchema,
   sessionDateSchema,
   tickerSchema,
   type DecimalString,
@@ -30,7 +31,12 @@ import { idSchema } from "./id-schema";
 import { removeIndexStockLegs } from "./import-index-refusal";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
 import { parsePriceInput } from "./parse-price";
-import { isPaperEntrySession, paperEntryWindow, paperFillDefaults } from "./paper-entry";
+import {
+  isPaperEntrySession,
+  paperEntryWindow,
+  paperFillCosts,
+  paperFillDefaults,
+} from "./paper-entry";
 import { PortfolioRepository, type NewFill } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 import {
@@ -277,7 +283,13 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
           };
         }
         if (priceBlank) amounts.price = defaults.defaults.price;
-        if (costsBlank) amounts.costsCentavos = defaults.defaults.costsCentavos;
+        if (costsBlank) {
+          amounts.costsCentavos = paperFillCosts(
+            defaults.assetClass,
+            amounts.price,
+            quantitySchema.parse(quantity),
+          );
+        }
       }
     }
     const resolved = await resolveFillInstrument(

@@ -7,6 +7,7 @@ import {
   type ContemplatedLeg,
   type DecimalString,
   type Instant,
+  type Quantity,
   type SessionDate,
   type Ticker,
 } from "@fetha/contracts";
@@ -86,6 +87,14 @@ export async function paperInstrument(
 
 export type PaperLegPrice = ResolveFillInstrumentInput;
 
+export function paperFillCosts(
+  assetClass: AssetClass,
+  price: DecimalString,
+  quantity: Quantity,
+): number {
+  return engine.fillCosts({ costModel: B3_DEFAULT_COST_MODEL, assetClass, price, quantity });
+}
+
 // Each leg at the reference close of the latest closed session, as the engine reads it
 // (`priceOperation` at that close: the newest close visible then, carried forward when a series
 // did not trade), with the default cost model's charge for the fill (ADR-0040). Null when any leg
@@ -117,12 +126,7 @@ export async function paperLegPrices(
       side: leg.side,
       quantity: leg.quantity,
       price,
-      costsCentavos: engine.fillCosts({
-        costModel: B3_DEFAULT_COST_MODEL,
-        assetClass: leg.role === "stock" ? "stock" : "option",
-        price,
-        quantity: leg.quantity,
-      }),
+      costsCentavos: paperFillCosts(leg.role === "stock" ? "stock" : "option", price, leg.quantity),
     });
   }
   return prices;
