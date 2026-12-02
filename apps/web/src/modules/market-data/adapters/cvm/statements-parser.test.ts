@@ -11,7 +11,9 @@ import type { CompanyStatement } from "./schema";
 // dfp_cia_aberta_2025.zip and itr_cia_aberta_2026.zip, regenerated
 // 2026-11-29): real rows of Petrobras (standard chart, consolidated, MIL),
 // Banco do Brasil (financial chart), Longdis (individual only, UNIDADE) and
-// Vale's first quarter (a second version, share counts filed in thousands),
+// Vale's first quarter (a second version, share counts filed in thousands)
+// and TIM's annual statement (a consolidated statement of zeros beside the
+// real individual one),
 // kept latin1 with CRLF line ends as CVM ships them, trimmed to the lines
 // this ingestion reads plus a few it must ignore.
 function readEntries(directory: string): Map<string, string> {
@@ -28,6 +30,7 @@ const PETROBRAS = "33000167000101";
 const BANCO_DO_BRASIL = "00000000000191";
 const LONGDIS = "02338534000158";
 const VALE = "33592510000154";
+const TIM = "02421421000111";
 
 function find(
   statements: readonly CompanyStatement[],
@@ -51,7 +54,7 @@ describe("parseCompanyStatements", () => {
     expect(itr.skipped).toBe(0);
     expect(dfp.skipped).toBe(0);
     expect(itr.statements).toHaveLength(10);
-    expect(dfp.statements).toHaveLength(3);
+    expect(dfp.statements).toHaveLength(4);
   });
 
   it("curates a standard consolidated quarter, normalizing MIL to reais exactly", () => {
@@ -133,6 +136,25 @@ describe("parseCompanyStatements", () => {
       shareCountScale: "unit",
     });
     expect(find(itr.statements, PETROBRAS, "2025-09-30").basis).toBe("consolidated");
+  });
+
+  it("takes the individual statement when the consolidated one is a placeholder of zeros", () => {
+    expect(find(dfp.statements, TIM, "2025-12-31")).toMatchObject({
+      basis: "individual",
+      chart: "standard",
+      revenueYearToDate: "26624721000",
+      ebitYearToDate: "6344032000",
+      netIncomeYearToDate: "4311984000",
+      totalAssets: "56939179000",
+      currentAssets: "13464205000",
+      cash: "3610324000",
+      shortTermInvestments: "2274316000",
+      propertyPlantEquipment: "23171451000",
+      currentLiabilities: "15201168000",
+      shortTermDebt: "925626000",
+      longTermDebt: "1853097000",
+      equity: "23977391000",
+    });
   });
 
   it("marks a bank's chart financial, with no standardized EBIT or working-capital lines", () => {
@@ -250,6 +272,13 @@ describe("parseCompanyStatements on malformed input", () => {
       syntheticEntries([`${resultRow("3.05", "10")};extra`]),
     );
     expect(parsed.skipped).toBe(1);
+  });
+
+  it("ignores out-of-scope lines with the wrong field count, however many", () => {
+    const broken = Array.from({ length: 21 }, () => `${resultRow("3.04.02", "1")};extra`);
+    const parsed = parseCompanyStatements("itr", 2025, syntheticEntries(broken));
+    expect(parsed.skipped).toBe(0);
+    expect(parsed.statements).toHaveLength(1);
   });
 
   it("skips a statement whose version the index does not list", () => {

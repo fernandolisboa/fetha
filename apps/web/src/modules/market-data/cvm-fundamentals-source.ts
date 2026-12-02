@@ -95,7 +95,7 @@ export async function ingestCvmFundamentals(
   let skippedRows = 0;
   for (const file of files) {
     if (Date.now() >= fileDeadline) {
-      return { rowCount, pending: true };
+      return { rowCount, pending: true, ...(skippedRows > 0 ? { skippedRows } : {}) };
     }
     const read = await readStatementFile(
       db,

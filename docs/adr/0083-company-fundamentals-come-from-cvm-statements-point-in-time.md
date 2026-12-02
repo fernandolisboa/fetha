@@ -69,8 +69,14 @@ amount is exact reais (never a JavaScript `number`). Earnings per share (`3.99.*
 share whatever the scale and are never multiplied.
 
 **Consolidated first.** A company's consolidated statement is stored; its individual one only
-when it files no consolidated statement for that period and version (728 of 2,085 ITR 2025
-statements).
+when it files no consolidated statement for that period and version, or files one whose every
+line is zero (731 of 2,085 ITR 2025 statements). The zeros are a placeholder beside a real
+individual statement: TIM S.A.'s DFP 2025 consolidated lines are all 0 while its individual one
+reports R$ 26.6 billion of revenue, and Rio Paranapanema and CLI Sul do the same, CLI Sul in all
+three 2025 ITRs. Re-read after that rule, DFP 2025 gives 673 statements and ITR 2025 2,085, none
+skipped, and no stored statement has zero total assets and zero equity except three new
+companies' first quarter (Belora RDVC City, Revee, OranjeBTC), whose only statement is all zero
+as filed.
 
 **Financial companies.** Banks and insurers file another chart under the same codes (`3.01`
 "Receitas de Intermediação Financeira", `1.01` "Caixa e Equivalentes de Caixa"). A statement is
@@ -86,7 +92,7 @@ billion). Net income attributable to the controlling shareholders over basic ear
 it) gives the count the company itself used; the base-10 order of its ratio to the filed count says
 `unit` (within ±0.5 of 0) or `thousand` (within ±0.5 of 3), and the counts are stored in units. Any
 other ratio, a missing or zero EPS, or a missing capital table leaves the scale `unknown` and the
-counts empty rather than guessed. ITR 2025: 903 unit, 409 thousand, 773 unknown; spot checks of
+counts empty rather than guessed. ITR 2025: 906 unit, 409 thousand, 770 unknown; spot checks of
 Itaú, Ambev, WEG, B3, Magazine Luiza, Itaúsa and Engie come out right. A company that files both
 the counts and the EPS per thousand shares would pass as `unit` and be 1,000 times too small; the
 quant review of #409 must cross-check market capitalization before it ranks on it. The 2019 zips
@@ -122,7 +128,7 @@ inflate, chunk by chunk as the download arrives, and each line is handed to the 
 it is complete, so no entry is ever held inflated whole. fflate does buffer the compressed bytes
 of an entry until it reaches that entry's end, which the 64 MB zip cap bounds. The parser keeps
 only in-scope lines
-(per-row Zod, ADR-0060's rule: more than 20 malformed in-scope rows, wrong field counts included,
+(per-row Zod, ADR-0060's rule: more than 20 malformed in-scope rows, a wrong field count included when the line's account is in scope,
 fail the whole file) and keeps what an account's description says as a label rather than the
 string, which would pin its whole inflated chunk in memory (with the strings kept, ITR 2025 peaked
 at 597 MB RSS and did not fit a 256 MB heap; with labels it runs under a 96 MB heap). Caps: 64 MB

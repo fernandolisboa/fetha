@@ -113,6 +113,21 @@ interface Columns {
   count: number;
 }
 
+function isInScope(columns: Columns, fields: readonly string[]): boolean {
+  return IN_SCOPE_ACCOUNT.test(fields[columns.index("CD_CONTA")]?.trim() ?? "");
+}
+
+// Some companies file a consolidated statement of zeros beside a real
+// individual one (TIM S.A., DFP 2025); the zeros are a placeholder, not
+// figures (docs/adr/0083).
+function carriesFigures(draft: StatementDraft): boolean {
+  const lines = [
+    ...draft.balance.values(),
+    ...[...draft.results.values()].flatMap((period) => [...period.values()]),
+  ];
+  return lines.some((line) => !line.amount.isZero());
+}
+
 export interface ParsedCompanyStatements {
   statements: CompanyStatement[];
   skipped: number;
@@ -430,10 +445,10 @@ export function createStatementsParser(form: StatementForm, year: number): State
     statement: StatementKind,
     basis: StatementBasis,
   ): void {
-    const account = fields[columns.index("CD_CONTA")]?.trim() ?? "";
-    if (!IN_SCOPE_ACCOUNT.test(account)) {
+    if (!isInScope(columns, fields)) {
       return;
     }
+    const account = fields[columns.index("CD_CONTA")]?.trim() ?? "";
     const parsed = statementRowSchema.safeParse({
       cnpj: digitsOf(fields[columns.index("CNPJ_CIA")] ?? ""),
       referenceDate: fields[columns.index("DT_REFER")]?.trim(),
@@ -492,7 +507,9 @@ export function createStatementsParser(form: StatementForm, year: number): State
       }
       const fields = line.split(";");
       if (fields.length !== columns.count) {
-        skipped += 1;
+        if (entry.kind !== "statement" || isInScope(columns, fields)) {
+          skipped += 1;
+        }
         return;
       }
       switch (entry.kind) {
@@ -510,7 +527,8 @@ export function createStatementsParser(form: StatementForm, year: number): State
     finish() {
       const statements: CompanyStatement[] = [];
       for (const [key, byBasis] of drafts) {
-        const consolidated = byBasis.get("consolidated");
+        const filed = byBasis.get("consolidated");
+        const consolidated = filed && carriesFigures(filed) ? filed : undefined;
         const basis: StatementBasis = consolidated ? "consolidated" : "individual";
         const draft = consolidated ?? byBasis.get("individual");
         const index = indexRows.get(key);

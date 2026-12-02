@@ -152,7 +152,9 @@ export interface SourceOutcome {
 // One whose provider has not published the session yet reports `pending`
 // with the rows it did write, and no succeeded marker is recorded.
 export type RunResult =
-  number | { rowCount: number; skippedRows: number } | { rowCount: number; pending: true };
+  | number
+  | { rowCount: number; skippedRows: number }
+  | { rowCount: number; pending: true; skippedRows?: number };
 
 function normalizeRunResult(result: RunResult): {
   rowCount: number;
@@ -284,7 +286,7 @@ export async function runSource(
       }
       const { rowCount, skippedRows, pending } = normalizeRunResult(await run());
       if (pending) {
-        return { rowCount, skipped: false, pending };
+        return { rowCount, skipped: false, pending, skippedRows };
       }
       const committed = await tx
         .transaction(async (savepoint) => {
