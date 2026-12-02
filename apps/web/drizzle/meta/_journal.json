@@ -379,6 +379,13 @@
       "when": 1795295031415,
       "tag": "0053_suggestion_density",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796252471093,
+      "tag": "0054_forex_data",
+      "breakpoints": true
     }
   ]
 }

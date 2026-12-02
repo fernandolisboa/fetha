@@ -1,0 +1,73 @@
+import { cache } from "react";
+
+import { getDb } from "@/db/client";
+import { readBetterAuthSecret } from "@/lib/secret-box";
+import { forCurrentUser } from "@/modules/auth";
+
+import { barsOf } from "./forex-bars";
+import {
+  activeSource,
+  ForexRepository,
+  type ForexSettingsState,
+  type PairCoverage,
+} from "./forex-repository";
+import type {
+  ForexBar,
+  ForexInstrumentSpec,
+  ForexPair,
+  ForexSource,
+  ForexTimeframe,
+} from "./forex-types";
+
+export interface ForexSettingsView extends ForexSettingsState {
+  source: ForexSource | null;
+  coverage: PairCoverage[];
+  creditsToday: number | null;
+}
+
+export const getMyForexSettings = cache(async (): Promise<ForexSettingsView> => {
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  const settings = await repository.settings(readBetterAuthSecret());
+  const source = activeSource(settings);
+  const [coverage, creditsToday] = await Promise.all([
+    source === null ? Promise.resolve([]) : repository.coverage(source),
+    settings.twelveData.configured
+      ? repository.creditsUsedToday("twelve_data", new Date())
+      : Promise.resolve(null),
+  ]);
+  return { ...settings, source, coverage, creditsToday };
+});
+
+// The forex module is on only while the key it reads with is saved and still opens.
+export async function isForexEnabled(): Promise<boolean> {
+  const settings = await getMyForexSettings();
+  if (settings.source === null) return false;
+  return settings.source === "oanda" ? settings.oanda.readable : settings.twelveData.readable;
+}
+
+// For computations only (signals, levels, sizes): whichever source is active.
+export async function getMyForexBars(
+  pair: ForexPair,
+  timeframe: ForexTimeframe,
+): Promise<{ source: ForexSource; bars: ForexBar[] } | null> {
+  const settings = await getMyForexSettings();
+  if (settings.source === null) return null;
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  const hourly = await repository.hourlyBars(settings.source, pair);
+  return { source: settings.source, bars: barsOf(hourly, timeframe) };
+}
+
+// For a chart: only bars from OANDA. Twelve Data's free plan is licensed for internal,
+// non-display use, so its bars are never drawn (owner's decision on #412, docs/adr/0084).
+export async function getMyForexChartBars(
+  pair: ForexPair,
+  timeframe: ForexTimeframe,
+): Promise<ForexBar[] | null> {
+  const data = await getMyForexBars(pair, timeframe);
+  return data?.source === "oanda" ? data.bars : null;
+}
+
+export async function getMyForexInstrumentSpecs(): Promise<ForexInstrumentSpec[]> {
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  return repository.specs();
+}

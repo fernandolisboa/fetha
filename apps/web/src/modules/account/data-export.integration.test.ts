@@ -137,6 +137,25 @@ describe("account data export", () => {
     ]);
   });
 
+  it("never exports a forex key's ciphertext or the cached prices", async () => {
+    const { userA } = await twoSeededUsers("forex");
+
+    const { text, document } = await readExport(userA);
+
+    expect(text).not.toContain("Ciphertext");
+    expect(text).not.toContain("1.085");
+    expect(document.tables.forex_settings).toEqual([
+      expect.objectContaining({
+        pairs: ["EURUSD"],
+        twelveDataKey: expect.objectContaining({ configured: true, last4: "abcd" }) as unknown,
+        oandaToken: { configured: false, last4: null, updatedAt: null },
+      }),
+    ]);
+    expect(document.tables.forex_candles).toEqual([
+      expect.objectContaining({ source: "twelve_data", pair: "EURUSD", hourlyBars: 1 }),
+    ]);
+  });
+
   it("never exports password hashes or session tokens", async () => {
     const { userA } = await twoSeededUsers("secrets");
 
