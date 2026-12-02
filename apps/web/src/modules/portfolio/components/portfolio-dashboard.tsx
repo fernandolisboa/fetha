@@ -23,7 +23,7 @@ import { t } from "../strings";
 
 import { FillsPanel, type FillRow } from "./fills-panel";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
-import { GroupExpiredButton, UngroupButton } from "./operation-buttons";
+import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 import { RollDialog } from "../roll/components/roll-dialog";
 import { SettlementDialog, type SettlementLegView } from "./settlement-dialog";
 
@@ -193,8 +193,15 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
   if (model.pendingSettlements.length === 0 && model.expiredHoldings.length === 0) {
     return null;
   }
+  const portfolioId = model.portfolio.id;
+  const settleable = model.pendingSettlements.filter(
+    (pending) => pending.proposal && pending.closingQuantities,
+  );
   return (
     <Panel title={labels.settlements.title} subtitle={labels.settlements.subtitle}>
+      {model.portfolio.kind === "paper" && settleable.length > 1 && (
+        <SettleAllButton portfolioId={portfolioId} />
+      )}
       <ul className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
         {model.pendingSettlements.map((pending) => (
           <li key={pending.operation.id} className="flex items-center justify-between gap-3 py-2">
@@ -207,6 +214,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
             </span>
             {pending.proposal && pending.closingQuantities ? (
               <SettlementDialog
+                portfolioId={portfolioId}
                 operationId={pending.operation.id}
                 underlying={pending.operation.underlying}
                 expiry={session(pending.proposal.expiry)}
@@ -238,7 +246,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
                 {labels.settlements.ungroupedHint}
               </span>
             </span>
-            <GroupExpiredButton fillIds={expired.fillIds} />
+            <GroupExpiredButton portfolioId={portfolioId} fillIds={expired.fillIds} />
           </li>
         ))}
       </ul>
@@ -348,13 +356,14 @@ function OperationsTable({
                     {decisionSlot?.(operation.id)}
                     {state?.legs.some((leg) => leg.role !== "stock") && (
                       <RollDialog
+                        portfolioId={model.portfolio.id}
                         operationId={operation.id}
                         underlying={operation.underlying}
                         today={today}
                         defaultSession={rollSessionDefault}
                       />
                     )}
-                    <UngroupButton operationId={operation.id} />
+                    <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
                   </span>
                 )}
               </TableCell>
@@ -384,7 +393,9 @@ function Summary({ model }: { model: PortfolioReadModel }) {
             valueClassName={SUMMARY_VALUE}
             label={labels.stats.cash}
             value={formatBRL(model.cash as Centavos)}
-            sub={labels.stats.cashSub}
+            sub={
+              model.portfolio.kind === "paper" ? labels.stats.cashSubPaper : labels.stats.cashSub
+            }
           />
           <StatBlock
             className={SUMMARY_STAT}
@@ -499,7 +510,11 @@ export function PortfolioDashboard({
           </Panel>
           <OpenOperationPayoffsPanel operations={model.operations} />
           <Panel title={labels.fills.title}>
-            <FillsPanel fills={fills} openOperations={openOperations} />
+            <FillsPanel
+              portfolioId={model.portfolio.id}
+              fills={fills}
+              openOperations={openOperations}
+            />
           </Panel>
         </div>
         <Summary model={model} />

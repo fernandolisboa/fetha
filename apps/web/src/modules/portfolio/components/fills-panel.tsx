@@ -30,6 +30,7 @@ import {
   groupFillsAction,
   type PortfolioActionResult,
 } from "../portfolio-actions";
+import type { FillSource } from "../schema";
 import { t } from "../strings";
 
 export interface FillRow {
@@ -40,7 +41,7 @@ export interface FillRow {
   quantity: number;
   price: DecimalString;
   costsCentavos: number;
-  source: "manual" | "b3_import" | "settlement";
+  source: FillSource;
   operationLabel: string | null;
 }
 
@@ -52,9 +53,11 @@ export interface OpenOperationOption {
 const labels = t.dashboard.fills;
 
 export function FillsPanel({
+  portfolioId,
   fills,
   openOperations,
 }: {
+  portfolioId: string;
   fills: FillRow[];
   openOperations: OpenOperationOption[];
 }) {
@@ -110,7 +113,7 @@ export function FillsPanel({
             size="sm"
             disabled={pending}
             onClick={() => {
-              run(() => groupFillsAction({ fillIds, operationId: null }));
+              run(() => groupFillsAction({ portfolioId, fillIds, operationId: null }));
             }}
           >
             {labels.groupNew}
@@ -144,7 +147,7 @@ export function FillsPanel({
                 variant="outline"
                 disabled={pending || target === ""}
                 onClick={() => {
-                  run(() => groupFillsAction({ fillIds, operationId: target }));
+                  run(() => groupFillsAction({ portfolioId, fillIds, operationId: target }));
                 }}
               >
                 {labels.addTo}
@@ -230,7 +233,7 @@ export function FillsPanel({
                       variant="ghost"
                       disabled={pending}
                       onClick={() => {
-                        run(() => deleteFillAction(fill.id));
+                        run(() => deleteFillAction({ portfolioId, id: fill.id }));
                       }}
                     >
                       {labels.delete}

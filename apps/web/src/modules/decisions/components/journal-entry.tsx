@@ -28,7 +28,9 @@ function origin(decision: DecisionListItem): string {
     return t.journal.originSignal(decision.inputs.strategyName, decision.inputs.ticker);
   }
   if (decision.inputs.originKind === "held_operation") {
-    return t.journal.originHeldOperation(decision.inputs.underlying);
+    return decision.inputs.portfolioKind === "paper"
+      ? t.journal.originPaperOperation(decision.inputs.underlying)
+      : t.journal.originHeldOperation(decision.inputs.underlying);
   }
   if (decision.inputs.originKind === "suggestion") {
     return t.journal.originSuggestion(decision.inputs.structureName, decision.inputs.underlying);

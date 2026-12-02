@@ -14,8 +14,9 @@ function toneOf(action: RollAgendaAction): string | undefined {
   return undefined;
 }
 
-export async function RollAgendaPanel() {
-  const items = await getMyRollAgenda();
+export async function RollAgendaPanel({ portfolioId = null }: { portfolioId?: string | null }) {
+  const items = await getMyRollAgenda(portfolioId);
+  const href = portfolioId ? `/carteira?carteira=${portfolioId}` : "/carteira";
 
   return (
     <Panel title={labels.title} subtitle={labels.subtitle}>
@@ -30,7 +31,7 @@ export async function RollAgendaPanel() {
             >
               <span>
                 <Link
-                  href="/carteira"
+                  href={href}
                   className="font-mono uppercase underline-offset-4 hover:underline"
                 >
                   {item.underlying}

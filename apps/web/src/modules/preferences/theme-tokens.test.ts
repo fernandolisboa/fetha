@@ -23,6 +23,8 @@ const designTokens = [
   "--down",
   "--warning",
   "--danger",
+  "--paper",
+  "--paper-soft",
   "--greek-delta",
   "--greek-gamma",
   "--greek-theta",

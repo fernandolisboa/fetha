@@ -78,12 +78,14 @@ function outcomeItems(
 }
 
 export function SettlementDialog({
+  portfolioId,
   operationId,
   underlying,
   expiry,
   underlyingClose,
   legs,
 }: {
+  portfolioId: string;
   operationId: string;
   underlying: string;
   expiry: string;
@@ -120,6 +122,7 @@ export function SettlementDialog({
     setError(null);
     startTransition(() => {
       confirmSettlementAction({
+        portfolioId,
         operationId,
         choices: optionLegs.map((leg) => ({
           ticker: leg.ticker,

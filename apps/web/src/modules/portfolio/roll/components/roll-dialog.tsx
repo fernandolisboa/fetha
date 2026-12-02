@@ -154,11 +154,13 @@ function editedNetCentavos(
 }
 
 export function RollDialog({
+  portfolioId,
   operationId,
   underlying,
   today,
   defaultSession,
 }: {
+  portfolioId: string;
   operationId: string;
   underlying: string;
   today: string;
@@ -185,7 +187,7 @@ export function RollDialog({
     setError(null);
     setProposal(null);
     startTransition(() => {
-      buildRollProposalAction({ operationId })
+      buildRollProposalAction({ portfolioId, operationId })
         .then((result) => {
           setLoading(false);
           if (result.status === "ok") {
@@ -215,6 +217,7 @@ export function RollDialog({
     });
     startTransition(() => {
       recordRollAction({
+        portfolioId,
         operationId,
         session,
         closingFills: proposal.orders.filter((order) => order.action === "close").map(toInput),

@@ -22,7 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { recordFillAction } from "../portfolio-actions";
+import { Decimal } from "decimal.js";
+import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
+
+import { formatBRL } from "@/lib/format/brl";
+import { formatSessionDate } from "@/lib/format/date-time";
+import { formatDecimal } from "@/lib/format/decimal";
+
+import { paperFillDefaultsAction, recordFillAction } from "../portfolio-actions";
 import { t } from "../strings";
 
 type Side = "buy" | "sell";
@@ -32,13 +39,71 @@ function field(data: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-export function RecordFillDialog({ today }: { today: string }) {
+// A paper portfolio's fills may only carry these sessions (docs/adr/0083 item 8): the latest
+// closed one and, once it has opened, today.
+export interface PaperSessions {
+  latestClosed: string;
+  today: string | null;
+}
+
+interface PaperDefaults {
+  price: string;
+  costs: string;
+  hint: string;
+}
+
+function sessionLabel(date: string): string {
+  return formatSessionDate(date);
+}
+
+function centavosAsInput(centavos: number): string {
+  return formatDecimal(decimalStringSchema.parse(new Decimal(centavos).div(100).toFixed(2)), 2);
+}
+
+export function RecordFillDialog({
+  today,
+  portfolioId,
+  paperSessions = null,
+}: {
+  today: string;
+  portfolioId: string;
+  paperSessions?: PaperSessions | null;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<Side>("buy");
+  const [paperSession, setPaperSession] = useState(paperSessions?.latestClosed ?? today);
+  const [defaults, setDefaults] = useState<PaperDefaults | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const labels = t.dashboard.recordDialog;
+  const paper = paperSessions !== null;
+
+  function loadDefaults(form: HTMLFormElement | null, nextSide: Side = side) {
+    if (!paper || !form) return;
+    const data = new FormData(form);
+    const ticker = field(data, "ticker").trim();
+    const quantity = field(data, "quantity").trim();
+    if (!ticker || !quantity) return;
+    startTransition(() => {
+      paperFillDefaultsAction({ portfolioId, ticker, side: nextSide, quantity })
+        .then((result) => {
+          if (result.status !== "ok") {
+            setDefaults(null);
+            return;
+          }
+          const price = formatDecimal(result.price, 2);
+          setDefaults({
+            price,
+            costs: centavosAsInput(result.costsCentavos),
+            hint: `${t.portfolios.referenceClose(price, sessionLabel(result.session))} · ${t.portfolios.estimatedCosts(formatBRL(centavosSchema.parse(result.costsCentavos)))}`,
+          });
+        })
+        .catch(() => {
+          setDefaults(null);
+        });
+    });
+  }
 
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -46,11 +111,12 @@ export function RecordFillDialog({ today }: { today: string }) {
     setError(null);
     startTransition(() => {
       recordFillAction({
+        portfolioId,
         ticker: field(data, "ticker"),
         side,
         quantity: field(data, "quantity"),
         price: field(data, "price"),
-        session: field(data, "session"),
+        session: paper ? paperSession : field(data, "session"),
         costs: field(data, "costs"),
       })
         .then((result) => {
@@ -74,7 +140,10 @@ export function RecordFillDialog({ today }: { today: string }) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setError(null);
+        if (!next) {
+          setError(null);
+          setDefaults(null);
+        }
       }}
     >
       <DialogTrigger render={<Button type="button" variant="outline" />}>
@@ -85,6 +154,7 @@ export function RecordFillDialog({ today }: { today: string }) {
           <DialogTitle>{labels.title}</DialogTitle>
         </DialogHeader>
         <form
+          id="record-fill-form"
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -100,6 +170,9 @@ export function RecordFillDialog({ today }: { today: string }) {
                 required
                 autoComplete="off"
                 className="font-mono uppercase"
+                onBlur={(event) => {
+                  loadDefaults(event.currentTarget.form);
+                }}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -111,7 +184,13 @@ export function RecordFillDialog({ today }: { today: string }) {
                 ]}
                 value={side}
                 onValueChange={(next) => {
-                  if (next === "buy" || next === "sell") setSide(next);
+                  if (next === "buy" || next === "sell") {
+                    setSide(next);
+                    loadDefaults(
+                      document.querySelector<HTMLFormElement>("#record-fill-form"),
+                      next,
+                    );
+                  }
                 }}
               >
                 <SelectTrigger aria-label={labels.side} className="w-full">
@@ -131,6 +210,9 @@ export function RecordFillDialog({ today }: { today: string }) {
                 required
                 inputMode="numeric"
                 className="font-mono tabular-nums"
+                onBlur={(event) => {
+                  loadDefaults(event.currentTarget.form);
+                }}
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -138,22 +220,54 @@ export function RecordFillDialog({ today }: { today: string }) {
               <Input
                 id="fill-price"
                 name="price"
-                required
+                required={!paper}
                 inputMode="decimal"
-                placeholder="38,42"
+                placeholder={defaults?.price ?? "38,42"}
                 className="font-mono tabular-nums"
               />
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="fill-session">{labels.date}</Label>
-              <Input
-                id="fill-session"
-                name="session"
-                type="date"
-                required
-                max={today}
-                defaultValue={today}
-              />
+              {paperSessions ? (
+                <Select
+                  items={[
+                    {
+                      value: paperSessions.latestClosed,
+                      label: sessionLabel(paperSessions.latestClosed),
+                    },
+                    ...(paperSessions.today
+                      ? [{ value: paperSessions.today, label: sessionLabel(paperSessions.today) }]
+                      : []),
+                  ]}
+                  value={paperSession}
+                  onValueChange={(next) => {
+                    if (typeof next === "string") setPaperSession(next);
+                  }}
+                >
+                  <SelectTrigger id="fill-session" aria-label={labels.date} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={paperSessions.latestClosed}>
+                      {sessionLabel(paperSessions.latestClosed)}
+                    </SelectItem>
+                    {paperSessions.today && (
+                      <SelectItem value={paperSessions.today}>
+                        {sessionLabel(paperSessions.today)}
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  id="fill-session"
+                  name="session"
+                  type="date"
+                  required
+                  max={today}
+                  defaultValue={today}
+                />
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="fill-costs">{labels.costs}</Label>
@@ -161,11 +275,16 @@ export function RecordFillDialog({ today }: { today: string }) {
                 id="fill-costs"
                 name="costs"
                 inputMode="decimal"
-                placeholder="0,00"
+                placeholder={defaults?.costs ?? "0,00"}
                 className="font-mono tabular-nums"
               />
             </div>
           </div>
+          {paper && (
+            <p className="text-muted-foreground text-[12px]" aria-live="polite">
+              {defaults?.hint ?? t.portfolios.paperFillHint}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
               {error}
