@@ -1,0 +1,426 @@
+import { and, asc, count, eq, gte, inArray, lt, max, min, sql, sum } from "drizzle-orm";
+
+import type { Transaction } from "@/db/client";
+import { UserScopedRepository } from "@/lib/user-scoped-repository";
+
+import { openProviderKey, sealProviderKey } from "./key-box";
+import {
+  DEFAULT_FOREX_PAIRS,
+  forexInstrumentSpecSchema,
+  forexPairSchema,
+  oandaEnvironmentSchema,
+  type ForexHourlyBar,
+  type ForexInstrumentSpec,
+  type ForexOhlc,
+  type ForexPair,
+  type ForexSource,
+  type OandaEnvironment,
+} from "./forex-types";
+import type { PairState, QuotaUsage, RefreshPlan } from "./refresh-plan";
+import { forexCandles, forexInstrumentSpecs, forexProviderCalls, forexSettings } from "./schema";
+
+const INSERT_CHUNK = 500;
+
+export interface KeyStatus {
+  configured: boolean;
+  last4: string | null;
+  updatedAt: Date | null;
+  // false only when a stored ciphertext no longer opens (the app secret rotated, a tampered row).
+  readable: boolean;
+}
+
+export type ProviderKey =
+  { status: "none" } | { status: "unreadable" } | { status: "ok"; key: string };
+
+export interface ForexSettingsState {
+  pairs: ForexPair[];
+  oandaEnvironment: OandaEnvironment;
+  twelveData: KeyStatus;
+  oanda: KeyStatus;
+}
+
+export interface PairCoverage {
+  pair: ForexPair;
+  bars: number;
+  first: Date;
+  last: Date;
+}
+
+type SettingsRow = typeof forexSettings.$inferSelect;
+
+const keyColumns = {
+  twelve_data: {
+    ciphertext: "twelveDataKeyCiphertext",
+    last4: "twelveDataKeyLast4",
+    updatedAt: "twelveDataKeyUpdatedAt",
+  },
+  oanda: {
+    ciphertext: "oandaTokenCiphertext",
+    last4: "oandaTokenLast4",
+    updatedAt: "oandaTokenUpdatedAt",
+  },
+} as const satisfies Record<ForexSource, Record<string, keyof SettingsRow>>;
+
+function parsePairs(value: unknown): ForexPair[] {
+  const parsed = forexPairSchema.array().safeParse(value);
+  return parsed.success ? parsed.data : [...DEFAULT_FOREX_PAIRS];
+}
+
+function ohlc(
+  open: string | null,
+  high: string | null,
+  low: string | null,
+  close: string | null,
+): ForexOhlc | null {
+  return open === null || high === null || low === null || close === null
+    ? null
+    : ({ open, high, low, close } as ForexOhlc);
+}
+
+export class ForexRepository extends UserScopedRepository {
+  private async settingsRow(): Promise<SettingsRow | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(forexSettings)
+      .where(eq(forexSettings.userId, this.userId))
+      .limit(1);
+    return row;
+  }
+
+  private keyStatus(row: SettingsRow | undefined, source: ForexSource, secret: string): KeyStatus {
+    const columns = keyColumns[source];
+    const ciphertext = row?.[columns.ciphertext];
+    if (row === undefined || ciphertext === null || ciphertext === undefined) {
+      return { configured: false, last4: null, updatedAt: null, readable: true };
+    }
+    return {
+      configured: true,
+      last4: row[columns.last4],
+      updatedAt: row[columns.updatedAt],
+      readable: openProviderKey(ciphertext, secret, this.userId, source).ok,
+    };
+  }
+
+  // Never more than `{ configured, last4, updatedAt, readable }` per key: the ciphertext and the
+  // plaintext have no path to a page (docs/adr/0084).
+  async settings(secret: string): Promise<ForexSettingsState> {
+    const row = await this.settingsRow();
+    const environment = oandaEnvironmentSchema.safeParse(row?.oandaEnvironment);
+    return {
+      pairs: parsePairs(row?.pairs ?? null),
+      oandaEnvironment: environment.success ? environment.data : "practice",
+      twelveData: this.keyStatus(row, "twelve_data", secret),
+      oanda: this.keyStatus(row, "oanda", secret),
+    };
+  }
+
+  // The plaintext this returns goes only to a provider adapter, server-side, inside the refresh or
+  // a key check; never to a page, a client component, a log or an export.
+  async readKey(source: ForexSource, secret: string): Promise<ProviderKey> {
+    const row = await this.settingsRow();
+    const ciphertext = row?.[keyColumns[source].ciphertext];
+    if (ciphertext === null || ciphertext === undefined) return { status: "none" };
+    const opened = openProviderKey(ciphertext, secret, this.userId, source);
+    return opened.ok ? { status: "ok", key: opened.plaintext } : { status: "unreadable" };
+  }
+
+  async saveKey(
+    source: ForexSource,
+    key: string,
+    secret: string,
+    environment?: OandaEnvironment,
+  ): Promise<void> {
+    const columns = keyColumns[source];
+    const now = new Date();
+    const values = {
+      [columns.ciphertext]: sealProviderKey(key, secret, this.userId, source),
+      [columns.last4]: key.slice(-4),
+      [columns.updatedAt]: now,
+      ...(environment === undefined ? {} : { oandaEnvironment: environment }),
+    };
+    await this.db.transaction(async (tx) => {
+      // A token for another OANDA environment sees other prices: what the old one fetched goes.
+      if (source === "oanda") await this.purgeSource(tx, "oanda");
+      await tx
+        .insert(forexSettings)
+        .values({ userId: this.userId, ...values })
+        .onConflictDoUpdate({
+          target: forexSettings.userId,
+          set: { ...values, updatedAt: now },
+        });
+    });
+  }
+
+  // Removing a key turns its provider off and takes along everything fetched with it: the data
+  // was licensed to that key (docs/adr/0084).
+  async removeKey(source: ForexSource): Promise<void> {
+    const columns = keyColumns[source];
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(forexSettings)
+        .set({
+          [columns.ciphertext]: null,
+          [columns.last4]: null,
+          [columns.updatedAt]: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(forexSettings.userId, this.userId));
+      await this.purgeSource(tx, source);
+    });
+  }
+
+  private async purgeSource(tx: Transaction, source: ForexSource): Promise<void> {
+    await tx
+      .delete(forexCandles)
+      .where(and(eq(forexCandles.userId, this.userId), eq(forexCandles.source, source)));
+    await tx
+      .delete(forexProviderCalls)
+      .where(
+        and(eq(forexProviderCalls.userId, this.userId), eq(forexProviderCalls.source, source)),
+      );
+    if (source === "oanda") {
+      await tx.delete(forexInstrumentSpecs).where(eq(forexInstrumentSpecs.userId, this.userId));
+    }
+  }
+
+  async setPairs(pairs: readonly ForexPair[]): Promise<void> {
+    const value = forexPairSchema.array().parse(pairs);
+    await this.db
+      .insert(forexSettings)
+      .values({ userId: this.userId, pairs: value })
+      .onConflictDoUpdate({
+        target: forexSettings.userId,
+        set: { pairs: value, updatedAt: new Date() },
+      });
+  }
+
+  async pairStates(source: ForexSource, pairs: readonly ForexPair[]): Promise<PairState[]> {
+    if (pairs.length === 0) return [];
+    const rows = await this.db
+      .select({ pair: forexCandles.pair, latest: max(forexCandles.time) })
+      .from(forexCandles)
+      .where(
+        and(
+          eq(forexCandles.userId, this.userId),
+          eq(forexCandles.source, source),
+          inArray(forexCandles.pair, [...pairs]),
+        ),
+      )
+      .groupBy(forexCandles.pair);
+    const latest = new Map(rows.map((row) => [row.pair, row.latest]));
+    return pairs.map((pair) => ({ pair, latestBar: latest.get(pair) ?? null }));
+  }
+
+  // Reads the credits spent in the last minute and since midnight UTC (Twelve Data's daily reset),
+  // plans with them, and books the plan's credits before any request goes out, all under a
+  // per-user lock: two refreshes at once cannot both spend the same credits.
+  async reserveCredits(
+    source: ForexSource,
+    now: Date,
+    plan: (usage: QuotaUsage) => RefreshPlan,
+  ): Promise<RefreshPlan> {
+    return this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, `forex-quota:${source}`);
+      const minuteAgo = new Date(now.getTime() - 60_000);
+      const midnight = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+      );
+      const since = minuteAgo < midnight ? minuteAgo : midnight;
+      const [usage] = await tx
+        .select({
+          lastMinute: sql<number>`coalesce(sum(${forexProviderCalls.credits}) filter (where ${forexProviderCalls.calledAt} > ${minuteAgo}), 0)::int`,
+          today: sql<number>`coalesce(sum(${forexProviderCalls.credits}) filter (where ${forexProviderCalls.calledAt} >= ${midnight}), 0)::int`,
+        })
+        .from(forexProviderCalls)
+        .where(
+          and(
+            eq(forexProviderCalls.userId, this.userId),
+            eq(forexProviderCalls.source, source),
+            gte(forexProviderCalls.calledAt, since),
+          ),
+        );
+      const result = plan({ lastMinute: usage?.lastMinute ?? 0, today: usage?.today ?? 0 });
+      if (result.fetch.length > 0) {
+        await tx.insert(forexProviderCalls).values({
+          userId: this.userId,
+          source,
+          credits: result.fetch.length,
+          calledAt: now,
+        });
+      }
+      return result;
+    });
+  }
+
+  async recordCredits(source: ForexSource, credits: number, at: Date): Promise<void> {
+    if (credits <= 0) return;
+    await this.db
+      .insert(forexProviderCalls)
+      .values({ userId: this.userId, source, credits, calledAt: at });
+  }
+
+  async creditsUsedToday(source: ForexSource, now: Date): Promise<number> {
+    const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const [row] = await this.db
+      .select({ total: sum(forexProviderCalls.credits) })
+      .from(forexProviderCalls)
+      .where(
+        and(
+          eq(forexProviderCalls.userId, this.userId),
+          eq(forexProviderCalls.source, source),
+          gte(forexProviderCalls.calledAt, midnight),
+        ),
+      );
+    return Number(row?.total ?? 0);
+  }
+
+  async upsertHourlyBars(
+    source: ForexSource,
+    pair: ForexPair,
+    bars: readonly ForexHourlyBar[],
+  ): Promise<void> {
+    for (let start = 0; start < bars.length; start += INSERT_CHUNK) {
+      const rows = bars.slice(start, start + INSERT_CHUNK).map((bar) => ({
+        userId: this.userId,
+        source,
+        pair,
+        time: new Date(bar.time),
+        midOpen: bar.mid.open,
+        midHigh: bar.mid.high,
+        midLow: bar.mid.low,
+        midClose: bar.mid.close,
+        bidOpen: bar.bid?.open ?? null,
+        bidHigh: bar.bid?.high ?? null,
+        bidLow: bar.bid?.low ?? null,
+        bidClose: bar.bid?.close ?? null,
+        askOpen: bar.ask?.open ?? null,
+        askHigh: bar.ask?.high ?? null,
+        askLow: bar.ask?.low ?? null,
+        askClose: bar.ask?.close ?? null,
+        volume: bar.volume,
+      }));
+      await this.db
+        .insert(forexCandles)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: [forexCandles.userId, forexCandles.source, forexCandles.pair, forexCandles.time],
+          set: {
+            midOpen: sql`excluded.mid_open`,
+            midHigh: sql`excluded.mid_high`,
+            midLow: sql`excluded.mid_low`,
+            midClose: sql`excluded.mid_close`,
+            bidOpen: sql`excluded.bid_open`,
+            bidHigh: sql`excluded.bid_high`,
+            bidLow: sql`excluded.bid_low`,
+            bidClose: sql`excluded.bid_close`,
+            askOpen: sql`excluded.ask_open`,
+            askHigh: sql`excluded.ask_high`,
+            askLow: sql`excluded.ask_low`,
+            askClose: sql`excluded.ask_close`,
+            volume: sql`excluded.volume`,
+          },
+        });
+    }
+  }
+
+  async hourlyBars(source: ForexSource, pair: ForexPair): Promise<ForexHourlyBar[]> {
+    const rows = await this.db
+      .select()
+      .from(forexCandles)
+      .where(
+        and(
+          eq(forexCandles.userId, this.userId),
+          eq(forexCandles.source, source),
+          eq(forexCandles.pair, pair),
+        ),
+      )
+      .orderBy(asc(forexCandles.time));
+    return rows.map((row) => ({
+      time: row.time.toISOString(),
+      mid: ohlc(row.midOpen, row.midHigh, row.midLow, row.midClose) as ForexOhlc,
+      bid: ohlc(row.bidOpen, row.bidHigh, row.bidLow, row.bidClose),
+      ask: ohlc(row.askOpen, row.askHigh, row.askLow, row.askClose),
+      volume: row.volume,
+    }));
+  }
+
+  async coverage(source: ForexSource): Promise<PairCoverage[]> {
+    const rows = await this.db
+      .select({
+        pair: forexCandles.pair,
+        bars: count(),
+        first: min(forexCandles.time),
+        last: max(forexCandles.time),
+      })
+      .from(forexCandles)
+      .where(and(eq(forexCandles.userId, this.userId), eq(forexCandles.source, source)))
+      .groupBy(forexCandles.pair)
+      .orderBy(asc(forexCandles.pair));
+    return rows.flatMap((row) => {
+      const pair = forexPairSchema.safeParse(row.pair);
+      return pair.success && row.first !== null && row.last !== null
+        ? [{ pair: pair.data, bars: row.bars, first: row.first, last: row.last }]
+        : [];
+    });
+  }
+
+  async prune(now: Date, barsBefore: Date): Promise<void> {
+    await this.db
+      .delete(forexCandles)
+      .where(and(eq(forexCandles.userId, this.userId), lt(forexCandles.time, barsBefore)));
+    await this.db
+      .delete(forexProviderCalls)
+      .where(
+        and(
+          eq(forexProviderCalls.userId, this.userId),
+          lt(forexProviderCalls.calledAt, new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000)),
+        ),
+      );
+  }
+
+  async specsFetchedAt(): Promise<Date | null> {
+    const [row] = await this.db
+      .select({ oldest: min(forexInstrumentSpecs.fetchedAt) })
+      .from(forexInstrumentSpecs)
+      .where(eq(forexInstrumentSpecs.userId, this.userId));
+    return row?.oldest ?? null;
+  }
+
+  async replaceSpecs(specs: readonly ForexInstrumentSpec[], fetchedAt: Date): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(forexInstrumentSpecs).where(eq(forexInstrumentSpecs.userId, this.userId));
+      if (specs.length === 0) return;
+      await tx.insert(forexInstrumentSpecs).values(
+        specs.map((spec) => ({
+          userId: this.userId,
+          pair: spec.pair,
+          pipSize: spec.pipSize,
+          displayPrecision: spec.displayPrecision,
+          minimumTradeSize: spec.minimumTradeSize,
+          marginRate: spec.marginRate,
+          financing: spec.financing,
+          fetchedAt,
+        })),
+      );
+    });
+  }
+
+  async specs(): Promise<ForexInstrumentSpec[]> {
+    const rows = await this.db
+      .select()
+      .from(forexInstrumentSpecs)
+      .where(eq(forexInstrumentSpecs.userId, this.userId))
+      .orderBy(asc(forexInstrumentSpecs.pair));
+    return rows.flatMap((row) => {
+      const spec = forexInstrumentSpecSchema.safeParse({
+        pair: row.pair,
+        pipSize: row.pipSize,
+        displayPrecision: row.displayPrecision,
+        minimumTradeSize: row.minimumTradeSize,
+        marginRate: row.marginRate,
+        financing: row.financing,
+      });
+      return spec.success ? [spec.data] : [];
+    });
+  }
+}
