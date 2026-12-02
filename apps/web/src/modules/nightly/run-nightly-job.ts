@@ -28,6 +28,9 @@ import { purgeExpiredNightlyRuns, type NightlyRunPurgeOutcome } from "./nightly-
 
 export interface NightlyJobOptions {
   session?: string;
+  // The owner's manual trigger backfills one past year of CVM statements
+  // per run (docs/adr/0083); the cron never does.
+  backfillCvmFundamentals?: boolean;
 }
 
 export interface NightlyJobOutcome {
@@ -73,6 +76,7 @@ function ingestOptions(options: NightlyJobOptions): IngestOptions {
   const instrumentsRecordingsDirectory = readE2EInstrumentsRecordingsDirectory();
   return {
     ...(options.session ? { session: options.session } : {}),
+    ...(options.backfillCvmFundamentals ? { backfillCvmFundamentals: true } : {}),
     ...(instrumentsRecordingsDirectory ? { instrumentsRecordingsDirectory } : {}),
   };
 }

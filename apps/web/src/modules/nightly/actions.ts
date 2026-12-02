@@ -47,8 +47,10 @@ export type TriggerNightlyJobResult =
 // which has no nightly-draining backfill queue (its first gap's cumulative
 // fetch brings in all of history at once, docs/adr/0061). cvm_filings' is
 // not either: it is the least urgent source and the asset page shows its
-// freshness (docs/adr/0060). A sentiment step that threw is trouble; one
-// that ran out of time or was rate limited is not (docs/adr/0065).
+// freshness (docs/adr/0060); nor is cvm_fundamentals', which nothing reads
+// yet and whose files left unread are read by the next run (docs/adr/0083).
+// A sentiment step that threw is trouble; one that ran out of time or was
+// rate limited is not (docs/adr/0065).
 function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRecorded>>): boolean {
   if (
     outcome.sources.some(
@@ -57,6 +59,7 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
         source.newestSessionComputed === false ||
         (source.source !== "iv_index" &&
           source.source !== "cvm_filings" &&
+          source.source !== "cvm_fundamentals" &&
           source.deferred !== undefined),
     )
   ) {
@@ -156,6 +159,7 @@ export async function triggerNightlyJobAction(input: unknown): Promise<TriggerNi
     await recordAccess("nightly_triggered");
     const outcome = await runNightlyJobRecorded(getDb(), "manual", {
       session: parsed.data.session,
+      backfillCvmFundamentals: true,
     });
     const summary = summarize(outcome);
     if (
