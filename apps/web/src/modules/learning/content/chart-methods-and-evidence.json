@@ -3,12 +3,12 @@
   "version": 1,
   "minutes": 4,
   "title": {
-    "en": "Chart methods sold in courses, and why they're not in Fetha's catalog",
-    "pt": "Métodos gráficos vendidos em cursos, e por que não estão no catálogo da Fetha"
+    "en": "Chart methods from courses, and why they are not in Fetha's catalog",
+    "pt": "Métodos gráficos de cursos e por que não estão no catálogo do Fetha"
   },
   "summary": {
     "en": "Fetha's strategy catalog only holds strategies with written rules from standard references; a method with no public, precise rules and no published evidence cannot be tested, so it is not there.",
-    "pt": "O catálogo de estratégias da Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá."
+    "pt": "O catálogo de estratégias do Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá."
   },
   "blocks": [
     {
@@ -52,8 +52,8 @@
         {
           "id": "a",
           "text": {
-            "en": "They always cost more than Fetha is willing to pay for them",
-            "pt": "Eles sempre custam mais do que a Fetha está dispondo a pagar por eles"
+            "en": "Course prices, too high for Fetha to license the content",
+            "pt": "O preço dos cursos, alto demais para o Fetha licenciar o conteúdo"
           }
         },
         {
@@ -66,7 +66,7 @@
         {
           "id": "c",
           "text": {
-            "en": "Their own rules are usually not public or not precise enough to test",
+            "en": "Their rules are usually not public or not precise enough to test",
             "pt": "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar"
           }
         }
@@ -115,8 +115,8 @@
     {
       "id": "q3",
       "prompt": {
-        "en": "A user who believes in a chart method not in Fetha's catalog can:",
-        "pt": "Um usuário que acredita num método gráfico fora do catálogo da Fetha pode:"
+        "en": "Someone who believes in a chart method not in Fetha's catalog can:",
+        "pt": "Quem acredita num método gráfico que não está no catálogo do Fetha pode:"
       },
       "options": [
         {
@@ -129,15 +129,15 @@
         {
           "id": "b",
           "text": {
-            "en": "Ask Fetha's team to buy the course and copy its content into the catalog",
-            "pt": "Pedir para a equipe da Fetha comprar o curso e copiar o conteúdo para o catálogo"
+            "en": "Ask Fetha to buy the course and copy its content into the catalog",
+            "pt": "Pedir que o Fetha compre o curso e copie o conteúdo para o catálogo"
           }
         },
         {
           "id": "c",
           "text": {
-            "en": "Only use it manually, since Fetha never backtests a user's own strategy",
-            "pt": "Só usá-lo manualmente, já que a Fetha nunca testa a estratégia de um usuário"
+            "en": "Only use it by hand, because user strategies cannot be tested",
+            "pt": "Só usá-lo à mão, porque estratégias de usuário não podem ser testadas"
           }
         }
       ],
@@ -150,8 +150,8 @@
     {
       "id": "q4",
       "prompt": {
-        "en": "Forex strategies in Fetha's own catalog, as of this lesson, are:",
-        "pt": "Estratégias de forex no próprio catálogo da Fetha, até esta lição, estão:"
+        "en": "Today, forex strategies in Fetha's catalog are:",
+        "pt": "Hoje, as estratégias de forex no catálogo do Fetha estão:"
       },
       "options": [
         {
@@ -171,8 +171,8 @@
         {
           "id": "c",
           "text": {
-            "en": "Not built yet; they arrive in a later version of the module",
-            "pt": "Ainda não construídas; elas chegam numa versão futura do módulo"
+            "en": "Not available yet; they come in a later version of the module",
+            "pt": "Ainda não disponíveis; chegam numa versão futura do módulo"
           }
         }
       ],

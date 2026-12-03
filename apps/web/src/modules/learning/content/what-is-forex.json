@@ -64,22 +64,22 @@
         {
           "id": "a",
           "text": {
-            "en": "Base currency — the price says how much quote currency buys one unit of it",
-            "pt": "Moeda base — o preço diz quanto da moeda de cotação compra uma unidade dela"
+            "en": "Base currency",
+            "pt": "Moeda base"
           }
         },
         {
           "id": "b",
           "text": {
-            "en": "Quote currency, the reference currency for the price",
-            "pt": "Moeda de cotação, a moeda de referência do preço"
+            "en": "Quote currency",
+            "pt": "Moeda de cotação"
           }
         },
         {
           "id": "c",
           "text": {
-            "en": "Name of the broker quoting that particular pair",
-            "pt": "Nome da corretora que cota aquele par específico"
+            "en": "Settlement currency",
+            "pt": "Moeda de liquidação"
           }
         }
       ],

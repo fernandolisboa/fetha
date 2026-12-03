@@ -55,20 +55,29 @@
     {
       "id": "q1",
       "prompt": {
-        "en": "Fetha's forex module treats the end of a trading day as:",
-        "pt": "O módulo de forex da Fetha trata o fim de um dia de negociação como:"
+        "en": "Fetha's forex module considers the trading day to end:",
+        "pt": "O módulo de forex do Fetha considera que o dia de negociação termina:"
       },
       "options": [
         {
           "id": "a",
-          "text": { "en": "Midnight, New York time", "pt": "Meia-noite, horário de Nova York" }
+          "text": {
+            "en": "At midnight New York time",
+            "pt": "À meia-noite de Nova York"
+          }
         },
-        { "id": "b", "text": { "en": "17h de Nova York", "pt": "17h de Nova York" } },
+        {
+          "id": "b",
+          "text": {
+            "en": "At 17:00 New York time",
+            "pt": "Às 17h de Nova York"
+          }
+        },
         {
           "id": "c",
           "text": {
-            "en": "Whenever the London session closes",
-            "pt": "No momento em que o pregão de Londres fecha"
+            "en": "When the London session closes",
+            "pt": "Quando o pregão de Londres fecha"
           }
         }
       ],
@@ -85,9 +94,27 @@
         "pt": "Qual pregão costuma se sobrepor a Nova York no trecho mais líquido do dia?"
       },
       "options": [
-        { "id": "a", "text": { "en": "Sydney", "pt": "Sydney" } },
-        { "id": "b", "text": { "en": "Tokyo", "pt": "Tóquio" } },
-        { "id": "c", "text": { "en": "London", "pt": "Londres" } }
+        {
+          "id": "a",
+          "text": {
+            "en": "Sydney",
+            "pt": "Sydney"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Tokyo",
+            "pt": "Tóquio"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "London",
+            "pt": "Londres"
+          }
+        }
       ],
       "correctOptionId": "c",
       "explanation": {
@@ -139,7 +166,10 @@
       "options": [
         {
           "id": "a",
-          "text": { "en": "Never move at all, by rule", "pt": "Nunca se mover, por regra" }
+          "text": {
+            "en": "Never move at all, by rule",
+            "pt": "Ficar parado, porque o preço é congelado"
+          }
         },
         {
           "id": "b",

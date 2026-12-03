@@ -37,7 +37,7 @@
       "tone": "warning",
       "text": {
         "en": "A published return is usually measured before many of the real costs a trader actually pays, and known strategies tend to earn less after the paper that documents them comes out — a pattern researchers call return fading after publication. None of this is in Fetha's own strategy catalog yet: forex strategies are a later version of the module, still to be built.",
-        "pt": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a rentabilizar menos depois que o próprio artigo que as documenta é publicado — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo."
+        "pt": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a render menos depois que o artigo que as documenta sai — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo."
       }
     }
   ],
@@ -122,8 +122,8 @@
         {
           "id": "a",
           "text": {
-            "en": "Never loses money once it is diversified across several pairs",
-            "pt": "Nunca perde dinheiro, uma vez diversificado entre vários pares"
+            "en": "Stops losing once diversified across several pairs",
+            "pt": "Deixa de perder quando é diversificado entre vários pares"
           }
         },
         {
@@ -156,7 +156,10 @@
       "options": [
         {
           "id": "a",
-          "text": { "en": "Weaker and less consistent", "pt": "Mais fraca e menos consistente" }
+          "text": {
+            "en": "Weaker and less consistent",
+            "pt": "Mais fraca e menos consistente"
+          }
         },
         {
           "id": "b",

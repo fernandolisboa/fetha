@@ -74,7 +74,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "CVM's own alert states that no such offer is registered or authorized, and that this holds even for a foreign institution offering it over the internet.",
-        "pt": "O alerta próprio da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet."
+        "pt": "O alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet."
       }
     },
     {
@@ -150,36 +150,36 @@
     {
       "id": "q4",
       "prompt": {
-        "en": "Fetha's own relationship with OANDA, a CVM-flagged forex offeror, is:",
-        "pt": "A relação da própria Fetha com a OANDA, um ofertante de forex alertado pela CVM, é:"
+        "en": "Fetha's relationship with OANDA, the subject of a CVM alert, is:",
+        "pt": "A relação do Fetha com a OANDA, alvo de um alerta da CVM, é:"
       },
       "options": [
         {
           "id": "a",
           "text": {
             "en": "Fetha routes real orders to OANDA on the user's behalf",
-            "pt": "A Fetha envia ordens reais à OANDA em nome do usuário"
+            "pt": "O Fetha envia ordens reais à OANDA em nome do usuário"
           }
         },
         {
           "id": "b",
           "text": {
             "en": "Fetha is itself registered with the CVM to offer OANDA's forex",
-            "pt": "A própria Fetha é registrada na CVM para oferecer o forex da OANDA"
+            "pt": "O Fetha é registrado na CVM para oferecer o forex da OANDA"
           }
         },
         {
           "id": "c",
           "text": {
-            "en": "Fetha only reads market data from OANDA with the user's own token, and never sends an order",
-            "pt": "A Fetha só lê dados de mercado da OANDA, com o token do próprio usuário, e nunca envia uma ordem"
+            "en": "Fetha only reads market data from OANDA, with the user's own token, and sends no orders",
+            "pt": "O Fetha só lê dados de mercado da OANDA, com o token do usuário, e não envia ordens"
           }
         }
       ],
       "correctOptionId": "c",
       "explanation": {
         "en": "Fetha uses OANDA strictly as an optional data source with the user's own token; it never places an order with OANDA or anyone else.",
-        "pt": "A Fetha usa a OANDA estritamente como fonte de dados opcional, com o token do próprio usuário; ela nunca envia uma ordem para a OANDA ou para qualquer outro lugar."
+        "pt": "O Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e não envia ordens à OANDA nem a ninguém."
       }
     }
   ]
