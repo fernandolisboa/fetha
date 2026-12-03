@@ -42,6 +42,7 @@ import {
   type OandaEnvironment,
 } from "../forex-types";
 import type { PairOutcome } from "../refresh";
+import { stoppedEarlyLines } from "../refresh-copy";
 import { t } from "../strings";
 
 const TWELVE_DATA_KEYS_URL = "https://twelvedata.com/account/api-keys";
@@ -352,7 +353,12 @@ function refreshSummary(result: RefreshForexActionResult): { text: string; error
       const parts = [
         count("updated") > 0 ? t.data.outcome.updated(count("updated")) : null,
         count("fresh") > 0 ? t.data.outcome.fresh(count("fresh")) : null,
-        count("deferred") > 0 ? t.data.outcome.deferred(count("deferred")) : null,
+        ...stoppedEarlyLines(
+          result.pairs.flatMap((pair) =>
+            pair.deferred === null ? [] : [{ pair: pair.pair, reason: pair.deferred }],
+          ),
+          result.retryAfterSeconds,
+        ),
         failed.length > 0 ? t.data.outcome.failed(failed.map(failureLabel).join(", ")) : null,
         result.specs === "updated" ? t.data.outcome.specs : null,
       ];

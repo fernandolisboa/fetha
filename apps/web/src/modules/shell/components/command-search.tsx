@@ -19,6 +19,7 @@ import { exchangeRateHref, marketDataT, matchExchangeRates } from "@/modules/mar
 
 import {
   instrumentHref,
+  matchForexModule,
   mergeSearchOutcomes,
   optionSeriesHref,
   optionSeriesSummary,
@@ -44,7 +45,13 @@ type SearchOutcome =
   | { query: string; kind: "rate_limited" }
   | { query: string; kind: "failed" };
 
-export function CommandSearch({ search }: { search: SearchSources }) {
+export function CommandSearch({
+  search,
+  forexPairs,
+}: {
+  search: SearchSources;
+  forexPairs: readonly string[];
+}) {
   const {
     instruments: searchInstruments,
     optionSeries: searchOptionSeries,
@@ -130,10 +137,11 @@ export function CommandSearch({ search }: { search: SearchSources }) {
   // debounce, no "in flight" state of its own, so it is never gated on
   // `pending`/`searchFailed`/`rateLimited` the way the async ones are.
   const exchangeRateResults = matchExchangeRates(trimmedQuery);
+  const moduleResults = matchForexModule(trimmedQuery, forexPairs);
   const searchFailed = trimmedQuery.length > 0 && currentOutcome?.kind === "failed";
   const hasServerResults =
     instrumentResults.length > 0 || optionSeriesResults.length > 0 || strategyResults.length > 0;
-  const hasResults = hasServerResults || exchangeRateResults.length > 0;
+  const hasResults = hasServerResults || exchangeRateResults.length > 0 || moduleResults.length > 0;
   const rateLimited =
     trimmedQuery.length > 0 &&
     (currentOutcome?.kind === "rate_limited" ||
@@ -219,6 +227,24 @@ export function CommandSearch({ search }: { search: SearchSources }) {
                   <span className="font-mono uppercase">{result.pair}</span>
                   <span className="text-muted-foreground ml-auto min-w-0 truncate font-mono text-[12px]">
                     {marketDataT.exchangeRate.pairLabel[result.pair]}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {moduleResults.length > 0 && (
+            <CommandGroup heading={t.search.groups.modules}>
+              {moduleResults.map((result) => (
+                <CommandItem
+                  key={result.href}
+                  value={`module:${result.href}`}
+                  onSelect={() => {
+                    navigate(result.href);
+                  }}
+                >
+                  <span>{t.destinations.forex}</span>
+                  <span className="text-muted-foreground ml-auto min-w-0 truncate text-[12px]">
+                    {t.search.forexModule}
                   </span>
                 </CommandItem>
               ))}

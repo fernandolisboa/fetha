@@ -68,6 +68,28 @@ Fills entered by hand or imported from the spreadsheet B3's investor area export
 operations, marked to market, with exercise and expiry outcomes proposed on expiry dates. No
 broker connection, no order execution.
 
+## Forex study module
+
+An optional module for studying currency pairs (EUR/USD, USD/JPY...) with the same honesty as the
+B3 side. The user brings their own data key (Twelve Data's free plan, or an OANDA demo or live
+token for two-sided prices and each pair's rules); without one the module only explains itself.
+Hourly bars are fetched on demand, never by a nightly job, within the provider's quota, and the
+history grows to 24 months per pair over a few refreshes. Twelve Data's free data feeds
+computations only and is never charted.
+
+The desk at `/forex` shows, per pair, the latest close, the day's change and a reading (trend, RSI,
+ATR in pips); a study account the user sets (account currency, capital, risk per operation,
+leverage, slippage, spreads); the reference strategies (trend following, Donchian breakout, mean
+reversion), each with its rules, its sources, its evidence ("evidência fraca" said in words) and
+where it departs from the source; and a risk notice that is always on screen: leveraged forex
+loses money for most retail traders (ESMA, 2018), and no forex or CFD offer is registered with
+the CVM. Recommendations on demand, each stored and scored at its own exit, and an optional AI
+verdict on them are the next steps (ADR-0090).
+
+What it is not: no order, no broker connection, no real money. The study account is fictitious
+and every figure is the engine's. On desktop a "Forex" entry joins the navigation once the user
+has saved a key; the command search and the forex lessons in Aprender link to it for everyone.
+
 ## Core screens
 
 1. Onboarding: registration, verification, login, terms and privacy acceptance.
@@ -87,6 +109,8 @@ broker connection, no order execution.
 8. Decision journal with scores and calibration.
 9. Settings: declared capital and risk profile, provider token, layout (Workspace or
    Studio) and theme (Instrumento, Terminal, Amplo, Grafite, Ouro Negro, Fósforo, Papel), sharing, data export, account deletion.
+10. Forex desk (`/forex`): pairs with their readings, the study account, the reference strategies
+    and their pages, the risk notice.
 
 Later: strategy comparison, fills import from brokerage notes, audit log view.
 

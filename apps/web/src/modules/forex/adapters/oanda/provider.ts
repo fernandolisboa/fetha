@@ -5,6 +5,7 @@ import {
   fetchJson,
   MAX_BARS_PER_REQUEST,
   type ForexDataProvider,
+  type HourlyBarsRequest,
   type KeyCheck,
   type ProviderResult,
 } from "../../forex-data-provider";
@@ -33,16 +34,19 @@ export function oandaInstrument(pair: ForexPair): string {
   return `${pair.slice(0, 3)}_${pair.slice(3)}`;
 }
 
+// A range sends `from` and `to` alone: OANDA's v20 reference says `count` is not to be given
+// with both, the range and the granularity setting how many candles come back.
 export function oandaCandlesUrl(
   environment: OandaEnvironment,
   pair: ForexPair,
-  count: number,
+  request: HourlyBarsRequest,
 ): string {
-  const params = new URLSearchParams({
-    price: "MBA",
-    granularity: "H1",
-    count: String(Math.min(count, MAX_BARS_PER_REQUEST)),
-  });
+  const base = { price: "MBA", granularity: "H1" };
+  const params = new URLSearchParams(
+    request.kind === "newest"
+      ? { ...base, count: String(Math.min(request.count, MAX_BARS_PER_REQUEST)) }
+      : { ...base, from: request.from.toISOString(), to: request.to.toISOString() },
+  );
   return `${HOSTS[environment]}/v3/instruments/${oandaInstrument(pair)}/candles?${params.toString()}`;
 }
 
@@ -163,10 +167,10 @@ export function createOandaProvider(
         : { ok: false, error: "key_unreachable" };
     },
 
-    async hourlyBars(pair, count, now) {
+    async hourlyBars(pair, request, now) {
       const response = await fetchJson(
         fetchImpl,
-        oandaCandlesUrl(environment, pair, count),
+        oandaCandlesUrl(environment, pair, request),
         headers,
       );
       if (response === null) return { kind: "failed", reason: "no_response" };

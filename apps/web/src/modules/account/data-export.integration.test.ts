@@ -156,6 +156,39 @@ describe("account data export", () => {
     ]);
   });
 
+  it("exports the forex backfill state", async () => {
+    const { userA } = await twoSeededUsers("forex-backfill");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_backfill_state).toEqual([
+      expect.objectContaining({
+        source: "twelve_data",
+        pair: "EURUSD",
+        exhaustedBefore: "2026-12-01T22:00:00.000Z",
+      }),
+    ]);
+  });
+
+  it("exports the forex study account's values", async () => {
+    const { userA } = await twoSeededUsers("forex-study");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_settings).toEqual([
+      expect.objectContaining({
+        accountCurrency: "EUR",
+        capitalMinor: 1_000_000,
+        riskFraction: "0.01",
+        leverage: "20",
+        slippagePips: "0.3",
+        spreadPips: "1.2",
+        pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+        enabledStrategies: ["fx-trend-sma-50-200"],
+      }),
+    ]);
+  });
+
   it("never exports password hashes or session tokens", async () => {
     const { userA } = await twoSeededUsers("secrets");
 

@@ -1,4 +1,5 @@
 import {
+  bigint,
   check,
   index,
   integer,
@@ -10,6 +11,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { forexAccountCurrencies } from "@fetha/contracts";
 
 import { user } from "../auth/schema";
 
@@ -36,6 +38,15 @@ export const forexSettings = pgTable(
     oandaTokenLast4: text("oanda_token_last4"),
     oandaTokenUpdatedAt: timestamp("oanda_token_updated_at", { withTimezone: true }),
     oandaEnvironment: text("oanda_environment").notNull().default("practice"),
+    // The study account (docs/adr/0090 section 3), re-validated by `readStudySettings` on read.
+    accountCurrency: text("account_currency").notNull().default("USD"),
+    capitalMinor: bigint("capital_minor", { mode: "number" }),
+    riskFraction: numeric("risk_fraction"),
+    leverage: numeric("leverage"),
+    slippagePips: numeric("slippage_pips"),
+    spreadPips: numeric("spread_pips"),
+    pairOverrides: jsonb("pair_overrides").notNull().default({}),
+    enabledStrategies: jsonb("enabled_strategies"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -46,6 +57,26 @@ export const forexSettings = pgTable(
     check(
       "forex_settings_oanda_environment",
       sql`${table.oandaEnvironment} in ('practice', 'live')`,
+    ),
+    check(
+      "forex_settings_account_currency",
+      sql`${table.accountCurrency} in (${sql.raw(forexAccountCurrencies.map((currency) => `'${currency}'`).join(", "))})`,
+    ),
+    check(
+      "forex_settings_capital_minor",
+      sql`${table.capitalMinor} > 0 and ${table.capitalMinor} <= ${sql.raw(String(Number.MAX_SAFE_INTEGER))}`,
+    ),
+    check("forex_settings_risk_fraction", sql`${table.riskFraction} between 0.001 and 0.05`),
+    check("forex_settings_leverage", sql`${table.leverage} between 1 and 50`),
+    check("forex_settings_slippage_pips", sql`${table.slippagePips} between 0 and 10`),
+    check(
+      "forex_settings_spread_pips",
+      sql`${table.spreadPips} > 0 and ${table.spreadPips} <= 100`,
+    ),
+    check("forex_settings_pair_overrides", sql`jsonb_typeof(${table.pairOverrides}) = 'object'`),
+    check(
+      "forex_settings_enabled_strategies",
+      sql`jsonb_typeof(${table.enabledStrategies}) = 'array'`,
     ),
   ],
 );
@@ -122,5 +153,24 @@ export const forexProviderCalls = pgTable(
     ),
     check("forex_provider_calls_source", sql`${table.source} in ('twelve_data', 'oanda')`),
     check("forex_provider_calls_credits", sql`${table.credits} > 0`),
+  ],
+);
+
+// A pair whose backfill page came back with no bar: the provider has nothing older than
+// `exhausted_before` for this key, so the pair is not asked again until the key or the pair goes.
+export const forexBackfillState = pgTable(
+  "forex_backfill_state",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    pair: text("pair").notNull(),
+    exhaustedBefore: timestamp("exhausted_before", { withTimezone: true }).notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.source, table.pair] }),
+    check("forex_backfill_state_source", sql`${table.source} in ('twelve_data', 'oanda')`),
   ],
 );

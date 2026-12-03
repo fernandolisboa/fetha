@@ -27,6 +27,7 @@ import {
 } from "@/modules/portfolio/schema";
 import { sealProviderKey } from "@/modules/forex/key-box";
 import {
+  forexBackfillState,
   forexCandles,
   forexInstrumentSpecs,
   forexProviderCalls,
@@ -147,6 +148,14 @@ export async function seedUserFootprint(
     ),
     twelveDataKeyLast4: "abcd",
     twelveDataKeyUpdatedAt: at,
+    accountCurrency: "EUR",
+    capitalMinor: 1_000_000,
+    riskFraction: "0.01",
+    leverage: "20",
+    slippagePips: "0.3",
+    spreadPips: "1.2",
+    pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+    enabledStrategies: ["fx-trend-sma-50-200"],
   });
   await db.insert(forexCandles).values({
     userId,
@@ -172,6 +181,13 @@ export async function seedUserFootprint(
     source: "twelve_data",
     credits: 1,
     calledAt: at,
+  });
+  await db.insert(forexBackfillState).values({
+    userId,
+    source: "twelve_data",
+    pair: "EURUSD",
+    exhaustedBefore: new Date("2026-12-01T22:00:00Z"),
+    checkedAt: at,
   });
 
   const strategy = only(

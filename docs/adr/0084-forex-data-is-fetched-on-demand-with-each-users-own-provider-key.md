@@ -99,3 +99,30 @@ requests, so batching saves no credit.
 - Twelve Data and OANDA side by side, mixing sources per pair: two prices for the same pair, and
   the chart would show bars the computations did not use.
 - A nightly job: the owner asked for on-demand only; nothing polls while the module is closed.
+
+## Amendment 2026-12-03: backfill, forward catch-up and the history restart (#415, ADR-0090 section 4)
+
+ADR-0090 part 1 changes the planner and the cache rules of items 5 and 6; the rest stands.
+
+- **Requests.** `ForexDataProvider.hourlyBars` takes `{ kind: "newest"; count }` or
+  `{ kind: "range"; from; to }` (Twelve Data `start_date`/`end_date` in UTC, OANDA `from`/`to`).
+  Twelve Data's code-400 "No data is available on the specified dates" is read as no bar
+  (unverified live).
+- **Plan.** Forward requests first, stalest first, as in item 5; then at most one backfill page
+  per pair per sync (a window of at most 290 days ending at the pair's oldest cached hour, clamped
+  to the 730-day cap), least history first, within the credits left. A pair is complete in three
+  requests over three syncs, on either provider. A pair more than one page behind is caught up
+  forward in range windows from its newest cached hour instead of asking the newest page and
+  leaving a hole; a pair whose newest hour is past the cap is fetched as new.
+- **Backfill state.** New user-scoped `forex_backfill_state` (`user_id, source, pair`,
+  `exhausted_before`, `checked_at`): a backfill page with no bar strictly older than its window's
+  end marks the pair exhausted. Any save of a key clears that source's state, as do removing the
+  key or the pair; it is in the data export.
+- **What leaves the cache.** Item 6's list (the 730-day prune, removing the key or the pair)
+  gains the history restart: a forward window whose answer has no hour within 96 hours of its
+  start deletes the pair's older hours and its backfill state, stores the answer and reports
+  `history_restarted`.
+- **The report.** A 429 still reads as deferred; each pair reports `deferred` (`quota_minute`,
+  `quota_day`, `provider_rate_limited`, `history_restarted`) and `history: { months, complete }`,
+  and the result carries `retryAfterSeconds` (60 after the minute quota or a provider 429).
+- Consequence "a backfill for long backtests (#414) is a later decision" is closed by ADR-0090.
