@@ -256,3 +256,30 @@ per-item budget and deferral. Marketaux stays optional, off unless its token is 
 own rate-limit status.
 
 ADR-0076's research facts therefore usually exist for radar ideas now.
+
+## Addendum (2026-12-03): a rolling 24-hour budget for the paid provider
+
+Marketaux emailed "daily API request limit reached" on 2026-12-02 at 22:02 São Paulo time
+(01:02 UTC), two minutes into the first cron run, after the token went on Vercel Production. The
+30-request cap per run did not bound a day: three cron runs make 90, every manual run adds up to
+30 more, and Marketaux does not document the hour its daily counter resets, so the runs that fall
+inside one of its days were never known.
+
+**Decision.** Every request to a paid news provider is first reserved in a ledger,
+`news_provider_requests` (provider, requested_at), and a request is sent only while the last 24
+hours hold fewer than `REQUESTS_PER_24_HOURS` (80) for that provider. A rolling window keeps every
+calendar day, in any time zone, under the quota, so the reset hour does not matter. The remaining
+20 of the free plan's 100 cover probes after a limit and requests made with the same key outside
+Fetha. Reservation runs in a transaction under an advisory lock on the provider, so a cron run
+and a manual run that overlap cannot both take the last request. A request counts whatever its
+answer (articles, failure, rate limited). Rows older than 24 hours are deleted on the next
+reservation; nothing else reads them.
+
+**Outcome.** A run that finds the budget spent stops with status `budget_spent` and reports the
+remaining tickers as `deferred`, like a deadline. It is not trouble for the manual run or the
+nightly report: the next run with budget picks up the oldest fetches first, watched tickers
+ahead. The 30-request cap per run stays, so the first two cron runs of a day take 30 each and the
+third what is left.
+
+**Table class.** Operational and system-written, no `user_id` (ADR-0016's `invites` /
+`mail_outbox` class): no isolation test, no user-facing read.
