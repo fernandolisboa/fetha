@@ -53,7 +53,8 @@
     { "id": "structures", "title": { "en": "Structures", "pt": "Estruturas" } },
     { "id": "risk", "title": { "en": "Risk and position sizing", "pt": "Risco e gestão" } },
     { "id": "b3-rules", "title": { "en": "B3's own rules", "pt": "Regras da B3" } },
-    { "id": "using-fetha", "title": { "en": "Using Fetha", "pt": "Usando o Fetha" } }
+    { "id": "using-fetha", "title": { "en": "Using Fetha", "pt": "Usando o Fetha" } },
+    { "id": "forex", "title": { "en": "Forex", "pt": "Forex" } }
   ],
   "lessons": [
     { "id": "what-is-an-option", "level": "first-steps", "topic": "options-basics" },
@@ -88,6 +89,12 @@
     { "id": "portfolio-greeks", "level": "advanced", "topic": "risk" },
     { "id": "expiry-and-exercise-risk-on-b3", "level": "advanced", "topic": "b3-rules" },
     { "id": "backtest-hygiene", "level": "advanced", "topic": "using-fetha" },
-    { "id": "the-decision-journal-and-scoring", "level": "advanced", "topic": "using-fetha" }
+    { "id": "the-decision-journal-and-scoring", "level": "advanced", "topic": "using-fetha" },
+    { "id": "what-is-forex", "level": "first-steps", "topic": "forex" },
+    { "id": "the-forex-week", "level": "first-steps", "topic": "forex" },
+    { "id": "forex-regulation-in-brazil", "level": "first-steps", "topic": "forex" },
+    { "id": "forex-strategy-evidence", "level": "advanced", "topic": "forex" },
+    { "id": "forex-backtest-costs", "level": "advanced", "topic": "forex" },
+    { "id": "chart-methods-and-evidence", "level": "advanced", "topic": "forex" }
   ]
 }

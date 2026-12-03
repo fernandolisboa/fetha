@@ -1,0 +1,186 @@
+{
+  "id": "forex-regulation-in-brazil",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "Forex regulation in Brazil",
+    "pt": "A regulação do forex no Brasil"
+  },
+  "summary": {
+    "en": "What the CVM says about retail forex and CFDs offered to Brazilian residents, the risks of an unregulated foreign broker, and the regulated route for dollar exposure on B3.",
+    "pt": "O que a CVM diz sobre forex e CFDs de varejo oferecidos a residentes no Brasil, os riscos de uma corretora estrangeira não regulada, e a via regulada para exposição ao dólar na B3."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "The CVM (Comissão de Valores Mobiliários), Brazil's securities regulator, answers this directly in its FAQ \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, checked on 2026-12-02): no retail forex or CFD offer is registered with the CVM, and no broker is authorized by the CVM to intermediate it.",
+        "pt": "A CVM (Comissão de Valores Mobiliários), o regulador brasileiro do mercado de capitais, responde isso direto na própria FAQ \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, consultado em 02/12/2026): nenhuma oferta de forex ou CFD de varejo é registrada na CVM, e nenhuma corretora é autorizada pela CVM a intermediá-la."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "The CVM's own alert \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, checked on 2026-12-02) states that any such offer made in Brazil is irregular, including by a foreign institution over the internet — a license from a foreign regulator does not authorize offering it to Brazilian residents.",
+        "pt": "O próprio alerta da CVM \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) afirma que qualquer oferta desse tipo feita no Brasil é irregular, inclusive por uma instituição estrangeira pela internet — uma licença de um regulador estrangeiro não autoriza oferecê-la a residentes no Brasil."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "text": {
+        "en": "That same alert lists the risks: fraud, money that is hard to recover from an offeror based abroad, and none of the protections Brazilian rules give. A separate CVM alert on OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, checked on 2026-12-02) states it is not authorized to intermediate securities in Brazil; Fetha only ever uses OANDA as an optional data source with the user's own token, and never sends an order to it or to anyone else.",
+        "pt": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; a Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A Brazilian resident may still invest abroad, following Receita Federal and Banco Central's own rules on sending money and on taxes. For dollar exposure specifically, the regulated route on Brazilian soil is B3's own dollar futures — the full contract (DOL) and the mini contract (WDO) — both quoted in reais per dollar and traded on a regulated exchange, unlike an unregistered forex offer.",
+        "pt": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, ambos cotados em reais por dólar e negociados numa bolsa regulada, diferente de uma oferta de forex não registrada."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "According to the CVM, a retail forex or CFD offer made to Brazilian residents is:",
+        "pt": "Segundo a CVM, uma oferta de forex ou CFD de varejo feita a residentes no Brasil é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Authorized whenever the broker holds a license from any foreign regulator",
+            "pt": "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Only irregular when the offeror is based in Brazil, not abroad",
+            "pt": "Irregular só quando o ofertante está baseado no Brasil, não no exterior"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Irregular, whether the offeror is in Brazil or abroad, including over the internet",
+            "pt": "Irregular, esteja o ofertante no Brasil ou no exterior, inclusive pela internet"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "CVM's own alert states that no such offer is registered or authorized, and that this holds even for a foreign institution offering it over the internet.",
+        "pt": "O próprio alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, e que isso vale até para uma instituição estrangeira que a ofereça pela internet."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "A license from a foreign regulator, by itself:",
+        "pt": "Uma licença de um regulador estrangeiro, por si só:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Does not authorize offering forex or CFDs to Brazilian residents",
+            "pt": "Não autoriza oferecer forex ou CFDs a residentes no Brasil"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Automatically extends to cover offers made in Brazil as well",
+            "pt": "Se estende automaticamente para cobrir ofertas feitas também no Brasil"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Replaces the need for any CVM registration whatsoever",
+            "pt": "Substitui a necessidade de qualquer registro na CVM"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "The CVM's alert states that a foreign regulator's license does not authorize offering to Brazilian residents.",
+        "pt": "O alerta da CVM afirma que a licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "The regulated route for dollar exposure on Brazilian soil is:",
+        "pt": "A via regulada para exposição ao dólar em solo brasileiro é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "An offshore forex broker registered abroad",
+            "pt": "Uma corretora de forex no exterior registrada lá fora"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "B3's own dollar futures, the full contract (DOL) and the mini contract (WDO)",
+            "pt": "O próprio futuro de dólar da B3, o contrato cheio (DOL) e o minicontrato (WDO)"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "A CFD on a currency pair offered by a foreign platform",
+            "pt": "Um CFD sobre um par de moedas oferecido por uma plataforma estrangeira"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "DOL and WDO, B3's dollar futures, are the regulated route for dollar exposure on Brazilian soil.",
+        "pt": "DOL e WDO, os futuros de dólar da B3, são a via regulada para exposição ao dólar em solo brasileiro."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Fetha's own relationship with OANDA, a CVM-flagged forex offeror, is:",
+        "pt": "A relação da própria Fetha com a OANDA, um ofertante de forex alertado pela CVM, é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Fetha routes real orders to OANDA on the user's behalf",
+            "pt": "A Fetha envia ordens reais à OANDA em nome do usuário"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Fetha is itself registered with the CVM to offer OANDA's forex",
+            "pt": "A própria Fetha é registrada na CVM para oferecer o forex da OANDA"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Fetha only reads market data from OANDA with the user's own token, and never sends an order",
+            "pt": "A Fetha só lê dados de mercado da OANDA, com o token do próprio usuário, e nunca envia uma ordem"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "Fetha uses OANDA strictly as an optional data source with the user's own token; it never places an order with OANDA or anyone else.",
+        "pt": "A Fetha usa a OANDA estritamente como fonte de dados opcional, com o token do próprio usuário; ela nunca envia uma ordem para a OANDA ou para qualquer outro lugar."
+      }
+    }
+  ]
+}

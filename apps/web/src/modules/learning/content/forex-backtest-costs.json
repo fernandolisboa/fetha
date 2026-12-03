@@ -1,0 +1,186 @@
+{
+  "id": "forex-backtest-costs",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "Why a forex backtest must charge spread and swap",
+    "pt": "Por que um backtest de forex precisa cobrar spread e swap"
+  },
+  "summary": {
+    "en": "A forex backtest that skips the spread on every entry and exit, or the swap charged for every night held, can turn a losing strategy into a paper winner.",
+    "pt": "Um backtest de forex que pula o spread em cada entrada e saída, ou o swap cobrado em cada noite mantida, pode transformar uma estratégia perdedora num ganhador só no papel."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Every entry and every exit in forex crosses the spread, the gap between the price a trader can sell at (bid) and the price a trader can buy at (ask). A backtest that fills trades at a single mid-price, ignoring that gap, is quietly giving the strategy a better fill than it could ever actually get.",
+        "pt": "Toda entrada e toda saída em forex cruza o spread, a diferença entre o preço em que se vende (bid) e o preço em que se compra (ask). Um backtest que executa operações num único preço médio, ignorando essa diferença, está, sem avisar, dando à estratégia uma execução melhor do que ela jamais conseguiria de fato."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Holding a position overnight charges or credits swap, also called rollover — the cost (or, depending on the pair and direction, the credit) of carrying that position past the forex day's own close. A backtest that leaves swap out treats holding overnight as free, which it never is.",
+        "pt": "Manter uma posição aberta durante a noite cobra ou credita swap, também chamado de rolagem — o custo (ou, dependendo do par e da direção, o crédito) de carregar aquela posição além do próprio fechamento do dia forex. Um backtest que deixa o swap de fora trata manter a posição durante a noite como gratuito, o que nunca é."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "en": "Most brokers charge triple swap on one weekday night — usually Wednesday — to account for the weekend the market spends closed; a backtest that applies the same swap every single night, with no triple night, understates the real cost of holding through that stretch of the week.",
+        "pt": "A maioria das corretoras cobra swap triplo numa noite da semana — normalmente a de quarta-feira — para compensar o fim de semana em que o mercado fica fechado; um backtest que aplica o mesmo swap toda noite, sem a noite tripla, subestima o custo real de manter a posição naquele trecho da semana."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A strategy that trades often pays the spread often, so it can look profitable before costs and lose money after them — the gap between the two is exactly what honest cost modeling is meant to expose. Bid/ask candles matter for the same reason: a candle built from the mid-price alone hides the spread entirely, so a backtest reading only mid-price data cannot charge it correctly even if it tries to.",
+        "pt": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio não consegue cobrá-lo corretamente, mesmo que tente."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "A backtest that fills forex trades at a single mid-price:",
+        "pt": "Um backtest que executa operações de forex num único preço médio:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Charges exactly the same cost a real trader would pay",
+            "pt": "Cobra exatamente o mesmo custo que um trader real pagaria"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Gives the strategy a better fill than it could really get, by ignoring the spread",
+            "pt": "Dá à estratégia uma execução melhor do que ela conseguiria de fato, por ignorar o spread"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only matters for pairs that include an emerging-market currency",
+            "pt": "Só importa para pares que incluem uma moeda de mercado emergente"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Skipping the bid/ask gap at mid-price understates the real cost of every entry and exit.",
+        "pt": "Pular a diferença entre bid e ask, no preço médio, subestima o custo real de cada entrada e saída."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Swap (rollover) in forex is charged or credited:",
+        "pt": "O swap (rolagem) em forex é cobrado ou creditado:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "For every night a position is held past the forex day's own close",
+            "pt": "Em toda noite em que a posição é mantida além do próprio fechamento do dia forex"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Only once, at the moment a position is first opened",
+            "pt": "Só uma vez, no momento em que a posição é aberta"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only on positions that end up losing money",
+            "pt": "Só nas posições que terminam perdendo dinheiro"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Swap applies per night held past the forex day's close, and can be a charge or a credit depending on the pair and direction.",
+        "pt": "O swap se aplica a cada noite mantida além do fechamento do dia forex, e pode ser uma cobrança ou um crédito, dependendo do par e da direção."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "The usual triple-swap night exists to:",
+        "pt": "A noite de swap triplo costuma existir para:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Punish strategies that trade too often",
+            "pt": "Punir estratégias que operam com frequência demais"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Compensate for a public holiday on the pair's own country",
+            "pt": "Compensar um feriado no próprio país do par"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Account for the weekend the market spends closed",
+            "pt": "Compensar o fim de semana em que o mercado fica fechado"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "Triple swap, usually on Wednesday, accounts for the closed weekend the position still carries through.",
+        "pt": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Why do bid/ask candles matter for a forex backtest, specifically?",
+        "pt": "Por que candles de bid/ask importam, especificamente, para um backtest de forex?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "They load faster than mid-price candles",
+            "pt": "Eles carregam mais rápido do que candles de preço médio"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "A mid-price candle hides the spread entirely, so it cannot be charged correctly from it",
+            "pt": "Um candle de preço médio esconde o spread por completo, então ele não pode ser cobrado corretamente a partir dele"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "They are required by B3's own trading rules",
+            "pt": "Eles são exigidos pelas próprias regras de negociação da B3"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Only bid/ask data preserves the spread a backtest needs to charge; mid-price candles erase it.",
+        "pt": "Só dados de bid/ask preservam o spread que um backtest precisa cobrar; candles de preço médio o apagam."
+      }
+    }
+  ]
+}

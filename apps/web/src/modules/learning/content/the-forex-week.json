@@ -1,0 +1,166 @@
+{
+  "id": "the-forex-week",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "The forex week",
+    "pt": "A semana do forex"
+  },
+  "summary": {
+    "en": "Forex trades around the clock from Sunday evening to Friday evening New York time; the sessions that make up that week, and why weekends can leave a gap in the price.",
+    "pt": "O forex opera o tempo todo, do domingo à noite até a sexta à noite, horário de Nova York; os pregões que formam essa semana, e por que o fim de semana pode deixar um gap no preço."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Forex is open 24 horas, 5 dias (24 hours, 5 days): trading runs continuously from Sunday evening to Friday evening, New York time, because as one financial center closes for the day another is just opening somewhere else in the world.",
+        "pt": "O forex fica aberto 24 horas, 5 dias: a negociação roda sem parar do domingo à noite até a sexta à noite, horário de Nova York, porque, enquanto um centro financeiro fecha o dia, outro está só começando em algum lugar do mundo."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Fetha's forex module treats 17h de Nova York as the line between one trading day and the next: a daily candle for a pair closes at that hour and the next one opens right after it, the same way a session boundary works for any other daily candle in the app.",
+        "pt": "O módulo de forex da Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, do mesmo jeito que a virada de pregão funciona para qualquer outro candle diário no app."
+      }
+    },
+    {
+      "type": "list",
+      "items": {
+        "en": [
+          "Sydney opens the week, the first major session once the weekend break ends.",
+          "Tokyo follows, adding the main Asian session's own liquidity.",
+          "London comes next, usually the single most active session on its own.",
+          "New York closes the day, and its overlap with London's own late hours is usually the most liquid stretch of the whole day."
+        ],
+        "pt": [
+          "Sydney abre a semana, o primeiro pregão relevante depois da pausa do fim de semana.",
+          "Tóquio vem a seguir, somando a liquidez do próprio pregão asiático principal.",
+          "Londres vem depois, normalmente o pregão isoladamente mais ativo.",
+          "Nova York fecha o dia, e sua sobreposição com o próprio fim de pregão de Londres costuma ser o trecho mais líquido do dia inteiro."
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "text": {
+        "en": "The market is closed on weekends: there is no trading from Friday evening to Sunday evening, New York time. News can still happen during that break, so a pair can open on Sunday at a noticeably different price from where it closed on Friday — a gap, with no trading in between to have smoothed it out.",
+        "pt": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "Fetha's forex module treats the end of a trading day as:",
+        "pt": "O módulo de forex da Fetha trata o fim de um dia de negociação como:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": { "en": "Midnight, New York time", "pt": "A meia-noite, horário de Nova York" }
+        },
+        { "id": "b", "text": { "en": "17h de Nova York", "pt": "17h de Nova York" } },
+        {
+          "id": "c",
+          "text": {
+            "en": "Whenever the London session closes",
+            "pt": "No momento em que o pregão de Londres fecha"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Fetha dates a forex daily candle by the forex-day convention, closing at 17h de Nova York.",
+        "pt": "A Fetha data o candle diário de forex pela convenção do dia forex, que se fecha às 17h de Nova York."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Which session usually overlaps with New York to produce the most liquid stretch of the day?",
+        "pt": "Qual pregão costuma se sobrepor a Nova York no trecho mais líquido do dia?"
+      },
+      "options": [
+        { "id": "a", "text": { "en": "Sydney", "pt": "Sydney" } },
+        { "id": "b", "text": { "en": "Tokyo", "pt": "Tóquio" } },
+        { "id": "c", "text": { "en": "London", "pt": "Londres" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "London's late hours overlap with New York's early ones, usually the day's most liquid stretch.",
+        "pt": "O fim do pregão de Londres se sobrepõe ao começo do de Nova York, normalmente o trecho mais líquido do dia."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "Forex trading, across the week, runs:",
+        "pt": "A negociação de forex, ao longo da semana, roda:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Continuously from Sunday evening to Friday evening, New York time",
+            "pt": "Sem interrupção do domingo à noite até a sexta à noite, horário de Nova York"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Only during each region's own local business hours, with gaps in between",
+            "pt": "Só durante o horário comercial local de cada região, com intervalos entre eles"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "On a fixed schedule set by a single central exchange",
+            "pt": "Num horário fixo definido por uma única bolsa central"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "As one financial center's session ends another is opening elsewhere, so the week runs without a gap from Sunday evening to Friday evening, New York time.",
+        "pt": "Enquanto o pregão de um centro financeiro termina, outro está abrindo em outro lugar, então a semana roda sem intervalo do domingo à noite até a sexta à noite, horário de Nova York."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Because the market is closed over the weekend, a pair's price between Friday's close and Sunday's open can:",
+        "pt": "Como o mercado fica fechado no fim de semana, o preço de um par entre o fechamento de sexta e a abertura de domingo pode:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": { "en": "Never move at all, by rule", "pt": "Nunca se mover, por regra" }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Gap to a noticeably different level, since no trading happened in between",
+            "pt": "Dar um gap para um nível bem diferente, já que não houve negociação no meio"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only move if a central bank intervenes directly",
+            "pt": "Só se mover se um banco central intervier diretamente"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "News can happen over a closed weekend with no trading to smooth it out, so Sunday's open can gap away from Friday's close.",
+        "pt": "Notícias podem acontecer no fim de semana fechado, sem negociação para suavizá-las, então a abertura de domingo pode dar um gap em relação ao fechamento de sexta."
+      }
+    }
+  ]
+}

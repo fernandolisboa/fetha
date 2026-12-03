@@ -1,0 +1,186 @@
+{
+  "id": "chart-methods-and-evidence",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "Chart methods sold in courses, and why they're not in Fetha's catalog",
+    "pt": "Métodos gráficos vendidos em cursos, e por que não estão no catálogo da Fetha"
+  },
+  "summary": {
+    "en": "Fetha's strategy catalog only holds strategies with written rules from standard references; a method with no public, precise rules and no published evidence cannot be tested, so it is not there.",
+    "pt": "O catálogo de estratégias da Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Many chart-reading methods are sold in courses, each with its own name and its own claimed edge. Fetha leaves them out of its strategy catalog for a specific, testable reason, not because of where they come from: their own rules are usually not public, or not precise enough for a backtest to apply the same way twice.",
+        "pt": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. A Fetha deixa esses métodos fora do catálogo de estratégias por um motivo específico e testável, não por causa de onde eles vêm: as próprias regras costumam não ser públicas, ou não são precisas o bastante para um backtest aplicar sempre do mesmo jeito."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "On top of that, there is usually no published evidence behind a given course's own method — no study anyone else can check, reproduce or challenge, unlike the academic references behind trend following, carry or cross-sectional momentum.",
+        "pt": "Além disso, normalmente não existe evidência publicada por trás do método de um curso — nenhum estudo que qualquer outra pessoa possa checar, reproduzir ou contestar, diferente das referências acadêmicas por trás do trend following, do carry ou do momentum cross-sectional."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Fetha's own strategy catalog only ever holds strategies whose rules come written down from a standard reference, never copied from anyone's paid content — the same bar every structure and strategy already in the catalog has to clear.",
+        "pt": "O próprio catálogo de estratégias da Fetha só guarda estratégias cujas regras vêm escritas de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "en": "A user who believes in a particular method is not locked out of it: writing its rules down, precisely, turns it into that user's own private strategy, which can then be backtested with the very same hygiene — spread, swap and every other cost — as any other strategy. Forex strategies of any kind, including a user's own, arrive in a later version of the module, still to be built.",
+        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada daquele usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra estratégia. Estratégias de forex de qualquer tipo, inclusive as do próprio usuário, chegam numa versão futura do módulo, ainda por construir."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "Fetha leaves course-sold chart methods out of its strategy catalog mainly because:",
+        "pt": "A Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "They always cost more than Fetha is willing to pay for them",
+            "pt": "Eles sempre custam mais do que a Fetha está dispondo a pagar por eles"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "B3 does not allow them to be backtested",
+            "pt": "A B3 não permite que eles sejam testados"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Their own rules are usually not public or not precise enough to test",
+            "pt": "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "The reason is testability: a method's own rules have to be public and precise enough for a backtest to apply consistently.",
+        "pt": "O motivo é a testabilidade: as próprias regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar de forma consistente."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Compared to trend following or carry, a typical course-sold chart method usually has:",
+        "pt": "Comparado a trend following ou carry, um método gráfico típico de curso normalmente tem:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "The exact same published, peer-reviewed evidence",
+            "pt": "Exatamente a mesma evidência publicada e revisada por pares"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "No published evidence anyone else can check or reproduce",
+            "pt": "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Stronger evidence, since it is tested live by more traders",
+            "pt": "Evidência mais forte, por ser testada em tempo real por mais traders"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Unlike trend following or carry, a typical course-sold method has no published, checkable evidence behind it.",
+        "pt": "Diferente do trend following ou do carry, um método típico de curso não tem evidência publicada e verificável por trás."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "A user who believes in a chart method not in Fetha's catalog can:",
+        "pt": "Um usuário que acredita num método gráfico fora do catálogo da Fetha pode:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Write its rules down precisely and backtest it as their own private strategy",
+            "pt": "Escrever as próprias regras com precisão e testá-lo como estratégia privada própria"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Ask Fetha's team to buy the course and copy its content into the catalog",
+            "pt": "Pedir para a equipe da Fetha comprar o curso e copiar o conteúdo para o catálogo"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only use it manually, since Fetha never backtests a user's own strategy",
+            "pt": "Só usá-lo manualmente, já que a Fetha nunca testa a estratégia de um usuário"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Writing a method's rules down precisely turns it into the user's own strategy, testable with the same hygiene as any other.",
+        "pt": "Escrever as regras de um método com precisão o transforma na própria estratégia do usuário, testável com a mesma higiene de qualquer outra."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Forex strategies in Fetha's own catalog, as of this lesson, are:",
+        "pt": "Estratégias de forex no próprio catálogo da Fetha, até esta lição, estão:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Already available, limited to trend following and carry only",
+            "pt": "Já disponíveis, limitadas a trend following e carry"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Available only to users who import a course's own rules",
+            "pt": "Disponíveis só para usuários que importam as próprias regras de um curso"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Not built yet; they arrive in a later version of the module",
+            "pt": "Ainda não construídas; elas chegam numa versão futura do módulo"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "Forex strategies are not part of Fetha's catalog yet; they are planned for a later version of the module.",
+        "pt": "Estratégias de forex ainda não fazem parte do catálogo da Fetha; elas estão planejadas para uma versão futura do módulo."
+      }
+    }
+  ]
+}

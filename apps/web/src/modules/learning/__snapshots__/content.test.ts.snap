@@ -637,6 +637,74 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > chart-methods-and-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. A Fetha deixa esses métodos fora do catálogo de estratégias por um motivo específico e testável, não por causa de onde eles vêm: as próprias regras costumam não ser públicas, ou não são precisas o bastante para um backtest aplicar sempre do mesmo jeito.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Além disso, normalmente não existe evidência publicada por trás do método de um curso — nenhum estudo que qualquer outra pessoa possa checar, reproduzir ou contestar, diferente das referências acadêmicas por trás do trend following, do carry ou do momentum cross-sectional.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O próprio catálogo de estratégias da Fetha só guarda estratégias cujas regras vêm escritas de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada daquele usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra estratégia. Estratégias de forex de qualquer tipo, inclusive as do próprio usuário, chegam numa versão futura do módulo, ainda por construir.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O motivo é a testabilidade: as próprias regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar de forma consistente.",
+      "options": [
+        "Eles sempre custam mais do que a Fetha está dispondo a pagar por eles",
+        "A B3 não permite que eles sejam testados",
+        "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar",
+      ],
+      "prompt": "A Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Diferente do trend following ou do carry, um método típico de curso não tem evidência publicada e verificável por trás.",
+      "options": [
+        "Exatamente a mesma evidência publicada e revisada por pares",
+        "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir",
+        "Evidência mais forte, por ser testada em tempo real por mais traders",
+      ],
+      "prompt": "Comparado a trend following ou carry, um método gráfico típico de curso normalmente tem:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Escrever as regras de um método com precisão o transforma na própria estratégia do usuário, testável com a mesma higiene de qualquer outra.",
+      "options": [
+        "Escrever as próprias regras com precisão e testá-lo como estratégia privada própria",
+        "Pedir para a equipe da Fetha comprar o curso e copiar o conteúdo para o catálogo",
+        "Só usá-lo manualmente, já que a Fetha nunca testa a estratégia de um usuário",
+      ],
+      "prompt": "Um usuário que acredita num método gráfico fora do catálogo da Fetha pode:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Estratégias de forex ainda não fazem parte do catálogo da Fetha; elas estão planejadas para uma versão futura do módulo.",
+      "options": [
+        "Já disponíveis, limitadas a trend following e carry",
+        "Disponíveis só para usuários que importam as próprias regras de um curso",
+        "Ainda não construídas; elas chegam numa versão futura do módulo",
+      ],
+      "prompt": "Estratégias de forex no próprio catálogo da Fetha, até esta lição, estão:",
+    },
+  ],
+  "summary": "O catálogo de estratégias da Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá.",
+  "title": "Métodos gráficos vendidos em cursos, e por que não estão no catálogo da Fetha",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > corporate-events-on-b3 1`] = `
 {
   "blocks": [
@@ -1042,6 +1110,210 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "O que muda perto do vencimento numa estrutura com várias pernas: risco de pin, atribuição de uma perna com a outra ficando aberta, e o caso de encerrar antes de chegar lá.",
   "title": "Risco de vencimento e exercício na B3",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-backtest-costs 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda entrada e toda saída em forex cruza o spread, a diferença entre o preço em que se vende (bid) e o preço em que se compra (ask). Um backtest que executa operações num único preço médio, ignorando essa diferença, está, sem avisar, dando à estratégia uma execução melhor do que ela jamais conseguiria de fato.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Manter uma posição aberta durante a noite cobra ou credita swap, também chamado de rolagem — o custo (ou, dependendo do par e da direção, o crédito) de carregar aquela posição além do próprio fechamento do dia forex. Um backtest que deixa o swap de fora trata manter a posição durante a noite como gratuito, o que nunca é.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A maioria das corretoras cobra swap triplo numa noite da semana — normalmente a de quarta-feira — para compensar o fim de semana em que o mercado fica fechado; um backtest que aplica o mesmo swap toda noite, sem a noite tripla, subestima o custo real de manter a posição naquele trecho da semana.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio não consegue cobrá-lo corretamente, mesmo que tente.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Pular a diferença entre bid e ask, no preço médio, subestima o custo real de cada entrada e saída.",
+      "options": [
+        "Cobra exatamente o mesmo custo que um trader real pagaria",
+        "Dá à estratégia uma execução melhor do que ela conseguiria de fato, por ignorar o spread",
+        "Só importa para pares que incluem uma moeda de mercado emergente",
+      ],
+      "prompt": "Um backtest que executa operações de forex num único preço médio:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O swap se aplica a cada noite mantida além do fechamento do dia forex, e pode ser uma cobrança ou um crédito, dependendo do par e da direção.",
+      "options": [
+        "Em toda noite em que a posição é mantida além do próprio fechamento do dia forex",
+        "Só uma vez, no momento em que a posição é aberta",
+        "Só nas posições que terminam perdendo dinheiro",
+      ],
+      "prompt": "O swap (rolagem) em forex é cobrado ou creditado:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa.",
+      "options": [
+        "Punir estratégias que operam com frequência demais",
+        "Compensar um feriado no próprio país do par",
+        "Compensar o fim de semana em que o mercado fica fechado",
+      ],
+      "prompt": "A noite de swap triplo costuma existir para:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Só dados de bid/ask preservam o spread que um backtest precisa cobrar; candles de preço médio o apagam.",
+      "options": [
+        "Eles carregam mais rápido do que candles de preço médio",
+        "Um candle de preço médio esconde o spread por completo, então ele não pode ser cobrado corretamente a partir dele",
+        "Eles são exigidos pelas próprias regras de negociação da B3",
+      ],
+      "prompt": "Por que candles de bid/ask importam, especificamente, para um backtest de forex?",
+    },
+  ],
+  "summary": "Um backtest de forex que pula o spread em cada entrada e saída, ou o swap cobrado em cada noite mantida, pode transformar uma estratégia perdedora num ganhador só no papel.",
+  "title": "Por que um backtest de forex precisa cobrar spread e swap",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-regulation-in-brazil 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A CVM (Comissão de Valores Mobiliários), o regulador brasileiro do mercado de capitais, responde isso direto na própria FAQ "Mercado FOREX: qual o posicionamento da CVM a respeito?" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, consultado em 02/12/2026): nenhuma oferta de forex ou CFD de varejo é registrada na CVM, e nenhuma corretora é autorizada pela CVM a intermediá-la.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O próprio alerta da CVM "CFD e Forex" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) afirma que qualquer oferta desse tipo feita no Brasil é irregular, inclusive por uma instituição estrangeira pela internet — uma licença de um regulador estrangeiro não autoriza oferecê-la a residentes no Brasil.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; a Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, ambos cotados em reais por dólar e negociados numa bolsa regulada, diferente de uma oferta de forex não registrada.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O próprio alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, e que isso vale até para uma instituição estrangeira que a ofereça pela internet.",
+      "options": [
+        "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro",
+        "Irregular só quando o ofertante está baseado no Brasil, não no exterior",
+        "Irregular, esteja o ofertante no Brasil ou no exterior, inclusive pela internet",
+      ],
+      "prompt": "Segundo a CVM, uma oferta de forex ou CFD de varejo feita a residentes no Brasil é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O alerta da CVM afirma que a licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
+      "options": [
+        "Não autoriza oferecer forex ou CFDs a residentes no Brasil",
+        "Se estende automaticamente para cobrir ofertas feitas também no Brasil",
+        "Substitui a necessidade de qualquer registro na CVM",
+      ],
+      "prompt": "Uma licença de um regulador estrangeiro, por si só:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "DOL e WDO, os futuros de dólar da B3, são a via regulada para exposição ao dólar em solo brasileiro.",
+      "options": [
+        "Uma corretora de forex no exterior registrada lá fora",
+        "O próprio futuro de dólar da B3, o contrato cheio (DOL) e o minicontrato (WDO)",
+        "Um CFD sobre um par de moedas oferecido por uma plataforma estrangeira",
+      ],
+      "prompt": "A via regulada para exposição ao dólar em solo brasileiro é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "A Fetha usa a OANDA estritamente como fonte de dados opcional, com o token do próprio usuário; ela nunca envia uma ordem para a OANDA ou para qualquer outro lugar.",
+      "options": [
+        "A Fetha envia ordens reais à OANDA em nome do usuário",
+        "A própria Fetha é registrada na CVM para oferecer o forex da OANDA",
+        "A Fetha só lê dados de mercado da OANDA, com o token do próprio usuário, e nunca envia uma ordem",
+      ],
+      "prompt": "A relação da própria Fetha com a OANDA, um ofertante de forex alertado pela CVM, é:",
+    },
+  ],
+  "summary": "O que a CVM diz sobre forex e CFDs de varejo oferecidos a residentes no Brasil, os riscos de uma corretora estrangeira não regulada, e a via regulada para exposição ao dólar na B3.",
+  "title": "A regulação do forex no Brasil",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-strategy-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Trend following, também chamado de momentum de série temporal, aposta que a direção recente de um par de moedas tende a continuar por um tempo. O artigo "Time series momentum", de Moskowitz, Ooi e Pedersen (Journal of Financial Economics, 2012), documenta esse padrão em vários mercados, o forex entre eles.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Carry aposta na moeda do lado de maior juro de um par, financiada pela de menor juro. O artigo "Common risk factors in currency markets", de Lustig, Roussanov e Verdelhan (Review of Financial Studies, 2011), liga o retorno do carry a um fator de risco, e "Carry trades and currency crashes", de Brunnermeier, Nagel e Pedersen (NBER Macroeconomics Annual, 2008), documenta como essa mesma operação pode se desfazer de forma brusca, toda de uma vez.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O momentum cross-sectional de moedas ranqueia moedas umas contra as outras, em vez de contra o próprio passado, com evidência em "Currency momentum strategies", de Menkhoff, Sarno, Schmeling e Schrimpf (Journal of Financial Economics, 2012). A reversão à média — apostar que o movimento de um par vai se inverter — tem evidência publicada mais fraca e menos consistente do que qualquer uma das três famílias acima.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a rentabilizar menos depois que o próprio artigo que as documenta é publicado — um padrão que pesquisadores chamam de enfraquecimento do retorno após a publicação. Nada disso está no próprio catálogo de estratégias da Fetha ainda: estratégias de forex são uma versão futura do módulo, ainda por construir.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O trend following, ou momentum de série temporal, aposta na continuidade da direção recente do próprio par, como documentam Moskowitz, Ooi e Pedersen (2012).",
+      "options": [
+        "A direção recente do próprio par tende a continuar por um tempo",
+        "Um par sempre reverte para a própria média de longo prazo em poucos dias",
+        "Só o anúncio de um banco central pode mover o preço de um par",
+      ],
+      "prompt": "O trend following em forex aposta que:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O carry se financia na moeda de menor juro para manter a de maior juro, um retorno que Lustig, Roussanov e Verdelhan ligam a um fator de risco.",
+      "options": [
+        "Na moeda cujo banco central se reúne mais perto",
+        "Na moeda que mais se moveu no pregão anterior",
+        "Na moeda de maior juro de um par, financiada pela de menor juro",
+      ],
+      "prompt": "O carry trade, como estudado por Lustig, Roussanov e Verdelhan (2011), aposta:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O estudo deles documenta que o carry pode quebrar de forma brusca e de uma vez, não só se desgastar aos poucos.",
+      "options": [
+        "Nunca perde dinheiro, uma vez diversificado entre vários pares",
+        "Pode se desfazer de forma brusca, de uma vez só, em vez de só derreter lentamente",
+        "Só existe em pares que incluem o dólar americano",
+      ],
+      "prompt": "O estudo de Brunnermeier, Nagel e Pedersen sobre quebras do carry documenta que o carry trade:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A evidência publicada da reversão à média é mais fraca e menos consistente do que a de trend following, carry ou momentum cross-sectional.",
+      "options": [
+        "Mais fraca e menos consistente",
+        "Exatamente tão forte, só documentada em menos artigos",
+        "Mais forte, por ser a mais antiga das quatro famílias",
+      ],
+      "prompt": "Comparada a trend following, carry e momentum cross-sectional, a evidência publicada para a reversão à média em forex é:",
+    },
+  ],
+  "summary": "Tendência (trend following), carry e momentum cross-sectional têm evidência acadêmica publicada por trás; a de reversão à média é mais fraca, e um retorno publicado é medido antes de muitos custos reais.",
+  "title": "Famílias de estratégias de forex e suas evidências",
 }
 `;
 
@@ -2409,6 +2681,79 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > the-forex-week 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O forex fica aberto 24 horas, 5 dias: a negociação roda sem parar do domingo à noite até a sexta à noite, horário de Nova York, porque, enquanto um centro financeiro fecha o dia, outro está só começando em algum lugar do mundo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O módulo de forex da Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, do mesmo jeito que a virada de pregão funciona para qualquer outro candle diário no app.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Sydney abre a semana, o primeiro pregão relevante depois da pausa do fim de semana.",
+        "Tóquio vem a seguir, somando a liquidez do próprio pregão asiático principal.",
+        "Londres vem depois, normalmente o pregão isoladamente mais ativo.",
+        "Nova York fecha o dia, e sua sobreposição com o próprio fim de pregão de Londres costuma ser o trecho mais líquido do dia inteiro.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "A Fetha data o candle diário de forex pela convenção do dia forex, que se fecha às 17h de Nova York.",
+      "options": [
+        "A meia-noite, horário de Nova York",
+        "17h de Nova York",
+        "No momento em que o pregão de Londres fecha",
+      ],
+      "prompt": "O módulo de forex da Fetha trata o fim de um dia de negociação como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O fim do pregão de Londres se sobrepõe ao começo do de Nova York, normalmente o trecho mais líquido do dia.",
+      "options": [
+        "Sydney",
+        "Tóquio",
+        "Londres",
+      ],
+      "prompt": "Qual pregão costuma se sobrepor a Nova York no trecho mais líquido do dia?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Enquanto o pregão de um centro financeiro termina, outro está abrindo em outro lugar, então a semana roda sem intervalo do domingo à noite até a sexta à noite, horário de Nova York.",
+      "options": [
+        "Sem interrupção do domingo à noite até a sexta à noite, horário de Nova York",
+        "Só durante o horário comercial local de cada região, com intervalos entre eles",
+        "Num horário fixo definido por uma única bolsa central",
+      ],
+      "prompt": "A negociação de forex, ao longo da semana, roda:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Notícias podem acontecer no fim de semana fechado, sem negociação para suavizá-las, então a abertura de domingo pode dar um gap em relação ao fechamento de sexta.",
+      "options": [
+        "Nunca se mover, por regra",
+        "Dar um gap para um nível bem diferente, já que não houve negociação no meio",
+        "Só se mover se um banco central intervier diretamente",
+      ],
+      "prompt": "Como o mercado fica fechado no fim de semana, o preço de um par entre o fechamento de sexta e a abertura de domingo pode:",
+    },
+  ],
+  "summary": "O forex opera o tempo todo, do domingo à noite até a sexta à noite, horário de Nova York; os pregões que formam essa semana, e por que o fim de semana pode deixar um gap no preço.",
+  "title": "A semana do forex",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > theta-and-time-decay 1`] = `
 {
   "blocks": [
@@ -2628,5 +2973,79 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "Um contrato que dá um direito, não uma obrigação, pago com um prêmio.",
   "title": "O que é uma opção",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > what-is-forex 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Forex é o mercado em que uma moeda é negociada contra outra. Um par como EUR/USD tem uma moeda base (EUR) e uma moeda de cotação (USD); o preço diz quantas unidades da moeda de cotação compram uma unidade da moeda base.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Comprar um par significa comprar a moeda base e vender a moeda de cotação ao mesmo tempo; vender o par faz o contrário. As duas pontas se movem juntas numa única decisão — o preço de um par nunca é sobre apenas uma das duas moedas isolada.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Bancos e outras instituições financeiras, que negociam e liquidam fluxos de moeda para os próprios clientes e entre si.",
+        "Empresas com uma conta a pagar ou a receber em outra moeda, que operam forex principalmente para proteger essa exposição, não para especular com ela.",
+        "Fundos e outros investidores profissionais, tomando uma visão direcional ou relativa entre moedas.",
+        "Bancos centrais, administrando a própria moeda como parte da política monetária.",
+        "Investidores de varejo, que chegam ao mercado de forma indireta, por meio de uma corretora, não diretamente.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O forex é descentralizado: não tem uma bolsa única nem um preço oficial único. A negociação acontece diretamente entre as partes, no mercado de balcão, e cada corretora cota o próprio preço para um par — por isso duas corretoras podem mostrar preços um pouco diferentes para o mesmo par, no mesmo momento.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "A moeda base do par EUR/USD é o EUR; o preço diz quantas unidades da moeda de cotação (USD) compram uma unidade dela.",
+      "options": [
+        "Moeda base — o preço diz quanto da moeda de cotação compra uma unidade dela",
+        "Moeda de cotação, aquela cujo preço está sendo medido",
+        "Nome da corretora que cota aquele par específico",
+      ],
+      "prompt": "Num par como EUR/USD, o EUR é a:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Comprar um par significa comprar a moeda base e vender a moeda de cotação na mesma decisão, não em duas operações separadas.",
+      "options": [
+        "Vender a moeda base e comprar a moeda de cotação",
+        "Comprar a moeda base e vender a moeda de cotação, ao mesmo tempo",
+        "Apostar na própria taxa de juros da moeda de cotação, sem nenhuma moeda sendo de fato negociada",
+      ],
+      "prompt": "Comprar um par significa:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Empresas normalmente usam o forex para proteger um fluxo futuro conhecido em outra moeda, não para especular com ele.",
+      "options": [
+        "Registrar esse recebível numa bolsa de valores",
+        "Especular sobre a próxima decisão de política do banco central",
+        "Proteger o risco de moeda daquele recebimento futuro",
+      ],
+      "prompt": "Uma empresa que vai receber um pagamento em outra moeda normalmente opera forex para:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "De balcão significa que a negociação acontece direto entre as partes, sem uma bolsa central, então a cotação de cada corretora pode diferir um pouco da de outra.",
+      "options": [
+        "Não existe uma bolsa única nem um preço oficial; cada corretora cota o próprio preço",
+        "Só bancos centrais têm permissão para definir um preço para ele",
+        "As operações só podem ser encerradas num balcão dentro de uma agência bancária",
+      ],
+      "prompt": "O forex ser "de balcão" significa que:",
+    },
+  ],
+  "summary": "O mercado em que moedas são negociadas umas contra as outras, quem participa dele, e por que não existe um preço oficial único.",
+  "title": "O que é o mercado forex",
 }
 `;
