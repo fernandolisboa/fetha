@@ -8,6 +8,7 @@ dist
 *.tsbuildinfo
 playwright-report
 test-results
+apps/web/next-start.log
 apps/web/e2e/.auth
 .impeccable/
 apps/web/public/sw.js

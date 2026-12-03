@@ -251,10 +251,10 @@ jobs:
 
       - name: Start the app and wait for it
         run: |
-          nohup pnpm --filter @fetha/web run start > next-start.log 2>&1 &
+          nohup pnpm --filter @fetha/web run start > apps/web/next-start.log 2>&1 &
           disown
           timeout 60 bash -c 'until curl -sf http://localhost:3000 > /dev/null; do sleep 1; done' \
-            || { cat next-start.log; exit 1; }
+            || { cat apps/web/next-start.log; exit 1; }
 
       - name: Install Playwright browsers
         run: pnpm --filter @fetha/web exec playwright install --with-deps chromium
