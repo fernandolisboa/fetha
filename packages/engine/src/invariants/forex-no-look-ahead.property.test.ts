@@ -16,10 +16,11 @@ import type {
   ForexCloseReason,
   ForexSimulatedOperation,
 } from "../internal/forex/forex-backtest-types";
+import { priceForexOperation } from "../internal/forex/price-forex-operation";
 import { runForexBacktest, type ForexBarLoop } from "../internal/forex/run-forex-backtest";
 import { instantMs } from "../internal/instant";
 import { assertDefined } from "../internal/invariant";
-import { forexView, minorUnits } from "../test/forex-support";
+import { FOREX_PROVENANCE_BASE, forexView, minorUnits } from "../test/forex-support";
 import { decimalString } from "../test/support";
 
 const PAIR = "EURUSD";
@@ -145,8 +146,11 @@ const definitionArbitrary: fc.Arbitrary<ForexStrategyDefinition> = fc
       })),
   );
 
+type Costs = { spreadPips: string; slippagePips: string };
+
 type Scenario = {
   definition: ForexStrategyDefinition;
+  costs: Costs;
   sessions: TradingSession[];
   steps: Step[];
   replacementSteps: Step[];
@@ -159,6 +163,10 @@ const scenarioArbitrary: fc.Arbitrary<Scenario> = fc
   .chain((count) =>
     fc.record({
       definition: definitionArbitrary,
+      costs: fc.record({
+        spreadPips: fc.constantFrom("0", "1", "2.5"),
+        slippagePips: fc.constantFrom("0", "0.5"),
+      }),
       sessions: fc
         .array(fc.boolean(), { minLength: count, maxLength: count })
         .map((present) =>
@@ -187,24 +195,27 @@ function replacedAfter(scenario: Scenario, original: readonly Candle[], k: numbe
   return [...kept, ...replaced];
 }
 
-function config(definition: ForexStrategyDefinition, candles: readonly Candle[]) {
+function config(
+  definition: ForexStrategyDefinition,
+  costs: Costs,
+  candles: readonly Candle[],
+): ForexBacktestConfig {
   const first = assertDefined(candles[0], "forex no-look-ahead: a first bar");
-  const backtestConfig: ForexBacktestConfig = {
+  return {
     strategy: { id: "no-look-ahead", definition },
-    instrument: { pair: PAIR, spreadPips: decimalString("0") },
+    instrument: { pair: PAIR, spreadPips: decimalString(costs.spreadPips) },
     account: { currency: "USD" },
     period: { from: first.session, to: assertDefined(SESSIONS.at(-1), "a last session").date },
     initialCapital: minorUnits(1_000_000),
-    slippagePips: decimalString("0"),
+    slippagePips: decimalString(costs.slippagePips),
     walkForward: null,
   };
-  return backtestConfig;
 }
 
-function runOver(definition: ForexStrategyDefinition, candles: Candle[]): ForexBarLoop {
+function runOver(scenario: Scenario, candles: Candle[]): ForexBarLoop {
   const result = runForexBacktest({
     view: forexView({ candles }),
-    config: config(definition, candles),
+    config: config(scenario.definition, scenario.costs, candles),
   });
   if (!result.ok) throw new Error(`forex no-look-ahead: ${JSON.stringify(result.error)}`);
   return result.value;
@@ -296,13 +307,53 @@ function decidedMissedEntries(run: ForexBarLoop, ck: Instant) {
   );
 }
 
+// ADR-0089 section 6: an operation is sized by `priceForexOperation`'s own rule on the equity
+// marked at its signal bar's close, never on a later equity, with the round trip s + 2g in the
+// place of the spread.
+function sizedAsPriced(
+  scenario: Scenario,
+  candles: Candle[],
+  run: ForexBarLoop,
+  op: ForexSimulatedOperation,
+) {
+  const signalMark = assertDefined(
+    run.marks.find((mark) => mark.at === op.signalAt),
+    "forex no-look-ahead: the signal bar's mark",
+  );
+  const roundTrip = new Decimal(scenario.costs.spreadPips).add(
+    new Decimal(scenario.costs.slippagePips).times(2),
+  );
+  const pricing = priceForexOperation(
+    {
+      view: forexView({ candles }),
+      at: op.openedAt,
+      account: { currency: "USD" },
+      instrument: { pair: PAIR, spreadPips: decimalString(roundTrip.toString()) },
+      side: op.side,
+      size: {
+        kind: "fixed_risk",
+        fraction: decimalString("0.02"),
+        capital: signalMark.equity.minorUnits,
+      },
+      entry: op.entryReference,
+      stop: op.stop,
+    },
+    FOREX_PROVENANCE_BASE,
+  );
+  if (!pricing.ok) throw new Error(`forex no-look-ahead: ${JSON.stringify(pricing.error)}`);
+  return {
+    units: pricing.value.units,
+    risk: pricing.value.risk,
+    limitedBy: pricing.value.sizing?.limitedBy,
+  };
+}
+
 describe("forex no look-ahead (ADR-0089 section 5)", () => {
   it("leaves the run's state at c_k unchanged when every bar after k is replaced, fills the order queued at c_k at the next bar's open, and never opens before the signal", () => {
     fc.assert(
       fc.property(scenarioArbitrary, (scenario) => {
-        const { definition } = scenario;
         const original = candlesOf(scenario.sessions, scenario.steps);
-        const wholeRun = runOver(definition, original);
+        const wholeRun = runOver(scenario, original);
         const k = cutAt(scenario, wholeRun, original);
         const replaced = replacedAfter(scenario, original, k);
         const barK = assertDefined(original[k], "forex no-look-ahead: bar k");
@@ -310,7 +361,7 @@ describe("forex no look-ahead (ADR-0089 section 5)", () => {
         const ok = sessionOpenOf(barK);
         const runs = [
           { run: wholeRun, next: assertDefined(original[k + 1], "k + 1") },
-          { run: runOver(definition, replaced), next: assertDefined(replaced[k + 1], "k + 1") },
+          { run: runOver(scenario, replaced), next: assertDefined(replaced[k + 1], "k + 1") },
         ];
         const [whole, cut] = runs.map(({ run, next }) => {
           const nextOpen = sessionOpenOf(next);
@@ -331,6 +382,14 @@ describe("forex no look-ahead (ADR-0089 section 5)", () => {
           for (const op of run.operations) {
             expect(instantMs(op.openedAt)).toBeGreaterThanOrEqual(instantMs(op.signalAt));
           }
+        }
+
+        for (const op of wholeRun.operations) {
+          expect(sizedAsPriced(scenario, original, wholeRun, op)).toEqual({
+            units: op.units,
+            risk: op.risk,
+            limitedBy: op.limitedBy,
+          });
         }
       }),
       { numRuns: 150 },

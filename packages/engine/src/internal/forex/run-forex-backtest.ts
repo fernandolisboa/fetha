@@ -4,6 +4,7 @@ import type {
   DecimalString,
   ForexAccountCurrency,
   ForexExitRule,
+  ForexInstrument,
   ForexLevel,
   ForexSideRules,
   ForexStrategyDefinition,
@@ -17,7 +18,11 @@ import {
   type AccountMoney,
   type Candle,
   type EngineError,
+  type ForexSizeLimit,
+  type ForexSwapAccrual,
   type IndicatorReading,
+  type MarketView,
+  type Note,
   type Result,
   type Side,
 } from "../../api";
@@ -30,9 +35,16 @@ import { evaluateCondition, type ConditionContext } from "../condition-evaluator
 import { parseDecimal, toDecimalString } from "../decimal";
 import { err, invalidInput } from "../errors";
 import { instantMs, isAfter } from "../instant";
-import { assertDefined, assertPresent } from "../invariant";
-import { forexCandleSlotsOf, forexSessionForDate } from "./calendar";
-import { referencedInstruments } from "./conversion";
+import { assertDefined, assertPresent, invariant } from "../invariant";
+import { forexCandleSlotsOf, forexRolloversInRange, forexSessionForDate } from "./calendar";
+import {
+  conversionCandidates,
+  conversionRatio,
+  conversionSteps,
+  findConversionRoute,
+  referencedInstruments,
+  type ConversionRouteStep,
+} from "./conversion";
 import {
   MAX_FOREX_BACKTEST_BARS,
   type ForexBacktestConfig,
@@ -43,13 +55,30 @@ import {
   type ForexSimulatedOperation,
   type RunForexBacktestInput,
 } from "./forex-backtest-types";
-import { accountError, instrumentError } from "./forex-input";
+import {
+  accountError,
+  instrumentError,
+  MAX_FOREX_UNITS,
+  parseDecimalInput,
+  unitIntervalError,
+} from "./forex-input";
+import { orderedNotes } from "./forex-notes";
 import { forexReadingsAt } from "./forex-readings";
 import { forexViewError } from "./forex-view";
-import { accountMoneyOf, roundToMinorUnits } from "./money";
-import { priceMoveAmount, riskAmount, type ConversionRatio } from "./position-math";
+import { accountMoneyOf, roundToMinorUnits, toMajorUnits } from "./money";
+import {
+  marginRequired,
+  notionalAmount,
+  priceMoveAmount,
+  resolveMarginBasis,
+  riskAmount,
+  spreadCostAmount,
+  unitsByRisk,
+  type MarginBasis,
+} from "./position-math";
 import { forexPriceString, pipetteScaleOf } from "./price-reading";
-import { lotsString, pipSizeOf } from "./shared";
+import { insufficientForexData, lotsString, pipSizeOf, staleStepNotes } from "./shared";
+import { bookRollover } from "./swap-booking";
 import { addDays, newYork17ToInstant, parseSessionDate } from "./us-eastern";
 
 export type ForexBarMark = {
@@ -65,6 +94,8 @@ export type ForexBarLoop = {
   missedEntries: ForexMissedEntry[];
   marks: ForexBarMark[];
   signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  swapBookingsRoundedToZero: number;
 };
 
 const FIRST_PERIOD_DATE = "1987-01-01";
@@ -74,8 +105,13 @@ type SideName = "long" | "short";
 const SIDE_NAMES = ["long", "short"] as const satisfies readonly SideName[];
 const SIDE_OF: Record<SideName, Side> = { long: "buy", short: "sell" };
 const OTHER_SIDE: Record<SideName, SideName> = { long: "short", short: "long" };
+const CLOSING_SIDE: Record<Side, Side> = { buy: "sell", sell: "buy" };
 
 type MarketExitReason = Extract<ForexCloseReason, "condition" | "opposite_signal" | "time">;
+
+// ADR-0089 section 6: a market fill pays half the spread and the slippage; a valuation (the
+// `period_end` close) pays neither.
+type FillKind = "market" | "valuation";
 
 type Bar = { candle: Candle; open: Instant };
 
@@ -83,7 +119,7 @@ type Readings = ReadonlyMap<string, DecimalString | null>;
 type BarReadings = { readings: Readings; context: ConditionContext };
 
 type EntryLevels = { stop: ForexSignalLevel; target: ForexSignalLevel | null };
-type PendingEntry = { side: SideName; signalAt: Instant; levels: EntryLevels };
+type PendingEntry = { side: SideName; signalAt: Instant; levels: EntryLevels; capital: Decimal };
 
 type OpenOperation = {
   id: string;
@@ -97,8 +133,12 @@ type OpenOperation = {
   stop: Decimal;
   target: Decimal | null;
   risk: Decimal;
+  limitedBy: ForexSizeLimit;
   barsHeld: number;
   exitQueued: MarketExitReason | null;
+  swapNights: number;
+  swapAmount: Decimal;
+  swapBookedThrough: Instant;
 };
 
 type ClosedOperation = {
@@ -108,6 +148,9 @@ type ClosedOperation = {
   exit: Decimal;
   closeReason: ForexCloseReason;
   pricePnl: Decimal;
+  swap: Decimal | null;
+  spread: Decimal;
+  slippage: Decimal;
   pnl: Decimal;
 };
 
@@ -116,11 +159,18 @@ type Mark = { session: SessionDate; at: Instant; cash: Decimal; equity: Decimal;
 type Loop = {
   strategyId: string;
   definition: ForexStrategyDefinition;
+  view: MarketView;
+  instrument: ForexInstrument;
   pair: string;
   currency: ForexAccountCurrency;
+  referenced: string[];
   pipSize: Decimal;
   pipetteScale: number;
-  unitsPerOperation: Decimal;
+  spread: Decimal;
+  slippage: Decimal;
+  fraction: Decimal;
+  tradeStep: Decimal;
+  margin: MarginBasis;
   indicators: IndicatorSpec[];
   candles: Candle[];
 };
@@ -133,13 +183,9 @@ type LoopState = {
   closed: ClosedOperation[];
   missed: ForexMissedEntry[];
   marks: Mark[];
+  notes: Note[];
+  swapBookingsRoundedToZero: number;
 };
-
-// Each figure the loop reports is quoted in the pair's quote currency, which these runs keep
-// equal to the account currency; converting another quote currency arrives with the costs of
-// ADR-0089 section 6.
-const UNCONVERTED: ConversionRatio = { numerator: new Decimal(1), denominator: new Decimal(1) };
-const NO_SPREAD = new Decimal(0);
 
 function periodDateError(date: SessionDate, path: string): EngineError | null {
   if (!parseSessionDate(date)) return invalidInput(path, `not a date: ${date}`);
@@ -165,9 +211,22 @@ function configError(config: ForexBacktestConfig): EngineError | null {
   if (!Number.isSafeInteger(config.initialCapital) || config.initialCapital <= 0) {
     return invalidInput("config.initialCapital", "must be a positive whole number of minor units");
   }
-  return (
+  const invalid =
     instrumentError(config.instrument, "config.instrument") ??
-    underConfig(accountError(config.account))
+    underConfig(accountError(config.account));
+  if (invalid) return invalid;
+  if (config.instrument.spreadPips === undefined) {
+    return invalidInput(
+      "config.instrument.spreadPips",
+      "a backtest needs the spread it pays at every fill",
+    );
+  }
+  if (!parseDecimalInput(config.slippagePips)?.gte(0)) {
+    return invalidInput("config.slippagePips", "slippage must be a decimal of zero or more pips");
+  }
+  return unitIntervalError(
+    config.strategy.definition.sizing.fraction,
+    "config.strategy.definition.sizing.fraction",
   );
 }
 
@@ -370,48 +429,172 @@ function sideRules(loop: Loop, side: SideName): ForexSideRules {
   return assertDefined(loop.definition[side], `runForexBacktest: ${side} is defined`);
 }
 
-function openOperation(loop: Loop, state: LoopState, pending: PendingEntry, bar: Bar): void {
+function routeAt(
+  loop: Loop,
+  state: LoopState,
+  at: Instant,
+  ownPrice: Decimal,
+): Result<ConversionRouteStep[]> {
+  const route = findConversionRoute(loop.view, loop.pair, loop.currency, at);
+  if (!route) {
+    return err(insufficientForexData(at, conversionCandidates(loop.pair, loop.currency)));
+  }
+  state.notes.push(
+    ...staleStepNotes(
+      conversionSteps(route, { price: ownPrice, pipSize: loop.pipSize, stale: null }, at),
+    ),
+  );
+  return { ok: true, value: route };
+}
+
+// ADR-0089 section 6: `buy = M + s / 2 + g`, `sell = M - s / 2 - g`.
+function fillPrice(loop: Loop, side: Side, reference: Decimal, fill: FillKind): Decimal {
+  if (fill === "valuation") return reference;
+  const cost = loop.spread.div(2).add(loop.slippage);
+  return side === "buy" ? reference.add(cost) : reference.sub(cost);
+}
+
+// ADR-0089 section 5, step 3: every rollover `r` with `swapBookedThrough < r <= upTo` is booked
+// once, by the same one-rollover booking `markForexAccount` sums.
+function bookSwapThrough(
+  loop: Loop,
+  state: LoopState,
+  operation: OpenOperation,
+  upTo: Instant,
+): EngineError | null {
+  const swap = loop.instrument.swap;
+  if (!swap) return null;
+  for (const rollover of forexRolloversInRange(operation.swapBookedThrough, upTo)) {
+    const booking = bookRollover(
+      loop.view,
+      { instrument: loop.instrument, side: operation.side, units: operation.units },
+      swap,
+      loop.currency,
+      rollover,
+    );
+    if (booking.kind === "no_price") return insufficientForexData(rollover.at, loop.referenced);
+    operation.swapNights += booking.nights;
+    operation.swapAmount = operation.swapAmount.add(booking.amount);
+    state.notes.push(...booking.notes);
+    if (booking.roundedToZero) state.swapBookingsRoundedToZero += 1;
+    operation.swapBookedThrough = rollover.at;
+  }
+  return null;
+}
+
+function missEntry(
+  state: LoopState,
+  pending: PendingEntry,
+  reason: ForexMissedEntry["reason"],
+): void {
+  state.missed.push({ signalAt: pending.signalAt, side: SIDE_OF[pending.side], reason });
+}
+
+// Step 1, the entry: a market fill from the bar's open mid, sized by risk on the equity at the
+// signal bar's close (ADR-0089 section 6).
+function openOperation(
+  loop: Loop,
+  state: LoopState,
+  pending: PendingEntry,
+  bar: Bar,
+): EngineError | null {
   const side = SIDE_OF[pending.side];
   const entryReference = parseDecimal(bar.candle.open);
-  const entry = entryReference;
   const stop = levelPrice(pending.levels.stop, side, "stop", entryReference);
   const target = pending.levels.target
     ? levelPrice(pending.levels.target, side, "target", entryReference)
     : null;
-  const units = loop.unitsPerOperation;
+  const losing = (level: Decimal): boolean =>
+    side === "buy" ? level.lt(entryReference) : level.gt(entryReference);
+  const winning = (level: Decimal): boolean =>
+    side === "buy" ? level.gt(entryReference) : level.lt(entryReference);
+  if (!losing(stop) || (target && !winning(target))) {
+    missEntry(state, pending, "levels_crossed");
+    return null;
+  }
+  const capital = toMajorUnits(pending.capital, loop.currency);
+  if (capital.lte(0)) {
+    missEntry(state, pending, "unsizeable");
+    return null;
+  }
+  const route = routeAt(loop, state, bar.open, entryReference);
+  if (!route.ok) return route.error;
+  const roundTrip = loop.spread.add(loop.slippage.times(2));
+  const riskOf = (units: Decimal): Decimal =>
+    riskAmount(entryReference, stop, roundTrip, units, conversionRatio(route.value, stop));
+  const sized = unitsByRisk({
+    budget: capital.times(loop.fraction),
+    riskOf,
+    capital,
+    marginOf: (units) =>
+      marginRequired(
+        notionalAmount(units, entryReference, conversionRatio(route.value, entryReference)),
+        loop.margin,
+      ),
+    step: loop.tradeStep,
+  });
+  if (sized.units.isZero()) {
+    missEntry(state, pending, "unsizeable");
+    return null;
+  }
+  if (sized.units.gt(MAX_FOREX_UNITS)) {
+    return invalidInput(
+      "config.initialCapital",
+      `an operation sized on the equity at ${pending.signalAt} exceeds 100,000,000 units`,
+    );
+  }
   state.opened += 1;
   state.held = {
     id: `${loop.strategyId}:${loop.pair}:${String(state.opened)}`,
     sideName: pending.side,
     side,
-    units,
+    units: sized.units,
     signalAt: pending.signalAt,
     openedAt: bar.open,
     entryReference,
-    entry,
+    entry: fillPrice(loop, side, entryReference, "market"),
     stop,
     target,
-    risk: roundToMinorUnits(
-      riskAmount(entryReference, stop, NO_SPREAD, units, UNCONVERTED),
-      loop.currency,
-    ),
+    risk: roundToMinorUnits(riskOf(sized.units), loop.currency),
+    limitedBy: sized.limitedBy,
     barsHeld: 0,
     exitQueued: null,
+    swapNights: 0,
+    swapAmount: new Decimal(0),
+    swapBookedThrough: bar.open,
   };
+  return null;
 }
 
+type Close = {
+  at: Instant;
+  reference: Decimal;
+  reason: ForexCloseReason;
+  fill: FillKind;
+  swapThrough: Instant;
+};
+
+// ADR-0089 section 6's figures, each rounded once, with `c` the conversion at the exit: its own
+// step at the exit's reference mid, any other pair at its reading visible at the exit.
 function closeOperation(
   loop: Loop,
   state: LoopState,
   operation: OpenOperation,
-  close: { at: Instant; reference: Decimal; reason: ForexCloseReason },
-): void {
-  const exit = close.reference;
-  const pricePnl = roundToMinorUnits(
-    priceMoveAmount(operation.side, operation.entry, exit, operation.units, UNCONVERTED),
-    loop.currency,
-  );
-  const pnl = pricePnl;
+  close: Close,
+): EngineError | null {
+  const booked = bookSwapThrough(loop, state, operation, close.swapThrough);
+  if (booked) return booked;
+  const route = routeAt(loop, state, close.at, close.reference);
+  if (!route.ok) return route.error;
+  const c = conversionRatio(route.value, close.reference);
+  const { units } = operation;
+  const exit = fillPrice(loop, CLOSING_SIDE[operation.side], close.reference, close.fill);
+  const round = (amount: Decimal): Decimal => roundToMinorUnits(amount, loop.currency);
+  const pricePnl = round(priceMoveAmount(operation.side, operation.entry, exit, units, c));
+  const spreadFills = close.fill === "market" ? 2 : 1;
+  const marketFills = close.fill === "market" ? 2 : 1;
+  const swap = loop.instrument.swap ? operation.swapAmount : null;
+  const pnl = pricePnl.add(swap ?? 0);
   state.cash = state.cash.add(pnl);
   state.closed.push({
     operation,
@@ -420,33 +603,46 @@ function closeOperation(
     exit,
     closeReason: close.reason,
     pricePnl,
+    swap,
+    spread: round(spreadCostAmount(loop.spread.div(2).times(spreadFills), units, c)),
+    slippage: round(spreadCostAmount(loop.slippage.times(marketFills), units, c)),
     pnl,
   });
   state.held = null;
+  return null;
 }
 
-// Step 4: equity is cash plus the held operation's P&L at the bar's close mid.
-function markBar(loop: Loop, state: LoopState, bar: Bar): void {
+// Step 4: equity is cash plus the held operation's P&L at the bar's close mid with its bookings
+// so far, the formula `markForexAccount` uses.
+function markBar(loop: Loop, state: LoopState, bar: Bar): Result<Decimal> {
   const held = state.held;
-  const unrealized = held
-    ? roundToMinorUnits(
-        priceMoveAmount(
-          held.side,
-          held.entry,
-          parseDecimal(bar.candle.close),
-          held.units,
-          UNCONVERTED,
-        ),
-        loop.currency,
-      )
-    : new Decimal(0);
+  let unrealized = new Decimal(0);
+  if (held) {
+    const booked = bookSwapThrough(loop, state, held, bar.candle.asOf);
+    if (booked) return err(booked);
+    const close = parseDecimal(bar.candle.close);
+    const route = routeAt(loop, state, bar.candle.asOf, close);
+    if (!route.ok) return route;
+    unrealized = roundToMinorUnits(
+      priceMoveAmount(
+        held.side,
+        held.entry,
+        close,
+        held.units,
+        conversionRatio(route.value, close),
+      ),
+      loop.currency,
+    ).add(held.swapAmount);
+  }
+  const equity = state.cash.add(unrealized);
   state.marks.push({
     session: bar.candle.session,
     at: bar.candle.asOf,
     cash: state.cash,
-    equity: state.cash.add(unrealized),
+    equity,
     held: held !== null,
   });
+  return { ok: true, value: equity };
 }
 
 function marketExit(
@@ -475,33 +671,31 @@ function marketExit(
   return null;
 }
 
-function queueEntry(
-  loop: Loop,
-  state: LoopState,
-  side: SideName,
-  at: Instant,
-  bar: BarReadings,
-): void {
-  const levels = entryLevels(loop, sideRules(loop, side), bar.readings);
-  if (levels) state.pending = { side, signalAt: at, levels };
+type Signal = { at: Instant; readings: BarReadings; capital: Decimal };
+
+function queueEntry(loop: Loop, state: LoopState, side: SideName, signal: Signal): void {
+  const levels = entryLevels(loop, sideRules(loop, side), signal.readings.readings);
+  if (levels) {
+    state.pending = { side, signalAt: signal.at, levels, capital: signal.capital };
+  }
 }
 
 // Step 5: a decision at the bar's close, read only from readings at this bar, executed at the
 // next bar's open.
-function queueOrders(loop: Loop, state: LoopState, at: Instant, bar: BarReadings): void {
+function queueOrders(loop: Loop, state: LoopState, signal: Signal): void {
   const held = state.held;
   if (held) {
-    const reason = marketExit(loop, held, bar);
+    const reason = marketExit(loop, held, signal.readings);
     held.exitQueued = reason;
-    if (reason === "opposite_signal") queueEntry(loop, state, OTHER_SIDE[held.sideName], at, bar);
+    if (reason === "opposite_signal") queueEntry(loop, state, OTHER_SIDE[held.sideName], signal);
     return;
   }
-  const signalling = sidesSignalling(loop, bar);
+  const signalling = sidesSignalling(loop, signal.readings);
   const [side] = signalling;
   if (signalling.length > 1) {
-    state.missed.push({ signalAt: at, side: null, reason: "conflicting_sides" });
+    state.missed.push({ signalAt: signal.at, side: null, reason: "conflicting_sides" });
   } else if (side) {
-    queueEntry(loop, state, side, at, bar);
+    queueEntry(loop, state, side, signal);
   }
 }
 
@@ -549,19 +743,21 @@ function moneyFigures<T extends Record<string, Decimal>>(
 
 function simulatedOperation(loop: Loop, closed: ClosedOperation): Result<ForexSimulatedOperation> {
   const { operation } = closed;
-  const zero = new Decimal(0);
   const money = moneyFigures(
     {
       risk: operation.risk,
       pricePnl: closed.pricePnl,
-      spread: zero,
-      slippage: zero,
+      swap: closed.swap ?? new Decimal(0),
+      spread: closed.spread,
+      slippage: closed.slippage,
       pnl: closed.pnl,
     },
     loop.currency,
   );
   if (!money.ok) return money;
   const price = (value: Decimal): DecimalString => forexPriceString(value, loop.pipSize);
+  const swap: ForexSwapAccrual | null =
+    closed.swap === null ? null : { nights: operation.swapNights, amount: money.value.swap };
   return {
     ok: true,
     value: {
@@ -576,13 +772,13 @@ function simulatedOperation(loop: Loop, closed: ClosedOperation): Result<ForexSi
       stop: price(operation.stop),
       target: operation.target ? price(operation.target) : null,
       risk: money.value.risk,
-      limitedBy: "risk",
+      limitedBy: operation.limitedBy,
       closedAt: closed.closedAt,
       exitReference: price(closed.exitReference),
       exit: price(closed.exit),
       closeReason: closed.closeReason,
       pricePnl: money.value.pricePnl,
-      swap: null,
+      swap,
       spread: money.value.spread,
       slippage: money.value.slippage,
       pnl: money.value.pnl,
@@ -592,19 +788,36 @@ function simulatedOperation(loop: Loop, closed: ClosedOperation): Result<ForexSi
 
 // Step 1: the exit queued at the previous bar's close fills at this bar's open, then the queued
 // entry fills there too (a reversal is both).
-function fillAtOpen(loop: Loop, state: LoopState, bar: Bar): void {
+function fillAtOpen(loop: Loop, state: LoopState, bar: Bar): EngineError | null {
   const queuedExit = state.held?.exitQueued;
   if (state.held && queuedExit) {
-    closeOperation(loop, state, state.held, {
+    const closed = closeOperation(loop, state, state.held, {
       at: bar.open,
       reference: parseDecimal(bar.candle.open),
       reason: queuedExit,
+      fill: "market",
+      swapThrough: bar.open,
     });
+    if (closed) return closed;
   }
-  if (state.pending) {
-    openOperation(loop, state, state.pending, bar);
-    state.pending = null;
-  }
+  const pending = state.pending;
+  state.pending = null;
+  return pending ? openOperation(loop, state, pending, bar) : null;
+}
+
+// Steps 1 to 4 of one bar; the readings at its close are what steps 5 and 6 decide on.
+function stepBar(
+  loop: Loop,
+  state: LoopState,
+  bar: Bar,
+  position: number,
+): Result<{ equity: Decimal; readings: BarReadings }> {
+  const filled = fillAtOpen(loop, state, bar);
+  if (filled) return err(filled);
+  if (state.held) state.held.barsHeld += 1;
+  const equity = markBar(loop, state, bar);
+  if (!equity.ok) return equity;
+  return { ok: true, value: { equity: equity.value, readings: readingsAt(loop, position) } };
 }
 
 function walkBars(
@@ -612,28 +825,31 @@ function walkBars(
   state: LoopState,
   bars: readonly Bar[],
   first: number,
-): ForexEntrySignal | null {
-  let atEnd: ForexEntrySignal | null = null;
-  for (let position = first; position < bars.length; position += 1) {
+): Result<ForexEntrySignal | null> {
+  const last = bars.length - 1;
+  for (let position = first; position < last; position += 1) {
     const bar = assertDefined(bars[position], "runForexBacktest: a bar at each position");
-    fillAtOpen(loop, state, bar);
-    if (state.held) state.held.barsHeld += 1;
-    markBar(loop, state, bar);
-    const readings = readingsAt(loop, position);
-    if (position === bars.length - 1) {
-      if (state.held) {
-        closeOperation(loop, state, state.held, {
-          at: bar.candle.asOf,
-          reference: parseDecimal(bar.candle.close),
-          reason: "period_end",
-        });
-      }
-      atEnd = signalAtEnd(loop, bar, readings);
-    } else {
-      queueOrders(loop, state, bar.candle.asOf, readings);
-    }
+    const stepped = stepBar(loop, state, bar, position);
+    if (!stepped.ok) return stepped;
+    const { equity, readings } = stepped.value;
+    queueOrders(loop, state, { at: bar.candle.asOf, readings, capital: equity });
   }
-  return atEnd;
+  const bar = assertDefined(bars[last], "runForexBacktest: a last bar");
+  const stepped = stepBar(loop, state, bar, last);
+  if (!stepped.ok) return stepped;
+  if (state.held) {
+    const closed = closeOperation(loop, state, state.held, {
+      at: bar.candle.asOf,
+      reference: parseDecimal(bar.candle.close),
+      reason: "period_end",
+      fill: "valuation",
+      swapThrough: bar.candle.asOf,
+    });
+    // The mark at this same instant has already booked every rollover through it and found the
+    // conversion route, so the valuation has nothing left that can be missing.
+    invariant(closed === null, "runForexBacktest: a period_end valuation cannot fail");
+  }
+  return { ok: true, value: signalAtEnd(loop, bar, stepped.value.readings) };
 }
 
 function loopResult(
@@ -655,7 +871,14 @@ function loopResult(
   }
   return {
     ok: true,
-    value: { operations, missedEntries: state.missed, marks, signalAtEnd: signal },
+    value: {
+      operations,
+      missedEntries: state.missed,
+      marks,
+      signalAtEnd: signal,
+      notes: orderedNotes(state.notes),
+      swapBookingsRoundedToZero: state.swapBookingsRoundedToZero,
+    },
   };
 }
 
@@ -668,8 +891,8 @@ function definitionIndicators(definition: ForexStrategyDefinition): IndicatorSpe
   );
 }
 
-// ADR-0089 section 5's bar loop, before costs: every fill is at a reference mid with no spread,
-// slippage or swap. It reads `view.calendar` nowhere; sessions and slots come from the rule.
+// ADR-0089 sections 5 and 6: the bar loop with its costs. It reads `view.calendar` nowhere;
+// sessions, slots and rollovers come from the rule.
 export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarLoop> {
   const { view, config } = input;
   const invalid = configError(config);
@@ -678,8 +901,9 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
   const { instrument, period } = config;
   const definition = config.strategy.definition;
   const pair = instrument.pair;
+  const currency = config.account.currency;
   const end = periodEnd(period.to);
-  const referenced = referencedInstruments([pair], config.account.currency);
+  const referenced = referencedInstruments([pair], currency);
   const viewError = forexViewError(view, new Set(referenced), end);
   if (viewError) return err(viewError);
 
@@ -700,16 +924,22 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
   }
 
   const pipSize = pipSizeOf(instrument);
+  const spreadPips = assertDefined(instrument.spreadPips, "runForexBacktest: a spread is required");
   const loop: Loop = {
     strategyId: config.strategy.id,
     definition,
+    view,
+    instrument,
     pair,
-    currency: config.account.currency,
+    currency,
+    referenced,
     pipSize,
     pipetteScale: pipetteScaleOf(pipSize),
-    // Sizing by risk (ADR-0089 section 6) prices risk with the spread, slippage and conversion
-    // that arrive with the costs; until then every operation holds one minimum trade size.
-    unitsPerOperation: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
+    spread: parseDecimal(spreadPips).times(pipSize),
+    slippage: parseDecimal(config.slippagePips).times(pipSize),
+    fraction: parseDecimal(definition.sizing.fraction),
+    tradeStep: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
+    margin: resolveMarginBasis(instrument),
     indicators: definitionIndicators(definition),
     candles: bars.value.map((bar) => bar.candle),
   };
@@ -721,7 +951,10 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
     closed: [],
     missed: [],
     marks: [],
+    notes: [],
+    swapBookingsRoundedToZero: 0,
   };
   const atEnd = walkBars(loop, state, bars.value, first);
-  return loopResult(loop, state, atEnd);
+  if (!atEnd.ok) return atEnd;
+  return loopResult(loop, state, atEnd.value);
 }
