@@ -77,7 +77,7 @@ const sentimentReportSchema = z.object({
     deferred: z.number().int().nonnegative(),
   }),
   provider: z.object({
-    status: z.enum(["off", "ran", "rate_limited", "failed"]),
+    status: z.enum(["off", "ran", "budget_spent", "rate_limited", "failed"]),
     refreshed: z.number().int().nonnegative(),
     articles: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
