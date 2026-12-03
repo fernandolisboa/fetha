@@ -8,7 +8,6 @@ import type {
 
 import { formatDateTime, formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
 
 import type { ForexBrlRisk } from "./brl-equivalent";
 import type { ForexIdeaFound } from "./find-forex-ideas";
@@ -139,9 +138,15 @@ function brlModel(brl: ForexBrlRisk): ForexIdeaCardModel["brl"] {
       return { status: "missing", text: c.brl.missing };
     case "ok": {
       const amount = moneyAbs(brl.risk);
-      const rate = formatDecimal(brl.rate, literalDecimalPlaces(brl.rate));
-      const date = formatSessionDate(brl.asOf);
-      const text = `${c.brl.amount(amount, rate, date)}${brl.stale ? ` (${c.brl.stale})` : ""}`;
+      const base =
+        brl.rate === undefined || brl.asOf === undefined
+          ? c.brl.amountOnly(amount)
+          : c.brl.amount(
+              amount,
+              formatDecimal(brl.rate, literalDecimalPlaces(brl.rate)),
+              formatSessionDate(brl.asOf),
+            );
+      const text = `${base}${brl.stale ? ` (${c.brl.stale})` : ""}`;
       return { status: "ok", text, stale: brl.stale };
     }
   }
@@ -173,7 +178,7 @@ export function forexIdeaCardModel(
     figures: {
       risk: pricing.risk === null ? "—" : moneyAbs(pricing.risk),
       reward: pricing.reward === null ? c.figures.noTarget : moneyAbs(pricing.reward),
-      rewardToRisk: pricing.rewardToRisk === null ? null : formatPercent(pricing.rewardToRisk),
+      rewardToRisk: pricing.rewardToRisk === null ? null : formatDecimal(pricing.rewardToRisk, 2),
     },
     levels: {
       entry: {

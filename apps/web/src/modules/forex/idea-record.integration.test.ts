@@ -102,6 +102,10 @@ describe("ForexIdeasRepository.record", () => {
       unscorable: 1,
       closedByReason: { stop: 1, target: 0 },
     });
+    // `scoringDefinition` rewrites every `opposite_signal` exit into a `condition` one before
+    // the engine ever runs (scoring-definition.ts): a scored close never carries the
+    // `opposite_signal` reason, so the record keeps no dead bucket for it.
+    expect(record?.closedByReason).not.toHaveProperty("opposite_signal");
     expect(record?.pnlMinorSum).toBeLessThan(0);
     expect(record?.pnlMinorAverage).toBe(record?.pnlMinorSum);
   });

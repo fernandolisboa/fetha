@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
@@ -88,6 +88,38 @@ describe("findMyForexIdeas", () => {
     // The second pair in the list (USDJPY, used only as a conversion candidate above) gets its
     // own job too, with its own outcome; a stray result there is not an idea leaking in.
     expect(results.filter((result) => result.kind === "idea")).toHaveLength(1);
+  });
+
+  it("loads one view per pair/timeframe/account-currency, not one per enabled strategy", async () => {
+    const owner = await newUser("memoised-view");
+    const repository = new ForexRepository(getDb(), owner);
+    await repository.saveKey("twelve_data", KEY, SECRET);
+    await repository.setPairs(["EURJPY", "USDJPY"]);
+    await repository.upsertHourlyBars("twelve_data", "EURJPY", await replayHours("EURJPY", 5000));
+    await repository.upsertHourlyBars("twelve_data", "USDJPY", await replayHours("USDJPY", 200));
+    await repository.updateStudySettings({
+      accountCurrency: "USD",
+      capitalMinor: 1_000_000,
+      riskFraction: "0.02",
+      spreadPips: "1",
+      enabledStrategies: ["fx-trend-sma-50-200"],
+    });
+
+    const hourlyBarsSpy = vi.spyOn(ForexRepository.prototype, "hourlyBars");
+    await findMyForexIdeas(owner, until);
+    const callsWithOneStrategy = hourlyBarsSpy.mock.calls.length;
+    hourlyBarsSpy.mockClear();
+
+    // `fx-trend-sma-50-200` and `fx-donchian-20-10` are both D1: with the same pair and account
+    // currency, a second enabled strategy must read the cache no more than the first did.
+    await repository.updateStudySettings({
+      enabledStrategies: ["fx-trend-sma-50-200", "fx-donchian-20-10"],
+    });
+    await findMyForexIdeas(owner, until);
+    const callsWithTwoStrategies = hourlyBarsSpy.mock.calls.length;
+    hourlyBarsSpy.mockRestore();
+
+    expect(callsWithTwoStrategies).toBe(callsWithOneStrategy);
   });
 
   it("never reads another user's bars, settings or keys", async () => {

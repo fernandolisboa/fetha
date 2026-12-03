@@ -62,7 +62,7 @@ export async function scoreDueForexIdeas(
       }
       historyComplete = complete;
 
-      const viewKey = `${idea.pair}|${idea.timeframe}`;
+      const viewKey = `${idea.pair}|${idea.timeframe}|${idea.settings.account.currency}`;
       const cached = viewByKey.get(viewKey);
       if (cached === undefined) {
         const loaded = await loadForexView({

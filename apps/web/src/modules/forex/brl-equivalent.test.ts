@@ -65,7 +65,9 @@ describe("priceForexBrlRisk", () => {
     expect(result.asOf).toBe("2026-12-02");
     expect(result.stale).toBe(false);
     expect(result.risk.currency).toBe("BRL");
-    expect(result.risk.minorUnits).toBeGreaterThan(0);
+    // entry 1.10000 minus stop 1.09000 over 1000 units is a 10.00 USD risk; at PTAX 5.43000 that
+    // is R$ 54.30, 5430 centavos.
+    expect(result.risk.minorUnits).toBe(5430);
   });
 
   it("flags a stale PTAX point, named by its own session", async () => {
@@ -109,7 +111,7 @@ describe("priceForexBrlRisk", () => {
 
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
-    expect(result.rate).toBe("1");
+    expect(result.rate).toBeUndefined();
     expect(result.stale).toBe(false);
   });
 });

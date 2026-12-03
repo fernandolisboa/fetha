@@ -27,6 +27,7 @@ import type {
 
 import { user } from "../auth/schema";
 import type { ForexBrlRiskSnapshot, ForexIdeaSettingsSnapshot } from "./forex-idea-snapshot";
+import { forexUnscorableReasons } from "./score-forex-idea";
 
 // One row per user. The two key columns are AES-256-GCM ciphertexts (docs/adr/0084): no query
 // returns them to a page, a client component or a data export; only the refresh and the key
@@ -286,6 +287,10 @@ export const forexIdeaScores = pgTable(
     check(
       "forex_idea_scores_missed_reason",
       sql`${table.missedReason} is null or ${table.missedReason} in (${sql.raw(forexMissedEntryReasonSchema.options.map((reason) => `'${reason}'`).join(", "))})`,
+    ),
+    check(
+      "forex_idea_scores_unscorable_reason",
+      sql`${table.unscorableReason} is null or ${table.unscorableReason} in (${sql.raw(forexUnscorableReasons.map((reason) => `'${reason}'`).join(", "))})`,
     ),
     check(
       "forex_idea_scores_fields_exclusive",

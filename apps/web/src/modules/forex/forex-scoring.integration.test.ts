@@ -363,7 +363,21 @@ describe("scoreDueForexIdeas", () => {
     expect(soon[0]?.result.kind).toBe("insufficient_data");
     expect(await ideasRepository.openIdeas()).toHaveLength(1);
 
-    const wellPastTheRetryWindow = new Date(Date.parse(WEDNESDAY.close) + 14 * 86_400_000);
+    // The retry clock counts from the idea's own (unclamped) time-limit end — the 20-bar
+    // default from Tuesday's signal, around 2026-02-04 — not from the newest cached session
+    // (Wednesday): 14 days past Wednesday is still short of that date, so the idea is still
+    // retried, not yet terminal.
+    const stillWithinTimeLimit = new Date(Date.parse(WEDNESDAY.close) + 14 * 86_400_000);
+    const notYetTerminal = await scoreDueForexIdeas(db, owner, {
+      now: stillWithinTimeLimit,
+      secret: SECRET,
+    });
+    expect(notYetTerminal[0]?.result.kind).toBe("insufficient_data");
+    expect(await ideasRepository.openIdeas()).toHaveLength(1);
+
+    const wellPastTheRetryWindow = new Date(
+      Date.parse("2026-02-04T22:00:00.000Z") + 14 * 86_400_000,
+    );
     const later = await scoreDueForexIdeas(db, owner, {
       now: wellPastTheRetryWindow,
       secret: SECRET,

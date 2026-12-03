@@ -322,6 +322,7 @@ const en = {
     },
     brl: {
       amount: (value: string, rate: string, date: string) => `${value} · PTAX ${rate} of ${date}`,
+      amountOnly: (value: string) => value,
       stale: "outdated",
       missing: "R$ —, no PTAX",
     },
@@ -708,6 +709,7 @@ const ptBR: typeof en = {
     },
     brl: {
       amount: (value: string, rate: string, date: string) => `${value} · PTAX ${rate} de ${date}`,
+      amountOnly: (value: string) => value,
       stale: "desatualizada",
       missing: "R$ —, sem PTAX",
     },

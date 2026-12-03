@@ -1,5 +1,5 @@
 {
-  "id": "e89e02c1-2a9a-4a01-a8db-f2c280e77617",
+  "id": "defca1f0-d8f4-4aca-863a-6b395a3e7c90",
   "prevId": "4954b387-00dd-4f6d-8652-51f95fa1803a",
   "version": "7",
   "dialect": "postgresql",
@@ -3008,6 +3008,10 @@
         "forex_idea_scores_missed_reason": {
           "name": "forex_idea_scores_missed_reason",
           "value": "\"forex_idea_scores\".\"missed_reason\" is null or \"forex_idea_scores\".\"missed_reason\" in ('conflicting_sides', 'levels_crossed', 'unsizeable')"
+        },
+        "forex_idea_scores_unscorable_reason": {
+          "name": "forex_idea_scores_unscorable_reason",
+          "value": "\"forex_idea_scores\".\"unscorable_reason\" is null or \"forex_idea_scores\".\"unscorable_reason\" in ('pair_removed', 'source_changed', 'expired', 'signal_bar_missing', 'pin_collision', 'invalid_stored_idea', 'insufficient_data')"
         },
         "forex_idea_scores_fields_exclusive": {
           "name": "forex_idea_scores_fields_exclusive",

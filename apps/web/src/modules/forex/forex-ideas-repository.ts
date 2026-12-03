@@ -69,7 +69,8 @@ export type StoredForexIdeaRow = {
 
 export type StoreForexIdeaResult =
   | { status: "stored"; idea: StoredForexIdeaRow }
-  | { status: "already_open"; idea: StoredForexIdeaRow };
+  | { status: "already_open"; idea: StoredForexIdeaRow }
+  | { status: "unreadable" };
 
 export type ForexIdeaRecordRow = {
   strategyId: string;
@@ -81,6 +82,18 @@ export type ForexIdeaRecordRow = {
   pnlMinorSum: number;
   pnlMinorAverage: number | null;
 };
+
+// Postgres returns `bigint` as text through the driver; a pnl figure stays well under
+// `Number.MAX_SAFE_INTEGER` (money in centavos-scale integer minor units), so a cast past that
+// bound signals a data problem worth surfacing rather than hiding.
+function safeIntegerFromBigintText(value: string | null): number | null {
+  if (value === null) return null;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new Error(`forex idea record: pnl figure ${value} is outside the safe integer range`);
+  }
+  return parsed;
+}
 
 function toSignalBar(row: typeof forexIdeas.$inferSelect): ForexIdeaSignalBarStored | null {
   const parsed = forexIdeaSignalBarSchema.safeParse(row.signalBar);
@@ -149,6 +162,7 @@ export class ForexIdeasRepository extends UserScopedRepository {
     forexOperationPricingSchema.parse(idea.pricing);
     forexIdeaSettingsSnapshotSchema.parse(idea.settings);
     forexBrlRiskSnapshotSchema.parse(idea.pricingBrl);
+    forexIdeaSignalBarSchema.parse(idea.signalBar);
     return this.db.transaction(async (tx) => {
       await this.lockUserScope(tx, "forex-ideas");
 
@@ -167,7 +181,9 @@ export class ForexIdeasRepository extends UserScopedRepository {
         .limit(1);
       if (existingBySignal !== undefined) {
         const stored = toStoredForexIdea(existingBySignal);
-        if (stored === null) throw new Error("storeIfNew: an idea just inserted failed to parse");
+        // An older shape this schema can no longer parse (section 12's own rule for reads):
+        // dropped rather than thrown, so one bad row never fails the whole click.
+        if (stored === null) return { status: "unreadable" };
         return { status: "already_open", idea: stored };
       }
 
@@ -301,14 +317,17 @@ export class ForexIdeasRepository extends UserScopedRepository {
         unscorable: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'unscorable')::int`,
         stop: closedCount("stop"),
         target: closedCount("target"),
+        // `scoringDefinition` (scoring-definition.ts) rewrites every `opposite_signal` exit
+        // into a `condition` one before the engine ever runs: a scored close never carries the
+        // `opposite_signal` reason, so this is "regra de saída" (an exit rule's own condition)
+        // for both, with no separate, always-zero bucket.
         condition: closedCount("condition"),
-        oppositeSignal: closedCount("opposite_signal"),
         time: closedCount("time"),
         stopOut: closedCount("stop_out"),
-        pnlMinorSum: sql<number>`coalesce(sum(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'), 0)::int`,
+        pnlMinorSum: sql<string>`coalesce(sum(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'), 0)::bigint`,
         pnlMinorAverage: sql<
-          number | null
-        >`round(avg(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'))::int`,
+          string | null
+        >`round(avg(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'))::bigint`,
       })
       .from(forexIdeaScores)
       .innerJoin(
@@ -329,12 +348,11 @@ export class ForexIdeasRepository extends UserScopedRepository {
         stop: row.stop,
         target: row.target,
         condition: row.condition,
-        opposite_signal: row.oppositeSignal,
         time: row.time,
         stop_out: row.stopOut,
       },
-      pnlMinorSum: row.pnlMinorSum,
-      pnlMinorAverage: row.pnlMinorAverage,
+      pnlMinorSum: safeIntegerFromBigintText(row.pnlMinorSum) ?? 0,
+      pnlMinorAverage: safeIntegerFromBigintText(row.pnlMinorAverage),
     }));
   }
 }

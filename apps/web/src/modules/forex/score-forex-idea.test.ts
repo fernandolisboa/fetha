@@ -10,7 +10,7 @@ import type {
   Instant,
   MinorUnits,
 } from "@fetha/contracts";
-import type { Candle, MarketView } from "@fetha/engine";
+import { engine, type Candle, type ForexSimulatedOperation, type MarketView } from "@fetha/engine";
 
 import { forexCandleSlots } from "./forex-calendar";
 import { scoreForexIdea, type StoredForexIdea } from "./score-forex-idea";
@@ -108,16 +108,37 @@ function d1Slots(from: string, to: string) {
   return forexCandleSlots(new Date(from), new Date(to), "D1");
 }
 
+function withoutIdAndCloseReason(
+  operation: ForexSimulatedOperation,
+): Omit<ForexSimulatedOperation, "id" | "closeReason"> {
+  const rest: Partial<ForexSimulatedOperation> = { ...operation };
+  delete rest.id;
+  delete rest.closeReason;
+  return rest as Omit<ForexSimulatedOperation, "id" | "closeReason">;
+}
+
 describe("scoreForexIdea", () => {
   it("scores a stop crossed later as a loss of the stated risk plus its swap (next open equal to the signal close, slippage 0, a Wednesday rollover held)", async () => {
     const slots = d1Slots("2026-01-05T00:00:00Z", "2026-01-10T00:00:00Z");
     const [monday, tuesday, wednesday, thursday] = slots;
     if (!monday || !tuesday || !wednesday || !thursday) throw new Error("not enough D1 slots");
 
-    const definition = definitionWith("D1", [
-      { kind: "stop", level: { kind: "pips", pips: decimal("50") } },
-      { kind: "target", level: { kind: "pips", pips: decimal("1000") } },
-    ]);
+    // The definition's own sizing fraction (0.05) differs from the idea's stored one (0.02,
+    // `baseIdea`'s default): the literals below only match if scoring sizes by `idea.fraction`,
+    // not by re-reading the strategy definition's `sizing.fraction`.
+    const definition = definitionWith(
+      "D1",
+      [
+        { kind: "stop", level: { kind: "pips", pips: decimal("50") } },
+        { kind: "target", level: { kind: "pips", pips: decimal("1000") } },
+      ],
+      "0.05",
+    );
+    const instrument: ForexInstrument = {
+      pair: PAIR,
+      spreadPips: decimal("0"),
+      swap: { kind: "pips_per_night", long: decimal("-2"), short: decimal("2") },
+    };
     const candles = [
       candle("D1", monday.session, monday.close, ["1.10000", "1.10000", "1.10000", "1.10000"]),
       candle("D1", tuesday.session, tuesday.close, ["1.10000", "1.10010", "1.09995", "1.10000"]),
@@ -129,26 +150,42 @@ describe("scoreForexIdea", () => {
       ]),
       candle("D1", thursday.session, thursday.close, ["1.09995", "1.09995", "1.09500", "1.09600"]),
     ];
-    const idea = baseIdea({
-      definition,
-      signalAt: monday.close,
-      instrument: {
-        pair: PAIR,
-        spreadPips: decimal("0"),
-        swap: { kind: "pips_per_night", long: decimal("-2"), short: decimal("2") },
-      },
-    });
+    const idea = baseIdea({ definition, signalAt: monday.close, instrument });
     const result = await scoreForexIdea(inputFor(idea, viewOf(candles), thursday.close));
 
     expect(result.kind).toBe("closed");
     if (result.kind !== "closed") return;
-    expect(result.operation.closeReason).toBe("stop");
-    expect(result.operation.swap).not.toBeNull();
-    const swapAmount = result.operation.swap?.amount?.minorUnits ?? 0;
-    expect(result.operation.swap?.nights).toBeGreaterThan(0);
-    expect(result.operation.pnl.minorUnits).toBe(
-      Number(result.operation.risk.minorUnits) * -1 + swapAmount,
-    );
+
+    // Hand-derived: capital 1,000,000 minor at 0.02 (the idea's own fraction, not the
+    // definition's 0.05) over a 50-pip (0.0050) stop is a 20,000-minor risk budget, 40,000
+    // units of EURUSD (quoted in the account's own USD, so no conversion). The position opens
+    // Monday and closes on Thursday's stop, four nightly rollovers held (Tue, Wed, and a
+    // triple-sized Wednesday rollover for the weekend) at -2 pips/night on 40,000 units: 4 ×
+    // -0.00020 × 40,000 = -32.00 USD, -3200 centavos. The stop itself prices the stated risk as
+    // a loss (-20,000); pnl is that loss plus the swap: -20,000 + -3,200 = -23,200.
+    expect(result.operation).toMatchObject({
+      units: 40000,
+      risk: { currency: "USD", minorUnits: 20000 },
+      closeReason: "stop",
+      swap: { nights: 4, amount: { currency: "USD", minorUnits: -3200 } },
+      pnl: { currency: "USD", minorUnits: -23200 },
+    });
+
+    // Cross-checked against the card's own pricing call at the signal bar (docs/adr/0090
+    // section 6): the risk a user would have seen on the card equals the risk the backtest
+    // actually sized and scored.
+    const priced = await engine.priceForexOperation({
+      view: viewOf(candles),
+      at: monday.close,
+      account: idea.account,
+      instrument,
+      side: "buy",
+      size: { kind: "fixed_risk", fraction: idea.fraction, capital: idea.capitalMinor },
+      entry: decimal("1.10000"),
+      stop: decimal("1.09500"),
+    });
+    if (!priced.ok) throw new Error("priceForexOperation failed");
+    expect(priced.value.risk).toEqual(result.operation.risk);
   });
 
   it("a default-slippage case's loss equals the executed operation's own risk", async () => {
@@ -459,7 +496,26 @@ describe("scoreForexIdea", () => {
     });
     expect(soon.kind).toBe("insufficient_data");
 
-    const now = new Date(Date.parse(wednesday.close) + 14 * 24 * 60 * 60 * 1000).toISOString();
+    // The retry clock counts from the idea's own (unclamped) time-limit end — here the 20-bar
+    // default limit from Tuesday's signal, 2026-02-04 — not from `periodTo` (clamped to the
+    // newest cached session, Wednesday): 14 days past Wednesday is still short of that date, so
+    // the idea is still retried, not yet terminal.
+    const stillWithinLimit = new Date(
+      Date.parse(wednesday.close) + 14 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const notYetTerminal = await scoreForexIdea({
+      idea,
+      view: viewOf(candles),
+      now: stillWithinLimit,
+      userPairs: ["EURJPY"],
+      activeSource: "twelve_data",
+      historyComplete: false,
+    });
+    expect(notYetTerminal.kind).toBe("insufficient_data");
+
+    const now = new Date(
+      Date.parse("2026-02-04T22:00:00.000Z") + 14 * 24 * 60 * 60 * 1000,
+    ).toISOString();
     const later = await scoreForexIdea({
       idea,
       view: viewOf(candles),
@@ -469,5 +525,117 @@ describe("scoreForexIdea", () => {
       historyComplete: false,
     });
     expect(later).toEqual({ kind: "unscorable", reason: "insufficient_data" });
+  });
+
+  it("a stored idea whose side has no definition is unscorable, not a thrown error", async () => {
+    const slots = d1Slots("2026-01-05T00:00:00Z", "2026-01-10T00:00:00Z");
+    const [monday] = slots;
+    if (!monday) throw new Error("not enough D1 slots");
+
+    // Only `long` is defined; the idea claims the `short` side (a definition edited after the
+    // idea was stored, or corrupted data).
+    const definition = definitionWith("D1", [
+      { kind: "stop", level: { kind: "pips", pips: decimal("50") } },
+    ]);
+    const candles = [
+      candle("D1", monday.session, monday.close, ["1.10000", "1.10000", "1.10000", "1.10000"]),
+    ];
+    const idea = baseIdea({ definition, side: "short", signalAt: monday.close });
+
+    const result = await scoreForexIdea(inputFor(idea, viewOf(candles), monday.close));
+
+    expect(result).toEqual({ kind: "unscorable", reason: "invalid_stored_idea" });
+  });
+
+  it("agrees with the engine's own full run on a two-sided opposite_signal exit, spread, slippage and swap included", async () => {
+    const slots = d1Slots("2026-01-05T00:00:00Z", "2026-01-12T00:00:00Z");
+    const [monday, tuesday, wednesday, thursday] = slots;
+    if (!monday || !tuesday || !wednesday || !thursday) throw new Error("not enough D1 slots");
+
+    const above = (value: string): Condition => ({
+      kind: "compare",
+      left: { kind: "price", field: "close" },
+      comparator: ">",
+      right: { kind: "constant", value: decimal(value) },
+    });
+    const below = (value: string): Condition => ({
+      kind: "compare",
+      left: { kind: "price", field: "close" },
+      comparator: "<",
+      right: { kind: "constant", value: decimal(value) },
+    });
+    const definition: ForexStrategyDefinition = {
+      instrument: "fx_pair",
+      name: "two-sided opposite_signal fixture",
+      timeframe: "D1",
+      long: {
+        entry: above("1.095"),
+        exit: [
+          { kind: "opposite_signal" },
+          { kind: "stop", level: { kind: "pips", pips: decimal("150") } },
+        ],
+      },
+      short: {
+        entry: below("1.095"),
+        exit: [
+          { kind: "opposite_signal" },
+          { kind: "stop", level: { kind: "pips", pips: decimal("150") } },
+        ],
+      },
+      sizing: { kind: "fixed_risk", fraction: decimal("0.02") },
+    };
+    const instrument: ForexInstrument = {
+      pair: PAIR,
+      spreadPips: decimal("1"),
+      swap: { kind: "pips_per_night", long: decimal("-1"), short: decimal("1") },
+    };
+    const candles = [
+      candle("D1", monday.session, monday.close, ["1.10000", "1.10000", "1.10000", "1.10000"]),
+      candle("D1", tuesday.session, tuesday.close, ["1.10000", "1.10010", "1.09950", "1.10000"]),
+      candle("D1", wednesday.session, wednesday.close, [
+        "1.10000",
+        "1.10005",
+        "1.08990",
+        "1.09000",
+      ]),
+      candle("D1", thursday.session, thursday.close, ["1.09000", "1.09005", "1.08900", "1.08950"]),
+    ];
+    const view = viewOf(candles);
+
+    const fullRun = await engine.runForexBacktest({
+      view,
+      config: {
+        strategy: { id: "full-run", definition },
+        instrument,
+        account: { currency: "USD" },
+        period: { from: monday.session, to: thursday.session },
+        initialCapital: CAPITAL,
+        slippagePips: decimal("0.3"),
+        walkForward: null,
+      },
+    });
+    if (!fullRun.ok) throw new Error("full run failed");
+    const [fullOperation] = fullRun.value.operations;
+    if (fullOperation === undefined) throw new Error("full run produced no operation");
+    expect(fullOperation.closeReason).toBe("opposite_signal");
+
+    const idea = baseIdea({
+      definition,
+      signalAt: fullOperation.signalAt,
+      slippagePips: decimal("0.3"),
+      instrument,
+    });
+    const scored = await scoreForexIdea(inputFor(idea, view, thursday.close));
+
+    expect(scored.kind).toBe("closed");
+    if (scored.kind !== "closed") return;
+    // `scoringDefinition` rewrites `opposite_signal` into a `condition` exit before the engine
+    // ever runs (scoring-definition.ts): everything else the full run and the single-idea
+    // scoring path compute — fill, stop/spread/slippage-adjusted prices, the swap over the same
+    // four nights, and pnl — must agree exactly.
+    expect(scored.operation.closeReason).toBe("condition");
+    expect(withoutIdAndCloseReason(scored.operation)).toEqual(
+      withoutIdAndCloseReason(fullOperation),
+    );
   });
 });

@@ -36,6 +36,31 @@ async function newUser(label: string): Promise<CurrentUser> {
 }
 
 describe("ForexIdeasRepository", () => {
+  it("rejects a signal bar that does not parse, same as signal/pricing/settings", async () => {
+    const db = getDb();
+    const owner = await newUser("bad-signal-bar");
+    const repository = new ForexIdeasRepository(db, owner);
+    const fixture = await buildFixtureIdea();
+
+    let thrown: unknown;
+    try {
+      await repository.storeIfNew({
+        ...fixture,
+        signalBar: { open: "not-a-number" } as unknown as typeof fixture.signalBar,
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    // Caught by the same upfront `.parse()` pass as signal/pricing/settings (section 12,
+    // "validated on write, as on read"), not by the generic insert-and-reread fallback further
+    // down, which would throw a plain `Error`, not the schema's own.
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).not.toBe(
+      "storeIfNew: the idea just inserted failed to parse",
+    );
+  });
+
   it("stores a new idea and reports it as open", async () => {
     const db = getDb();
     const owner = await newUser("store");
@@ -43,10 +68,43 @@ describe("ForexIdeasRepository", () => {
     const fixture = await buildFixtureIdea();
 
     const result = await repository.storeIfNew(fixture);
+    if (result.status !== "stored") throw new Error("expected stored");
 
-    expect(result.status).toBe("stored");
     const open = await repository.openIdeas();
     expect(open.map((idea) => idea.id)).toEqual([result.idea.id]);
+  });
+
+  it("a second click on the same signal bar whose stored row no longer parses is treated as unreadable, not thrown", async () => {
+    const db = getDb();
+    const owner = await newUser("unreadable-existing");
+    const repository = new ForexIdeasRepository(db, owner);
+    const fixture = await buildFixtureIdea();
+
+    await db.insert(forexIdeas).values({
+      userId: owner.id,
+      strategyId: fixture.strategyId,
+      definition: fixture.definition,
+      definitionDigest: fixture.definitionDigest,
+      pair: fixture.pair,
+      timeframe: fixture.timeframe,
+      side: fixture.side,
+      signalAt: new Date(fixture.signalAt),
+      signalSession: fixture.signalSession,
+      signalBar: fixture.signalBar,
+      source: fixture.source,
+      settings: { broken: true } as unknown as typeof fixture.settings,
+      signal: fixture.signal,
+      pricing: fixture.pricing,
+      pricingBrl: fixture.pricingBrl,
+      timeLimitBars: fixture.timeLimit.bars,
+      timeLimitEndSession: fixture.timeLimit.endSession,
+      timeLimitEndAt: new Date(fixture.timeLimit.endAt),
+      engineVersion: fixture.engineVersion,
+    });
+
+    const second = await repository.storeIfNew(fixture);
+
+    expect(second.status).toBe("unreadable");
   });
 
   it("two clicks on the same signal bar store exactly one idea", async () => {
@@ -58,8 +116,8 @@ describe("ForexIdeasRepository", () => {
     const first = await repository.storeIfNew(fixture);
     const second = await repository.storeIfNew(fixture);
 
-    expect(first.status).toBe("stored");
-    expect(second.status).toBe("already_open");
+    if (first.status !== "stored") throw new Error("expected stored");
+    if (second.status !== "already_open") throw new Error("expected already_open");
     expect(second.idea.id).toBe(first.idea.id);
     expect(await repository.openIdeas()).toHaveLength(1);
   });
@@ -75,8 +133,8 @@ describe("ForexIdeasRepository", () => {
     const stored = await repository.storeIfNew(first);
     const attempt = await repository.storeIfNew({ ...later, signalAt: nextSignalAt });
 
-    expect(stored.status).toBe("stored");
-    expect(attempt.status).toBe("already_open");
+    if (stored.status !== "stored") throw new Error("expected stored");
+    if (attempt.status !== "already_open") throw new Error("expected already_open");
     expect(attempt.idea.id).toBe(stored.idea.id);
     expect(await repository.openIdeas()).toHaveLength(1);
   });
@@ -98,7 +156,7 @@ describe("ForexIdeasRepository", () => {
     const nextSignalAt = new Date(Date.parse(fixture.signalAt) + 86_400_000).toISOString();
     const reopened = await repository.storeIfNew({ ...fixture, signalAt: nextSignalAt });
 
-    expect(reopened.status).toBe("stored");
+    if (reopened.status !== "stored") throw new Error("expected stored");
     expect(reopened.idea.id).not.toBe(stored.idea.id);
   });
 

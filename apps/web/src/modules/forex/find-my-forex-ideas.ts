@@ -1,4 +1,5 @@
 import { forexDefaults } from "@fetha/engine";
+import type { MarketView } from "@fetha/engine";
 import type {
   DecimalString,
   ForexAccountCurrency,
@@ -64,6 +65,7 @@ export async function findMyForexIdeas(user: CurrentUser, now: Date): Promise<My
   const nowInstant = now.toISOString();
 
   const jobs: ForexIdeaJob[] = [];
+  const viewByKey = new Map<string, Promise<MarketView>>();
   for (const pair of settings.pairs) {
     const spec = specs.find((candidate) => candidate.pair === pair) ?? null;
     const instrument = forexInstrumentFor(pair, study, spec);
@@ -71,15 +73,21 @@ export async function findMyForexIdeas(user: CurrentUser, now: Date): Promise<My
     for (const id of enabledIds) {
       const entry = forexStrategyById(id);
       if (entry === null) continue;
-      const view = await loadForexView({
-        repository,
-        source,
-        pair,
-        timeframe: entry.definition.timeframe,
-        accountCurrency: study.accountCurrency,
-        userPairs: settings.pairs,
-        until: now,
-      });
+      const viewKey = `${pair}|${entry.definition.timeframe}|${study.accountCurrency}`;
+      let viewPromise = viewByKey.get(viewKey);
+      if (viewPromise === undefined) {
+        viewPromise = loadForexView({
+          repository,
+          source,
+          pair,
+          timeframe: entry.definition.timeframe,
+          accountCurrency: study.accountCurrency,
+          userPairs: settings.pairs,
+          until: now,
+        });
+        viewByKey.set(viewKey, viewPromise);
+      }
+      const view = await viewPromise;
       jobs.push({
         pair,
         strategyId: id,

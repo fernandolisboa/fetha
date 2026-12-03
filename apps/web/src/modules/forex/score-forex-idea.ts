@@ -35,14 +35,18 @@ function barsPerSession(timeframe: ForexTimeframe): number {
 }
 const INSUFFICIENT_DATA_RETRY_SESSIONS = 5;
 
-export type UnscorableReason =
-  | "pair_removed"
-  | "source_changed"
-  | "expired"
-  | "signal_bar_missing"
-  | "pin_collision"
-  | "invalid_stored_idea"
-  | "insufficient_data";
+// The schema's own check constraint (`forex_idea_scores_unscorable_reason`) is generated from
+// this list, like `close_reason` and `missed_reason` from the engine's own enums.
+export const forexUnscorableReasons = [
+  "pair_removed",
+  "source_changed",
+  "expired",
+  "signal_bar_missing",
+  "pin_collision",
+  "invalid_stored_idea",
+  "insufficient_data",
+] as const;
+export type UnscorableReason = (typeof forexUnscorableReasons)[number];
 
 export type ScoreForexIdeaResult =
   | { kind: "closed"; operation: ForexSimulatedOperation }
@@ -154,7 +158,12 @@ export async function scoreForexIdea(input: ScoreForexIdeaInput): Promise<ScoreF
     low: signalCandle.low,
     close: signalCandle.close,
   };
-  const scoringDef = scoringDefinition(definition, idea.side, pin, idea.fraction);
+  let scoringDef;
+  try {
+    scoringDef = scoringDefinition(definition, idea.side, pin, idea.fraction);
+  } catch {
+    return { kind: "unscorable", reason: "invalid_stored_idea" };
+  }
   const timeExit = scoringDef[idea.side]?.exit.find((rule) => rule.kind === "time");
   const timeLimitBars = timeExit?.kind === "time" ? timeExit.bars : 20;
 
@@ -163,8 +172,8 @@ export async function scoreForexIdea(input: ScoreForexIdeaInput): Promise<ScoreF
   const signalIndex = slots.findIndex((slot) => slot.close === idea.signalAt);
   const endSlot = slots[Math.min(signalIndex + timeLimitBars + 1, slots.length - 1)];
   const newestSession = pairCandles.at(-1)?.session ?? signalCandle.session;
-  const periodTo =
-    endSlot === undefined ? newestSession : minSession(endSlot.session, newestSession);
+  const timeLimitEndSession = endSlot === undefined ? newestSession : endSlot.session;
+  const periodTo = minSession(timeLimitEndSession, newestSession);
 
   const run = await engine.runForexBacktest({
     view,
@@ -181,7 +190,7 @@ export async function scoreForexIdea(input: ScoreForexIdeaInput): Promise<ScoreF
 
   if (!run.ok) {
     if (run.error.code === "insufficient_data") {
-      const elapsed = sessionsElapsed(periodTo, now);
+      const elapsed = sessionsElapsed(timeLimitEndSession, now);
       if (elapsed >= INSUFFICIENT_DATA_RETRY_SESSIONS) {
         return { kind: "unscorable", reason: "insufficient_data" };
       }

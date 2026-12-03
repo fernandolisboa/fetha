@@ -12,6 +12,7 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 
 import type { ForexDataProvider } from "./forex-data-provider";
 import { findMyForexIdeas } from "./find-my-forex-ideas";
@@ -240,6 +241,7 @@ export type FindForexIdeasActionResult =
 export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult> {
   return rateLimited("forex/ideas", IDEAS_RATE_LIMIT, async () => {
     const user = await requireUser();
+    await recordAccess("forex_read");
     const db = getDb();
     const now = await forexNow();
     const results = await findMyForexIdeas(user, now);
@@ -259,6 +261,7 @@ export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult
       const newIdea = toNewForexIdea(result);
       if (newIdea === null) continue;
       const stored = await ideasRepository.storeIfNew(newIdea);
+      if (stored.status === "unreadable") continue;
       // "Already open" can name an older idea than the one just priced (section 8: the same side
       // continuing): the card then redraws from what is actually open, not from this click's
       // fresh pricing.

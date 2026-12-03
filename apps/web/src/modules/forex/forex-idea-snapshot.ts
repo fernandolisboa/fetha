@@ -50,8 +50,8 @@ export const forexBrlRiskSnapshotSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
     risk: brlAccountMoneySchema,
-    rate: decimalStringSchema,
-    asOf: sessionDateSchema,
+    rate: decimalStringSchema.optional(),
+    asOf: sessionDateSchema.optional(),
     stale: z.boolean(),
   }),
 ]);

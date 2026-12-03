@@ -21,7 +21,13 @@ const PTAX_PAIRS = ["USDBRL", "EURBRL"] as const satisfies readonly ExchangeRate
 export type ForexBrlRisk =
   | { status: "not_needed" }
   | { status: "missing" }
-  | { status: "ok"; risk: AccountMoney; rate: DecimalString; asOf: SessionDate; stale: boolean };
+  | {
+      status: "ok";
+      risk: AccountMoney;
+      rate?: DecimalString;
+      asOf?: SessionDate;
+      stale: boolean;
+    };
 
 export type PriceForexBrlRiskInput = {
   db: Database;
@@ -94,13 +100,7 @@ export async function priceForexBrlRisk(input: PriceForexBrlRiskInput): Promise<
   // A pair quoted in BRL already (the idea's own USDBRL or EURBRL) needs no conversion at all:
   // the risk lands in BRL directly, with no PTAX rate to show.
   if (priced.value.conversion.length === 0) {
-    return {
-      status: "ok",
-      risk: priced.value.risk,
-      rate: "1" as DecimalString,
-      asOf: sessionOf(input.at),
-      stale: false,
-    };
+    return { status: "ok", risk: priced.value.risk, stale: false };
   }
 
   const ptaxStep = priced.value.conversion.findLast((step) =>
@@ -116,8 +116,4 @@ export async function priceForexBrlRisk(input: PriceForexBrlRiskInput): Promise<
     asOf: row.date,
     stale: ptaxStep.stale !== null,
   };
-}
-
-function sessionOf(at: Instant): SessionDate {
-  return at.slice(0, 10);
 }

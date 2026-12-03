@@ -57,6 +57,25 @@ async function realIdea(): Promise<ForexIdeaFound> {
   return result;
 }
 
+// `realIdea()`'s strategy has no target; a target-bearing idea is cloned from its pricing with
+// hand-picked risk/reward so `rewardToRisk` is an exact, known ratio (docs/adr/0090 section 6,
+// item 3): reward 2x the risk, as `fx-bollinger-rsi-revert`'s target/stop exits would price one.
+async function targetBearingIdea(): Promise<ForexIdeaFound> {
+  const base = await realIdea();
+  return {
+    ...base,
+    strategyId: "fx-bollinger-rsi-revert",
+    pricing: {
+      ...base.pricing,
+      target: "150.500" as DecimalString,
+      targetPips: "50.0" as DecimalString,
+      risk: { currency: "USD", minorUnits: 20_000 as MinorUnits },
+      reward: { currency: "USD", minorUnits: 40_000 as MinorUnits },
+      rewardToRisk: "2" as DecimalString,
+    },
+  };
+}
+
 describe("forexIdeaCardModel", () => {
   it("every figure on the card is read from the engine fixture, not recomputed", async () => {
     const idea = await realIdea();
@@ -88,6 +107,16 @@ describe("forexIdeaCardModel", () => {
     expect(model.brl).toEqual({ status: "not_needed" });
   });
 
+  it("formats rewardToRisk as a bare ratio, not a percentage", async () => {
+    const idea = await targetBearingIdea();
+    const model = forexIdeaCardModel(idea, "weak", "Reversão à média: Bollinger + RSI", {
+      status: "not_needed",
+    });
+
+    expect(model.figures.rewardToRisk).toBe("2,00");
+    expect(model.figures.rewardToRisk).not.toContain("%");
+  });
+
   it("shows the BRL risk with its PTAX rate and date when present", async () => {
     const idea = await realIdea();
     const model = forexIdeaCardModel(idea, "documented", "x", {
@@ -102,6 +131,19 @@ describe("forexIdeaCardModel", () => {
     if (model.brl.status !== "ok") return;
     expect(model.brl.text).toContain("5,43000");
     expect(model.brl.text).toContain("02/12/2026");
+  });
+
+  it("shows the BRL amount alone, with no PTAX clause, when the pair is quoted in BRL already", async () => {
+    const idea = await realIdea();
+    const model = forexIdeaCardModel(idea, "documented", "x", {
+      status: "ok",
+      risk: { currency: "BRL", minorUnits: 27150 as MinorUnits },
+      stale: false,
+    });
+
+    expect(model.brl).toMatchObject({ status: "ok", stale: false });
+    if (model.brl.status !== "ok") return;
+    expect(model.brl.text).not.toContain("PTAX");
   });
 
   it("flags a stale BRL conversion and shows 'no PTAX' when missing", async () => {
