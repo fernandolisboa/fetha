@@ -71,6 +71,8 @@ export const noteCodeSchema = z.enum([
   "adjustment_not_applied",
   "roll_no_series_match",
   "roll_refused_limit_breach",
+  "spread_not_modeled",
+  "swap_not_modeled",
 ]);
 
 export const pricingModelSchema = z.enum(["bsm_continuous_yield"]);
