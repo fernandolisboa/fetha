@@ -264,6 +264,28 @@ describe("probabilityOfProfit (property, ADR-0082)", () => {
   );
   const stableTArb = fc.double({ min: 10 / 252, max: 1.5, noNaN: true });
 
+  function lognormalDensity(x: number, spot: number, sigma: number, t: number): number {
+    if (x <= 0) return 0;
+    const sd = sigma * Math.sqrt(t);
+    const z =
+      (Math.log(x / spot) -
+        (Number(RISK_FREE_RATE) - Number(DIVIDEND_YIELD) - 0.5 * sigma * sigma) * t) /
+      sd;
+    return Math.exp(-0.5 * z * z) / (Math.sqrt(2 * Math.PI) * x * sd);
+  }
+
+  function breakEvenRoundingBound(
+    breakEvens: readonly DecimalString[],
+    spot: number,
+    sigma: number,
+    t: number,
+  ): number {
+    return breakEvens.reduce(
+      (sum, b) => sum + lognormalDensity(Number(b), spot, sigma, t) * 0.005,
+      0,
+    );
+  }
+
   it("multiplying spot, strikes and premiums by the same positive integer leaves the probability unchanged", () => {
     fc.assert(
       fc.property(
@@ -282,21 +304,40 @@ describe("probabilityOfProfit (property, ADR-0082)", () => {
             expect(scaled.probability).toEqual(base.probability);
             return;
           }
-          // computePayoffProfile rounds each break-even to PRICE_SCALE before this function
-          // ever sees it (ADR-0082's own "exact" reading of a break-even), so a break-even that
-          // round-trips through `k * round(x)` versus `round(k * x)` can differ by up to half a
-          // cent. The density the lognormal CDF turns that into is at most `f(breakEven) *
-          // 0.005` per break-even (the same bound ADR-0082 itself gives, "Using the reported
-          // break-evens"), not a fixed fraction of a basis point — negligible next to this
-          // property's own point, but not as tight as "well under one part in ten thousand".
+          // computePayoffProfile rounds each break-even to PRICE_SCALE (half a cent at most)
+          // before this function sees it, and that rounding is the only step that does not
+          // scale with k. Each run's probability is therefore within sum(f(b) * 0.005) of the
+          // exact, scale-invariant one, f being its own lognormal density at its own
+          // break-evens; the two runs together are within the sum over both, plus 1e-4 for
+          // rounding both results to PROBABILITY_SCALE. The density barely moves across half
+          // a cent at these sigma/T floors, so a factor of 2 covers evaluating it at b itself.
+          const sigma = Number(base.probability.volatility);
+          const tolerance =
+            2 *
+              (breakEvenRoundingBound(base.breakEvens, spot, sigma, t) +
+                breakEvenRoundingBound(scaled.breakEvens, spot * k, sigma, t)) +
+            1e-4;
           expect(
             Math.abs(Number(scaled.probability.probability) - Number(base.probability.probability)),
-          ).toBeLessThanOrEqual(3e-3);
+          ).toBeLessThanOrEqual(tolerance);
           expect(scaled.probability.volatility).toBe(base.probability.volatility);
           expect(scaled.probability.volatilityFrom).toEqual(base.probability.volatilityFrom);
         },
       ),
-      { numRuns: 300 },
+      {
+        numRuns: 300,
+        examples: [
+          [
+            [
+              { right: "put", side: "sell", strike: 24.62, premium: 0.01, qty: 36, sigma: 0.15 },
+              { right: "call", side: "sell", strike: 10, premium: 7.39, qty: 73, sigma: 0.15 },
+            ],
+            10,
+            10 / 252,
+            2,
+          ],
+        ],
+      },
     );
   });
 });
