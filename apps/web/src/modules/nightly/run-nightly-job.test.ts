@@ -133,6 +133,21 @@ describe("runNightlyJob", () => {
     expect(outcome.ok).toBe(true);
   });
 
+  it("asks ingestion for a CVM statements backfill only when the caller does", async () => {
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { backfillCvmFundamentals: true });
+  });
+
+  it("never backfills CVM statements in the e2e suite, which replays recordings", async () => {
+    readE2EInstrumentsRecordingsDirectoryMock.mockReturnValue("e2e/fixtures/b3-instruments");
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      instrumentsRecordingsDirectory: "e2e/fixtures/b3-instruments",
+    });
+  });
+
   it("runs ingestion with no session when none is given", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     await runNightlyJob(fakeDb);

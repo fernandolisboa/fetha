@@ -4,7 +4,13 @@ export {
   sessionDateToDisplayDate,
   type CloseFreshness,
 } from "./close-freshness";
-export { ingest, type IngestOptions, type IngestOutcome, type SourceOutcome } from "./ingest";
+export {
+  ingest,
+  isOffCriticalPathSource,
+  type IngestOptions,
+  type IngestOutcome,
+  type SourceOutcome,
+} from "./ingest";
 export { loadCandleSeries } from "./candle-series";
 export { loadAssetReading } from "./asset-reading";
 export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view";
@@ -99,3 +105,8 @@ export {
   type CompanyFilingOfCompany,
   type CompanyOfTicker,
 } from "./repositories/company-filing-repository";
+// Point-in-time company fundamentals from the CVM's DFP and ITR statements
+// (docs/adr/0083), for the fundamentals screens (#409).
+export { fundamentalsAsOf, trailingTwelveMonths, type TrailingTwelveMonths } from "./fundamentals";
+export { companyStatementsDeliveredBy } from "./repositories/company-statement-repository";
+export type { CompanyStatement } from "./adapters/cvm/schema";

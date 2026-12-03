@@ -67,7 +67,7 @@ function readCsv(content: string, file: string): CsvTable {
   };
 }
 
-function digitsOf(value: string): string {
+export function digitsOf(value: string): string {
   return value.replaceAll(/\D/g, "");
 }
 
@@ -88,7 +88,7 @@ function isEquity(security: string | undefined): boolean {
   return EQUITY_SECURITIES.has(security?.trim().toLowerCase() ?? "");
 }
 
-function failOnTooManySkipped(skipped: number, file: string): void {
+export function failOnTooManySkipped(skipped: number, file: string): void {
   if (skipped > MAX_SKIPPED_ROWS) {
     throw new CvmFileFormatError(`${file} has ${String(skipped)} malformed rows`);
   }
