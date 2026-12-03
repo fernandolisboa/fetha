@@ -1192,22 +1192,19 @@ describe("runForexBacktest: fills and costs (ADR-0089 section 6)", () => {
 });
 
 describe("runForexBacktest: a stop's distance realizes exactly -risk (ADR-0089 section 6)", () => {
-  it("sizes as priceForexOperation does and loses exactly its risk when it leaves at the stop's price", () => {
+  it("sizes as priceForexOperation does and loses exactly its risk when a bar reaches the stop without a gap and no slippage", () => {
     const pair = "USDJPY";
     const jpy = (date: SessionDate, ohlc: string) => ({ ...candle(date, ohlc), ticker: pair });
     const bars = [
       jpy("2024-07-01", "150.000 150.200 149.800 150.100"),
       jpy("2024-07-02", "150.100 150.700 150.050 150.600"),
       jpy("2024-07-03", "150.000 150.300 149.500 149.600"),
-      // The condition exit queued at 3 July's close fills at this open, the stop's own price.
-      jpy("2024-07-04", "149.000 149.200 148.900 149.100"),
+      // Opens above the stop at 149.000 and trades through it: the stop fills at its own price.
+      jpy("2024-07-04", "149.600 149.700 148.900 149.100"),
       jpy("2024-07-05", "149.100 149.200 149.000 149.100"),
     ];
     const strategy = definition({
-      long: {
-        entry: closeAbove("150.500"),
-        exit: [pipsStop("100"), conditionExit(closeBelow("149.800"))],
-      },
+      long: { entry: closeAbove("150.500"), exit: [pipsStop("100")] },
     });
     const instrument = { pair, spreadPips: decimalString("1") };
     const view = forexView({ candles: bars });
@@ -1236,18 +1233,604 @@ describe("runForexBacktest: a stop's distance realizes exactly -risk (ADR-0089 s
     if (!pricing.ok) throw new Error(JSON.stringify(pricing.error));
     // Yen convert to dollars at 1 / USDJPY, at the stop for the risk: a unit risks
     // (1.00 + 0.01) / 149 USD, 200.00 USD buys 29,504 units, 29,000 in whole thousands, and the
-    // risk is 1.01 x 29,000 / 149 = 196.577 USD.
+    // risk is 1.01 x 29,000 / 149 = 196.577 USD. The exit sells at 149.000 - 0.005 from an entry
+    // of 150.000 + 0.005, converted at the stop's own 149.000: -1.01 x 29,000 / 149, the same.
     expect(operation).toMatchObject({
       units: 29_000,
       risk: usd(19_658),
+      entry: "150.005",
       stop: "149.000",
+      closedAt: closeOf("2024-07-04"),
       exitReference: "149.000",
       exit: "148.995",
-      closeReason: "condition",
+      closeReason: "stop",
+      slippage: usd(0),
     });
     expect(operation?.units).toBe(pricing.value.units);
     expect(operation?.risk).toEqual(pricing.value.risk);
     expect(operation?.pnl.minorUnits).toBe(0 - Number(pricing.value.risk?.minorUnits));
+  });
+});
+
+const targetPips = (pips: string): ForexExitRule => ({
+  kind: "target",
+  level: { kind: "pips", pips: decimalString(pips) },
+});
+
+function withFraction(
+  strategy: ForexStrategyDefinition,
+  fraction: string,
+): ForexStrategyDefinition {
+  return { ...strategy, sizing: { kind: "fixed_risk", fraction: decimalString(fraction) } };
+}
+
+// A 2-pip spread (s = 0.0002) and half a pip of slippage (g = 0.00005) on EURUSD.
+function costlyConfig(
+  strategy: ForexStrategyDefinition,
+  to: SessionDate,
+  overrides: Partial<ForexBacktestConfig> = {},
+): ForexBacktestConfig {
+  return config(
+    strategy,
+    { from: "2024-07-01", to },
+    {
+      instrument: { pair: PAIR, spreadPips: decimalString("2") },
+      slippagePips: decimalString("0.5"),
+      ...overrides,
+    },
+  );
+}
+
+type IntrabarRow = {
+  rule: string;
+  bar: string;
+  exitReference: string;
+  exit: string;
+  closeReason: "stop" | "target" | "period_end";
+  pnl: number;
+  spread: number;
+  slippage: number;
+  assumed: number;
+};
+
+describe("runForexBacktest: intrabar stop and target (ADR-0089 section 7)", () => {
+  const bracket = {
+    long: {
+      entry: closeAbove("1.1050"),
+      exit: [pipsStop("100"), targetPips("100")],
+    },
+    short: {
+      entry: closeBelow("1.0950"),
+      exit: [pipsStop("100"), targetPips("100")],
+    },
+  };
+
+  // The long is signalled at 2 July's close and fills at 3 July's open mid 1.1065: it buys at
+  // 1.1065 + 0.0001 + 0.00005 = 1.10665, with its stop at 1.0965 and its target at 1.1165, 100 pips
+  // from the open mid. A unit risks 0.0100 + 0.0003 USD, so 200.00 USD buys 19,000 units and
+  // risks 195.70 USD. A pip is 1.90 USD.
+  const longLead = [
+    candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+    candle("2024-07-02", "1.1010 1.1070 1.1005 1.1060"),
+    candle("2024-07-03", "1.1065 1.1080 1.1040 1.1070"),
+  ];
+  // The short is signalled at 2 July's close and fills at 3 July's open mid 1.0940: it sells at
+  // 1.0940 - 0.00015 = 1.09385, with its stop at 1.1040 and its target at 1.0840.
+  const shortLead = [
+    candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+    candle("2024-07-02", "1.1000 1.1005 1.0940 1.0945"),
+    candle("2024-07-03", "1.0940 1.0960 1.0920 1.0930"),
+  ];
+
+  // Long: a stop fill sells at 1.0965 - 0.00015 = 1.09635, (1.09635 - 1.10665) x 19,000 =
+  // -195.70 USD, exactly -risk; a target fill sells at the limit 1.1165 - 0.0001 = 1.1164, no
+  // slippage, (1.1164 - 1.10665) x 19,000 = +185.25 USD. The spread figure is half a spread at
+  // the entry and half at the exit, 0.0002 x 19,000 = 3.80 USD; the slippage 0.95 USD a market
+  // fill.
+  const longRows: IntrabarRow[] = [
+    {
+      rule: "1: opens through the stop: exits from the open, a market fill, the loss not clamped to the stop",
+      // (1.0950 - 0.00015 - 1.10665) x 19,000 = -224.20 USD
+      bar: "1.0950 1.0990 1.0940 1.0960",
+      exitReference: "1.09500",
+      exit: "1.09485",
+      closeReason: "stop",
+      pnl: -22_420,
+      spread: 380,
+      slippage: 190,
+      assumed: 0,
+    },
+    {
+      rule: "2: opens through the target: exits at the target, a limit fill, not at the better open",
+      bar: "1.1180 1.1200 1.1100 1.1190",
+      exitReference: "1.11650",
+      exit: "1.11640",
+      closeReason: "target",
+      pnl: 18_525,
+      spread: 380,
+      slippage: 95,
+      assumed: 0,
+    },
+    {
+      rule: "3: reaches both: the stop is assumed first and the bar counted",
+      bar: "1.1070 1.1170 1.0960 1.1000",
+      exitReference: "1.09650",
+      exit: "1.09635",
+      closeReason: "stop",
+      pnl: -19_570,
+      spread: 380,
+      slippage: 190,
+      assumed: 1,
+    },
+    {
+      rule: "4: reaches only the stop, touching it exactly",
+      bar: "1.1070 1.1075 1.0965 1.0970",
+      exitReference: "1.09650",
+      exit: "1.09635",
+      closeReason: "stop",
+      pnl: -19_570,
+      spread: 380,
+      slippage: 190,
+      assumed: 0,
+    },
+    {
+      rule: "4: reaches only the target, touching it exactly",
+      bar: "1.1070 1.1165 1.1060 1.1100",
+      exitReference: "1.11650",
+      exit: "1.11640",
+      closeReason: "target",
+      pnl: 18_525,
+      spread: 380,
+      slippage: 95,
+      assumed: 0,
+    },
+    {
+      rule: "none: a bar inside both levels keeps it, valued at the last close",
+      // (1.1100 - 1.10665) x 19,000 = +63.65 USD, half a spread and one slippage at the entry
+      bar: "1.1070 1.1164 1.0966 1.1100",
+      exitReference: "1.11000",
+      exit: "1.11000",
+      closeReason: "period_end",
+      pnl: 6_365,
+      spread: 190,
+      slippage: 95,
+      assumed: 0,
+    },
+  ];
+
+  it.each(longRows)("long, rule $rule", (row) => {
+    const result = run(
+      forexView({ candles: [...longLead, candle("2024-07-04", row.bar)] }),
+      costlyConfig(definition({ long: bracket.long }), "2024-07-04"),
+    );
+    expect(result.operations).toEqual([
+      {
+        id: "fx-test:EURUSD:1",
+        side: "buy",
+        units: units(19_000),
+        lots: decimalString("0.19"),
+        signalAt: closeOf("2024-07-02"),
+        openedAt: openOf("2024-07-03"),
+        entryReference: "1.10650",
+        entry: "1.10665",
+        stop: "1.09650",
+        target: "1.11650",
+        risk: usd(19_570),
+        limitedBy: "risk",
+        closedAt: closeOf("2024-07-04"),
+        exitReference: row.exitReference,
+        exit: row.exit,
+        closeReason: row.closeReason,
+        pricePnl: usd(row.pnl),
+        swap: null,
+        spread: usd(row.spread),
+        slippage: usd(row.slippage),
+        pnl: usd(row.pnl),
+      },
+    ]);
+    const held = row.closeReason === "period_end";
+    const cash = held ? INITIAL_CAPITAL : INITIAL_CAPITAL + row.pnl;
+    expect(result.marks.at(-1)).toEqual(mark("2024-07-04", cash, INITIAL_CAPITAL + row.pnl, held));
+    expect(result.intrabarStopAssumedBars).toBe(row.assumed);
+  });
+
+  // Short: a stop fill buys at 1.1040 + 0.00015 = 1.10415, (1.09385 - 1.10415) x 19,000 =
+  // -195.70 USD; a target fill buys at the limit 1.0840 + 0.0001 = 1.0841, +185.25 USD.
+  const shortRows: IntrabarRow[] = [
+    {
+      rule: "1: opens through the stop: exits from the open, a market fill",
+      // (1.09385 - 1.10515) x 19,000 = -214.70 USD
+      bar: "1.1050 1.1060 1.1030 1.1055",
+      exitReference: "1.10500",
+      exit: "1.10515",
+      closeReason: "stop",
+      pnl: -21_470,
+      spread: 380,
+      slippage: 190,
+      assumed: 0,
+    },
+    {
+      rule: "2: opens through the target: exits at the target, a limit fill",
+      bar: "1.0830 1.0850 1.0820 1.0840",
+      exitReference: "1.08400",
+      exit: "1.08410",
+      closeReason: "target",
+      pnl: 18_525,
+      spread: 380,
+      slippage: 95,
+      assumed: 0,
+    },
+    {
+      rule: "3: reaches both: the stop is assumed first and the bar counted",
+      bar: "1.0930 1.1045 1.0835 1.0900",
+      exitReference: "1.10400",
+      exit: "1.10415",
+      closeReason: "stop",
+      pnl: -19_570,
+      spread: 380,
+      slippage: 190,
+      assumed: 1,
+    },
+    {
+      rule: "4: reaches only the stop, touching it exactly",
+      bar: "1.0930 1.1040 1.0925 1.1000",
+      exitReference: "1.10400",
+      exit: "1.10415",
+      closeReason: "stop",
+      pnl: -19_570,
+      spread: 380,
+      slippage: 190,
+      assumed: 0,
+    },
+    {
+      rule: "4: reaches only the target, touching it exactly",
+      bar: "1.0930 1.0935 1.0840 1.0850",
+      exitReference: "1.08400",
+      exit: "1.08410",
+      closeReason: "target",
+      pnl: 18_525,
+      spread: 380,
+      slippage: 95,
+      assumed: 0,
+    },
+  ];
+
+  it.each(shortRows)("short, rule $rule", (row) => {
+    const result = run(
+      forexView({ candles: [...shortLead, candle("2024-07-04", row.bar)] }),
+      costlyConfig(definition({ short: bracket.short }), "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        side: "sell",
+        units: 19_000,
+        entryReference: "1.09400",
+        entry: "1.09385",
+        stop: "1.10400",
+        target: "1.08400",
+        risk: usd(19_570),
+        closedAt: closeOf("2024-07-04"),
+        exitReference: row.exitReference,
+        exit: row.exit,
+        closeReason: row.closeReason,
+        pricePnl: usd(row.pnl),
+        spread: usd(row.spread),
+        slippage: usd(row.slippage),
+        pnl: usd(row.pnl),
+      },
+    ]);
+    expect(result.intrabarStopAssumedBars).toBe(row.assumed);
+  });
+
+  it("exposes an operation to the bar it was filled in: a stop reached there closes at that bar's close", () => {
+    const result = run(
+      forexView({
+        candles: [...longLead.slice(0, 2), candle("2024-07-03", "1.1065 1.1080 1.0950 1.1000")],
+      }),
+      costlyConfig(definition({ long: bracket.long }), "2024-07-03"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        openedAt: openOf("2024-07-03"),
+        closedAt: closeOf("2024-07-03"),
+        exitReference: "1.09650",
+        exit: "1.09635",
+        closeReason: "stop",
+        pnl: usd(-19_570),
+      },
+    ]);
+    expect(result.marks.at(-1)).toEqual(
+      mark("2024-07-03", INITIAL_CAPITAL - 19_570, INITIAL_CAPITAL - 19_570, false),
+    );
+  });
+
+  it("counts every bar on which the stop was assumed first", () => {
+    const strategy = definition({
+      long: { entry: closeAbove("1.1050"), exit: [pipsStop("100"), targetPips("100")] },
+    });
+    const result = run(
+      forexView({
+        candles: [
+          ...longLead,
+          candle("2024-07-04", "1.1070 1.1170 1.0960 1.1060"),
+          // Signalled again at 4 July's close: fills at 1.1060, stop 1.0960, target 1.1160.
+          candle("2024-07-05", "1.1060 1.1165 1.0955 1.1000"),
+        ],
+      }),
+      costlyConfig(strategy, "2024-07-05"),
+    );
+    expect(result.operations.map((op) => [op.closedAt, op.closeReason])).toEqual([
+      [closeOf("2024-07-04"), "stop"],
+      [closeOf("2024-07-05"), "stop"],
+    ]);
+    expect(result.intrabarStopAssumedBars).toBe(2);
+  });
+});
+
+describe("runForexBacktest: stop-out (ADR-0089 section 8)", () => {
+  // The whole equity at risk behind a 1,000-pip stop: the long buys at 1.10665 with its stop at
+  // 1.0065. A unit risks 0.1000 + 0.0003 USD, so 10,000.00 USD buys 99,700 units, 99,000 in
+  // whole thousands, risking 9,929.70 USD; their margin at 1:30, 3,651.45 USD at the fill, never
+  // binds. Marked at a price P, the account holds 10,000.00 + (P - 1.10665) x 99,000 USD of
+  // equity against a used margin of 99,000 x P / 30, and is stopped out at or below half of it.
+  const allIn = withFraction(
+    definition({ long: { entry: closeAbove("1.1050"), exit: [pipsStop("1000")] } }),
+    "1",
+  );
+  const lead = [
+    candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+    candle("2024-07-02", "1.1010 1.1070 1.1005 1.1060"),
+  ];
+  const fillBar = candle("2024-07-03", "1.1065 1.1080 1.1040 1.1070");
+  const allInOperation = {
+    side: "buy",
+    units: 99_000,
+    entry: "1.10665",
+    stop: "1.00650",
+    risk: usd(992_970),
+  };
+
+  it("stops the account out at the bar's adverse extreme, a market fill, in the bar the operation was filled in", () => {
+    const result = run(
+      forexView({ candles: [...lead, candle("2024-07-03", "1.1065 1.1080 1.0200 1.0300")] }),
+      costlyConfig(allIn, "2024-07-03"),
+    );
+    // At the low, 1.0200: equity 10,000.00 - 0.08665 x 99,000 = 1,421.65 USD, at or below half
+    // of 99,000 x 1.0200 / 30 = 3,366.00. It sells at 1.0200 - 0.00015 = 1.01985:
+    // -0.0868 x 99,000 = -8,593.20 USD, a whole spread of 19.80 and two slippages of 4.95.
+    expect(result.operations).toMatchObject([
+      {
+        ...allInOperation,
+        openedAt: openOf("2024-07-03"),
+        closedAt: closeOf("2024-07-03"),
+        exitReference: "1.02000",
+        exit: "1.01985",
+        closeReason: "stop_out",
+        pricePnl: usd(-859_320),
+        spread: usd(1_980),
+        slippage: usd(990),
+        pnl: usd(-859_320),
+      },
+    ]);
+    expect(result.marks.at(-1)).toEqual(mark("2024-07-03", 140_680, 140_680, false));
+    expect(result.negativeCash).toBe(false);
+  });
+
+  it.each([
+    {
+      level: "the default 0.5",
+      account: { currency: "USD" as const },
+      closeReason: "period_end",
+      exitReference: "1.06000",
+      exit: "1.06000",
+      pnl: -461_835,
+    },
+    {
+      level: "the account's own 1",
+      account: { currency: "USD" as const, stopOutLevel: decimalString("1") },
+      closeReason: "stop_out",
+      exitReference: "1.03500",
+      exit: "1.03485",
+      pnl: -710_820,
+    },
+  ])(
+    "reads the stop-out level from the account, else $level",
+    ({ account, closeReason, exitReference, exit, pnl }) => {
+      // At the low, 1.0350: equity 10,000.00 - 0.07165 x 99,000 = 2,906.65 USD against a used
+      // margin of 99,000 x 1.035 / 30 = 3,415.50: above half of it, at or below all of it. Held,
+      // it is valued at 1.0600: -0.04665 x 99,000 = -4,618.35 USD; stopped out, it sells at
+      // 1.03485: -0.0718 x 99,000 = -7,108.20 USD.
+      const result = run(
+        forexView({
+          candles: [...lead, fillBar, candle("2024-07-04", "1.1060 1.1070 1.0350 1.0600")],
+        }),
+        costlyConfig(allIn, "2024-07-04", { account }),
+      );
+      expect(result.operations).toMatchObject([
+        { ...allInOperation, closedAt: closeOf("2024-07-04"), exitReference, exit, closeReason },
+      ]);
+      expect(result.operations[0]?.pnl).toEqual(usd(pnl));
+    },
+  );
+
+  it("fills the stop when the account is not out at the stop's own price, though the bar's extreme would stop it out", () => {
+    // Half the equity at risk: 5,000.00 USD buys 49,000 units, risking 4,914.70 USD. At the stop,
+    // 1.0065: equity 10,000.00 - 0.10015 x 49,000 = 5,092.65 USD, above half of
+    // 49,000 x 1.0065 / 30 = 1,643.95. At the low, 0.9000, it would be -125.85 USD.
+    const result = run(
+      forexView({
+        candles: [...lead, fillBar, candle("2024-07-04", "1.1000 1.1010 0.9000 0.9500")],
+      }),
+      costlyConfig(withFraction(allIn, "0.5"), "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        units: 49_000,
+        risk: usd(491_470),
+        closedAt: closeOf("2024-07-04"),
+        exitReference: "1.00650",
+        exit: "1.00635",
+        closeReason: "stop",
+        pnl: usd(-491_470),
+      },
+    ]);
+  });
+
+  it("stops the account out at the extreme when it is already out at the stop's own price", () => {
+    // At the stop, 1.0065: equity 10,000.00 - 0.10015 x 99,000 = 85.15 USD, at or below half of
+    // 99,000 x 1.0065 / 30 = 3,321.45. It sells at the low: 1.0000 - 0.00015 = 0.99985,
+    // -0.1068 x 99,000 = -10,573.20 USD, leaving -573.20 USD of cash.
+    const result = run(
+      forexView({
+        candles: [...lead, fillBar, candle("2024-07-04", "1.1000 1.1010 1.0000 1.0050")],
+      }),
+      costlyConfig(allIn, "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        ...allInOperation,
+        closedAt: closeOf("2024-07-04"),
+        exitReference: "1.00000",
+        exit: "0.99985",
+        closeReason: "stop_out",
+        pnl: usd(-1_057_320),
+      },
+    ]);
+    expect(result.marks.at(-1)).toEqual(mark("2024-07-04", -57_320, -57_320, false));
+    expect(result.negativeCash).toBe(true);
+  });
+
+  it("tests a gap through the stop at the open, the stop's reference, and stops the account out at the extreme", () => {
+    // At the open, 0.9900: equity 10,000.00 - 0.11665 x 99,000 = -1,548.35 USD, out. It sells at
+    // the low: 0.9850 - 0.00015 = 0.98485, -0.1218 x 99,000 = -12,058.20 USD.
+    const result = run(
+      forexView({
+        candles: [...lead, fillBar, candle("2024-07-04", "0.9900 0.9950 0.9850 0.9900")],
+      }),
+      costlyConfig(allIn, "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        closedAt: closeOf("2024-07-04"),
+        exitReference: "0.98500",
+        exit: "0.98485",
+        closeReason: "stop_out",
+        pnl: usd(-1_205_820),
+      },
+    ]);
+    expect(result.negativeCash).toBe(true);
+  });
+
+  it("goes on with the cash a stop-out leaves, and misses an entry signalled on no positive equity as unsizeable", () => {
+    const result = run(
+      forexView({
+        candles: [
+          ...lead,
+          fillBar,
+          candle("2024-07-04", "1.1000 1.1010 1.0000 1.0050"),
+          // Closes above 1.1050 again: the long is signalled on -573.20 USD of equity.
+          candle("2024-07-05", "1.0050 1.1100 1.0040 1.1060"),
+          candle("2024-07-08", "1.1060 1.1070 1.1050 1.1065"),
+        ],
+      }),
+      costlyConfig(allIn, "2024-07-08"),
+    );
+    expect(result.operations.map((op) => op.closeReason)).toEqual(["stop_out"]);
+    expect(result.missedEntries).toEqual([
+      { signalAt: closeOf("2024-07-05"), side: "buy", reason: "unsizeable" },
+    ]);
+    expect(result.marks.slice(-2)).toEqual([
+      mark("2024-07-05", -57_320, -57_320, false),
+      mark("2024-07-08", -57_320, -57_320, false),
+    ]);
+  });
+
+  it("loses a target the bar touched to the stop-out its extreme reaches", () => {
+    const bracketed = withFraction(
+      definition({
+        long: { entry: closeAbove("1.1050"), exit: [pipsStop("1000"), targetPips("100")] },
+      }),
+      "1",
+    );
+    // The high reaches the target at 1.1165; the low, 1.0200, stops the account out as in the
+    // first case.
+    const result = run(
+      forexView({
+        candles: [...lead, fillBar, candle("2024-07-04", "1.1070 1.1170 1.0200 1.0300")],
+      }),
+      costlyConfig(bracketed, "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        target: "1.11650",
+        closedAt: closeOf("2024-07-04"),
+        exitReference: "1.02000",
+        exit: "1.01985",
+        closeReason: "stop_out",
+        pnl: usd(-859_320),
+      },
+    ]);
+    expect(result.intrabarStopAssumedBars).toBe(0);
+  });
+
+  it("fills a target the bar opened through before any extreme, so the stop-out is not tested there", () => {
+    const bracketed = withFraction(
+      definition({
+        long: { entry: closeAbove("1.1050"), exit: [pipsStop("1000"), targetPips("100")] },
+      }),
+      "1",
+    );
+    // Section 7, rule 2: the limit fills at the bar's first price. (1.1164 - 1.10665) x 99,000 =
+    // +965.25 USD, one slippage of 4.95 at the entry.
+    const result = run(
+      forexView({
+        candles: [...lead, fillBar, candle("2024-07-04", "1.1180 1.1200 1.0200 1.0300")],
+      }),
+      costlyConfig(bracketed, "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        exitReference: "1.11650",
+        exit: "1.11640",
+        closeReason: "target",
+        slippage: usd(495),
+        pnl: usd(96_525),
+      },
+    ]);
+  });
+
+  it("mirrors on a short: marked at the bar's high", () => {
+    const allInShort = withFraction(
+      definition({ short: { entry: closeBelow("1.0950"), exit: [pipsStop("1000")] } }),
+      "1",
+    );
+    // Sells at 1.09385 with its stop at 1.1940, 99,000 units. At the high, 1.1800: equity
+    // 10,000.00 - 0.08615 x 99,000 = 1,471.15 USD, at or below half of 99,000 x 1.18 / 30 =
+    // 3,894.00. It buys at 1.1800 + 0.00015 = 1.18015: -0.0863 x 99,000 = -8,543.70 USD.
+    const result = run(
+      forexView({
+        candles: [
+          candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+          candle("2024-07-02", "1.1000 1.1005 1.0940 1.0945"),
+          candle("2024-07-03", "1.0940 1.0960 1.0920 1.0930"),
+          candle("2024-07-04", "1.0950 1.1800 1.0940 1.1700"),
+        ],
+      }),
+      costlyConfig(allInShort, "2024-07-04"),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        side: "sell",
+        units: 99_000,
+        entry: "1.09385",
+        stop: "1.19400",
+        closedAt: closeOf("2024-07-04"),
+        exitReference: "1.18000",
+        exit: "1.18015",
+        closeReason: "stop_out",
+        pnl: usd(-854_370),
+      },
+    ]);
   });
 });
 
@@ -1365,9 +1948,10 @@ describe("runForexBacktest: a conversion that disappears after the fill (ADR-008
     eurgbp("2024-07-05", "0.8600 0.8610 0.8590 0.8605"),
     eurgbp("2024-07-08", "0.8600 0.8610 0.8590 0.8605"),
   ];
-  const strategy = definition({
-    long: { entry: closeAbove("0.8550"), exit: [pipsStop("100"), timeExit(1)] },
-  });
+  const strategy = (timeBars: number) =>
+    definition({
+      long: { entry: closeAbove("0.8550"), exit: [pipsStop("100"), timeExit(timeBars)] },
+    });
   const swap = {
     kind: "pips_per_night" as const,
     long: decimalString("-0.5"),
@@ -1396,42 +1980,62 @@ describe("runForexBacktest: a conversion that disappears after the fill (ADR-008
       neededAt: openOf("2024-07-05"),
       instruments: [pair, "GBPUSD", "USDGBP"],
     },
-  ])("is insufficient_data at $name", ({ unpricedAt, withSwap, neededAt, instruments }) => {
-    const view = forexView({
-      candles: bars,
-      quotes: [
-        forexQuote("GBPUSD", "2024-07-02T12:00:00.000Z", { bid: "1.2500", ask: "1.2500" }),
-        forexQuote("GBPUSD", unpricedAt, {}),
-      ],
-    });
-    const result = runForexBacktest({
-      view,
-      config: config(
-        strategy,
-        { from: "2024-07-01", to: "2024-07-08" },
-        {
-          instrument: {
-            pair,
-            spreadPips: decimalString("0"),
-            ...(withSwap ? { swap } : {}),
+    {
+      // Held through 5 July's bar, the account is tested at its low with GBPUSD read at its open.
+      name: "the stop-out test inside 5 July's bar",
+      unpricedAt: "2024-07-03T22:00:00.000Z",
+      withSwap: false,
+      timeBars: 2,
+      neededAt: openOf("2024-07-05"),
+      instruments: ["GBPUSD", "USDGBP"],
+    },
+    {
+      name: "the rollover booked before the stop-out test inside 5 July's bar",
+      unpricedAt: "2024-07-03T22:00:00.000Z",
+      withSwap: true,
+      timeBars: 2,
+      neededAt: openOf("2024-07-05"),
+      instruments: [pair, "GBPUSD", "USDGBP"],
+    },
+  ])(
+    "is insufficient_data at $name",
+    ({ unpricedAt, withSwap, timeBars, neededAt, instruments }) => {
+      const view = forexView({
+        candles: bars,
+        quotes: [
+          forexQuote("GBPUSD", "2024-07-02T12:00:00.000Z", { bid: "1.2500", ask: "1.2500" }),
+          forexQuote("GBPUSD", unpricedAt, {}),
+        ],
+      });
+      const result = runForexBacktest({
+        view,
+        config: config(
+          strategy(timeBars ?? 1),
+          { from: "2024-07-01", to: "2024-07-08" },
+          {
+            instrument: {
+              pair,
+              spreadPips: decimalString("0"),
+              ...(withSwap ? { swap } : {}),
+            },
+          },
+        ),
+      });
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: "insufficient_data",
+          needed: {
+            from: neededAt,
+            to: neededAt,
+            instruments,
+            timeframes: [],
+            collections: ["candles", "quotes"],
           },
         },
-      ),
-    });
-    expect(result).toEqual({
-      ok: false,
-      error: {
-        code: "insufficient_data",
-        needed: {
-          from: neededAt,
-          to: neededAt,
-          instruments,
-          timeframes: [],
-          collections: ["candles", "quotes"],
-        },
-      },
-    });
-  });
+      });
+    },
+  );
 });
 
 describe("runForexBacktest: swap, one booking per rollover (ADR-0089 section 5, step 3)", () => {
@@ -1481,6 +2085,29 @@ describe("runForexBacktest: swap, one booking per rollover (ADR-0089 section 5, 
       usd(INITIAL_CAPITAL - 2_400),
     ]);
     expect(result.swapBookingsRoundedToZero).toBe(0);
+  });
+
+  it("books an intrabar exit through the open of the bar it exits in, not through that bar's close", () => {
+    const stopped = [
+      ...bars.slice(0, 3),
+      // Reaches the stop at 1.0965 on Thursday: Wednesday's rollover, at this bar's open, is
+      // booked; Thursday's, at its close, is not.
+      candle("2024-07-04", "1.1070 1.1075 1.0960 1.0970"),
+    ];
+    const result = run(forexView({ candles: stopped }), {
+      ...swapConfig("-0.5"),
+      period: { from: "2024-07-01", to: "2024-07-04" },
+    });
+    // -100 pips on 20,000 units, -200.00 USD, and three nights at -1.00 USD.
+    expect(result.operations).toMatchObject([
+      {
+        closedAt: closeOf("2024-07-04"),
+        closeReason: "stop",
+        pricePnl: usd(-20_000),
+        swap: { nights: 3, amount: usd(-300) },
+        pnl: usd(-20_300),
+      },
+    ]);
   });
 
   it("rounds each booking on its own and counts the ones that round to zero", () => {

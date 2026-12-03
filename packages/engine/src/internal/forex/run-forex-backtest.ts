@@ -96,6 +96,8 @@ export type ForexBarLoop = {
   signalAtEnd: ForexEntrySignal | null;
   notes: Note[];
   swapBookingsRoundedToZero: number;
+  intrabarStopAssumedBars: number;
+  negativeCash: boolean;
 };
 
 const FIRST_PERIOD_DATE = "1987-01-01";
@@ -109,9 +111,9 @@ const CLOSING_SIDE: Record<Side, Side> = { buy: "sell", sell: "buy" };
 
 type MarketExitReason = Extract<ForexCloseReason, "condition" | "opposite_signal" | "time">;
 
-// ADR-0089 section 6: a market fill pays half the spread and the slippage; a valuation (the
-// `period_end` close) pays neither.
-type FillKind = "market" | "valuation";
+// ADR-0089 section 6: a market fill pays half the spread and the slippage, a target's resting
+// limit half the spread only; a valuation (the `period_end` close) pays neither.
+type FillKind = "market" | "limit" | "valuation";
 
 type Bar = { candle: Candle; open: Instant };
 
@@ -171,6 +173,7 @@ type Loop = {
   fraction: Decimal;
   tradeStep: Decimal;
   margin: MarginBasis;
+  stopOutLevel: Decimal;
   indicators: IndicatorSpec[];
   candles: Candle[];
 };
@@ -185,6 +188,8 @@ type LoopState = {
   marks: Mark[];
   notes: Note[];
   swapBookingsRoundedToZero: number;
+  intrabarStopAssumedBars: number;
+  negativeCash: boolean;
 };
 
 function periodDateError(date: SessionDate, path: string): EngineError | null {
@@ -449,9 +454,20 @@ function routeAt(
 
 // ADR-0089 section 6: `buy = M + s / 2 + g`, `sell = M - s / 2 - g`.
 function fillPrice(loop: Loop, side: Side, reference: Decimal, fill: FillKind): Decimal {
-  if (fill === "valuation") return reference;
-  const cost = loop.spread.div(2).add(loop.slippage);
-  return side === "buy" ? reference.add(cost) : reference.sub(cost);
+  const cost = fillCosts(fill);
+  const paid = loop.spread.div(2).times(cost.halfSpreads).add(loop.slippage.times(cost.slippages));
+  return side === "buy" ? reference.add(paid) : reference.sub(paid);
+}
+
+function fillCosts(fill: FillKind): { halfSpreads: number; slippages: number } {
+  switch (fill) {
+    case "market":
+      return { halfSpreads: 1, slippages: 1 };
+    case "limit":
+      return { halfSpreads: 1, slippages: 0 };
+    case "valuation":
+      return { halfSpreads: 0, slippages: 0 };
+  }
 }
 
 // ADR-0089 section 5, step 3: every rollover `r` with `swapBookedThrough < r <= upTo` is booked
@@ -566,36 +582,40 @@ function openOperation(
   return null;
 }
 
+// `readAt` is the instant the swap is booked through and other pairs are read at: the fill's
+// own for a market exit and the `period_end` valuation, the bar's open for an exit inside the bar
+// (ADR-0089 section 5, step 3; section 8 reads other pairs there too).
 type Close = {
   at: Instant;
   reference: Decimal;
   reason: ForexCloseReason;
   fill: FillKind;
-  swapThrough: Instant;
+  readAt: Instant;
 };
 
 // ADR-0089 section 6's figures, each rounded once, with `c` the conversion at the exit: its own
-// step at the exit's reference mid, any other pair at its reading visible at the exit.
+// step at the exit's reference mid, any other pair at its reading visible at `readAt`.
 function closeOperation(
   loop: Loop,
   state: LoopState,
   operation: OpenOperation,
   close: Close,
 ): EngineError | null {
-  const booked = bookSwapThrough(loop, state, operation, close.swapThrough);
+  const booked = bookSwapThrough(loop, state, operation, close.readAt);
   if (booked) return booked;
-  const route = routeAt(loop, state, close.at, close.reference);
+  const route = routeAt(loop, state, close.readAt, close.reference);
   if (!route.ok) return route.error;
   const c = conversionRatio(route.value, close.reference);
   const { units } = operation;
   const exit = fillPrice(loop, CLOSING_SIDE[operation.side], close.reference, close.fill);
   const round = (amount: Decimal): Decimal => roundToMinorUnits(amount, loop.currency);
   const pricePnl = round(priceMoveAmount(operation.side, operation.entry, exit, units, c));
-  const spreadFills = close.fill === "market" ? 2 : 1;
-  const marketFills = close.fill === "market" ? 2 : 1;
+  const entryFill = fillCosts("market");
+  const exitFill = fillCosts(close.fill);
   const swap = loop.instrument.swap ? operation.swapAmount : null;
   const pnl = pricePnl.add(swap ?? 0);
   state.cash = state.cash.add(pnl);
+  if (state.cash.lt(0)) state.negativeCash = true;
   state.closed.push({
     operation,
     closedAt: close.at,
@@ -604,8 +624,16 @@ function closeOperation(
     closeReason: close.reason,
     pricePnl,
     swap,
-    spread: round(spreadCostAmount(loop.spread.div(2).times(spreadFills), units, c)),
-    slippage: round(spreadCostAmount(loop.slippage.times(marketFills), units, c)),
+    spread: round(
+      spreadCostAmount(
+        loop.spread.div(2).times(entryFill.halfSpreads + exitFill.halfSpreads),
+        units,
+        c,
+      ),
+    ),
+    slippage: round(
+      spreadCostAmount(loop.slippage.times(entryFill.slippages + exitFill.slippages), units, c),
+    ),
     pnl,
   });
   state.held = null;
@@ -796,13 +824,105 @@ function fillAtOpen(loop: Loop, state: LoopState, bar: Bar): EngineError | null 
       reference: parseDecimal(bar.candle.open),
       reason: queuedExit,
       fill: "market",
-      swapThrough: bar.open,
+      readAt: bar.open,
     });
     if (closed) return closed;
   }
   const pending = state.pending;
   state.pending = null;
   return pending ? openOperation(loop, state, pending, bar) : null;
+}
+
+type Touch =
+  | { reason: "stop"; reference: Decimal }
+  | { reason: "target"; reference: Decimal; atOpen: boolean };
+
+// Whether `price` has reached the operation's stop or target level, from the side the level
+// rests on, the same rule `levelPrice` places levels by.
+function reaches(side: Side, role: "stop" | "target", price: Decimal, level: Decimal): boolean {
+  const below = (side === "buy") === (role === "stop");
+  return below ? price.lte(level) : price.gte(level);
+}
+
+// ADR-0089 section 7. Rules 1 and 2 read the bar's open; rule 3 assumes the stop came first and
+// counts the bar; rule 4 is whichever the range reached.
+function touchInBar(state: LoopState, operation: OpenOperation, candle: Candle): Touch | null {
+  const { side, stop, target } = operation;
+  const open = parseDecimal(candle.open);
+  if (reaches(side, "stop", open, stop)) return { reason: "stop", reference: open };
+  if (target && reaches(side, "target", open, target)) {
+    return { reason: "target", reference: target, atOpen: true };
+  }
+  const adverse = parseDecimal(side === "buy" ? candle.low : candle.high);
+  const favourable = parseDecimal(side === "buy" ? candle.high : candle.low);
+  const targetReached = target !== null && reaches(side, "target", favourable, target);
+  if (reaches(side, "stop", adverse, stop)) {
+    if (targetReached) state.intrabarStopAssumedBars += 1;
+    return { reason: "stop", reference: stop };
+  }
+  return targetReached ? { reason: "target", reference: target, atOpen: false } : null;
+}
+
+// ADR-0088 section 6's test on rounded money, as `markForexAccount` reads it, with the operation
+// marked at `price`: its own conversion step there, other pairs at their reading visible at `at`.
+function stoppedOutAt(
+  loop: Loop,
+  state: LoopState,
+  operation: OpenOperation,
+  price: Decimal,
+  at: Instant,
+): Result<boolean> {
+  const route = routeAt(loop, state, at, price);
+  if (!route.ok) return route;
+  const c = conversionRatio(route.value, price);
+  const round = (amount: Decimal): Decimal => roundToMinorUnits(amount, loop.currency);
+  const equity = state.cash
+    .add(round(priceMoveAmount(operation.side, operation.entry, price, operation.units, c)))
+    .add(operation.swapAmount);
+  const usedMargin = round(marginRequired(notionalAmount(operation.units, price, c), loop.margin));
+  return { ok: true, value: equity.lte(loop.stopOutLevel.times(usedMargin)) };
+}
+
+function closeInsideBar(
+  loop: Loop,
+  state: LoopState,
+  operation: OpenOperation,
+  bar: Bar,
+  exit: { reason: "stop" | "target" | "stop_out"; reference: Decimal },
+): EngineError | null {
+  return closeOperation(loop, state, operation, {
+    at: bar.candle.asOf,
+    reference: exit.reference,
+    reason: exit.reason,
+    fill: exit.reason === "target" ? "limit" : "market",
+    readAt: bar.open,
+  });
+}
+
+// Step 2: section 7's stop and target, then section 8's stop-out. The account is tested at the
+// stop's own reference when the bar reaches the stop, else at the bar's adverse extreme; out
+// there, it closes at the extreme. A target the bar opened through filled at the bar's first
+// price, before any extreme, so no test is made on that bar.
+function exitInsideBar(
+  loop: Loop,
+  state: LoopState,
+  operation: OpenOperation,
+  bar: Bar,
+): EngineError | null {
+  const booked = bookSwapThrough(loop, state, operation, bar.open);
+  if (booked) return booked;
+  const touch = touchInBar(state, operation, bar.candle);
+  if (touch?.reason === "target" && touch.atOpen) {
+    return closeInsideBar(loop, state, operation, bar, touch);
+  }
+  const extreme = parseDecimal(operation.side === "buy" ? bar.candle.low : bar.candle.high);
+  const testAt = touch?.reason === "stop" ? touch.reference : extreme;
+  const out = stoppedOutAt(loop, state, operation, testAt, bar.open);
+  if (!out.ok) return out.error;
+  if (out.value) {
+    return closeInsideBar(loop, state, operation, bar, { reason: "stop_out", reference: extreme });
+  }
+  return touch ? closeInsideBar(loop, state, operation, bar, touch) : null;
 }
 
 // Steps 1 to 4 of one bar; the readings at its close are what steps 5 and 6 decide on.
@@ -814,6 +934,10 @@ function stepBar(
 ): Result<{ equity: Decimal; readings: BarReadings }> {
   const filled = fillAtOpen(loop, state, bar);
   if (filled) return err(filled);
+  if (state.held) {
+    const exited = exitInsideBar(loop, state, state.held, bar);
+    if (exited) return err(exited);
+  }
   if (state.held) state.held.barsHeld += 1;
   const equity = markBar(loop, state, bar);
   if (!equity.ok) return equity;
@@ -843,7 +967,7 @@ function walkBars(
       reference: parseDecimal(bar.candle.close),
       reason: "period_end",
       fill: "valuation",
-      swapThrough: bar.candle.asOf,
+      readAt: bar.candle.asOf,
     });
     // The mark at this same instant has already booked every rollover through it and found the
     // conversion route, so the valuation has nothing left that can be missing.
@@ -878,6 +1002,8 @@ function loopResult(
       signalAtEnd: signal,
       notes: orderedNotes(state.notes),
       swapBookingsRoundedToZero: state.swapBookingsRoundedToZero,
+      intrabarStopAssumedBars: state.intrabarStopAssumedBars,
+      negativeCash: state.negativeCash,
     },
   };
 }
@@ -940,6 +1066,7 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
     fraction: parseDecimal(definition.sizing.fraction),
     tradeStep: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
     margin: resolveMarginBasis(instrument),
+    stopOutLevel: new Decimal(config.account.stopOutLevel ?? forexDefaults.stopOutLevel),
     indicators: definitionIndicators(definition),
     candles: bars.value.map((bar) => bar.candle),
   };
@@ -953,6 +1080,8 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
     marks: [],
     notes: [],
     swapBookingsRoundedToZero: 0,
+    intrabarStopAssumedBars: 0,
+    negativeCash: false,
   };
   const atEnd = walkBars(loop, state, bars.value, first);
   if (!atEnd.ok) return atEnd;

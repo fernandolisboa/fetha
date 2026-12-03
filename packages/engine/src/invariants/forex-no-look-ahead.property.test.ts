@@ -71,7 +71,7 @@ function closeVersusSma(comparator: ">" | "<", length: number): Condition {
 
 const levelArbitrary: fc.Arbitrary<ForexLevel> = fc.oneof(
   fc
-    .integer({ min: 20, max: 200 })
+    .integer({ min: 5, max: 200 })
     .map((pips): ForexLevel => ({ kind: "pips", pips: decimalString(String(pips)) })),
   fc
     .record({ length: fc.integer({ min: 1, max: 2 }), multiple: fc.integer({ min: 1, max: 3 }) })
@@ -124,13 +124,15 @@ function sideRulesArbitrary(
 }
 
 // The short's entry comparator is drawn too, so both entries can be true on one bar and a run
-// meets conflicting_sides as well as reversals.
+// meets conflicting_sides as well as reversals. A fraction of 1 sizes up to the margin bound, so
+// with a stop-out level of 1 a bar's extreme often stops the account out.
 const definitionArbitrary: fc.Arbitrary<ForexStrategyDefinition> = fc
   .record({
     sides: fc.constantFrom("both", "long", "short"),
     shortEntry: fc.constantFrom(">" as const, "<" as const),
+    fraction: fc.constantFrom("0.02", "1"),
   })
-  .chain(({ sides, shortEntry }) =>
+  .chain(({ sides, shortEntry, fraction }) =>
     fc
       .record({
         long: sideRulesArbitrary(">", "<", sides === "both"),
@@ -142,11 +144,11 @@ const definitionArbitrary: fc.Arbitrary<ForexStrategyDefinition> = fc
         timeframe: "D1",
         ...(sides === "short" ? {} : { long }),
         ...(sides === "long" ? {} : { short }),
-        sizing: { kind: "fixed_risk", fraction: decimalString("0.02") },
+        sizing: { kind: "fixed_risk", fraction: decimalString(fraction) },
       })),
   );
 
-type Costs = { spreadPips: string; slippagePips: string };
+type Costs = { spreadPips: string; slippagePips: string; stopOutLevel: string | null };
 
 type Scenario = {
   definition: ForexStrategyDefinition;
@@ -166,6 +168,7 @@ const scenarioArbitrary: fc.Arbitrary<Scenario> = fc
       costs: fc.record({
         spreadPips: fc.constantFrom("0", "1", "2.5"),
         slippagePips: fc.constantFrom("0", "0.5"),
+        stopOutLevel: fc.constantFrom(null, "1"),
       }),
       sessions: fc
         .array(fc.boolean(), { minLength: count, maxLength: count })
@@ -204,7 +207,10 @@ function config(
   return {
     strategy: { id: "no-look-ahead", definition },
     instrument: { pair: PAIR, spreadPips: decimalString(costs.spreadPips) },
-    account: { currency: "USD" },
+    account: {
+      currency: "USD",
+      ...(costs.stopOutLevel ? { stopOutLevel: decimalString(costs.stopOutLevel) } : {}),
+    },
     period: { from: first.session, to: assertDefined(SESSIONS.at(-1), "a last session").date },
     initialCapital: minorUnits(1_000_000),
     slippagePips: decimalString(costs.slippagePips),
@@ -238,8 +244,11 @@ function closedBy(op: ForexSimulatedOperation, ok: Instant, ck: Instant): boolea
     : instantMs(op.closedAt) <= instantMs(ck);
 }
 
-// The bars at whose close the whole run decided something: an entry, a missed entry or a market
-// exit. Half the scenarios cut at one of them, so the property often checks an order in flight.
+const intrabarReasons = new Set<ForexCloseReason>(["stop", "target", "stop_out"]);
+
+// The bars at whose close the whole run decided something: an entry, a missed entry, a market
+// exit, or an exit inside the bar itself. Half the scenarios cut at one of them, so the property
+// often checks an order in flight and an intrabar exit read from its own bar alone.
 function decisionBars(run: ForexBarLoop, candles: readonly Candle[]): number[] {
   const signals = new Set([
     ...run.operations.map((op) => op.signalAt),
@@ -248,9 +257,16 @@ function decisionBars(run: ForexBarLoop, candles: readonly Candle[]): number[] {
   const exits = new Set(
     run.operations.filter((op) => marketReasons.has(op.closeReason)).map((op) => op.closedAt),
   );
+  const intrabarExits = new Set(
+    run.operations.filter((op) => intrabarReasons.has(op.closeReason)).map((op) => op.closedAt),
+  );
   return candles.flatMap((candle, index) => {
     const next = candles[index + 1];
-    return next && (signals.has(candle.asOf) || exits.has(sessionOpenOf(next))) ? [index] : [];
+    const decided =
+      signals.has(candle.asOf) ||
+      intrabarExits.has(candle.asOf) ||
+      (next !== undefined && exits.has(sessionOpenOf(next)));
+    return next && decided ? [index] : [];
   });
 }
 
@@ -332,7 +348,7 @@ function sizedAsPriced(
       side: op.side,
       size: {
         kind: "fixed_risk",
-        fraction: decimalString("0.02"),
+        fraction: scenario.definition.sizing.fraction,
         capital: signalMark.equity.minorUnits,
       },
       entry: op.entryReference,
