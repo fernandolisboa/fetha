@@ -1,0 +1,174 @@
+{
+  "id": "pip-value-bid-ask-and-spread",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "Bid, ask, spread and a pip's own value",
+    "pt": "Bid, ask, spread e o valor de um pip"
+  },
+  "summary": {
+    "en": "How a broker quotes two prices for a pair, what the gap between them costs, and how a pip turns into money in an account's own currency — including a pair that needs a conversion.",
+    "pt": "Como uma corretora cota dois preços para um par, quanto custa a diferença entre eles, e como um pip se transforma em dinheiro na moeda da conta — incluindo um par que precisa de conversão."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A broker quotes two prices for a pair: the bid (what it pays to buy the base currency from you) and the ask (what it charges to sell it to you). In this lesson's fixed example, EUR/USD quotes bid {{forex.bidEurUsd}} and ask {{forex.askEurUsd}}; the engine prices a market entry at their mid, {{forex.midEntryEurUsd}}.",
+        "pt": "Uma corretora cota dois preços para um par: o bid (o que ela paga para comprar a moeda base de você) e o ask (o que ela cobra para vendê-la para você). No exemplo fixo desta lição, o EUR/USD cota bid {{forex.bidEurUsd}} e ask {{forex.askEurUsd}}; o motor do Fetha precifica uma entrada a mercado na média entre eles, {{forex.midEntryEurUsd}}."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "The spread is the gap between bid and ask — here, {{forex.spreadPipsEurUsd}} pip. On a standard lot, that spread costs {{forex.spreadCostEurUsdStandard}} the moment the position opens, before the market has moved at all.",
+        "pt": "O spread é a diferença entre o bid e o ask — aqui, {{forex.spreadPipsEurUsd}} pip. Num lote padrão, esse spread custa {{forex.spreadCostEurUsdStandard}} no momento em que a posição abre, antes mesmo de o mercado se mover."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A pip's value in money depends on the position size and the account's own currency. In a USD account, a standard lot of EUR/USD is worth {{forex.pipValueEurUsdStandard}} per pip; a mini lot, {{forex.pipValueEurUsdMini}}; a micro lot, {{forex.pipValueEurUsdMicro}}.",
+        "pt": "O valor de um pip em dinheiro depende do tamanho da posição e da moeda da conta. Numa conta em dólares, um lote padrão de EUR/USD vale {{forex.pipValueEurUsdStandard}} por pip; um lote mini, {{forex.pipValueEurUsdMini}}; um lote micro, {{forex.pipValueEurUsdMicro}}."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "When the pair's quote currency is not the account's own currency, the pip value needs a conversion. A standard lot of USD/JPY (entered at {{forex.usdjpyEntry}}) is worth {{forex.pipValueUsdJpyStandard}} per pip in a USD account, converted through the pair's own JPY/USD rate.",
+        "pt": "Quando a moeda de cotação do par não é a moeda da conta, o valor do pip precisa de conversão. Um lote padrão de USD/JPY (cotado a {{forex.usdjpyEntry}}) vale {{forex.pipValueUsdJpyStandard}} por pip numa conta em dólares, convertido pela taxa JPY/USD do par."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A pair with neither leg in the account's own currency needs a different conversion pair entirely. EUR/JPY (entered at {{forex.eurjpyEntry}}) has no USD leg of its own; with {{forex.eurjpyConversionPair}} visible at {{forex.eurjpyConversionPrice}}, a standard lot's pip value converts to {{forex.pipValueEurJpyStandard}} in a USD account — the same figure as USD/JPY's own, since both share the same yen pip and the same conversion rate here.",
+        "pt": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a {{forex.eurjpyEntry}}) não tem uma ponta em dólares; com o {{forex.eurjpyConversionPair}} cotado a {{forex.eurjpyConversionPrice}}, o valor do pip de um lote padrão se converte para {{forex.pipValueEurJpyStandard}} numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "en": "Fetha never routes an order through any broker; this bid, ask and spread come from a fixed illustrative example, not a live feed.",
+        "pt": "O Fetha nunca envia ordens a nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "The spread is:",
+        "pt": "O spread é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "A fee the CVM charges on every forex trade",
+            "pt": "Uma taxa que a CVM cobra em toda operação de forex"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "The gap between a broker's bid and ask price",
+            "pt": "A diferença entre o preço de bid e de ask de uma corretora"
+          }
+        },
+        { "id": "c", "text": { "en": "The same thing as a pip", "pt": "A mesma coisa que um pip" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "The spread is the gap between a broker's own bid and ask price for a pair.",
+        "pt": "O spread é a diferença entre o bid e o ask de uma corretora para um par."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Why does USD/JPY's pip value need a conversion in a USD account?",
+        "pt": "Por que o valor do pip do USD/JPY precisa de uma conversão numa conta em dólar?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Because its quote currency, JPY, is not the account's own currency",
+            "pt": "Porque a moeda de cotação dele, o JPY, não é a moeda da própria conta"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Because JPY pairs always cost more to trade",
+            "pt": "Porque pares em JPY sempre custam mais para operar"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Because the CVM requires a currency conversion disclosure",
+            "pt": "Porque a CVM exige um aviso de conversão de moeda"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "A pip's value converts to the account's own currency whenever the pair's quote currency differs from it; here, JPY is not USD.",
+        "pt": "O valor de um pip se converte para a moeda da conta sempre que a moeda de cotação do par é diferente dela; aqui, o iene não é o dólar."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "EUR/JPY needs which conversion pair to price its pip value in a USD account, in this lesson's example?",
+        "pt": "O EUR/JPY precisa de qual par de conversão para precificar o valor do pip dele numa conta em dólar, no exemplo desta lição?"
+      },
+      "options": [
+        { "id": "a", "text": { "en": "EUR/USD", "pt": "EUR/USD" } },
+        { "id": "b", "text": { "en": "USD/JPY", "pt": "USD/JPY" } },
+        { "id": "c", "text": { "en": "GBP/USD", "pt": "GBP/USD" } }
+      ],
+
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Neither of EUR/JPY's own currencies is the account's dollar, so USD/JPY converts its pip value instead.",
+        "pt": "Nenhuma das moedas do EUR/JPY é o dólar da conta, então o USD/JPY converte o seu valor de pip."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "On a standard lot, the spread in this lesson's example costs, right when the position opens:",
+        "pt": "Num lote padrão, o spread do exemplo desta lição custa, logo quando a posição abre:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": { "en": "{{forex.pipValueEurUsdMini}}", "pt": "{{forex.pipValueEurUsdMini}}" }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "{{forex.marginRequiredEurUsdStandard}}",
+            "pt": "{{forex.marginRequiredEurUsdStandard}}"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "{{forex.spreadCostEurUsdStandard}}",
+            "pt": "{{forex.spreadCostEurUsdStandard}}"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "A standard lot's spread costs {{forex.spreadCostEurUsdStandard}} in this example, before any price move.",
+        "pt": "O spread de um lote padrão custa {{forex.spreadCostEurUsdStandard}} neste exemplo, antes de qualquer movimento."
+      }
+    }
+  ]
+}

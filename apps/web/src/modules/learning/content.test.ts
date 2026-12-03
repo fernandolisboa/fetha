@@ -176,6 +176,12 @@ describe("the lesson catalog and its content files", () => {
     "forex-strategy-evidence",
     "forex-backtest-costs",
     "chart-methods-and-evidence",
+    "pip-and-pipette",
+    "lots-in-forex",
+    "pip-value-bid-ask-and-spread",
+    "leverage-and-margin",
+    "margin-level-and-stop-out",
+    "swap-and-sizing-by-risk",
   ]);
 
   it.each(["shortest", "longest"] as const)(
@@ -234,6 +240,23 @@ describe("the lesson catalog and its content files", () => {
       for (const text of allLocalizedTexts(lesson)) {
         expect(resolveText(text.pt, examples)).not.toContain("{{");
         expect(resolveText(text.en, examples)).not.toContain("{{");
+      }
+    }
+  });
+
+  it("gives every quiz question distinct resolved option texts, in each locale", async () => {
+    const examples = await loadIllustrativeExamples();
+    for (const lesson of lessons) {
+      for (const question of lesson.quiz) {
+        for (const locale of localeKeys) {
+          const resolvedTexts = question.options.map((option) =>
+            resolveText(option.text[locale], examples),
+          );
+          expect(
+            new Set(resolvedTexts).size,
+            `lesson "${lesson.id}" question "${question.id}" (${locale}): duplicate resolved option text`,
+          ).toBe(resolvedTexts.length);
+        }
       }
     }
   });

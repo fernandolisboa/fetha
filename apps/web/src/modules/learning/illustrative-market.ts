@@ -18,6 +18,11 @@ import {
   type TradingSession,
 } from "@fetha/engine";
 
+import {
+  loadForexIllustrativeExamples,
+  type ForexIllustrativeExamples,
+} from "./illustrative-forex-market";
+
 // A fixed, fictitious market so every number a lesson shows is real engine
 // output (CLAUDE.md principle 1) without ever touching the database: a made-up
 // underlying, a made-up option chain and given leg prices, never resolved
@@ -493,6 +498,7 @@ export interface IllustrativeExamples {
   "iron-condor": OperationPricing;
   "long-straddle": OperationPricing;
   "long-strangle": OperationPricing;
+  forex: ForexIllustrativeExamples;
 }
 
 // Server-side, deterministic, no DB: resolved once per render of a lesson's
@@ -512,6 +518,7 @@ export async function loadIllustrativeExamples(): Promise<IllustrativeExamples> 
     ironCondor,
     longStraddle,
     longStrangle,
+    forex,
   ] = await Promise.all([
     priceIllustrative(longCallLegs),
     priceIllustrative(longPutLegs),
@@ -526,6 +533,7 @@ export async function loadIllustrativeExamples(): Promise<IllustrativeExamples> 
     priceIllustrative(ironCondorLegs),
     priceIllustrative(longStraddleLegs),
     priceIllustrative(longStrangleLegs),
+    loadForexIllustrativeExamples(),
   ]);
 
   return {
@@ -549,5 +557,6 @@ export async function loadIllustrativeExamples(): Promise<IllustrativeExamples> 
     "iron-condor": ironCondor,
     "long-straddle": longStraddle,
     "long-strangle": longStrangle,
+    forex,
   };
 }
