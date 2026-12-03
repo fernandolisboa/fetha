@@ -262,6 +262,62 @@ const en = {
       ],
     },
   } satisfies Record<ForexCatalogId, { summary: string; departures: string[] }>,
+  card: {
+    title: (side: "buy" | "sell", pairLabel: string) =>
+      `${side === "buy" ? "Buy" : "Sell"} ${pairLabel}`,
+    sentenceWithTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      reward: string,
+      target: string,
+      stop: string,
+    ) =>
+      `${title}: risk ${risk}${brl === null ? "" : ` (${brl})`} to make up to ${reward} if the price reaches ${target} before ${stop}.`,
+    sentenceNoTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      stop: string,
+      stopVerb: string,
+      bars: number,
+      timeframeWord: string,
+    ) =>
+      `${title}: risk ${risk}${brl === null ? "" : ` (${brl})`} if the price ${stopVerb} ${stop}; no target, exits by the strategy's rule or in up to ${String(bars)} ${timeframeWord} bars.`,
+    stopVerb: { buy: "falls to", sell: "rises to" },
+    timeframeWord: { "60m": "hourly", "240m": "4-hour", D1: "daily" },
+    figures: {
+      risk: "Risk",
+      reward: "Gain up to",
+      noTarget: "no target",
+      rewardToRisk: "Gain ÷ risk",
+    },
+    levels: {
+      entry: (date: string) => `Close of ${date}; the strategy enters at the next open`,
+      stop: "Stop",
+      target: "Target",
+      noTargetExits: "No target: exits by the strategy's rule or its time limit",
+    },
+    size: {
+      units: "Size",
+      lots: "Lots",
+      margin: "Margin",
+      marginSource: { leverage: "leverage", rate: "broker's rate", esma_default: "ESMA default" },
+    },
+    costs: {
+      spread: "Spread",
+      spreadSource: { quote: "from the broker's current quote", settings: "from your setting" },
+      slippage: "Slippage",
+      swapPerNight: "Swap per night",
+      timeLimit: (date: string) => `Time limit: closes by ${date}`,
+    },
+    brl: {
+      amount: (value: string, rate: string, date: string) => `${value} · PTAX ${rate} of ${date}`,
+      stale: "outdated",
+      missing: "R$ —, no PTAX",
+    },
+    details: { title: "Details", indicators: "Indicator readings at the signal bar" },
+  },
   rule: {
     side: { long: "Buy", short: "Sell" },
     entry: "Enters when, at the bar's close:",
@@ -568,6 +624,66 @@ const ptBR: typeof en = {
         "O stop a 2 × ATR(20) é a regra diária das Tartarugas aplicada a candles de 4 horas, uma extrapolação que nenhuma fonte testou.",
       ],
     },
+  },
+  card: {
+    title: (side: "buy" | "sell", pairLabel: string) =>
+      `${side === "buy" ? "Compra" : "Venda"} ${pairLabel}`,
+    sentenceWithTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      reward: string,
+      target: string,
+      stop: string,
+    ) =>
+      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} para ganhar até ${reward} se o preço chegar a ${target} antes de ${stop}.`,
+    sentenceNoTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      stop: string,
+      stopVerb: string,
+      bars: number,
+      timeframeWord: string,
+    ) =>
+      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} se o preço ${stopVerb} ${stop}; sem alvo, sai pela regra da estratégia ou em até ${String(bars)} barras ${timeframeWord}.`,
+    stopVerb: { buy: "cair a", sell: "subir a" },
+    timeframeWord: { "60m": "de 1 hora", "240m": "de 4 horas", D1: "diárias" },
+    figures: {
+      risk: "Arrisca",
+      reward: "Ganha até",
+      noTarget: "sem alvo",
+      rewardToRisk: "Ganho ÷ risco",
+    },
+    levels: {
+      entry: (date: string) => `Fechamento de ${date}; a estratégia entra na abertura seguinte`,
+      stop: "Stop",
+      target: "Alvo",
+      noTargetExits: "Sem alvo: sai pela regra da estratégia ou pelo limite de tempo",
+    },
+    size: {
+      units: "Tamanho",
+      lots: "Lotes",
+      margin: "Margem",
+      marginSource: {
+        leverage: "alavancagem",
+        rate: "taxa da corretora",
+        esma_default: "padrão ESMA",
+      },
+    },
+    costs: {
+      spread: "Spread",
+      spreadSource: { quote: "da cotação atual da corretora", settings: "da sua configuração" },
+      slippage: "Deslizamento",
+      swapPerNight: "Swap por noite",
+      timeLimit: (date: string) => `Limite de tempo: encerra até ${date}`,
+    },
+    brl: {
+      amount: (value: string, rate: string, date: string) => `${value} · PTAX ${rate} de ${date}`,
+      stale: "desatualizada",
+      missing: "R$ —, sem PTAX",
+    },
+    details: { title: "Detalhes", indicators: "Leituras dos indicadores no candle do sinal" },
   },
   rule: {
     side: { long: "Compra", short: "Venda" },

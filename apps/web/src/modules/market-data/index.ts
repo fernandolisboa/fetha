@@ -92,6 +92,7 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export {
   exchangeRateSeries,
   latestExchangeRate,
+  latestExchangeRateAt,
   type ExchangeRateRow,
 } from "./repositories/exchange-rate-repository";
 export { companyFilingsForInstrument, type CompanyFilingsView } from "./company-filing-queries";

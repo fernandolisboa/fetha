@@ -26,7 +26,7 @@ function plainDecimal(value: DecimalString): string {
   return formatDecimal(value, Math.min(new Decimal(value).decimalPlaces(), 4));
 }
 
-function indicatorText(indicator: IndicatorSpec): string {
+export function indicatorText(indicator: IndicatorSpec): string {
   switch (indicator.kind) {
     case "bollinger_upper":
     case "bollinger_lower":
