@@ -85,6 +85,36 @@ describe("upsertCashDistributions", () => {
   it("is a no-op on an empty batch", async () => {
     expect(await upsertCashDistributions(getDb(), [])).toBe(0);
   });
+
+  it("replaces a restated amount for the same announcement instead of duplicating it", async () => {
+    const db = getDb();
+    await upsertCashDistributions(db, [row({ paymentDate: "2026-12-21" })]);
+    const written = await upsertCashDistributions(db, [
+      row({ paymentDate: "2026-12-21", amountPerShare: "0.50000000000" }),
+    ]);
+    expect(written).toBe(1);
+
+    const stored = await distributionsForTickers(db, ["PETR4"]);
+    expect(stored).toEqual([
+      {
+        ticker: "PETR4",
+        kind: "dividend",
+        amountPerShare: "0.500000000000",
+        lastComSession: "2026-08-21",
+        paymentDate: "2026-12-21",
+      },
+    ]);
+  });
+
+  it("treats a different approvedOn as a distinct announcement, not a restatement", async () => {
+    const db = getDb();
+    await upsertCashDistributions(db, [row({ paymentDate: "2026-12-21" })]);
+    const written = await upsertCashDistributions(db, [
+      row({ paymentDate: "2026-12-21", approvedOn: "2026-09-01" }),
+    ]);
+    expect(written).toBe(1);
+    expect(await distributionsForTickers(db, ["PETR4"])).toHaveLength(2);
+  });
 });
 
 describe("issuer tracking", () => {

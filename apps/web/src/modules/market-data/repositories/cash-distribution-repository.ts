@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 
@@ -50,10 +50,28 @@ export async function markIssuerFetched(db: Database, issuer: string, at: Date):
     .where(eq(cashDistributionIssuers.issuer, issuer));
 }
 
-// Idempotent insert of one issuer's parsed rows (docs/adr/0091): a row
-// already stored under its exact key inserts nothing; a dated row whose
-// key was previously seen undated replaces that stale row in the same
-// transaction.
+// LGPD minimization (docs/adr/0091): an issuer no longer in the current universe (nobody follows
+// or holds any of its tickers any more) is dropped from tracking rather than kept forever. Only
+// ever called once the universe for this run computed successfully, and never with an empty
+// universe (`runProventos` guards that): an upstream failure that degrades the candidate ticker
+// list to empty (docs/adr/0091, `run-nightly-job.ts`) must never be read as "nobody follows or
+// holds anything any more" and wipe every tracked issuer.
+export async function pruneIssuers(db: Database, universe: readonly string[]): Promise<void> {
+  if (universe.length === 0) {
+    return;
+  }
+  await db
+    .delete(cashDistributionIssuers)
+    .where(notInArray(cashDistributionIssuers.issuer, [...universe]));
+}
+
+// Idempotent insert of one issuer's parsed rows (docs/adr/0091). The identity is
+// (isin, kind, last_com_session, payment_date, approved_on) — amount is deliberately not part of
+// it: a restated amount for the same announcement replaces the stored one instead of duplicating
+// the row (`setWhere` skips the update, so the row count stays 0, when the amount did not
+// actually change). An undated announcement shares the same identity minus `payment_date`; once
+// the dated one for the same (isin, kind, last_com_session, approved_on) lands, the stale undated
+// row is deleted in the same transaction.
 export async function upsertCashDistributions(
   db: Database,
   rows: readonly ParsedCashDistribution[],
@@ -62,7 +80,7 @@ export async function upsertCashDistributions(
     return 0;
   }
   return db.transaction(async (tx) => {
-    let inserted = 0;
+    let written = 0;
     for (const row of rows) {
       if (row.paymentDate !== null) {
         await tx
@@ -72,12 +90,12 @@ export async function upsertCashDistributions(
               eq(cashDistributions.isin, row.isin),
               eq(cashDistributions.kind, row.kind),
               eq(cashDistributions.lastComSession, row.lastComSession),
-              eq(cashDistributions.amountPerShare, row.amountPerShare),
+              eq(cashDistributions.approvedOn, row.approvedOn),
               isNull(cashDistributions.paymentDate),
             ),
           );
       }
-      const written = await tx
+      const result = await tx
         .insert(cashDistributions)
         .values({
           ticker: row.ticker,
@@ -88,32 +106,36 @@ export async function upsertCashDistributions(
           paymentDate: row.paymentDate,
           approvedOn: row.approvedOn,
         })
-        .onConflictDoNothing(
+        .onConflictDoUpdate(
           row.paymentDate === null
             ? {
                 target: [
                   cashDistributions.isin,
                   cashDistributions.kind,
                   cashDistributions.lastComSession,
-                  cashDistributions.amountPerShare,
+                  cashDistributions.approvedOn,
                 ],
-                where: sql`${cashDistributions.paymentDate} is null`,
+                targetWhere: sql`${cashDistributions.paymentDate} is null`,
+                set: { amountPerShare: sql`excluded.amount_per_share` },
+                setWhere: sql`${cashDistributions.amountPerShare} is distinct from excluded.amount_per_share`,
               }
             : {
                 target: [
                   cashDistributions.isin,
                   cashDistributions.kind,
                   cashDistributions.lastComSession,
-                  cashDistributions.amountPerShare,
                   cashDistributions.paymentDate,
+                  cashDistributions.approvedOn,
                 ],
-                where: sql`${cashDistributions.paymentDate} is not null`,
+                targetWhere: sql`${cashDistributions.paymentDate} is not null`,
+                set: { amountPerShare: sql`excluded.amount_per_share` },
+                setWhere: sql`${cashDistributions.amountPerShare} is distinct from excluded.amount_per_share`,
               },
         )
         .returning({ id: cashDistributions.id });
-      inserted += written.length;
+      written += result.length;
     }
-    return inserted;
+    return written;
   });
 }
 

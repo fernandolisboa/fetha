@@ -4008,7 +4008,7 @@
               "nulls": "last"
             },
             {
-              "expression": "amount_per_share",
+              "expression": "approved_on",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4042,13 +4042,13 @@
               "nulls": "last"
             },
             {
-              "expression": "amount_per_share",
+              "expression": "payment_date",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "payment_date",
+              "expression": "approved_on",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

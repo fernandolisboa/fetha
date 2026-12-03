@@ -38,7 +38,15 @@ corporate-event reference data, one request per issuer per night.
 every stock or fund ticker that any user follows or holds in any portfolio, market indexes
 excluded, sequentially, at most 80 issuers per run, oldest-fetched first, so a large universe
 rotates instead of failing. A failed or malformed issuer is counted and skipped; the step reports
-`partial` or `failed` without turning the cron red, like the other reference sources.
+`partial` or `failed` without turning the cron red, like the other reference sources. It may only
+start before 76% of the run's `maxDuration` has elapsed and stops issuing new requests past 79%,
+budget fractions placed after PTAX and before `cvm_fundamentals` (ADR-0085) in `ingest.ts`'s start
+order so the heaviest reference sources still get their own share of the run; an issuer not
+reached before the hard stop is left untouched and rotates to the next night. When every issuer
+attempted in a run fails, the step reports `failed` instead of `succeeded` so a same-day manual
+re-run retries it; a partial failure still reports the run as having happened, with the failure
+count folded into the skipped-row total, and does not advance `last_fetched_at` for the issuers
+that failed.
 
 **Ticker from ISIN.** A row is kept only when its ISIN decodes to a ticker by B3's ISIN layout
 (`BR` + issuer + security type + class): `AC` + `NOR` → 3, `NPR` → 4, `NPA` → 5, `NPB` → 6, `NPC`
@@ -49,11 +57,20 @@ data.
 **Storage.** `cash_distributions` (shared, read-only reference data): ticker, ISIN, kind
 (`dividend | jcp | income`), amount per share as `numeric` stored exactly as published, last "com"
 session, payment date (nullable: a row announced without one), approval date, first-seen instant.
-The natural key is (ISIN, kind, last "com" date, payment date, amount); re-reading the same window
-inserts nothing and a row whose payment date gets published later is a new key, the stale
-undated row is deleted in the same transaction. No backfill before the service's window: the
+The natural key is (ISIN, kind, last "com" date, payment date, approval date) — amount is
+deliberately excluded from it: re-reading the same window with an unchanged amount inserts
+nothing, and a restated amount for the same announcement replaces the stored one instead of
+duplicating the row. A row whose payment date gets published later is a new key (payment date
+joins the key once it exists); the stale undated row for the same (ISIN, kind, last "com" date,
+approval date) is deleted in the same transaction. No backfill before the service's window: the
 history call has no payment date (see Context); a backdated simulation (#406) that wants older
 proventos records its own decision.
+
+`cash_distribution_issuers` (shared, operational: per-issuer fetch state, not user-facing) tracks
+each issuer's `last_fetched_at`, read by the rotation above. On every run, once the current
+universe is computed successfully, an issuer no longer followed or held by any user is dropped
+(LGPD minimization); an upstream failure that degrades the universe to empty never prunes, so it
+can never be read as "nobody follows or holds anything any more".
 
 **Paper portfolios: derived, never stored.** A paper portfolio's cash adds, for each distribution
 of a ticker it holds, the position held at the end of the last "com" session (fills on or before
@@ -69,7 +86,9 @@ distribution.
 columns `Entrada/Saída`, `Data`, `Movimentação`, `Produto`, `Instituição`, `Quantidade`, `Preço
 unitário`, `Valor da Operação`, found by header name, read by ADR-0021's OOXML reader under its
 caps) imports credit rows whose `Movimentação` is exactly `Dividendo`, `Juros Sobre Capital
-Próprio` or `Rendimento` into `cash_entries` (user-scoped, portfolio-scoped). `Valor da Operação`
+Próprio` or `Rendimento` into `cash_entries` (user-scoped; not yet portfolio-scoped — `portfolio_id`
+arrives with #405, once a real portfolio can hold more than one portfolio's fills, and existing
+rows are mapped to the user's single real portfolio then). `Valor da Operação`
 is stored as the credited amount in centavos: the export already shows JCP net. Every other row
 (trades, transfers, "- Transferido" variants, subscriptions, bonus shares) is skipped and counted.
 Each row has an import key like ADR-0021 item 7 (SHA-256 of normalized date, kind, ticker,

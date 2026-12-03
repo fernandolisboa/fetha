@@ -394,11 +394,13 @@ export type CashDistributionKind = (typeof cashDistributionKindValues)[number];
 
 // Proventos (docs/adr/0091): shared, read-only reference data like the rest of this file, read
 // from B3's listed-company service nightly for the followed/held universe. The natural key is
-// (isin, kind, last_com_session, payment_date, amount): a window re-read inserts nothing. Two
+// (isin, kind, last_com_session, payment_date, approved_on) — amount is deliberately excluded
+// from it: a restated amount for the same announcement replaces the stored one in place
+// (`upsertCashDistributions`'s `ON CONFLICT ... DO UPDATE`) rather than duplicating the row. Two
 // partial unique indexes stand in for that key because `payment_date` is nullable and Postgres
 // never treats two NULLs as equal: at most one undated row per (isin, kind, last_com_session,
-// amount), and at most one dated row per the full key once a payment date is published — the
-// nightly step deletes the stale undated row in the same transaction it inserts the dated one
+// approved_on), and at most one dated row per the full key once a payment date is published —
+// the nightly step deletes the stale undated row in the same transaction it inserts the dated one
 // (docs/adr/0091 "a row whose payment date gets published later is a new key").
 export const cashDistributions = pgTable(
   "cash_distributions",
@@ -418,10 +420,10 @@ export const cashDistributions = pgTable(
   (table) => [
     index("cash_distributions_ticker_idx").on(table.ticker),
     uniqueIndex("cash_distributions_undated_key_idx")
-      .on(table.isin, table.kind, table.lastComSession, table.amountPerShare)
+      .on(table.isin, table.kind, table.lastComSession, table.approvedOn)
       .where(sql`${table.paymentDate} is null`),
     uniqueIndex("cash_distributions_dated_key_idx")
-      .on(table.isin, table.kind, table.lastComSession, table.amountPerShare, table.paymentDate)
+      .on(table.isin, table.kind, table.lastComSession, table.paymentDate, table.approvedOn)
       .where(sql`${table.paymentDate} is not null`),
     check("cash_distributions_kind_check", sql`${table.kind} in ('dividend', 'jcp', 'income')`),
   ],
