@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { CashDistributionKind } from "../../schema";
+
 // One row per announced cash event (docs/adr/0091): `rate` is B3's own
 // Brazilian number format, `paymentDate` empty when announced without one
 // yet, every date dd/mm/yyyy. Unknown fields (`relatedTo`, `remarks`,
@@ -27,9 +29,7 @@ export type ListedCompany = z.infer<typeof listedCompanySchema>;
 export const listedSupplementCompanyResponseSchema = z.array(listedCompanySchema);
 export type ListedSupplementCompanyResponse = z.infer<typeof listedSupplementCompanyResponseSchema>;
 
-export const cashDistributionKindValues = ["dividend", "jcp", "income"] as const;
-export type CashDistributionKind = (typeof cashDistributionKindValues)[number];
-
+// The table's own vocabulary (market-data/schema.ts), not redefined here.
 export const cashDividendLabelToKind: Record<string, CashDistributionKind> = {
   DIVIDENDO: "dividend",
   "JRS CAP PROPRIO": "jcp",

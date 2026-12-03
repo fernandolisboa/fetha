@@ -1,10 +1,8 @@
 import { positiveDecimalSchema } from "@fetha/contracts";
 
-import {
-  cashDividendLabelToKind,
-  listedSupplementCompanyResponseSchema,
-  type CashDistributionKind,
-} from "./schema";
+import type { CashDistributionKind } from "../../schema";
+
+import { cashDividendLabelToKind, listedSupplementCompanyResponseSchema } from "./schema";
 
 export interface ParsedCashDistribution {
   ticker: string;

@@ -41,8 +41,6 @@ export { RiskProfileRepository } from "./risk-profile-repository";
 export { portfolioStrings, t } from "./strings";
 export { PortfolioDataExport } from "./data-export";
 export { heldTickersOfAnyUser } from "./portfolio-repository";
-export { CashEntriesRepository, type CashEntryRecord } from "./cash-entries-repository";
-export { importCashEntriesAction, type ImportCashEntriesResult } from "./cash-entries-actions";
 export { RollAgendaPanel } from "./roll/components/roll-agenda-panel";
 export { RollChainHistory } from "./roll/components/roll-chain-history";
 export {
