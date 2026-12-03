@@ -10,7 +10,7 @@ const MAX_FOREX_SESSION_DATE: SessionDate = "2099-12-31";
 // Mirrors `@fetha/contracts`'s `forexTimeframes` by value, the way `api.ts`'s own
 // `optionRights`/`exerciseStyles` mirror their contracts counterparts: the engine never imports
 // a runtime value from contracts, only its derived types.
-const forexTimeframes = ["60m", "240m", "D1"] as const satisfies readonly ForexTimeframe[];
+export const forexTimeframes = ["60m", "240m", "D1"] as const satisfies readonly ForexTimeframe[];
 
 export function computeForexCalendar(input: ForexCalendarInput): Result<ForexCalendar> {
   const { from, to, timeframe } = input;

@@ -1133,6 +1133,7 @@ export type IndicatorsInput = {
   indicators: IndicatorSpec[];
   at: Instant;
   form?: CandleForm;
+  instrument?: ForexInstrument;
 };
 
 export type PriceOperationInput = {
@@ -3781,3 +3782,13 @@ finer, and is never rounded to `PRICE_SCALE`; pips at scale 1 and lots at scale 
 scale when finer; leverage at scale 2; every other forex ratio (margin rate, margin level,
 reward-to-risk, fraction, stop-out level) at `RATIO_SCALE`. The forex half of I5 is asserted in
 `forex-view-invariants.property.test.ts`.
+
+## Addendum: forex indicators at the pair's scale: `IndicatorsInput.instrument` (2026-12-03, #414, see ADR-0089)
+
+`IndicatorsInput` gains an optional `instrument?: ForexInstrument`. When present, its `pair` must
+equal `ticker` (else `invalid_input` at `instrument.pair`), the pair's visible candles are held to
+ADR-0088's candle rule through `forexViewError` at the input's `at`, `iv_rank` is `invalid_input`
+(a pair has no implied-volatility index), and every price-unit output is rounded to the pair's
+pipette scale instead of `PRICE_SCALE`; `rsi` and `adx` keep `RATIO_SCALE`. Without it nothing
+changes, byte for byte. The method count and `ENGINE_VERSION` are unchanged, and the forex half of
+I5 is asserted for `indicators` in `forex-view-invariants.property.test.ts`.

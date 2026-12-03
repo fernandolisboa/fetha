@@ -36,7 +36,7 @@ function barsOf(candles: readonly Candle[]): PriceBar[] {
 // sessions, as dataWindow walks them, not by a count of the candles present: a session with no
 // candle for the ticker would otherwise pull an older candle into a long view that a short view
 // never loaded. A view whose calendar does not reach `windowEnd` falls back to the count. `sma` is
-// bounded by the same walk but strictly (ADR-0050), and so is `iv_rank` over the sessions of the
+// bounded by the same walk but strictly (ADR-0050), as are the Donchian and Bollinger channels, and so is `iv_rank` over the sessions of the
 // IV points it ranks (ADR-0051). Shared by `evaluate-strategy.ts` (one reading per instant it
 // visits) and `asset-reading.ts` (one reading, at the latest instant only).
 export function readingAt(
@@ -50,14 +50,14 @@ export function readingAt(
   rankedIvSessions: () => readonly SessionDate[],
 ): DecimalString | null {
   switch (indicator.kind) {
-    case "sma": {
-      const earliest = earliestCandleSession(
-        calendar,
-        windowEnd,
-        warmUpCandleCount(indicator),
-        timeframe,
-      );
-      const first = candles[position + 1 - indicator.length];
+    case "sma":
+    case "donchian_high":
+    case "donchian_low":
+    case "bollinger_upper":
+    case "bollinger_lower": {
+      const needed = warmUpCandleCount(indicator);
+      const earliest = earliestCandleSession(calendar, windowEnd, needed, timeframe);
+      const first = candles[position + 1 - needed];
       if (
         earliest !== null &&
         (first === undefined || codeUnitCompare(first.session, earliest) < 0)
@@ -75,7 +75,8 @@ export function readingAt(
     }
     case "ema":
     case "rsi":
-    case "atr": {
+    case "atr":
+    case "adx": {
       const needed = warmUpCandleCount(indicator);
       const earliest = earliestCandleSession(calendar, windowEnd, needed, timeframe);
       let start = earliest === null ? Math.max(0, position + 1 - needed) : position;

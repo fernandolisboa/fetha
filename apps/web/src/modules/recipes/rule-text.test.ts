@@ -123,3 +123,35 @@ describe("exitText", () => {
     ).toBe("o ganho chega a 50% do prêmio");
   });
 });
+
+describe("conditionLines on the channel and trend indicators", () => {
+  it("reads a Bollinger and an adx operand by name", () => {
+    expect(
+      conditionLines(
+        conditionSchema.parse({
+          kind: "and",
+          conditions: [
+            {
+              kind: "compare",
+              left: { kind: "price", field: "close" },
+              comparator: "<",
+              right: {
+                kind: "indicator",
+                indicator: { kind: "bollinger_lower", length: 20, deviations: "2.0" },
+              },
+            },
+            {
+              kind: "compare",
+              left: { kind: "indicator", indicator: { kind: "adx", length: 14 } },
+              comparator: "<",
+              right: { kind: "constant", value: "20" },
+            },
+          ],
+        }),
+      ),
+    ).toEqual([
+      { text: "Fechamento < Banda de Bollinger inferior (20 sessões, 2 desvios)", depth: 0 },
+      { text: "ADX 14 < 20", depth: 0 },
+    ]);
+  });
+});

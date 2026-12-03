@@ -26,6 +26,13 @@ const en = {
     rsi: (length: number) => `RSI ${String(length)}`,
     atr: (length: number) => `ATR ${String(length)}`,
     iv_rank: (sessions: number) => `IV rank (${String(sessions)} sessions)`,
+    donchian_high: (length: number) => `Donchian channel high (${String(length)} sessions)`,
+    donchian_low: (length: number) => `Donchian channel low (${String(length)} sessions)`,
+    bollinger_upper: (length: number, deviations: string) =>
+      `Upper Bollinger band (${String(length)} sessions, ${deviations} deviations)`,
+    bollinger_lower: (length: number, deviations: string) =>
+      `Lower Bollinger band (${String(length)} sessions, ${deviations} deviations)`,
+    adx: (length: number) => `ADX ${String(length)}`,
     missing: "n/a",
   },
   legs: {
@@ -349,6 +356,13 @@ const ptBR = {
     rsi: (length: number) => `RSI ${String(length)}`,
     atr: (length: number) => `ATR ${String(length)}`,
     iv_rank: (sessions: number) => `Ranking de IV (${String(sessions)} sessões)`,
+    donchian_high: (length: number) => `Canal de Donchian (máxima de ${String(length)} sessões)`,
+    donchian_low: (length: number) => `Canal de Donchian (mínima de ${String(length)} sessões)`,
+    bollinger_upper: (length: number, deviations: string) =>
+      `Banda de Bollinger superior (${String(length)} sessões, ${deviations} desvios)`,
+    bollinger_lower: (length: number, deviations: string) =>
+      `Banda de Bollinger inferior (${String(length)} sessões, ${deviations} desvios)`,
+    adx: (length: number) => `ADX ${String(length)}`,
     missing: "sem dado",
   },
   legs: {

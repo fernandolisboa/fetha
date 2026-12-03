@@ -6,12 +6,12 @@ import { expirySelectionSchema } from "./expiry-selection";
 import { isWithinIndicatorBounds, type IndicatorSpec } from "./indicator-spec";
 import { sizingRuleSchema } from "./sizing-rule";
 import { strikeSelectionSchema } from "./strike-selection";
-import { timeframeSchema } from "./timeframe";
+import { strategyTimeframeSchema } from "./timeframe";
 
 export const strategyDefinitionSchema = z
   .strictObject({
     name: z.string().min(1).max(120),
-    timeframe: timeframeSchema,
+    timeframe: strategyTimeframeSchema,
     entry: conditionSchema,
     structureId: z.string().min(1),
     strikes: z.array(strikeSelectionSchema).max(8),

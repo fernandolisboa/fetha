@@ -11,7 +11,7 @@ const FIRST_FOREX_SESSION = "1987-01-01";
 const LAST_FOREX_SESSION = "2099-12-31";
 
 const INTRADAY_MINUTES = new Map<string, number>(
-  Object.entries({ "15m": 15, "30m": 30, "60m": 60 } satisfies Record<
+  Object.entries({ "15m": 15, "30m": 30, "60m": 60, "240m": 240 } satisfies Record<
     Exclude<Timeframe, "D1">,
     number
   >),

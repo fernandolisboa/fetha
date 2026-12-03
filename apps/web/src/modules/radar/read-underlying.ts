@@ -1,5 +1,6 @@
 import {
   conditionIndicators,
+  indicatorSpecKey,
   type ExpirySelection,
   type IndicatorSpec,
   type Instant,
@@ -20,7 +21,7 @@ import {
 
 import { recipes } from "@/modules/strategies";
 
-import { indicatorSpecKey, type RadarFacts, type RadarLeg } from "./match";
+import { type RadarFacts, type RadarLeg } from "./match";
 import { recipeStructure } from "./recipe-structure";
 import { SUGGESTION_LOT, suggestionFrom, type SuggestionDraft } from "./suggestion";
 

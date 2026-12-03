@@ -139,10 +139,30 @@ two candles.
 _Avoid_: revision, correction, updated candle
 
 **Timeframe**:
-The interval a candle, an indicator or a strategy is defined on: `15m`, `30m`, `60m` or `D1`.
-The forex module has its own list, `60m`, `240m` and `D1`; `240m` is not a B3 timeframe
-(ADR-0088).
+The interval a candle, an indicator or a strategy is defined on. The shared vocabulary is `15m`,
+`30m`, `60m`, `240m` and `D1`; a B3 strategy definition takes `15m`, `30m`, `60m` and `D1` only,
+and `240m` exists for forex candles (ADR-0089). The forex module has its own list, `60m`, `240m`
+and `D1` (ADR-0088).
 _Avoid_: resolution, interval, period (reserved for the backtest date range)
+
+**Donchian channel** (pt-BR: _Canal de Donchian_):
+The highest high and the lowest low of the `N` candles before the current one, the current candle
+excluded, so that a close above the upper line can be a breakout. Indicator kinds
+`donchian_high` and `donchian_low`, each with a `length`; `null` with fewer than `N` earlier
+candles (ADR-0089).
+_Avoid_: price channel
+
+**Bollinger bands** (pt-BR: _Bandas de Bollinger_):
+A simple moving average of `N` closes, the middle band (`sma(N)`), with the upper and lower bands
+`k` population standard deviations of those closes above and below it. Indicator kinds
+`bollinger_upper` and `bollinger_lower`, each with a `length` (at least 2) and `deviations`
+(ADR-0089).
+_Avoid_: BB
+
+**ADX**:
+Wilder's average directional index: a 0 to 100 reading of trend strength over `N` candles. It does
+not say whether the trend is up or down. Indicator kind `adx`, with a `length` (ADR-0089).
+_Avoid_: trend direction (the asset reading's up or down label comes from SMA 50/200, not ADX)
 
 **Reference data**:
 Market data shared by all users and read-only to them: daily candles, option series, daily
