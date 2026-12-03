@@ -517,3 +517,16 @@ export class PortfolioRepository extends UserScopedRepository {
     }
   }
 }
+
+// A system read for the nightly proventos step (docs/adr/0091): which stock
+// tickers anyone holds a fill of, never who holds them — the same shape as
+// watchlist's `watchedTickersOfAnyUser`. Option tickers are excluded by the
+// `assetClass` filter itself, not left for the caller to work out.
+export async function heldTickersOfAnyUser(db: Database): Promise<Ticker[]> {
+  const rows = await db
+    .selectDistinct({ ticker: fills.ticker })
+    .from(fills)
+    .where(eq(fills.assetClass, "stock"))
+    .orderBy(fills.ticker);
+  return rows.map((row) => tickerSchema.parse(row.ticker));
+}

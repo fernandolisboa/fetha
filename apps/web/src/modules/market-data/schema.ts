@@ -385,8 +385,56 @@ export const ingestionSourceValues = [
   "ptax",
   "indexes",
   "cvm_fundamentals",
+  "proventos",
 ] as const;
 export type IngestionSource = (typeof ingestionSourceValues)[number];
+
+export const cashDistributionKindValues = ["dividend", "jcp", "income"] as const;
+export type CashDistributionKind = (typeof cashDistributionKindValues)[number];
+
+// Proventos (docs/adr/0091): shared, read-only reference data like the rest of this file, read
+// from B3's listed-company service nightly for the followed/held universe. The natural key is
+// (isin, kind, last_com_session, payment_date, amount): a window re-read inserts nothing. Two
+// partial unique indexes stand in for that key because `payment_date` is nullable and Postgres
+// never treats two NULLs as equal: at most one undated row per (isin, kind, last_com_session,
+// amount), and at most one dated row per the full key once a payment date is published — the
+// nightly step deletes the stale undated row in the same transaction it inserts the dated one
+// (docs/adr/0091 "a row whose payment date gets published later is a new key").
+export const cashDistributions = pgTable(
+  "cash_distributions",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    ticker: text("ticker").notNull(),
+    isin: text("isin").notNull(),
+    kind: text("kind").$type<CashDistributionKind>().notNull(),
+    amountPerShare: numeric("amount_per_share", { precision: 24, scale: 12 }).notNull(),
+    lastComSession: date("last_com_session", { mode: "string" }).notNull(),
+    paymentDate: date("payment_date", { mode: "string" }),
+    approvedOn: date("approved_on", { mode: "string" }).notNull(),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("cash_distributions_ticker_idx").on(table.ticker),
+    uniqueIndex("cash_distributions_undated_key_idx")
+      .on(table.isin, table.kind, table.lastComSession, table.amountPerShare)
+      .where(sql`${table.paymentDate} is null`),
+    uniqueIndex("cash_distributions_dated_key_idx")
+      .on(table.isin, table.kind, table.lastComSession, table.amountPerShare, table.paymentDate)
+      .where(sql`${table.paymentDate} is not null`),
+    check("cash_distributions_kind_check", sql`${table.kind} in ('dividend', 'jcp', 'income')`),
+  ],
+);
+
+// One row per issuer the universe has ever queued (docs/adr/0091): `last_fetched_at` null means
+// never attempted, so a newly added issuer sorts first; the nightly step rotates through at most
+// 80 per run, oldest-fetched first, success or failure alike, so a consistently failing issuer
+// never starves the rest of a large universe.
+export const cashDistributionIssuers = pgTable("cash_distribution_issuers", {
+  issuer: text("issuer").primaryKey(),
+  lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
+});
 
 export const ingestionStatusValues = ["running", "succeeded", "failed"] as const;
 export type IngestionStatus = (typeof ingestionStatusValues)[number];

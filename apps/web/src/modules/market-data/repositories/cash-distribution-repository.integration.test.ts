@@ -1,0 +1,117 @@
+import { eq, inArray } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { getDb } from "@/db/client";
+
+import type { ParsedCashDistribution } from "../adapters/proventos/parser";
+import { cashDistributionIssuers, cashDistributions } from "../schema";
+import {
+  distributionsForTickers,
+  issuersDueForFetch,
+  markIssuerFetched,
+  trackIssuers,
+  upsertCashDistributions,
+} from "./cash-distribution-repository";
+
+const ISIN = "BRPETRACNPR6";
+
+function row(overrides: Partial<ParsedCashDistribution> = {}): ParsedCashDistribution {
+  return {
+    ticker: "PETR4",
+    isin: ISIN,
+    kind: "dividend",
+    amountPerShare: "0.47156696000",
+    lastComSession: "2026-08-21",
+    paymentDate: null,
+    approvedOn: "2026-08-06",
+    ...overrides,
+  };
+}
+
+afterEach(async () => {
+  const db = getDb();
+  await db.delete(cashDistributions).where(eq(cashDistributions.isin, ISIN));
+  await db
+    .delete(cashDistributionIssuers)
+    .where(inArray(cashDistributionIssuers.issuer, ["PETR", "ITUB", "VALE"]));
+});
+
+describe("upsertCashDistributions", () => {
+  it("writes a row and re-ingesting the same window inserts nothing", async () => {
+    const db = getDb();
+    expect(await upsertCashDistributions(db, [row()])).toBe(1);
+    expect(await upsertCashDistributions(db, [row()])).toBe(0);
+
+    const stored = await distributionsForTickers(db, ["PETR4"]);
+    expect(stored).toEqual([
+      {
+        ticker: "PETR4",
+        kind: "dividend",
+        amountPerShare: "0.471566960000",
+        lastComSession: "2026-08-21",
+        paymentDate: null,
+      },
+    ]);
+  });
+
+  it("replaces the stale undated row once the dated one appears, in the same transaction", async () => {
+    const db = getDb();
+    await upsertCashDistributions(db, [row({ paymentDate: null })]);
+    expect(await distributionsForTickers(db, ["PETR4"])).toHaveLength(1);
+
+    const written = await upsertCashDistributions(db, [row({ paymentDate: "2026-12-21" })]);
+    expect(written).toBe(1);
+
+    const stored = await distributionsForTickers(db, ["PETR4"]);
+    expect(stored).toEqual([
+      {
+        ticker: "PETR4",
+        kind: "dividend",
+        amountPerShare: "0.471566960000",
+        lastComSession: "2026-08-21",
+        paymentDate: "2026-12-21",
+      },
+    ]);
+  });
+
+  it("keeps a dated row and a later identical dated announcement as one, not duplicated", async () => {
+    const db = getDb();
+    await upsertCashDistributions(db, [row({ paymentDate: "2026-12-21" })]);
+    const written = await upsertCashDistributions(db, [row({ paymentDate: "2026-12-21" })]);
+    expect(written).toBe(0);
+    expect(await distributionsForTickers(db, ["PETR4"])).toHaveLength(1);
+  });
+
+  it("is a no-op on an empty batch", async () => {
+    expect(await upsertCashDistributions(getDb(), [])).toBe(0);
+  });
+});
+
+describe("issuer tracking", () => {
+  it("tracks new issuers unfetched and rotates oldest-fetched first", async () => {
+    const db = getDb();
+    await trackIssuers(db, ["PETR", "ITUB"]);
+
+    const due = await issuersDueForFetch(db, ["PETR", "ITUB"]);
+    expect(due).toContain("PETR");
+    expect(due).toContain("ITUB");
+
+    await markIssuerFetched(db, "PETR", new Date("2026-01-01T00:00:00Z"));
+    await markIssuerFetched(db, "ITUB", new Date("2026-06-01T00:00:00Z"));
+
+    expect(await issuersDueForFetch(db, ["PETR", "ITUB"])).toEqual(["PETR", "ITUB"]);
+  });
+
+  it("does not overwrite an already-tracked issuer", async () => {
+    const db = getDb();
+    await trackIssuers(db, ["VALE"]);
+    await markIssuerFetched(db, "VALE", new Date("2026-01-01T00:00:00Z"));
+    await trackIssuers(db, ["VALE"]);
+
+    const [stored] = await db
+      .select()
+      .from(cashDistributionIssuers)
+      .where(eq(cashDistributionIssuers.issuer, "VALE"));
+    expect(stored?.lastFetchedAt).not.toBeNull();
+  });
+});
