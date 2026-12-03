@@ -14,7 +14,7 @@ import type {
   ForexSwapAccrual,
   IndicatorReading,
   MarketView,
-  Note,
+  NoteCode,
   Provenance,
   Side,
 } from "../../api";
@@ -125,7 +125,7 @@ export type ForexBacktestRun = {
   metrics: ForexBacktestMetrics;
   walkForward: ForexWalkForwardWindow[] | null;
   signalAtEnd: ForexEntrySignal | null;
-  notes: Note[];
+  notes: ForexBacktestNote[];
   provenance: Provenance;
 };
 export const MAX_FOREX_BACKTEST_BARS = 20000;
@@ -133,3 +133,16 @@ export const MAX_FOREX_BACKTEST_BARS = 20000;
 // ADR-0089 section 4 adds these two members to `forexDefaults`, which lives in the frozen
 // `api.ts`; they move there with the public method.
 export const forexBacktestDefaults = { slippagePips: "0.5", sessionsPerYear: 260 } as const;
+
+// ADR-0089 section 10 appends these four to `noteCodes` in the frozen `api.ts`; they move there
+// with the public method, and `ForexBacktestRun.notes` becomes `Note[]` again.
+export const forexBacktestNoteCodes = [
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
+] as const;
+export type ForexBacktestNote = {
+  code: NoteCode | (typeof forexBacktestNoteCodes)[number];
+  message: string;
+};

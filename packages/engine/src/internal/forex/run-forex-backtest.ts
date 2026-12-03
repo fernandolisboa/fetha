@@ -36,7 +36,13 @@ import { parseDecimal, toDecimalString } from "../decimal";
 import { err, invalidInput } from "../errors";
 import { instantMs, isAfter } from "../instant";
 import { assertDefined, assertPresent, invariant } from "../invariant";
-import { forexCandleSlotsOf, forexRolloversInRange, forexSessionForDate } from "./calendar";
+import {
+  forexCandleSlotsInRange,
+  forexCandleSlotsOf,
+  forexRolloversInRange,
+  forexSessionForDate,
+  forexSessionsInRange,
+} from "./calendar";
 import {
   conversionCandidates,
   conversionRatio,
@@ -98,6 +104,8 @@ export type ForexBarLoop = {
   swapBookingsRoundedToZero: number;
   intrabarStopAssumedBars: number;
   negativeCash: boolean;
+  firstTradableSession: SessionDate | null;
+  missingBars: number;
 };
 
 const FIRST_PERIOD_DATE = "1987-01-01";
@@ -190,6 +198,7 @@ type LoopState = {
   swapBookingsRoundedToZero: number;
   intrabarStopAssumedBars: number;
   negativeCash: boolean;
+  firstTradableSession: SessionDate | null;
 };
 
 function periodDateError(date: SessionDate, path: string): EngineError | null {
@@ -229,6 +238,16 @@ function configError(config: ForexBacktestConfig): EngineError | null {
   if (!parseDecimalInput(config.slippagePips)?.gte(0)) {
     return invalidInput("config.slippagePips", "slippage must be a decimal of zero or more pips");
   }
+  const windowSessions = config.walkForward?.windowSessions;
+  if (
+    windowSessions !== undefined &&
+    !(Number.isSafeInteger(windowSessions) && windowSessions > 0)
+  ) {
+    return invalidInput(
+      "config.walkForward.windowSessions",
+      "a walk-forward window must be a positive whole number of sessions",
+    );
+  }
   return unitIntervalError(
     config.strategy.definition.sizing.fraction,
     "config.strategy.definition.sizing.fraction",
@@ -237,7 +256,7 @@ function configError(config: ForexBacktestConfig): EngineError | null {
 
 // ADR-0089 section 5: the run ends at the close of the last forex session at or before
 // `period.to`.
-function periodEnd(to: SessionDate): Instant {
+export function periodEnd(to: SessionDate): Instant {
   for (let date = to; ; date = addDays(date, -1)) {
     const session = forexSessionForDate(date);
     if (session) return session.close;
@@ -941,7 +960,14 @@ function stepBar(
   if (state.held) state.held.barsHeld += 1;
   const equity = markBar(loop, state, bar);
   if (!equity.ok) return equity;
-  return { ok: true, value: { equity: equity.value, readings: readingsAt(loop, position) } };
+  const readings = readingsAt(loop, position);
+  if (
+    state.firstTradableSession === null &&
+    [...readings.readings.values()].every((reading) => reading !== null)
+  ) {
+    state.firstTradableSession = bar.candle.session;
+  }
+  return { ok: true, value: { equity: equity.value, readings } };
 }
 
 function walkBars(
@@ -980,6 +1006,7 @@ function loopResult(
   loop: Loop,
   state: LoopState,
   signal: ForexEntrySignal | null,
+  missingBars: number,
 ): Result<ForexBarLoop> {
   const operations: ForexSimulatedOperation[] = [];
   for (const closed of state.closed) {
@@ -1004,8 +1031,29 @@ function loopResult(
       swapBookingsRoundedToZero: state.swapBookingsRoundedToZero,
       intrabarStopAssumedBars: state.intrabarStopAssumedBars,
       negativeCash: state.negativeCash,
+      firstTradableSession: state.firstTradableSession,
+      missingBars,
     },
   };
+}
+
+// ADR-0089 section 5 ("Gaps"): the slots between the first and last bar of the period with no
+// bar. Each bar is exactly one slot (the candle guard), so the count is slots less bars.
+function missingBars(
+  period: readonly Bar[],
+  timeframe: ForexStrategyDefinition["timeframe"],
+): number {
+  const first = assertDefined(period[0], "runForexBacktest: a first bar of the period");
+  const last = assertDefined(period.at(-1), "runForexBacktest: a last bar of the period");
+  const slots = forexCandleSlotsInRange(
+    forexSessionsInRange(first.candle.session, last.candle.session),
+    timeframe,
+  ).filter(
+    (slot) =>
+      instantMs(slot.close) >= instantMs(first.candle.asOf) &&
+      instantMs(slot.close) <= instantMs(last.candle.asOf),
+  );
+  return slots.length - period.length;
 }
 
 function definitionIndicators(definition: ForexStrategyDefinition): IndicatorSpec[] {
@@ -1082,8 +1130,14 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
     swapBookingsRoundedToZero: 0,
     intrabarStopAssumedBars: 0,
     negativeCash: false,
+    firstTradableSession: null,
   };
   const atEnd = walkBars(loop, state, bars.value, first);
   if (!atEnd.ok) return atEnd;
-  return loopResult(loop, state, atEnd.value);
+  return loopResult(
+    loop,
+    state,
+    atEnd.value,
+    missingBars(bars.value.slice(first), definition.timeframe),
+  );
 }

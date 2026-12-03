@@ -918,6 +918,16 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
       },
       path: "config.strategy.definition.sizing.fraction",
     },
+    {
+      name: "a walk-forward window of zero sessions",
+      overrides: { walkForward: { windowSessions: 0 } },
+      path: "config.walkForward.windowSessions",
+    },
+    {
+      name: "a walk-forward window of a fractional number of sessions",
+      overrides: { walkForward: { windowSessions: 1.5 } },
+      path: "config.walkForward.windowSessions",
+    },
   ] satisfies { name: string; overrides: Partial<ForexBacktestConfig>; path: string }[])(
     "refuses $name with invalid_input at $path",
     ({ overrides, path }) => {
@@ -2244,5 +2254,94 @@ describe("runForexBacktest: missed entries (ADR-0089 section 6, Sizing)", () => 
       ok: false,
       error: { code: "invalid_input", path: "config.initialCapital" },
     });
+  });
+});
+
+describe("runForexBacktest: what the run's curve and notes read (ADR-0089 sections 5 and 9)", () => {
+  it("finds the first tradable bar: the first bar of the period at which every reading the definition uses is known", () => {
+    // sma(3) is first read at the third bar present, 3 July; the stop's sma(2) earlier.
+    const strategy = definition({
+      long: {
+        entry: {
+          kind: "compare",
+          left: { kind: "price", field: "close" },
+          comparator: ">",
+          right: { kind: "indicator", indicator: { kind: "sma", length: 3 } },
+        },
+        exit: [
+          { kind: "stop", level: { kind: "indicator", indicator: { kind: "sma", length: 2 } } },
+        ],
+      },
+    });
+    const bars = [
+      candle("2024-07-01", "1.1000 1.1010 1.0990 1.1000"),
+      candle("2024-07-02", "1.1000 1.1010 1.0990 1.1000"),
+      candle("2024-07-03", "1.1000 1.1010 1.0990 1.1000"),
+      candle("2024-07-04", "1.1000 1.1010 1.0990 1.1000"),
+    ];
+    const view = forexView({ candles: bars });
+    expect(
+      run(view, config(strategy, { from: "2024-07-01", to: "2024-07-04" })).firstTradableSession,
+    ).toBe("2024-07-03");
+    // Warm-up bars before period.from count: the first bar of the period is already tradable.
+    expect(
+      run(view, config(strategy, { from: "2024-07-04", to: "2024-07-04" })).firstTradableSession,
+    ).toBe("2024-07-04");
+    // Two bars never read sma(3).
+    expect(
+      run(
+        forexView({ candles: bars.slice(0, 2) }),
+        config(strategy, { from: "2024-07-01", to: "2024-07-02" }),
+      ).firstTradableSession,
+    ).toBeNull();
+  });
+
+  it("finds the first bar of the period tradable when the definition reads no indicator", () => {
+    const strategy = definition({ long: { entry: closeAbove("2"), exit: [pipsStop("100")] } });
+    const result = run(
+      forexView({ candles: [candle("2024-07-02", "1.1000 1.1010 1.0990 1.1000")] }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-02" }),
+    );
+    expect(result.firstTradableSession).toBe("2024-07-02");
+  });
+
+  it("counts the slots between the period's first and last bar that have no bar", () => {
+    const strategy = definition({ long: { entry: closeAbove("2"), exit: [pipsStop("100")] } });
+    // D1: 3 and 5 July are missing between 2 and 8 July; 1 July lies before the first bar.
+    const daily = run(
+      forexView({
+        candles: [
+          candle("2024-07-02", "1.1000 1.1010 1.0990 1.1000"),
+          candle("2024-07-04", "1.1000 1.1010 1.0990 1.1000"),
+          candle("2024-07-08", "1.1000 1.1010 1.0990 1.1000"),
+        ],
+      }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-09" }),
+    );
+    expect(daily.missingBars).toBe(2);
+    // 240m: the session of 2 July has six slots; the bars close the first and the fourth, so the
+    // second and third are missing, and the fifth and sixth lie after the last bar.
+    const slots = forexCandleSlotsInRange(forexSessionsInRange("2024-07-02", "2024-07-02"), "240m");
+    const fourHourly = run(
+      forexView({
+        candles: [0, 3].map((slot) =>
+          candle("2024-07-02", "1.1000 1.1010 1.0990 1.1000", {
+            timeframe: "240m",
+            asOf: slots[slot]?.close ?? "",
+          }),
+        ),
+      }),
+      config(
+        definition({
+          long: { entry: closeAbove("2"), exit: [pipsStop("100")] },
+          timeframe: "240m",
+        }),
+        {
+          from: "2024-07-02",
+          to: "2024-07-02",
+        },
+      ),
+    );
+    expect(fourHourly.missingBars).toBe(2);
   });
 });
