@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState } from "react";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { ConsentCheckbox } from "./consent-checkbox";
 import { initialActionState } from "../action-state";
 import { acceptTermsAction } from "../actions";
 import { t } from "../strings";
@@ -30,27 +29,19 @@ export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
         </div>
       ) : null}
 
-      <div className="flex items-center gap-2">
-        <Checkbox id="termsAccepted" name="termsAccepted" />
-        <Label htmlFor="termsAccepted">
-          {labels.termsLabel} (
-          <Link href="/termos" className="underline underline-offset-4">
-            {t.terms.title}
-          </Link>
-          )
-        </Label>
-      </div>
+      <ConsentCheckbox
+        name="termsAccepted"
+        label={labels.termsLabel}
+        href="/termos"
+        linkText={t.terms.title}
+      />
 
-      <div className="flex items-center gap-2">
-        <Checkbox id="privacyAccepted" name="privacyAccepted" />
-        <Label htmlFor="privacyAccepted">
-          {labels.privacyLabel} (
-          <Link href="/privacidade" className="underline underline-offset-4">
-            {t.privacy.title}
-          </Link>
-          )
-        </Label>
-      </div>
+      <ConsentCheckbox
+        name="privacyAccepted"
+        label={labels.privacyLabel}
+        href="/privacidade"
+        linkText={t.privacy.title}
+      />
 
       <Button type="submit" disabled={isPending}>
         {labels.submit}
