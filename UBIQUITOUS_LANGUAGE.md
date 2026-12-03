@@ -887,6 +887,24 @@ ordinary forex strategy definition (ADR-0089). Not the B3 recipe, which is chose
 move and the IV regime it serves.
 _Avoid_: template, preset, recipe (that is the B3 book)
 
+**Forex idea**:
+The `signalAtEnd` of a signal run for one enabled reference strategy on one currency pair, when
+its signal bar is the newest closed candle slot of the strategy's timeframe at the click. Each idea
+is priced at the signal bar's close for the user's study account, stored, and scored by the engine
+at its own exit (ADR-0090). UI word "recomendação".
+_Avoid_: signal, suggestion
+
+**Idea score (forex)**:
+The result of running a forex strategy's exits on an idea from its signal bar forward: the entry at
+the real open after the signal, its size re-computed with spread and slippage, the exit by the first
+of the strategy's own exits or the time limit, and the pnl, realized at that exit (ADR-0090).
+_Avoid_: outcome, result (in the scoring sense)
+
+**Time limit (forex idea)**:
+The time exit added to a forex idea's scoring when its strategy has none of its own: 20 bars of the
+strategy's timeframe (ADR-0090 section 9), so every idea is scored within a bounded horizon.
+_Avoid_: bar limit, expiration, time stop
+
 **Stop-out**:
 The forced closing of every open forex operation when the account's margin level falls to the
 stop-out level (0.5, that is 50%, unless the account sets another). A backtest applies it at

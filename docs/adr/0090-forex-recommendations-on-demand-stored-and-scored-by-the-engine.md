@@ -903,9 +903,9 @@ sparkline already prints one (`watchlist/sparkline.ts`).
   "a backfill for long backtests (#414) is a later decision" is closed here. ADR-0084 carries a
   dated note.
 - **Follow-up tickets**, not built here: user copies of the reference strategies with an editor
-  (ADR-0089's "55/20 is the user's copy to make"), inheriting section 12's list; and decisions on
-  forex ideas ("Entrar" / "Não entrar" into the journal, as suggestions and research ideas take),
-  which the ticket does not ask for.
+  (ADR-0089's "55/20 is the user's copy to make"), inheriting section 12's list (#435); and
+  decisions on forex ideas ("Entrar" / "Não entrar" into the journal, as suggestions and research
+  ideas take), which the ticket does not ask for (#436).
 - **Twelve Data's licence, a note.** The screen shows the latest close, the daily change and the
   idea's levels as numbers read from Twelve Data data, and draws no Twelve Data chart. The ticket,
   written from the owner's 2026-11-27 reading (ADR-0084 item 3), lists the latest close and the
@@ -1043,6 +1043,10 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
    design-token summary in `CLAUDE.md`.
 
 **Part 2**
+
+Dated 2026-12-03: part 2 ships in two PRs: the first with ideas, cards, storage, scoring on open,
+record and e2e (migration 0059), and a second with backtest summaries and the benchmark route
+(slice 6), cards showing no summary section until then.
 
 1. Persisted envelopes in `packages/contracts` (`forex-persisted.test.ts`), and
    `persisted-envelopes.test.ts` in the forex module parsing real engine outputs with them.
