@@ -1,0 +1,145 @@
+---
+status: accepted
+date: 2026-12-03
+---
+
+# Backdated paper fills and a per-session equity curve (amends 0013, 0021, 0022, 0085)
+
+## Context
+
+#405 (ADR-0085) lets a paper portfolio trade forward only: a paper fill books on today once
+today's session has opened, otherwise on the latest closed session. The owner also wants to ask
+"what if I had bought 200 PETR4 on 10/03/2025 and sold on 01/09/2025", and to see how that would
+have evolved session by session (#406, epic #404).
+
+The backtester (ADR-0004, ADR-0014) is not the tool for this. It runs a strategy's rules, and this
+question has no rule. A backdated paper fill is the same fact as a forward one, only dated in the
+past. The paper ledger plus a mark per session answers it with the code that already marks the
+Carteira.
+
+## Decision
+
+### Backdated fills
+
+A backdated simulation writes one operation of paper fills into a paper portfolio, new or
+existing. It never writes to the real portfolio. Its input:
+
+- the legs: a stock, ETF, FII or BDR ticker, or option series, with side and quantity, or the
+  builder's structure ("Simular a partir de");
+- an **entry session** `s`;
+- an optional **exit session** `e`.
+
+`s` must be a trading session on or after the first ingested session (the calendar's first row,
+2024-01-02 today, ADR-0017; #441 may move it back to 2023). It must also be strictly before the
+session a forward paper fill would book on (ADR-0085 "Paper fills"). Anything else is refused:
+`before_history`, `not_a_session`, or `not_in_past`.
+
+`e`, when given, must satisfy `s < e`. It must be a closed session no later than the forward
+booking session's predecessor, and no later than the earliest option leg's expiry. The exit writes
+the opposite side of every leg at `e`. Without `e` the operation stays open and continues forward
+like any paper operation. An option leg that reaches its expiry still open settles through the
+ordinary pending-settlement flow (ADR-0021 item 6, ADR-0085 "Settlement").
+
+**The user never types a price.** Each leg's price is the reference at that session, never a
+later one:
+
+- **Stock leg:** the candle close **of that exact session**. No candle on `s` (or on `e`) means
+  `unpriced`, and the simulation is refused.
+- **Option leg:** the option's daily close at that session. The series must be the epoch the
+  engine resolves at that session's close, and the leg must have traded (`trades > 0`).
+- **Option leg that did not trade that session:** the engine's fair value at that session's close
+  (`priceOperation`, `LegValuation.fairValue`). The fill is flagged `fairValue` and shown with a
+  note ("sem negócio no dia; preço pelo valor justo"). This is the backtester's own `fair_value`
+  fill source. A leg with no fair value either (no candle for the underlying, no rate) is refused
+  as `unpriced`.
+- Price and costs then go through `engine.fillAt` exactly as a forward paper fill does: an
+  option's reference is slipped by `optionSlippageRate` against the side, and costs come from
+  `B3_DEFAULT_COST_MODEL` (ADR-0040 addendum).
+
+Backdated fills carry `source = 'paper_backdated'` (new `fill_source` value), so every screen
+shows them as retroactive. They obey every ADR-0085 rule a paper fill obeys: archived portfolios
+are read-only, the cap of 10 active paper portfolios applies, the quantity bound applies, and
+tickers unknown on that session are refused. Corporate-action factors rebase them like any fill
+(ADR-0021 #271 addendum).
+
+### Hindsight: backdated operations are studies
+
+An operation holding any `paper_backdated` fill can never be the origin of a journal decision,
+or of a held-operation analysis request. Both refuse it as `backdated_study`. Its outcome is
+known when it is recorded, so scoring it would be hindsight. This amends ADR-0022 (decision
+origins) and ADR-0085 "Paper decisions are scored apart": paper decisions are still scored,
+backdated studies never are, and no track record counts them.
+
+### The equity curve
+
+Every paper portfolio gets a per-session curve, forward or backdated. Its sessions run from the
+first fill's session to the latest closed session. When every operation and holding is closed,
+the curve stops at the session of the last closing fill. Each session `t` carries:
+
+- equity;
+- cash;
+- P&L, which is equity minus starting cash;
+- drawdown from the running peak of equity.
+
+It is computed on read and never stored.
+
+**Point in time.** The mark at `t` reads only what was visible at `t`'s close:
+
+- Ledger: only fills with `session ≤ t`.
+- Market data: candles, option series epochs, option prices and macro points whose `asOf` is at or
+  before `t`'s close. The engine already enforces this (`latestVisible`).
+- Corporate actions: only factors with `isAtOrBefore(factor.asOf, close(t))`. That covers the
+  engine's rebase (`visibleFactorsFor`) and the edge's own forward rebase of bare holdings
+  (`normalizeFillsForHoldingsBasis`). Until now the edge read every factor with no `asOf` filter
+  (ADR-0021 #271 addendum, last paragraph), which is right for "now" and a look-ahead leak for a
+  past `t`. The curve passes `t` as the rebase target and filters the factors by `asOf` first. A
+  factor's `asOf` is its ex-date session's open (corporate-action-actions.ts), so this matches
+  what the market knew.
+
+**Engine surface: unchanged.** The curve loads one `MarketView` for the whole window
+(`loadMarketView` with a `DataWindow` over the portfolio's underlyings, `IBOV11` and the macro
+series, from the first session to the last). It then calls `markToMarket` once per session, with
+`at` = that session's close. There is no new engine method and no `ENGINE_VERSION` bump.
+
+**Performance budget.** 500 sessions with a 4-leg option operation must build the curve in under
+**8 s**, measured by an integration test against the local Postgres. If a later change breaks the
+budget, the next step is a `markToMarketSeries` engine method (ADR-0013 addendum, version bump),
+not caching. The curve is served by its own rate-limited, access-logged route handler with
+`maxDuration = 60`, so the Carteira page never waits on it.
+
+**Benchmarks.** Both start at the curve's first-session equity and cover the same sessions:
+
+- CDI: compounded per session at that session's visible SGS annual rate,
+  `(1 + r)^(1/252)`, the business-day convention CDI is quoted in.
+- IBOV: `IBOV11` close at `t` over its close on the first session (ADR-0062).
+
+Both are computed by a pure, decimal helper at the edge, beside the drawdown helper the backtest
+report already uses. They are drawn in the backtest report's chart language (visx, DESIGN.md
+chart rules): equity in `--chart-stroke`, benchmarks in `--series-2` and `--series-3`, no dual
+axis.
+
+**Splits without a factor.** Factors are owner-entered (ADR-0052). For each underlying held on
+`t`, a close-to-close move beyond ±25% with no factor whose ex-date is `t` is flagged. The curve
+shows a warning naming the ticker and session ("possível desdobramento sem fator cadastrado"). The
+threshold catches 3:2 and larger splits and groupings; a rare real crash is a false positive that
+costs one line of text.
+
+**Proventos.** Until #410 lands, the curve is price-only, and the chart says so ("sem
+proventos").
+
+### History depth
+
+Simulations stop at the first ingested session. On 2026-12-03 the owner chose to backfill only
+2023 now (#441), measuring its size before the production import. Neon Free caps a project at
+1 GB, and production was at 349 MB. No code here assumes 2024; the floor is read from the
+calendar.
+
+## Consequences
+
+- `fill_source` gains `paper_backdated` (migration).
+- Decision and analysis origins check for backdated fills; a forward paper operation is
+  unaffected.
+- The curve is the first per-session reader of the paper ledger. It reuses `markToMarket`, the
+  window loader and the `fillAt` pricing, so a backdated fill, a forward paper fill and a
+  backtest fill of the same leg agree.
+- Moving fills between portfolios, proventos, and backfilling older years stay out of scope.
