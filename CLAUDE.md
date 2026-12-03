@@ -241,7 +241,7 @@ Canonical values live in `DESIGN.md`; this is the summary `/design` and `/design
   `studio` (header tabs, bottom status bar with the market bar, compact page header) · `dock`
   (ADR-0071: floating left menu over the page, labels on hover; floating tab bar on phones).
   Tokens: `--bg --surface --surface-2 --line --line-soft --ink --muted --faint --accent
---accent-hover --accent-ink --accent-soft --up --down --warning --danger --greek-delta
+--accent-hover --accent-ink --accent-soft --up --down --warning --danger --paper --paper-soft --greek-delta
 --greek-gamma --greek-theta --greek-vega --font-display --font-body --font-mono --radius
 --elevation --density --chart-stroke --series-1 --series-2 --series-3`.
 - Instrumento: bg `#0f1115`, surface `#151922`, ink `#e6e8ee`, muted `#8d97a8`, accent
