@@ -56,9 +56,14 @@ export function formatForexPrice(price: DecimalString, pipSize: DecimalString): 
 
 export function formatPips(pips: DecimalString): string {
   const value = new Decimal(pips);
-  const shown = value.abs().toFixed(1).replace(".", ",");
-  const sign = value.isNegative() && !value.abs().toDecimalPlaces(1).isZero() ? MINUS_SIGN : "";
-  return `${sign}${shown} ${value.abs().lessThan(2) ? "pip" : "pips"}`;
+  const abs = value.abs();
+  const digits =
+    abs.toDecimalPlaces(1).isZero() && !abs.isZero()
+      ? abs.toSignificantDigits(1).toFixed()
+      : abs.toFixed(1);
+  const shown = digits.replace(".", ",");
+  const sign = value.isNegative() && !abs.isZero() ? MINUS_SIGN : "";
+  return `${sign}${shown} ${abs.lessThan(2) ? "pip" : "pips"}`;
 }
 
 const PLAIN_DECIMAL_DIGITS = 6;

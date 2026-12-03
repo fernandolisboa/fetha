@@ -1,6 +1,5 @@
 import { cache } from "react";
 import type { DecimalString } from "@fetha/contracts";
-import type { MarketView } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
@@ -9,7 +8,7 @@ import { forCurrentUser } from "@/modules/auth";
 import { barsOf } from "./forex-bars";
 import { forexInstrumentFor } from "./forex-instrument";
 import { forexNow } from "./forex-now";
-import { buildForexView, conversionCandidates } from "./forex-view";
+import { forexDeskViews } from "./forex-view";
 import {
   activeSource,
   ForexRepository,
@@ -90,37 +89,6 @@ export async function getMyForexInstrumentSpecs(): Promise<ForexInstrumentSpec[]
   return repository.specs();
 }
 
-// A view of the user's own cache for one pair (docs/adr/0090 section 11): the pair at `timeframe`
-// and whichever of its conversion candidates are in the user's list, cut at `until`.
-export async function forexViewFor(
-  pair: ForexPair,
-  timeframe: ForexTimeframe,
-  until: Date,
-): Promise<MarketView | null> {
-  const settings = await getMyForexSettings();
-  const source = settings.source;
-  if (source === null) return null;
-  const repository = await forCurrentUser(getDb(), ForexRepository);
-  const wanted = [pair, ...conversionCandidates(pair, settings.study.accountCurrency)].filter(
-    (candidate) => settings.pairs.includes(candidate),
-  );
-  const hourly = new Map(
-    await Promise.all(
-      wanted.map(
-        async (candidate) => [candidate, await repository.hourlyBars(source, candidate)] as const,
-      ),
-    ),
-  );
-  return buildForexView({
-    pair,
-    timeframe,
-    until,
-    source,
-    accountCurrency: settings.study.accountCurrency,
-    hourly,
-  });
-}
-
 export interface ForexDeskPair {
   pair: ForexPair;
   pipSize: DecimalString;
@@ -155,22 +123,22 @@ export async function getMyForexDesk(): Promise<ForexDesk> {
       ),
     ),
   );
+  const views = forexDeskViews({
+    pairs: settings.pairs,
+    until: now,
+    source,
+    accountCurrency: settings.study.accountCurrency,
+    hourly,
+  });
   const pairs = await Promise.all(
     settings.pairs.map(async (pair, index): Promise<ForexDeskPair> => {
       const bars = hourly.get(pair) ?? [];
       const spec = specs.find((candidate) => candidate.pair === pair) ?? null;
       const instrument = forexInstrumentFor(pair, settings.study, spec);
       const state = states[index] ?? { pair, latestBar: null, oldestBar: null, exhausted: false };
-      const view = buildForexView({
-        pair,
-        timeframe: "D1",
-        until: now,
-        source,
-        accountCurrency: settings.study.accountCurrency,
-        hourly,
-      });
+      const view = views.get(pair);
       const [reading, spreadHint] = await Promise.all([
-        bars.length === 0 ? null : readForexPair(view, instrument, now),
+        bars.length === 0 || view === undefined ? null : readForexPair(view, instrument, now),
         source === "oanda" ? oandaSpreadHint(pair, bars, instrument) : null,
       ]);
       return {

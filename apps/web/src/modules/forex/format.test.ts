@@ -41,6 +41,14 @@ describe("formatPips", () => {
     expect(formatPips(d("1.4"))).toBe("1,4 pip");
     expect(formatPips(d("2"))).toBe("2,0 pips");
   });
+
+  it("keeps one significant digit for a non-zero value under 0,05", () => {
+    expect(formatPips(d("0.04"))).toBe("0,04 pip");
+    expect(formatPips(d("0.0049"))).toBe("0,005 pip");
+    expect(formatPips(d("-0.04"))).toBe("−0,04 pip");
+    expect(formatPips(d("0"))).toBe("0,0 pip");
+    expect(formatPips(d("0.05"))).toBe("0,1 pip");
+  });
 });
 
 describe("parseForexMoneyInput", () => {

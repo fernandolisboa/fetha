@@ -1,10 +1,11 @@
 import { Decimal } from "decimal.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DecimalString, MinorUnits } from "@fetha/contracts";
 import { engine, forexDefaults } from "@fetha/engine";
 
 import { createReplayForexProvider } from "./e2e-forex-replay";
-import { buildForexView, conversionCandidates } from "./forex-view";
+import { barsOf } from "./forex-bars";
+import { buildForexView, conversionCandidates, forexDeskViews } from "./forex-view";
 import type { ForexHourlyBar, ForexPair } from "./forex-types";
 import { forexStrategyById } from "./strategy-catalog";
 
@@ -117,5 +118,40 @@ describe("buildForexView", () => {
     expect(new Set(view.candles.map((candle) => candle.ticker))).toEqual(new Set(["EURUSD"]));
     expect(view.candles.at(-1)?.asOf).toBe("2026-12-02T20:00:00.000Z");
     expect(view.candles.every((candle) => candle.timeframe === "60m")).toBe(true);
+  });
+});
+
+describe("forexDeskViews", () => {
+  it("aggregates each cached series once per pair and timeframe across a multi-pair desk", async () => {
+    const pairs: ForexPair[] = ["EURJPY", "GBPJPY", "USDJPY", "GBPUSD"];
+    const hourly = new Map<ForexPair, ForexHourlyBar[]>(
+      await Promise.all(pairs.map(async (pair) => [pair, await replayHours(pair, 300)] as const)),
+    );
+    const aggregate = vi.fn(barsOf);
+
+    const views = forexDeskViews(
+      { pairs, until, source: "twelve_data", accountCurrency: "USD", hourly },
+      aggregate,
+    );
+
+    const calls = aggregate.mock.calls.map(([bars, timeframe]) => {
+      const pair = [...hourly].find(([, series]) => series === bars)?.[0];
+      return `${String(pair)}:${timeframe}`;
+    });
+    expect(calls.sort()).toEqual(
+      ["EURJPY:D1", "GBPJPY:D1", "USDJPY:D1", "GBPUSD:D1", "USDJPY:60m"].sort(),
+    );
+    for (const pair of pairs) {
+      expect(views.get(pair)).toEqual(
+        buildForexView({
+          pair,
+          timeframe: "D1",
+          until,
+          source: "twelve_data",
+          accountCurrency: "USD",
+          hourly,
+        }),
+      );
+    }
   });
 });

@@ -4,6 +4,7 @@ import type { Candle, MarketView } from "@fetha/engine";
 import { barsOf } from "./forex-bars";
 import {
   forexPairSchema,
+  type ForexBar,
   type ForexHourlyBar,
   type ForexPair,
   type ForexSource,
@@ -47,13 +48,15 @@ export function conversionCandidates(
   return candidates;
 }
 
+type Aggregate = (hourly: readonly ForexHourlyBar[], timeframe: ForexTimeframe) => ForexBar[];
+
 function candlesOf(
   pair: ForexPair,
-  hourly: readonly ForexHourlyBar[],
+  bars: readonly ForexBar[],
   timeframe: ForexTimeframe,
   until: Date,
 ): Candle[] {
-  return barsOf(hourly, timeframe)
+  return bars
     .filter((bar) => Date.parse(bar.asOf) <= until.getTime())
     .map((bar) => ({
       ticker: pair,
@@ -77,24 +80,34 @@ export interface ForexViewInput {
   hourly: ReadonlyMap<ForexPair, readonly ForexHourlyBar[]>;
 }
 
-// The one place a forex view is built (docs/adr/0090 section 11): the pair at the strategy's
-// timeframe and its conversion candidates' hourly candles, all cut at `until`. No quotes (the
-// spread is the user's setting) and an empty calendar: no forex method reads it.
-export function buildForexView({
-  pair,
-  timeframe,
-  until,
-  source,
-  accountCurrency,
-  hourly,
-}: ForexViewInput): MarketView {
+function memoizedBars(
+  hourly: ReadonlyMap<ForexPair, readonly ForexHourlyBar[]>,
+  aggregate: Aggregate,
+): (pair: ForexPair, timeframe: ForexTimeframe) => readonly ForexBar[] | undefined {
+  const memo = new Map<string, ForexBar[]>();
+  return (pair, timeframe) => {
+    const series = hourly.get(pair);
+    if (series === undefined) return undefined;
+    const key = `${pair}:${timeframe}`;
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+    const bars = aggregate(series, timeframe);
+    memo.set(key, bars);
+    return bars;
+  };
+}
+
+function viewOf(
+  { pair, timeframe, until, source, accountCurrency }: Omit<ForexViewInput, "hourly">,
+  barsFor: (pair: ForexPair, timeframe: ForexTimeframe) => readonly ForexBar[] | undefined,
+): MarketView {
   const conversions = conversionCandidates(pair, accountCurrency).flatMap((candidate) => {
-    const bars = hourly.get(candidate);
+    const bars = barsFor(candidate, "60m");
     return bars === undefined ? [] : candlesOf(candidate, bars, "60m", until);
   });
   return {
     calendar: [],
-    candles: [...candlesOf(pair, hourly.get(pair) ?? [], timeframe, until), ...conversions],
+    candles: [...candlesOf(pair, barsFor(pair, timeframe) ?? [], timeframe, until), ...conversions],
     corporateActions: [],
     optionSeries: [],
     optionPrices: [],
@@ -104,4 +117,32 @@ export function buildForexView({
     impliedVolatilityIndex: [],
     datasetNotes: DATASET_NOTES[source],
   };
+}
+
+// The one place a forex view is built (docs/adr/0090 section 11): the pair at the strategy's
+// timeframe and its conversion candidates' hourly candles, all cut at `until`. No quotes (the
+// spread is the user's setting) and an empty calendar: no forex method reads it.
+export function buildForexView(input: ForexViewInput): MarketView {
+  return viewOf(input, memoizedBars(input.hourly, barsOf));
+}
+
+// The desk's D1 view of every pair, aggregating each cached series once per timeframe however
+// many pairs read it as a conversion candidate.
+export function forexDeskViews(
+  {
+    pairs,
+    until,
+    source,
+    accountCurrency,
+    hourly,
+  }: Omit<ForexViewInput, "pair" | "timeframe"> & { pairs: readonly ForexPair[] },
+  aggregate: Aggregate = barsOf,
+): Map<ForexPair, MarketView> {
+  const barsFor = memoizedBars(hourly, aggregate);
+  return new Map(
+    pairs.map((pair) => [
+      pair,
+      viewOf({ pair, timeframe: "D1", until, source, accountCurrency }, barsFor),
+    ]),
+  );
 }
