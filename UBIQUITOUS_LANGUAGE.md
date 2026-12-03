@@ -524,6 +524,33 @@ _Avoid_: account, wallet, carteira (in code)
 Valuing positions and operations at the latest available prices from ingested data.
 _Avoid_: revaluation, current value
 
+**Target allocation**:
+The weights a portfolio aims at: one per stock, unit, ETF, FII or BDR, plus a cash weight, summing
+to exactly 100% of the targeted sleeve. Options and option operations are outside it (the
+satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086).
+_Avoid_: model portfolio, asset allocation (too broad), carteira-alvo (in code)
+
+**Drift**:
+How far an asset's (or cash's) current weight in the targeted sleeve sits from its target weight,
+in absolute weight: current weight minus target weight, signed. Not the drift of a price process
+(the risk-neutral drift in pricing).
+_Avoid_: deviation, tracking error
+
+**Band**:
+The tolerance, in absolute percentage points, a drift may reach before a rebalance is due: a 5 pp
+band on a 30% target tolerates 25% to 35%. A drift equal to the band is inside it. A calendar-only
+policy is a band of zero checked on the due session (ADR-0086).
+_Avoid_: threshold, corridor, relative band
+
+**Rebalance proposal**:
+The engine's answer to "what trades bring this portfolio back to its target allocation": the
+orders (ticker, buy or sell, integer quantity, round-lot or fractional market, value and costs),
+the weights and drift of every asset and of cash before and after, the cash left and the value of
+the sales. Sells first (unless "só com aportes", which never sells), then buys by largest
+underweight, never spending the cash target. Fetha never sends it as an order (ADR-0003): the user
+executes it at the broker or applies it to a paper portfolio.
+_Avoid_: rebalance order, trade list, recommendation
+
 **Settlement proposal**:
 The engine's proposed outcome for each leg of an operation at its expiry: exercised or assigned
 when in the money at the expiry close by any amount, expired worthless otherwise, kept for stock
