@@ -4,8 +4,17 @@ import type { DecimalString } from "@fetha/contracts";
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
 import { forCurrentUser } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 
 import { barsOf } from "./forex-bars";
+import { ForexIdeasRepository, type ForexIdeaRecordRow } from "./forex-ideas-repository";
+import type { ForexOpenIdeaEntry } from "./forex-ideas-order";
+import {
+  barsOpenSince,
+  brlFromSnapshot,
+  cardModelFor,
+  storedIdeaToFound,
+} from "./forex-ideas-view";
 import { forexInstrumentFor } from "./forex-instrument";
 import { forexNow } from "./forex-now";
 import { forexDeskViews } from "./forex-view";
@@ -153,4 +162,44 @@ export async function getMyForexDesk(): Promise<ForexDesk> {
     }),
   );
   return { settings, pairs };
+}
+
+export interface ForexIdeasAndRecord {
+  openIdeas: ForexOpenIdeaEntry[];
+  record: ForexIdeaRecordRow[];
+}
+
+// docs/adr/0090 sections 9 and 12: the page's own read, beside the click orchestrator's action —
+// the user's currently open ideas and "Como as ideias envelheceram", the record of every scored
+// one. `forex_read` is written once per request (ADR-0027's read-model pattern, like
+// `decisions_read`): Fetha's recommendations and their outcomes are decision data. This read
+// knows nothing of any click, so every idea's `continuingAt` starts `null` here; a click's own
+// result fills it in for the one(s) it matched (`forexIdeaSections`, docs/adr/0090 section 8).
+export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
+  await recordAccess("forex_read");
+  const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
+  const [open, record] = await Promise.all([repository.openIdeas(), repository.record()]);
+  const now = await forexNow();
+  const openIdeas: ForexOpenIdeaEntry[] = [];
+  for (const idea of open) {
+    const model = cardModelFor(storedIdeaToFound(idea), brlFromSnapshot(idea));
+    if (model === null) continue;
+    openIdeas.push({
+      ideaId: idea.id,
+      barsOpen: barsOpenSince(idea.signalAt, idea.timeframe, now),
+      model,
+      continuingAt: null,
+    });
+  }
+  return { openIdeas, record };
+}
+
+// The strategy page's own read (`/forex/estrategias/[id]`): "Como as ideias envelheceram" has no
+// use there for the user's open ideas elsewhere on the desk, so this skips `openIdeas()`
+// entirely rather than reading it only to discard it. Still writes `forex_read` once, the same
+// read-model pattern as `getMyForexIdeasAndRecord`.
+export async function getMyForexRecord(): Promise<ForexIdeaRecordRow[]> {
+  await recordAccess("forex_read");
+  const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
+  return repository.record();
 }

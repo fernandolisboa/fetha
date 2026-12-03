@@ -929,6 +929,9 @@ labels the rate's date. Both ADRs say the same thing.
   - **A spread before any run.** A backtest refuses an instrument without `spreadPips`, and a
     user with only a Twelve Data key has no provider spread, so the module asks for one, with a
     labelled default it can justify, before any run.
+  - **Dated 2026-12-03**: "Left to #415" is answered by ADR-0090 except user copies (issue #435)
+    and the summary's BRL conversion (not built; ADR-0090 section 7); ideas, storage, scoring on open
+    and the record are delivered in #415 part 2.
 
 ## Delivery: #414 in two PRs
 

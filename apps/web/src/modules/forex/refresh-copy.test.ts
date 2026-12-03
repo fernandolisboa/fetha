@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { failedPairLines, stoppedEarlyLines } from "./refresh-copy";
+import { failedPairLines, setupIncompleteLine, stoppedEarlyLines } from "./refresh-copy";
 
 describe("stoppedEarlyLines", () => {
   it("says what the minute quota left for the next update and when", () => {
@@ -48,6 +48,21 @@ describe("stoppedEarlyLines for a restarted history", () => {
     expect(stoppedEarlyLines([{ pair: "EURUSD", reason: "history_restarted" }], null)).toEqual([
       "O provedor não tem mais as horas entre o histórico guardado e hoje: o histórico de EUR/USD recomeça a partir do que o provedor tem.",
     ]);
+  });
+});
+
+describe("setupIncompleteLine", () => {
+  it("names the capital and every pair without a spread", () => {
+    expect(
+      setupIncompleteLine({ capitalMissing: true, pairsWithoutSpread: ["EURUSD", "USDJPY"] }),
+    ).toBe("o capital; o spread de EUR/USD, USD/JPY");
+  });
+
+  it("names only what is missing", () => {
+    expect(setupIncompleteLine({ capitalMissing: false, pairsWithoutSpread: ["GBPUSD"] })).toBe(
+      "o spread de GBP/USD",
+    );
+    expect(setupIncompleteLine({ capitalMissing: true, pairsWithoutSpread: [] })).toBe("o capital");
   });
 });
 

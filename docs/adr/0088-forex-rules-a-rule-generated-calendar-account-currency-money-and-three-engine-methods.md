@@ -561,6 +561,8 @@ no way to convert to the account currency; `needed` is
   section 2 describes and the reading's `asOf` beside `stale`, and gives `stale_price` and
   `no_market_price` forex wording on screen (the shared strings speak of a leg and a series);
   **#416** prices its examples with the same calls and reads its defaults from `forexDefaults`.
+  **Dated 2026-12-03**: the BRL equivalent is delivered as a second pricing over PTAX rows in the
+  view, not as a nullable field on `AccountMoney` (ADR-0090 section 7).
 - There is no forex `dataWindow`: a caller loads the referenced instruments of section 5, from
   the oldest `openedAt` when it marks held operations. A mark needs some price visible at or
   before every rollover since then, or that operation's swap, and with it equity, is `null`.

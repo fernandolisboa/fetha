@@ -12,8 +12,18 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 
 import type { ForexDataProvider } from "./forex-data-provider";
+import { findMyForexIdeas } from "./find-my-forex-ideas";
+import { ForexIdeasRepository } from "./forex-ideas-repository";
+import {
+  brlFromSnapshot,
+  cardModelFor,
+  forexIdeaOutcomeCopy,
+  storedIdeaToFound,
+  type ForexIdeasActionView,
+} from "./forex-ideas-view";
 import { forexNow } from "./forex-now";
 import { ForexRepository } from "./forex-repository";
 import {
@@ -28,12 +38,16 @@ import { normalizePairs } from "./normalize-pairs";
 import { createForexProvider } from "./provider-factory";
 import { oandaTokenSchema, twelveDataKeySchema } from "./provider-key-schema";
 import { refreshForexData, type RefreshResult } from "./refresh";
+import { scoreDueForexIdeas } from "./score-due-forex-ideas";
+import { toNewForexIdea } from "./store-forex-idea";
 import { forexStudySettingsPatchSchema, type ForexStudySettings } from "./study-settings";
 
 const SETTINGS_PATH = "/configuracoes";
+const FOREX_PATH = "/forex";
 const KEY_RATE_LIMIT = { windowSeconds: 60, max: 5 };
 const PAIRS_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 const REFRESH_RATE_LIMIT = { windowSeconds: 60, max: 6 };
+const IDEAS_RATE_LIMIT = { windowSeconds: 60, max: 6 };
 const STUDY_SETTINGS_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
 export type ForexKeyActionResult =
@@ -196,5 +210,76 @@ export async function refreshForexDataAction(): Promise<RefreshForexActionResult
     });
     revalidatePath(SETTINGS_PATH, "layout");
     return result;
+  });
+}
+
+// Replaces `refreshForexDataAction` for the desk (docs/adr/0090 section 5, step 1): the same
+// refresh of section 4, then the scoring of due ideas (section 9), on the refresh's own rate
+// limit. Same result shape as the action it replaces, so the desk's `ForexRefreshState` needs no
+// change.
+export async function syncForexAction(): Promise<RefreshForexActionResult> {
+  return rateLimited("forex/refresh", REFRESH_RATE_LIMIT, async () => {
+    const user = await requireUser();
+    const now = await forexNow();
+    const secret = readBetterAuthSecret();
+    const result = await refreshForexData(getDb(), user, { now, secret });
+    await scoreDueForexIdeas(getDb(), user, { now, secret });
+    revalidatePath(FOREX_PATH, "layout");
+    return result;
+  });
+}
+
+export type FindForexIdeasActionResult =
+  | { status: "ok"; view: ForexIdeasActionView }
+  | { status: "error"; error: "rate_limited" | "unavailable" };
+
+// docs/adr/0090 section 5, step 2: one signal run per enabled strategy × pair, stored under the
+// open-idea rule (section 8), returned as a client-safe view model — card models for what this
+// click found, and fixed copy for every strategy × pair with no idea (section 11: never an
+// engine message). The user's currently open ideas are the page's own read
+// (`getMyForexIdeasAndRecord`), not this click's.
+export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult> {
+  return rateLimited("forex/ideas", IDEAS_RATE_LIMIT, async () => {
+    const user = await requireUser();
+    await recordAccess("forex_read");
+    const db = getDb();
+    const now = await forexNow();
+    const results = await findMyForexIdeas(user, now);
+    const ideasRepository = new ForexIdeasRepository(db, user);
+
+    const cards: ForexIdeasActionView["cards"] = [];
+    const outcomes: ForexIdeasActionView["outcomes"] = [];
+    for (const result of results) {
+      if (result.kind !== "idea") {
+        outcomes.push({
+          strategyId: result.strategyId,
+          pair: result.pair,
+          message: forexIdeaOutcomeCopy(result),
+        });
+        continue;
+      }
+      const newIdea = toNewForexIdea(result);
+      if (newIdea === null) continue;
+      const stored = await ideasRepository.storeIfNew(newIdea);
+      if (stored.status === "unreadable") continue;
+      // "Already open" can name an older idea than the one just priced (section 8: the same side
+      // continuing): the card then redraws from what is actually open, not from this click's
+      // fresh pricing.
+      const model =
+        stored.status === "stored"
+          ? cardModelFor(result, result.brl)
+          : cardModelFor(storedIdeaToFound(stored.idea), brlFromSnapshot(stored.idea));
+      if (model === null) continue;
+      cards.push({
+        ideaId: stored.idea.id,
+        isNew: stored.status === "stored",
+        // docs/adr/0090 section 8: this click's own signal bar time, kept only to tell the open
+        // idea it matched "o sinal continua (<time>)"; a brand new idea has nothing to continue.
+        continuesAt: stored.status === "already_open" ? result.signal.at : null,
+        model,
+      });
+    }
+
+    return { status: "ok", view: { cards, outcomes } };
   });
 }

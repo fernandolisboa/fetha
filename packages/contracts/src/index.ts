@@ -304,6 +304,17 @@ export {
   type FilingTopic,
 } from "./filing-label";
 export {
+  forexCloseReasonSchema,
+  forexEntrySignalSchema,
+  forexMissedEntryReasonSchema,
+  forexOperationPricingSchema,
+  forexSideSchema,
+  forexSimulatedOperationSchema,
+  type ForexEntrySignal,
+  type ForexOperationPricing,
+  type ForexSimulatedOperation,
+} from "./forex-persisted";
+export {
   companyFundamentalsFlagSchema,
   companyFundamentalsSchema,
   companyFundamentalsStatusSchema,

@@ -142,6 +142,15 @@ const en = {
     failedPair: (pair: string, reason: string) => `${pair} was not updated: ${reason}.`,
     and: "and",
   },
+  recommendations: {
+    start: "Find recommendations",
+    stop: "Stop",
+    findingIdeas: "Reading signals…",
+    stoppedByUser: "Stopped.",
+    rateLimited: "Too many requests recently. Try again in a moment.",
+    timeCap: "Stopped after 10 minutes of retries.",
+    error: "Couldn't do that right now. Try again in a moment.",
+  },
   pairList: {
     title: "Pairs",
     empty: "No bar for this pair yet.",
@@ -262,6 +271,66 @@ const en = {
       ],
     },
   } satisfies Record<ForexCatalogId, { summary: string; departures: string[] }>,
+  card: {
+    title: (side: "buy" | "sell", pairLabel: string) =>
+      `${side === "buy" ? "Buy" : "Sell"} ${pairLabel}`,
+    sentenceWithTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      reward: string,
+      target: string,
+      stop: string,
+    ) =>
+      `${title}: risk ${risk}${brl === null ? "" : ` (${brl})`} to make up to ${reward} if the price reaches ${target} before ${stop}.`,
+    sentenceNoTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      stop: string,
+      stopVerb: string,
+      bars: number,
+      timeframeWord: string,
+    ) =>
+      `${title}: risk ${risk}${brl === null ? "" : ` (${brl})`} if the price ${stopVerb} ${stop}; no target, exits by the strategy's rule or in up to ${String(bars)} ${timeframeWord} bars.`,
+    stopVerb: { buy: "falls to", sell: "rises to" },
+    timeframeWord: { "60m": "hourly", "240m": "4-hour", D1: "daily" },
+    figures: {
+      risk: "Risk",
+      reward: "Gain up to",
+      noTarget: "no target",
+      rewardToRisk: "Gain ÷ risk",
+    },
+    levels: {
+      entryLabel: "Entry",
+      entry: (date: string) => `Close of ${date}; the strategy enters at the next open`,
+      stop: "Stop",
+      target: "Target",
+      noTargetExits: "No target: exits by the strategy's rule or its time limit",
+    },
+    size: {
+      units: "Size",
+      lots: "Lots",
+      margin: "Margin",
+      marginSource: { leverage: "leverage", rate: "broker's rate", esma_default: "ESMA default" },
+      marginHint: (leverage: string, source: string) => `leverage ${leverage}, ${source}`,
+    },
+    costs: {
+      spread: "Spread",
+      spreadSource: { quote: "from the broker's current quote", settings: "from your setting" },
+      slippage: "Slippage",
+      swapPerNight: "Swap per night",
+      swapNotModeled: "swap not included: Twelve Data does not report rates",
+      timeLimitLabel: "Time limit: closes by",
+    },
+    brl: {
+      ptaxLabel: "PTAX",
+      ptaxOf: "of",
+      stale: "outdated",
+      missing: "R$ —, no PTAX",
+    },
+    details: { title: "Details", indicators: "Indicator readings at the signal bar" },
+  },
   rule: {
     side: { long: "Buy", short: "Sell" },
     entry: "Enters when, at the bar's close:",
@@ -304,6 +373,40 @@ const en = {
     time: (bars: number) => `Exits after ${String(bars)} ${bars === 1 ? "bar" : "bars"}`,
     fixedRisk: (percent: string) =>
       `Risks ${percent} of the capital per operation, or the risk you set in the study account`,
+  },
+  // docs/adr/0090 section 11: fixed copy for a strategy×pair with no idea, never an engine
+  // message (`engineErrorCopy` covers `engine_error`'s own code/path mapping).
+  outcomes: {
+    no_signal: "No signal at the close of this pair.",
+    awaiting_data: "Waiting for fresher data for this pair.",
+    spread_missing: "Set a spread for this pair in the study account to get ideas.",
+    no_room: "No room: the target is already behind the entry.",
+    insufficientData: (pairs: string[]) =>
+      `To convert into the account currency, add ${pairs.join(", ")} to the pair list.`,
+  },
+  ideas: {
+    openTitle: "Open ideas",
+    newTitle: "New ideas",
+    outcomesTitle: "No idea this time",
+    openedBadge: (bars: number) =>
+      bars === 0 ? "Open this bar" : `Open ${String(bars)} ${bars === 1 ? "bar" : "bars"}`,
+    continuesBadge: (at: string) => `Signal continues (${at})`,
+    newBadge: "New",
+  },
+  record: {
+    title: "How the ideas aged",
+    scored: "Scored",
+    notFilled: "Not executed",
+    unscorable: "No data",
+    pnlSum: "Summed result",
+    pnlAverage: "Average per closed idea",
+    reason: {
+      target: "Target",
+      stop: "Stop",
+      condition: "Exit rule",
+      time: "Time",
+      stop_out: "Stop-out",
+    },
   },
 };
 
@@ -449,6 +552,15 @@ const ptBR: typeof en = {
     failedPair: (pair: string, reason: string) => `${pair} não foi atualizado: ${reason}.`,
     and: "e",
   },
+  recommendations: {
+    start: "Buscar recomendações",
+    stop: "Parar",
+    findingIdeas: "Lendo sinais…",
+    stoppedByUser: "Busca interrompida.",
+    rateLimited: "Muitas tentativas em pouco tempo. Tente de novo em instantes.",
+    timeCap: "Parou depois de 10 minutos de tentativas.",
+    error: "Não deu para fazer isso agora. Tente de novo em instantes.",
+  },
   pairList: {
     title: "Pares",
     empty: "Nenhum candle deste par ainda.",
@@ -569,6 +681,70 @@ const ptBR: typeof en = {
       ],
     },
   },
+  card: {
+    title: (side: "buy" | "sell", pairLabel: string) =>
+      `${side === "buy" ? "Compra" : "Venda"} ${pairLabel}`,
+    sentenceWithTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      reward: string,
+      target: string,
+      stop: string,
+    ) =>
+      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} para ganhar até ${reward} se o preço chegar a ${target} antes de ${stop}.`,
+    sentenceNoTarget: (
+      title: string,
+      risk: string,
+      brl: string | null,
+      stop: string,
+      stopVerb: string,
+      bars: number,
+      timeframeWord: string,
+    ) =>
+      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} se o preço ${stopVerb} ${stop}; sem alvo, sai pela regra da estratégia ou em até ${String(bars)} barras ${timeframeWord}.`,
+    stopVerb: { buy: "cair a", sell: "subir a" },
+    timeframeWord: { "60m": "de 1 hora", "240m": "de 4 horas", D1: "diárias" },
+    figures: {
+      risk: "Arrisca",
+      reward: "Ganha até",
+      noTarget: "sem alvo",
+      rewardToRisk: "Ganho ÷ risco",
+    },
+    levels: {
+      entryLabel: "Entrada",
+      entry: (date: string) => `Fechamento de ${date}; a estratégia entra na abertura seguinte`,
+      stop: "Stop",
+      target: "Alvo",
+      noTargetExits: "Sem alvo: sai pela regra da estratégia ou pelo limite de tempo",
+    },
+    size: {
+      units: "Tamanho",
+      lots: "Lotes",
+      margin: "Margem",
+      marginSource: {
+        leverage: "alavancagem",
+        rate: "taxa da corretora",
+        esma_default: "padrão ESMA",
+      },
+      marginHint: (leverage: string, source: string) => `alavancagem ${leverage}, ${source}`,
+    },
+    costs: {
+      spread: "Spread",
+      spreadSource: { quote: "da cotação atual da corretora", settings: "da sua configuração" },
+      slippage: "Deslizamento",
+      swapPerNight: "Swap por noite",
+      swapNotModeled: "swap não incluído: a Twelve Data não informa as taxas",
+      timeLimitLabel: "Limite de tempo: encerra até",
+    },
+    brl: {
+      ptaxLabel: "PTAX",
+      ptaxOf: "de",
+      stale: "desatualizada",
+      missing: "R$ —, sem PTAX",
+    },
+    details: { title: "Detalhes", indicators: "Leituras dos indicadores no candle do sinal" },
+  },
   rule: {
     side: { long: "Compra", short: "Venda" },
     entry: "Entra quando, no fechamento do candle:",
@@ -611,6 +787,40 @@ const ptBR: typeof en = {
     time: (bars: number) => `Sai depois de ${String(bars)} ${bars === 1 ? "candle" : "candles"}`,
     fixedRisk: (percent: string) =>
       `Arrisca ${percent} do capital por operação, ou o risco que você definir na conta de estudo`,
+  },
+  outcomes: {
+    no_signal: "Sem sinal no fechamento deste par.",
+    awaiting_data: "Esperando dados mais novos para este par.",
+    spread_missing: "Defina um spread para este par na conta de estudo para ter ideias.",
+    no_room: "Sem espaço: o alvo já está atrás da entrada.",
+    insufficientData: (pairs: string[]) =>
+      `Para converter para a moeda da conta, adicione ${pairs.join(", ")} à lista de pares.`,
+  },
+  ideas: {
+    openTitle: "Ideias em aberto",
+    newTitle: "Novas ideias",
+    outcomesTitle: "Sem ideia desta vez",
+    openedBadge: (bars: number) =>
+      bars === 0
+        ? "Aberta neste candle"
+        : `Aberta há ${String(bars)} ${bars === 1 ? "barra" : "barras"}`,
+    continuesBadge: (at: string) => `Sinal continua (${at})`,
+    newBadge: "Nova",
+  },
+  record: {
+    title: "Como as ideias envelheceram",
+    scored: "Avaliadas",
+    notFilled: "Não executadas",
+    unscorable: "Sem dados",
+    pnlSum: "Resultado somado",
+    pnlAverage: "Média por ideia encerrada",
+    reason: {
+      target: "Alvo",
+      stop: "Stop",
+      condition: "Regra de saída",
+      time: "Tempo",
+      stop_out: "Stop-out",
+    },
   },
 };
 

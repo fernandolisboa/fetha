@@ -8,6 +8,7 @@ import { exchangeRatePointSchema } from "../adapters/bacen-sgs/schema";
 import {
   exchangeRateSeries,
   latestExchangeRate,
+  latestExchangeRateAt,
   latestExchangeRateDate,
   upsertExchangeRates,
 } from "./exchange-rate-repository";
@@ -84,5 +85,27 @@ describe("upsertExchangeRates", () => {
   it("is a no-op on an empty batch", async () => {
     const db = getDb();
     expect(await upsertExchangeRates(db, [])).toBe(0);
+  });
+});
+
+describe("latestExchangeRateAt", () => {
+  it("reads the newest point at or before an instant, never a later one", async () => {
+    const db = getDb();
+    await upsertExchangeRates(db, [pointOne, pointTwo]);
+
+    expect(
+      await latestExchangeRateAt(db, PAIR, new Date("2026-10-08T16:30:00.000Z")),
+    ).toMatchObject({ date: DATE_2 });
+    expect(
+      await latestExchangeRateAt(db, PAIR, new Date("2026-10-08T12:00:00.000Z")),
+    ).toMatchObject({ date: DATE_1 });
+    expect(
+      await latestExchangeRateAt(db, PAIR, new Date("2026-10-07T00:00:00.000Z")),
+    ).toBeUndefined();
+  });
+
+  it("returns undefined for a pair with no stored point", async () => {
+    const db = getDb();
+    expect(await latestExchangeRateAt(db, "EURBRL", new Date())).toBeUndefined();
   });
 });
