@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 
-import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   tickerSchema,
@@ -10,6 +9,7 @@ import {
 
 import type { CashEntryKind } from "../schema";
 
+import { headerIndexes, normalize, parseNumber, parseSession, text } from "./cells";
 import type { Cell } from "./read-xlsx";
 
 export interface ImportedCashEntry {
@@ -51,80 +51,6 @@ const REQUIRED: readonly (keyof typeof COLUMNS)[] = [
   "amount",
 ];
 
-const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-const MS_PER_DAY = 86_400_000;
-
-function normalize(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function text(cell: Cell | undefined): string {
-  return cell ? cell.value.trim() : "";
-}
-
-function headerIndexes(row: Cell[]): Partial<Record<keyof typeof COLUMNS, number>> {
-  const indexes: Partial<Record<keyof typeof COLUMNS, number>> = {};
-  row.forEach((cell, index) => {
-    const name = normalize(text(cell));
-    for (const [key, header] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string][]) {
-      if (name === header) {
-        indexes[key] = index;
-      }
-    }
-  });
-  return indexes;
-}
-
-function parseSession(cell: Cell | undefined): string | null {
-  if (!cell) {
-    return null;
-  }
-  if (cell.type === "number") {
-    const serial = Number(cell.value);
-    if (!Number.isInteger(serial) || serial <= 0) {
-      return null;
-    }
-    return new Date(EXCEL_EPOCH_MS + serial * MS_PER_DAY).toISOString().slice(0, 10);
-  }
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(cell.value.trim());
-  if (!match) {
-    return null;
-  }
-  const [, day = "", month = "", year = ""] = match;
-  const iso = `${year}-${month}-${day}`;
-  const parsed = new Date(`${iso}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? iso : null;
-}
-
-function ptBrNumber(value: string): string | null {
-  const compact = value.replace(/R\$/g, "").replace(/\s/g, "");
-  if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(compact)) {
-    return null;
-  }
-  return compact.replace(/\./g, "").replace(",", ".");
-}
-
-function parseNumber(cell: Cell | undefined): Decimal | null {
-  if (!cell) {
-    return null;
-  }
-  const raw = cell.type === "number" ? cell.value : ptBrNumber(cell.value);
-  if (raw === null) {
-    return null;
-  }
-  try {
-    const value = new Decimal(raw);
-    return value.isFinite() ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 // `Movimentação` is exactly one of these three (docs/adr/0091): every other
 // value (trades, "Transferência - Liquidação", "- Transferido" variants,
 // subscriptions, bonus shares) is `unsupported_movement`.
@@ -149,16 +75,23 @@ function tickerOfProduct(value: string): string {
 }
 
 // docs/adr/0091: the B3 investor area's "Movimentação" export, columns found by header name like
-// ADR-0021 item 7's own Negociação reader. Skipped rows are counted, never silently dropped.
+// ADR-0021 item 7's own Negociação reader. `Movimentação` is classified first, like
+// `parseNegotiationRows` classifies `Mercado` first: a row of a kind this table never imports
+// (a trade, a transfer, a subscription) is skipped before `Entrada/Saída` is even read, so a
+// malformed value in an irrelevant column of an already-skipped row never fails the whole
+// import. Skipped rows are counted, never silently dropped.
 export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult {
   const headerRow = rows.findIndex((row) => {
-    const indexes = headerIndexes(row);
+    const indexes = headerIndexes(row, COLUMNS);
     return REQUIRED.every((key) => indexes[key] !== undefined);
   });
   if (headerRow === -1) {
     return { ok: false, error: "missing_columns" };
   }
-  const columns = headerIndexes(rows[headerRow] ?? []) as Record<keyof typeof COLUMNS, number>;
+  const columns = headerIndexes(rows[headerRow] ?? [], COLUMNS) as Record<
+    keyof typeof COLUMNS,
+    number
+  >;
 
   const entries: ImportedCashEntry[] = [];
   const skipped: Record<MovementSkipReason, number> = { debit: 0, unsupported_movement: 0 };
@@ -171,18 +104,18 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
     }
     const invalid = { ok: false as const, error: "invalid_row" as const, row: index + 1 };
 
+    const kind = MOVEMENT_KIND[normalize(text(row[columns.movement]))];
+    if (kind === undefined) {
+      skipped.unsupported_movement += 1;
+      continue;
+    }
+
     const entrySide = parseEntrySide(text(row[columns.entrySide]));
     if (entrySide === null) {
       return invalid;
     }
     if (entrySide === "debit") {
       skipped.debit += 1;
-      continue;
-    }
-
-    const kind = MOVEMENT_KIND[normalize(text(row[columns.movement]))];
-    if (kind === undefined) {
-      skipped.unsupported_movement += 1;
       continue;
     }
 
@@ -193,13 +126,15 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
     const quantity = parseNumber(row[columns.quantity]);
     const unitPrice = parseNumber(row[columns.unitPrice]);
     const institution = text(row[columns.institution]);
+    const amountCentavos = amount?.times(100).round().toNumber();
     if (
       !creditedOn ||
       !parsedTicker.success ||
       !amount ||
       amount.isNegative() ||
-      amount.isZero() ||
-      (quantity !== null && (!quantity.isInteger() || quantity.isNegative())) ||
+      amountCentavos === undefined ||
+      amountCentavos <= 0 ||
+      (quantity !== null && (!quantity.isInteger() || !quantity.isPositive())) ||
       (unitPrice !== null && unitPrice.isNegative())
     ) {
       return invalid;
@@ -222,7 +157,7 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
       creditedOn,
       quantity: quantity?.toNumber() ?? null,
       amountPerShare: unitPrice ? decimalStringSchema.parse(unitPrice.toFixed()) : null,
-      amountCentavos: amount.times(100).round().toNumber(),
+      amountCentavos,
       institution,
       importKey: createHash("sha256")
         .update(`${identity}#${String(occurrence)}`)
