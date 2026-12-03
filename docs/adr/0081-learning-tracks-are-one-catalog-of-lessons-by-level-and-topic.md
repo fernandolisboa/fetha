@@ -269,5 +269,5 @@ figures.
    `margin-level-and-stop-out` and `swap-and-sizing-by-risk` at `intermediate`; each placed at the
    end of its level in `catalog.json`, after part 1's own forex lessons at `first-steps` and
    `advanced`, keeping Jornada order by level. `content.test.ts`'s `FOREX_LESSON_IDS` (the
-   shortest/longest-option bias check, both locales) grows to cover all nine forex lessons now
+   shortest/longest-option bias check, both locales) grows to cover all twelve forex lessons now
    shipped.
