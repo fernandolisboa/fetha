@@ -4,7 +4,13 @@ export {
   sessionDateToDisplayDate,
   type CloseFreshness,
 } from "./close-freshness";
-export { ingest, type IngestOptions, type IngestOutcome, type SourceOutcome } from "./ingest";
+export {
+  ingest,
+  isOffCriticalPathSource,
+  type IngestOptions,
+  type IngestOutcome,
+  type SourceOutcome,
+} from "./ingest";
 export { loadCandleSeries } from "./candle-series";
 export { loadAssetReading } from "./asset-reading";
 export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view";
@@ -86,6 +92,7 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export {
   exchangeRateSeries,
   latestExchangeRate,
+  latestExchangeRateAt,
   type ExchangeRateRow,
 } from "./repositories/exchange-rate-repository";
 export { companyFilingsForInstrument, type CompanyFilingsView } from "./company-filing-queries";
@@ -99,3 +106,16 @@ export {
   type CompanyFilingOfCompany,
   type CompanyOfTicker,
 } from "./repositories/company-filing-repository";
+export { companyStatementsForSnapshot } from "./repositories/company-statement-repository";
+export type { CompanySectorEntry, CompanyStatement } from "./adapters/cvm/schema";
+// The Magic Formula's inputs besides statements and candles (docs/adr/0087):
+// shared reference data, read whole by the nightly snapshot.
+export { allListedShares, newestListedShareSession } from "./repositories/listed-share-repository";
+export { buildCompanyFundamentalsView } from "./fundamentals-view";
+export type { ListedShare } from "./adapters/b3-instruments/schema";
+export {
+  allCompanySectors,
+  allCompanyTickers,
+  type CompanyTickerRow,
+} from "./repositories/company-filing-repository";
+export type { CompanySector, ListedShareClass } from "./schema";

@@ -23,6 +23,7 @@ export const topicIds = [
   "risk",
   "b3-rules",
   "using-fetha",
+  "forex",
 ] as const;
 export const topicIdSchema = z.enum(topicIds);
 export type TopicId = z.infer<typeof topicIdSchema>;

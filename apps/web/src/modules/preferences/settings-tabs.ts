@@ -1,4 +1,11 @@
-export const settingsTabs = ["aparencia", "risco", "ia", "conta", "administracao"] as const;
+export const settingsTabs = [
+  "aparencia",
+  "risco",
+  "ia",
+  "forex",
+  "conta",
+  "administracao",
+] as const;
 
 export type SettingsTab = (typeof settingsTabs)[number];
 

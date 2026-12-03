@@ -6,6 +6,7 @@ import {
   getMyLessonsOverview,
   LessonGroupSection,
   LevelSection,
+  moduleHrefForTopic,
   t,
   ViewSwitch,
   type LessonsView,
@@ -56,7 +57,11 @@ export default async function LearnPage({
           {columns(temasGroups).map((column, index) => (
             <div key={index} className="flex min-w-0 flex-col gap-[14px]">
               {column.map((group) => (
-                <LessonGroupSection key={group.topic} group={group} />
+                <LessonGroupSection
+                  key={group.topic}
+                  group={group}
+                  moduleHref={moduleHrefForTopic(group.topic)}
+                />
               ))}
             </div>
           ))}

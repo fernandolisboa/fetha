@@ -1,6 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { Condition, IndicatorSpec, LegTemplate, Timeframe } from "@fetha/contracts";
+import type {
+  Condition,
+  IndicatorSpec,
+  LegTemplate,
+  StrategyTimeframe,
+  Timeframe,
+} from "@fetha/contracts";
 import type { StrategyVersion, TradingSession } from "../api";
 import { dataWindow } from "../internal/data-window";
 import { instantMs } from "../internal/instant";
@@ -13,7 +19,13 @@ import { decimalString } from "../test/support";
 // isAtOrBefore/isAfter off-by-one in the session walk-back would break (a mutant of either can
 // only ever widen the window, so a one-sided "holds enough" assertion cannot see it).
 
-const minutesOf: Record<Timeframe, number | null> = { "15m": 15, "30m": 30, "60m": 60, D1: null };
+const minutesOf: Record<Timeframe, number | null> = {
+  "15m": 15,
+  "30m": 30,
+  "60m": 60,
+  "240m": 240,
+  D1: null,
+};
 const HOUR = 3_600_000;
 
 // Session lengths as short as 15 minutes are drawn on purpose: a session shorter than one bar of
@@ -79,6 +91,14 @@ function candlesNeeded(spec: IndicatorSpec): number {
     case "rsi":
     case "atr":
       return spec.length * 6;
+    case "adx":
+      return spec.length * 12;
+    case "donchian_high":
+    case "donchian_low":
+      return spec.length + 1;
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return spec.length;
     case "iv_rank":
       return 1;
   }
@@ -86,8 +106,21 @@ function candlesNeeded(spec: IndicatorSpec): number {
 
 const specArbitrary: fc.Arbitrary<IndicatorSpec> = fc.oneof(
   fc.record({
-    kind: fc.constantFrom("sma" as const, "ema" as const, "rsi" as const, "atr" as const),
+    kind: fc.constantFrom(
+      "sma" as const,
+      "ema" as const,
+      "rsi" as const,
+      "atr" as const,
+      "adx" as const,
+      "donchian_high" as const,
+      "donchian_low" as const,
+    ),
     length: fc.integer({ min: 1, max: 6 }),
+  }),
+  fc.record({
+    kind: fc.constantFrom("bollinger_upper" as const, "bollinger_lower" as const),
+    length: fc.integer({ min: 2, max: 6 }),
+    deviations: fc.constant(decimalString("2")),
   }),
   fc.record({
     kind: fc.constant("iv_rank" as const),
@@ -95,7 +128,10 @@ const specArbitrary: fc.Arbitrary<IndicatorSpec> = fc.oneof(
   }),
 );
 
-function strategyReading(specs: readonly IndicatorSpec[], timeframe: Timeframe): StrategyVersion {
+function strategyReading(
+  specs: readonly IndicatorSpec[],
+  timeframe: StrategyTimeframe,
+): StrategyVersion {
   const conditions = specs.map((indicator): Condition => ({
     kind: "compare",
     left: { kind: "indicator", indicator },
@@ -129,7 +165,7 @@ function strategyReading(specs: readonly IndicatorSpec[], timeframe: Timeframe):
 const caseArbitrary = fc
   .record({
     sessionMinutes: fc.array(fc.integer({ min: 15, max: 420 }), { minLength: 20, maxLength: 40 }),
-    timeframe: fc.constantFrom<Timeframe>("D1", "15m", "30m", "60m"),
+    timeframe: fc.constantFrom<StrategyTimeframe>("D1", "15m", "30m", "60m"),
     specs: fc.array(specArbitrary, { minLength: 1, maxLength: 3 }),
     // An anchor on a session boundary (its open or close) or at any quarter hour within it.
     anchorSession: fc.nat(),

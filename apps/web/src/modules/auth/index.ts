@@ -23,6 +23,7 @@ export { AuthShell } from "./components/auth-shell";
 export { readE2EVerificationLink } from "./e2e-verification-link";
 export {
   isProductionDeployment,
+  readE2EForexReplay,
   readE2EInstrumentsRecordingsDirectory,
   readE2ESecret,
 } from "./env";

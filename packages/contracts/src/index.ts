@@ -66,9 +66,43 @@ export {
   type SignedQuantity,
   type Ticker,
 } from "./scalars";
-export { timeframeSchema, timeframes, type Timeframe } from "./timeframe";
+export {
+  strategyTimeframeSchema,
+  strategyTimeframes,
+  timeframeSchema,
+  timeframes,
+  type StrategyTimeframe,
+  type Timeframe,
+} from "./timeframe";
+export {
+  forexAccountCurrencies,
+  forexAccountCurrencySchema,
+  forexAccountSchema,
+  forexInstrumentSchema,
+  forexMarginRuleSchema,
+  forexPairSchema,
+  forexRolloverNightsSchema,
+  forexSizeSchema,
+  forexSwapRatesSchema,
+  forexTimeframes,
+  forexTimeframeSchema,
+  forexUnitsSchema,
+  minorUnitsSchema,
+  type ForexAccount,
+  type ForexAccountCurrency,
+  type ForexInstrument,
+  type ForexMarginRule,
+  type ForexPair,
+  type ForexRolloverNights,
+  type ForexSize,
+  type ForexSwapRates,
+  type ForexTimeframe,
+  type ForexUnits,
+  type MinorUnits,
+} from "./forex";
 export {
   indicatorKinds,
+  indicatorSpecKey,
   indicatorSpecSchema,
   MAX_INDICATOR_LENGTH,
   MAX_IV_RANK_LOOKBACK_SESSIONS,
@@ -138,6 +172,27 @@ export {
   type LimitMode,
 } from "./backtest-report";
 export { catalogEntrySchema, catalogSchema, type CatalogEntry } from "./catalog-entry";
+export {
+  forexLevelSchema,
+  forexSideRulesSchema,
+  forexStrategyCatalogEntrySchema,
+  forexStrategyCatalogSchema,
+  forexStrategyDefinitionInputSchema,
+  forexStrategyDefinitionSchema,
+  forexStrategyEvidenceLevels,
+  forexStrategyEvidenceSchema,
+  forexStrategyReferenceSchema,
+  forexExitRuleSchema,
+  MAX_FOREX_CONDITION_NODES,
+  type ForexExitRule,
+  type ForexLevel,
+  type ForexSideRules,
+  type ForexStrategyCatalog,
+  type ForexStrategyCatalogEntry,
+  type ForexStrategyDefinition,
+  type ForexStrategyEvidence,
+  type ForexStrategyReference,
+} from "./forex-strategy";
 export {
   expectedMoves,
   expectedMoveSchema,
@@ -248,3 +303,28 @@ export {
   type FilingTone,
   type FilingTopic,
 } from "./filing-label";
+export {
+  forexCloseReasonSchema,
+  forexEntrySignalSchema,
+  forexMissedEntryReasonSchema,
+  forexOperationPricingSchema,
+  forexSideSchema,
+  forexSimulatedOperationSchema,
+  type ForexEntrySignal,
+  type ForexOperationPricing,
+  type ForexSimulatedOperation,
+} from "./forex-persisted";
+export {
+  companyFundamentalsFlagSchema,
+  companyFundamentalsSchema,
+  companyFundamentalsStatusSchema,
+  companySectorSchema,
+  statementBasisSchema,
+  statementFormSchema,
+  type CompanyFundamentals,
+  type CompanyFundamentalsFlag,
+  type CompanyFundamentalsStatus,
+  type CompanySector,
+  type StatementBasis,
+  type StatementForm,
+} from "./company-fundamentals";

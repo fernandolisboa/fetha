@@ -36,7 +36,7 @@ user_id)` replaces the old self-FK.
 - A partial unique index on `user_id where kind = 'real'` allows at most one real portfolio per
   user.
 
-Migration 0054 backfills the data. It creates one real portfolio, named "Real", for every existing
+Migration 0060 backfills the data. It creates one real portfolio, named "Real", for every existing
 user and moves every existing fill and operation into it. Both statements are no-ops on a second
 run. `PortfoliosRepository.real()` creates the real portfolio on first use for any account
 registered later. This amends ADR-0021 item 2.

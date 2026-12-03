@@ -137,6 +137,76 @@ describe("account data export", () => {
     ]);
   });
 
+  it("never exports a forex key's ciphertext or the cached prices", async () => {
+    const { userA } = await twoSeededUsers("forex");
+
+    const { text, document } = await readExport(userA);
+
+    expect(text).not.toContain("Ciphertext");
+    expect(text).not.toContain("1.085");
+    expect(document.tables.forex_settings).toEqual([
+      expect.objectContaining({
+        pairs: ["EURUSD"],
+        twelveDataKey: expect.objectContaining({ configured: true, last4: "abcd" }) as unknown,
+        oandaToken: { configured: false, last4: null, updatedAt: null },
+      }),
+    ]);
+    expect(document.tables.forex_candles).toEqual([
+      expect.objectContaining({ source: "twelve_data", pair: "EURUSD", hourlyBars: 1 }),
+    ]);
+  });
+
+  it("exports the forex backfill state", async () => {
+    const { userA } = await twoSeededUsers("forex-backfill");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_backfill_state).toEqual([
+      expect.objectContaining({
+        source: "twelve_data",
+        pair: "EURUSD",
+        exhaustedBefore: "2026-12-01T22:00:00.000Z",
+      }),
+    ]);
+  });
+
+  it("exports the forex study account's values", async () => {
+    const { userA } = await twoSeededUsers("forex-study");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_settings).toEqual([
+      expect.objectContaining({
+        accountCurrency: "EUR",
+        capitalMinor: 1_000_000,
+        riskFraction: "0.01",
+        leverage: "20",
+        slippagePips: "0.3",
+        spreadPips: "1.2",
+        pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+        enabledStrategies: ["fx-trend-sma-50-200"],
+      }),
+    ]);
+  });
+
+  it("exports forex idea identity, definition and signal bar so a score joins back to an idea", async () => {
+    const { userA } = await twoSeededUsers("forex-idea-identity");
+
+    const { document } = await readExport(userA);
+
+    const [idea] = document.tables.forex_ideas ?? [];
+    const [score] = document.tables.forex_idea_scores ?? [];
+    expect(idea).toMatchObject({
+      id: expect.any(String) as unknown,
+      definition: expect.anything() as unknown,
+      definitionDigest: expect.any(String) as unknown,
+      signalSession: expect.any(String) as unknown,
+      signalBar: expect.anything() as unknown,
+      timeLimitEndSession: expect.any(String) as unknown,
+    });
+    expect(score?.ideaId).toBe((idea as { id: string }).id);
+  });
+
   it("never exports password hashes or session tokens", async () => {
     const { userA } = await twoSeededUsers("secrets");
 

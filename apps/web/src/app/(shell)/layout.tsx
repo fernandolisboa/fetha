@@ -11,6 +11,7 @@ import {
   type ExchangeRateRow,
   type CandleRow,
 } from "@/modules/market-data";
+import { getMyForexPlacement } from "@/modules/forex";
 import { TourProvider } from "@/modules/help";
 import { getMyDeclaredCapital } from "@/modules/portfolio";
 import { getPreferences } from "@/modules/preferences";
@@ -39,12 +40,13 @@ export default async function ShellLayout({ children }: { children: ReactNode })
     redirect("/aceitar-termos");
   }
 
-  const [preferences, unreadSignalCount, declaredCapital, usdBrl, ibov] = await Promise.all([
+  const [preferences, unreadSignalCount, declaredCapital, usdBrl, ibov, forex] = await Promise.all([
     getPreferences(),
     getMyUnreadSignalCount(),
     getMyDeclaredCapital(),
     readLatestUsdBrl(),
     readLatestIbov(),
+    readForexPlacement(),
   ]);
 
   return (
@@ -59,6 +61,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
           optionSeries: searchOptionSeriesAction,
           strategies: searchMyStrategiesAction,
         }}
+        forex={{ entry: forex.keySaved, pairs: forex.pairs }}
         usdBrl={usdBrl}
         ibov={ibov}
       >
@@ -91,5 +94,16 @@ async function readLatestIbov(): Promise<CandleRow | null> {
   } catch {
     console.error("shell: latest IBOV11 read failed; market bar chip hidden");
     return null;
+  }
+}
+
+// Same fail-soft shape: a failed read hides the Forex entry and leaves the search on the module's
+// names, never the shell.
+async function readForexPlacement(): Promise<{ keySaved: boolean; pairs: readonly string[] }> {
+  try {
+    return await getMyForexPlacement();
+  } catch {
+    console.error("shell: forex placement read failed; Forex entry hidden");
+    return { keySaved: false, pairs: [] };
   }
 }

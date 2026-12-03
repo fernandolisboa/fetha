@@ -7,6 +7,8 @@ import {
 } from "@fetha/contracts";
 import { z } from "zod";
 
+import { listedShareClassValues } from "../../schema";
+
 export const instrumentOptionSeriesSchema = z.object({
   ticker: tickerSchema,
   isin: z.string().min(1),
@@ -26,3 +28,13 @@ export const instrumentOptionSeriesSchema = z.object({
   settlementStyle: settlementStyleSchema,
 });
 export type InstrumentOptionSeries = z.infer<typeof instrumentOptionSeriesSchema>;
+
+// A cash share or unit and the number of shares issued for its type
+// (`MktCptlstn`, docs/adr/0087), as of the registry's own report date.
+export const listedShareSchema = z.object({
+  ticker: tickerSchema,
+  shareClass: z.enum(listedShareClassValues),
+  shares: z.string().regex(/^[1-9]\d{0,19}$/),
+  session: sessionDateSchema,
+});
+export type ListedShare = z.infer<typeof listedShareSchema>;

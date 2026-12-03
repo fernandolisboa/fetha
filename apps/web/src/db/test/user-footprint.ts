@@ -4,7 +4,7 @@ import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
 import type { Database } from "@/db/client";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { encryptApiKey } from "@/modules/ai-models/crypto";
-import { readBetterAuthSecret } from "@/modules/ai-models/env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 import { aiSettings } from "@/modules/ai-models/schema";
 import { accessLog } from "@/modules/audit/schema";
 import { account, invites, session, termsAcceptances, user } from "@/modules/auth/schema";
@@ -26,6 +26,17 @@ import {
   portfolios,
   riskProfiles,
 } from "@/modules/portfolio/schema";
+import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
+import { sealProviderKey } from "@/modules/forex/key-box";
+import {
+  forexBackfillState,
+  forexCandles,
+  forexIdeaScores,
+  forexIdeas,
+  forexInstrumentSpecs,
+  forexProviderCalls,
+  forexSettings,
+} from "@/modules/forex/schema";
 import { lessonProgress } from "@/modules/learning/schema";
 import { operationPlanRules, planSignals } from "@/modules/plans/schema";
 import { preferences } from "@/modules/preferences/schema";
@@ -128,6 +139,93 @@ export async function seedUserFootprint(
     ),
     apiKeyLast4: "cdef",
     apiKeyUpdatedAt: at,
+  });
+
+  await db.insert(forexSettings).values({
+    userId,
+    pairs: ["EURUSD"],
+    twelveDataKeyCiphertext: sealProviderKey(
+      "footprint0123456789abcd",
+      readBetterAuthSecret(),
+      userId,
+      "twelve_data",
+    ),
+    twelveDataKeyLast4: "abcd",
+    twelveDataKeyUpdatedAt: at,
+    accountCurrency: "EUR",
+    capitalMinor: 1_000_000,
+    riskFraction: "0.01",
+    leverage: "20",
+    slippagePips: "0.3",
+    spreadPips: "1.2",
+    pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+    enabledStrategies: ["fx-trend-sma-50-200"],
+  });
+  await db.insert(forexCandles).values({
+    userId,
+    source: "twelve_data",
+    pair: "EURUSD",
+    time: new Date("2026-12-01T22:00:00Z"),
+    midOpen: "1.08",
+    midHigh: "1.09",
+    midLow: "1.07",
+    midClose: "1.085",
+  });
+  await db.insert(forexInstrumentSpecs).values({
+    userId,
+    pair: "EURUSD",
+    pipSize: "0.0001",
+    displayPrecision: 5,
+    minimumTradeSize: "1",
+    marginRate: "0.0333",
+    fetchedAt: at,
+  });
+  await db.insert(forexProviderCalls).values({
+    userId,
+    source: "twelve_data",
+    credits: 1,
+    calledAt: at,
+  });
+  await db.insert(forexBackfillState).values({
+    userId,
+    source: "twelve_data",
+    pair: "EURUSD",
+    exhaustedBefore: new Date("2026-12-01T22:00:00Z"),
+    checkedAt: at,
+  });
+  const fixtureIdea = await buildFixtureIdea({ strategyId: `footprint-${tag}` });
+  const forexIdea = only(
+    await db
+      .insert(forexIdeas)
+      .values({
+        userId,
+        strategyId: fixtureIdea.strategyId,
+        definition: fixtureIdea.definition,
+        definitionDigest: fixtureIdea.definitionDigest,
+        pair: fixtureIdea.pair,
+        timeframe: fixtureIdea.timeframe,
+        side: fixtureIdea.side,
+        signalAt: new Date(fixtureIdea.signalAt),
+        signalSession: fixtureIdea.signalSession,
+        signalBar: fixtureIdea.signalBar,
+        source: fixtureIdea.source,
+        settings: fixtureIdea.settings,
+        signal: fixtureIdea.signal,
+        pricing: fixtureIdea.pricing,
+        pricingBrl: fixtureIdea.pricingBrl,
+        timeLimitBars: fixtureIdea.timeLimit.bars,
+        timeLimitEndSession: fixtureIdea.timeLimit.endSession,
+        timeLimitEndAt: new Date(fixtureIdea.timeLimit.endAt),
+        engineVersion: fixtureIdea.engineVersion,
+      })
+      .returning({ id: forexIdeas.id }),
+  );
+  await db.insert(forexIdeaScores).values({
+    ideaId: forexIdea.id,
+    userId,
+    outcome: "not_filled",
+    missedReason: "conflicting_sides",
+    engineVersion: fixtureIdea.engineVersion,
   });
 
   const strategy = only(

@@ -7,7 +7,7 @@ import type {
   MacroPoint,
 } from "../api";
 import { decimalString } from "../test/support";
-import { batchTruncationReport } from "./batch-truncation";
+import { batchTruncationReport, collectionTruncationReport } from "./batch-truncation";
 
 const candle = (ticker: string, asOf: string): Candle => ({
   ticker,
@@ -152,6 +152,29 @@ describe("batchTruncationReport", () => {
         dropped: 1,
         reason: "unreferenced_instrument",
       },
+    ]);
+  });
+});
+
+describe("collectionTruncationReport", () => {
+  it("reports one collection's rows after `at` and for unreferenced instruments", () => {
+    const quotes = [
+      { ticker: "EURUSD", asOf: "2024-07-02T10:00:00.000Z" },
+      { ticker: "EURUSD", asOf: "2024-07-02T13:00:00.000Z" },
+      { ticker: "GBPUSD", asOf: "2024-07-02T10:00:00.000Z" },
+    ];
+    expect(
+      collectionTruncationReport(
+        quotes,
+        (q) => q.ticker,
+        (q) => q.asOf,
+        "quotes",
+        ["EURUSD"],
+        "2024-07-02T12:00:00.000Z",
+      ),
+    ).toEqual([
+      { collection: "quotes", ticker: "EURUSD", dropped: 1, reason: "after_at" },
+      { collection: "quotes", ticker: "GBPUSD", dropped: 1, reason: "unreferenced_instrument" },
     ]);
   });
 });

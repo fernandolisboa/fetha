@@ -64,6 +64,58 @@ const roll = {
 };
 
 describe("strategyDefinitionSchema", () => {
+  it("refuses 240m on a B3 definition", () => {
+    const parsed = strategyDefinitionSchema.safeParse({ ...stockOnly, timeframe: "240m" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path).toEqual(["timeframe"]);
+  });
+
+  // docs/adr/0089 section 1, "Refusal in both directions": a forex field or
+  // exit kind on a B3 definition fails here, since the B3 schema is a
+  // strict object with its own exit-rule union.
+  it("refuses instrument: fx_pair on a B3 definition", () => {
+    const parsed = strategyDefinitionSchema.safeParse({ ...stockOnly, instrument: "fx_pair" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]).toMatchObject({
+      code: "unrecognized_keys",
+      keys: ["instrument"],
+    });
+  });
+
+  it("refuses a long side on a B3 definition", () => {
+    const parsed = strategyDefinitionSchema.safeParse({
+      ...stockOnly,
+      long: { entry: stockOnly.entry, exit: [] },
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]).toMatchObject({ code: "unrecognized_keys", keys: ["long"] });
+  });
+
+  it("refuses a short side on a B3 definition", () => {
+    const parsed = strategyDefinitionSchema.safeParse({
+      ...stockOnly,
+      short: { entry: stockOnly.entry, exit: [] },
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]).toMatchObject({ code: "unrecognized_keys", keys: ["short"] });
+  });
+
+  it("refuses a forex exit kind in a B3 definition's exit", () => {
+    const stop = strategyDefinitionSchema.safeParse({
+      ...stockOnly,
+      exit: [{ kind: "stop", level: { kind: "pips", pips: "50" } }],
+    });
+    expect(stop.success).toBe(false);
+    expect(stop.error?.issues[0]?.path).toEqual(["exit", 0, "kind"]);
+
+    const oppositeSignal = strategyDefinitionSchema.safeParse({
+      ...stockOnly,
+      exit: [{ kind: "opposite_signal" }],
+    });
+    expect(oppositeSignal.success).toBe(false);
+    expect(oppositeSignal.error?.issues[0]?.path).toEqual(["exit", 0, "kind"]);
+  });
+
   it("accepts a complete daily options strategy", () => {
     expect(strategyDefinitionSchema.parse(strategy)).toEqual(strategy);
   });

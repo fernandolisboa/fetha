@@ -7,6 +7,7 @@ import type {
   ScoreDecisionsOutcome,
   ScoreResearchOutcome,
 } from "@/modules/decisions";
+import type { FundamentalsSnapshotOutcome } from "@/modules/fundamentals";
 import type { IngestOutcome, SourceOutcome } from "@/modules/market-data";
 import type { RadarScanOutcome, ScoreSuggestionsOutcome } from "@/modules/radar";
 import type { EvaluatePlanSignalsOutcome } from "@/modules/plans";
@@ -18,6 +19,7 @@ import {
   readE2EInstrumentsRecordingsDirectory,
 } from "@/modules/auth";
 import { scoreDueAnalyses, scoreDueDecisions, scoreDueResearch } from "@/modules/decisions";
+import { computeFundamentalsSnapshot } from "@/modules/fundamentals";
 import { ingest, type IngestOptions } from "@/modules/market-data";
 import { evaluatePlanSignals } from "@/modules/plans";
 import { scanRadar, scoreDueSuggestions } from "@/modules/radar";
@@ -28,6 +30,9 @@ import { purgeExpiredNightlyRuns, type NightlyRunPurgeOutcome } from "./nightly-
 
 export interface NightlyJobOptions {
   session?: string;
+  // The owner's manual trigger backfills one past year of CVM statements
+  // per run (docs/adr/0083); the cron never does.
+  backfillCvmFundamentals?: boolean;
 }
 
 export interface NightlyJobOutcome {
@@ -41,6 +46,7 @@ export interface NightlyJobOutcome {
   suggestionScoring: ScoreSuggestionsOutcome;
   researchScoring: ScoreResearchOutcome;
   planSignalScoring: EvaluatePlanSignalsOutcome;
+  fundamentals: FundamentalsSnapshotOutcome | null;
   radar: RadarScanOutcome | null;
   sentiment: SentimentJobOutcome;
   accessLogPurge: AccessLogPurgeOutcome;
@@ -73,6 +79,11 @@ function ingestOptions(options: NightlyJobOptions): IngestOptions {
   const instrumentsRecordingsDirectory = readE2EInstrumentsRecordingsDirectory();
   return {
     ...(options.session ? { session: options.session } : {}),
+    // The e2e suite, the only caller with recordings, never reads past
+    // years' statements, so it does not download them (docs/adr/0083).
+    ...(options.backfillCvmFundamentals && !instrumentsRecordingsDirectory
+      ? { backfillCvmFundamentals: true }
+      : {}),
     ...(instrumentsRecordingsDirectory ? { instrumentsRecordingsDirectory } : {}),
   };
 }
@@ -84,8 +95,9 @@ function ivIndexComputed(result: IngestOutcome): boolean {
 }
 
 // Shared by the cron GET handler and the owner's manual Server Action
-// (#51): both need the exact same purge -> ingest -> evaluate -> score -> plan signals -> radar ->
-// sentiment sequence and response shape, only the caller and its authorization differ.
+// (#51): both need the exact same purge -> ingest -> evaluate -> score -> plan signals ->
+// fundamentals -> radar -> sentiment sequence and response shape, only the caller and its
+// authorization differ.
 export async function runNightlyJob(
   db: Database,
   options: NightlyJobOptions = {},
@@ -121,6 +133,12 @@ export async function runNightlyJob(
   // addendum, ticket #381): target hit, stop hit, roll due, expiry near, written to `plan_signals`
   // — its own store, not the strategy-scoped `signals` table (see the ADR addendum for why).
   const planSignalScoring = await evaluatePlanSignals(db, scoring.asOfSession, { deadlineAt });
+  // The fundamentals snapshot reads the newest session's close once its candles are in
+  // (docs/adr/0087); a failed night leaves the previous snapshot in place.
+  const fundamentals =
+    cotahistSucceeded(result) && result.session
+      ? await computeFundamentalsSnapshot(db, { session: result.session, deadlineAt })
+      : null;
   // The radar reads the newest session's close after everything a user's own data depends on
   // (docs/adr/0066): it is resumable, so whatever the deadline leaves the next run reads.
   const radar =
@@ -143,6 +161,7 @@ export async function runNightlyJob(
     suggestionScoring,
     researchScoring,
     planSignalScoring,
+    fundamentals,
     radar,
     sentiment,
     accessLogPurge,

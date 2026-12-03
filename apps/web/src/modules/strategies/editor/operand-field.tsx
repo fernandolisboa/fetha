@@ -2,22 +2,25 @@
 
 import {
   decimalStringSchema,
-  indicatorKinds,
   MAX_INDICATOR_LENGTH,
   MAX_IV_RANK_LOOKBACK_SESSIONS,
   priceFields,
-  type IndicatorSpec,
   type Operand,
 } from "@fetha/contracts";
 
 import { t } from "../strings";
 import { DecimalField } from "./decimal-field";
+import {
+  editorIndicatorKinds,
+  isEditorIndicator,
+  type EditorIndicatorSpec,
+} from "./editor-indicators";
 import { NumberField } from "./number-field";
 import { SimpleSelect } from "./simple-select";
 
 const operandKinds = ["indicator", "price", "constant"] as const;
 
-function defaultIndicator(): IndicatorSpec {
+function defaultIndicator(): EditorIndicatorSpec {
   return { kind: "sma", length: 20 };
 }
 
@@ -30,6 +33,8 @@ export function OperandField({
   onChange: (value: Operand) => void;
   label: string;
 }) {
+  const indicator =
+    value.kind === "indicator" && isEditorIndicator(value.indicator) ? value.indicator : null;
   return (
     <div className="flex flex-1 flex-col gap-1.5">
       <span className="text-muted-foreground text-xs">{label}</span>
@@ -48,11 +53,11 @@ export function OperandField({
         options={operandKinds.map((kind) => ({ value: kind, label: t.operandKinds[kind] }))}
       />
 
-      {value.kind === "indicator" && (
+      {indicator && (
         <div className="flex gap-1.5">
           <SimpleSelect
             ariaLabel={`${label} · ${t.editor.operand.indicatorKind}`}
-            value={value.indicator.kind}
+            value={indicator.kind}
             onValueChange={(kind) => {
               if (kind === "iv_rank") {
                 onChange({
@@ -66,15 +71,18 @@ export function OperandField({
                 });
               }
             }}
-            options={indicatorKinds.map((kind) => ({ value: kind, label: t.indicatorKinds[kind] }))}
+            options={editorIndicatorKinds.map((kind) => ({
+              value: kind,
+              label: t.indicatorKinds[kind],
+            }))}
           />
           <div className="w-20 shrink-0">
-            {value.indicator.kind === "iv_rank" ? (
+            {indicator.kind === "iv_rank" ? (
               <NumberField
                 min={2}
                 max={MAX_IV_RANK_LOOKBACK_SESSIONS}
                 ariaLabel={`${label} · ${t.editor.operand.indicatorLookback}`}
-                value={value.indicator.lookbackSessions}
+                value={indicator.lookbackSessions}
                 onChange={(lookbackSessions) => {
                   onChange({ kind: "indicator", indicator: { kind: "iv_rank", lookbackSessions } });
                 }}
@@ -84,14 +92,11 @@ export function OperandField({
                 min={1}
                 max={MAX_INDICATOR_LENGTH}
                 ariaLabel={`${label} · ${t.editor.operand.indicatorLength}`}
-                value={value.indicator.length}
+                value={indicator.length}
                 onChange={(length) => {
-                  if (value.indicator.kind === "iv_rank") {
-                    return;
-                  }
                   onChange({
                     kind: "indicator",
-                    indicator: { kind: value.indicator.kind, length },
+                    indicator: { kind: indicator.kind, length },
                   });
                 }}
               />

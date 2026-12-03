@@ -15,15 +15,18 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
 
 - **App shell**: a CSS grid with named areas (header, nav, content). Header 48px: wordmark,
   command search (`Ctrl K`: instrument, option series or strategy; a series opens its own page,
-  `/opcoes/<ticker>`), market bar (IBOV, CDI, the focused instrument's last price and change, data
+  `/opcoes/<ticker>`; a "Módulos" group offers Forex by name or by a pair in the user's list), market bar (IBOV, CDI, the focused instrument's last price and change, data
   freshness: "14:32 · cotação com atraso de 5 min" or "fechamento de ontem"), account menu. Nav: a
   left rail, 200px with icons and labels, 56px collapsed with icons only, state remembered per
   user; seven destinations: Watchlist, Sinais (with an unread count), Estratégias, Carteira, Diário,
-  Aprender, Configurações; declared capital at the rail foot. The radar (ADR-0066) is a tab of the
+  Aprender, Configurações, plus Forex after Estratégias on desktop (rail, Studio's header tabs,
+  Dock) for a user with a saved forex key (ADR-0090); declared capital at the rail foot. The radar (ADR-0066) is a tab of the
   Watchlist page (`/?aba=radar`), never its own destination. Configurações is split into tabs, each with its own URL
   (`/configuracoes/<aba>`): Aparência, Risco, IA, Conta and, for the owner only, Administração;
   `/configuracoes` opens Aparência and links about a missing risk profile open Risco. Under 1024px the rail collapses; under 768px
-  it becomes a 56px bottom tab bar (rare: desktop first): seven equal icon-only cells, like the
+  it becomes a 56px bottom tab bar (rare: desktop first): seven equal icon-only cells (never
+  Forex: eight cells at 320px would fall under 44px; phones reach it from the search and
+  Aprender), like the
   collapsed rail, the active one in `--accent` with a 2px top line, Sinais' unread count as a
   small accent pill; it is fixed to the viewport bottom and the page keeps a gutter its height.
   Installed on a notched phone (`viewport-fit=cover`), the page is inset by

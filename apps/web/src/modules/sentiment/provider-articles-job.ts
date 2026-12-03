@@ -6,14 +6,20 @@ import {
   recordSentimentFetch,
   sentimentFetchesOf,
 } from "./repositories/news-repository";
+import { reserveProviderRequest } from "./repositories/provider-request-repository";
 
 const ITEM_BUDGET_MS = 20_000;
 const REFRESH_AFTER_MS = 20 * 60 * 60 * 1000;
-// Marketaux's free plan allows 100 requests a day across three nightly runs.
+// Marketaux's free plan allows 100 requests a day. The provider's reset hour
+// is not documented, so the budget is counted over any rolling 24 hours,
+// which keeps every calendar day under the quota whatever its time zone. The
+// 80 cover every request Fetha sends, probes after a limit included; the 20
+// left over are for the same key used outside Fetha (docs/adr/0065 addendum).
+const REQUESTS_PER_24_HOURS = 80;
 const MAX_REQUESTS_PER_RUN = 30;
 
 export interface ProviderArticlesOutcome {
-  status: "off" | "ran" | "rate_limited" | "failed";
+  status: "off" | "ran" | "budget_spent" | "rate_limited" | "failed";
   refreshed: number;
   articles: number;
   failed: number;
@@ -60,6 +66,11 @@ export async function refreshProviderArticles(
 
   for (const [index, ticker] of due.entries()) {
     if (index >= MAX_REQUESTS_PER_RUN || Date.now() + ITEM_BUDGET_MS > options.deadlineAt) {
+      outcome.deferred = due.length - index;
+      break;
+    }
+    if (!(await reserveProviderRequest(db, source, REQUESTS_PER_24_HOURS))) {
+      outcome.status = "budget_spent";
       outcome.deferred = due.length - index;
       break;
     }

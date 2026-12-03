@@ -6,13 +6,17 @@ import type {
   Engine,
   EvaluateStrategyInput,
   IndicatorsInput,
+  MarkForexAccountInput,
   MarkToMarketInput,
   Operation,
+  PriceForexOperationInput,
   ProposeSettlementInput,
   RunBacktestInput,
+  RunForexBacktestInput,
   ScoreInput,
   StrategyVersion,
 } from "./api";
+import type { ForexUnits, MinorUnits } from "@fetha/contracts";
 import { ENGINE_VERSION } from "./api";
 import { centavos, confidence, decimalString, quantity } from "./test/support";
 
@@ -142,7 +146,18 @@ describe("engine", () => {
   });
 
   it("implements capabilities, dataWindow and indicators", async () => {
-    expect(engine.capabilities().indicators).toEqual(["sma", "ema", "rsi", "atr", "iv_rank"]);
+    expect(engine.capabilities().indicators).toEqual([
+      "sma",
+      "ema",
+      "rsi",
+      "atr",
+      "iv_rank",
+      "donchian_high",
+      "donchian_low",
+      "bollinger_upper",
+      "bollinger_lower",
+      "adx",
+    ]);
 
     const dwInput: DataWindowInput = {
       strategy,
@@ -571,5 +586,107 @@ describe("engine", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.status).toBe("complete");
+  });
+
+  it("generates a forex calendar through the Engine interface (ADR-0088)", () => {
+    const result = engine.forexCalendar({ from: "2024-07-05", to: "2024-07-08", timeframe: "D1" });
+    expect(result.ok && result.value.sessions.map((s) => s.date)).toEqual([
+      "2024-07-05",
+      "2024-07-08",
+    ]);
+  });
+
+  it("prices a forex operation end to end through the Engine interface, provenance stamped", async () => {
+    const result = await engine.priceForexOperation({
+      view: { ...emptyView, dataVersion: "fx-1", datasetNotes: ["fx"] },
+      at: "2024-07-02T12:00:00.000Z",
+      account: { currency: "USD" },
+      instrument: { pair: "EURUSD" },
+      side: "buy",
+      size: { kind: "units", units: 100000 as ForexUnits },
+      entry: decimalString("1.1000"),
+    } satisfies PriceForexOperationInput);
+    expect(result.ok && result.value.pipValue).toEqual({ currency: "USD", minorUnits: 1000 });
+    expect(result.ok && result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "fx-1",
+      datasetNotes: ["fx"],
+    });
+  });
+
+  it("marks a forex account end to end through the Engine interface", async () => {
+    const result = await engine.markForexAccount({
+      view: emptyView,
+      at: "2024-07-02T12:00:00.000Z",
+      account: { currency: "USD" },
+      cash: 100000 as MinorUnits,
+      operations: [],
+    } satisfies MarkForexAccountInput);
+    expect(result.ok && result.value.totals.equity).toEqual({
+      currency: "USD",
+      minorUnits: 100000,
+    });
+    expect(result.ok && result.value.provenance.engineVersion).toBe(ENGINE_VERSION);
+  });
+
+  it("runs a forex backtest end to end through the Engine interface, provenance stamped (ADR-0089)", async () => {
+    const candle = (session: string, close: string) => ({
+      ticker: "EURUSD",
+      timeframe: "D1" as const,
+      session,
+      asOf: `${session}T21:00:00.000Z`,
+      open: decimalString(close),
+      high: decimalString(close),
+      low: decimalString(close),
+      close: decimalString(close),
+      tradedQuantity: 0,
+    });
+    const result = await engine.runForexBacktest({
+      view: {
+        ...emptyView,
+        candles: [candle("2024-07-01", "1.1000"), candle("2024-07-02", "1.1010")],
+        dataVersion: "fx-1",
+        datasetNotes: ["fx"],
+      },
+      config: {
+        strategy: {
+          id: "fx",
+          definition: {
+            instrument: "fx_pair",
+            name: "never",
+            timeframe: "D1",
+            long: {
+              entry: {
+                kind: "compare",
+                left: { kind: "price", field: "close" },
+                comparator: ">",
+                right: { kind: "constant", value: decimalString("2") },
+              },
+              exit: [{ kind: "stop", level: { kind: "pips", pips: decimalString("50") } }],
+            },
+            sizing: { kind: "fixed_risk", fraction: decimalString("0.01") },
+          },
+        },
+        instrument: { pair: "EURUSD", spreadPips: decimalString("1") },
+        account: { currency: "USD" },
+        period: { from: "2024-07-01", to: "2024-07-02" },
+        initialCapital: 100000 as MinorUnits,
+        slippagePips: decimalString("0.5"),
+        walkForward: null,
+      },
+    } satisfies RunForexBacktestInput);
+    expect(result.ok && result.value.equityCurve.map((point) => point.equity)).toEqual([
+      { currency: "USD", minorUnits: 100000 },
+      { currency: "USD", minorUnits: 100000 },
+    ]);
+    expect(result.ok && result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "fx-1",
+      datasetNotes: ["fx"],
+    });
   });
 });

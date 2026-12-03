@@ -3,10 +3,11 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CvmFileFormatError, parseFcaTickers, parseIpeFilings } from "./parser";
+import { CvmFileFormatError, parseFcaSectors, parseFcaTickers, parseIpeFilings } from "./parser";
 
 // Recorded from dados.cvm.gov.br on 2026-10-13 (ipe_cia_aberta_2026.zip and
-// fca_cia_aberta_2026.zip, both regenerated 2026-10-11): real rows, kept
+// fca_cia_aberta_2026.zip, both regenerated 2026-10-11) and, for the FCA's
+// general table, on 2026-12-02 (regenerated 2026-11-29): real rows, kept
 // latin1 with CRLF line ends as CVM ships them.
 function readFixture(name: string): string {
   return readFileSync(path.join(import.meta.dirname, "fixtures", name), { encoding: "latin1" });
@@ -14,6 +15,7 @@ function readFixture(name: string): string {
 
 const ipeFixture = readFixture("ipe-sample.csv");
 const fcaFixture = readFixture("fca-valor-mobiliario-sample.csv");
+const fcaGeneralFixture = readFixture("fca-geral-sample.csv");
 
 const IPE_HEADER =
   "CNPJ_Companhia;Nome_Companhia;Codigo_CVM;Data_Referencia;Categoria;Tipo;Especie;Assunto;Data_Entrega;Tipo_Apresentacao;Protocolo_Entrega;Versao;Link_Download";
@@ -199,5 +201,116 @@ describe("parseFcaTickers", () => {
       tickers: [{ ticker: "WXYZ3", cnpj: "33333333000133", referenceDate: "2026-06-01" }],
       skipped: 1,
     });
+  });
+});
+
+describe("parseFcaSectors", () => {
+  it("classes each company by the activity it files, holding prefix and all", () => {
+    const { sectors, skipped } = parseFcaSectors(fcaGeneralFixture);
+
+    expect(skipped).toBe(0);
+    expect(sectors).toEqual([
+      {
+        cnpj: "00000000000191",
+        activity: "Bancos",
+        sector: "financial",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "00001180000126",
+        activity: "Emp. Adm. Part. - Energia Elétrica",
+        sector: "utility",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "00070698000111",
+        activity: "Energia Elétrica",
+        sector: "utility",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "00864214000106",
+        activity: "Emp. Adm. Part. - Energia Elétrica",
+        sector: "utility",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "15073274000188",
+        activity: "Emp. Adm. Part. - Sem Setor Principal",
+        sector: "other",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "33000167000101",
+        activity: "Petróleo e Gás",
+        sector: "other",
+        referenceDate: "2026-01-01",
+      },
+      {
+        cnpj: "33592510000154",
+        activity: "Extração Mineral",
+        sector: "other",
+        referenceDate: "2026-01-01",
+      },
+    ]);
+  });
+
+  const header = "CNPJ_Companhia;Data_Referencia;Versao;Setor_Atividade";
+
+  it("keeps each company's newest reference date, and its newest version on a tie", () => {
+    const content = [
+      header,
+      "11.111.111/0001-11;2026-05-01;1;Bancos",
+      "11.111.111/0001-11;2026-03-01;4;Energia Elétrica",
+      "22.222.222/0001-22;2026-01-01;2;Energia Elétrica",
+      "22.222.222/0001-22;2026-01-01;1;Bancos",
+    ].join("\r\n");
+
+    expect(parseFcaSectors(content).sectors.map((row) => [row.cnpj, row.sector])).toEqual([
+      ["11111111000111", "financial"],
+      ["22222222000122", "utility"],
+    ]);
+  });
+
+  it("keeps a company with no activity as other, with no label", () => {
+    const content = [header, "11.111.111/0001-11;2026-05-01;1;"].join("\n");
+
+    expect(parseFcaSectors(content).sectors).toEqual([
+      { cnpj: "11111111000111", activity: null, sector: "other", referenceDate: "2026-05-01" },
+    ]);
+  });
+
+  it("counts a row its schema rejects or whose field count is off as skipped, and drops the placeholder CNPJ", () => {
+    const content = [
+      header,
+      "11.111.111/0001-11;not-a-date;1;Bancos",
+      "11.111.111/0001-11;2026-05-01;1;Bancos;extra",
+      "00.000.000/0000-00;2026-05-01;1;Bancos",
+      "22.222.222/0001-22;2026-05-01;1;Bancos",
+    ].join("\n");
+
+    expect(parseFcaSectors(content)).toEqual({
+      sectors: [
+        {
+          cnpj: "22222222000122",
+          activity: "Bancos",
+          sector: "financial",
+          referenceDate: "2026-05-01",
+        },
+      ],
+      skipped: 2,
+    });
+  });
+
+  it("fails the whole file past the malformed-row threshold", () => {
+    const rows = Array.from({ length: 21 }, () => "11.111.111/0001-11;x;1;Bancos");
+
+    expect(() => parseFcaSectors([header, ...rows].join("\n"))).toThrow(CvmFileFormatError);
+  });
+
+  it("fails on a file missing a column it reads", () => {
+    expect(() => parseFcaSectors("CNPJ_Companhia;Data_Referencia;Versao\n")).toThrow(
+      /Setor_Atividade/,
+    );
   });
 });

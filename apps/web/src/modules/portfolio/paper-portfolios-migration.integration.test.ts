@@ -59,7 +59,7 @@ function dashboard(model: PortfolioReadModel) {
 
 // The statements before the backfill create the table and columns this test keeps; the rest are
 // the backfill and the constraints, replayed against rows put back in their 0053 shape.
-const BACKFILL_AND_CONSTRAINTS = loadMigrationStatements("0054_paper_portfolios").filter(
+const BACKFILL_AND_CONSTRAINTS = loadMigrationStatements("0060_paper_portfolios").filter(
   (statement) =>
     !statement.startsWith('CREATE TABLE "portfolios"') &&
     !statement.includes('ALTER TABLE "portfolios"') &&
@@ -81,7 +81,7 @@ const BACK_TO_0053 = [
   'ALTER TABLE "operations" ALTER COLUMN "portfolio_id" DROP NOT NULL',
 ];
 
-describe("migration 0054_paper_portfolios", () => {
+describe("migration 0060_paper_portfolios", () => {
   it("backfills a user's ledger into one real portfolio with identical dashboard figures", async () => {
     const db = getDb();
     const underlying = randomUnderlying("U");
