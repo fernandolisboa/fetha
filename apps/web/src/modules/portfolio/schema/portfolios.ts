@@ -2,13 +2,12 @@ import { sql } from "drizzle-orm";
 import { bigint, check, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 import { user } from "../../auth/schema";
+import { PORTFOLIO_NAME_MAX_LENGTH } from "../portfolio-name";
 
 export const portfolioKinds = ["real", "paper"] as const;
 export type PortfolioKind = (typeof portfolioKinds)[number];
 
-export const PORTFOLIO_NAME_MAX_LENGTH = 60;
-
-// A named ledger (docs/adr/0083): `fills` and `operations` belong to exactly one. Each user has
+// A named ledger (docs/adr/0085): `fills` and `operations` belong to exactly one. Each user has
 // one `real` portfolio, whose starting cash stays the risk profile's declared capital (ADR-0021),
 // and up to ten non-archived `paper` ones, each with its own starting cash.
 export const portfolios = pgTable(

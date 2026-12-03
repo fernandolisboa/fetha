@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getDb } from "@/db/client";
-import { parseCentavosInput } from "@/lib/format/parse-money";
 import {
   AccountRateLimitExceededError,
   enforceAccountRateLimit,
@@ -14,6 +13,7 @@ import {
 
 import { idSchema } from "./id-schema";
 import { portfolioNameSchema } from "./paper-simulation";
+import { parseStartingCash } from "./portfolio-capital";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 
 export type PaperPortfolioActionResult =
@@ -43,8 +43,8 @@ export async function createPaperPortfolioAction(
   input: unknown,
 ): Promise<PaperPortfolioActionResult> {
   const parsed = createInputSchema.safeParse(input);
-  const startingCash = parsed.success ? parseCentavosInput(parsed.data.startingCash) : null;
-  if (!parsed.success || startingCash === null || startingCash <= 0) {
+  const startingCash = parsed.success ? parseStartingCash(parsed.data.startingCash) : null;
+  if (!parsed.success || startingCash === null) {
     return { status: "error", error: "invalid_input" };
   }
   return withAuthenticatedAction(async () => {
@@ -72,9 +72,9 @@ type PaperWrite = (
   portfolio: PortfolioRef,
 ) => Promise<{ ok: true } | { ok: false; reason: "not_found" | "cap_reached" }>;
 
-// The real portfolio is never renamed, archived or restored (docs/adr/0083 item 6): every write
-// here resolves the id through the session user and refuses anything but one of their paper
-// portfolios.
+// The real portfolio is never renamed, archived or restored (docs/adr/0085 "Rename, archive,
+// delete"): every write here resolves the id through the session user and refuses anything but
+// one of their paper portfolios.
 async function writePaper(portfolioId: string, write: PaperWrite) {
   return withAuthenticatedAction(async (): Promise<PaperPortfolioActionResult> => {
     const user = await requireUser();

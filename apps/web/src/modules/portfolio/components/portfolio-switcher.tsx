@@ -36,6 +36,7 @@ import {
   type PaperPortfolioActionResult,
 } from "../portfolios-actions";
 import type { PortfolioKind } from "../schema";
+import { PORTFOLIO_NAME_MAX_LENGTH } from "../portfolio-name";
 import { t } from "../strings";
 
 export interface PortfolioOption {
@@ -188,7 +189,7 @@ export function CreatePaperPortfolioDialog() {
           id="paper-name"
           name="name"
           required
-          maxLength={60}
+          maxLength={PORTFOLIO_NAME_MAX_LENGTH}
           autoComplete="off"
           placeholder={labels.namePlaceholder}
         />
@@ -329,8 +330,8 @@ function DeletePaperPortfolioDialog({
   );
 }
 
-// The Carteira's portfolio switcher (docs/adr/0083 item 10): the real portfolio first, then each
-// active paper one, then the archived ones; the selection lives in the URL (`?carteira=<id>`).
+// The Carteira's portfolio switcher (docs/adr/0085 "Carteira UI"): the real portfolio first, then
+// each active paper one, then the archived ones; the selection lives in the URL (`?carteira=<id>`).
 export function PortfolioSwitcher({
   portfolios,
   selectedId,
@@ -431,7 +432,7 @@ export function PortfolioSwitcher({
                   id="paper-rename"
                   name="name"
                   required
-                  maxLength={60}
+                  maxLength={PORTFOLIO_NAME_MAX_LENGTH}
                   autoComplete="off"
                   defaultValue={selected.name}
                 />
