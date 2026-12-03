@@ -78,18 +78,77 @@ describe("runProventos", () => {
     expect(issuer?.lastFetchedAt).not.toBeNull();
   });
 
-  it("counts a failed issuer and still rotates it (no crash)", async () => {
+  it("throws when every issuer attempted fails, and never advances last_fetched_at for it", async () => {
     const db = getDb();
     const failingFetch: typeof fetch = () => Promise.reject(new TypeError("network down"));
 
-    const result = await runProventos(db, ["PETR4"], failingFetch);
-    expect(result.rowCount).toBe(0);
-    expect(result.skippedRows).toBeGreaterThan(0);
+    await expect(runProventos(db, ["PETR4"], failingFetch)).rejects.toThrow(
+      /failed for every issuer/,
+    );
 
     const [issuer] = await db
       .select()
       .from(cashDistributionIssuers)
       .where(eq(cashDistributionIssuers.issuer, "PETR"));
-    expect(issuer?.lastFetchedAt).not.toBeNull();
+    expect(issuer?.lastFetchedAt).toBeNull();
+  });
+
+  it("reports a partial failure as skipped rows without throwing", async () => {
+    const db = getDb();
+    const mixedFetch: typeof fetch = (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const encoded = url.split("/").pop() ?? "";
+      const issuer = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as {
+        issuingCompany: string;
+      };
+      if (issuer.issuingCompany === "HGLG") {
+        return Promise.reject(new TypeError("network down"));
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify([{ code: "PETR", cashDividends: [] }]), { status: 200 }),
+      );
+    };
+
+    const result = await runProventos(db, ["PETR4", "HGLG11"], mixedFetch);
+    expect(result.rowCount).toBe(0);
+    expect(result.skippedRows).toBe(1);
+
+    const rows = await db
+      .select()
+      .from(cashDistributionIssuers)
+      .where(inArray(cashDistributionIssuers.issuer, ["PETR", "HGLG"]));
+    const petr = rows.find((row) => row.issuer === "PETR");
+    const hglg = rows.find((row) => row.issuer === "HGLG");
+    expect(petr?.lastFetchedAt).not.toBeNull();
+    expect(hglg?.lastFetchedAt).toBeNull();
+  });
+
+  it("stops the issuer loop at the deadline, leaving the rest untouched for next night", async () => {
+    const db = getDb();
+    const neverResolvingFetch: typeof fetch = () => new Promise(() => undefined);
+
+    const result = await runProventos(db, ["PETR4", "HGLG11"], neverResolvingFetch, Date.now() - 1);
+    expect(result).toEqual({ rowCount: 0, skippedRows: 0 });
+
+    const rows = await db
+      .select()
+      .from(cashDistributionIssuers)
+      .where(inArray(cashDistributionIssuers.issuer, ["PETR", "HGLG"]));
+    expect(rows.every((row) => row.lastFetchedAt === null)).toBe(true);
+  });
+
+  it("prunes an issuer no longer in the universe, never wiping all issuers on an empty universe", async () => {
+    const db = getDb();
+    await db.insert(cashDistributionIssuers).values([{ issuer: "PETR" }, { issuer: "HGLG" }]);
+
+    await runProventos(db, ["PETR4"], () =>
+      Promise.resolve(new Response(JSON.stringify([]), { status: 200 })),
+    );
+
+    const rows = await db
+      .select()
+      .from(cashDistributionIssuers)
+      .where(inArray(cashDistributionIssuers.issuer, ["PETR", "HGLG"]));
+    expect(rows.map((row) => row.issuer)).toEqual(["PETR"]);
   });
 });

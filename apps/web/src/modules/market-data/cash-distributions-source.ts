@@ -2,11 +2,12 @@ import { inArray } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 
-import { fetchIssuerDistributions } from "./adapters/proventos/fetch";
+import { PROVENTOS_REQUEST_TIMEOUT_MS, fetchIssuerDistributions } from "./adapters/proventos/fetch";
 import { isMarketIndex } from "./market-index";
 import {
   issuersDueForFetch,
   markIssuerFetched,
+  pruneIssuers,
   trackIssuers,
   upsertCashDistributions,
 } from "./repositories/cash-distribution-repository";
@@ -48,31 +49,62 @@ export async function issuerUniverseOf(
   return [...issuers].sort();
 }
 
-// Runs once per invocation, sequentially, over at most 80 issuers rotated
-// oldest-fetched first (docs/adr/0091): a failed or malformed issuer is
-// counted and skipped rather than aborting the rest, so a few bad issuers
-// never stop the whole universe from rotating.
+// A retry doubles the worst-case cost of one issuer (two request timeouts plus the pause between
+// them); near `deadlineAt` that cost is not affordable, so a single bounded attempt is asked for
+// instead (docs/adr/0091).
+const RETRY_AFFORDABLE_MS = 2 * PROVENTOS_REQUEST_TIMEOUT_MS;
+
+// Runs once per invocation, sequentially, over at most 80 issuers rotated oldest-fetched first
+// (docs/adr/0091). An issuer not yet attempted once `deadlineAt` passes is left entirely alone —
+// not attempted, its `last_fetched_at` untouched — so it rotates to the front of the next run
+// instead of risking the caller's own budget. An issuer's `last_fetched_at` only advances once
+// its fetch actually succeeds (whether or not every one of its rows was kept): a transient
+// failure keeps it at the front of the queue rather than falsely marking it done. Malformed or
+// undecodable rows from a successfully-fetched issuer are counted in `skippedRows`; when every
+// issuer this run attempted failed outright, the whole step throws so `runSource` records it
+// `failed`, not `succeeded`, and a later same-day invocation retries those same issuers.
 export async function runProventos(
   db: Database,
   candidateTickers: readonly string[],
   fetchImpl: typeof fetch,
+  deadlineAt = Infinity,
 ): Promise<ProventosOutcome> {
   const universe = await issuerUniverseOf(db, candidateTickers);
   await trackIssuers(db, universe);
+  // Only reached once the universe itself computed successfully (docs/adr/0091 LGPD
+  // minimization): an issuer no longer followed or held by anyone drops out of tracking rather
+  // than being kept forever.
+  await pruneIssuers(db, universe);
   const due = await issuersDueForFetch(db, universe);
 
   let rowCount = 0;
   let skippedRows = 0;
+  let attempted = 0;
+  let failedIssuers = 0;
   for (const issuer of due) {
+    if (Date.now() >= deadlineAt) {
+      break;
+    }
+    attempted += 1;
+    const allowRetry = deadlineAt - Date.now() > RETRY_AFFORDABLE_MS;
     try {
-      const { rows, malformed, skipped } = await fetchIssuerDistributions(issuer, fetchImpl);
+      const { rows, malformed, skipped } = await fetchIssuerDistributions(
+        issuer,
+        fetchImpl,
+        undefined,
+        allowRetry,
+      );
       rowCount += await upsertCashDistributions(db, rows);
       skippedRows += malformed + skipped;
-    } catch {
-      skippedRows += 1;
-    } finally {
       await markIssuerFetched(db, issuer, new Date());
+    } catch {
+      failedIssuers += 1;
     }
   }
-  return { rowCount, skippedRows };
+  if (attempted > 0 && failedIssuers === attempted) {
+    throw new Error(
+      `B3 listed-company service failed for every issuer attempted this run (${String(failedIssuers)})`,
+    );
+  }
+  return { rowCount, skippedRows: skippedRows + failedIssuers };
 }

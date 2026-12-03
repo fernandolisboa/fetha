@@ -14,8 +14,10 @@ export class ProventosFetchError extends Error {
 const RETRY_DELAY_MS = 1_000;
 // Mirrors b3-indexes/fetch.ts's own budget (docs/adr/0091): well under the
 // cron's maxDuration, so a stalled issuer still leaves time for the retry
-// and every issuer after it.
-const REQUEST_TIMEOUT_MS = 15_000;
+// and every issuer after it. Exported so `runProventos` can decide, per
+// issuer, whether there is still comfortably enough of its own hard stop
+// left to afford a retry at all.
+export const PROVENTOS_REQUEST_TIMEOUT_MS = 15_000;
 
 function mediaTypeOf(response: Response): string {
   const mediaType = (response.headers.get("content-type") ?? "")
@@ -41,7 +43,9 @@ interface ProventosAnswer {
 }
 
 async function requestOnce(url: string, fetchImpl: typeof fetch): Promise<ProventosAnswer> {
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const response = await fetchImpl(url, {
+    signal: AbortSignal.timeout(PROVENTOS_REQUEST_TIMEOUT_MS),
+  });
   return {
     status: response.status,
     ok: response.ok,
@@ -55,15 +59,23 @@ async function fetchWithOneRetry(
   url: string,
   fetchImpl: typeof fetch,
   retryDelayMs: number,
+  allowRetry: boolean,
 ): Promise<ProventosAnswer> {
   try {
     const answer = await requestOnce(url, fetchImpl);
-    if (answer.status < 500) {
+    if (answer.status < 500 || !allowRetry) {
       return answer;
     }
   } catch (error) {
     if (!isTransient(error)) {
       throw error;
+    }
+    // Near its own hard stop (docs/adr/0091), `runProventos` asks for a single bounded attempt
+    // rather than paying the retry's extra timeout window on top of this one.
+    if (!allowRetry) {
+      throw new ProventosFetchError(
+        `B3 listed-company service request failed for ${issuer} (network error)`,
+      );
     }
   }
   await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
@@ -99,9 +111,10 @@ export async function fetchIssuerDistributions(
   issuer: string,
   fetchImpl: typeof fetch = fetch,
   retryDelayMs = RETRY_DELAY_MS,
+  allowRetry = true,
 ): Promise<ParseCashDividendsResult> {
   const url = listedSupplementCompanyUrl(issuer);
-  const answer = await fetchWithOneRetry(issuer, url, fetchImpl, retryDelayMs);
+  const answer = await fetchWithOneRetry(issuer, url, fetchImpl, retryDelayMs, allowRetry);
   const detail = `(HTTP ${String(answer.status)}, ${answer.contentType})`;
   if (!answer.ok) {
     throw new ProventosFetchError(
