@@ -52,6 +52,12 @@ describe("encryptApiKey / decryptApiKey", () => {
     expect(decryptApiKey(truncated, SECRET, USER_A)).toEqual({ ok: false });
   });
 
+  it("still opens a key sealed before the cipher moved to lib/secret-box", () => {
+    const sealedBefore =
+      "v1:tzoT2eBkALHdFLZk:BR/jOeR452HezIkze0wsiw==:0uQXN5X9Mv+HmcO6SvZ+Tu8iPywEkuxvu3IGG3cAyiEmycPGGZJrfzZ+OHDqCm0bHg==";
+    expect(decryptApiKey(sealedBefore, SECRET, USER_A)).toEqual({ ok: true, plaintext: KEY });
+  });
+
   it("fails closed on a malformed stored value", () => {
     expect(decryptApiKey("not-a-valid-value", SECRET, USER_A)).toEqual({ ok: false });
     expect(decryptApiKey("v2:a:b:c", SECRET, USER_A)).toEqual({ ok: false });

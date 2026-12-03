@@ -16,7 +16,7 @@ import {
 
 import { AiSettingsRepository } from "./ai-settings-repository";
 import { anthropicApiKeySchema } from "./api-key-schema";
-import { readBetterAuthSecret } from "./env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 
 const KEY_VALIDATION_TIMEOUT_MS = 5_000;
 
