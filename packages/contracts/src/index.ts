@@ -173,6 +173,28 @@ export {
 } from "./backtest-report";
 export { catalogEntrySchema, catalogSchema, type CatalogEntry } from "./catalog-entry";
 export {
+  forexExitRuleKinds,
+  forexLevelKinds,
+  forexLevelSchema,
+  forexSideRulesSchema,
+  forexStrategyCatalogEntrySchema,
+  forexStrategyCatalogSchema,
+  forexStrategyDefinitionInputSchema,
+  forexStrategyDefinitionSchema,
+  forexStrategyEvidenceLevels,
+  forexStrategyEvidenceSchema,
+  forexStrategyReferenceSchema,
+  forexExitRuleSchema,
+  type ForexExitRule,
+  type ForexLevel,
+  type ForexSideRules,
+  type ForexStrategyCatalog,
+  type ForexStrategyCatalogEntry,
+  type ForexStrategyDefinition,
+  type ForexStrategyEvidence,
+  type ForexStrategyReference,
+} from "./forex-strategy";
+export {
   expectedMoves,
   expectedMoveSchema,
   ivRegimes,
