@@ -30,7 +30,7 @@ export default async function ForexStrategyPage({ params }: { params: Promise<{ 
     <div className="flex min-w-0 flex-col gap-[14px] px-5 py-4">
       <Link
         href="/forex"
-        className="text-muted-foreground w-fit text-[12px] underline-offset-4 hover:underline max-md:py-2.5"
+        className="text-muted-foreground inline-flex min-h-8 w-fit items-center text-[12px] underline-offset-4 hover:underline max-md:min-h-11"
       >
         {t.strategyPage.back}
       </Link>

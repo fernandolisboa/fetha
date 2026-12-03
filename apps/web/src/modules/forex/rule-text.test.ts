@@ -21,7 +21,7 @@ describe("forexRulesText", () => {
       { text: "Média de 50 candles < Média de 200 candles", depth: 0 },
     ]);
     expect(text.sides[0]?.exits.map((exit) => exit.text)).toEqual([
-      "Sinal contrário: a entrada do outro lado aparece",
+      "Sinal contrário: aparece a entrada do outro lado",
       "Stop a 2 × ATR 20 da entrada",
     ]);
     expect(text.sizing).toBe(
@@ -33,7 +33,7 @@ describe("forexRulesText", () => {
     const text = forexRulesText(definitionOf("fx-donchian-20-10"));
     const exits = text.sides[0]?.exits ?? [];
     expect(exits.map((exit) => exit.text)).toEqual([
-      "Sinal contrário: a entrada do outro lado aparece",
+      "Sinal contrário: aparece a entrada do outro lado",
       "Fecha quando:",
       "Stop a 2 × ATR 20 da entrada",
     ]);

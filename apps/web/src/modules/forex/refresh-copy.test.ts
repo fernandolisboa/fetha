@@ -46,7 +46,7 @@ describe("stoppedEarlyLines", () => {
 describe("stoppedEarlyLines for a restarted history", () => {
   it("says the pair's history starts again", () => {
     expect(stoppedEarlyLines([{ pair: "EURUSD", reason: "history_restarted" }], null)).toEqual([
-      "O provedor não tem mais as horas entre o histórico guardado e hoje: o histórico de EUR/USD recomeça a partir do que ele tem.",
+      "O provedor não tem mais as horas entre o histórico guardado e hoje: o histórico de EUR/USD recomeça a partir do que o provedor tem.",
     ]);
   });
 });

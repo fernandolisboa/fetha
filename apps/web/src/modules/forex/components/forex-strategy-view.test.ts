@@ -24,7 +24,7 @@ describe("ForexStrategyView", () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("lido em 03/12/2026");
     expect(html).toContain("O Sistema 2 (55/20) não está no catálogo.");
-    expect(html).toContain("As entradas diárias acontecem às 17:00 de Nova York");
+    expect(html).toContain("As entradas diárias acontecem às 17:00, horário de Nova York");
   });
 
   it("leaves the roll warning out of a strategy that is not on D1", () => {

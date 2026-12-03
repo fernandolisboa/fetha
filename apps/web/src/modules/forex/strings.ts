@@ -231,7 +231,7 @@ const en = {
     sources: "Sources",
     readOn: (date: string) => `read on ${date}`,
     departures: "Where it departs from the source",
-    rollTitle: "Daily entries",
+    rollTitle: "Entry time",
     roll: "Daily entries happen at 17:00 New York, when retail spreads widen: use the spread your broker shows at that hour.",
   },
   strategyProse: {
@@ -408,7 +408,7 @@ const ptBR: typeof en = {
     refreshing: "Atualizando…",
     keysLink: "Chaves e pares",
     riskNotice:
-      "Forex alavancado faz a maioria dos investidores de varejo perder dinheiro: a ESMA apurou que de 74% a 89% das contas de varejo em CFDs perdem (2018). Nenhuma oferta de forex ou CFD é registrada na CVM, então nenhuma corretora pode oferecê-lo ao varejo no Brasil. O Fetha não envia ordens: isto é estudo.",
+      "O forex alavancado faz a maioria dos investidores de varejo perder dinheiro: segundo a ESMA (2018), de 74% a 89% das contas de varejo em CFDs têm prejuízo. Nenhuma oferta de forex ou CFD está registrada na CVM, então nenhuma corretora pode oferecê-lo ao varejo no Brasil. O Fetha não envia ordens: isto é estudo.",
     riskLesson: "Leia a lição sobre a regulação do forex no Brasil",
     noKey: {
       title: "A mesa começa com uma chave",
@@ -424,7 +424,7 @@ const ptBR: typeof en = {
     },
     keyUnreadable: {
       title: "Não dá mais para ler a chave salva",
-      body: "A chave fica guardada criptografada e não abre mais, então nada é buscado com ela. Salve de novo para a mesa voltar.",
+      body: "A chave está guardada criptografada e não abre mais, então nada é buscado com ela. Salve de novo para a mesa voltar.",
       save: "Salvar a chave de novo",
     },
     setupIncomplete: (missing: string) =>
@@ -444,7 +444,7 @@ const ptBR: typeof en = {
       provider_rate_limited: (pairs: string, count: number) =>
         `O provedor pediu para ir mais devagar: ${pairs} ${count === 1 ? "fica" : "ficam"} para a próxima atualização.`,
       history_restarted: (pairs: string, count: number) =>
-        `O provedor não tem mais as horas entre o histórico guardado e hoje: o histórico de ${pairs} ${count === 1 ? "recomeça" : "recomeçam"} a partir do que ele tem.`,
+        `O provedor não tem mais as horas entre o histórico guardado e hoje: o histórico de ${pairs} ${count === 1 ? "recomeça" : "recomeçam"} a partir do que o provedor tem.`,
     },
     failedPair: (pair: string, reason: string) => `${pair} não foi atualizado: ${reason}.`,
     and: "e",
@@ -478,8 +478,8 @@ const ptBR: typeof en = {
       spread: "Spread",
     },
     notSet: "não definido",
-    strategyRisk: "o da estratégia (2%)",
-    defaultLeverage: "a da OANDA ou a da ESMA",
+    strategyRisk: "padrão da estratégia (2%)",
+    defaultLeverage: "padrão da OANDA ou da ESMA",
     defaultSlippage: "0,5 pip (padrão)",
     pairSpreads: (count: number) =>
       `${String(count)} ${count === 1 ? "par tem spread próprio" : "pares têm spread próprio"}`,
@@ -496,7 +496,7 @@ const ptBR: typeof en = {
       spread: "Spread para todos os pares (pips)",
       spreadHelp: "Use o spread que a sua corretora mostra para o par.",
       pairSpreads: "Spread por par (pips)",
-      pairDefault: "igual ao de cima",
+      pairDefault: "igual ao geral",
       oandaHint: (pips: string, when: string) => `Spread na OANDA agora: ${pips} (${when})`,
       useHint: "Usar",
       save: "Salvar",
@@ -538,8 +538,8 @@ const ptBR: typeof en = {
     sources: "Fontes",
     readOn: (date: string) => `lido em ${date}`,
     departures: "Onde ela se afasta da fonte",
-    rollTitle: "Entradas diárias",
-    roll: "As entradas diárias acontecem às 17:00 de Nova York, quando o spread do varejo abre: use o spread que a sua corretora mostra nessa hora.",
+    rollTitle: "Horário das entradas",
+    roll: "As entradas diárias acontecem às 17:00, horário de Nova York, quando o spread do varejo abre: use o spread que a sua corretora mostra nesse horário.",
   },
   strategyProse: {
     "fx-trend-sma-50-200": {
@@ -562,7 +562,7 @@ const ptBR: typeof en = {
     },
     "fx-bollinger-rsi-revert": {
       summary:
-        "Reversão à média em candles de 4 horas: entra quando a mínima do candle toca a banda de Bollinger inferior (20 períodos, 2 desvios-padrão) e o fechamento volta para a banda ou acima dela, com RSI(14) abaixo de 30 e ADX(14) abaixo de 20 (sem tendência, na leitura de Wilder); a venda é o espelho. Alvo na banda do meio, lida no candle do sinal; stop a 2 × ATR(20); risco de 2% por operação. Fechamento fora da banda nunca entra: para Bollinger, isso é continuação, não reversão.",
+        "Reversão à média em candles de 4 horas: entra quando a mínima do candle toca a banda de Bollinger inferior (20 períodos, 2 desvios-padrão) e o fechamento volta para a banda ou acima dela, com RSI(14) abaixo de 30 e ADX(14) abaixo de 20 (sem tendência, na leitura de Wilder); a venda é o inverso. Alvo na banda do meio, lida no candle do sinal; stop a 2 × ATR(20); risco de 2% por operação. Fechamento fora da banda nunca entra: para Bollinger, isso é continuação, não reversão.",
       departures: [
         "Quatro condições ao mesmo tempo são raras: a estratégia opera pouco e os testes dizem pouco, por isso a evidência é fraca.",
         "O stop a 2 × ATR(20) é a regra diária das Tartarugas aplicada a candles de 4 horas, uma extrapolação que nenhuma fonte testou.",
@@ -597,7 +597,7 @@ const ptBR: typeof en = {
       iv_rank: (sessions: number) => `Ranking de IV (${String(sessions)} sessões)`,
     },
     comparators: { ">": ">", ">=": "≥", "<": "<", "<=": "≤", "==": "=", "!=": "≠" },
-    oppositeSignal: "Sinal contrário: a entrada do outro lado aparece",
+    oppositeSignal: "Sinal contrário: aparece a entrada do outro lado",
     condition: "Fecha quando:",
     level: {
       stop: "Stop",
