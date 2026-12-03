@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { decimalStringSchema, instantSchema, tickerSchema, type Instant } from "@fetha/contracts";
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -46,10 +47,14 @@ vi.mock("@/modules/auth", async () => {
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
+async function realId(): Promise<string> {
+  if (!currentUser) throw new Error("test setup: no session");
+  return (await realPortfolio(getDb(), currentUser)).id;
+}
+
 const { recordFillAction, groupFillsAction, confirmSettlementAction } =
   await import("./portfolio-actions");
 const { loadPortfolio } = await import("./portfolio-service");
-const { PortfolioRepository } = await import("./portfolio-repository");
 
 const createdEmails: string[] = [];
 const seededUnderlyings: string[] = [];
@@ -236,6 +241,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     const tradeDay = market.sessions[2] ?? "";
 
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 100,
@@ -244,6 +250,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       costs: "",
     });
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.call,
       side: "sell",
       quantity: 100,
@@ -254,15 +261,26 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     // A 2-for-1 split (factor 0.5) ex-dated between the trade and the expiry.
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.5");
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     const stock = fills.find((fill) => fill.ticker === market.underlying);
     const call = fills.find((fill) => fill.ticker === market.call);
     if (!stock || !call) throw new Error("fills not recorded");
-    expect(await groupFillsAction({ fillIds: [stock.id, call.id], operationId: null })).toEqual({
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: [stock.id, call.id],
+        operationId: null,
+      }),
+    ).toEqual({
       status: "ok",
     });
 
-    const afterExpiry = await loadPortfolio(getDb(), owner, closeOf(market.sessions[8] ?? ""));
+    const afterExpiry = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[8] ?? ""),
+    );
     const [pending] = afterExpiry.pendingSettlements;
     if (!pending?.proposal) throw new Error("expected a settlement proposal");
     const callSettlement = pending.proposal.legs.find((leg) => leg.leg.ticker === market.call);
@@ -275,6 +293,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     const owner = await signIn("mixed-split");
 
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 50,
@@ -285,6 +304,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     // Broker-recorded post-split basis: 100 shares at the halved price.
     await recordSplit(market.underlying, market.sessions[2] ?? "", "0.5");
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 100,
@@ -293,12 +313,21 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       costs: "",
     });
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({ status: "ok" });
 
-    const loaded = await loadPortfolio(getDb(), owner, closeOf(market.sessions[6] ?? ""));
+    const loaded = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[6] ?? ""),
+    );
     const operationValuation = loaded.operations[0]?.valuation;
     if (!operationValuation) throw new Error("expected an operation valuation");
     expect(operationValuation.pricing.legs[0]?.leg.quantity).toBe(200);
@@ -310,6 +339,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     // The split predates every fill of this position: the broker already shows 200 shares.
     await recordSplit(market.underlying, market.sessions[0] ?? "", "0.5");
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 200,
@@ -318,12 +348,21 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       costs: "",
     });
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({ status: "ok" });
 
-    const loaded = await loadPortfolio(getDb(), owner, closeOf(market.sessions[6] ?? ""));
+    const loaded = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[6] ?? ""),
+    );
     const operationValuation = loaded.operations[0]?.valuation;
     if (!operationValuation) throw new Error("expected an operation valuation");
     expect(operationValuation.pricing.legs[0]?.leg.quantity).toBe(200);
@@ -349,6 +388,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
         asOf: new Date(`${market.sessions[0] ?? ""}T13:00:00.000Z`),
       });
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: put,
       side: "buy",
       quantity: 100,
@@ -358,14 +398,23 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     });
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.5");
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({
       status: "ok",
     });
 
-    const afterExpiry = await loadPortfolio(getDb(), owner, closeOf(market.sessions[8] ?? ""));
+    const afterExpiry = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[8] ?? ""),
+    );
     const [pending] = afterExpiry.pendingSettlements;
     if (!pending?.proposal) throw new Error("expected a settlement proposal");
     expect(pending.proposal.legs[0]?.outcome).toBe("expired_worthless");
@@ -380,22 +429,29 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     };
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [{ ...choice, quantity: 100 }],
       }),
     ).toEqual({ status: "error", error: "conflict" });
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [{ ...choice, quantity: 200 }],
       }),
     ).toEqual({ status: "ok" });
 
-    const closing = (await new PortfolioRepository(getDb(), owner).listFills()).find(
+    const closing = (await (await realLedger(getDb(), owner)).listFills()).find(
       (fill) => fill.ticker === put && fill.side === "sell",
     );
     expect(closing?.quantity).toBe(200);
-    const settled = await loadPortfolio(getDb(), owner, closeOf(market.sessions[9] ?? ""));
+    const settled = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[9] ?? ""),
+    );
     expect(settled.positions.map((row) => row.holding.ticker)).not.toContain(put);
   });
 
@@ -416,6 +472,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
         asOf: new Date(`${market.sessions[0] ?? ""}T13:00:00.000Z`),
       });
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: put,
       side: "buy",
       quantity: 100,
@@ -425,17 +482,27 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     });
     // 100 ÷ 0.00001 = 10,000,000 contracts, past `Quantity`'s bound: corrupt data, not a count.
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.00001");
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({ status: "ok" });
 
-    const afterExpiry = await loadPortfolio(getDb(), owner, closeOf(market.sessions[8] ?? ""));
+    const afterExpiry = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[8] ?? ""),
+    );
     const [pending] = afterExpiry.pendingSettlements;
     expect(pending?.proposal).not.toBeNull();
     expect(pending?.closingQuantities).toBeNull();
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending?.operation.id,
         choices: [
           {
@@ -456,6 +523,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     const owner = await signIn("one-for-seven-split");
 
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 700,
@@ -469,6 +537,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     await recordSplit(market.underlying, market.sessions[2] ?? "", "7");
     // Broker-recorded post-split basis: 100 shares, equivalent to the first fill's 700 pre-split.
     await recordFillAction({
+      portfolioId: await realId(),
       ticker: market.underlying,
       side: "buy",
       quantity: 100,
@@ -477,12 +546,21 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       costs: "",
     });
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({ status: "ok" });
 
-    const loaded = await loadPortfolio(getDb(), owner, closeOf(market.sessions[6] ?? ""));
+    const loaded = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[6] ?? ""),
+    );
     const operationValuation = loaded.operations[0]?.valuation;
     if (!operationValuation) throw new Error("expected an operation valuation");
     expect(operationValuation.pricing.legs[0]?.leg.quantity).toBe(200);

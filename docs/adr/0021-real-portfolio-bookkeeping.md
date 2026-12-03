@@ -26,6 +26,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    option fill, the operation it belongs to, an import key) and `operations` (underlying, status
    `open | closed | expired`, shared expiry, opened and closed sessions). Positions are never
    stored: they are derived from fills on read, so a fill is the only fact and nothing can drift.
+   _Amended by ADR-0085 "One ledger, named": both tables carry a `portfolio_id`, the user's one
+   real portfolio or one of their paper ones, and `fills.source` adds `paper`._
 3. **Bookkeeping lives at the portfolio edge.** The frozen engine interface (ADR-0013) takes
    positions, operation legs and cash as inputs, so deriving them is the caller's job:
    `modules/portfolio/bookkeeping.ts`, pure functions with property tests, no I/O. Everything
@@ -74,6 +76,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    the stock fills of the confirmed outcomes (source `settlement`, dated the expiry session, in
    the operation), and moves the operation to `expired`. An expired option position that belongs
    to no operation is grouped into a one-series operation first; nothing settles on its own.
+   _Amended by ADR-0085 "Settlement": a paper portfolio settles the same way and also offers
+   "Confirmar tudo"._
 7. **B3 import.** The source is the "Negociação" export of B3's investor area, `.xlsx`, with the
    columns `Data do Negócio`, `Tipo de Movimentação`, `Mercado`, `Prazo/Vencimento`,
    `Instituição`, `Código de Negociação`, `Quantidade`, `Preço`, `Valor`, found by header name.
@@ -100,6 +104,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    already opened. Only an unassigned fill can be deleted. Import is limited to 10 per minute and
    the other portfolio writes to 60 per minute per account; the reader refuses a sheet past
    20,000 rows, 256 columns or 500,000 cells, and scans the XML in linear time.
+   _Amended by ADR-0085 "Paper fills": a paper portfolio's fills go through this same form, with
+   their own session window and default price and costs; the B3 import stays real-only._
 9. **Portfolio greeks.** `markToMarket` leaves option positions out of its greeks, so the
    dashboard adds each option held outside any operation from its own one-leg `priceOperation`;
    every open option counts once. `maxOpenOperations` counts the same operations the dashboard

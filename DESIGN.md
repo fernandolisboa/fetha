@@ -103,6 +103,8 @@ uppercase or metadata and meets 4.5:1 on `--bg` and `--surface`.
 | `--down`         | `#e0524f`                                            | sell side, losses, down candles, payoff below   |
 | `--warning`      | `#e0a83a`                                            | risk-profile warnings, stale data, late signals |
 | `--danger`       | `#f0665f`                                            | destructive actions, errors                     |
+| `--paper`        | `#c792ea`                                            | paper (simulated) portfolio marker, text/border |
+| `--paper-soft`   | `#2a2140`                                            | paper marker background                         |
 | `--greek-delta`  | `#3fb8c8`                                            | delta series and labels                         |
 | `--greek-gamma`  | `#b688e6`                                            | gamma                                           |
 | `--greek-theta`  | `#e0a83a`                                            | theta                                           |
@@ -134,7 +136,7 @@ the same way Terminal and Amplo do today.
 `--down #ff5c5c` · `--warning #e0a83a` · `--danger #ff5c5c` · greeks delta `#e0a83a`, gamma
 `#b0b6c0`, theta `#f0bd5c`, vega `#7d8794` · display, body and mono `"JetBrains Mono"` · radius
 0 · elevation none · density: body 12px, row 32px, panel padding 8px 10px · `--chart-stroke
---ink` (the accent is reserved for the primary action and risk).
+--ink` (the accent is reserved for the primary action and risk) · `--paper #c4a0d8` · `--paper-soft #22182a`.
 
 ### Amplo
 
@@ -145,7 +147,7 @@ the same way Terminal and Amplo do today.
 `#b494cf`, theta `#e0b46b`, vega `#7fa3c2` · display `"Source Serif 4", Georgia, serif` · body
 `"Source Sans 3", "Segoe UI", system-ui, sans-serif` · mono `"Source Code Pro", Consolas,
 monospace` · radius 8px · elevation none · density: body 14px, row 40px, panel padding 12px 14px ·
-`--chart-stroke --ink`.
+`--chart-stroke --ink` · `--paper #c3a2e0` · `--paper-soft #2c2438`.
 
 ### Grafite
 
@@ -154,7 +156,7 @@ Bardo's Graphite. `--bg #0f1113` · `--surface #16191c` · `--surface-2 #1e2226`
 · `--accent-hover #f5b661` · `--accent-ink #1a1206` · `--accent-soft #2c2416` · `--up #4cc38a` ·
 `--down #f0716a` · `--warning #e5c454` · `--danger #f0716a` · greeks delta `#f2a33a`, gamma
 `#b688e6`, theta `#e5c454`, vega `#6cb2f5` · display and body `"Segoe UI", system-ui, sans-serif` ·
-mono `"IBM Plex Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent`.
+mono `"IBM Plex Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `--paper #c9a2f2` · `--paper-soft #2a2236`.
 
 ### Ouro Negro
 
@@ -163,7 +165,7 @@ Bardo's Black Gold. `--bg #0d0d0d` · `--surface #121212` · `--surface-2 #1d1a1
 #8f846e` · `--accent #d4af37` · `--accent-hover #dfc05a` · `--accent-ink #0d0d0d` · `--accent-soft
 #282003` · `--up #a3c46b` · `--down #e06c6c` · `--warning #f59e0b` · `--danger #e06c6c` · greeks
 delta `#d4af37`, gamma `#b4a6d6`, theta `#f59e0b`, vega `#8db8d0` · display, body and mono
-`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink`.
+`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink` · `--paper #c8a6ea` · `--paper-soft #231a2d`.
 
 ### Fósforo
 
@@ -172,7 +174,7 @@ Bardo's Phosphor. `--bg #040a06` · `--surface #08110b` · `--surface-2 #0f2216`
 · `--accent-hover #6cf89a` · `--accent-ink #02100a` · `--accent-soft #0b2c16` · `--up #5fe0d0`
 (teal: green is the action accent) · `--down #ff6b78` · `--warning #e8d35a` · `--danger #ff6b78` ·
 greeks delta `#3df57a`, gamma `#c59bf0`, theta `#e8d35a`, vega `#6cc8ff` · display, body and mono
-`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink`.
+`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink` · `--paper #e59bf0` · `--paper-soft #2b1233`.
 
 ### Papel (light)
 
@@ -182,7 +184,7 @@ Bardo's Paper. `--bg #f2f2ef` · `--surface #ffffff` · `--surface-2 #ecece8` ·
 #7f4800` · `--accent-ink #ffffff` · `--accent-soft #fbead0` · `--up #1c7a3d` · `--down #bf2f28` ·
 `--warning #7f5b00` · `--danger #bf2f28` · greeks delta `#9a5800`, gamma `#7b4bb8`, theta
 `#7f5b00`, vega `#1f5fb0` · display and body `"Segoe UI", system-ui, sans-serif` · mono `"IBM Plex
-Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `color-scheme: light`.
+Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `color-scheme: light` · `--paper #6f3aa3` · `--paper-soft #f1e6fb`.
 
 ### Type scale (px, Instrumento values)
 
@@ -273,6 +275,9 @@ card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Pró
 - **Limit breach**: RiskNotice in `--warning` border, the breached limit named with both values;
   decisions stay enabled and the breach is recorded (ADR-0004, ADR-0014).
 - **No risk profile**: pricing proceeds with a `sem perfil de risco` chip linking to Configurações.
+- **Paper portfolio**: chip `Simulada` in `--paper` text and border on `--paper-soft`, beside the
+  page headline and the portfolio switcher, on every screen that shows a paper portfolio's
+  figures (ADR-0085). Never a risk color: a simulated ledger is not a warning.
 - **Approximation notes**: every note code from the engine (`european_pricing`,
   `intraday_option_fill_at_fair_value`, `short_window_not_annualized`, ...) renders as a
   `--muted` line under the affected number, never hidden.

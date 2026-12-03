@@ -33,6 +33,9 @@ below on 2026-09-25; they are pending the owner's review on the PR.
    no longer be ungrouped: the delete is refused and the user sees why. A decision recorded while
    another tab ungroups its operation hits the same key and is refused as not found. The
    append-only journal therefore never points at an operation that no longer exists.
+   _Amended by ADR-0085 "Rename, archive, delete": deleting a paper portfolio first deletes the
+   journal decisions (and their scores) on its operations, in the same transaction, so the
+   reference still never dangles._
 3. **Snapshot.** The decision stores the position as the user saw it: underlying, expiry, opened
    session, the legs at their average cost (ADR-0021 item 3) and the ids of the operation's fills
    at that moment.
@@ -76,6 +79,8 @@ below on 2026-09-25; they are pending the owner's review on the PR.
    the user picks one. An exit signal on an operation defaults the same way (#257).
 6. **Journal and track record.** The journal labels the origin "Operação em carteira" with the
    underlying. The track record aggregates every scored decision, so these count with no change.
+   _Amended by ADR-0085 "Paper decisions are scored apart": a decision on a paper operation counts
+   only in the paper portfolios' own track record, never in the real one._
 7. **LGPD.** No account data export or access audit log exists yet (#31 is open). When #31 builds
    them, they must include `decisions` of every origin with their `operation_id`, and
    `decision_scores`.

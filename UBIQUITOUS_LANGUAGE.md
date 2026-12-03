@@ -561,8 +561,8 @@ a strategy's own Signal: it carries no proposal and belongs to no strategy versi
 _Avoid_: order, trade alert, trigger
 
 **Held operation**:
-An open operation of the real portfolio whose expiry session has not closed, as the user sees it
-in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
+An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
+has not closed, as the user sees it in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
 hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held.
 _Avoid_: position (one instrument only), open trade
 
@@ -603,9 +603,43 @@ fills on read, never stored (ADR-0021).
 _Avoid_: holding, exposure, custody
 
 **Portfolio**:
-All of a user's open positions and open operations, marked to market with the latest data, plus
-cash.
+A named ledger of one user's fills and operations: its open positions and open operations, marked
+to market with the latest data, plus cash. Every user has exactly one real portfolio and may keep
+paper portfolios beside it (ADR-0085). A fill and its operation always sit in the same portfolio,
+and nothing moves between portfolios.
 _Avoid_: account, wallet, carteira (in code)
+
+**Real portfolio**:
+The portfolio of the user's actual trades, entered by hand or imported from the B3 export. Its
+cash starts from the risk profile's declared capital, and its decisions make the track record.
+It cannot be renamed, archived or deleted. Shown as "Real" in the Carteira's switcher.
+_Avoid_: main portfolio, default account
+
+**Paper portfolio** (pt-BR: _carteira simulada_):
+A portfolio for trying ideas without touching the real one (ADR-0085). It has its own name and
+starting cash, and the risk profile's limits are read as fractions of that cash. Its operations
+are marked, settled and decided on like real ones. Their decisions are scored in their own track
+record, never the real one. Filled by hand at the reference close or by "Simular". It can be
+archived (read-only until restored), restored or deleted for good, at most 10 active per user.
+Marked with the `Simulada` chip in `--paper`. "Simulated" here always qualifies the portfolio or
+its fills (carteira simulada, execução simulada, "Simular"); the bare noun "simulation" stays
+unused, since a backtest run is not one either.
+_Avoid_: simulation (as a bare noun), demo account, virtual portfolio, sandbox
+
+**Reference close**:
+The price a paper fill starts from: the engine's own price for that instrument at the latest
+closed session's close, slipped against the side for an option as the backtester does. It stands
+for a price only while no newer session has opened, and only for a series that traded that
+session; otherwise the user types the price, the last close shown as a hint (ADR-0085). The user
+may always override it; costs then come from the default cost model at the fill's own price.
+_Avoid_: last price, quote, market price
+
+**Simular**:
+Writing a plan's or a suggestion's own stored legs into a paper portfolio as paper fills at the
+reference close (or, once today's session has opened, at the prices the user types), grouped into
+one operation (ADR-0085). The risk limits are checked as advice, never as a block. It sits next to "Executei". Unlike
+"Executei", it never links the plan to the operation, so the plan can still be executed for real.
+_Avoid_: paper trade, backtest, dry run
 
 **Mark to market**:
 Valuing positions and operations at the latest available prices from ingested data.

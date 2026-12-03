@@ -1,7 +1,7 @@
 export { allowedDecisionKinds } from "./allowed-kinds";
 export { AnalysisPanel } from "./components/analysis-panel";
 export { JournalTimeline } from "./components/journal-timeline";
-export { TrackRecordPanel } from "./components/track-record-panel";
+export { PaperTrackRecordPanel, TrackRecordPanel } from "./components/track-record-panel";
 export {
   DecisionsRepository,
   type DecisionListItem,
@@ -23,6 +23,7 @@ export {
   getMyResearchIdeaLot,
   getMyJournalAnalyses,
   getMyLatestAnalyses,
+  getMyPaperTrackRecordStats,
   getMyTrackRecordStats,
 } from "./queries";
 export {
@@ -37,3 +38,7 @@ export { DecisionsDataExport } from "./data-export";
 export { scoreDueResearch, type ScoreResearchOutcome } from "./research-scoring-service";
 export { ResearchCalibrationPanel } from "./components/research-calibration-panel";
 export { seedE2EResearch, type SeedE2EResearchIdea } from "./research-e2e-seed";
+export {
+  deletePaperPortfolioAction,
+  type DeletePaperPortfolioActionResult,
+} from "./paper-portfolio-actions";

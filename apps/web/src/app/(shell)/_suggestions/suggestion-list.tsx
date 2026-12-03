@@ -15,12 +15,19 @@ import {
   t as decisionsT,
 } from "@/modules/decisions";
 import { AnalysisDialog, DecisionBar } from "@/modules/decisions/client";
-import { getMyLimitBreaches, RiskNotice, type LimitCheckResult } from "@/modules/portfolio";
+import {
+  getMyLimitBreaches,
+  getMyPortfolios,
+  RiskNotice,
+  type LimitCheckResult,
+} from "@/modules/portfolio";
+import { SimulateDialog } from "@/modules/portfolio/client";
 import { getPreferences } from "@/modules/preferences";
 import {
   groupSuggestionsByStructureCap,
   SuggestionCard,
   SuggestionRow,
+  simulateSuggestionAction,
   t,
   type StructureOverflowGroup,
   type SuggestionView,
@@ -64,7 +71,7 @@ export async function SuggestionList({
   onPage?: boolean;
 }) {
   const ids = suggestions.map((suggestion) => suggestion.id);
-  const [decisions, analyses, usage, checks, preferences] = await Promise.all([
+  const [decisions, analyses, usage, checks, preferences, portfolios] = await Promise.all([
     getMyDecisionsBySuggestionId(ids),
     getMyLatestAnalyses("suggestion", ids),
     getMyAnalysisUsage(),
@@ -81,8 +88,12 @@ export async function SuggestionList({
       })),
     ),
     getPreferences(),
+    getMyPortfolios(),
   ]);
   const available = await isAnalysisAvailable();
+  const paperPortfolios = portfolios
+    .filter((portfolio) => portfolio.kind === "paper" && !portfolio.archivedAt)
+    .map(({ id, name }) => ({ id, name }));
 
   const compact = !onPage && preferences.suggestionDensity === "compact";
 
@@ -112,6 +123,10 @@ export async function SuggestionList({
           >
             {t.suggestions.actions.plan}
           </Link>
+          <SimulateDialog
+            paperPortfolios={paperPortfolios}
+            simulate={simulateSuggestionAction.bind(null, suggestion.id)}
+          />
           <AnalysisDialog
             subjectKind="suggestion"
             subjectId={suggestion.id}

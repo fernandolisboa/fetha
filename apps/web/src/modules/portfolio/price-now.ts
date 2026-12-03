@@ -7,6 +7,7 @@ import { forCurrentUser, requireUser } from "@/modules/auth";
 
 import { priceOperationLegs } from "./engine-client";
 import { countLiveOpenOperations } from "./portfolio-service";
+import { realPortfolioFor } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 
 // The builder's pricing path minus its rate limit and form parsing, for the
@@ -21,7 +22,13 @@ export async function priceOperationNow(
   const riskProfiles = await forCurrentUser(getDb(), RiskProfileRepository);
   const [riskProfile, openOperationCount] = await Promise.all([
     riskProfiles.current(),
-    countLiveOpenOperations(getDb(), user, nowInstant(), options?.excludeOperationId),
+    countLiveOpenOperations(
+      getDb(),
+      user,
+      await realPortfolioFor(getDb(), user),
+      nowInstant(),
+      options?.excludeOperationId,
+    ),
   ]);
   const result = await priceOperationLegs(underlying, legs, riskProfile, openOperationCount);
   return result.ok ? result.value : null;

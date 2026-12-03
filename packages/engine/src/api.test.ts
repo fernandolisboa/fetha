@@ -65,6 +65,7 @@ import {
   type BacktestProgress,
   type BacktestProgressStatus,
   type Capabilities,
+  type FillAt,
   type CapabilityVocabulary,
   type CandleForm,
   type CloseReasonKind,
@@ -151,7 +152,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the eighteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance)", () => {
+  it("exposes exactly the nineteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -171,13 +172,15 @@ describe("engine public interface", () => {
       | "runForexBacktest"
       | "companyFundamentals"
       | "rankCompanies"
+      | "fillAt"
     >();
   });
 
-  it("keeps capabilities, dataWindow and forexCalendar synchronous", () => {
+  it("keeps capabilities, dataWindow, forexCalendar and fillAt synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
     expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
+    expectTypeOf<ReturnType<Engine["fillAt"]>>().toEqualTypeOf<FillAt>();
   });
 
   it("makes every computation async and wrapped in a Result", () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { decimalStringSchema, sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -10,7 +11,7 @@ import { optionSeries, tradingSessions } from "@/modules/market-data/schema";
 
 import { holdingKey } from "../bookkeeping";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
-import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
+import type { NewFill, PlanFromFills } from "../portfolio-repository";
 
 import { rollAgendaFor } from "./roll-agenda-queries";
 
@@ -182,7 +183,7 @@ describe("rollAgendaFor", () => {
 
     const db = getDb();
     const owner = await insertUser("happy");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill(ticker)]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -193,7 +194,7 @@ describe("rollAgendaFor", () => {
     const grouped = await repository.group(null, [opened.id], plan);
     if (!grouped.ok) throw new Error(grouped.reason);
 
-    const items = await rollAgendaFor(db, owner, TODAY);
+    const items = await rollAgendaFor(db, owner, await realPortfolio(db, owner), TODAY);
     expect(items).toEqual([
       expect.objectContaining({
         operationId: grouped.operationId,
@@ -213,7 +214,7 @@ describe("rollAgendaFor", () => {
 
     const db = getDb();
     const owner = await insertUser("no-candle");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill(ticker, { expiry: EXPIRY_PAST_TRIGGER })]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -227,7 +228,7 @@ describe("rollAgendaFor", () => {
     const grouped = await repository.group(null, [opened.id], plan);
     if (!grouped.ok) throw new Error(grouped.reason);
 
-    const items = await rollAgendaFor(db, owner, TODAY);
+    const items = await rollAgendaFor(db, owner, await realPortfolio(db, owner), TODAY);
     expect(items).toEqual([
       expect.objectContaining({
         operationId: grouped.operationId,
@@ -249,7 +250,7 @@ describe("rollAgendaFor isolation", () => {
 
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("iso-a"), insertUser("iso-b")]);
-    const repositoryA = new PortfolioRepository(db, a);
+    const repositoryA = await realLedger(db, a);
     await repositoryA.insertFills([shortCallFill(ticker)]);
     const [opened] = await repositoryA.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -260,9 +261,9 @@ describe("rollAgendaFor isolation", () => {
     const grouped = await repositoryA.group(null, [opened.id], plan);
     if (!grouped.ok) throw new Error(grouped.reason);
 
-    const itemsForB = await rollAgendaFor(db, b, TODAY);
+    const itemsForB = await rollAgendaFor(db, b, await realPortfolio(db, b), TODAY);
     expect(itemsForB).toEqual([]);
-    const itemsForA = await rollAgendaFor(db, a, TODAY);
+    const itemsForA = await rollAgendaFor(db, a, await realPortfolio(db, a), TODAY);
     expect(itemsForA.length).toBeGreaterThan(0);
   });
 });

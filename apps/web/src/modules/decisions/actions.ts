@@ -277,6 +277,7 @@ async function buildRecordInput({
       openedAt: held.openedAt,
       legs: held.legs,
       fillIds: held.fillIds,
+      portfolioKind: held.portfolioKind,
     };
     return {
       recordInput: {
