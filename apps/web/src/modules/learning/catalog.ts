@@ -28,11 +28,16 @@ import forexStrategyEvidence from "./content/forex-strategy-evidence.json";
 import impliedVolatilityAndIvRank from "./content/implied-volatility-and-iv-rank.json";
 import intrinsicAndTimeValue from "./content/intrinsic-and-time-value.json";
 import ironCondor from "./content/iron-condor.json";
+import leverageAndMargin from "./content/leverage-and-margin.json";
 import longCall from "./content/long-call.json";
 import longPut from "./content/long-put.json";
 import longStraddle from "./content/long-straddle.json";
 import longStrangle from "./content/long-strangle.json";
+import lotsInForex from "./content/lots-in-forex.json";
+import marginLevelAndStopOut from "./content/margin-level-and-stop-out.json";
 import moneyness from "./content/moneyness.json";
+import pipAndPipette from "./content/pip-and-pipette.json";
+import pipValueBidAskAndSpread from "./content/pip-value-bid-ask-and-spread.json";
 import portfolioGreeks from "./content/portfolio-greeks.json";
 import positionSizingByMaxLoss from "./content/position-sizing-by-max-loss.json";
 import putButterfly from "./content/put-butterfly.json";
@@ -41,6 +46,7 @@ import readingAPayoffDiagram from "./content/reading-a-payoff-diagram.json";
 import readingTheSeriesCode from "./content/reading-the-series-code.json";
 import rollingAPosition from "./content/rolling-a-position.json";
 import strikeExpiryPremium from "./content/strike-expiry-premium.json";
+import swapAndSizingByRisk from "./content/swap-and-sizing-by-risk.json";
 import theDecisionJournalAndScoring from "./content/the-decision-journal-and-scoring.json";
 import theForexWeek from "./content/the-forex-week.json";
 import thetaAndTimeDecay from "./content/theta-and-time-decay.json";
@@ -63,6 +69,9 @@ const LESSON_FILES: readonly unknown[] = [
   readingAPayoffDiagram,
   impliedVolatilityAndIvRank,
   thetaAndTimeDecay,
+  pipAndPipette,
+  lotsInForex,
+  pipValueBidAskAndSpread,
   longCall,
   longPut,
   bullCallSpread,
@@ -81,6 +90,9 @@ const LESSON_FILES: readonly unknown[] = [
   rollingAPosition,
   corporateEventsOnB3,
   readingAFethaSuggestion,
+  leverageAndMargin,
+  marginLevelAndStopOut,
+  swapAndSizingByRisk,
   portfolioGreeks,
   expiryAndExerciseRiskOnB3,
   backtestHygiene,

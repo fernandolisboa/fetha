@@ -1,0 +1,153 @@
+{
+  "id": "pip-and-pipette",
+  "version": 1,
+  "minutes": 3,
+  "title": {
+    "en": "Pip and pipette",
+    "pt": "Pip e pipette"
+  },
+  "summary": {
+    "en": "The smallest price moves a forex quote is measured in, and why a yen-quoted pair's pip sits two decimal places earlier.",
+    "pt": "Os menores movimentos de preço em que uma cotação de forex é medida, e por que o pip de um par cotado em yen fica duas casas decimais antes."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A pip is the smallest standard price move most currency pairs are quoted in. For a pair like EUR/USD, that is its 4th decimal place, {{forex.pipSizeStandard}}: a quote moving from 1.1000 to 1.1001 moved one pip.",
+        "pt": "Um pip é o menor movimento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, {{forex.pipSizeStandard}}: uma cotação indo de 1,1000 para 1,1001 se moveu um pip."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Pairs quoted against the Japanese yen are the exception: since the yen has no equivalent of a cent at that scale, a pip sits two places earlier, at the 2nd decimal. USD/JPY's own pip size in this lesson's fixed example (entered at {{forex.usdjpyEntry}}) is {{forex.pipSizeJpy}}.",
+        "pt": "Pares cotados contra o yen japonês são a exceção: como o yen não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (entrado a {{forex.usdjpyEntry}}) é {{forex.pipSizeJpy}}."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A pipette is one tenth of a pip, the finer increment some brokers and data feeds quote. EUR/USD's own pipette here is {{forex.pipetteSizeStandard}}; USD/JPY's is {{forex.pipetteSizeJpy}}.",
+        "pt": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados cotam. O pipette do EUR/USD aqui é {{forex.pipetteSizeStandard}}; o do USD/JPY é {{forex.pipetteSizeJpy}}."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "en": "Fetha never places an order in any market. Every number in this lesson comes from a fixed, fictitious example the engine itself priced, not a real-time quote.",
+        "pt": "O Fetha nunca envia uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, precificado pelo próprio motor do Fetha, não de uma cotação em tempo real."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "For a pair like EUR/USD, a pip sits at which decimal place?",
+        "pt": "Num par como EUR/USD, em que casa decimal fica um pip?"
+      },
+      "options": [
+        { "id": "a", "text": { "en": "The 2nd decimal place", "pt": "A 2ª casa decimal" } },
+        { "id": "b", "text": { "en": "The 4th decimal place", "pt": "A 4ª casa decimal" } },
+        { "id": "c", "text": { "en": "The 1st decimal place", "pt": "A 1ª casa decimal" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "EUR/USD's own pip is its 4th decimal place, {{forex.pipSizeStandard}}.",
+        "pt": "O pip do EUR/USD é a 4ª casa decimal dele, {{forex.pipSizeStandard}}."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Why does USD/JPY's pip sit two decimal places earlier than EUR/USD's?",
+        "pt": "Por que o pip do USD/JPY fica duas casas decimais antes do pip do EUR/USD?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Because the yen has no equivalent of a cent at that scale, so the pair's own convention moves up two places",
+            "pt": "Porque o yen não tem um equivalente de centavo nessa escala, então a convenção do par sobe duas casas"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Because the CVM sets a different rule for yen pairs",
+            "pt": "Porque a CVM define uma regra diferente para pares em yen"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Because USD/JPY always trades with a wider spread than EUR/USD",
+            "pt": "Porque o USD/JPY sempre negocia com um spread maior que o EUR/USD"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "The yen's own smallest unit sits two decimal places earlier than a dollar's cent, so USD/JPY's pip convention follows it.",
+        "pt": "A menor unidade do yen fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY acompanha isso."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "A pipette is:",
+        "pt": "Um pipette é:"
+      },
+      "options": [
+        { "id": "a", "text": { "en": "Ten pips", "pt": "Dez pips" } },
+        {
+          "id": "b",
+          "text": {
+            "en": "The same thing as a pip, under another name",
+            "pt": "A mesma coisa que um pip, só com outro nome"
+          }
+        },
+        { "id": "c", "text": { "en": "One tenth of a pip", "pt": "Um décimo de um pip" } }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "A pipette is a finer increment than a pip: one tenth of it.",
+        "pt": "Um pipette é um incremento mais fino que um pip: um décimo dele."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "USD/JPY's own pipette in this lesson's fixed example is:",
+        "pt": "O pipette do USD/JPY nesse exemplo fixo desta lição é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "{{forex.pipSizeJpy}}, the same as its pip",
+            "pt": "{{forex.pipSizeJpy}}, o mesmo valor do pip dele"
+          }
+        },
+        {
+          "id": "b",
+          "text": { "en": "{{forex.pipetteSizeJpy}}", "pt": "{{forex.pipetteSizeJpy}}" }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "{{forex.pipSizeStandard}}, EUR/USD's own pip size",
+            "pt": "{{forex.pipSizeStandard}}, o tamanho do pip do EUR/USD"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "USD/JPY's own pipette is one tenth of its pip, {{forex.pipetteSizeJpy}}.",
+        "pt": "O pipette do USD/JPY é um décimo do pip dele, {{forex.pipetteSizeJpy}}."
+      }
+    }
+  ]
+}

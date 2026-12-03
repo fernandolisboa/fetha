@@ -176,6 +176,12 @@ describe("the lesson catalog and its content files", () => {
     "forex-strategy-evidence",
     "forex-backtest-costs",
     "chart-methods-and-evidence",
+    "pip-and-pipette",
+    "lots-in-forex",
+    "pip-value-bid-ask-and-spread",
+    "leverage-and-margin",
+    "margin-level-and-stop-out",
+    "swap-and-sizing-by-risk",
   ]);
 
   it.each(["shortest", "longest"] as const)(

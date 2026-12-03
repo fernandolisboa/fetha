@@ -214,3 +214,43 @@ numeric example: three at `first-steps` (`what-is-forex`, `the-forex-week`,
 lots, margin, stop-out, swap or sizing wait for the engine's forex pricing (#413): they extend
 the illustrative market with a pair and add placeholders as in decision 3, never hand-typed
 figures.
+
+## Addendum (PR 4 part 2, #416 part 2): a forex illustrative market and its placeholders
+
+1. **A second fixed, fictitious market, for forex.** `learning/illustrative-forex-market.ts`
+   holds a USD-account example entirely separate from `illustrative-market.ts`'s options fixture:
+   a standard/mini/micro-lot EUR/USD position (entered at a fixed `1.1000`), a USD/JPY position
+   (its own pip converting through its own pair), an EUR/JPY position (converting through a
+   visible USD/JPY quote, the cross-pair case), an AUD/USD position (the non-major leverage
+   default), a two-sided EUR/USD quote (bid/ask, for spread), a small, highly leveraged EUR/USD
+   margin scenario priced through `markForexAccount` (worked in decision 3 below), two swap
+   accruals (an ordinary weekday rollover and a Wednesday one), and a `fixed_risk` sizing call. Every row is a `quote`, or an `entry` given directly with no market row at all —
+   never a `candle` — since `priceForexOperation`/`markForexAccount` only hold a _candle_ to the
+   engine's own forex-session rule (ADR-0088 section 1), never a quote; this fixture's own
+   calendar is therefore the empty array. `loadIllustrativeExamples()` resolves this fixture
+   alongside the options one, in the same `Promise.all`, and exposes it as `examples.forex`; no
+   lesson outside the `forex` topic ever reads it.
+2. **A second placeholder family, `forex.<field>`, one USD account throughout.** `placeholders.ts`
+   resolves `forex.pipSizeStandard`, `.pipValueEurUsdStandard`, `.marginRequiredEurUsdStandard`,
+   `.swapTripleNightStandard`, `.sizingUnits` and about 40 more, every one from
+   `ForexOperationPricing`/`ForexAccountValuation` output or from the fixture's own fixed input
+   (an account cash amount, a bid/ask pair, a stop distance — echoed, never a second hand-typed
+   copy of the same number). ADR-0088 defers a BRL equivalent, so every amount is a USD
+   `AccountMoney`, formatted by a new `formatAccountMoneyUSD` (`lib/format/account-money.ts`,
+   pt-BR grouping, "US$", the true minus sign) rather than `formatBRL` — the first amount
+   formatter in the app that is not reais, because this is the first lesson content that is not.
+3. **The margin-level worked example is the fixture's own small account, not a textbook one.**
+   Rather than scale down a published broker example, decision 1's own margin scenario is a
+   worked-from-scratch USD 1,000.00 account buying 27,000 units of EUR/USD (just under a mini
+   lot) at the default 30:1 leverage, then marked after EUR/USD falls 300 pips (about 2.7%) to
+   1.0700: that alone costs USD 810.00, dropping equity to USD 190.00 and margin level to
+   19.73%, under the 50% stop-out level — a modest move by any FX trader's own standard, chosen
+   and checked (`illustrative-forex-market.test.ts`) precisely because it reads as more dramatic
+   than its own percentage suggests, the "margin-level-and-stop-out" lesson's whole point.
+4. **Six new lessons, two new topics closed at their level, nothing before ships.** `pip-and-pipette`,
+   `lots-in-forex` and `pip-value-bid-ask-and-spread` at `fundamentals`; `leverage-and-margin`,
+   `margin-level-and-stop-out` and `swap-and-sizing-by-risk` at `intermediate`; each placed at the
+   end of its level in `catalog.json`, after part 1's own forex lessons at `first-steps` and
+   `advanced`, keeping Jornada order by level. `content.test.ts`'s `FOREX_LESSON_IDS` (the
+   shortest/longest-option bias check, both locales) grows to cover all nine forex lessons now
+   shipped.
