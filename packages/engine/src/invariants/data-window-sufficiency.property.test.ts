@@ -90,8 +90,9 @@ function candlesNeeded(spec: IndicatorSpec): number {
       return spec.length * 3;
     case "rsi":
     case "atr":
-    case "adx":
       return spec.length * 6;
+    case "adx":
+      return spec.length * 12;
     case "donchian_high":
     case "donchian_low":
       return spec.length + 1;

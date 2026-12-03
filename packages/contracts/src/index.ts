@@ -102,6 +102,7 @@ export {
 } from "./forex";
 export {
   indicatorKinds,
+  indicatorSpecKey,
   indicatorSpecSchema,
   MAX_INDICATOR_LENGTH,
   MAX_IV_RANK_LOOKBACK_SESSIONS,

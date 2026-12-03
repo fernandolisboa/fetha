@@ -1,12 +1,17 @@
 import { Decimal } from "decimal.js";
-import type { DecimalString, IndicatorSpec, Operand } from "@fetha/contracts";
+import {
+  indicatorSpecKey,
+  type DecimalString,
+  type IndicatorSpec,
+  type Operand,
+} from "@fetha/contracts";
 
 import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { sessionDateToDisplayDate } from "@/modules/market-data/client";
 
-import { indicatorSpecKey, type RadarFacts, type RadarLeg } from "../match";
+import { type RadarFacts, type RadarLeg } from "../match";
 import { t } from "../strings";
 
 export function displayDate(session: string): string {

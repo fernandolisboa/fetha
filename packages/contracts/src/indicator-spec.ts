@@ -40,15 +40,44 @@ const ivRankSchema = z.strictObject({
 export const indicatorSpecSchema = z.union([lengthIndicatorSchema, bollingerSchema, ivRankSchema]);
 export type IndicatorSpec = z.infer<typeof indicatorSpecSchema>;
 
+function canonicalDecimal(value: string): string {
+  if (!value.includes(".")) return value;
+  return value.replace(/0+$/, "").replace(/\.$/, "");
+}
+
+const BOLLINGER_DEVIATIONS_WITHIN_CAP = new RegExp(
+  `^([0-${String(MAX_BOLLINGER_DEVIATIONS - 1)}](\\.\\d+)?|${String(MAX_BOLLINGER_DEVIATIONS)})$`,
+);
+
+function isWithinBollingerDeviations(deviations: string): boolean {
+  return BOLLINGER_DEVIATIONS_WITHIN_CAP.test(canonicalDecimal(deviations));
+}
+
+export function indicatorSpecKey(spec: IndicatorSpec): string {
+  switch (spec.kind) {
+    case "iv_rank":
+      return `iv_rank:${String(spec.lookbackSessions)}`;
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return `${spec.kind}:${String(spec.length)}:${canonicalDecimal(spec.deviations)}`;
+    case "sma":
+    case "ema":
+    case "rsi":
+    case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "adx":
+      return `${spec.kind}:${String(spec.length)}`;
+  }
+}
+
 export function isWithinIndicatorBounds(spec: IndicatorSpec): boolean {
   switch (spec.kind) {
     case "iv_rank":
       return spec.lookbackSessions <= MAX_IV_RANK_LOOKBACK_SESSIONS;
     case "bollinger_upper":
     case "bollinger_lower":
-      return (
-        spec.length <= MAX_INDICATOR_LENGTH && Number(spec.deviations) <= MAX_BOLLINGER_DEVIATIONS
-      );
+      return spec.length <= MAX_INDICATOR_LENGTH && isWithinBollingerDeviations(spec.deviations);
     case "sma":
     case "ema":
     case "rsi":

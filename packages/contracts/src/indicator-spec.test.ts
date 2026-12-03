@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   indicatorKinds,
+  indicatorSpecKey,
   indicatorSpecSchema,
   isWithinIndicatorBounds,
   MAX_INDICATOR_LENGTH,
@@ -108,4 +109,54 @@ describe("isWithinIndicatorBounds", () => {
       expect(isWithinIndicatorBounds(spec(20, "5.01"))).toBe(false);
     },
   );
+});
+
+describe("isWithinIndicatorBounds on the Bollinger cap", () => {
+  const within = (deviations: string) =>
+    isWithinIndicatorBounds(
+      indicatorSpecSchema.parse({ kind: "bollinger_upper", length: 20, deviations }),
+    );
+
+  it.each(["5", "5.0", "4.999", "0.5"])("accepts %s", (deviations) => {
+    expect(within(deviations)).toBe(true);
+  });
+
+  it.each(["5.000000000000000001", "5.1", "10", "100"])("rejects %s", (deviations) => {
+    expect(within(deviations)).toBe(false);
+  });
+});
+
+describe("indicatorSpecKey", () => {
+  it("keys each kind by its parameters", () => {
+    expect(indicatorSpecKey({ kind: "sma", length: 20 })).toBe("sma:20");
+    expect(indicatorSpecKey({ kind: "ema", length: 9 })).toBe("ema:9");
+    expect(indicatorSpecKey({ kind: "rsi", length: 14 })).toBe("rsi:14");
+    expect(indicatorSpecKey({ kind: "atr", length: 14 })).toBe("atr:14");
+    expect(indicatorSpecKey({ kind: "adx", length: 14 })).toBe("adx:14");
+    expect(indicatorSpecKey({ kind: "donchian_high", length: 20 })).toBe("donchian_high:20");
+    expect(indicatorSpecKey({ kind: "donchian_low", length: 20 })).toBe("donchian_low:20");
+    expect(indicatorSpecKey({ kind: "iv_rank", lookbackSessions: 252 })).toBe("iv_rank:252");
+    expect(
+      indicatorSpecKey(
+        indicatorSpecSchema.parse({ kind: "bollinger_upper", length: 20, deviations: "2" }),
+      ),
+    ).toBe("bollinger_upper:20:2");
+  });
+
+  const band = (deviations: string) =>
+    indicatorSpecKey(
+      indicatorSpecSchema.parse({ kind: "bollinger_lower", length: 20, deviations }),
+    );
+
+  it("gives the three spellings of two the same key", () => {
+    expect(band("2.0")).toBe(band("2"));
+    expect(band("2.00")).toBe(band("2"));
+  });
+
+  it("strips trailing zeros of the fraction only", () => {
+    expect(band("2.50")).toBe("bollinger_lower:20:2.5");
+    expect(band("2.5")).toBe(band("2.50"));
+    expect(band("10.0")).toBe("bollinger_lower:20:10");
+    expect(band("2")).not.toBe(band("2.5"));
+  });
 });

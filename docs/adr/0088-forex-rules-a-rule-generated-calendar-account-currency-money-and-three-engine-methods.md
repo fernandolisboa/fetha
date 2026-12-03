@@ -67,7 +67,10 @@ The two methods of section 4 that read a view **never read `view.calendar`**: ev
 slot and rollover they need comes from the rule, so a wrong or empty calendar cannot bend a forex
 figure. `view.calendar` is there for the generic methods (`indicators` today, `evaluateStrategy`
 and `runBacktest` once #414 opens them to forex), and #414 must have those reject a forex view
-whose calendar differs from this rule over the span they walk.
+whose calendar differs from this rule over the span they walk. (Amended by ADR-0089, #414,
+2026-12-03: `evaluateStrategy` and `runBacktest` stay B3-only and no method reads
+`view.calendar` on a forex path, so there is nothing for this check to apply to; the forex
+backtest is `runForexBacktest`, which takes its sessions from the rule.)
 
 The forex timeframes are `60m`, `240m` and `D1` (`forexTimeframes` in contracts), named in the
 existing family so a `60m` or `D1` forex candle is already a valid `Candle`. `240m` is **not**
@@ -521,6 +524,9 @@ no way to convert to the account currency; `needed` is
   on one view and one visibility rule. The scalar functions exist, but privately.
 - **A separate `ForexEngine` interface.** Rejected: #414 puts forex strategies through
   `evaluateStrategy` and `runBacktest`, so the rules end up behind `Engine` either way.
+  (Amended by ADR-0089, #414, 2026-12-03: #414 adds `runForexBacktest` to `Engine` instead of
+  using those two methods; the rejection still holds, since the forex backtest sits behind the
+  same frozen interface.)
 - **Margin frozen at the trade's rate** (OANDA One, MetaTrader). Rejected: it needs the
   conversion at `openedAt` as state on every operation; both conventions are a broker's own.
 - **Risk as the price distance only**, as #413 words it. Rejected: the spread is paid with

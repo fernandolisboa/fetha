@@ -6,7 +6,7 @@ import { tradingCalendar } from "./data-window";
 import { lastRecursiveValue } from "./indicators-computation";
 import { readingAt } from "./reading-at";
 
-const sessions: TradingSession[] = Array.from({ length: 20 }, (_, i) => {
+const sessions: TradingSession[] = Array.from({ length: 40 }, (_, i) => {
   const date = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10);
   return { date, open: `${date}T13:00:00.000Z`, close: `${date}T20:00:00.000Z` };
 });
@@ -69,10 +69,10 @@ describe("readingAt on the windowed channels (ADR-0050)", () => {
 describe("readingAt on adx (ADR-0048)", () => {
   const indicator = { kind: "adx", length: 2 } as const;
 
-  it("reads over the fixed 6N-candle trailing window, whatever history the view holds before it", () => {
-    const full = read(indicator, 19, 0);
+  it("reads over the fixed 12N-candle trailing window, whatever history the view holds before it", () => {
+    const full = read(indicator, 39, 0);
     expect(full).toMatch(/^\d+\.\d{6}$/);
-    expect(read(indicator, 19, 8)).toBe(full);
+    expect(read(indicator, 39, 10)).toBe(full);
     const wholeView = lastRecursiveValue(
       "adx",
       2,
@@ -83,6 +83,22 @@ describe("readingAt on adx (ADR-0048)", () => {
       })),
     );
     expect(full).not.toBe(wholeView);
+  });
+
+  it("reads the same over a view holding exactly 12N candles as over a longer history", () => {
+    const longer = read(indicator, 39, 0);
+    expect(read(indicator, 39, 16)).toBe(longer);
+    expect(longer).toBe(
+      lastRecursiveValue(
+        "adx",
+        2,
+        candles.slice(16).map((c) => ({
+          high: new Decimal(c.high),
+          low: new Decimal(c.low),
+          close: new Decimal(c.close),
+        })),
+      ),
+    );
   });
 
   it("is null while the window is too short to seed it", () => {

@@ -22,7 +22,7 @@ describe("warmUpCandleCount", () => {
     expect(warmUpCandleCount({ kind: "bollinger_lower", length: 20, deviations })).toBe(20);
   });
 
-  it("needs 6N candles for adx, which is recursive", () => {
-    expect(warmUpCandleCount({ kind: "adx", length: 14 })).toBe(84);
+  it("needs 12N candles for adx, which is smoothed twice", () => {
+    expect(warmUpCandleCount({ kind: "adx", length: 14 })).toBe(168);
   });
 });

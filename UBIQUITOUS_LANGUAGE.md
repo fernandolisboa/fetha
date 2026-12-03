@@ -146,10 +146,10 @@ and `D1` (ADR-0088).
 _Avoid_: resolution, interval, period (reserved for the backtest date range)
 
 **Donchian channel** (pt-BR: _Canal de Donchian_):
-The highest high and the lowest low of the `N` bars before the current one, the current bar
+The highest high and the lowest low of the `N` candles before the current one, the current candle
 excluded, so that a close above the upper line can be a breakout. Indicator kinds
-`donchian_high` and `donchian_low`, each with a `length`; `null` with fewer than `N` earlier bars
-(ADR-0089).
+`donchian_high` and `donchian_low`, each with a `length`; `null` with fewer than `N` earlier
+candles (ADR-0089).
 _Avoid_: price channel
 
 **Bollinger bands** (pt-BR: _Bandas de Bollinger_):
@@ -160,7 +160,7 @@ A simple moving average of `N` closes, the middle band (`sma(N)`), with the uppe
 _Avoid_: BB
 
 **ADX**:
-Wilder's average directional index: a 0 to 100 reading of trend strength over `N` bars. It does
+Wilder's average directional index: a 0 to 100 reading of trend strength over `N` candles. It does
 not say whether the trend is up or down. Indicator kind `adx`, with a `length` (ADR-0089).
 _Avoid_: trend direction (the asset reading's up or down label comes from SMA 50/200, not ADX)
 

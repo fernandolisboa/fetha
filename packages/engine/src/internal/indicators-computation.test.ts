@@ -572,6 +572,71 @@ describe("computeIndicators on a forex pair (ADR-0089)", () => {
     });
   });
 
+  it.each(["15m", "30m"] as const)(
+    "refuses the non-forex timeframe %s on an instrument",
+    (timeframe) => {
+      const result = computeIndicators({
+        view: forexView({ candles: eurUsd }),
+        ticker: "EURUSD",
+        timeframe,
+        indicators: [{ kind: "sma", length: 2 }],
+        at,
+        instrument: instrument("EURUSD"),
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input", path: "timeframe" },
+      });
+    },
+  );
+
+  it("refuses a corporate action rowed under the pair's ticker", () => {
+    const result = computeIndicators({
+      view: {
+        ...forexView({ candles: eurUsd }),
+        corporateActions: [
+          {
+            ticker: "EURUSD",
+            exDate: "2024-07-03",
+            asOf: "2024-07-03T12:00:00.000Z",
+            factor: decimalString("2"),
+          },
+        ],
+      },
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [{ kind: "sma", length: 2 }],
+      at,
+      instrument: instrument("EURUSD"),
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", path: "view.corporateActions[0]" },
+    });
+  });
+
+  it("ignores a corporate action rowed under another ticker", () => {
+    const result = computeIndicators({
+      view: {
+        ...forexView({ candles: eurUsd }),
+        corporateActions: [
+          {
+            ticker: "PETR4",
+            exDate: "2024-07-03",
+            asOf: "2024-07-03T12:00:00.000Z",
+            factor: decimalString("2"),
+          },
+        ],
+      },
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [{ kind: "sma", length: 2 }],
+      at,
+      instrument: instrument("EURUSD"),
+    });
+    expect(result.ok).toBe(true);
+  });
+
   it("refuses iv_rank on a forex instrument", () => {
     const result = computeIndicators({
       view: forexView({ candles: eurUsd }),

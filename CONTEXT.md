@@ -195,10 +195,10 @@ exposing module's interface, never through its tables.
   `dataWindow()` plus `apps/web/src/modules/backtests/data-window-parity.integration.test.ts`,
   which pins the two session-resolving callers against each other.
 - A recursive indicator is read at each evaluated candle over a fixed trailing window of calendar
-  sessions ending there (`3 * length` for `ema`, `6 * length` for `rsi`, `atr` and `adx`), never
-  over whatever older history a view happens to hold, so a one-night run, a catch-up, a
-  re-evaluation and a backtest bar agree on a session's reading, missing sessions included
-  (ADR-0048).
+  sessions ending there (`3 * length` for `ema`, `6 * length` for `rsi` and `atr`, `12 * length`
+  for `adx`), never over whatever older history a view happens to hold, so a one-night run, a
+  catch-up, a re-evaluation and a backtest bar agree on a session's reading, missing sessions
+  included (ADR-0048, ADR-0089).
 - An indicator's `length` is at most 500 and an `iv_rank` lookback at most 1,260 sessions, enforced
   where a strategy definition is written (`strategyDefinitionInputSchema`), never where a stored
   one is read: a version saved before a bound stays readable, backtestable and evaluable

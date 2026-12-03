@@ -33,8 +33,8 @@ export function collectIndicatorSpecs(definition: StrategyDefinition): Indicator
   return specs;
 }
 
-// Mirrored by `indicatorSpecKey` in apps/web/src/modules/radar/match.ts: whoever edits one edits
-// the other.
+// The engine may import contracts as types only (ADR-0013), so this twins `indicatorSpecKey` in
+// packages/contracts/src/indicator-spec.ts; both test files pin the same key literals.
 export function indicatorSpecKey(spec: IndicatorSpec): string {
   switch (spec.kind) {
     case "iv_rank":

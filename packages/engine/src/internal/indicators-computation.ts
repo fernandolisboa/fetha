@@ -11,6 +11,7 @@ import type { DecimalString, ForexInstrument, IndicatorSpec } from "@fetha/contr
 import { alignByInstant } from "./align-by-instant";
 import { buildCandleSeries } from "./candle-series";
 import { forexViewError } from "./forex/forex-view";
+import { forexTimeframes } from "./forex/forex-calendar";
 import { instrumentError } from "./forex/forex-input";
 import { pipetteScaleOf } from "./forex/price-reading";
 import { pipSizeOf } from "./forex/shared";
@@ -210,6 +211,18 @@ function forexPriceScale(
     return invalidInput(
       "instrument.pair",
       `the instrument's pair must be the ticker ${input.ticker}`,
+    );
+  }
+  if (!(forexTimeframes as readonly string[]).includes(input.timeframe)) {
+    return invalidInput("timeframe", `not a valid forex timeframe: ${input.timeframe}`);
+  }
+  const corporateActionIndex = input.view.corporateActions.findIndex(
+    (action) => action.ticker === instrument.pair,
+  );
+  if (corporateActionIndex >= 0) {
+    return invalidInput(
+      `view.corporateActions[${String(corporateActionIndex)}]`,
+      "a forex pair has no corporate actions",
     );
   }
   for (const [index, indicator] of input.indicators.entries()) {
