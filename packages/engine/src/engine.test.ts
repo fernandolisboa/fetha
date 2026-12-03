@@ -6,13 +6,16 @@ import type {
   Engine,
   EvaluateStrategyInput,
   IndicatorsInput,
+  MarkForexAccountInput,
   MarkToMarketInput,
   Operation,
+  PriceForexOperationInput,
   ProposeSettlementInput,
   RunBacktestInput,
   ScoreInput,
   StrategyVersion,
 } from "./api";
+import type { ForexUnits, MinorUnits } from "@fetha/contracts";
 import { ENGINE_VERSION } from "./api";
 import { centavos, confidence, decimalString, quantity } from "./test/support";
 
@@ -515,5 +518,48 @@ describe("engine", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.status).toBe("complete");
+  });
+
+  it("generates a forex calendar through the Engine interface (ADR-0088)", () => {
+    const result = engine.forexCalendar({ from: "2024-07-05", to: "2024-07-08", timeframe: "D1" });
+    expect(result.ok && result.value.sessions.map((s) => s.date)).toEqual([
+      "2024-07-05",
+      "2024-07-08",
+    ]);
+  });
+
+  it("prices a forex operation end to end through the Engine interface, provenance stamped", async () => {
+    const result = await engine.priceForexOperation({
+      view: { ...emptyView, dataVersion: "fx-1", datasetNotes: ["fx"] },
+      at: "2024-07-02T12:00:00.000Z",
+      account: { currency: "USD" },
+      instrument: { pair: "EURUSD" },
+      side: "buy",
+      size: { kind: "units", units: 100000 as ForexUnits },
+      entry: decimalString("1.1000"),
+    } satisfies PriceForexOperationInput);
+    expect(result.ok && result.value.pipValue).toEqual({ currency: "USD", minorUnits: 1000 });
+    expect(result.ok && result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "fx-1",
+      datasetNotes: ["fx"],
+    });
+  });
+
+  it("marks a forex account end to end through the Engine interface", async () => {
+    const result = await engine.markForexAccount({
+      view: emptyView,
+      at: "2024-07-02T12:00:00.000Z",
+      account: { currency: "USD" },
+      cash: 100000 as MinorUnits,
+      operations: [],
+    } satisfies MarkForexAccountInput);
+    expect(result.ok && result.value.totals.equity).toEqual({
+      currency: "USD",
+      minorUnits: 100000,
+    });
+    expect(result.ok && result.value.provenance.engineVersion).toBe(ENGINE_VERSION);
   });
 });

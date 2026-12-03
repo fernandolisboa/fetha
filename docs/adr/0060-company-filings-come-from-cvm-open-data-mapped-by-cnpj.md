@@ -95,3 +95,12 @@ garbled row cannot become the newest filing the cutoff and the freshness line re
 
 The sentiment step downloads the filing's document from the same RAD host to have it labelled
 (topic, tone, a one-sentence summary). The document is never stored, only the label.
+
+## Addendum: the same publisher's financial statements (2026-12-02, #408, ADR-0083)
+
+The CVM's DFP and ITR statements are read the same way, under the same ODbL attribution, into
+`company_statements` by a separate source, `cvm_fundamentals`. Their zips are larger than this
+ADR's 32 MB cap allows (ITR 2024 is 32.7 MB), so their own fetch caps a zip at 64 MB and streams
+the needed entries instead of inflating them whole; the 256 MB entry cap and the 20 malformed
+in-scope rows rule are unchanged. The filings' own fetch keeps its 32 MB cap. ADR-0083 has the
+full decision.

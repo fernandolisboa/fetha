@@ -195,6 +195,20 @@ describe("buildNightlyRunReport", () => {
     expect(nightlyRunReportSchema.safeParse(report).success).toBe(true);
   });
 
+  it("shows the CVM statements source with its rows and skipped rows (#408)", () => {
+    const outcome = baseOutcome();
+    outcome.sources = [
+      { source: "cvm_fundamentals", skipped: false, rowCount: 2758, skippedRows: 1 },
+    ];
+
+    const report = buildNightlyRunReport(outcome);
+
+    expect(report).toMatchObject({
+      sources: [{ source: "cvm_fundamentals", status: "ok", rowCount: 2758, skippedRows: 1 }],
+    });
+    expect(nightlyRunReportSchema.safeParse(report).success).toBe(true);
+  });
+
   it("keeps iv_index's deferred count and whether the evaluated session has its IV index (#264)", () => {
     const outcome = baseOutcome();
     outcome.sources = [

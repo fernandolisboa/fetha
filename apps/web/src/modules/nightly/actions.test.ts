@@ -111,7 +111,10 @@ describe("triggerNightlyJobAction", () => {
 
     const result = await triggerNightlyJobAction({ session: "2026-09-08" });
 
-    expect(runNightlyJobMock).toHaveBeenCalledWith({}, "manual", { session: "2026-09-08" });
+    expect(runNightlyJobMock).toHaveBeenCalledWith({}, "manual", {
+      session: "2026-09-08",
+      backfillCvmFundamentals: true,
+    });
     expect(recordAccessMock).toHaveBeenCalledWith("nightly_triggered");
     expect(result).toEqual({
       status: "ok",
@@ -683,6 +686,24 @@ describe("triggerNightlyJobAction", () => {
       sources: [
         ...(run.sources as unknown[]),
         { source: "cvm_filings", skipped: false, rowCount: 0, pending: true, deferred: 1 },
+      ],
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "ok", summary: { ok: true } });
+  });
+
+  it("does not log a run whose only leftover is a deferred CVM statements read (#408)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      sources: [
+        ...(run.sources as unknown[]),
+        { source: "cvm_fundamentals", skipped: false, rowCount: 0, pending: true, deferred: 1 },
       ],
     });
     isOwnerMock.mockResolvedValue(true);
