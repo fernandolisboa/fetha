@@ -37,7 +37,7 @@
       "tone": "info",
       "text": {
         "en": "Fetha never places an order in any market. Every number in this lesson comes from a fixed, fictitious example the engine itself priced, not a real-time quote.",
-        "pt": "O Fetha nunca coloca uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real."
+        "pt": "O Fetha nunca envia ordens a nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real."
       }
     }
   ],

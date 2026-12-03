@@ -22,7 +22,7 @@
       "type": "paragraph",
       "text": {
         "en": "Because a spot forex trade settles two business days later, brokers book three nights of swap at once, on Wednesday's own rollover, to cover the weekend settlement in between. Fetha's defaults book {{forex.rolloverNightsWednesday}} nights on a Wednesday; in this example, that is {{forex.swapTripleNightStandard}} rather than one ordinary night's {{forex.swapOneNightStandard}}.",
-        "pt": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam {{forex.rolloverNightsWednesday}} noites numa quarta-feira; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
+        "pt": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam {{forex.rolloverNightsWednesday}} noites numa quarta-feira; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
       }
     },
     {
@@ -102,7 +102,7 @@
           "id": "b",
           "text": {
             "en": "To cover the weekend settlement a spot trade's own two-day settlement falls across",
-            "pt": "Para cobrir a liquidação do fim de semana da operação a vista"
+            "pt": "Para cobrir a liquidação do fim de semana da operação à vista"
           }
         },
         {
@@ -116,7 +116,7 @@
       "correctOptionId": "b",
       "explanation": {
         "en": "A spot trade's own two-day settlement falls across the weekend, so Wednesday's rollover books three nights at once to cover it.",
-        "pt": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso."
+        "pt": "A liquidação de dois dias de uma operação à vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso."
       }
     },
     {

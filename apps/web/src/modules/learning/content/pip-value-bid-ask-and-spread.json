@@ -51,7 +51,7 @@
       "tone": "info",
       "text": {
         "en": "Fetha never routes an order through any broker; this bid, ask and spread come from a fixed illustrative example, not a live feed.",
-        "pt": "O Fetha nunca roteia uma ordem por nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real."
+        "pt": "O Fetha nunca envia ordens a nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real."
       }
     }
   ],

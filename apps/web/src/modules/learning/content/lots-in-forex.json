@@ -45,7 +45,7 @@
       "tone": "info",
       "text": {
         "en": "These unit counts and lot sizes come from the engine's own forex pricing over a fixed example, not a live account.",
-        "pt": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta ativa."
+        "pt": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta real."
       }
     }
   ],

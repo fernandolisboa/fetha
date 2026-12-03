@@ -1973,7 +1973,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta ativa.",
+      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta real.",
       "tone": "info",
       "type": "callout",
     },
@@ -2186,7 +2186,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O Fetha nunca coloca uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
+      "text": "O Fetha nunca envia ordens a nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
       "tone": "info",
       "type": "callout",
     },
@@ -2262,7 +2262,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O Fetha nunca roteia uma ordem por nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
+      "text": "O Fetha nunca envia ordens a nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
       "tone": "info",
       "type": "callout",
     },
@@ -2961,7 +2961,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam 3 noites numa quarta-feira; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
+      "text": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam 3 noites numa quarta-feira; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
       "type": "paragraph",
     },
     {
@@ -2991,10 +2991,10 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso.",
+      "explanation": "A liquidação de dois dias de uma operação à vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso.",
       "options": [
         "Porque quarta-feira sempre tem o triplo da diferença de taxa de juros",
-        "Para cobrir a liquidação do fim de semana da operação a vista",
+        "Para cobrir a liquidação do fim de semana da operação à vista",
         "Porque as corretoras arredondam para cima todas as cobranças que incidem nas quartas-feiras",
       ],
       "prompt": "Por que um rollover de quarta-feira costuma lançar três noites de swap de uma vez?",
