@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { ForexPair, Instant, SessionDate } from "@fetha/contracts";
 import {
   forexEntrySignalSchema,
@@ -256,6 +256,18 @@ export class ForexIdeasRepository extends UserScopedRepository {
     return rows.flatMap((row) => toStoredForexIdea(row.idea) ?? []);
   }
 
+  // The forex research facts loader's own read (docs/adr/0090 section 14): the session user's
+  // own ideas among the given ids, in no particular order; an id that does not exist or belongs
+  // to another user is silently absent from the result, never an error.
+  async byIds(ids: readonly string[]): Promise<StoredForexIdeaRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(forexIdeas)
+      .where(and(eq(forexIdeas.userId, this.userId), inArray(forexIdeas.id, ids)));
+    return rows.flatMap((row) => toStoredForexIdea(row) ?? []);
+  }
+
   async newest(limit: number): Promise<StoredForexIdeaRow[]> {
     const rows = await this.db
       .select()
@@ -305,6 +317,17 @@ export class ForexIdeasRepository extends UserScopedRepository {
   // ideas, never unscorable ones (section 9: "kept out of every figure"); the average uses
   // Postgres's own `round()` on `numeric` (half away from zero), not a JS float division.
   async record(): Promise<ForexIdeaRecordRow[]> {
+    return this.recordWhere();
+  }
+
+  // docs/adr/0090 section 14's "the strategy's record so far": the same aggregates as `record()`,
+  // over only the score rows scored at or before `cutoff` (an idea's own `signal_at`), so a
+  // forex research verdict never reads a scoring result the idea's own signal came before.
+  async recordAt(cutoff: Date): Promise<ForexIdeaRecordRow[]> {
+    return this.recordWhere(lte(forexIdeaScores.scoredAt, cutoff));
+  }
+
+  private async recordWhere(extra?: SQL): Promise<ForexIdeaRecordRow[]> {
     const currencyExpr = sql`coalesce(${forexIdeaScores.currency}, ${forexIdeas.settings} -> 'account' ->> 'currency')`;
     const closedCount = (reason: string) =>
       sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'closed' and ${forexIdeaScores.closeReason} = ${reason})::int`;
@@ -334,7 +357,11 @@ export class ForexIdeasRepository extends UserScopedRepository {
         forexIdeas,
         and(eq(forexIdeas.id, forexIdeaScores.ideaId), eq(forexIdeas.userId, this.userId)),
       )
-      .where(eq(forexIdeaScores.userId, this.userId))
+      .where(
+        extra === undefined
+          ? eq(forexIdeaScores.userId, this.userId)
+          : and(eq(forexIdeaScores.userId, this.userId), extra),
+      )
       .groupBy(forexIdeas.strategyId, currencyExpr)
       .orderBy(forexIdeas.strategyId);
 

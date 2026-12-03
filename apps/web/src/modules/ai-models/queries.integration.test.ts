@@ -66,6 +66,7 @@ describe("getMyAiSettings", () => {
       "backtest_run",
       "suggestion",
       "research",
+      "forex_research",
     ]);
   });
 

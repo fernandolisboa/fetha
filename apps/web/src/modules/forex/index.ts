@@ -61,3 +61,9 @@ export { setupIncompleteLine } from "./refresh-copy";
 export { forexSetupIncomplete } from "./screen-state";
 export { t } from "./strings";
 export { forexCatalogEntry, forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";
+export {
+  forexResearchFacts,
+  type ForexResearchFactsInput,
+  type ForexResearchIdeaFactsInput,
+} from "./forex-research-facts";
+export { loadForexResearchFacts } from "./forex-research-facts-loader";
