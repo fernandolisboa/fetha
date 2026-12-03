@@ -3,11 +3,11 @@ import { NextResponse } from "next/server";
 import { requireUser, UnauthenticatedError } from "@/modules/auth";
 import { forexNow, handleForexSummaryRequest } from "@/modules/forex";
 
-// One `runForexBacktest` per request (docs/adr/0090 section 5, "The benchmark"), the worst
-// catalog case measured at about 10 s on the development machine: 300 is the most a function
-// may run on the team's plan and stays until `/api/e2e/forex-benchmark` measures the real figure
-// on Vercel and a follow-up commit narrows it (section 5, "Who can run it").
-export const maxDuration = 300;
+// One `runForexBacktest` per request. docs/adr/0090 section 5 sets this to
+// min(300, max(60, ceil(1.5 × slowest catalog case))); measured on Vercel (iad1) on 2026-12-03,
+// the slowest catalog case (`revert-full`) took a median of 10.3 s, so the floor of 60 applies.
+// Re-measure with `/api/e2e/forex-benchmark` before admitting user-written definitions.
+export const maxDuration = 60;
 
 const MAX_BODY_BYTES = 1024;
 

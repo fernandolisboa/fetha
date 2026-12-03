@@ -1116,6 +1116,18 @@ account whose currency differs from the pair it studies.
    request) and the E2E-only `forex-benchmark`, and the `forex` row its new tables; dated notes in
    ADR-0088 and ADR-0089.
 
+**Measured on Vercel** (dated 2026-12-03, addendum to section 5). The owner ran
+`/api/e2e/forex-benchmark` three times per case against the preview of the summaries PR (#439),
+region `iad1`, engine 0.21.0 (the function's memory size was not exposed; the project default
+applies). Medians: `trend-full` 312 ms, `donchian-full` 242 ms, `revert-full` 10.3 s
+(10.1–10.6 s), `worst-admitted` 91.5 s (89.7–91.6 s); every run `ok`. So
+`min(300, max(60, ceil(1.5 × 10.3)))` = **60**, and `/api/forex/summaries` now declares
+`maxDuration = 60`. `worst-admitted` stays under the 200 s line, so the copies ticket (#435) need
+not memoise readings per bar before it ships, but it must raise this route's `maxDuration` above
+the ~92 s it measured (or keep its own bound) when it admits user-written definitions. The cases
+ran in a USD account on EUR/USD: a non-quote account's per-bar conversion is not in these
+figures.
+
 **Part 3**
 
 1. `forexResearchOutputSchema` and its tests; the prompt `forex-research@1` with fixtures.
