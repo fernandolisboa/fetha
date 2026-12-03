@@ -1,11 +1,12 @@
 import {
   fetchJson,
   type ForexDataProvider,
+  type HourlyBarsRequest,
   type KeyCheck,
   type ProviderResult,
   type QuotaLimits,
 } from "../../forex-data-provider";
-import { isForexTradingHour } from "../../forex-calendar";
+import { forexTradingHourSet } from "../../forex-calendar";
 import { forexPairLabel, type ForexHourlyBar, type ForexPair } from "../../forex-types";
 
 import {
@@ -20,16 +21,33 @@ const BASE_URL = "https://api.twelvedata.com";
 export const TWELVE_DATA_BASIC_LIMITS: QuotaLimits = { perMinute: 8, perDay: 800 };
 const HOUR_MS = 60 * 60 * 1000;
 
-export function twelveDataTimeSeriesUrl(pair: ForexPair, count: number): string {
-  const params = new URLSearchParams({
-    symbol: forexPairLabel(pair),
-    interval: "1h",
-    outputsize: String(count),
-    timezone: "UTC",
-    order: "asc",
-  });
+function utcDateTime(at: Date): string {
+  return at.toISOString().slice(0, 19);
+}
+
+// A range sends `start_date` and `end_date` without `outputsize`: with a date set, Twelve Data's
+// `outputsize` defaults to its maximum, and stating it would cut the window (support article
+// "Getting historical data", read 2026-12-03). Forex dates are read in UTC, here also by
+// `timezone=UTC`.
+export function twelveDataTimeSeriesUrl(pair: ForexPair, request: HourlyBarsRequest): string {
+  const base = { symbol: forexPairLabel(pair), interval: "1h" };
+  const params = new URLSearchParams(
+    request.kind === "newest"
+      ? { ...base, outputsize: String(request.count), timezone: "UTC", order: "asc" }
+      : {
+          ...base,
+          timezone: "UTC",
+          order: "asc",
+          start_date: utcDateTime(request.from),
+          end_date: utcDateTime(request.to),
+        },
+  );
   return `${BASE_URL}/time_series?${params.toString()}`;
 }
+
+// Twelve Data answers a window with no bar with this error body (code 400) rather than an empty
+// list; it is the one error that means "no bar here", told apart from every real failure.
+const NO_DATA_MESSAGE = "No data is available on the specified dates";
 
 function failureOf(status: number, body: unknown): ProviderResult<never> {
   const error = twelveDataErrorSchema.safeParse(body);
@@ -54,19 +72,25 @@ export function parseTwelveDataTimeSeries(
   body: unknown,
   now: Date,
 ): ProviderResult<ForexHourlyBar[]> {
-  if (status !== 200 || twelveDataErrorSchema.safeParse(body).success) {
-    return failureOf(status, body);
+  const error = twelveDataErrorSchema.safeParse(body);
+  if (error.success && error.data.code === 400 && error.data.message.startsWith(NO_DATA_MESSAGE)) {
+    return { kind: "ok", value: [] };
   }
+  if (status !== 200 || error.success) return failureOf(status, body);
   const parsed = twelveDataTimeSeriesSchema.safeParse(body);
   if (!parsed.success) {
     return { kind: "failed", reason: "unexpected_shape" };
   }
-  const bars = parsed.data.values
-    .map((value) => ({
-      time: new Date(`${value.datetime.replace(" ", "T")}Z`),
-      mid: { open: value.open, high: value.high, low: value.low, close: value.close },
-    }))
-    .filter((bar) => bar.time.getTime() + HOUR_MS <= now.getTime() && isForexTradingHour(bar.time))
+  const values = parsed.data.values.map((value) => ({
+    time: new Date(`${value.datetime.replace(" ", "T")}Z`),
+    mid: { open: value.open, high: value.high, low: value.low, close: value.close },
+  }));
+  const tradingHours = forexTradingHourSet(values.map((value) => value.time));
+  const bars = values
+    .filter(
+      (bar) =>
+        bar.time.getTime() + HOUR_MS <= now.getTime() && tradingHours.has(bar.time.getTime()),
+    )
     .sort((a, b) => a.time.getTime() - b.time.getTime())
     .map((bar): ForexHourlyBar => ({
       time: bar.time.toISOString(),
@@ -100,8 +124,8 @@ export function createTwelveDataProvider(
         : { ok: false, error: "key_unreachable" };
     },
 
-    async hourlyBars(pair, count, now) {
-      const response = await fetchJson(fetchImpl, twelveDataTimeSeriesUrl(pair, count), headers);
+    async hourlyBars(pair, request, now) {
+      const response = await fetchJson(fetchImpl, twelveDataTimeSeriesUrl(pair, request), headers);
       if (response === null) return { kind: "failed", reason: "no_response" };
       return parseTwelveDataTimeSeries(response.status, response.body, now);
     },

@@ -7,6 +7,8 @@ import {
   getMyLessonPage,
   LessonBlocks,
   LevelSection,
+  ModuleLink,
+  moduleHrefForLesson,
   QuizForm,
 } from "@/modules/learning";
 import { PageHeader } from "@/modules/shell";
@@ -31,6 +33,7 @@ export default async function LessonPage({ params }: { params: Promise<{ lesson:
   const { lesson, quiz, examples, progress, position, totalLessons, nextLessonId, levelGroup } =
     page;
 
+  const moduleHref = moduleHrefForLesson(lesson.id);
   const overline = `${levelGroup?.title ?? ""} · Lição ${String(position + 1)} de ${String(totalLessons)}`;
 
   return (
@@ -41,6 +44,7 @@ export default async function LessonPage({ params }: { params: Promise<{ lesson:
         <div className="grid min-w-0 items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-w-0 flex-col gap-8">
             <LessonBlocks blocks={lesson.blocks} examples={examples} />
+            {moduleHref ? <ModuleLink href={moduleHref} /> : null}
             <div className="max-w-[72ch]">
               <QuizForm lessonId={lesson.id} questions={quiz} nextLessonId={nextLessonId} />
             </div>

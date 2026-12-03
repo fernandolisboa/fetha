@@ -202,6 +202,9 @@ jobs:
       # arquivos.b3.com.br times out from the runners, so the nightly job replays the instruments
       # registries recorded in the repo instead (docs/adr/0017 addendum 2026-10-16).
       E2E_B3_INSTRUMENTS_DIR: e2e/fixtures/b3-instruments
+      # Forex bars from a synthetic series and a clock cookie, never a provider (docs/adr/0090
+      # section 15); refused against production by `readE2EForexReplay`.
+      E2E_FOREX_REPLAY: "1"
       PLAYWRIGHT_BASE_URL: http://localhost:3000
     steps:
       - name: Checkout
@@ -248,10 +251,10 @@ jobs:
 
       - name: Start the app and wait for it
         run: |
-          nohup pnpm --filter @fetha/web run start > next-start.log 2>&1 &
+          nohup pnpm --filter @fetha/web run start > apps/web/next-start.log 2>&1 &
           disown
           timeout 60 bash -c 'until curl -sf http://localhost:3000 > /dev/null; do sleep 1; done' \
-            || { cat next-start.log; exit 1; }
+            || { cat apps/web/next-start.log; exit 1; }
 
       - name: Install Playwright browsers
         run: pnpm --filter @fetha/web exec playwright install --with-deps chromium

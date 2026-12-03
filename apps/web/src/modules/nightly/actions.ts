@@ -3,6 +3,7 @@
 import { getDb } from "@/db/client";
 import { recordAccess } from "@/modules/audit";
 import { isOwner } from "@/modules/auth";
+import type { FundamentalsSnapshotOutcome } from "@/modules/fundamentals";
 import { isOffCriticalPathSource } from "@/modules/market-data";
 
 import { runNightlyJobRecorded } from "./recorded-run";
@@ -24,6 +25,7 @@ export interface TriggerNightlyJobSummary {
   signalsWritten: number | null;
   decisionsScored: number;
   analysesScored: number;
+  fundamentals: Pick<FundamentalsSnapshotOutcome, "status" | "companies" | "computed"> | null;
   radar: { read: number; universe: number; matches: number } | null;
   evaluationErrorCount: number;
   scoringErrorCount: number;
@@ -50,8 +52,10 @@ export type TriggerNightlyJobResult =
 // not either: it is the least urgent source and the asset page shows its
 // freshness (docs/adr/0060); nor is cvm_fundamentals', which nothing reads
 // yet and whose files left unread are read by the next run (docs/adr/0083).
-// A sentiment step that threw is trouble; one that ran out of time or was
-// rate limited is not (docs/adr/0065).
+// A sentiment step that threw is trouble; one that ran out of time, was
+// rate limited or spent its provider's daily budget is not (docs/adr/0065).
+// Nor is a fundamentals snapshot the deadline left unstarted or a newer
+// stored one superseded; one that failed is (docs/adr/0087).
 function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRecorded>>): boolean {
   if (
     outcome.sources.some(
@@ -88,6 +92,9 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
   if (outcome.radar !== null && (outcome.radar.status === "failed" || outcome.radar.errors > 0)) {
     return true;
   }
+  if (outcome.fundamentals?.status === "failed") {
+    return true;
+  }
   return (
     outcome.scoring.usersSkipped > 0 ||
     outcome.scoring.decisionsSkipped > 0 ||
@@ -109,6 +116,13 @@ function summarize(
     signalsWritten: outcome.evaluation ? outcome.evaluation.signalsWritten : null,
     decisionsScored: outcome.scoring.decisionsScored,
     analysesScored: outcome.analysisScoring.analysesScored,
+    fundamentals: outcome.fundamentals
+      ? {
+          status: outcome.fundamentals.status,
+          companies: outcome.fundamentals.companies,
+          computed: outcome.fundamentals.computed,
+        }
+      : null,
     radar: outcome.radar
       ? {
           read: outcome.radar.universe - outcome.radar.pending,

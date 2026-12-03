@@ -36,3 +36,44 @@ test("forex stays off without a key, and its pairs can be edited", async ({
   await expect(page.getByRole("button", { name: "Remover NZD/USD" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remover USD/BRL" })).toHaveCount(0);
 });
+
+// The replay provider answers any well-shaped key with a synthetic series (docs/adr/0090 section
+// 15); the clock cookie pins the desk to the session the series' reading is known for.
+test("a fake key shows the pair list with its reading and a Forex entry in the rail", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.skip(process.env.E2E_FOREX_REPLAY !== "1", "the key check needs the forex replay provider");
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.context().addCookies([
+    {
+      name: "fetha-e2e-forex-now",
+      value: "2026-12-02T22:56:00.000Z",
+      url: baseURL ?? "http://localhost:3000",
+    },
+  ]);
+
+  const rail = page.getByRole("navigation", { name: "Navegação principal" });
+  await page.goto("/forex");
+  await expect(page.getByText("A mesa começa com uma chave")).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Forex" })).toHaveCount(0);
+
+  await page.goto("/configuracoes/forex");
+  const twelveData = page.getByRole("region", { name: "Chave da Twelve Data" });
+  await twelveData
+    .getByRole("textbox", { name: "Chave da Twelve Data" })
+    .fill("e2ereplaykey0123456789abcdefabcd");
+  await twelveData.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("forex-key-twelve_data-status")).toContainText("abcd");
+
+  await page.goto("/forex");
+  const eurusd = page.getByRole("row").filter({ hasText: "EUR/USD" });
+  await expect(eurusd).toContainText("Alta", { timeout: 60_000 });
+  await expect(eurusd).toContainText("sobrecomprado");
+  await expect(eurusd).toContainText("02/12/2026 19:00");
+
+  const entry = rail.getByRole("link", { name: "Forex" });
+  await expect(entry).toBeVisible();
+  await expect(entry).toHaveAttribute("href", "/forex");
+});

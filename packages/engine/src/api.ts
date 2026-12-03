@@ -11,6 +11,7 @@ import type {
   ForexInstrument,
   ForexPair,
   ForexSize,
+  ForexStrategyDefinition,
   ForexTimeframe,
   ForexUnits,
   IndicatorSpec,
@@ -111,7 +112,11 @@ export type NoteCode =
   | "roll_no_series_match"
   | "roll_refused_limit_breach"
   | "spread_not_modeled"
-  | "swap_not_modeled";
+  | "swap_not_modeled"
+  | "forex_costs_simplified"
+  | "intrabar_stop_assumed"
+  | "swap_rounded_to_zero"
+  | "missing_bars";
 export const noteCodes = [
   "european_pricing",
   "dividend_yield_defaulted",
@@ -146,6 +151,10 @@ export const noteCodes = [
   "roll_refused_limit_breach",
   "spread_not_modeled",
   "swap_not_modeled",
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
 ] as const satisfies readonly NoteCode[];
 
 export type Note = { code: NoteCode; message: string };
@@ -948,6 +957,193 @@ export type RebalanceProposal = {
   provenance: Provenance;
 };
 
+export type CompanySector = "financial" | "utility" | "other";
+export const companySectors = [
+  "financial",
+  "utility",
+  "other",
+] as const satisfies readonly CompanySector[];
+
+export type ShareClass = "on" | "pn" | "unit";
+export const shareClasses = ["on", "pn", "unit"] as const satisfies readonly ShareClass[];
+
+export type StatementForm = "quarterly" | "annual";
+export const statementForms = ["quarterly", "annual"] as const satisfies readonly StatementForm[];
+
+export type StatementBasis = "consolidated" | "individual";
+export const statementBases = [
+  "consolidated",
+  "individual",
+] as const satisfies readonly StatementBasis[];
+
+export type StatementChart = "standard" | "financial";
+export const statementCharts = [
+  "standard",
+  "financial",
+] as const satisfies readonly StatementChart[];
+
+export type CompanyListing = {
+  company: string;
+  sector: CompanySector;
+  tickers: { ticker: Ticker; shareClass: ShareClass }[];
+};
+
+export type StatementIncome = {
+  ebit: DecimalString | null;
+  equityMethodIncome: DecimalString | null;
+};
+
+export type StatementBalance = {
+  totalAssets: DecimalString | null;
+  currentAssets: DecimalString | null;
+  cash: DecimalString | null;
+  shortTermInvestments: DecimalString | null;
+  longTermReceivables: DecimalString | null;
+  longTermInventories: DecimalString | null;
+  longTermBiologicalAssets: DecimalString | null;
+  investmentProperty: DecimalString | null;
+  propertyPlantEquipment: DecimalString | null;
+  intangibles: DecimalString | null;
+  goodwill: DecimalString | null;
+  currentLiabilities: DecimalString | null;
+  shortTermDebt: DecimalString | null;
+  longTermDebt: DecimalString | null;
+  nonControllingInterest: DecimalString | null;
+};
+
+// ADR-0087: counts as filed in the CVM capital table, whose unit (shares or thousands) is not
+// known; only ratios between them are ever read, so the unit cancels.
+export type FiledShareCapital = { capital: number; treasury: number };
+
+export type CompanyStatement = {
+  company: string;
+  form: StatementForm;
+  periodEnd: SessionDate;
+  version: number;
+  asOf: Instant;
+  basis: StatementBasis;
+  chart: StatementChart;
+  fiscalYearStart: SessionDate;
+  quarterStart: SessionDate | null;
+  quarter: StatementIncome | null;
+  yearToDate: StatementIncome;
+  balance: StatementBalance;
+  filedCapital: { on: FiledShareCapital; pn: FiledShareCapital } | null;
+};
+
+export type ListedShareCount = {
+  ticker: Ticker;
+  shares: number;
+  session: SessionDate;
+  asOf: Instant;
+};
+
+export type CompanyFundamentalsStatus =
+  | "computed"
+  | "financial"
+  | "no_statement"
+  | "stale_statement"
+  | "incomplete_statement"
+  | "no_price"
+  | "no_share_count";
+export const companyFundamentalsStatuses = [
+  "computed",
+  "financial",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+] as const satisfies readonly CompanyFundamentalsStatus[];
+
+export type CompanyFundamentalsFlag =
+  "priced_at_other_class" | "unlisted_class_estimated" | "share_count_unconfirmed";
+export const companyFundamentalsFlags = [
+  "priced_at_other_class",
+  "unlisted_class_estimated",
+  "share_count_unconfirmed",
+] as const satisfies readonly CompanyFundamentalsFlag[];
+
+export const companyFundamentalsThresholds = {
+  maxStatementAgeDays: 200,
+  maxShareCountAgeDays: 100,
+  liquidityWindowSessions: 42,
+  shareCountAgreementLow: "0.8",
+  shareCountAgreementHigh: "1.25",
+  ratioDecimalPlaces: 6,
+} as const;
+
+export type CompanyFundamentalsThresholds = typeof companyFundamentalsThresholds;
+
+export type CompanyFundamentals = {
+  company: string;
+  sector: CompanySector;
+  status: CompanyFundamentalsStatus;
+  ticker: Ticker | null;
+  statement: {
+    form: StatementForm;
+    periodEnd: SessionDate;
+    version: number;
+    basis: StatementBasis;
+    asOf: Instant;
+  } | null;
+  ebit: Centavos | null;
+  marketCap: Centavos | null;
+  enterpriseValue: Centavos | null;
+  capitalEmployed: Centavos | null;
+  earningsYield: DecimalString | null;
+  returnOnCapital: DecimalString | null;
+  evToEbit: DecimalString | null;
+  averageDailyTradedValue: Centavos;
+  flags: CompanyFundamentalsFlag[];
+};
+
+export type CompanyFundamentalsReading = {
+  session: SessionDate;
+  companies: CompanyFundamentals[];
+  thresholds: CompanyFundamentalsThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type CompanyRankingSpec = {
+  minAverageDailyTradedValue: Centavos;
+  excludeUtilities: boolean;
+};
+
+export type CompanyRankingExclusion =
+  | Exclude<CompanyFundamentalsStatus, "computed">
+  | "utility"
+  | "non_positive_ebit"
+  | "non_positive_enterprise_value"
+  | "non_positive_capital"
+  | "below_liquidity";
+export const companyRankingExclusions = [
+  "financial",
+  "utility",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+  "non_positive_ebit",
+  "non_positive_enterprise_value",
+  "non_positive_capital",
+  "below_liquidity",
+] as const satisfies readonly CompanyRankingExclusion[];
+
+export type RankedCompany = {
+  company: string;
+  rank: number;
+  earningsYieldRank: number;
+  returnOnCapitalRank: number;
+};
+
+export type CompanyRanking = {
+  ranked: RankedCompany[];
+  excluded: { company: string; reason: CompanyRankingExclusion }[];
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -1032,6 +1228,8 @@ export const forexDefaults = {
   stopOutLevel: "0.5",
   rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
   swapDayCount: 365,
+  slippagePips: "0.5",
+  sessionsPerYear: 260,
 } as const;
 
 export type ForexOperationPricing = {
@@ -1112,6 +1310,120 @@ export type ForexAccountValuation = {
   provenance: Provenance;
 };
 
+export type ForexStrategyVersion = { id: string; definition: ForexStrategyDefinition };
+export type ForexBacktestConfig = {
+  strategy: ForexStrategyVersion;
+  instrument: ForexInstrument;
+  account: ForexAccount;
+  period: { from: SessionDate; to: SessionDate };
+  initialCapital: MinorUnits;
+  slippagePips: DecimalString;
+  walkForward: { windowSessions: number } | null;
+};
+export type RunForexBacktestInput = { view: MarketView; config: ForexBacktestConfig };
+
+export type ForexCloseReason =
+  "stop" | "target" | "condition" | "opposite_signal" | "time" | "stop_out" | "period_end";
+export const forexCloseReasons = [
+  "stop",
+  "target",
+  "condition",
+  "opposite_signal",
+  "time",
+  "stop_out",
+  "period_end",
+] as const satisfies readonly ForexCloseReason[];
+
+export type ForexMissedEntryReason = "conflicting_sides" | "levels_crossed" | "unsizeable";
+export const forexMissedEntryReasons = [
+  "conflicting_sides",
+  "levels_crossed",
+  "unsizeable",
+] as const satisfies readonly ForexMissedEntryReason[];
+export type ForexMissedEntry = {
+  signalAt: Instant;
+  side: Side | null;
+  reason: ForexMissedEntryReason;
+};
+
+export type ForexSimulatedOperation = {
+  id: string;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  signalAt: Instant;
+  openedAt: Instant;
+  entryReference: DecimalString;
+  entry: DecimalString;
+  stop: DecimalString;
+  target: DecimalString | null;
+  risk: AccountMoney;
+  limitedBy: ForexSizeLimit;
+  closedAt: Instant;
+  exitReference: DecimalString;
+  exit: DecimalString;
+  closeReason: ForexCloseReason;
+  pricePnl: AccountMoney;
+  swap: ForexSwapAccrual | null;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  pnl: AccountMoney;
+};
+export type ForexEquityPoint = {
+  session: SessionDate;
+  at: Instant;
+  equity: AccountMoney;
+  cash: AccountMoney;
+  drawdown: DecimalString;
+};
+export type ForexBacktestMetrics = {
+  sessions: number;
+  operations: number;
+  totalReturn: DecimalString;
+  cagr: DecimalString | null;
+  maxDrawdown: DecimalString;
+  sharpe: DecimalString | null;
+  winRate: DecimalString | null;
+  profitFactor: DecimalString | null;
+  exposure: DecimalString;
+  stopOuts: number;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  swap: AccountMoney;
+};
+export type ForexWalkForwardWindow = {
+  from: SessionDate;
+  to: SessionDate;
+  metrics: ForexBacktestMetrics;
+};
+export type ForexSignalLevelKind = "distance" | "level";
+export const forexSignalLevelKinds = [
+  "distance",
+  "level",
+] as const satisfies readonly ForexSignalLevelKind[];
+export type ForexSignalLevel =
+  { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
+export type ForexEntrySignal = {
+  side: Side;
+  at: Instant;
+  session: SessionDate;
+  stop: ForexSignalLevel;
+  target: ForexSignalLevel | null;
+  indicators: IndicatorReading[];
+};
+export type ForexBacktestRun = {
+  config: ForexBacktestConfig;
+  operations: ForexSimulatedOperation[];
+  missedEntries: ForexMissedEntry[];
+  equityCurve: ForexEquityPoint[];
+  metrics: ForexBacktestMetrics;
+  walkForward: ForexWalkForwardWindow[] | null;
+  signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+export const MAX_FOREX_BACKTEST_BARS = 20000;
+
 export type DataWindowInput = {
   strategy: StrategyVersion;
   instruments: Ticker[];
@@ -1127,6 +1439,7 @@ export type IndicatorsInput = {
   indicators: IndicatorSpec[];
   at: Instant;
   form?: CandleForm;
+  instrument?: ForexInstrument;
 };
 
 export type PriceOperationInput = {
@@ -1206,6 +1519,16 @@ export type ProposeRebalanceInput = {
   costModel: CostModel;
 };
 
+export type CompanyFundamentalsInput = {
+  view: MarketView;
+  companies: CompanyListing[];
+  statements: CompanyStatement[];
+  shareCounts: ListedShareCount[];
+  at: Instant;
+};
+
+export type RankCompaniesInput = { companies: CompanyFundamentals[]; spec: CompanyRankingSpec };
+
 export type PriceForexOperationInput = {
   view: MarketView;
   at: Instant;
@@ -1244,4 +1567,7 @@ export interface Engine {
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
+  companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
 }

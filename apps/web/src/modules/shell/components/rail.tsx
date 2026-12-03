@@ -11,17 +11,19 @@ import { cn } from "@/lib/utils";
 import { setRailCollapsedAction } from "@/modules/preferences/client";
 
 import { DeclaredCapitalValue } from "./declared-capital";
-import { destinations, formatUnreadCount, isActiveDestination } from "../destinations";
+import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
 export function Rail({
   initialCollapsed,
   unreadSignalCount,
   declaredCapital,
+  forexEntry,
 }: {
   initialCollapsed: boolean;
   unreadSignalCount: number;
   declaredCapital: Centavos | null;
+  forexEntry: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const pathname = usePathname();
@@ -54,7 +56,7 @@ export function Rail({
         "max-lg:w-14 max-lg:items-center max-lg:px-1",
       )}
     >
-      {destinations().map((destination) => {
+      {navigationDestinations({ forex: forexEntry }).map((destination) => {
         const active = isActiveDestination(pathname, destination.href);
         return (
           <Link

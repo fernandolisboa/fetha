@@ -113,6 +113,24 @@ describe("barsOf", () => {
     expect(bars[1]?.session).toBe("2026-12-07");
   });
 
+  it("dates bars across the March DST switch by New York's own 17:00", () => {
+    const bars = barsOf(hours("2026-03-05T22:00:00Z", 96), "D1");
+    expect(bars.map((bar) => [bar.time, bar.session, bar.asOf])).toEqual([
+      ["2026-03-05T22:00:00.000Z", "2026-03-06", "2026-03-06T22:00:00.000Z"],
+      ["2026-03-08T21:00:00.000Z", "2026-03-09", "2026-03-09T21:00:00.000Z"],
+    ]);
+  });
+
+  it("gives the same bars whatever order the hours arrive in", () => {
+    const series = hours("2026-11-30T22:00:00Z", 48);
+    expect(barsOf([...series].reverse(), "240m")).toEqual(barsOf(series, "240m"));
+  });
+
+  it("aggregates a multi-year hourly series without overflowing the call stack", () => {
+    const bars = barsOf(hours("2014-01-05T22:00:00Z", 200_000), "D1");
+    expect(bars.length).toBeGreaterThan(5_000);
+  });
+
   it("keeps bid and ask only when every hour of the period has them", () => {
     const side = ohlc("1.1", "1.2", "1.05", "1.1");
     const both = hours("2026-12-01T22:00:00Z", 4).map((bar) => ({ ...bar, bid: side, ask: side }));

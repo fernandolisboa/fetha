@@ -18,12 +18,18 @@ export const implementedIndicatorKinds = [
   "rsi",
   "atr",
   "iv_rank",
+  "donchian_high",
+  "donchian_low",
+  "bollinger_upper",
+  "bollinger_lower",
+  "adx",
 ] as const satisfies readonly IndicatorSpec["kind"][];
 
 export const implementedTimeframes = [
   "15m",
   "30m",
   "60m",
+  "240m",
   "D1",
 ] as const satisfies readonly Timeframe[];
 

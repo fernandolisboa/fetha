@@ -84,9 +84,22 @@ describe("parseCompanyStatements", () => {
       shortTermDebt: "64216000000",
       longTermDebt: "311867000000",
       equity: "424961000000",
+      equityMethodIncomeQuarter: "184000000",
+      equityMethodIncomeYearToDate: "933000000",
+      nonControllingInterest: "2027000000",
+      longTermReceivables: "4415000000",
+      longTermInventories: "0",
+      longTermBiologicalAssets: "0",
+      investmentProperty: "0",
+      intangibles: "13391000000",
+      goodwill: "0",
       sharesOn: "7442231382",
       sharesPn: "5446501379",
       shareCountScale: "unit",
+      filedOnCapital: "7442231382",
+      filedPnCapital: "5446501379",
+      filedOnTreasury: "0",
+      filedPnTreasury: "0",
       documentUrl:
         "https://www.rad.cvm.gov.br/ENETCONSULTA/frmDownloadDocumento.aspx?CodigoInstituicao=1&NumeroSequencialDocumento=152792",
     });
@@ -177,6 +190,24 @@ describe("parseCompanyStatements", () => {
       sharesOn: "5708463641",
       sharesPn: "0",
       shareCountScale: "unit",
+      filedOnCapital: "5730834040",
+      filedPnCapital: "0",
+      filedOnTreasury: "22370399",
+      filedPnTreasury: "0",
+    });
+  });
+
+  it("leaves the capital-employed lines empty on a bank's chart, which reuses their codes", () => {
+    expect(find(itr.statements, BANCO_DO_BRASIL, "2025-09-30")).toMatchObject({
+      equityMethodIncomeQuarter: null,
+      equityMethodIncomeYearToDate: null,
+      nonControllingInterest: null,
+      longTermReceivables: null,
+      longTermInventories: null,
+      longTermBiologicalAssets: null,
+      investmentProperty: null,
+      intangibles: null,
+      goodwill: null,
     });
   });
 
@@ -185,6 +216,8 @@ describe("parseCompanyStatements", () => {
       sharesOn: "4268780000",
       sharesPn: "0",
       shareCountScale: "thousand",
+      filedOnCapital: "4539008",
+      filedOnTreasury: "270228",
     });
   });
 });
@@ -226,6 +259,99 @@ describe("parseCompanyStatements on malformed input", () => {
       documentUrl: null,
       shareCountScale: "unknown",
       sharesOn: null,
+      filedOnCapital: null,
+      filedPnCapital: null,
+      filedOnTreasury: null,
+      filedPnTreasury: null,
+    });
+  });
+
+  it("reads a first quarter's equity-method result as both the quarter and the year to date", () => {
+    const parsed = parseCompanyStatements(
+      "itr",
+      2025,
+      syntheticEntries([resultRow("3.04.06", "-42.5"), resultRow("3.05", "100")]),
+    );
+    expect(parsed.statements[0]).toMatchObject({
+      equityMethodIncomeQuarter: "-42.5",
+      equityMethodIncomeYearToDate: "-42.5",
+    });
+  });
+
+  it("keeps the capital table's counts as filed, whatever their unit", () => {
+    const entries = syntheticEntries([resultRow("3.05", "10")]);
+    entries.set(
+      "itr_cia_aberta_composicao_capital_2025.csv",
+      "CNPJ_CIA;DT_REFER;VERSAO;DENOM_CIA;QT_ACAO_ORDIN_CAP_INTEGR;QT_ACAO_PREF_CAP_INTEGR;QT_ACAO_TOTAL_CAP_INTEGR;QT_ACAO_ORDIN_TESOURO;QT_ACAO_PREF_TESOURO;QT_ACAO_TOTAL_TESOURO\r\n12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;600;400;1000;7;9;16\r\n",
+    );
+    expect(parseCompanyStatements("itr", 2025, entries).statements[0]).toMatchObject({
+      shareCountScale: "unknown",
+      sharesOn: null,
+      filedOnCapital: "600",
+      filedPnCapital: "400",
+      filedOnTreasury: "7",
+      filedPnTreasury: "9",
+    });
+  });
+
+  it("reads non-controlling interests only from a consolidated statement", () => {
+    const balance = (basis: "con" | "ind", account: string, amount: string) =>
+      `12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;DF - Balanço Patrimonial;REAL;UNIDADE;ÚLTIMO;2025-03-31;${account};Conta;${amount};S`;
+    const individual = new Map([
+      [
+        "itr_cia_aberta_2025.csv",
+        `${INDEX_HEADER}\r\n12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;ITR;1;2025-05-10;\r\n`,
+      ],
+      [
+        "itr_cia_aberta_BPP_ind_2025.csv",
+        [BALANCE_HEADER, balance("ind", "2", "50"), balance("ind", "2.03.09", "5")].join("\r\n"),
+      ],
+    ]);
+    const consolidated = new Map(individual);
+    consolidated.delete("itr_cia_aberta_BPP_ind_2025.csv");
+    consolidated.set(
+      "itr_cia_aberta_BPP_con_2025.csv",
+      [BALANCE_HEADER, balance("con", "2", "50"), balance("con", "2.03.09", "5")].join("\r\n"),
+    );
+    expect(parseCompanyStatements("itr", 2025, individual).statements[0]).toMatchObject({
+      basis: "individual",
+      nonControllingInterest: null,
+    });
+    expect(parseCompanyStatements("itr", 2025, consolidated).statements[0]).toMatchObject({
+      basis: "consolidated",
+      nonControllingInterest: "5",
+    });
+  });
+
+  it("reads the long-lived operating assets and keeps deeper accounts out of scope", () => {
+    const balance = (account: string, amount: string) =>
+      `12.345.678/0001-95;2025-03-31;1;EXEMPLO S.A.;000001;DF Consolidado - Balanço Patrimonial Ativo;REAL;MIL;ÚLTIMO;2025-03-31;${account};Conta;${amount};S`;
+    const entries = syntheticEntries([resultRow("3.05", "10")]);
+    entries.set(
+      "itr_cia_aberta_BPA_con_2025.csv",
+      [
+        BALANCE_HEADER,
+        balance("1", "1000"),
+        balance("1.02.01.04", "1"),
+        balance("1.02.01.05", "2"),
+        balance("1.02.01.06", "3"),
+        balance("1.02.02.02", "4"),
+        balance("1.02.04", "5"),
+        balance("1.02.04.02", "6"),
+        balance("1.02.04.01", "garbage"),
+        balance("1.02.02.01", "garbage"),
+        balance("1.02.01.07", "garbage"),
+      ].join("\r\n"),
+    );
+    const parsed = parseCompanyStatements("itr", 2025, entries);
+    expect(parsed.skipped).toBe(0);
+    expect(parsed.statements[0]).toMatchObject({
+      longTermReceivables: "1000",
+      longTermInventories: "2000",
+      longTermBiologicalAssets: "3000",
+      investmentProperty: "4000",
+      intangibles: "5000",
+      goodwill: "6000",
     });
   });
 

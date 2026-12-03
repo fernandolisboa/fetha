@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   decimalStringSchema,
   strategyDefinitionInputSchema,
-  timeframes,
+  strategyTimeframes,
   type AdjustmentRule,
   type ExitRule,
   type ExpirySelection,
@@ -171,7 +171,7 @@ export function StrategyEditorForm({
               ariaLabel={t.editor.timeframe.label}
               value={timeframe}
               onValueChange={setTimeframe}
-              options={timeframes.map((value) => ({ value, label: value }))}
+              options={strategyTimeframes.map((value) => ({ value, label: value }))}
             />
           </div>
           <div className="flex w-64 flex-col gap-1.5">

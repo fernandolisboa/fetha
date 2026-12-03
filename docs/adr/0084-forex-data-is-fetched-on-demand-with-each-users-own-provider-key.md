@@ -48,11 +48,11 @@ requests, so batching saves no credit.
    forex day (sessions end at 17:00 New York, 240m bars open at 17, 21, 01, 05, 09 and 13), with
    neither end of the series a partial bar. This one rule sidesteps both providers' own daily
    cuts. Each bar carries its session date and close instant, the fields the engine's `Candle`
-   takes. Until the engine's `forexCalendar` (#413, ADR-0088) is on `main`, the rule lives in one
-   stub file, `forex/forex-calendar.ts`, to be swapped for it, and the pair, timeframe and spec
-   types live in `forex/forex-types.ts`, to be replaced by `@fetha/contracts`' own. A bar is kept
-   only when its opening and closing hours are both cached, so a gap never yields a bar with a
-   wrong open or close.
+   takes. `forex/forex-calendar.ts` answers from the engine's `forexCalendar` (#413, ADR-0088,
+   on `main` since #423); the pair and timeframe types in `forex/forex-types.ts` come from
+   `@fetha/contracts`, which keeps only the provider- and storage-specific shapes app-local. A
+   bar is kept only when its opening and closing hours are both cached, so a gap never yields a
+   bar with a wrong open or close.
 5. **On demand, within the quota.** No cron. A refresh skips pairs already holding the newest
    closed hourly bar (all of them over the weekend), asks the stalest first, a full 5000-bar page
    for a pair never fetched and only the missing hours otherwise, and never plans more Twelve Data
@@ -99,3 +99,30 @@ requests, so batching saves no credit.
 - Twelve Data and OANDA side by side, mixing sources per pair: two prices for the same pair, and
   the chart would show bars the computations did not use.
 - A nightly job: the owner asked for on-demand only; nothing polls while the module is closed.
+
+## Amendment 2026-12-03: backfill, forward catch-up and the history restart (#415, ADR-0090 section 4)
+
+ADR-0090 part 1 changes the planner and the cache rules of items 5 and 6; the rest stands.
+
+- **Requests.** `ForexDataProvider.hourlyBars` takes `{ kind: "newest"; count }` or
+  `{ kind: "range"; from; to }` (Twelve Data `start_date`/`end_date` in UTC, OANDA `from`/`to`).
+  Twelve Data's code-400 "No data is available on the specified dates" is read as no bar
+  (unverified live).
+- **Plan.** Forward requests first, stalest first, as in item 5; then at most one backfill page
+  per pair per sync (a window of at most 290 days ending at the pair's oldest cached hour, clamped
+  to the 730-day cap), least history first, within the credits left. A pair is complete in three
+  requests over three syncs, on either provider. A pair more than one page behind is caught up
+  forward in range windows from its newest cached hour instead of asking the newest page and
+  leaving a hole; a pair whose newest hour is past the cap is fetched as new.
+- **Backfill state.** New user-scoped `forex_backfill_state` (`user_id, source, pair`,
+  `exhausted_before`, `checked_at`): a backfill page with no bar strictly older than its window's
+  end marks the pair exhausted. Any save of a key clears that source's state, as do removing the
+  key or the pair; it is in the data export.
+- **What leaves the cache.** Item 6's list (the 730-day prune, removing the key or the pair)
+  gains the history restart: a forward window whose answer has no hour within 96 hours of its
+  start deletes the pair's older hours and its backfill state, stores the answer and reports
+  `history_restarted`.
+- **The report.** A 429 still reads as deferred; each pair reports `deferred` (`quota_minute`,
+  `quota_day`, `provider_rate_limited`, `history_restarted`) and `history: { months, complete }`,
+  and the result carries `retryAfterSeconds` (60 after the minute quota or a provider 429).
+- Consequence "a backfill for long backtests (#414) is a later decision" is closed by ADR-0090.

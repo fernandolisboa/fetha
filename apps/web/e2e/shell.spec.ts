@@ -29,6 +29,31 @@ test("shell renders after login with the seven destinations", async ({
   await expect(page.getByTestId("market-bar")).toBeVisible();
 });
 
+test("a saved forex key adds Forex on desktop and leaves the phone tab bar at seven", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.skip(process.env.E2E_FOREX_REPLAY !== "1", "the key check needs the forex replay provider");
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/configuracoes/forex");
+  const twelveData = page.getByRole("region", { name: "Chave da Twelve Data" });
+  await twelveData
+    .getByRole("textbox", { name: "Chave da Twelve Data" })
+    .fill("e2ereplaykey0123456789abcdefabcd");
+  await twelveData.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("forex-key-twelve_data-status")).toContainText("abcd");
+
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "Navegação principal" });
+  await expect(navigation.getByRole("link", { name: "Forex" })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(navigation).toHaveAttribute("data-tour", "tab-bar");
+  await expect(navigation.getByRole("link")).toHaveCount(7);
+  await expect(navigation.getByRole("link", { name: "Forex" })).toHaveCount(0);
+});
+
 test("under 768px the rail becomes a bottom tab bar with the seven destinations", async ({
   page,
   baseURL,

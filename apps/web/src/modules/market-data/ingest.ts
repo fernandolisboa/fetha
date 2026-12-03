@@ -34,6 +34,7 @@ import {
   deleteSucceededRuns,
   finishRun,
   findSucceededRun,
+  newestSucceededSession,
   reapStaleRunningRuns,
   startRun,
   succeededSessionsMissingRun,
@@ -44,6 +45,8 @@ import { computeIvIndexForSession } from "./iv-index-compute";
 import { sessionsWithStaleIvIndexPoints } from "./repositories/iv-index-repository";
 import { latestMacroPointDate, upsertMacroPoints } from "./repositories/macro-repository";
 import { upsertOptionDailyPrices, upsertOptionSeries } from "./repositories/option-repository";
+import { hasListedShares, upsertListedShares } from "./repositories/listed-share-repository";
+import type { ParsedInstrumentsRegistry } from "./adapters/b3-instruments/parser";
 
 const DEFAULT_MAX_DURATION_MS = 300_000;
 // Starting a new iv_index session is gated at 40% of the route's own
@@ -524,11 +527,19 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       if (!trading) {
         throw new Error(`no trading session recorded for ${session}`);
       }
-      const { series, skipped } = await loadInstrumentsRegistry(session);
-      const rowCount = await upsertOptionSeries(db, trading.close, series);
+      const { series, listedShares, skipped } = await loadInstrumentsRegistry(session);
+      const rowCount = await db.transaction(
+        async (tx) =>
+          (await upsertOptionSeries(tx, trading.close, series)) +
+          (await upsertListedShares(tx, listedShares)),
+      );
       return { rowCount, skippedRows: skipped };
     },
   );
+  const listedSharesBootstrap = await bootstrapListedShares(db, loadInstrumentsRegistry);
+  const instrumentsOutcome = listedSharesBootstrap
+    ? mergeOutcomes("instruments", [instrumentsResult.outcome, listedSharesBootstrap])
+    : instrumentsResult.outcome;
 
   const ivIndexHardStopAt = startedAt + maxDurationMs * IV_INDEX_HARD_STOP_FRACTION;
 
@@ -904,7 +915,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   const sources = [
     calendarOutcome,
     cotahistResult.outcome,
-    instrumentsResult.outcome,
+    instrumentsOutcome,
     indexesResult.outcome,
     sgsOutcome,
     session ? await withNewestSessionComputed(db, ivIndexOutcome, session) : ivIndexOutcome,
@@ -929,6 +940,35 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       .every((outcome) => outcome.error === undefined),
     sources,
   };
+}
+
+// B3's registry served no file for weeks at a time (docs/adr/0087), so an
+// empty table is filled from the newest session already ingested rather
+// than waiting for the next file. Not session-bound: it writes no
+// ingestion_runs row, and a failure is reported like any instruments one.
+async function bootstrapListedShares(
+  db: Database,
+  loadRegistry: (session: string) => Promise<ParsedInstrumentsRegistry>,
+): Promise<SourceOutcome | null> {
+  try {
+    if (await hasListedShares(db)) {
+      return null;
+    }
+    const session = await newestSucceededSession(db, "instruments");
+    if (session === undefined) {
+      return null;
+    }
+    const { listedShares } = await loadRegistry(session);
+    const rowCount = await upsertListedShares(db, listedShares);
+    return { source: "instruments", skipped: rowCount === 0, rowCount };
+  } catch (error) {
+    return {
+      source: "instruments",
+      skipped: false,
+      rowCount: 0,
+      error: safeDbErrorMessage(error),
+    };
+  }
 }
 
 // The backfill is not session-bound, so it writes no ingestion_runs row; a

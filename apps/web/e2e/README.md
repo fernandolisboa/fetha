@@ -59,7 +59,7 @@ Every project depends on `setup` (`owner.setup.ts`), which runs first and does t
 The whole suite runs from one IP, and every auth endpoint keeps its real rate limits. Sign-ups are
 spaced by `throttleSignUp` and retried after the window (`e2e/support.ts`); a magic-link send or
 open that is answered with a rate limit waits the window out and retries (`requestMagicLink`,
-`openMagicLink`).
+`openMagicLink`); a password sign-in answered with a rate limit does the same (`signIn`).
 
 ## Manual run
 
@@ -94,6 +94,11 @@ Environment variables:
   `extraHTTPHeaders` on every request; unset (e.g. a local run against `pnpm dev`), no bypass
   headers are sent. Generate the value under the project's Vercel dashboard → Settings →
   Deployment Protection → Protection Bypass for Automation.
+- `E2E_FOREX_REPLAY`: `1` only where the app under test is a local or CI production build. The
+  app then answers forex keys with a synthetic series instead of a provider and reads its forex
+  clock from the `fetha-e2e-forex-now` cookie (docs/adr/0090 section 15); production refuses it.
+  Set it for both the app and Playwright: the forex tests in `forex.spec.ts` and `shell.spec.ts`
+  that save a key skip without it.
 
 `registration.spec.ts` registers a fresh account, reads the verification link back through the
 E2E-only route `/api/e2e/verification-link`, opens it and sets the password there (the link

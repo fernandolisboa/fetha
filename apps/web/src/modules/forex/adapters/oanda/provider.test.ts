@@ -17,7 +17,7 @@ const now = new Date("2026-12-02T22:56:00Z");
 
 describe("oandaCandlesUrl", () => {
   it("asks the chosen environment for hourly mid, bid and ask bars", () => {
-    const url = new URL(oandaCandlesUrl("practice", "EURUSD", 6000));
+    const url = new URL(oandaCandlesUrl("practice", "EURUSD", { kind: "newest", count: 6000 }));
     expect(url.origin + url.pathname).toBe(
       "https://api-fxpractice.oanda.com/v3/instruments/EUR_USD/candles",
     );
@@ -26,11 +26,45 @@ describe("oandaCandlesUrl", () => {
       granularity: "H1",
       count: "5000",
     });
-    expect(new URL(oandaCandlesUrl("live", "USDJPY", 2)).host).toBe("api-fxtrade.oanda.com");
+    expect(new URL(oandaCandlesUrl("live", "USDJPY", { kind: "newest", count: 2 })).host).toBe(
+      "api-fxtrade.oanda.com",
+    );
+  });
+
+  it("asks a range with from and to in RFC 3339, without a count", () => {
+    const url = new URL(
+      oandaCandlesUrl("practice", "EURUSD", {
+        kind: "range",
+        from: new Date("2026-02-15T22:00:00Z"),
+        to: new Date("2026-12-02T09:00:00Z"),
+      }),
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      price: "MBA",
+      granularity: "H1",
+      from: "2026-02-15T22:00:00.000Z",
+      to: "2026-12-02T09:00:00.000Z",
+    });
   });
 });
 
 describe("parseOandaCandles", () => {
+  it("drops a bar dated outside the engine's calendar instead of throwing", () => {
+    const payload = fixture("candles-eur-usd-h1.json") as { candles: { time: string }[] };
+    const [first] = payload.candles;
+    if (first) first.time = "2100-06-01T10:00:00.000000000Z";
+    const result = parseOandaCandles(200, payload, now);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.value.map((bar) => bar.time)).toEqual(["2026-12-02T20:00:00.000Z"]);
+  });
+
+  it("reads an empty candle list as no bar", () => {
+    expect(
+      parseOandaCandles(200, { instrument: "EUR_USD", granularity: "H1", candles: [] }, now),
+    ).toEqual({ kind: "ok", value: [] });
+  });
+
   it("keeps complete bars with both sides and tick volume", () => {
     const result = parseOandaCandles(200, fixture("candles-eur-usd-h1.json"), now);
     expect(result).toEqual({

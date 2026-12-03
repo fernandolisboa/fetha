@@ -10,7 +10,8 @@ export { getMyWatchlist, isOnMyWatchlist, type WatchlistRow } from "./queries";
 export { AssetNextSteps } from "./components/asset-next-steps";
 export { WatchlistSparkline } from "./components/watchlist-sparkline";
 export { AddToWatchlistButton } from "./components/add-to-watchlist-button";
-export { WatchlistTabs, type WatchlistTab } from "./components/watchlist-tabs";
+export { WatchlistTabs } from "./components/watchlist-tabs";
+export { watchlistTabHref, watchlistTabOf, type WatchlistTab } from "./tab-links";
 export { watchlistStrings, t } from "./strings";
 export {
   watchedTickersOfAnyUser,

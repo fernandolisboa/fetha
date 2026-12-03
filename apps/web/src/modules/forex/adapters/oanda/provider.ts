@@ -5,10 +5,11 @@ import {
   fetchJson,
   MAX_BARS_PER_REQUEST,
   type ForexDataProvider,
+  type HourlyBarsRequest,
   type KeyCheck,
   type ProviderResult,
 } from "../../forex-data-provider";
-import { isForexTradingHour } from "../../forex-calendar";
+import { forexTradingHourSet } from "../../forex-calendar";
 import {
   forexPairSchema,
   type ForexHourlyBar,
@@ -33,16 +34,19 @@ export function oandaInstrument(pair: ForexPair): string {
   return `${pair.slice(0, 3)}_${pair.slice(3)}`;
 }
 
+// A range sends `from` and `to` alone: OANDA's v20 reference says `count` is not to be given
+// with both, the range and the granularity setting how many candles come back.
 export function oandaCandlesUrl(
   environment: OandaEnvironment,
   pair: ForexPair,
-  count: number,
+  request: HourlyBarsRequest,
 ): string {
-  const params = new URLSearchParams({
-    price: "MBA",
-    granularity: "H1",
-    count: String(Math.min(count, MAX_BARS_PER_REQUEST)),
-  });
+  const base = { price: "MBA", granularity: "H1" };
+  const params = new URLSearchParams(
+    request.kind === "newest"
+      ? { ...base, count: String(Math.min(request.count, MAX_BARS_PER_REQUEST)) }
+      : { ...base, from: request.from.toISOString(), to: request.to.toISOString() },
+  );
   return `${HOSTS[environment]}/v3/instruments/${oandaInstrument(pair)}/candles?${params.toString()}`;
 }
 
@@ -71,13 +75,17 @@ export function parseOandaCandles(
   if (status !== 200) return failureOf(status, body);
   const parsed = oandaCandlesSchema.safeParse(body);
   if (!parsed.success) return { kind: "failed", reason: "unexpected_shape" };
-  const bars = parsed.data.candles
-    .map((candle) => ({ ...candle, at: new Date(candle.time.replace(/\.\d+Z$/, "Z")) }))
+  const candles = parsed.data.candles.map((candle) => ({
+    ...candle,
+    at: new Date(candle.time.replace(/\.\d+Z$/, "Z")),
+  }));
+  const tradingHours = forexTradingHourSet(candles.map((candle) => candle.at));
+  const bars = candles
     .filter(
       (candle) =>
         candle.complete &&
         candle.at.getTime() + 60 * 60 * 1000 <= now.getTime() &&
-        isForexTradingHour(candle.at),
+        tradingHours.has(candle.at.getTime()),
     )
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .map((candle): ForexHourlyBar => ({
@@ -159,10 +167,10 @@ export function createOandaProvider(
         : { ok: false, error: "key_unreachable" };
     },
 
-    async hourlyBars(pair, count, now) {
+    async hourlyBars(pair, request, now) {
       const response = await fetchJson(
         fetchImpl,
-        oandaCandlesUrl(environment, pair, count),
+        oandaCandlesUrl(environment, pair, request),
         headers,
       );
       if (response === null) return { kind: "failed", reason: "no_response" };

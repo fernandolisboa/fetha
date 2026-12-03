@@ -4236,3 +4236,67 @@ describe("evaluateStrategy — numeric exit rules on a premium carried across a 
     expect(stale.exits).toBe(1);
   });
 });
+
+describe("evaluateStrategy — Bollinger and ADX conditions (ADR-0089)", () => {
+  const compareIndicator = (
+    left: { kind: "price"; field: "close" } | { kind: "indicator"; indicator: IndicatorSpec },
+    comparator: "<" | ">",
+    right: { kind: "indicator"; indicator: IndicatorSpec } | { kind: "constant"; value: string },
+  ): Condition => ({ kind: "compare", left, comparator, right }) as Condition;
+
+  const evaluateAt = (closes: readonly string[], entry: Condition) => {
+    const result = evaluateStrategy({
+      view: {
+        ...emptyView,
+        candles: closes.map((close, i) => dailyCandle("PETR4", i, close)),
+      },
+      strategy: strategyVersion(definition({ entry })),
+      instruments: ["PETR4"],
+      at: `${sessionAt(closes.length - 1)}T21:00:00.000Z`,
+      riskProfile,
+    });
+    if (!result.ok) throw new Error("unexpected engine error");
+    return result.value;
+  };
+
+  const lowerBand: IndicatorSpec = {
+    kind: "bollinger_lower",
+    length: 20,
+    deviations: decimalString("2"),
+  };
+  const belowLowerBand = compareIndicator({ kind: "price", field: "close" }, "<", {
+    kind: "indicator",
+    indicator: lowerBand,
+  });
+
+  it("fires close < bollinger_lower(20, 2) on a close that breaks below the band, and reports the band", () => {
+    const closes = [...Array.from({ length: 19 }, () => "10.00"), "5.00"];
+    const value = evaluateAt(closes, belowLowerBand);
+    expect(value.signals).toHaveLength(1);
+    const signal = value.signals[0] as Extract<Signal, { kind: "entry" }>;
+    expect(signal.indicators).toEqual([{ indicator: lowerBand, value: decimalString("7.57") }]);
+  });
+
+  it("does not fire close < bollinger_lower(20, 2) on a flat window, where the band equals the close", () => {
+    const closes = Array.from({ length: 20 }, () => "10.00");
+    expect(evaluateAt(closes, belowLowerBand).signals).toHaveLength(0);
+  });
+
+  it("fires adx(2) > 50 on a steady climb and not on a flat series", () => {
+    const entry = compareIndicator(
+      { kind: "indicator", indicator: { kind: "adx", length: 2 } },
+      ">",
+      { kind: "constant", value: "50" },
+    );
+    const climb = ["10.00", "11.00", "12.00", "13.00", "14.00"];
+    const fired = evaluateAt(climb, entry);
+    expect(fired.signals).toHaveLength(1);
+    const signal = fired.signals[0] as Extract<Signal, { kind: "entry" }>;
+    expect(signal.indicators).toEqual([
+      { indicator: { kind: "adx", length: 2 }, value: decimalString("100.000000") },
+    ]);
+    expect(evaluateAt(["10.00", "10.00", "10.00", "10.00", "10.00"], entry).signals).toHaveLength(
+      0,
+    );
+  });
+});

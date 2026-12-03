@@ -9,8 +9,7 @@ import { getDb } from "@/db/client";
 import { companyStatements, cvmStatementFiles } from "./schema";
 
 import { backfillCvmFundamentals, ingestCvmFundamentals } from "./cvm-fundamentals-source";
-import { fundamentalsAsOf, trailingTwelveMonths } from "./fundamentals";
-import { companyStatementsDeliveredBy } from "./repositories/company-statement-repository";
+import { companyStatementsForSnapshot } from "./repositories/company-statement-repository";
 
 const FIXTURES = path.join(import.meta.dirname, "adapters", "cvm", "fixtures", "statements");
 const PETROBRAS = "33000167000101";
@@ -163,7 +162,50 @@ describe("ingestCvmFundamentals", () => {
     ]);
   });
 
-  it("keeps a restated period's old version visible until the new one's delivery date", async () => {
+  it("reads a file read under an older lines version again, filling only the new lines", async () => {
+    const db = getDb();
+    await ingestCvmFundamentals(db, JUNE_NIGHT, cvmFetch(RECORDED).fetchImpl, NO_DEADLINE);
+    await db
+      .update(companyStatements)
+      .set({
+        ebitYearToDate: "1",
+        equityMethodIncomeYearToDate: null,
+        intangibles: null,
+        nonControllingInterest: null,
+        filedOnCapital: null,
+      })
+      .where(inArray(companyStatements.cnpj, FIXTURE_CNPJS));
+    await db.update(cvmStatementFiles).set({ linesVersion: 1 });
+    const { fetchImpl, requests } = cvmFetch(RECORDED);
+
+    const result = await ingestCvmFundamentals(db, JUNE_NIGHT, fetchImpl, NO_DEADLINE);
+
+    expect(result).toBe(15);
+    expect(requests.every((request) => !request.endsWith("if-modified-since"))).toBe(true);
+    const [petrobrasQ3] = await db
+      .select()
+      .from(companyStatements)
+      .where(
+        and(eq(companyStatements.cnpj, PETROBRAS), eq(companyStatements.periodEnd, "2025-09-30")),
+      );
+    expect(petrobrasQ3).toMatchObject({
+      ebitYearToDate: "1",
+      equityMethodIncomeYearToDate: "933000000",
+      intangibles: "13391000000",
+      nonControllingInterest: "2027000000",
+      filedOnCapital: "7442231382",
+    });
+    const files = await db.select().from(cvmStatementFiles);
+    expect(files.map((file) => file.linesVersion)).toEqual([2, 2, 2, 2]);
+
+    const third = cvmFetch(RECORDED);
+    expect(await ingestCvmFundamentals(db, JUNE_NIGHT, third.fetchImpl, NO_DEADLINE)).toBe(0);
+    expect(third.requests.filter((request) => request.endsWith("if-modified-since"))).toHaveLength(
+      3,
+    );
+  });
+
+  it("keeps a restated period's old version and offers each to a snapshot only after its delivery day", async () => {
     const db = getDb();
     const before = cvmFetch({
       itr: { 2025: { entries: snapshotBeforeValeRestated(), lastModified: FIRST_SNAPSHOT } },
@@ -177,26 +219,15 @@ describe("ingestCvmFundamentals", () => {
       .where(eq(companyStatements.cnpj, VALE));
     expect(stored).toHaveLength(2);
 
-    const visibleOn = async (date: string) =>
-      fundamentalsAsOf(await companyStatementsDeliveredBy(db, VALE, date), VALE, date);
-    expect(await visibleOn("2025-04-23")).toEqual([]);
-    expect((await visibleOn("2025-04-24")).map((s) => [s.version, s.ebitYearToDate])).toEqual([
-      [1, "1000000"],
-    ]);
-    const restated = await visibleOn("2025-04-25");
-    expect(restated.map((s) => s.version)).toEqual([2]);
-    expect(restated[0]?.ebitYearToDate).not.toBe("1000000");
-  });
-
-  it("derives Petrobras' trailing EBIT from what is stored, as of a date", async () => {
-    const db = getDb();
-    await ingestCvmFundamentals(db, JUNE_NIGHT, cvmFetch(RECORDED).fetchImpl, NO_DEADLINE);
-
-    const stored = await companyStatementsDeliveredBy(db, PETROBRAS, "2026-06-01");
-    const trailing = trailingTwelveMonths(fundamentalsAsOf(stored, PETROBRAS, "2026-06-01"));
-
-    expect(trailing?.periodEnd).toBe("2026-03-31");
-    expect(trailing?.ebit?.toFixed()).toBe("143858000000");
+    const offeredOn = async (session: string) =>
+      (await companyStatementsForSnapshot(db, session))
+        .filter((statement) => statement.cnpj === VALE)
+        .map((statement) => [statement.version, statement.ebitYearToDate]);
+    expect(await offeredOn("2025-04-24")).toEqual([]);
+    expect(await offeredOn("2025-04-25")).toEqual([[1, "1000000"]]);
+    const restated = await offeredOn("2025-04-26");
+    expect(restated.map(([version]) => version)).toEqual([1, 2]);
+    expect(restated[1]?.[1]).not.toBe("1000000");
   });
 
   it("leaves every file for the next run once its file deadline has passed", async () => {
@@ -269,6 +300,24 @@ describe("backfillCvmFundamentals", () => {
       "2020",
       "2019",
       "2019",
+    ]);
+  });
+
+  it("reads a year again while either of its files was read under an older lines version", async () => {
+    const db = getDb();
+    await db.insert(cvmStatementFiles).values([
+      { file: "itr_cia_aberta_2024.zip", lastModified: FIRST_SNAPSHOT, linesVersion: 2 },
+      { file: "dfp_cia_aberta_2024.zip", lastModified: FIRST_SNAPSHOT, linesVersion: 1 },
+    ]);
+    const { fetchImpl, requests } = cvmFetch({});
+
+    await backfillCvmFundamentals(db, JUNE_NIGHT, fetchImpl);
+    await backfillCvmFundamentals(db, JUNE_NIGHT, fetchImpl);
+
+    expect(requests.map((url) => /\/(\w+_\d{4})\.zip$/.exec(url)?.[1])).toEqual([
+      "dfp_cia_aberta_2024",
+      "itr_cia_aberta_2023",
+      "dfp_cia_aberta_2023",
     ]);
   });
 

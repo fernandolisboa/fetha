@@ -1,12 +1,13 @@
 import type { Database } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
-import { CvmFetchError, fetchFcaTickers, fetchIpeFilings } from "./adapters/cvm/fetch";
-import type { CompanyTicker } from "./adapters/cvm/schema";
+import { CvmFetchError, fetchFca, fetchIpeFilings } from "./adapters/cvm/fetch";
+import type { CompanySectorEntry, CompanyTicker } from "./adapters/cvm/schema";
 import type { RunResult } from "./ingest";
 import {
   insertCompanyFilings,
   latestFilingDeliveredOn,
+  upsertCompanySectors,
   upsertCompanyTickers,
 } from "./repositories/company-filing-repository";
 
@@ -35,6 +36,17 @@ function newestPerTicker(tickers: readonly CompanyTicker[]): CompanyTicker[] {
   return [...byTicker.values()];
 }
 
+function newestPerCompany(sectors: readonly CompanySectorEntry[]): CompanySectorEntry[] {
+  const byCnpj = new Map<string, CompanySectorEntry>();
+  for (const sector of sectors) {
+    const existing = byCnpj.get(sector.cnpj);
+    if (!existing || sector.referenceDate > existing.referenceDate) {
+      byCnpj.set(sector.cnpj, sector);
+    }
+  }
+  return [...byCnpj.values()];
+}
+
 export async function ingestCvmFilings(
   db: Database,
   now: Date,
@@ -47,7 +59,7 @@ export async function ingestCvmFilings(
 
   const [ipe, fca] = await Promise.all([
     Promise.all(ipeYears.map((ipeYear) => fetchIpeFilings(ipeYear, fetchImpl))),
-    Promise.all([year - 1, year].map((fcaYear) => fetchFcaTickers(fcaYear, fetchImpl))),
+    Promise.all([year - 1, year].map((fcaYear) => fetchFca(fcaYear, fetchImpl))),
   ]);
   const fcaFiles = fca.filter((parsed) => parsed !== null);
   if (fcaFiles.length === 0) {
@@ -68,21 +80,25 @@ export async function ingestCvmFilings(
   const rowCount = await db.transaction(async (tx) => {
     const tickerCount = await upsertCompanyTickers(
       tx,
-      newestPerTicker(fcaFiles.flatMap((parsed) => parsed.tickers)),
+      newestPerTicker(fcaFiles.flatMap((parsed) => parsed.tickers.tickers)),
+    );
+    const sectorCount = await upsertCompanySectors(
+      tx,
+      newestPerCompany(fcaFiles.flatMap((parsed) => parsed.sectors.sectors)),
     );
     const filingCount = await insertCompanyFilings(
       tx,
       filings.filter((filing) => cutoff === undefined || filing.deliveredOn >= cutoff),
     );
-    return tickerCount + filingCount;
+    return tickerCount + sectorCount + filingCount;
   });
 
   if (ipe.at(-1) === null) {
     return { rowCount, pending: true };
   }
-  const skippedRows = [...ipe, ...fca].reduce(
-    (total, parsed) => total + (parsed?.skipped ?? 0),
-    futureRows,
-  );
+  const skippedRows = [
+    ...ipe.map((parsed) => parsed?.skipped ?? 0),
+    ...fca.map((parsed) => (parsed?.tickers.skipped ?? 0) + (parsed?.sectors.skipped ?? 0)),
+  ].reduce((total, skipped) => total + skipped, futureRows);
   return skippedRows > 0 ? { rowCount, skippedRows } : rowCount;
 }

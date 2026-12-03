@@ -6,7 +6,7 @@ import { forexViewError } from "./forex-view";
 const AT = "2024-07-02T12:00:00.000Z";
 const REFERENCED = new Set(["EURUSD"]);
 const instantMessage = (asOf: string) =>
-  asOf.startsWith("1986") ? "must not be before 1987-01-01" : `not a valid instant: ${asOf}`;
+  asOf.startsWith("1986") ? "must not be before 1987-01-01" : "not a valid instant";
 const pathOf = (error: ReturnType<typeof forexViewError>): string | null =>
   error?.code === "invalid_input" ? error.path : null;
 
@@ -84,6 +84,15 @@ describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
     );
   });
 
+  it("holds a 240m candle to its session's open plus 240 minutes", () => {
+    const early = forexCandle("EURUSD", "2024-07-02", "2024-07-02T00:59:59.999Z", "1.08", "240m");
+    const onTime = forexCandle("EURUSD", "2024-07-02", "2024-07-02T01:00:00.000Z", "1.08", "240m");
+    expect(pathOf(forexViewError(forexView({ candles: [early] }), REFERENCED, AT))).toBe(
+      "view.candles[0].asOf",
+    );
+    expect(forexViewError(forexView({ candles: [onTime] }), REFERENCED, AT)).toBeNull();
+  });
+
   it.each(["2024-07-06", "2024-12-25", "2024-02-30", "not a date"])(
     "refuses a visible candle whose session %s is not a session of the rule",
     (session) => {
@@ -139,19 +148,19 @@ describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
     expect(forexViewError(forexView({ candles: [candle] }), REFERENCED, AT)).toBeNull();
   });
 
-  // Reachable only through a cast: the engine has no length for a 240-minute candle, so it
+  // Reachable only through a cast: the engine has no length for a 5-minute candle, so it
   // cannot hold one to the slot rule.
   it("refuses a visible candle whose timeframe the engine has no length for", () => {
     const candle = {
       ...forexCandle("EURUSD", "2024-07-03", "2024-07-02T21:00:00.000Z", "1.08"),
-      timeframe: "240m",
+      timeframe: "5m",
     } as unknown as Candle;
     expect(
       forexViewError(forexView({ candles: [candle] }), REFERENCED, "2024-07-03T12:00:00.000Z"),
     ).toEqual({
       code: "invalid_input",
       path: "view.candles[0].timeframe",
-      message: "not a timeframe with a known length: 240m",
+      message: "not a timeframe with a known length",
     });
   });
 
@@ -162,5 +171,17 @@ describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
         "view.quotes[0].asOf",
       );
     }
+  });
+
+  it("never echoes a candle's session, whatever its length", () => {
+    const candle = {
+      ...forexCandle("EURUSD", "2024-07-01", "2024-07-01T21:00:00.000Z", "1.08"),
+      session: "X".repeat(10_000),
+    };
+    expect(forexViewError(forexView({ candles: [candle] }), REFERENCED, AT)).toEqual({
+      code: "invalid_input",
+      path: "view.candles[0].session",
+      message: "not a forex session",
+    });
   });
 });

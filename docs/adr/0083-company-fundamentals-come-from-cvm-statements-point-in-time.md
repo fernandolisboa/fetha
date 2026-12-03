@@ -190,3 +190,17 @@ figure.
 - **The comparative columns for the prior-year quarter**: would give trailing figures without
   last year's own ITRs, but they are restated numbers known only at the later delivery date.
 - **Statements in the engine**: kept at the edge until #409 settles the engine method's inputs.
+
+## Addendum: more lines, a lines version, and the engine reads them (2026-12-03, #409, ADR-0087)
+
+`company_statements` gains the equity-method result (`3.04.06`), non-controlling interests
+(`2.03.09`), the long-lived operating assets (`1.02.01.04` to `1.02.01.06`, `1.02.02.02`,
+`1.02.04`, `1.02.04.02`) and the capital table's raw counts. `cvm_statement_files.lines_version`
+makes a file read under an older version be requested unconditionally again; its rows fill only the
+new, still empty columns of a version already stored, so nothing that was stored is overwritten.
+`fundamentalsAsOf`, `trailingTwelveMonths` and `companyStatementsDeliveredBy` are gone from
+`apps/web`: the engine's `companyFundamentals` does the point-in-time selection and the trailing
+twelve months, and the edge stamps a statement visible from the end of its delivery day, which
+replaces "pair it with the next session's close". Market capitalization reads B3's registry
+counts, not the EPS-inferred `shares_on` and `shares_pn`, which stay stored. ADR-0087 has the full
+decision.

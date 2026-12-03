@@ -1,6 +1,6 @@
 import { and, asc, count, eq, gte, inArray, lt, max, min, notInArray, sql, sum } from "drizzle-orm";
 
-import type { Transaction } from "@/db/client";
+import type { Database, Transaction } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { openProviderKey, sealProviderKey } from "./key-box";
@@ -17,7 +17,21 @@ import {
   type OandaEnvironment,
 } from "./forex-types";
 import type { PairState, QuotaUsage, RefreshPlan } from "./refresh-plan";
-import { forexCandles, forexInstrumentSpecs, forexProviderCalls, forexSettings } from "./schema";
+import {
+  forexBackfillState,
+  forexCandles,
+  forexInstrumentSpecs,
+  forexProviderCalls,
+  forexSettings,
+} from "./schema";
+import {
+  applyStudySettingsPatch,
+  forexStudySettingsPatchSchema,
+  overridesForPairs,
+  readStudySettings,
+  type ForexStudySettings,
+  type ForexStudySettingsPatchInput,
+} from "./study-settings";
 
 const INSERT_CHUNK = 500;
 
@@ -39,6 +53,11 @@ export interface ForexSettingsState {
   oanda: KeyStatus;
 }
 
+export interface ForexPlacement {
+  keySaved: boolean;
+  pairs: ForexPair[];
+}
+
 export interface PairCoverage {
   pair: ForexPair;
   bars: number;
@@ -47,6 +66,9 @@ export interface PairCoverage {
 }
 
 type SettingsRow = typeof forexSettings.$inferSelect;
+
+export type StudySettingsUpdate =
+  { status: "ok"; settings: ForexStudySettings } | { status: "error"; error: "unknown_pair" };
 
 const keyColumns = {
   twelve_data: {
@@ -125,6 +147,20 @@ export class ForexRepository extends UserScopedRepository {
     };
   }
 
+  // A saved key, readable or not (docs/adr/0090 section 1): the shell's entry and search need no
+  // ciphertext, so none is selected.
+  async placement(): Promise<ForexPlacement> {
+    const [row] = await this.db
+      .select({
+        pairs: forexSettings.pairs,
+        keySaved: sql<boolean>`(${forexSettings.twelveDataKeyCiphertext} is not null or ${forexSettings.oandaTokenCiphertext} is not null)`,
+      })
+      .from(forexSettings)
+      .where(eq(forexSettings.userId, this.userId))
+      .limit(1);
+    return { keySaved: row?.keySaved ?? false, pairs: parsePairs(row?.pairs ?? null) };
+  }
+
   // The plaintext this returns goes only to a provider adapter, server-side, inside the refresh or
   // a key check; never to a page, a client component, a log or an export.
   async readKey(source: ForexSource, secret: string): Promise<ProviderKey> {
@@ -152,6 +188,12 @@ export class ForexRepository extends UserScopedRepository {
     await this.db.transaction(async (tx) => {
       // A token for another OANDA environment sees other prices: what the old one fetched goes.
       if (source === "oanda") await this.purgeSource(tx, "oanda");
+      // Another key may reach further back: a pair is "exhausted" only for the key that said so.
+      await tx
+        .delete(forexBackfillState)
+        .where(
+          and(eq(forexBackfillState.userId, this.userId), eq(forexBackfillState.source, source)),
+        );
       await tx
         .insert(forexSettings)
         .values({ userId: this.userId, ...values })
@@ -185,6 +227,11 @@ export class ForexRepository extends UserScopedRepository {
       .delete(forexCandles)
       .where(and(eq(forexCandles.userId, this.userId), eq(forexCandles.source, source)));
     await tx
+      .delete(forexBackfillState)
+      .where(
+        and(eq(forexBackfillState.userId, this.userId), eq(forexBackfillState.source, source)),
+      );
+    await tx
       .delete(forexProviderCalls)
       .where(
         and(eq(forexProviderCalls.userId, this.userId), eq(forexProviderCalls.source, source)),
@@ -194,20 +241,75 @@ export class ForexRepository extends UserScopedRepository {
     }
   }
 
-  // A pair leaving the list takes its cached bars and rules with it.
+  async studySettings(): Promise<ForexStudySettings> {
+    return readStudySettings(await this.settingsRow());
+  }
+
+  async updateStudySettings(patch: ForexStudySettingsPatchInput): Promise<StudySettingsUpdate> {
+    const valid = forexStudySettingsPatchSchema.parse(patch);
+    return this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-settings");
+      const [row] = await tx
+        .select()
+        .from(forexSettings)
+        .where(eq(forexSettings.userId, this.userId))
+        .limit(1);
+      const pairs = parsePairs(row?.pairs ?? null);
+      const named = Object.entries(valid.pairOverrides ?? {});
+      if (named.some(([pair, override]) => override !== null && !pairs.includes(pair))) {
+        return { status: "error", error: "unknown_pair" } as const;
+      }
+      const next = applyStudySettingsPatch(readStudySettings(row), valid);
+      const values = {
+        accountCurrency: next.accountCurrency,
+        capitalMinor: next.capitalMinor,
+        riskFraction: next.riskFraction,
+        leverage: next.leverage,
+        slippagePips: next.slippagePips,
+        spreadPips: next.spreadPips,
+        pairOverrides: next.pairOverrides,
+        enabledStrategies: next.enabledStrategies,
+      };
+      await tx
+        .insert(forexSettings)
+        .values({ userId: this.userId, ...values })
+        .onConflictDoUpdate({
+          target: forexSettings.userId,
+          set: { ...values, updatedAt: new Date() },
+        });
+      return { status: "ok", settings: next } as const;
+    });
+  }
+
+  // A pair leaving the list takes its cached bars, rules and study overrides with it.
   async setPairs(pairs: readonly ForexPair[]): Promise<void> {
     const value = forexPairSchema.array().parse(pairs);
     await this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-settings");
+      const [row] = await tx
+        .select()
+        .from(forexSettings)
+        .where(eq(forexSettings.userId, this.userId))
+        .limit(1);
+      const kept = overridesForPairs(readStudySettings(row).pairOverrides, value);
       await tx
         .insert(forexSettings)
         .values({ userId: this.userId, pairs: value })
         .onConflictDoUpdate({
           target: forexSettings.userId,
-          set: { pairs: value, updatedAt: new Date() },
+          set: { pairs: value, pairOverrides: kept, updatedAt: new Date() },
         });
       await tx
         .delete(forexCandles)
         .where(and(eq(forexCandles.userId, this.userId), notInArray(forexCandles.pair, value)));
+      await tx
+        .delete(forexBackfillState)
+        .where(
+          and(
+            eq(forexBackfillState.userId, this.userId),
+            notInArray(forexBackfillState.pair, value),
+          ),
+        );
       await tx
         .delete(forexInstrumentSpecs)
         .where(
@@ -222,7 +324,11 @@ export class ForexRepository extends UserScopedRepository {
   async pairStates(source: ForexSource, pairs: readonly ForexPair[]): Promise<PairState[]> {
     if (pairs.length === 0) return [];
     const rows = await this.db
-      .select({ pair: forexCandles.pair, latest: max(forexCandles.time) })
+      .select({
+        pair: forexCandles.pair,
+        latest: max(forexCandles.time),
+        oldest: min(forexCandles.time),
+      })
       .from(forexCandles)
       .where(
         and(
@@ -232,8 +338,39 @@ export class ForexRepository extends UserScopedRepository {
         ),
       )
       .groupBy(forexCandles.pair);
-    const latest = new Map(rows.map((row) => [row.pair, row.latest]));
-    return pairs.map((pair) => ({ pair, latestBar: latest.get(pair) ?? null }));
+    const exhausted = await this.db
+      .select({ pair: forexBackfillState.pair })
+      .from(forexBackfillState)
+      .where(
+        and(
+          eq(forexBackfillState.userId, this.userId),
+          eq(forexBackfillState.source, source),
+          inArray(forexBackfillState.pair, [...pairs]),
+        ),
+      );
+    const spans = new Map(rows.map((row) => [row.pair, row]));
+    const exhaustedPairs = new Set(exhausted.map((row) => row.pair));
+    return pairs.map((pair) => ({
+      pair,
+      latestBar: spans.get(pair)?.latest ?? null,
+      oldestBar: spans.get(pair)?.oldest ?? null,
+      exhausted: exhaustedPairs.has(pair),
+    }));
+  }
+
+  async markExhausted(
+    source: ForexSource,
+    pair: ForexPair,
+    exhaustedBefore: Date,
+    checkedAt: Date,
+  ): Promise<void> {
+    await this.db
+      .insert(forexBackfillState)
+      .values({ userId: this.userId, source, pair, exhaustedBefore, checkedAt })
+      .onConflictDoUpdate({
+        target: [forexBackfillState.userId, forexBackfillState.source, forexBackfillState.pair],
+        set: { exhaustedBefore, checkedAt },
+      });
   }
 
   // Reads the credits spent in the last minute and since midnight UTC (Twelve Data's daily reset),
@@ -265,11 +402,11 @@ export class ForexRepository extends UserScopedRepository {
           ),
         );
       const result = plan({ lastMinute: usage?.lastMinute ?? 0, today: usage?.today ?? 0 });
-      if (result.fetch.length > 0) {
+      if (result.requests.length > 0) {
         await tx.insert(forexProviderCalls).values({
           userId: this.userId,
           source,
-          credits: result.fetch.length,
+          credits: result.requests.length,
           calledAt: now,
         });
       }
@@ -299,7 +436,51 @@ export class ForexRepository extends UserScopedRepository {
     return Number(row?.total ?? 0);
   }
 
+  // The hours older than the answer's first (all of them for an empty answer) and the pair's
+  // backfill state go, then the answer is stored: one transaction, so no reader sees the hole.
+  async restartHistory(
+    source: ForexSource,
+    pair: ForexPair,
+    bars: readonly ForexHourlyBar[],
+  ): Promise<void> {
+    const first = bars.reduce<number | null>((oldest, bar) => {
+      const time = Date.parse(bar.time);
+      return oldest === null || time < oldest ? time : oldest;
+    }, null);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(forexCandles)
+        .where(
+          and(
+            eq(forexCandles.userId, this.userId),
+            eq(forexCandles.source, source),
+            eq(forexCandles.pair, pair),
+            ...(first === null ? [] : [lt(forexCandles.time, new Date(first))]),
+          ),
+        );
+      await tx
+        .delete(forexBackfillState)
+        .where(
+          and(
+            eq(forexBackfillState.userId, this.userId),
+            eq(forexBackfillState.source, source),
+            eq(forexBackfillState.pair, pair),
+          ),
+        );
+      await this.writeHourlyBars(tx, source, pair, bars);
+    });
+  }
+
   async upsertHourlyBars(
+    source: ForexSource,
+    pair: ForexPair,
+    bars: readonly ForexHourlyBar[],
+  ): Promise<void> {
+    await this.writeHourlyBars(this.db, source, pair, bars);
+  }
+
+  private async writeHourlyBars(
+    executor: Database | Transaction,
     source: ForexSource,
     pair: ForexPair,
     bars: readonly ForexHourlyBar[],
@@ -327,7 +508,7 @@ export class ForexRepository extends UserScopedRepository {
         askClose: bar.ask?.close ?? null,
         volume: bar.volume,
       }));
-      await this.db
+      await executor
         .insert(forexCandles)
         .values(rows)
         .onConflictDoUpdate({

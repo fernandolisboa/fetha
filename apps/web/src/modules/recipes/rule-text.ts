@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import type { Condition, ExitRule, Operand } from "@fetha/contracts";
+import type { Condition, ExitRule, IndicatorSpec, Operand } from "@fetha/contracts";
 
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
@@ -13,9 +13,31 @@ function operandText(operand: Operand): string {
     case "constant":
       return formatDecimal(operand.value, Math.min(new Decimal(operand.value).decimalPlaces(), 4));
     case "indicator":
-      return operand.indicator.kind === "iv_rank"
-        ? t.rule.operand.iv_rank(operand.indicator.lookbackSessions)
-        : t.rule.operand[operand.indicator.kind](operand.indicator.length);
+      return indicatorText(operand.indicator);
+  }
+}
+
+function indicatorText(indicator: IndicatorSpec): string {
+  switch (indicator.kind) {
+    case "iv_rank":
+      return t.rule.operand.iv_rank(indicator.lookbackSessions);
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return t.rule.operand[indicator.kind](
+        indicator.length,
+        formatDecimal(
+          indicator.deviations,
+          Math.min(new Decimal(indicator.deviations).decimalPlaces(), 4),
+        ),
+      );
+    case "sma":
+    case "ema":
+    case "rsi":
+    case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "adx":
+      return t.rule.operand[indicator.kind](indicator.length);
   }
 }
 

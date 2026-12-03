@@ -9,7 +9,7 @@ import { centavos, decimalString } from "../test/support";
 import { ohlcArbitrary } from "./arbitraries";
 
 // #239: a recursive indicator's reading at an instant depends only on the fixed trailing window
-// the evaluator reads for it (3 * length candles for EMA, 6 * length for RSI and ATR, ending
+// the evaluator reads for it (3 * length candles for EMA, 6 * length for RSI and ATR, 12 * length for ADX, ending
 // there), never on how much older history the view happens to hold, so a one-night run and a
 // catch-up evaluating the same session agree.
 
@@ -29,8 +29,9 @@ const specs: [IndicatorSpec, ...IndicatorSpec[]] = [
   { kind: "ema", length: 2 },
   { kind: "rsi", length: 3 },
   { kind: "atr", length: 2 },
+  { kind: "adx", length: 2 },
 ];
-const LONGEST_WINDOW = 18;
+const LONGEST_WINDOW = 24;
 
 const alwaysHolds = (indicator: IndicatorSpec): Condition => ({
   kind: "or",
@@ -92,15 +93,29 @@ const seriesArbitrary = fc
     }),
   );
 
+const strictWindowIndicators: [IndicatorSpec, ...IndicatorSpec[]] = [
+  { kind: "sma", length: 4 },
+  { kind: "donchian_high", length: 4 },
+  { kind: "bollinger_upper", length: 4, deviations: decimalString("2") },
+];
+
+const strictWindowCondition = (indicator: IndicatorSpec): Condition => ({
+  kind: "compare",
+  left: { kind: "price", field: "close" },
+  comparator: ">",
+  right: { kind: "indicator", indicator },
+});
+
 const smaStrategy: StrategyVersion = {
   ...strategy,
   definition: {
     ...strategy.definition,
     entry: {
-      kind: "compare",
-      left: { kind: "price", field: "close" },
-      comparator: ">",
-      right: { kind: "indicator", indicator: { kind: "sma", length: 4 } },
+      kind: "or",
+      conditions: [
+        strictWindowCondition(strictWindowIndicators[0]),
+        ...strictWindowIndicators.slice(1).map(strictWindowCondition),
+      ],
     },
   },
 };
@@ -141,7 +156,7 @@ function evaluateAtLastClose(candles: readonly Candle[]): unknown {
 }
 
 describe("Recursive indicator warm-up invariance (#239)", () => {
-  it("reads EMA, RSI and ATR at an instant the same whatever history precedes their trailing window", () => {
+  it("reads EMA, RSI, ATR and ADX at an instant the same whatever history precedes their trailing window", () => {
     let sawSignal = false;
     fc.assert(
       fc.property(seriesArbitrary, fc.nat(), (candles, drop) => {
@@ -202,7 +217,7 @@ describe("Recursive indicator warm-up invariance (#239)", () => {
   // #250: an SMA reads its last `length` candles only when they all fall inside the window of
   // `length` sessions dataWindow requests, so a session without a candle cannot make a catch-up
   // (whose view starts earlier) read a number where the one-night view reads none.
-  it("reads the SMA the same in dataWindow's view as over the whole history, sessions without a candle included", () => {
+  it("reads the SMA, Donchian and Bollinger the same in dataWindow's view as over the whole history, sessions without a candle included", () => {
     let sawSignal = false;
     let sawGap = false;
     fc.assert(

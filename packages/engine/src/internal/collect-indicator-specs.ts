@@ -1,3 +1,4 @@
+import { parseDecimal } from "./decimal";
 import type { Condition, IndicatorSpec, StrategyDefinition } from "@fetha/contracts";
 
 export function collectSpecsFromCondition(condition: Condition): IndicatorSpec[] {
@@ -32,10 +33,24 @@ export function collectIndicatorSpecs(definition: StrategyDefinition): Indicator
   return specs;
 }
 
+// The engine may import contracts as types only (ADR-0013), so this twins `indicatorSpecKey` in
+// packages/contracts/src/indicator-spec.ts; both test files pin the same key literals.
 export function indicatorSpecKey(spec: IndicatorSpec): string {
-  return spec.kind === "iv_rank"
-    ? `iv_rank:${String(spec.lookbackSessions)}`
-    : `${spec.kind}:${String(spec.length)}`;
+  switch (spec.kind) {
+    case "iv_rank":
+      return `iv_rank:${String(spec.lookbackSessions)}`;
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return `${spec.kind}:${String(spec.length)}:${parseDecimal(spec.deviations).toFixed()}`;
+    case "sma":
+    case "ema":
+    case "rsi":
+    case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "adx":
+      return `${spec.kind}:${String(spec.length)}`;
+  }
 }
 
 export function dedupeIndicatorSpecs(specs: readonly IndicatorSpec[]): IndicatorSpec[] {
