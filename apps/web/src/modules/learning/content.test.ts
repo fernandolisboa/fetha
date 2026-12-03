@@ -169,6 +169,41 @@ describe("the lesson catalog and its content files", () => {
     }
   });
 
+  const FOREX_LESSON_IDS = new Set([
+    "what-is-forex",
+    "the-forex-week",
+    "forex-regulation-in-brazil",
+    "forex-strategy-evidence",
+    "forex-backtest-costs",
+    "chart-methods-and-evidence",
+  ]);
+
+  it.each(["shortest", "longest"] as const)(
+    "never lets the correct option be the strictly %s often enough to pass by picking it (forex lessons, both locales)",
+    (extreme) => {
+      for (const lesson of lessons.filter((l) => FOREX_LESSON_IDS.has(l.id))) {
+        for (const locale of localeKeys) {
+          const hits = lesson.quiz.filter((question) => {
+            const lengths = question.options.map((option) => option.text[locale].length);
+            const target = extreme === "shortest" ? Math.min(...lengths) : Math.max(...lengths);
+            const correct = question.options.find(
+              (option) => option.id === question.correctOptionId,
+            );
+            return (
+              correct?.text[locale].length === target &&
+              lengths.filter((length) => length === target).length === 1
+            );
+          }).length;
+          const ratio = hits / lesson.quiz.length;
+          expect(
+            ratio,
+            `lesson "${lesson.id}" (${locale}): always picking the ${extreme} option scores ${String(ratio)}`,
+          ).toBeLessThan(PASSING_SCORE_RATIO);
+        }
+      }
+    },
+  );
+
   // LessonBlocks, LessonGroupSection and the lesson page render a lesson's own title and summary
   // directly, with no call to resolveText (round 2 review, K6) — unlike every block and quiz
   // text, which the page does resolve. A placeholder token in a title or summary would render
