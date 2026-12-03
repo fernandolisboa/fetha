@@ -18,6 +18,14 @@ import {
 } from "./forex-types";
 import type { PairState, QuotaUsage, RefreshPlan } from "./refresh-plan";
 import { forexCandles, forexInstrumentSpecs, forexProviderCalls, forexSettings } from "./schema";
+import {
+  applyStudySettingsPatch,
+  forexStudySettingsPatchSchema,
+  overridesForPairs,
+  readStudySettings,
+  type ForexStudySettings,
+  type ForexStudySettingsPatchInput,
+} from "./study-settings";
 
 const INSERT_CHUNK = 500;
 
@@ -47,6 +55,9 @@ export interface PairCoverage {
 }
 
 type SettingsRow = typeof forexSettings.$inferSelect;
+
+export type StudySettingsUpdate =
+  { status: "ok"; settings: ForexStudySettings } | { status: "error"; error: "unknown_pair" };
 
 const keyColumns = {
   twelve_data: {
@@ -194,16 +205,62 @@ export class ForexRepository extends UserScopedRepository {
     }
   }
 
-  // A pair leaving the list takes its cached bars and rules with it.
+  async studySettings(): Promise<ForexStudySettings> {
+    return readStudySettings(await this.settingsRow());
+  }
+
+  async updateStudySettings(patch: ForexStudySettingsPatchInput): Promise<StudySettingsUpdate> {
+    const valid = forexStudySettingsPatchSchema.parse(patch);
+    return this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-settings");
+      const [row] = await tx
+        .select()
+        .from(forexSettings)
+        .where(eq(forexSettings.userId, this.userId))
+        .limit(1);
+      const pairs = parsePairs(row?.pairs ?? null);
+      if (Object.keys(valid.pairOverrides ?? {}).some((pair) => !pairs.includes(pair))) {
+        return { status: "error", error: "unknown_pair" } as const;
+      }
+      const next = applyStudySettingsPatch(readStudySettings(row), valid);
+      const values = {
+        accountCurrency: next.accountCurrency,
+        capitalMinor: next.capitalMinor,
+        riskFraction: next.riskFraction,
+        leverage: next.leverage,
+        slippagePips: next.slippagePips,
+        spreadPips: next.spreadPips,
+        pairOverrides: next.pairOverrides,
+        enabledStrategies: next.enabledStrategies,
+      };
+      await tx
+        .insert(forexSettings)
+        .values({ userId: this.userId, ...values })
+        .onConflictDoUpdate({
+          target: forexSettings.userId,
+          set: { ...values, updatedAt: new Date() },
+        });
+      return { status: "ok", settings: next } as const;
+    });
+  }
+
+  // A pair leaving the list takes its cached bars, rules and study overrides with it.
   async setPairs(pairs: readonly ForexPair[]): Promise<void> {
     const value = forexPairSchema.array().parse(pairs);
     await this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-settings");
+      const [row] = await tx
+        .select()
+        .from(forexSettings)
+        .where(eq(forexSettings.userId, this.userId))
+        .limit(1);
+      const kept = overridesForPairs(readStudySettings(row).pairOverrides, value);
       await tx
         .insert(forexSettings)
         .values({ userId: this.userId, pairs: value })
         .onConflictDoUpdate({
           target: forexSettings.userId,
-          set: { pairs: value, updatedAt: new Date() },
+          set: { pairs: value, pairOverrides: kept, updatedAt: new Date() },
         });
       await tx
         .delete(forexCandles)

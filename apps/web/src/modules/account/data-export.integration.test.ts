@@ -151,6 +151,25 @@ describe("account data export", () => {
         oandaToken: { configured: false, last4: null, updatedAt: null },
       }),
     ]);
+  });
+
+  it("exports the forex study account's values", async () => {
+    const { userA } = await twoSeededUsers("forex-study");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_settings).toEqual([
+      expect.objectContaining({
+        accountCurrency: "EUR",
+        capitalMinor: 1_000_000,
+        riskFraction: "0.01",
+        leverage: "20",
+        slippagePips: "0.3",
+        spreadPips: "1.2",
+        pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+        enabledStrategies: ["fx-trend-sma-50-200"],
+      }),
+    ]);
     expect(document.tables.forex_candles).toEqual([
       expect.objectContaining({ source: "twelve_data", pair: "EURUSD", hourlyBars: 1 }),
     ]);

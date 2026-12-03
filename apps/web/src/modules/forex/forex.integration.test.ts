@@ -12,6 +12,7 @@ import { ForexRepository } from "./forex-repository";
 import { type ForexHourlyBar, forexInstrumentSpecSchema } from "./forex-types";
 import { planRefresh } from "./refresh-plan";
 import { refreshForexData } from "./refresh";
+import { DEFAULT_STUDY_SETTINGS } from "./study-settings";
 import { forexCandles, forexProviderCalls, forexSettings } from "./schema";
 
 const SECRET = "secret-for-forex-tests-0123456789-abcdefghijkl";
@@ -166,6 +167,32 @@ describe("forex isolation", () => {
     expect(await repoB.creditsUsedToday("twelve_data", NOW)).toBe(5);
   });
 
+  it("user A cannot write or read user B's study account", async () => {
+    const db = getDb();
+    const userA = await newUser("study-a");
+    const userB = await newUser("study-b");
+    const repoB = new ForexRepository(db, userB);
+    await repoB.updateStudySettings({
+      accountCurrency: "EUR",
+      capitalMinor: 1_234_500,
+      spreadPips: "1.5",
+      pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+    });
+
+    const repoA = new ForexRepository(db, userA);
+    expect(await repoA.studySettings()).toEqual(DEFAULT_STUDY_SETTINGS);
+    await repoA.updateStudySettings({ accountCurrency: "JPY", capitalMinor: 5, spreadPips: "9" });
+    expect(await repoA.studySettings()).toMatchObject({ accountCurrency: "JPY", capitalMinor: 5 });
+
+    expect(await repoB.studySettings()).toEqual({
+      ...DEFAULT_STUDY_SETTINGS,
+      accountCurrency: "EUR",
+      capitalMinor: 1_234_500,
+      spreadPips: "1.5",
+      pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+    });
+  });
+
   it("a refresh by user A fetches with A's key only, into A's cache only", async () => {
     const db = getDb();
     const userA = await newUser("refresh-a");
@@ -307,6 +334,63 @@ describe("refreshForexData", () => {
     await repository.setPairs(["EURUSD"]);
 
     expect((await repository.coverage("twelve_data")).map((row) => row.pair)).toEqual(["EURUSD"]);
+  });
+
+  it("changing the account currency clears the capital in the same write", async () => {
+    const db = getDb();
+    const owner = await newUser("study-currency");
+    const repository = new ForexRepository(db, owner);
+    await repository.updateStudySettings({ capitalMinor: 1_000_000, riskFraction: "0.01" });
+
+    await repository.updateStudySettings({ accountCurrency: "GBP" });
+
+    expect(await repository.studySettings()).toMatchObject({
+      accountCurrency: "GBP",
+      capitalMinor: null,
+      riskFraction: "0.01",
+    });
+  });
+
+  it("a pair leaving the list takes its study overrides with it", async () => {
+    const db = getDb();
+    const owner = await newUser("study-pairs");
+    const repository = new ForexRepository(db, owner);
+    await repository.setPairs(["EURUSD", "GBPUSD"]);
+    await repository.updateStudySettings({
+      pairOverrides: { EURUSD: { spreadPips: "0.8" }, GBPUSD: { spreadPips: "1.4" } },
+    });
+
+    await repository.setPairs(["EURUSD"]);
+
+    expect((await repository.studySettings()).pairOverrides).toEqual({
+      EURUSD: { spreadPips: "0.8" },
+    });
+  });
+
+  it("refuses a study override for a pair outside the list", async () => {
+    const db = getDb();
+    const owner = await newUser("study-unknown-pair");
+    const repository = new ForexRepository(db, owner);
+    await repository.setPairs(["EURUSD"]);
+
+    expect(
+      await repository.updateStudySettings({ pairOverrides: { NZDUSD: { spreadPips: "2" } } }),
+    ).toEqual({ status: "error", error: "unknown_pair" });
+    expect((await repository.studySettings()).pairOverrides).toEqual({});
+  });
+
+  it("the database refuses a study value past its bounds even without the schema", async () => {
+    const db = getDb();
+    const owner = await newUser("study-checks");
+    await expect(
+      db.insert(forexSettings).values({ userId: owner.id, spreadPips: "0" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(forexSettings).values({ userId: owner.id, riskFraction: "0.2" }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(forexSettings).values({ userId: owner.id, accountCurrency: "XAU" }),
+    ).rejects.toThrow();
   });
 
   it("stores a page that repeats an hour once, keeping the last", async () => {

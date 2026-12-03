@@ -400,6 +400,13 @@
       "when": 1796261638122,
       "tag": "0056_news_provider_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796288879817,
+      "tag": "0057_forex_study_account",
+      "breakpoints": true
     }
   ]
 }

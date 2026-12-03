@@ -18,24 +18,27 @@ import type {
   ForexSource,
   ForexTimeframe,
 } from "./forex-types";
+import type { ForexStudySettings } from "./study-settings";
 
 export interface ForexSettingsView extends ForexSettingsState {
   source: ForexSource | null;
   coverage: PairCoverage[];
   creditsToday: number | null;
+  study: ForexStudySettings;
 }
 
 export const getMyForexSettings = cache(async (): Promise<ForexSettingsView> => {
   const repository = await forCurrentUser(getDb(), ForexRepository);
   const settings = await repository.settings(readBetterAuthSecret());
   const source = activeSource(settings);
-  const [coverage, creditsToday] = await Promise.all([
+  const [coverage, creditsToday, study] = await Promise.all([
     source === null ? Promise.resolve([]) : repository.coverage(source),
     settings.twelveData.configured
       ? repository.creditsUsedToday("twelve_data", new Date())
       : Promise.resolve(null),
+    repository.studySettings(),
   ]);
-  return { ...settings, source, coverage, creditsToday };
+  return { ...settings, source, coverage, creditsToday, study };
 });
 
 // The forex module is on only while the key it reads with is saved and still opens.

@@ -28,11 +28,13 @@ import {
 import { normalizePairs } from "./normalize-pairs";
 import { oandaTokenSchema, twelveDataKeySchema } from "./provider-key-schema";
 import { refreshForexData, type RefreshResult } from "./refresh";
+import { forexStudySettingsPatchSchema, type ForexStudySettings } from "./study-settings";
 
 const SETTINGS_PATH = "/configuracoes";
 const KEY_RATE_LIMIT = { windowSeconds: 60, max: 5 };
 const PAIRS_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 const REFRESH_RATE_LIMIT = { windowSeconds: 60, max: 6 };
+const STUDY_SETTINGS_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
 export type ForexKeyActionResult =
   | { status: "ok"; last4: string }
@@ -159,6 +161,24 @@ export async function setForexPairsAction(input: unknown): Promise<SetForexPairs
     await repository.setPairs(pairs);
     revalidatePath(SETTINGS_PATH, "layout");
     return { status: "ok", pairs } as const;
+  });
+}
+
+export type SetForexStudySettingsResult =
+  | { status: "ok"; settings: ForexStudySettings }
+  | { status: "error"; error: "invalid" | "unknown_pair" | "rate_limited" };
+
+export async function setForexStudySettingsAction(
+  input: unknown,
+): Promise<SetForexStudySettingsResult> {
+  const parsed = forexStudySettingsPatchSchema.safeParse(input);
+  if (!parsed.success) return { status: "error", error: "invalid" };
+
+  return rateLimited("forex/study-settings", STUDY_SETTINGS_RATE_LIMIT, async () => {
+    const repository = await forCurrentUser(getDb(), ForexRepository);
+    const result = await repository.updateStudySettings(parsed.data);
+    if (result.status === "ok") revalidatePath(SETTINGS_PATH, "layout");
+    return result;
   });
 }
 

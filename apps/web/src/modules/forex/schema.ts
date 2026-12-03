@@ -1,4 +1,5 @@
 import {
+  bigint,
   check,
   index,
   integer,
@@ -36,6 +37,15 @@ export const forexSettings = pgTable(
     oandaTokenLast4: text("oanda_token_last4"),
     oandaTokenUpdatedAt: timestamp("oanda_token_updated_at", { withTimezone: true }),
     oandaEnvironment: text("oanda_environment").notNull().default("practice"),
+    // The study account (docs/adr/0090 section 3), re-validated by `readStudySettings` on read.
+    accountCurrency: text("account_currency").notNull().default("USD"),
+    capitalMinor: bigint("capital_minor", { mode: "number" }),
+    riskFraction: numeric("risk_fraction"),
+    leverage: numeric("leverage"),
+    slippagePips: numeric("slippage_pips"),
+    spreadPips: numeric("spread_pips"),
+    pairOverrides: jsonb("pair_overrides").notNull().default({}),
+    enabledStrategies: jsonb("enabled_strategies"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
@@ -46,6 +56,23 @@ export const forexSettings = pgTable(
     check(
       "forex_settings_oanda_environment",
       sql`${table.oandaEnvironment} in ('practice', 'live')`,
+    ),
+    check(
+      "forex_settings_account_currency",
+      sql`${table.accountCurrency} in ('USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'BRL')`,
+    ),
+    check("forex_settings_capital_minor", sql`${table.capitalMinor} > 0`),
+    check("forex_settings_risk_fraction", sql`${table.riskFraction} between 0.001 and 0.05`),
+    check("forex_settings_leverage", sql`${table.leverage} between 1 and 50`),
+    check("forex_settings_slippage_pips", sql`${table.slippagePips} between 0 and 10`),
+    check(
+      "forex_settings_spread_pips",
+      sql`${table.spreadPips} > 0 and ${table.spreadPips} <= 100`,
+    ),
+    check("forex_settings_pair_overrides", sql`jsonb_typeof(${table.pairOverrides}) = 'object'`),
+    check(
+      "forex_settings_enabled_strategies",
+      sql`jsonb_typeof(${table.enabledStrategies}) = 'array'`,
     ),
   ],
 );

@@ -147,6 +147,14 @@ export async function seedUserFootprint(
     ),
     twelveDataKeyLast4: "abcd",
     twelveDataKeyUpdatedAt: at,
+    accountCurrency: "EUR",
+    capitalMinor: 1_000_000,
+    riskFraction: "0.01",
+    leverage: "20",
+    slippagePips: "0.3",
+    spreadPips: "1.2",
+    pairOverrides: { EURUSD: { spreadPips: "0.9" } },
+    enabledStrategies: ["fx-trend-sma-50-200"],
   });
   await db.insert(forexCandles).values({
     userId,
