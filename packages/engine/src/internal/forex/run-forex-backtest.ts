@@ -15,15 +15,23 @@ import type {
 } from "@fetha/contracts";
 import {
   forexDefaults,
+  MAX_FOREX_BACKTEST_BARS,
   type AccountMoney,
   type Candle,
   type EngineError,
+  type ForexBacktestConfig,
+  type ForexCloseReason,
+  type ForexEntrySignal,
+  type ForexMissedEntry,
+  type ForexSignalLevel,
+  type ForexSimulatedOperation,
   type ForexSizeLimit,
   type ForexSwapAccrual,
   type IndicatorReading,
   type MarketView,
   type Note,
   type Result,
+  type RunForexBacktestInput,
   type Side,
 } from "../../api";
 import {
@@ -52,16 +60,6 @@ import {
   type ConversionRouteStep,
 } from "./conversion";
 import {
-  MAX_FOREX_BACKTEST_BARS,
-  type ForexBacktestConfig,
-  type ForexCloseReason,
-  type ForexEntrySignal,
-  type ForexMissedEntry,
-  type ForexSignalLevel,
-  type ForexSimulatedOperation,
-  type RunForexBacktestInput,
-} from "./forex-backtest-types";
-import {
   accountError,
   instrumentError,
   MAX_FOREX_UNITS,
@@ -70,6 +68,7 @@ import {
 } from "./forex-input";
 import { orderedNotes } from "./forex-notes";
 import { forexReadingsAt } from "./forex-readings";
+import { forexDefinitionError } from "./forex-definition";
 import { forexViewError } from "./forex-view";
 import { accountMoneyOf, roundToMinorUnits, toMajorUnits } from "./money";
 import {
@@ -248,6 +247,8 @@ function configError(config: ForexBacktestConfig): EngineError | null {
       "a walk-forward window must be a positive whole number of sessions",
     );
   }
+  const definitionError = forexDefinitionError(config.strategy.definition);
+  if (definitionError) return definitionError;
   return unitIntervalError(
     config.strategy.definition.sizing.fraction,
     "config.strategy.definition.sizing.fraction",
@@ -278,7 +279,7 @@ function barsOf(
     if (!opens) {
       const session = assertPresent(
         forexSessionForDate(date),
-        "runForexBacktest: forexViewError admits only candles of a forex session",
+        "walkForexBars: forexViewError admits only candles of a forex session",
       );
       opens = new Map(
         forexCandleSlotsOf(session, timeframe).map((slot) => [instantMs(slot.close), slot.open]),
@@ -355,22 +356,19 @@ function levelOf(rules: ForexSideRules, kind: "stop" | "target"): ForexLevel | n
 }
 
 function stopLevelOf(rules: ForexSideRules): ForexLevel {
-  return assertPresent(
-    levelOf(rules, "stop"),
-    "runForexBacktest: coherence gives each side one stop",
-  );
+  return assertPresent(levelOf(rules, "stop"), "walkForexBars: coherence gives each side one stop");
 }
 
 function readingOf(readings: Readings, spec: IndicatorSpec): DecimalString | null {
   return assertDefined(
     readings.get(indicatorSpecKey(spec)),
-    "runForexBacktest: every spec the definition uses is read at each bar",
+    "walkForexBars: every spec the definition uses is read at each bar",
   );
 }
 
 function readingsAt(loop: Loop, position: number): BarReadings {
   const readings = forexReadingsAt(loop.indicators, loop.candles, position, loop.pipetteScale);
-  const candle = assertDefined(loop.candles[position], "runForexBacktest: a bar at each position");
+  const candle = assertDefined(loop.candles[position], "walkForexBars: a bar at each position");
   return {
     readings,
     context: {
@@ -450,7 +448,7 @@ function sidesSignalling(loop: Loop, bar: BarReadings): SideName[] {
 }
 
 function sideRules(loop: Loop, side: SideName): ForexSideRules {
-  return assertDefined(loop.definition[side], `runForexBacktest: ${side} is defined`);
+  return assertDefined(loop.definition[side], `walkForexBars: ${side} is defined`);
 }
 
 function routeAt(
@@ -737,6 +735,9 @@ function queueOrders(loop: Loop, state: LoopState, signal: Signal): void {
     if (reason === "opposite_signal") queueEntry(loop, state, OTHER_SIDE[held.sideName], signal);
     return;
   }
+  // ADR-0089 section 9: before the first tradable bar the run is warm-up, flat at
+  // `initialCapital`; a signal there is neither taken nor recorded, as an `unknown` condition is.
+  if (state.firstTradableSession === null) return;
   const signalling = sidesSignalling(loop, signal.readings);
   const [side] = signalling;
   if (signalling.length > 1) {
@@ -758,7 +759,13 @@ function signalIndicators(rules: ForexSideRules, readings: Readings): IndicatorR
 
 // Step 6: the entry the last bar signals, read as if flat; `null` when no side or both sides
 // signal, or when a level's reading is `null`.
-function signalAtEnd(loop: Loop, bar: Bar, readings: BarReadings): ForexEntrySignal | null {
+function signalAtEnd(
+  loop: Loop,
+  state: LoopState,
+  bar: Bar,
+  readings: BarReadings,
+): ForexEntrySignal | null {
+  if (state.firstTradableSession === null) return null;
   const signalling = sidesSignalling(loop, readings);
   const [side] = signalling;
   if (!side || signalling.length > 1) return null;
@@ -978,13 +985,13 @@ function walkBars(
 ): Result<ForexEntrySignal | null> {
   const last = bars.length - 1;
   for (let position = first; position < last; position += 1) {
-    const bar = assertDefined(bars[position], "runForexBacktest: a bar at each position");
+    const bar = assertDefined(bars[position], "walkForexBars: a bar at each position");
     const stepped = stepBar(loop, state, bar, position);
     if (!stepped.ok) return stepped;
     const { equity, readings } = stepped.value;
     queueOrders(loop, state, { at: bar.candle.asOf, readings, capital: equity });
   }
-  const bar = assertDefined(bars[last], "runForexBacktest: a last bar");
+  const bar = assertDefined(bars[last], "walkForexBars: a last bar");
   const stepped = stepBar(loop, state, bar, last);
   if (!stepped.ok) return stepped;
   if (state.held) {
@@ -997,9 +1004,9 @@ function walkBars(
     });
     // The mark at this same instant has already booked every rollover through it and found the
     // conversion route, so the valuation has nothing left that can be missing.
-    invariant(closed === null, "runForexBacktest: a period_end valuation cannot fail");
+    invariant(closed === null, "walkForexBars: a period_end valuation cannot fail");
   }
-  return { ok: true, value: signalAtEnd(loop, bar, stepped.value.readings) };
+  return { ok: true, value: signalAtEnd(loop, state, bar, stepped.value.readings) };
 }
 
 function loopResult(
@@ -1043,8 +1050,8 @@ function missingBars(
   period: readonly Bar[],
   timeframe: ForexStrategyDefinition["timeframe"],
 ): number {
-  const first = assertDefined(period[0], "runForexBacktest: a first bar of the period");
-  const last = assertDefined(period.at(-1), "runForexBacktest: a last bar of the period");
+  const first = assertDefined(period[0], "walkForexBars: a first bar of the period");
+  const last = assertDefined(period.at(-1), "walkForexBars: a last bar of the period");
   const slots = forexCandleSlotsInRange(
     forexSessionsInRange(first.candle.session, last.candle.session),
     timeframe,
@@ -1067,7 +1074,7 @@ function definitionIndicators(definition: ForexStrategyDefinition): IndicatorSpe
 
 // ADR-0089 sections 5 and 6: the bar loop with its costs. It reads `view.calendar` nowhere;
 // sessions, slots and rollovers come from the rule.
-export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarLoop> {
+export function walkForexBars(input: RunForexBacktestInput): Result<ForexBarLoop> {
   const { view, config } = input;
   const invalid = configError(config);
   if (invalid) return err(invalid);
@@ -1098,7 +1105,7 @@ export function runForexBacktest(input: RunForexBacktestInput): Result<ForexBarL
   }
 
   const pipSize = pipSizeOf(instrument);
-  const spreadPips = assertDefined(instrument.spreadPips, "runForexBacktest: a spread is required");
+  const spreadPips = assertDefined(instrument.spreadPips, "walkForexBars: a spread is required");
   const loop: Loop = {
     strategyId: config.strategy.id,
     definition,

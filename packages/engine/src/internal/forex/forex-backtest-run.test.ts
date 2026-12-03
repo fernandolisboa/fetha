@@ -6,10 +6,9 @@ import type {
   ForexStrategyDefinition,
   SessionDate,
 } from "@fetha/contracts";
-import type { AccountMoney, Candle, MarketView } from "../../api";
+import type { AccountMoney, Candle, ForexBacktestConfig, MarketView } from "../../api";
 import { decimalString } from "../../test/support";
 import { FOREX_PROVENANCE_BASE, forexView, minorUnits } from "../../test/forex-support";
-import type { ForexBacktestConfig } from "./forex-backtest-types";
 import { computeForexBacktestRun } from "./forex-backtest-run";
 
 const PAIR = "EURUSD";

@@ -8,7 +8,14 @@ import type {
   IndicatorSpec,
   SessionDate,
 } from "@fetha/contracts";
-import type { AccountMoney, Candle, MarketView } from "../../api";
+import {
+  MAX_FOREX_BACKTEST_BARS,
+  type AccountMoney,
+  type Candle,
+  type ForexBacktestConfig,
+  type ForexSimulatedOperation,
+  type MarketView,
+} from "../../api";
 import { decimalString } from "../../test/support";
 import {
   FOREX_PROVENANCE_BASE,
@@ -18,13 +25,8 @@ import {
   units,
 } from "../../test/forex-support";
 import { forexCandleSlotsInRange, forexSessionsInRange } from "./calendar";
-import {
-  MAX_FOREX_BACKTEST_BARS,
-  type ForexBacktestConfig,
-  type ForexSimulatedOperation,
-} from "./forex-backtest-types";
 import { priceForexOperation } from "./price-forex-operation";
-import { runForexBacktest } from "./run-forex-backtest";
+import { walkForexBars } from "./run-forex-backtest";
 
 const PAIR = "EURUSD";
 const INITIAL_CAPITAL = 1_000_000;
@@ -117,7 +119,7 @@ function config(
 }
 
 function run(view: MarketView, backtestConfig: ForexBacktestConfig) {
-  const result = runForexBacktest({ view, config: backtestConfig });
+  const result = walkForexBars({ view, config: backtestConfig });
   if (!result.ok) throw new Error(`expected a run, got ${JSON.stringify(result.error)}`);
   return result.value;
 }
@@ -177,7 +179,7 @@ function operation(side: "buy" | "sell", fields: OperationFields): ForexSimulate
   };
 }
 
-describe("runForexBacktest: fills at the next bar's open (ADR-0089 section 5, step 1)", () => {
+describe("walkForexBars: fills at the next bar's open (ADR-0089 section 5, step 1)", () => {
   const longOnClose = definition({
     long: {
       entry: closeAbove("1.1050"),
@@ -322,7 +324,7 @@ describe("runForexBacktest: fills at the next bar's open (ADR-0089 section 5, st
   });
 });
 
-describe("runForexBacktest: market exits in the order the side lists them (section 5, step 5)", () => {
+describe("walkForexBars: market exits in the order the side lists them (section 5, step 5)", () => {
   // Signalled on 2 July, filled at 3 July's open (1.1065). On 4 July the operation has been held
   // two bars (its fill bar counts as the first) and closes at 1.1055, below 1.1060: the time exit
   // and the condition exit both fire at that close.
@@ -400,7 +402,7 @@ describe("runForexBacktest: market exits in the order the side lists them (secti
   });
 });
 
-describe("runForexBacktest: reversal and period_end (section 5, steps 5 and 6)", () => {
+describe("walkForexBars: reversal and period_end (section 5, steps 5 and 6)", () => {
   const bars = [
     candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
     candle("2024-07-02", "1.1010 1.1070 1.1005 1.1060"),
@@ -517,7 +519,7 @@ describe("runForexBacktest: reversal and period_end (section 5, steps 5 and 6)",
   });
 });
 
-describe("runForexBacktest: entries that are not taken (section 5, step 5)", () => {
+describe("walkForexBars: entries that are not taken (section 5, step 5)", () => {
   it("records a conflicting_sides missed entry when both sides' entries are true, and opens nothing", () => {
     const strategy = definition({
       long: { entry: closeAbove("1.1050"), exit: [pipsStop("100")] },
@@ -563,7 +565,7 @@ describe("runForexBacktest: entries that are not taken (section 5, step 5)", () 
   });
 });
 
-describe("runForexBacktest: signalAtEnd (section 5, step 6)", () => {
+describe("walkForexBars: signalAtEnd (section 5, step 6)", () => {
   const flat = "1.1000 1.1010 1.0990 1.1000";
   // The last bar opens at 1.1000, reaches 1.1070 and 1.0990 and closes at 1.1060, above 1.1050.
   const breakout = "1.1000 1.1070 1.0990 1.1060";
@@ -713,7 +715,7 @@ describe("runForexBacktest: signalAtEnd (section 5, step 6)", () => {
   });
 });
 
-describe("runForexBacktest: conditions and levels on indicator readings (section 5, Readings)", () => {
+describe("walkForexBars: conditions and levels on indicator readings (section 5, Readings)", () => {
   it("enters on a reading at the signal bar and rests the target where the signal bar read it", () => {
     const donchianHigh: IndicatorSpec = { kind: "donchian_high", length: 2 };
     const bollingerUpper: IndicatorSpec = {
@@ -766,7 +768,7 @@ describe("runForexBacktest: conditions and levels on indicator readings (section
   });
 });
 
-describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () => {
+describe("walkForexBars: the bars it walks (section 5, Inputs and Bars)", () => {
   const strategy = definition({ long: { entry: closeAbove("1.1050"), exit: [pipsStop("100")] } });
 
   it(`walks up to MAX_FOREX_BACKTEST_BARS (${String(MAX_FOREX_BACKTEST_BARS)}) bars and refuses one more`, () => {
@@ -783,12 +785,12 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
     const lastDate = bars.at(-1)?.session ?? "";
     const period = { from: lastDate, to: lastDate };
     const lastSessionBars = bars.filter((bar) => bar.session === lastDate).length;
-    const atCap = runForexBacktest({
+    const atCap = walkForexBars({
       view: forexView({ candles: bars.slice(1) }),
       config: config(hourly, period),
     });
     expect(atCap.ok && atCap.value.marks.length).toBe(lastSessionBars);
-    const overCap = runForexBacktest({
+    const overCap = walkForexBars({
       view: forexView({ candles: bars }),
       config: config(hourly, period),
     });
@@ -838,7 +840,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
   });
 
   it("is insufficient_data when no bar of the pair falls in the period", () => {
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({ candles: [candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010")] }),
       config: config(strategy, { from: "2024-07-08", to: "2024-07-09" }),
     });
@@ -919,6 +921,23 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
       path: "config.strategy.definition.sizing.fraction",
     },
     {
+      name: "a definition whose long side has no stop",
+      overrides: {
+        strategy: {
+          id: "fx-test",
+          definition: { ...strategy, long: { entry: closeAbove("1.1050"), exit: [] } },
+        },
+      },
+      path: "config.strategy.definition.long.exit",
+    },
+    {
+      name: "a timeframe outside the forex set",
+      overrides: {
+        strategy: { id: "fx-test", definition: { ...strategy, timeframe: "15m" as never } },
+      },
+      path: "config.strategy.definition.timeframe",
+    },
+    {
       name: "a walk-forward window of zero sessions",
       overrides: { walkForward: { windowSessions: 0 } },
       path: "config.walkForward.windowSessions",
@@ -931,7 +950,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
   ] satisfies { name: string; overrides: Partial<ForexBacktestConfig>; path: string }[])(
     "refuses $name with invalid_input at $path",
     ({ overrides, path }) => {
-      const result = runForexBacktest({
+      const result = walkForexBars({
         view: forexView({ candles: [candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010")] }),
         config: config(strategy, { from: "2024-07-01", to: "2024-07-01" }, overrides),
       });
@@ -943,7 +962,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
     const early = candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010", {
       asOf: "2024-07-01T20:00:00.000Z",
     });
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({ candles: [early] }),
       config: config(strategy, { from: "2024-07-01", to: "2024-07-01" }),
     });
@@ -969,7 +988,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
       timeframe,
       long: { entry: closeAbove("1.1050"), exit: [pipsStop("100")] },
     });
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({
         candles: [
           candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010", {
@@ -1004,7 +1023,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
       // 100,000,000 units held from 1 to 900,000,000,000: about 9e21 cents.
       candle("2024-07-02", "1 900000000000 1 900000000000"),
     ];
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({ candles: bars }),
       config: config(
         huge,
@@ -1032,7 +1051,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
       // Out at this open, 1, the price it was bought at: a P&L of zero.
       candle("2024-07-03", "1 2 1 2"),
     ];
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({ candles: bars }),
       config: config(
         huge,
@@ -1051,7 +1070,7 @@ describe("runForexBacktest: the bars it walks (section 5, Inputs and Bars)", () 
   });
 });
 
-describe("runForexBacktest: 240m slots across a session boundary", () => {
+describe("walkForexBars: 240m slots across a session boundary", () => {
   it("fills at the next session's first slot when the signal is the session's last bar", () => {
     const strategy = definition({
       timeframe: "240m",
@@ -1078,7 +1097,7 @@ describe("runForexBacktest: 240m slots across a session boundary", () => {
   });
 });
 
-describe("runForexBacktest: fills and costs (ADR-0089 section 6)", () => {
+describe("walkForexBars: fills and costs (ADR-0089 section 6)", () => {
   const longOnClose = definition({
     long: {
       entry: closeAbove("1.1050"),
@@ -1201,7 +1220,7 @@ describe("runForexBacktest: fills and costs (ADR-0089 section 6)", () => {
   });
 });
 
-describe("runForexBacktest: a stop's distance realizes exactly -risk (ADR-0089 section 6)", () => {
+describe("walkForexBars: a stop's distance realizes exactly -risk (ADR-0089 section 6)", () => {
   it("sizes as priceForexOperation does and loses exactly its risk when a bar reaches the stop without a gap and no slippage", () => {
     const pair = "USDJPY";
     const jpy = (date: SessionDate, ohlc: string) => ({ ...candle(date, ohlc), ticker: pair });
@@ -1303,7 +1322,7 @@ type IntrabarRow = {
   assumed: number;
 };
 
-describe("runForexBacktest: intrabar stop and target (ADR-0089 section 7)", () => {
+describe("walkForexBars: intrabar stop and target (ADR-0089 section 7)", () => {
   const bracket = {
     long: {
       entry: closeAbove("1.1050"),
@@ -1577,7 +1596,7 @@ describe("runForexBacktest: intrabar stop and target (ADR-0089 section 7)", () =
   });
 });
 
-describe("runForexBacktest: stop-out (ADR-0089 section 8)", () => {
+describe("walkForexBars: stop-out (ADR-0089 section 8)", () => {
   // The whole equity at risk behind a 1,000-pip stop: the long buys at 1.10665 with its stop at
   // 1.0065. A unit risks 0.1000 + 0.0003 USD, so 10,000.00 USD buys 99,700 units, 99,000 in
   // whole thousands, risking 9,929.70 USD; their margin at 1:30, 3,651.45 USD at the fill, never
@@ -1844,7 +1863,7 @@ describe("runForexBacktest: stop-out (ADR-0089 section 8)", () => {
   });
 });
 
-describe("runForexBacktest: conversion to the account currency (ADR-0088 section 5)", () => {
+describe("walkForexBars: conversion to the account currency (ADR-0088 section 5)", () => {
   const pair = "EURGBP";
   const eurgbp = (date: SessionDate, ohlc: string) => ({ ...candle(date, ohlc), ticker: pair });
   const gbpusd = (date: SessionDate, close: string) => ({
@@ -1897,7 +1916,7 @@ describe("runForexBacktest: conversion to the account currency (ADR-0088 section
   });
 
   it("is insufficient_data when no pair converts the quote currency at the fill", () => {
-    const result = runForexBacktest({ view: forexView({ candles: bars }), config: crossConfig() });
+    const result = walkForexBars({ view: forexView({ candles: bars }), config: crossConfig() });
     expect(result).toEqual({
       ok: false,
       error: {
@@ -1929,7 +1948,7 @@ describe("runForexBacktest: conversion to the account currency (ADR-0088 section
         swap: { kind: "pips_per_night", long: decimalString("-0.5"), short: decimalString("0.1") },
       },
     });
-    expect(runForexBacktest({ view, config: swapping })).toEqual({
+    expect(walkForexBars({ view, config: swapping })).toEqual({
       ok: false,
       error: {
         code: "insufficient_data",
@@ -1945,7 +1964,7 @@ describe("runForexBacktest: conversion to the account currency (ADR-0088 section
   });
 });
 
-describe("runForexBacktest: a conversion that disappears after the fill (ADR-0089 section 6)", () => {
+describe("walkForexBars: a conversion that disappears after the fill (ADR-0089 section 6)", () => {
   // EURGBP in a USD account converts through GBPUSD. The long fills at 3 July's open, where a
   // priced quote is visible, and its time exit fills at 5 July's open (4 July has no bar). A later
   // GBPUSD quote with no price leaves no reading from its stamp on.
@@ -2017,7 +2036,7 @@ describe("runForexBacktest: a conversion that disappears after the fill (ADR-008
           forexQuote("GBPUSD", unpricedAt, {}),
         ],
       });
-      const result = runForexBacktest({
+      const result = walkForexBars({
         view,
         config: config(
           strategy(timeBars ?? 1),
@@ -2048,7 +2067,7 @@ describe("runForexBacktest: a conversion that disappears after the fill (ADR-008
   );
 });
 
-describe("runForexBacktest: swap, one booking per rollover (ADR-0089 section 5, step 3)", () => {
+describe("walkForexBars: swap, one booking per rollover (ADR-0089 section 5, step 3)", () => {
   // Filled at 3 July's open (21:00Z on 2 July, itself a rollover, not booked: r > openedAt) and
   // out at 5 July's open (21:00Z on 4 July): the Wednesday rollover books three nights and the
   // Thursday one, a holiday in New York, one.
@@ -2129,7 +2148,7 @@ describe("runForexBacktest: swap, one booking per rollover (ADR-0089 section 5, 
   });
 });
 
-describe("runForexBacktest: missed entries (ADR-0089 section 6, Sizing)", () => {
+describe("walkForexBars: missed entries (ADR-0089 section 6, Sizing)", () => {
   it("misses an entry whose target is not strictly on the winning side of the fill's mid", () => {
     const strategy = definition({
       long: {
@@ -2242,7 +2261,7 @@ describe("runForexBacktest: missed entries (ADR-0089 section 6, Sizing)", () => 
       candle("2024-07-02", "1.1000 1.1070 1.0995 1.1060"),
       candle("2024-07-03", "1.1065 1.1070 1.1040 1.1045"),
     ];
-    const result = runForexBacktest({
+    const result = walkForexBars({
       view: forexView({ candles: bars }),
       config: config(
         strategy,
@@ -2257,7 +2276,7 @@ describe("runForexBacktest: missed entries (ADR-0089 section 6, Sizing)", () => 
   });
 });
 
-describe("runForexBacktest: what the run's curve and notes read (ADR-0089 sections 5 and 9)", () => {
+describe("walkForexBars: what the run's curve and notes read (ADR-0089 sections 5 and 9)", () => {
   it("finds the first tradable bar: the first bar of the period at which every reading the definition uses is known", () => {
     // sma(3) is first read at the third bar present, 3 July; the stop's sma(2) earlier.
     const strategy = definition({
@@ -2343,5 +2362,57 @@ describe("runForexBacktest: what the run's curve and notes read (ADR-0089 sectio
       ),
     );
     expect(fourHourly.missingBars).toBe(2);
+  });
+});
+
+describe("walkForexBars: warm-up stays flat (ADR-0089 section 9, The curve)", () => {
+  // The long reads sma(2), first known at the second bar; the short reads sma(4), first known at
+  // the fourth, 4 July, the first tradable bar. Closes rise by 10 pips a bar, so the long's
+  // close > sma(2) is true from 2 July on and the short never signals.
+  const sma = (comparator: ">" | "<", length: number): Condition => ({
+    kind: "compare",
+    left: { kind: "price", field: "close" },
+    comparator,
+    right: { kind: "indicator", indicator: { kind: "sma", length } },
+  });
+  const strategy = definition({
+    long: { entry: sma(">", 2), exit: [pipsStop("100")] },
+    short: { entry: sma("<", 4), exit: [pipsStop("100")] },
+  });
+  const bars = [
+    candle("2024-07-01", "1.0990 1.1005 1.0985 1.1000"),
+    candle("2024-07-02", "1.1000 1.1015 1.0995 1.1010"),
+    candle("2024-07-03", "1.1010 1.1025 1.1005 1.1020"),
+    candle("2024-07-04", "1.1020 1.1035 1.1015 1.1030"),
+    candle("2024-07-05", "1.1030 1.1045 1.1025 1.1040"),
+    candle("2024-07-08", "1.1040 1.1055 1.1035 1.1050"),
+  ];
+
+  it("queues no entry before the first tradable bar: the first entry is the first signal at or after it, and the curve is flat until then", () => {
+    const result = run(
+      forexView({ candles: bars }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-08" }),
+    );
+    expect(result.firstTradableSession).toBe("2024-07-04");
+    expect(result.missedEntries).toEqual([]);
+    expect(result.operations.map((op) => [op.signalAt, op.openedAt])).toEqual([
+      [closeOf("2024-07-04"), openOf("2024-07-05")],
+    ]);
+    expect(result.marks.slice(0, 4)).toEqual([
+      mark("2024-07-01", INITIAL_CAPITAL, INITIAL_CAPITAL, false),
+      mark("2024-07-02", INITIAL_CAPITAL, INITIAL_CAPITAL, false),
+      mark("2024-07-03", INITIAL_CAPITAL, INITIAL_CAPITAL, false),
+      mark("2024-07-04", INITIAL_CAPITAL, INITIAL_CAPITAL, false),
+    ]);
+  });
+
+  it("reports no signalAtEnd while the last bar is before the first tradable bar", () => {
+    const result = run(
+      forexView({ candles: bars.slice(0, 3) }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-03" }),
+    );
+    expect(result.firstTradableSession).toBeNull();
+    expect(result.signalAtEnd).toBeNull();
+    expect(result.operations).toEqual([]);
   });
 });

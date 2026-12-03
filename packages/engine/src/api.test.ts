@@ -20,14 +20,18 @@ import {
   evaluationReasons,
   exerciseStyles,
   fillSources,
+  forexCloseReasons,
   forexDefaults,
+  forexLevelKinds,
   forexMarginSources,
+  forexMissedEntryReasons,
   forexSizeLimits,
   forexSpreadSources,
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
   macroSeriesKinds,
+  MAX_FOREX_BACKTEST_BARS,
   marketViewCollections,
   missedEntryReasons,
   momentumLabels,
@@ -65,8 +69,12 @@ import {
   type Fill,
   type FillSource,
   type ForexAccountValuation,
+  type ForexBacktestRun,
   type ForexCalendar,
+  type ForexCloseReason,
+  type ForexLevelKind,
   type ForexMarginSource,
+  type ForexMissedEntryReason,
   type ForexOperationPricing,
   type ForexSizeLimit,
   type ForexSpreadSource,
@@ -118,7 +126,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the fourteen frozen methods (ADR-0088 adds the three forex methods)", () => {
+  it("exposes exactly the fifteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -134,6 +142,7 @@ describe("engine public interface", () => {
       | "assetReading"
       | "priceForexOperation"
       | "markForexAccount"
+      | "runForexBacktest"
     >();
   });
 
@@ -143,7 +152,7 @@ describe("engine public interface", () => {
     expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
   });
 
-  it("makes every one of the ten computations async and wrapped in a Result", () => {
+  it("makes every one of the twelve computations async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -174,6 +183,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["markForexAccount"]>>().toEqualTypeOf<
       Promise<Result<ForexAccountValuation>>
+    >();
+    expectTypeOf<ReturnType<Engine["runForexBacktest"]>>().toEqualTypeOf<
+      Promise<Result<ForexBacktestRun>>
     >();
   });
 
@@ -328,6 +340,10 @@ describe("closed vocabularies", () => {
       "roll_refused_limit_breach",
       "spread_not_modeled",
       "swap_not_modeled",
+      "forex_costs_simplified",
+      "intrabar_stop_assumed",
+      "swap_rounded_to_zero",
+      "missing_bars",
     ]);
   });
 
@@ -509,7 +525,29 @@ describe("closed vocabularies", () => {
       stopOutLevel: "0.5",
       rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
       swapDayCount: 365,
+      slippagePips: "0.5",
+      sessionsPerYear: 260,
     });
+  });
+
+  it("enumerates the forex backtest vocabularies and bound (ADR-0089)", () => {
+    expectTypeOf<(typeof forexCloseReasons)[number]>().toEqualTypeOf<ForexCloseReason>();
+    expect(forexCloseReasons).toEqual([
+      "stop",
+      "target",
+      "condition",
+      "opposite_signal",
+      "time",
+      "stop_out",
+      "period_end",
+    ]);
+    expectTypeOf<
+      (typeof forexMissedEntryReasons)[number]
+    >().toEqualTypeOf<ForexMissedEntryReason>();
+    expect(forexMissedEntryReasons).toEqual(["conflicting_sides", "levels_crossed", "unsizeable"]);
+    expectTypeOf<(typeof forexLevelKinds)[number]>().toEqualTypeOf<ForexLevelKind>();
+    expect(forexLevelKinds).toEqual(["distance", "level"]);
+    expect(MAX_FOREX_BACKTEST_BARS).toBe(20000);
   });
 
   it.each([
@@ -549,6 +587,9 @@ describe("closed vocabularies", () => {
     ["forexMarginSources", forexMarginSources],
     ["forexSpreadSources", forexSpreadSources],
     ["forexSizeLimits", forexSizeLimits],
+    ["forexCloseReasons", forexCloseReasons],
+    ["forexMissedEntryReasons", forexMissedEntryReasons],
+    ["forexLevelKinds", forexLevelKinds],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });

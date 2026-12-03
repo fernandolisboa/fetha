@@ -9,15 +9,16 @@ import type {
   ForexStrategyDefinition,
   Instant,
 } from "@fetha/contracts";
-import type { Candle, TradingSession } from "../api";
-import { forexSessionsInRange } from "../internal/forex/calendar";
 import type {
+  Candle,
   ForexBacktestConfig,
   ForexCloseReason,
   ForexSimulatedOperation,
-} from "../internal/forex/forex-backtest-types";
+  TradingSession,
+} from "../api";
+import { forexSessionsInRange } from "../internal/forex/calendar";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
-import { runForexBacktest, type ForexBarLoop } from "../internal/forex/run-forex-backtest";
+import { walkForexBars, type ForexBarLoop } from "../internal/forex/run-forex-backtest";
 import { instantMs } from "../internal/instant";
 import { assertDefined } from "../internal/invariant";
 import { FOREX_PROVENANCE_BASE, forexView, minorUnits } from "../test/forex-support";
@@ -219,7 +220,7 @@ function config(
 }
 
 function runOver(scenario: Scenario, candles: Candle[]): ForexBarLoop {
-  const result = runForexBacktest({
+  const result = walkForexBars({
     view: forexView({ candles }),
     config: config(scenario.definition, scenario.costs, candles),
   });

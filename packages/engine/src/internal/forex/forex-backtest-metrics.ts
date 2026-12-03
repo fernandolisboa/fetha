@@ -1,17 +1,19 @@
 import Decimal from "decimal.js";
 import type { DecimalString, ForexAccountCurrency } from "@fetha/contracts";
-import type { AccountMoney, Note, Result } from "../../api";
-import { RATIO_SCALE, toDecimalString } from "../decimal";
-import { assertDefined } from "../invariant";
-import { mean, MIN_ANNUALIZED_SESSIONS, sampleStdev } from "../return-stats";
-import { forexSessionOfInstant } from "./calendar";
 import {
-  forexBacktestDefaults,
+  forexDefaults,
+  type AccountMoney,
   type ForexBacktestMetrics,
   type ForexEquityPoint,
   type ForexSimulatedOperation,
   type ForexWalkForwardWindow,
-} from "./forex-backtest-types";
+  type Note,
+  type Result,
+} from "../../api";
+import { RATIO_SCALE, toDecimalString } from "../decimal";
+import { assertDefined } from "../invariant";
+import { mean, MIN_ANNUALIZED_SESSIONS, sampleStdev } from "../return-stats";
+import { forexSessionOfInstant } from "./calendar";
 import { accountMoneyOf } from "./money";
 
 // One curve point and the two domains it falls in (ADR-0041, ADR-0089 section 9): `observed`
@@ -60,7 +62,7 @@ function annualised(
   baseline: Decimal,
   elapsed: number,
 ): Annualised {
-  const year = new Decimal(forexBacktestDefaults.sessionsPerYear);
+  const year = new Decimal(forexDefaults.sessionsPerYear);
   if (observedEquity.length < MIN_ANNUALIZED_SESSIONS) {
     return {
       cagr: null,

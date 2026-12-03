@@ -185,6 +185,12 @@ const en = {
     spread_not_modeled:
       "Spread left out: the data has no bid and ask, and the pair has no spread set.",
     swap_not_modeled: "Swap left out: the pair has no financing rates set.",
+    forex_costs_simplified:
+      "Forex costs simplified: no commission or tax, and swap ignores value-date holidays.",
+    intrabar_stop_assumed:
+      "On some bars the price reached both the stop and the target; the stop was assumed to come first.",
+    swap_rounded_to_zero: "Some swap bookings were too small to count and rounded to zero.",
+    missing_bars: "Some bars were missing in the period; orders filled at the next bar available.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Invalid input.",
@@ -431,6 +437,14 @@ const ptBR = {
     spread_not_modeled:
       "Spread fora da conta: os dados não trazem compra e venda, e o par não tem spread configurado.",
     swap_not_modeled: "Swap fora da conta: o par não tem taxas de financiamento configuradas.",
+    forex_costs_simplified:
+      "Custos de forex simplificados: sem comissão nem imposto, e o swap ignora feriados de liquidação.",
+    intrabar_stop_assumed:
+      "Em alguns candles o preço tocou o stop e o alvo; considerou-se que o stop foi atingido primeiro.",
+    swap_rounded_to_zero:
+      "Alguns lançamentos de swap eram pequenos demais e foram arredondados para zero.",
+    missing_bars:
+      "Faltaram candles no período; as ordens foram executadas no candle seguinte disponível.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Entrada inválida.",

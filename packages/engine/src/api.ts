@@ -11,6 +11,7 @@ import type {
   ForexInstrument,
   ForexPair,
   ForexSize,
+  ForexStrategyDefinition,
   ForexTimeframe,
   ForexUnits,
   IndicatorSpec,
@@ -111,7 +112,11 @@ export type NoteCode =
   | "roll_no_series_match"
   | "roll_refused_limit_breach"
   | "spread_not_modeled"
-  | "swap_not_modeled";
+  | "swap_not_modeled"
+  | "forex_costs_simplified"
+  | "intrabar_stop_assumed"
+  | "swap_rounded_to_zero"
+  | "missing_bars";
 export const noteCodes = [
   "european_pricing",
   "dividend_yield_defaulted",
@@ -146,6 +151,10 @@ export const noteCodes = [
   "roll_refused_limit_breach",
   "spread_not_modeled",
   "swap_not_modeled",
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
 ] as const satisfies readonly NoteCode[];
 
 export type Note = { code: NoteCode; message: string };
@@ -980,6 +989,8 @@ export const forexDefaults = {
   stopOutLevel: "0.5",
   rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
   swapDayCount: 365,
+  slippagePips: "0.5",
+  sessionsPerYear: 260,
 } as const;
 
 export type ForexOperationPricing = {
@@ -1059,6 +1070,117 @@ export type ForexAccountValuation = {
   notes: Note[];
   provenance: Provenance;
 };
+
+export type ForexStrategyVersion = { id: string; definition: ForexStrategyDefinition };
+export type ForexBacktestConfig = {
+  strategy: ForexStrategyVersion;
+  instrument: ForexInstrument;
+  account: ForexAccount;
+  period: { from: SessionDate; to: SessionDate };
+  initialCapital: MinorUnits;
+  slippagePips: DecimalString;
+  walkForward: { windowSessions: number } | null;
+};
+export type RunForexBacktestInput = { view: MarketView; config: ForexBacktestConfig };
+
+export type ForexCloseReason =
+  "stop" | "target" | "condition" | "opposite_signal" | "time" | "stop_out" | "period_end";
+export const forexCloseReasons = [
+  "stop",
+  "target",
+  "condition",
+  "opposite_signal",
+  "time",
+  "stop_out",
+  "period_end",
+] as const satisfies readonly ForexCloseReason[];
+
+export type ForexMissedEntryReason = "conflicting_sides" | "levels_crossed" | "unsizeable";
+export const forexMissedEntryReasons = [
+  "conflicting_sides",
+  "levels_crossed",
+  "unsizeable",
+] as const satisfies readonly ForexMissedEntryReason[];
+export type ForexMissedEntry = {
+  signalAt: Instant;
+  side: Side | null;
+  reason: ForexMissedEntryReason;
+};
+
+export type ForexSimulatedOperation = {
+  id: string;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  signalAt: Instant;
+  openedAt: Instant;
+  entryReference: DecimalString;
+  entry: DecimalString;
+  stop: DecimalString;
+  target: DecimalString | null;
+  risk: AccountMoney;
+  limitedBy: ForexSizeLimit;
+  closedAt: Instant;
+  exitReference: DecimalString;
+  exit: DecimalString;
+  closeReason: ForexCloseReason;
+  pricePnl: AccountMoney;
+  swap: ForexSwapAccrual | null;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  pnl: AccountMoney;
+};
+export type ForexEquityPoint = {
+  session: SessionDate;
+  at: Instant;
+  equity: AccountMoney;
+  cash: AccountMoney;
+  drawdown: DecimalString;
+};
+export type ForexBacktestMetrics = {
+  sessions: number;
+  operations: number;
+  totalReturn: DecimalString;
+  cagr: DecimalString | null;
+  maxDrawdown: DecimalString;
+  sharpe: DecimalString | null;
+  winRate: DecimalString | null;
+  profitFactor: DecimalString | null;
+  exposure: DecimalString;
+  stopOuts: number;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  swap: AccountMoney;
+};
+export type ForexWalkForwardWindow = {
+  from: SessionDate;
+  to: SessionDate;
+  metrics: ForexBacktestMetrics;
+};
+export type ForexLevelKind = "distance" | "level";
+export const forexLevelKinds = ["distance", "level"] as const satisfies readonly ForexLevelKind[];
+export type ForexSignalLevel =
+  { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
+export type ForexEntrySignal = {
+  side: Side;
+  at: Instant;
+  session: SessionDate;
+  stop: ForexSignalLevel;
+  target: ForexSignalLevel | null;
+  indicators: IndicatorReading[];
+};
+export type ForexBacktestRun = {
+  config: ForexBacktestConfig;
+  operations: ForexSimulatedOperation[];
+  missedEntries: ForexMissedEntry[];
+  equityCurve: ForexEquityPoint[];
+  metrics: ForexBacktestMetrics;
+  walkForward: ForexWalkForwardWindow[] | null;
+  signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+export const MAX_FOREX_BACKTEST_BARS = 20000;
 
 export type DataWindowInput = {
   strategy: StrategyVersion;
@@ -1168,4 +1290,5 @@ export interface Engine {
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
 }

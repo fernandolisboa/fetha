@@ -1,10 +1,9 @@
 import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
-import type { AccountMoney } from "../../api";
+import type { AccountMoney, ForexCloseReason, ForexSimulatedOperation } from "../../api";
 import { decimalString } from "../../test/support";
 import { FOREX_PROVENANCE_BASE, forexView, minorUnits, units } from "../../test/forex-support";
 import { forexSessionsInRange } from "./calendar";
-import type { ForexCloseReason, ForexSimulatedOperation } from "./forex-backtest-types";
 import { computeForexBacktestRun } from "./forex-backtest-run";
 import {
   computeForexMetrics,

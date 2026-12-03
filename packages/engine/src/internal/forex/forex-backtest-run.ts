@@ -1,6 +1,13 @@
 import Decimal from "decimal.js";
 import type { SessionDate } from "@fetha/contracts";
-import { noteCodes, type AccountMoney, type Note, type Result } from "../../api";
+import type {
+  AccountMoney,
+  ForexBacktestConfig,
+  ForexBacktestRun,
+  Note,
+  Result,
+  RunForexBacktestInput,
+} from "../../api";
 import { ZERO_RATIO } from "../decimal";
 import type { ProvenanceBase } from "../provenance";
 import { forexSessionsInRange } from "./calendar";
@@ -11,18 +18,11 @@ import {
   withDrawdowns,
   type ForexCurveSession,
 } from "./forex-backtest-metrics";
-import {
-  forexBacktestNoteCodes,
-  type ForexBacktestConfig,
-  type ForexBacktestNote,
-  type ForexBacktestRun,
-  type RunForexBacktestInput,
-} from "./forex-backtest-types";
-import { SWAP_NOT_MODELED_NOTE } from "./forex-notes";
-import { periodEnd, runForexBacktest, type ForexBarLoop } from "./run-forex-backtest";
+import { orderedNotes, SWAP_NOT_MODELED_NOTE } from "./forex-notes";
+import { periodEnd, walkForexBars, type ForexBarLoop } from "./run-forex-backtest";
 import { forexTruncation } from "./shared";
 
-const COSTS_SIMPLIFIED_NOTE: ForexBacktestNote = {
+const COSTS_SIMPLIFIED_NOTE: Note = {
   code: "forex_costs_simplified",
   message:
     "no commission and no tax are charged, and swap ignores value-date holidays and T+1 pairs",
@@ -32,9 +32,6 @@ const RISK_FREE_RATE_DEFAULTED_NOTE: Note = {
   code: "risk_free_rate_defaulted",
   message: "no risk-free rate in the account currency reaches the engine; sharpe uses zero",
 };
-
-// The order `orderedNotes` gives once section 10's codes are appended to `noteCodes`.
-const NOTE_ORDER: readonly string[] = [...noteCodes, ...forexBacktestNoteCodes];
 
 // ADR-0089 section 9, "The curve": one point per rule session of the period. A session with a
 // bar takes the mark at its last bar's close; one without is carried from the previous point
@@ -86,8 +83,8 @@ function runNotes(
   config: ForexBacktestConfig,
   sessions: readonly ForexCurveSession[],
   metricsNotes: readonly Note[],
-): ForexBacktestNote[] {
-  const notes: ForexBacktestNote[] = [
+): Note[] {
+  const notes: Note[] = [
     COSTS_SIMPLIFIED_NOTE,
     RISK_FREE_RATE_DEFAULTED_NOTE,
     ...metricsNotes,
@@ -120,7 +117,7 @@ function runNotes(
       message: "cash went below zero after an exit; the run went on with it",
     });
   }
-  return notes.sort((a, b) => NOTE_ORDER.indexOf(a.code) - NOTE_ORDER.indexOf(b.code));
+  return orderedNotes(notes);
 }
 
 // ADR-0089 sections 5 to 10: the loop, then the curve, the metrics over its two domains, the
@@ -129,7 +126,7 @@ export function computeForexBacktestRun(
   input: RunForexBacktestInput,
   provenanceBase: ProvenanceBase,
 ): Result<ForexBacktestRun> {
-  const loop = runForexBacktest(input);
+  const loop = walkForexBars(input);
   if (!loop.ok) return loop;
   const { config, view } = input;
   const currency = config.account.currency;
