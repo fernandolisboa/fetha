@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { DecimalString } from "@fetha/contracts";
 import type { MarketView } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
@@ -6,6 +7,7 @@ import { readBetterAuthSecret } from "@/lib/secret-box";
 import { forCurrentUser } from "@/modules/auth";
 
 import { barsOf } from "./forex-bars";
+import { forexInstrumentFor } from "./forex-instrument";
 import { forexNow } from "./forex-now";
 import { buildForexView, conversionCandidates } from "./forex-view";
 import {
@@ -21,6 +23,10 @@ import type {
   ForexSource,
   ForexTimeframe,
 } from "./forex-types";
+import { defaultPipSize, readForexPair, type ForexPairReading } from "./pair-reading";
+import { forexPairQuote, type ForexPairQuote } from "./pair-row";
+import { pairHistory, type PairHistory } from "./refresh-plan";
+import { oandaSpreadHint, type SpreadHint } from "./spread-hint";
 import type { ForexStudySettings } from "./study-settings";
 
 export interface ForexSettingsView extends ForexSettingsState {
@@ -107,4 +113,70 @@ export async function forexViewFor(
     accountCurrency: settings.study.accountCurrency,
     hourly,
   });
+}
+
+export interface ForexDeskPair {
+  pair: ForexPair;
+  pipSize: DecimalString;
+  hasBars: boolean;
+  history: PairHistory;
+  quote: ForexPairQuote | null;
+  reading: ForexPairReading | null;
+  spreadHint: SpreadHint | null;
+}
+
+export interface ForexDesk {
+  settings: ForexSettingsView;
+  pairs: ForexDeskPair[];
+}
+
+// The desk at `/forex` (docs/adr/0090 section 2): per pair its newest close, the reading on its
+// D1 bars and, for OANDA, the spread its newest bid/ask reads, all from the user's own cache.
+export async function getMyForexDesk(): Promise<ForexDesk> {
+  const settings = await getMyForexSettings();
+  const source = settings.source;
+  if (source === null) return { settings, pairs: [] };
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  const now = await forexNow();
+  const [states, specs] = await Promise.all([
+    repository.pairStates(source, settings.pairs),
+    repository.specs(),
+  ]);
+  const hourly = new Map(
+    await Promise.all(
+      settings.pairs.map(
+        async (pair) => [pair, await repository.hourlyBars(source, pair)] as const,
+      ),
+    ),
+  );
+  const pairs = await Promise.all(
+    settings.pairs.map(async (pair, index): Promise<ForexDeskPair> => {
+      const bars = hourly.get(pair) ?? [];
+      const spec = specs.find((candidate) => candidate.pair === pair) ?? null;
+      const instrument = forexInstrumentFor(pair, settings.study, spec);
+      const state = states[index] ?? { pair, latestBar: null, oldestBar: null, exhausted: false };
+      const view = buildForexView({
+        pair,
+        timeframe: "D1",
+        until: now,
+        source,
+        accountCurrency: settings.study.accountCurrency,
+        hourly,
+      });
+      const [reading, spreadHint] = await Promise.all([
+        bars.length === 0 ? null : readForexPair(view, instrument, now),
+        source === "oanda" ? oandaSpreadHint(pair, bars, instrument) : null,
+      ]);
+      return {
+        pair,
+        pipSize: (instrument.pipSize ?? defaultPipSize(pair)) as DecimalString,
+        hasBars: bars.length > 0,
+        history: pairHistory(state, now),
+        quote: forexPairQuote(bars),
+        reading,
+        spreadHint,
+      };
+    }),
+  );
+  return { settings, pairs };
 }
