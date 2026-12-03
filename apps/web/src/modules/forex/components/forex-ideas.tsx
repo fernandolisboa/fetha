@@ -1,5 +1,7 @@
 import { Panel } from "@/modules/shell/client";
 
+import type { ForexSummaryCardState } from "../forex-summary-model";
+import type { ForexPair } from "../forex-types";
 import { forexIdeaSections, type ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
 import { t } from "../strings";
@@ -16,9 +18,11 @@ import {
 export function ForexIdeas({
   openIdeas,
   ideas,
+  summaryStateFor,
 }: {
   openIdeas: readonly ForexOpenIdeaEntry[];
   ideas: ForexIdeasActionView | null;
+  summaryStateFor: (strategyId: string, pair: ForexPair) => ForexSummaryCardState;
 }) {
   const { open, fresh } = forexIdeaSections(openIdeas, ideas);
   const outcomes = ideas?.outcomes ?? [];
@@ -33,6 +37,7 @@ export function ForexIdeas({
               <ForexIdeaCard
                 key={entry.ideaId}
                 model={entry.model}
+                summary={summaryStateFor(entry.strategyId, entry.pair)}
                 badge={
                   <ForexIdeaOpenBadge barsOpen={entry.barsOpen} continuingAt={entry.continuingAt} />
                 }
@@ -45,7 +50,12 @@ export function ForexIdeas({
         <Panel title={t.ideas.newTitle}>
           <div className="flex flex-col gap-3">
             {fresh.map((entry) => (
-              <ForexIdeaCard key={entry.ideaId} model={entry.model} badge={<ForexIdeaNewBadge />} />
+              <ForexIdeaCard
+                key={entry.ideaId}
+                model={entry.model}
+                summary={summaryStateFor(entry.strategyId, entry.pair)}
+                badge={<ForexIdeaNewBadge />}
+              />
             ))}
           </div>
         </Panel>

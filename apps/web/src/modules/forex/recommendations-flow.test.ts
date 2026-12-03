@@ -319,6 +319,150 @@ describe("recommendationsFlow", () => {
     });
   });
 
+  describe("the summaries step", () => {
+    const trendItem = { strategyId: "fx-trend-sma-50-200", pair: "EURUSD" as const };
+    const donchianItem = { strategyId: "fx-donchian-20-10", pair: "EURUSD" as const };
+    const queue = [trendItem, donchianItem];
+
+    function toSummarizing(): RecommendationsFlowState {
+      const finding = recommendationsFlow(started(), {
+        type: "sync_result",
+        result: okRefresh([
+          { pair: "EURUSD", history: complete, deferred: null, outcome: "fresh" },
+        ]),
+        now: T0,
+      });
+      return recommendationsFlow(finding, {
+        type: "ideas_result",
+        result: okIdeas,
+        now: T0 + 500,
+        queue,
+      });
+    }
+
+    it("enters the summaries step with the given queue when ideas find one", () => {
+      expect(toSummarizing()).toEqual({
+        kind: "summarizing",
+        startedAt: T0,
+        queue,
+        index: 0,
+        pending: null,
+      });
+    });
+
+    it("runs no summaries step when the queue is empty, exactly as before", () => {
+      const finding = recommendationsFlow(started(), {
+        type: "sync_result",
+        result: okRefresh([
+          { pair: "EURUSD", history: complete, deferred: null, outcome: "fresh" },
+        ]),
+        now: T0,
+      });
+      const done = recommendationsFlow(finding, {
+        type: "ideas_result",
+        result: okIdeas,
+        now: T0,
+      });
+      expect(done).toEqual({ kind: "done" });
+    });
+
+    it("advances one item at a time on each result, ok or failed, and finishes to done", () => {
+      const first = toSummarizing();
+      const afterOk = recommendationsFlow(first, {
+        type: "summary_result",
+        outcome: "ok",
+        now: T0 + 1000,
+      });
+      expect(afterOk).toEqual({
+        kind: "summarizing",
+        startedAt: T0,
+        queue,
+        index: 1,
+        pending: null,
+      });
+
+      const afterFailed = recommendationsFlow(afterOk, {
+        type: "summary_result",
+        outcome: "failed",
+        now: T0 + 2000,
+      });
+      expect(afterFailed).toEqual({ kind: "done" });
+    });
+
+    it("carries a pending quota retry through the summaries step", () => {
+      const finding = recommendationsFlow(started(), {
+        type: "sync_result",
+        result: okRefresh([
+          { pair: "EURUSD", history: complete, deferred: null, outcome: "fresh" },
+          { pair: "GBPUSD", history: short, deferred: "quota_minute", outcome: "deferred" },
+        ]),
+        now: T0,
+      });
+      const summarizing = recommendationsFlow(finding, {
+        type: "ideas_result",
+        result: okIdeas,
+        now: T0 + 500,
+        queue: [trendItem],
+      });
+      expect(summarizing.kind).toBe("summarizing");
+
+      const afterLastItem = recommendationsFlow(summarizing, {
+        type: "summary_result",
+        outcome: "ok",
+        now: T0 + 1000,
+      });
+      expect(afterLastItem).toEqual({
+        kind: "stopped",
+        reason: {
+          kind: "quota",
+          deferred: [{ pair: "GBPUSD", reason: "quota_minute" }],
+          retryAfterSeconds: 60,
+          retryAt: T0 + 1000 + 60_000,
+          startedAt: T0,
+        },
+      });
+    });
+
+    it('stops on "Parar" while summarizing', () => {
+      const summarizing = toSummarizing();
+      expect(recommendationsFlow(summarizing, { type: "stop" })).toEqual({
+        kind: "stopped",
+        reason: { kind: "user" },
+      });
+    });
+
+    it("stops at the summaries' own rate limit, naming what is left", () => {
+      const summarizing = toSummarizing();
+      const afterOk = recommendationsFlow(summarizing, {
+        type: "summary_result",
+        outcome: "ok",
+        now: T0 + 1000,
+      });
+      const stopped = recommendationsFlow(afterOk, {
+        type: "summary_result",
+        outcome: "rate_limited",
+        now: T0 + 2000,
+      });
+      expect(stopped).toEqual({
+        kind: "stopped",
+        reason: { kind: "summaries_rate_limited", remaining: [donchianItem] },
+      });
+    });
+
+    it("does not restart a summaries step already running", () => {
+      const summarizing = toSummarizing();
+      expect(recommendationsFlow(summarizing, { type: "start", now: T0 + 1 })).toBe(summarizing);
+      expect(recommendationsFlow(summarizing, { type: "open", now: T0 + 1 })).toBe(summarizing);
+    });
+
+    it("ignores a plain ideas_result event while summarizing", () => {
+      const summarizing = toSummarizing();
+      expect(
+        recommendationsFlow(summarizing, { type: "ideas_result", result: okIdeas, now: T0 + 1 }),
+      ).toBe(summarizing);
+    });
+  });
+
   it("does not restart from a running or quota-paused state", () => {
     const syncing = started();
     expect(recommendationsFlow(syncing, { type: "start", now: T0 + 1 })).toBe(syncing);

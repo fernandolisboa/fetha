@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDateTime } from "@/lib/format/date-time";
 
+import type { ForexSummaryCardState } from "../forex-summary-model";
 import type { ForexIdeaCardModel } from "../idea-card-model";
 import type { ForexIdeaOutcomeCopy } from "../forex-ideas-view";
 import { forexPairLabel } from "../forex-types";
@@ -13,6 +14,7 @@ import { t } from "../strings";
 import { ForexStrategyEvidence } from "./forex-strategy-view";
 
 const c = t.card;
+const sum = t.summaries;
 
 export function Figure({
   label,
@@ -205,9 +207,86 @@ function ForexIdeaDetails({ model }: { model: ForexIdeaCardModel }) {
   );
 }
 
-// docs/adr/0090 section 6, items 1-6 and 8 (no backtest summary, item 7, and no OANDA chart: both
-// out of this PR). Every figure is read from `ForexIdeaCardModel`, never recomputed.
-export function ForexIdeaCard({ model, badge }: { model: ForexIdeaCardModel; badge?: ReactNode }) {
+// docs/adr/0090 section 6, item 7 and section 10: the strategy-on-this-pair backtest summary,
+// compact figures from the stored envelope only (`forexSummaryFigures`, never recomputed here),
+// and its pending, stale or failed states. `none` (not ready, no spread) renders nothing: the
+// precondition for an idea to exist at all already implies a spread.
+function ForexIdeaSummary({ summary }: { summary: ForexSummaryCardState }) {
+  if (summary.kind === "none") return null;
+  if (summary.kind !== "ready") {
+    const label =
+      summary.kind === "pending_history"
+        ? sum.pending.awaitingHistory
+        : summary.kind === "computing"
+          ? sum.pending.computing
+          : summary.kind === "failed"
+            ? sum.failed
+            : sum.pending.queued;
+    return (
+      <div className="border-line-soft border-t pt-2.5">
+        <p className="text-muted-foreground text-[13px]">
+          <span className="font-medium">{sum.title}: </span>
+          {label}
+        </p>
+      </div>
+    );
+  }
+  const { figures } = summary;
+  return (
+    <div className="border-line-soft flex flex-col gap-2 border-t pt-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-[13px] font-medium">{sum.title}</p>
+        <span className="text-muted-foreground font-mono text-[12px] tabular-nums">
+          {figures.period}
+          {summary.stale ? ` · ${sum.stale}` : ""}
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 @min-[26rem]:grid-cols-4">
+        <Figure label={sum.figures.totalReturn} value={figures.totalReturn} />
+        <Figure
+          label={sum.figures.cagr}
+          value={figures.cagr ?? "—"}
+          hint={figures.cagr === null ? undefined : sum.annualizedBasis}
+        />
+        <Figure label={sum.figures.maxDrawdown} value={figures.maxDrawdown} />
+        <Figure
+          label={sum.figures.sharpe}
+          value={figures.sharpe ?? "—"}
+          hint={figures.sharpe === null ? undefined : sum.annualizedBasis}
+        />
+        <Figure label={sum.figures.winRate} value={figures.winRate ?? "—"} />
+        <Figure label={sum.figures.operations} value={String(figures.operations)} />
+        <Figure label={sum.figures.stopOuts} value={String(figures.stopOuts)} />
+      </dl>
+      <p className="text-muted-foreground text-xs">
+        <span className="font-medium">{sum.figures.costsPaid}: </span>
+        {sum.figures.spread} <span className="font-mono tabular-nums">{figures.costs.spread}</span>
+        {" · "}
+        {sum.figures.slippage}{" "}
+        <span className="font-mono tabular-nums">{figures.costs.slippage}</span>
+        {" · "}
+        {sum.figures.swap} <span className="font-mono tabular-nums">{figures.costs.swap}</span>
+      </p>
+      <p className="text-faint text-xs">{figures.basisLine}</p>
+      {summary.timeExitNote !== null ? (
+        <p className="text-muted-foreground text-xs">{summary.timeExitNote}</p>
+      ) : null}
+    </div>
+  );
+}
+
+// docs/adr/0090 section 6, items 1-6 and 8 (no OANDA chart: out of this PR). Every figure is read
+// from `ForexIdeaCardModel`, never recomputed. `summary` is the section 7 backtest summary,
+// optional only for callers (like the fixture-driven tests) with no orchestrator behind it.
+export function ForexIdeaCard({
+  model,
+  summary,
+  badge,
+}: {
+  model: ForexIdeaCardModel;
+  summary?: ForexSummaryCardState;
+  badge?: ReactNode;
+}) {
   return (
     <article
       className="border-line @container flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border p-3"
@@ -229,6 +308,7 @@ export function ForexIdeaCard({ model, badge }: { model: ForexIdeaCardModel; bad
       <ForexIdeaLevels model={model} />
       <ForexIdeaSize model={model} />
       <ForexIdeaCosts model={model} />
+      {summary !== undefined ? <ForexIdeaSummary summary={summary} /> : null}
       <ForexIdeaDetails model={model} />
     </article>
   );

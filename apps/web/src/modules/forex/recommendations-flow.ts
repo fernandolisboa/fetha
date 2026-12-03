@@ -2,17 +2,24 @@ import type { ForexPair } from "./forex-types";
 import type { DeferredReason } from "./refresh";
 import type { FindForexIdeasActionResult, RefreshForexActionResult } from "./actions";
 
-// "Buscar recomendações": sync (refresh + score due ideas), then ideas, looping back to sync
-// while the minute quota deferred something and the screen stays open (docs/adr/0090 section 4,
-// "While the screen is open after a click…", and section 5, "When it stops early"). Opening the
-// screen (the `open` event) runs that same sync alone, once, with no ideas step and no retry
-// loop (docs/adr/0090 section 5, step 1): its `ok` outcome goes straight to `done`.
+// "Buscar recomendações": sync (refresh + score due ideas), then ideas, then summaries, looping
+// back to sync while the minute quota deferred something and the screen stays open (docs/adr/0090
+// section 4, "While the screen is open after a click…", and section 5, "When it stops early").
+// Opening the screen (the `open` event) runs that same sync alone, once, with no ideas or
+// summaries step and no retry loop (docs/adr/0090 section 5, step 1): its `ok` outcome goes
+// straight to `done`.
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 export interface DeferredPair {
   pair: ForexPair;
   reason: DeferredReason;
 }
+
+// docs/adr/0090 section 5, step 3: one strategy × pair the summaries step still owes a current
+// summary to, in card order, deduplicated. The client builds the queue (it alone knows which
+// cards exist and which of their summaries are missing or not current, docs/adr/0090 section 10);
+// this reducer only walks it one request at a time.
+export type SummaryQueueItem = { strategyId: string; pair: ForexPair };
 
 export type RecommendationsStopReason =
   | {
@@ -23,6 +30,9 @@ export type RecommendationsStopReason =
       startedAt: number;
     }
   | { kind: "rate_limited" }
+  // The summaries route's own rate limit (24 per 10 minutes, docs/adr/0090 section 5): the
+  // remaining queue, never requested, "ficam para daqui a até 10 min" (no retry time is known).
+  | { kind: "summaries_rate_limited"; remaining: SummaryQueueItem[] }
   | { kind: "user" }
   | { kind: "time_cap" };
 
@@ -30,6 +40,13 @@ export type RecommendationsFlowState =
   | { kind: "idle" }
   | { kind: "syncing"; startedAt: number; openOnly: boolean }
   | { kind: "finding_ideas"; startedAt: number; pending: PendingRetry | null }
+  | {
+      kind: "summarizing";
+      startedAt: number;
+      queue: SummaryQueueItem[];
+      index: number;
+      pending: PendingRetry | null;
+    }
   | { kind: "stopped"; reason: RecommendationsStopReason }
   | { kind: "done" }
   | { kind: "error" };
@@ -38,7 +55,13 @@ export type RecommendationsFlowEvent =
   | { type: "start"; now: number }
   | { type: "open"; now: number }
   | { type: "sync_result"; result: RefreshForexActionResult; now: number }
-  | { type: "ideas_result"; result: FindForexIdeasActionResult; now: number }
+  | {
+      type: "ideas_result";
+      result: FindForexIdeasActionResult;
+      now: number;
+      queue?: SummaryQueueItem[];
+    }
+  | { type: "summary_result"; outcome: "ok" | "failed" | "rate_limited"; now: number }
   | { type: "rate_limited" }
   | { type: "stop" }
   | { type: "tick"; now: number };
@@ -63,6 +86,7 @@ function isRunning(state: RecommendationsFlowState): boolean {
   return (
     state.kind === "syncing" ||
     state.kind === "finding_ideas" ||
+    state.kind === "summarizing" ||
     (state.kind === "stopped" && state.reason.kind === "quota")
   );
 }
@@ -86,17 +110,14 @@ function syncOutcome(
   }
 }
 
-function ideasOutcome(
+// After the ideas step, and after the summaries queue it may have started empties out: `pending`
+// still decides whether the sync/ideas quota loop keeps retrying, exactly as before the summaries
+// step existed.
+function finishAfterIdeas(
   startedAt: number,
   pending: PendingRetry | null,
   now: number,
-  result: FindForexIdeasActionResult,
 ): RecommendationsFlowState {
-  if (result.status === "error") {
-    return result.error === "rate_limited"
-      ? { kind: "stopped", reason: { kind: "rate_limited" } }
-      : { kind: "error" };
-  }
   if (pending === null) return { kind: "done" };
   if (now - startedAt >= TEN_MINUTES_MS) return { kind: "stopped", reason: { kind: "time_cap" } };
   return {
@@ -109,6 +130,24 @@ function ideasOutcome(
       startedAt,
     },
   };
+}
+
+function ideasOutcome(
+  startedAt: number,
+  pending: PendingRetry | null,
+  now: number,
+  result: FindForexIdeasActionResult,
+  queue: SummaryQueueItem[],
+): RecommendationsFlowState {
+  if (result.status === "error") {
+    return result.error === "rate_limited"
+      ? { kind: "stopped", reason: { kind: "rate_limited" } }
+      : { kind: "error" };
+  }
+  if (queue.length > 0) {
+    return { kind: "summarizing", startedAt, queue, index: 0, pending };
+  }
+  return finishAfterIdeas(startedAt, pending, now);
 }
 
 export function recommendationsFlow(
@@ -141,8 +180,25 @@ export function recommendationsFlow(
         : state;
     case "finding_ideas":
       return event.type === "ideas_result"
-        ? ideasOutcome(state.startedAt, state.pending, event.now, event.result)
+        ? ideasOutcome(state.startedAt, state.pending, event.now, event.result, event.queue ?? [])
         : state;
+    case "summarizing": {
+      if (event.type !== "summary_result") return state;
+      if (event.outcome === "rate_limited") {
+        return {
+          kind: "stopped",
+          reason: {
+            kind: "summaries_rate_limited",
+            remaining: state.queue.slice(state.index),
+          },
+        };
+      }
+      const nextIndex = state.index + 1;
+      if (nextIndex >= state.queue.length) {
+        return finishAfterIdeas(state.startedAt, state.pending, event.now);
+      }
+      return { ...state, index: nextIndex };
+    }
     case "stopped":
       if (event.type !== "tick" || state.reason.kind !== "quota") return state;
       if (event.now < state.reason.retryAt) return state;

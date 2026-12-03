@@ -23,6 +23,8 @@ export type ForexIdeasActionView = {
   // new idea (`isNew: true`), which is simply open, not continuing anything yet.
   cards: {
     ideaId: string;
+    strategyId: string;
+    pair: ForexPair;
     isNew: boolean;
     continuesAt: string | null;
     model: ForexIdeaCardModel;

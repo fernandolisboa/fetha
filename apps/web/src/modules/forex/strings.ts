@@ -146,8 +146,12 @@ const en = {
     start: "Find recommendations",
     stop: "Stop",
     findingIdeas: "Reading signals…",
+    summarizing: (index: number, total: number) =>
+      `Backtests (${String(index)} of ${String(total)})`,
     stoppedByUser: "Stopped.",
     rateLimited: "Too many requests recently. Try again in a moment.",
+    summariesRateLimited: (items: string) =>
+      `Reached the summaries' own limit (24 per 10 minutes): ${items} are left for up to 10 min from now.`,
     timeCap: "Stopped after 10 minutes of retries.",
     error: "Couldn't do that right now. Try again in a moment.",
   },
@@ -414,6 +418,44 @@ const en = {
     notReady: "Finish setting up the study account before computing a summary for this pair.",
     spreadMissing: "Set a spread for this pair in the study account to get a summary.",
     historyIncomplete: "This pair's history is not complete yet; try again after the next sync.",
+    title: "Backtest summary",
+    periodJoin: "to",
+    basisLine: "marked at mid price · no commission or tax · zero risk-free rate",
+    annualizedBasis: "260-session year",
+    timeExitNote:
+      "Ideas from this history exit within 20 bars; the backtest follows the strategy's own exits.",
+    dataThrough: "Data through",
+    figures: {
+      totalReturn: "Total return",
+      cagr: "CAGR",
+      maxDrawdown: "Max drawdown",
+      sharpe: "Sharpe",
+      winRate: "Win rate",
+      operations: "Operations",
+      stopOuts: "Stop-outs",
+      costsPaid: "Costs paid",
+      spread: "Spread",
+      slippage: "Slippage",
+      swap: "Swap",
+    },
+    windows: {
+      title: "Walk-forward windows",
+      columns: {
+        period: "Window",
+        totalReturn: "Return",
+        maxDrawdown: "Drawdown",
+        operations: "Operations",
+      },
+    },
+    pending: {
+      awaitingHistory: "awaiting full history",
+      queued: "queued",
+      computing: "computing…",
+    },
+    stale: "recomputing…",
+    failed: "Couldn't compute this summary. Try again in a moment.",
+    testButton: (pair: string) => `Test on ${pair}`,
+    noHistoryYet: "This pair's history is not complete yet.",
   },
 };
 
@@ -563,8 +605,12 @@ const ptBR: typeof en = {
     start: "Buscar recomendações",
     stop: "Parar",
     findingIdeas: "Lendo sinais…",
+    summarizing: (index: number, total: number) =>
+      `Backtests (${String(index)} de ${String(total)})`,
     stoppedByUser: "Busca interrompida.",
     rateLimited: "Muitas tentativas em pouco tempo. Tente de novo em instantes.",
+    summariesRateLimited: (items: string) =>
+      `O limite de resumos (24 por 10 minutos) foi atingido: ${items} ficam para daqui a até 10 min.`,
     timeCap: "Parou depois de 10 minutos de tentativas.",
     error: "Não deu para fazer isso agora. Tente de novo em instantes.",
   },
@@ -834,6 +880,44 @@ const ptBR: typeof en = {
     spreadMissing: "Defina um spread para este par na conta de estudo para ter um resumo.",
     historyIncomplete:
       "O histórico deste par ainda não está completo; tente de novo após a próxima sincronização.",
+    title: "Resumo do backtest",
+    periodJoin: "a",
+    basisLine: "marcas no preço médio (mid) · sem comissão nem imposto · taxa livre de risco zero",
+    annualizedBasis: "base de 260 sessões por ano",
+    timeExitNote:
+      "As ideias deste histórico saem em até 20 barras; o backtest segue as saídas da estratégia.",
+    dataThrough: "Dados até",
+    figures: {
+      totalReturn: "Retorno total",
+      cagr: "CAGR",
+      maxDrawdown: "Drawdown máximo",
+      sharpe: "Sharpe",
+      winRate: "Taxa de acerto",
+      operations: "Operações",
+      stopOuts: "Stop-outs",
+      costsPaid: "Custos pagos",
+      spread: "Spread",
+      slippage: "Deslizamento",
+      swap: "Swap",
+    },
+    windows: {
+      title: "Janelas walk-forward",
+      columns: {
+        period: "Janela",
+        totalReturn: "Retorno",
+        maxDrawdown: "Drawdown",
+        operations: "Operações",
+      },
+    },
+    pending: {
+      awaitingHistory: "aguardando histórico completo",
+      queued: "na fila",
+      computing: "calculando…",
+    },
+    stale: "recalculando…",
+    failed: "Não deu para calcular este resumo. Tente de novo em instantes.",
+    testButton: (pair: string) => `Testar em ${pair}`,
+    noHistoryYet: "O histórico deste par ainda não está completo.",
   },
 };
 

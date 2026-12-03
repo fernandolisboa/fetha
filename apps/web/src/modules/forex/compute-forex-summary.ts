@@ -19,7 +19,7 @@ import { pairHistory } from "./refresh-plan";
 import { forexStrategyById } from "./strategy-catalog";
 import { isCurrentForexSummary, planForexSummary } from "./summary-plan";
 
-const DEFAULT_SLIPPAGE_PIPS = forexDefaults.slippagePips as DecimalString;
+export const DEFAULT_SLIPPAGE_PIPS = forexDefaults.slippagePips as DecimalString;
 const WALK_FORWARD_WINDOW_SESSIONS = 130;
 
 export type ComputeForexSummaryResult =
