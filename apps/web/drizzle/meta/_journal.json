@@ -421,6 +421,20 @@
       "when": 1796312901588,
       "tag": "0059_forex_ideas_and_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796331604167,
+      "tag": "0060_cash_distributions",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796331889980,
+      "tag": "0061_cash_entries",
+      "breakpoints": true
     }
   ]
 }

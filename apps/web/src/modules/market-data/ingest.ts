@@ -10,6 +10,7 @@ import { exchangeRatePairValues, sgsSeriesCodes } from "./adapters/bacen-sgs/sch
 import { fetchIndexYear } from "./adapters/b3-indexes/fetch";
 import type { IndexClosePoint } from "./adapters/b3-indexes/schema";
 import { fetchCotahist } from "./adapters/cotahist/fetch";
+import { runProventos } from "./cash-distributions-source";
 import { gaps, latestSession } from "./freshness";
 import { ibovespa } from "./market-index";
 import { withSourceLock } from "./repositories/advisory-lock";
@@ -101,6 +102,7 @@ const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([
   "iv_index",
   "cvm_filings",
   "cvm_fundamentals",
+  "proventos",
 ]);
 
 // Sources nothing later in the run reads (docs/adr/0054, 0060, 0083): their
@@ -474,6 +476,10 @@ export interface IngestOptions {
   // The owner's manual trigger only: also backfill one past year of CVM
   // statements (docs/adr/0083).
   backfillCvmFundamentals?: boolean;
+  // Every stock/fund ticker any user follows or holds, from the nightly
+  // caller (docs/adr/0091): market-data never reads the watchlist or
+  // portfolio modules itself to build this.
+  cashDistributionCandidateTickers?: string[];
 }
 
 export async function ingest(db: Database, options: IngestOptions = {}): Promise<IngestOutcome> {
@@ -892,6 +898,19 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
         ])
       : fundamentalsResult.outcome;
 
+  // Not session-bound (docs/adr/0091): one issuer-rotation attempt per
+  // invocation, reported like cvm_filings/cvm_fundamentals under today's
+  // date. Off the critical path, so a stalled B3 issuer never turns the
+  // cron red; the owner's manual re-run and tomorrow's cron both retry
+  // whatever this run's 80-issuer cap left out.
+  const proventosOutcome = await runSource(
+    db,
+    "proventos",
+    now.toISOString().slice(0, 10),
+    maxDurationMs,
+    () => runProventos(db, options.cashDistributionCandidateTickers ?? [], fetchImpl),
+  );
+
   // A source that is fully caught up drains no gaps this invocation
   // (`cotahistSessions` is empty), so `okSessions` is empty too even though a
   // previous run already succeeded on the newest session; falling back to
@@ -922,6 +941,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     cvmResult.outcome,
     ptaxResult.outcome,
     fundamentalsOutcome,
+    proventosOutcome,
   ];
 
   // iv_index errors stay out of `ok` the same way cotahistSucceeded keeps
