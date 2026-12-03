@@ -157,7 +157,7 @@ const ptBR = {
       "Nenhuma empresa passa por estes filtros. Baixe a liquidez mínima ou inclua as utilidades públicas.",
     orderHint: {
       magic:
-        "A Magic Formula de Greenblatt: soma da posição em EBIT/EV com a posição em retorno sobre o capital; a menor soma vem primeiro.",
+        "A Magic Formula de Greenblatt soma a posição da empresa em dois rankings, o de EBIT/EV e o de retorno sobre o capital; a menor soma vem primeiro.",
       valor:
         "Só o EBIT/EV: primeiro quem entrega mais lucro operacional por real do valor da firma.",
       qualidade:
@@ -207,7 +207,7 @@ const ptBR = {
       utility: {
         label: "Utilidades públicas",
         sentence:
-          "Empresas de energia elétrica, saneamento e gás ficam de fora enquanto as utilidades públicas não estiverem incluídas.",
+          "Empresas de energia elétrica, saneamento, água e gás. Ficam de fora enquanto “Incluir utilidades públicas” estiver desligado.",
       },
       no_statement: {
         label: "Sem balanço",
