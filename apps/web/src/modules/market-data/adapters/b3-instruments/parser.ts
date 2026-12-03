@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-import type { InstrumentOptionSeries } from "./schema";
-import { instrumentOptionSeriesSchema } from "./schema";
+import type { ListedShareClass } from "../../schema";
+
+import type { InstrumentOptionSeries, ListedShare } from "./schema";
+import { instrumentOptionSeriesSchema, listedShareSchema } from "./schema";
 
 const CALL_OPTION_TYPE = "Call";
 const PUT_OPTION_TYPE = "Put";
@@ -36,7 +38,79 @@ const MAX_SKIPPED_ROWS = 10;
 
 export interface ParsedInstrumentsRegistry {
   series: InstrumentOptionSeries[];
+  listedShares: ListedShare[];
   skipped: number;
+}
+
+const LISTED_SHARE_COLUMNS = ["SgmtNm", "MktNm", "SpcfctnCd", "MktCptlstn"] as const;
+const LISTED_SHARE_CATEGORIES = new Set(["SHARES", "UNIT"]);
+
+// The specification's first token names the share type; the ticker's
+// numeric suffix must agree with it, which drops subscription rights,
+// receipts and the odd registry row whose two disagree (docs/adr/0087).
+const SHARE_CLASS_OF_TOKEN: ReadonlyMap<string, ListedShareClass> = new Map([
+  ["ON", "on"],
+  ["PN", "pn"],
+  ["PNA", "pn"],
+  ["PNB", "pn"],
+  ["PNC", "pn"],
+  ["PND", "pn"],
+  ["UNT", "unit"],
+]);
+const SUFFIXES_OF_CLASS: Readonly<Record<ListedShareClass, ReadonlySet<string>>> = {
+  on: new Set(["3"]),
+  pn: new Set(["4", "5", "6", "7", "8"]),
+  unit: new Set(["11"]),
+};
+
+// The registry's count for a capital it does not carry: shells and untraded
+// shares (docs/adr/0087).
+const REGISTRY_PLACEHOLDER_COUNT = "1";
+
+interface ListedShareColumns {
+  segment: number;
+  market: number;
+  specification: number;
+  shares: number;
+}
+
+function listedShareColumns(columns: readonly string[]): ListedShareColumns | null {
+  const indexes = LISTED_SHARE_COLUMNS.map((name) => columns.indexOf(name));
+  const [segment = -1, market = -1, specification = -1, shares = -1] = indexes;
+  return indexes.includes(-1) ? null : { segment, market, specification, shares };
+}
+
+// Not a listed share is not a parse failure: the registry lists thousands of
+// cash rows (funds, BDRs, rights) this never reads, so a row that does not
+// fit is simply not one.
+function listedShareOf(
+  fields: readonly string[],
+  columns: ListedShareColumns,
+  category: string,
+  ticker: string,
+  session: string,
+): ListedShare | null {
+  if (
+    fields[columns.segment]?.trim() !== "CASH" ||
+    fields[columns.market]?.trim() !== "EQUITY-CASH" ||
+    !LISTED_SHARE_CATEGORIES.has(category)
+  ) {
+    return null;
+  }
+  const token = (fields[columns.specification]?.trim().split(/\s+/)[0] ?? "").replace(/\*$/, "");
+  const shareClass = SHARE_CLASS_OF_TOKEN.get(token);
+  const suffix = /^[A-Z0-9]{4}(\d{1,2})$/.exec(ticker)?.[1];
+  if (!shareClass || suffix === undefined || !SUFFIXES_OF_CLASS[shareClass].has(suffix)) {
+    return null;
+  }
+  const count = fields[columns.shares]?.trim() ?? "";
+  const parsed = listedShareSchema.safeParse({
+    ticker,
+    shareClass,
+    shares: /^\d+$/.test(count) ? count.replace(/^0+/, "") : count,
+    session,
+  });
+  return parsed.success && parsed.data.shares !== REGISTRY_PLACEHOLDER_COUNT ? parsed.data : null;
 }
 
 function styleFrom(optionStyle: string): "american" | "european" | null {
@@ -63,7 +137,7 @@ function commaToDot(value: string): string {
 export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegistry {
   const lines = content.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (lines.length <= 1) {
-    return { series: [], skipped: 0 };
+    return { series: [], listedShares: [], skipped: 0 };
   }
   const [, header, ...rows] = lines;
   const columns = (header ?? "").split(";");
@@ -89,12 +163,29 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
   // the pre-existing behaviour for equity options. A cash-settled (index-option) row never gets
   // that default: its own factor is required, below.
   const priceFactorIndex = columns.indexOf("PricFctr");
+  // The e2e recordings are cut down to the option columns, so a registry
+  // without these simply lists no shares.
+  const shareColumns = listedShareColumns(columns);
 
   const series: InstrumentOptionSeries[] = [];
+  const listedShares: ListedShare[] = [];
   let skipped = 0;
   for (const row of rows) {
     const fields = row.split(";");
     const category = fields[categoryIndex]?.trim() ?? "";
+    const listedShare =
+      shareColumns &&
+      listedShareOf(
+        fields,
+        shareColumns,
+        category,
+        fields[tickerIndex]?.trim() ?? "",
+        fields[reportDateIndex]?.trim() ?? "",
+      );
+    if (listedShare) {
+      listedShares.push(listedShare);
+      continue;
+    }
     if (!IN_SCOPE_CATEGORIES.has(category)) {
       continue;
     }
@@ -156,5 +247,5 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
   if (skipped > 0) {
     console.warn(`instruments registry: skipped ${String(skipped)} non-conforming row(s)`);
   }
-  return { series, skipped };
+  return { series, listedShares, skipped };
 }

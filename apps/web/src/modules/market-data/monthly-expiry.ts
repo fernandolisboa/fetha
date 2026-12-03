@@ -1,6 +1,8 @@
 import type { SessionDate } from "@fetha/contracts";
 import type { MarketView, TradingSession } from "@fetha/engine";
 
+import { addDays } from "@/lib/calendar-date";
+
 // A loop that walks the calendar backward from a computed weekday must never run unbounded: no
 // B3 holiday stretch runs longer than this many calendar days in a row.
 const MAX_HOLIDAY_LOOKBACK_DAYS = 10;
@@ -15,13 +17,6 @@ function thirdFridayOf(year: number, monthIndex: number): string {
   const fridayOffset = (5 - first.getUTCDay() + 7) % 7;
   const day = 1 + fridayOffset + 14;
   return toDateString(new Date(Date.UTC(year, monthIndex, day)));
-}
-
-function addDays(date: string, delta: number): string {
-  const { year, month, day } = parseDateParts(date);
-  const next = new Date(Date.UTC(year, month - 1, day));
-  next.setUTCDate(next.getUTCDate() + delta);
-  return toDateString(next);
 }
 
 function toDateString(date: Date): string {

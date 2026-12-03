@@ -1,7 +1,8 @@
 import type { CompanyFilingCategory } from "../../schema";
 
-import type { CompanyFiling, CompanyTicker } from "./schema";
-import { companyFilingSchema, companyTickerSchema } from "./schema";
+import type { CompanyFiling, CompanySectorEntry, CompanyTicker } from "./schema";
+import { companyFilingSchema, companySectorSchema, companyTickerSchema } from "./schema";
+import { classifySector } from "./sector";
 
 const IPE_CATEGORIES: ReadonlyMap<string, CompanyFilingCategory> = new Map([
   ["Fato Relevante", "material_fact"],
@@ -209,4 +210,51 @@ export function parseFcaTickers(content: string): ParsedCompanyTickers {
   failOnTooManySkipped(skipped, "FCA");
   const tickers = [...byTicker.values()].filter((entry) => !ambiguous.has(entry.ticker));
   return { tickers, skipped: skipped + ambiguous.size };
+}
+
+export interface ParsedCompanySectors {
+  sectors: CompanySectorEntry[];
+  skipped: number;
+}
+
+// The FCA's general table (`fca_cia_aberta_geral_<year>.csv`) files each
+// company's activity; the newest reference date wins, then the newest
+// version, like the securities table's codes (docs/adr/0060, 0087).
+export function parseFcaSectors(content: string): ParsedCompanySectors {
+  const table = readCsv(content, "FCA geral");
+  const cnpjIndex = table.column("CNPJ_Companhia");
+  const referenceIndex = table.column("Data_Referencia");
+  const versionIndex = table.column("Versao");
+  const activityIndex = table.column("Setor_Atividade");
+
+  const byCnpj = new Map<string, { entry: CompanySectorEntry; version: number }>();
+  let skipped = table.malformed.length;
+  for (const fields of table.rows) {
+    const cnpj = digitsOf(fields[cnpjIndex] ?? "");
+    if (cnpj === PLACEHOLDER_CNPJ) {
+      continue;
+    }
+    const activity = nonEmpty(fields[activityIndex]);
+    const parsed = companySectorSchema.safeParse({
+      cnpj,
+      activity,
+      sector: classifySector(activity),
+      referenceDate: fields[referenceIndex]?.trim(),
+    });
+    const version = Number(fields[versionIndex]);
+    if (!parsed.success || !Number.isInteger(version)) {
+      skipped += 1;
+      continue;
+    }
+    const existing = byCnpj.get(cnpj);
+    if (
+      !existing ||
+      parsed.data.referenceDate > existing.entry.referenceDate ||
+      (parsed.data.referenceDate === existing.entry.referenceDate && version > existing.version)
+    ) {
+      byCnpj.set(cnpj, { entry: parsed.data, version });
+    }
+  }
+  failOnTooManySkipped(skipped, "FCA geral");
+  return { sectors: [...byCnpj.values()].map(({ entry }) => entry), skipped };
 }

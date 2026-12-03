@@ -57,10 +57,71 @@ from the newest statement.
 _Avoid_: LTM, annualized, last year
 
 **Shares outstanding**:
-A company's ON or PN shares minus those it holds in treasury, from its statement's capital table,
-in units. Companies file the table in units or in thousands with no marker, so the unit is checked
-against earnings per share and left unknown when the check does not settle it (ADR-0083).
+A company's ON or PN shares issued minus those it holds in treasury. For market capitalization the
+issued count is the class's listed shares, reduced by the treasury share of the newest company
+statement's capital table (ADR-0087). The capital table alone has no unit marker (units or
+thousands); the counts inferred from it against earnings per share (ADR-0083) stay stored and are
+not what a ranking reads.
 _Avoid_: float, free float, shares issued
+
+**Listed shares**:
+The number of shares issued for one share class (ON or PN) as B3's instruments registry reports it
+on a ticker, in units. Every PN-class ticker of a company carries the same PN total, so classes are
+never summed across tickers; a unit's count is a number of units and is never priced as shares
+(ADR-0087).
+_Avoid_: free float, shares in circulation
+
+**Company sector**:
+`financial`, `utility` or `other`, classified from the activity label the company files with the
+CVM (ADR-0087). A company whose newest statement uses the financial chart is financial whatever
+the label says.
+_Avoid_: industry, segment (B3's listing segment is another thing)
+
+**Operating profit (EBIT)**:
+A company's trailing-twelve-month result before financial result and taxes, without the
+equity-method result: profit of the operations its balance sheet consolidates (ADR-0087).
+_Avoid_: EBITDA, operating income as filed (account `3.05` includes the equity-method result)
+
+**Market capitalization** (pt-BR: _valor de mercado_):
+Shares outstanding times the class price, summed over a company's ON and PN classes (ADR-0087).
+_Avoid_: market value of one ticker, size
+
+**Enterprise value** (pt-BR: _valor da firma_, EV):
+Market capitalization plus loans and financing plus non-controlling interests, minus cash and
+short-term investments (ADR-0087).
+_Avoid_: firm price, total value
+
+**Capital employed** (pt-BR: _capital empregado_):
+Net working capital (current assets without cash, minus current liabilities without debt) plus the
+operating long-lived assets: PP&E, investment property, intangibles without goodwill and the
+long-term part of the operating cycle (ADR-0087).
+_Avoid_: invested capital, tangible capital (it includes concession intangibles), equity
+
+**Earnings yield** (pt-BR: _EBIT/EV_):
+Operating profit over enterprise value: how much operating profit a real of the whole company
+buys. Empty when enterprise value is not positive (ADR-0087).
+_Avoid_: dividend yield, P/E (and its inverse)
+
+**Return on capital** (pt-BR: _retorno sobre o capital_, ROC):
+Operating profit over capital employed. Empty when capital employed is not positive (ADR-0087).
+_Avoid_: ROE, ROIC (a tax-adjusted measure Fetha does not compute)
+
+**Average daily traded value** (pt-BR: _liquidez_):
+The average, over the last 42 sessions, of close times traded quantity of a company's most liquid
+ticker; a session without a trade counts zero (ADR-0087).
+_Avoid_: volume (a quantity), turnover
+
+**Magic Formula** (pt-BR: _Magic Formula_):
+Greenblatt's ranking: companies ordered by the sum of their earnings yield rank and their return
+on capital rank, financial companies out (ADR-0087). "Valor" and "Qualidade" are the same
+companies ordered by one of the two ranks.
+_Avoid_: recommendation, score, top picks
+
+**Fundamentals snapshot**:
+The nightly reading of every listed company's fundamentals at the newest session's close, the only
+thing the ranking screen and the asset page's fundamentals panel read (ADR-0087). Each company has
+one status: computed, or the first reason it could not be.
+_Avoid_: cache, live fundamentals
 
 **Filing label**:
 What the AI says one company filing is about, from closed lists: a topic, a tone for a

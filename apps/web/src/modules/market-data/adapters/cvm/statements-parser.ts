@@ -1,5 +1,7 @@
 import { Decimal } from "decimal.js";
 
+import { daysBetween } from "@/lib/calendar-date";
+
 import type { ShareCountScale, StatementBasis, StatementChart, StatementForm } from "../../schema";
 
 import { CvmFileFormatError, digitsOf, failOnTooManySkipped } from "./parser";
@@ -55,7 +57,12 @@ export function statementEntries(
 // accounts curated below, the controlling shareholders' share of net income
 // and basic earnings per share (both only to check the share count's unit).
 const IN_SCOPE_ACCOUNT =
-  /^(\d(\.\d{2})?|1\.01\.0[12]|1\.02\.03|2\.01\.04|2\.02\.01|3\.\d{2}\.01|3\.99\.01\.\d{2})$/;
+  /^(\d(\.\d{2})?|1\.01\.0[12]|1\.02\.01\.0[4-6]|1\.02\.02\.02|1\.02\.0[34]|1\.02\.04\.02|2\.01\.04|2\.02\.01|2\.03\.09|3\.04\.06|3\.\d{2}\.01|3\.99\.01\.\d{2})$/;
+
+// Bumped whenever this parser reads a line it did not before, so a file read
+// under an older version is read again and fills the new columns
+// (docs/adr/0087).
+export const STATEMENT_LINES_VERSION = 2;
 
 const STANDARD_BALANCE = {
   totalAssets: "1",
@@ -63,14 +70,22 @@ const STANDARD_BALANCE = {
   cash: "1.01.01",
   shortTermInvestments: "1.01.02",
   propertyPlantEquipment: "1.02.03",
+  longTermReceivables: "1.02.01.04",
+  longTermInventories: "1.02.01.05",
+  longTermBiologicalAssets: "1.02.01.06",
+  investmentProperty: "1.02.02.02",
+  intangibles: "1.02.04",
+  goodwill: "1.02.04.02",
   currentLiabilities: "2.01",
   shortTermDebt: "2.01.04",
   longTermDebt: "2.02.01",
   equity: "2.03",
+  nonControllingInterest: "2.03.09",
 } as const;
 
 const STANDARD_REVENUE = "3.01";
 const STANDARD_EBIT = "3.05";
+const STANDARD_EQUITY_METHOD_INCOME = "3.04.06";
 const STANDARD_NET_INCOME = "3.11";
 
 // The CVM's standard chart is fixed for these two accounts; a bank's or an
@@ -85,7 +100,7 @@ const CONTROLLING_SHARE = /^atribu[íi]do a(os)? s[óo]cios da (empresa )?contro
 // An income period no longer than this is a quarter; a longer one is the
 // year to date. It also bounds the gap between a nine-month statement and
 // its fiscal year's end (../../fundamentals.ts).
-export const MAX_QUARTER_DAYS = 100;
+const MAX_QUARTER_DAYS = 100;
 
 // The ratio of shares implied by net income over earnings per share to the
 // shares filed must sit within half a decade of 1 (filed in units) or of
@@ -169,10 +184,6 @@ function labelOf(account: string, description: string): AccountLabel {
     return "ordinary_share";
   }
   return CONTROLLING_SHARE.test(text) ? "controlling_share" : "other";
-}
-
-export function daysBetween(start: string, end: string): number {
-  return (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
 }
 
 // The index links each document over plain http; RAD serves the same path
@@ -295,6 +306,20 @@ function shareCountScale(
   return "unknown";
 }
 
+type FiledCapital = Pick<
+  CompanyStatement,
+  "filedOnCapital" | "filedPnCapital" | "filedOnTreasury" | "filedPnTreasury"
+>;
+
+function filedCapitalOf(capital: CapitalRow | undefined): FiledCapital {
+  return {
+    filedOnCapital: capital?.onCapital ?? null,
+    filedPnCapital: capital?.pnCapital ?? null,
+    filedOnTreasury: capital?.onTreasury ?? null,
+    filedPnTreasury: capital?.pnTreasury ?? null,
+  };
+}
+
 function sharesOf(
   capital: CapitalRow | undefined,
   controllingNetIncome: Decimal | null,
@@ -386,7 +411,20 @@ function assemble(
     shortTermDebt: balance(STANDARD_BALANCE.shortTermDebt),
     longTermDebt: balance(STANDARD_BALANCE.longTermDebt),
     equity: equityAccount === undefined ? null : amountOf(draft.balance.get(equityAccount)),
+    equityMethodIncomeQuarter: quarterStart
+      ? standard(quarter, STANDARD_EQUITY_METHOD_INCOME)
+      : null,
+    equityMethodIncomeYearToDate: standard(yearToDate, STANDARD_EQUITY_METHOD_INCOME),
+    nonControllingInterest:
+      basis === "consolidated" ? balance(STANDARD_BALANCE.nonControllingInterest) : null,
+    longTermReceivables: balance(STANDARD_BALANCE.longTermReceivables),
+    longTermInventories: balance(STANDARD_BALANCE.longTermInventories),
+    longTermBiologicalAssets: balance(STANDARD_BALANCE.longTermBiologicalAssets),
+    investmentProperty: balance(STANDARD_BALANCE.investmentProperty),
+    intangibles: balance(STANDARD_BALANCE.intangibles),
+    goodwill: balance(STANDARD_BALANCE.goodwill),
     ...sharesOf(capital, controllingNetIncome, earningsPerShare(yearToDate)),
+    ...filedCapitalOf(capital),
     documentUrl: index.documentUrl,
   };
 }

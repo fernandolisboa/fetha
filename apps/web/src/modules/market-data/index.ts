@@ -105,8 +105,16 @@ export {
   type CompanyFilingOfCompany,
   type CompanyOfTicker,
 } from "./repositories/company-filing-repository";
-// Point-in-time company fundamentals from the CVM's DFP and ITR statements
-// (docs/adr/0083), for the fundamentals screens (#409).
-export { fundamentalsAsOf, trailingTwelveMonths, type TrailingTwelveMonths } from "./fundamentals";
-export { companyStatementsDeliveredBy } from "./repositories/company-statement-repository";
-export type { CompanyStatement } from "./adapters/cvm/schema";
+export { companyStatementsForSnapshot } from "./repositories/company-statement-repository";
+export type { CompanySectorEntry, CompanyStatement } from "./adapters/cvm/schema";
+// The Magic Formula's inputs besides statements and candles (docs/adr/0087):
+// shared reference data, read whole by the nightly snapshot.
+export { allListedShares, newestListedShareSession } from "./repositories/listed-share-repository";
+export { buildCompanyFundamentalsView } from "./fundamentals-view";
+export type { ListedShare } from "./adapters/b3-instruments/schema";
+export {
+  allCompanySectors,
+  allCompanyTickers,
+  type CompanyTickerRow,
+} from "./repositories/company-filing-repository";
+export type { CompanySector, ListedShareClass } from "./schema";
