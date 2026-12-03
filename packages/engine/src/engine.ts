@@ -1,4 +1,3 @@
-import type { Centavos } from "@fetha/contracts";
 import type {
   AssetReading,
   AssetReadingInput,
@@ -9,7 +8,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
-  FillCostsInput,
+  FillAt,
+  FillAtInput,
   ImpliedVolatilityIndex,
   ImpliedVolatilityIndexInput,
   IndicatorSeries,
@@ -32,7 +32,7 @@ import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
-import { fillCosts as computeFillCosts } from "./internal/fill-pricing";
+import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-index";
 import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
@@ -113,7 +113,14 @@ export const engine: Engine = {
     );
   },
 
-  fillCosts(input: FillCostsInput): Centavos {
-    return computeFillCosts(input.costModel, input.price, input.quantity, input.assetClass);
+  fillAt(input: FillAtInput): FillAt {
+    const price =
+      input.slippage && input.assetClass === "option"
+        ? slippedOptionPrice(input.reference, input.side, input.costModel.optionSlippageRate)
+        : input.reference;
+    return {
+      price,
+      costs: computeFillCosts(input.costModel, price, input.quantity, input.assetClass),
+    };
   },
 };

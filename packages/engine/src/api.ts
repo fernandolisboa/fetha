@@ -980,12 +980,18 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
-export type FillCostsInput = {
+export type FillAtInput = {
   costModel: CostModel;
   assetClass: "stock" | "option";
-  price: DecimalString;
+  side: Side;
+  reference: DecimalString;
   quantity: Quantity;
+  // True for a fill the engine prices from a reference (ADR-0013 "Fills": an option's reference
+  // slipped by `optionSlippageRate` against the side); false for a price someone actually paid.
+  slippage: boolean;
 };
+
+export type FillAt = { price: DecimalString; costs: Centavos };
 
 export interface Engine {
   capabilities(): Capabilities;
@@ -1001,5 +1007,5 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
-  fillCosts(input: FillCostsInput): Centavos;
+  fillAt(input: FillAtInput): FillAt;
 }

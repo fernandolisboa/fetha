@@ -19,7 +19,7 @@ tickets.
 ## Decision
 
 The engine exposes one `Engine` interface with exactly ten methods (eleven since the `assetReading`
-addendum below), one constant
+addendum below, twelve since the `fillAt` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -3565,11 +3565,16 @@ account, including the model, the reference values it was tested against and the
 moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by that version and, in
 `catch-up-evaluation.json`, the new field on each stock-only proposal (`null`).
 
-## Addendum: `fillCosts` (2026-12-02, #405, see ADR-0083)
+## Addendum: `fillAt` (2026-12-02, #405, see ADR-0085)
 
-A twelfth method, `fillCosts(input: FillCostsInput): Centavos`, synchronous, exposes the cost
-model's own per-fill charge (ADR-0040: the B3 fee by instrument class on the gross traded value,
-rounded half-up to centavos, plus the order's brokerage) that `runBacktest` and `score` already
-apply internally. A paper fill's default costs come from it (ADR-0083), so `apps/web` never
-re-derives a fee. New type: `FillCostsInput` (`costModel`, `assetClass`, `price`, `quantity`).
-Nothing it returns is checkpointed or persisted by the engine, so `ENGINE_VERSION` does not move.
+A twelfth method, `fillAt(input: FillAtInput): FillAt`, synchronous, returns where a fill at a
+reference price lands and what it costs under a cost model: `price`, the reference itself, or for
+an option with `slippage: true` the reference moved against the side by the cost model's
+`optionSlippageRate` (the same adjustment, rounded to the price scale, that `runBacktest` applies
+to its option fills); and `costs`, the model's per-fill charge at that price (ADR-0040: the B3 fee
+by instrument class on the gross traded value, rounded half-up to centavos, plus the order's
+brokerage) that `runBacktest` and `score` already apply internally. A paper fill's default price and costs come from it
+(ADR-0085 "Paper fills"), so `apps/web` never re-derives a fee or a slippage. New types:
+`FillAtInput` (`costModel`, `assetClass`, `side`, `reference`, `quantity`, `slippage`) and `FillAt`
+(`price`, `costs`). Nothing it returns is checkpointed or persisted by the engine, so
+`ENGINE_VERSION` does not move.

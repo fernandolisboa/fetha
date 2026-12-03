@@ -46,6 +46,7 @@ import {
   type BacktestProgress,
   type BacktestProgressStatus,
   type Capabilities,
+  type FillAt,
   type CapabilityVocabulary,
   type CandleForm,
   type CloseReasonKind,
@@ -120,14 +121,14 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
-      | "fillCosts"
+      | "fillAt"
     >();
   });
 
-  it("keeps capabilities, dataWindow and fillCosts synchronous", () => {
+  it("keeps capabilities, dataWindow and fillAt synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
-    expectTypeOf<ReturnType<Engine["fillCosts"]>>().toEqualTypeOf<Centavos>();
+    expectTypeOf<ReturnType<Engine["fillAt"]>>().toEqualTypeOf<FillAt>();
   });
 
   it("makes every one of the eight computations async and wrapped in a Result", () => {
