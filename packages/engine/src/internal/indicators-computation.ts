@@ -11,7 +11,10 @@ import type { DecimalString, IndicatorSpec } from "@fetha/contracts";
 import { alignByInstant } from "./align-by-instant";
 import { buildCandleSeries } from "./candle-series";
 import { PRICE_SCALE, RATIO_SCALE, parseDecimal, toDecimalString } from "./decimal";
+import { adx } from "./indicators/adx";
 import { atr, type PriceBar } from "./indicators/atr";
+import { bollingerLower, bollingerUpper } from "./indicators/bollinger";
+import { donchianHigh, donchianLow } from "./indicators/donchian";
 import { ema } from "./indicators/ema";
 import { ivRank } from "./indicators/iv-rank";
 import { lastRsi, rsi } from "./indicators/rsi";
@@ -69,9 +72,36 @@ export function computeIndicators(input: IndicatorsInput): Result<IndicatorSerie
     switch (indicator.kind) {
       case "sma":
         return { indicator, values: toDecimalStrings(sma(closes, indicator.length), PRICE_SCALE) };
+      case "donchian_high":
+        return {
+          indicator,
+          values: toDecimalStrings(donchianHigh(bars, indicator.length), PRICE_SCALE),
+        };
+      case "donchian_low":
+        return {
+          indicator,
+          values: toDecimalStrings(donchianLow(bars, indicator.length), PRICE_SCALE),
+        };
+      case "bollinger_upper":
+        return {
+          indicator,
+          values: toDecimalStrings(
+            bollingerUpper(closes, indicator.length, parseDecimal(indicator.deviations)),
+            PRICE_SCALE,
+          ),
+        };
+      case "bollinger_lower":
+        return {
+          indicator,
+          values: toDecimalStrings(
+            bollingerLower(closes, indicator.length, parseDecimal(indicator.deviations)),
+            PRICE_SCALE,
+          ),
+        };
       case "ema":
       case "rsi":
-      case "atr": {
+      case "atr":
+      case "adx": {
         const { values, scale } = recursiveSeries(indicator.kind, indicator.length, bars);
         return { indicator, values: toDecimalStrings(values, scale) };
       }
@@ -106,8 +136,10 @@ export function computeIndicators(input: IndicatorsInput): Result<IndicatorSerie
   };
 }
 
+type RecursiveKind = "ema" | "rsi" | "atr" | "adx";
+
 function recursiveSeries(
-  kind: "ema" | "rsi" | "atr",
+  kind: RecursiveKind,
   length: number,
   bars: readonly PriceBar[],
 ): { values: (Decimal | null)[]; scale: number } {
@@ -130,6 +162,8 @@ function recursiveSeries(
       };
     case "atr":
       return { values: atr(bars, length), scale: PRICE_SCALE };
+    case "adx":
+      return { values: adx(bars, length), scale: RATIO_SCALE };
   }
 }
 
@@ -137,7 +171,7 @@ function recursiveSeries(
 // the caller passes the fixed trailing window, so the seed never depends on how much history
 // precedes it (#239).
 export function lastRecursiveValue(
-  kind: "ema" | "rsi" | "atr",
+  kind: RecursiveKind,
   length: number,
   bars: readonly PriceBar[],
 ): DecimalString | null {
@@ -170,6 +204,12 @@ function validateIndicatorSpec(
     return indicator.lookbackSessions >= 2
       ? null
       : invalidInput(`${path}.lookbackSessions`, "lookbackSessions must be at least 2");
+  }
+  if (indicator.kind === "bollinger_upper" || indicator.kind === "bollinger_lower") {
+    if (indicator.length < 2) return invalidInput(`${path}.length`, "length must be at least 2");
+    return parseDecimal(indicator.deviations).gt(0)
+      ? null
+      : invalidInput(`${path}.deviations`, "deviations must be positive");
   }
   return indicator.length >= 1 ? null : invalidInput(`${path}.length`, "length must be at least 1");
 }

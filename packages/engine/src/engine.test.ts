@@ -89,7 +89,18 @@ describe("engine", () => {
   });
 
   it("implements capabilities, dataWindow and indicators", async () => {
-    expect(engine.capabilities().indicators).toEqual(["sma", "ema", "rsi", "atr", "iv_rank"]);
+    expect(engine.capabilities().indicators).toEqual([
+      "sma",
+      "ema",
+      "rsi",
+      "atr",
+      "iv_rank",
+      "donchian_high",
+      "donchian_low",
+      "bollinger_upper",
+      "bollinger_lower",
+      "adx",
+    ]);
 
     const dwInput: DataWindowInput = {
       strategy,

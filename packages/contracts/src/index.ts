@@ -66,7 +66,14 @@ export {
   type SignedQuantity,
   type Ticker,
 } from "./scalars";
-export { timeframeSchema, timeframes, type Timeframe } from "./timeframe";
+export {
+  strategyTimeframeSchema,
+  strategyTimeframes,
+  timeframeSchema,
+  timeframes,
+  type StrategyTimeframe,
+  type Timeframe,
+} from "./timeframe";
 export {
   forexAccountCurrencies,
   forexAccountCurrencySchema,

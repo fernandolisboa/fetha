@@ -64,6 +64,12 @@ const roll = {
 };
 
 describe("strategyDefinitionSchema", () => {
+  it("refuses 240m on a B3 definition", () => {
+    const parsed = strategyDefinitionSchema.safeParse({ ...stockOnly, timeframe: "240m" });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path).toEqual(["timeframe"]);
+  });
+
   it("accepts a complete daily options strategy", () => {
     expect(strategyDefinitionSchema.parse(strategy)).toEqual(strategy);
   });

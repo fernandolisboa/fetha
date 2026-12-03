@@ -14,7 +14,12 @@ import type {
   StrategyVersion,
   TradingSession,
 } from "../api";
-import { dataWindow, earliestIvSession, tradingCalendar } from "./data-window";
+import {
+  dataWindow,
+  earliestCandleSession,
+  earliestIvSession,
+  tradingCalendar,
+} from "./data-window";
 import { computeIndicators } from "./indicators-computation";
 import { compareInstants, isAfter, isAtOrBefore } from "./instant";
 import { decimalString } from "../test/support";
@@ -808,5 +813,15 @@ describe("earliestIvSession (#254)", () => {
       calendar[0]?.date,
     );
     expect(earliestIvSession(calendarView, "2023-12-31T20:00:00.000Z", 10)).toBeNull();
+  });
+});
+
+describe("earliestCandleSession on 240m candles", () => {
+  const calendar = tradingCalendar(dailySessions(30));
+
+  it("counts a 7-hour session as one 240-minute candle", () => {
+    const at = (calendar.sessions[20] as TradingSession).close;
+    expect(earliestCandleSession(calendar, at, 3, "240m")).toBe(calendar.sessions[18]?.date);
+    expect(earliestCandleSession(calendar, at, 3, "60m")).toBe(calendar.sessions[20]?.date);
   });
 });

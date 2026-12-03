@@ -16,6 +16,12 @@ const candle = (session: string, close: string): Candle => ({
   tradedQuantity: 1000,
 });
 
+const ohlcCandle = (session: string, high: string, low: string, close: string): Candle => ({
+  ...candle(session, close),
+  high: decimalString(high),
+  low: decimalString(low),
+});
+
 const emptyView: IndicatorsInput["view"] = {
   calendar: [],
   candles: [],
@@ -306,6 +312,75 @@ describe("computeIndicators", () => {
     }
   });
 
+  describe("channel and trend indicators", () => {
+    const candles = [
+      ohlcCandle("2024-01-02", "10.50", "9.50", "10.00"),
+      ohlcCandle("2024-01-03", "11.50", "10.50", "11.00"),
+      ohlcCandle("2024-01-04", "13.00", "11.00", "12.00"),
+      ohlcCandle("2024-01-05", "12.50", "10.00", "10.00"),
+    ];
+    const read = (indicators: IndicatorsInput["indicators"]) => {
+      const result = computeIndicators({
+        view: { ...emptyView, candles },
+        ticker: "PETR4",
+        timeframe: "D1",
+        indicators,
+        at: "2024-01-05T23:00:00.000Z",
+      });
+      if (!result.ok) throw new Error("unexpected engine error");
+      return result.value.series.map((s) => s.values);
+    };
+
+    it("reads Donchian over the sessions before each candle at price scale", () => {
+      expect(
+        read([
+          { kind: "donchian_high", length: 2 },
+          { kind: "donchian_low", length: 2 },
+        ]),
+      ).toEqual([
+        [null, null, "11.50", "13.00"],
+        [null, null, "9.50", "10.50"],
+      ]);
+    });
+
+    it("reads Bollinger as the mean of the last closes plus or minus deviations times the population deviation", () => {
+      expect(
+        read([
+          { kind: "bollinger_upper", length: 2, deviations: decimalString("2") },
+          { kind: "bollinger_lower", length: 2, deviations: decimalString("2") },
+          { kind: "bollinger_upper", length: 2, deviations: decimalString("1.5") },
+        ]),
+      ).toEqual([
+        [null, "11.50", "12.50", "13.00"],
+        [null, "9.50", "10.50", "9.00"],
+        [null, "11.25", "12.25", "12.50"],
+      ]);
+    });
+
+    it("reads adx at ratio scale, null until its first value", () => {
+      const [values] = read([{ kind: "adx", length: 2 }]);
+      expect(values?.slice(0, 3)).toEqual([null, null, null]);
+      expect(values?.[3]).toMatch(/^\d+\.\d{6}$/);
+    });
+
+    it("rejects a bollinger length below 2 or non-positive deviations as invalid_input", () => {
+      const run = (length: number, deviations: string) =>
+        computeIndicators({
+          view: emptyView,
+          ticker: "PETR4",
+          timeframe: "D1",
+          indicators: [{ kind: "bollinger_upper", length, deviations: decimalString(deviations) }],
+          at: "2024-01-05T23:00:00.000Z",
+        });
+      const short = run(1, "2");
+      expect(short.ok).toBe(false);
+      if (!short.ok) expect(short.error).toMatchObject({ path: "indicators[0].length" });
+      const flat = run(20, "0");
+      expect(flat.ok).toBe(false);
+      if (!flat.ok) expect(flat.error).toMatchObject({ path: "indicators[0].deviations" });
+    });
+  });
+
   it("copies dataVersion and datasetNotes into provenance", () => {
     const result = computeIndicators({
       view: { ...emptyView, dataVersion: "2024-01-04", datasetNotes: ["b3 cotahist"] },
@@ -351,7 +426,7 @@ describe("lastRecursiveValue", () => {
         low: decimalString(bar.low.toFixed(2)),
       })),
     };
-    for (const kind of ["ema", "rsi", "atr"] as const) {
+    for (const kind of ["ema", "rsi", "atr", "adx"] as const) {
       const series = computeIndicators({
         view,
         ticker: "PETR4",
@@ -368,5 +443,6 @@ describe("lastRecursiveValue", () => {
     expect(lastRecursiveValue("ema", 3, bars.slice(0, 2))).toBeNull();
     expect(lastRecursiveValue("rsi", 3, bars.slice(0, 3))).toBeNull();
     expect(lastRecursiveValue("atr", 3, bars.slice(0, 3))).toBeNull();
+    expect(lastRecursiveValue("adx", 3, bars.slice(0, 5))).toBeNull();
   });
 });

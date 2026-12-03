@@ -12,7 +12,14 @@ export function warmUpCandleCount(indicator: IndicatorSpec): number {
       return indicator.length * 3;
     case "rsi":
     case "atr":
+    case "adx":
       return indicator.length * 6;
+    case "donchian_high":
+    case "donchian_low":
+      return indicator.length + 1;
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return indicator.length;
     case "iv_rank":
       return 1;
   }

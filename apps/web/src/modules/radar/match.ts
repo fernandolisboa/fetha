@@ -5,15 +5,31 @@ import {
   tickerSchema,
   type IndicatorSpec,
 } from "@fetha/contracts";
+import { Decimal } from "decimal.js";
 import { z } from "zod";
 
-// The identity an indicator spec is deduplicated and matched by (its kind plus the one length
-// parameter that distinguishes two specs of the same kind): shared by the radar's own read of an
-// underlying and anything that later matches a condition's indicator against today's facts.
+// The identity an indicator spec is deduplicated and matched by (its kind plus the parameters that
+// distinguish two specs of the same kind, a Bollinger band's deviations in canonical decimal form):
+// shared by the radar's own read of an underlying and anything that later matches a condition's
+// indicator against today's facts. Mirrors `indicatorSpecKey` in packages/engine's
+// collect-indicator-specs.ts, which names the series the engine returns: whoever edits one edits
+// the other.
 export function indicatorSpecKey(spec: IndicatorSpec): string {
-  return spec.kind === "iv_rank"
-    ? `iv_rank:${String(spec.lookbackSessions)}`
-    : `${spec.kind}:${String(spec.length)}`;
+  switch (spec.kind) {
+    case "iv_rank":
+      return `iv_rank:${String(spec.lookbackSessions)}`;
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return `${spec.kind}:${String(spec.length)}:${new Decimal(spec.deviations).toFixed()}`;
+    case "sma":
+    case "ema":
+    case "rsi":
+    case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "adx":
+      return `${spec.kind}:${String(spec.length)}`;
+  }
 }
 
 // What the radar stores for a recipe that found an entry (docs/adr/0066): the close and every
