@@ -88,6 +88,25 @@ export function strategyHref(strategyId: string): string {
   return `/estrategias/${encodeURIComponent(strategyId)}`;
 }
 
+const FOREX_MODULE_NAMES = ["forex", "fx", "cambio", "moedas"] as const;
+const FOREX_HREF = "/forex";
+
+export interface ModuleSearchHit {
+  href: typeof FOREX_HREF;
+}
+
+function foldQuery(query: string): string {
+  return query.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}
+
+export function matchForexModule(query: string, pairs: readonly string[]): ModuleSearchHit[] {
+  const needle = foldQuery(query);
+  if (needle.length < 2) return [];
+  const byName = FOREX_MODULE_NAMES.some((name) => name.startsWith(needle));
+  const asPair = needle.replace("/", "").toUpperCase();
+  return byName || pairs.includes(asPair) ? [{ href: FOREX_HREF }] : [];
+}
+
 export function optionSeriesSummary(hit: OptionSeriesSearchHit): string {
   const expiry = formatDate(sessionDateToDisplayDate(sessionDateSchema.parse(hit.expiry)));
   return [hit.underlying, t.search.optionRight[hit.right], formatDecimal(hit.strike), expiry].join(

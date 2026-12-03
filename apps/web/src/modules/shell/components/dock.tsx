@@ -8,7 +8,7 @@ import type { Centavos } from "@fetha/contracts";
 import { cn } from "@/lib/utils";
 
 import { DeclaredCapitalValue } from "./declared-capital";
-import { destinations, formatUnreadCount, isActiveDestination } from "../destinations";
+import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
 // The Dock layout (ADR-0071) widens over the page instead of reflowing it, so
@@ -16,9 +16,11 @@ import { t } from "../strings";
 export function Dock({
   unreadSignalCount,
   declaredCapital,
+  forexEntry,
 }: {
   unreadSignalCount: number;
   declaredCapital: Centavos | null;
+  forexEntry: boolean;
 }) {
   const pathname = usePathname();
 
@@ -28,7 +30,7 @@ export function Dock({
       data-tour="dock"
       className="group/dock border-border bg-card fixed top-[calc(var(--shell-header-height)+env(safe-area-inset-top)+var(--shell-float-inset))] left-[calc(var(--shell-float-inset)+env(safe-area-inset-left))] z-20 flex max-h-[calc(100dvh_-_var(--shell-header-height)_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom)_-_2*var(--shell-float-inset))] w-[var(--shell-dock-width)] [scrollbar-width:thin] flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-[calc(var(--radius)*2)] border p-1.5 shadow-[var(--shell-float-shadow)] transition-[width] duration-[180ms] ease-out hover:w-[12.5rem] has-[:focus-visible]:w-[12.5rem] motion-reduce:transition-none max-md:hidden"
     >
-      {destinations().map((destination) => {
+      {navigationDestinations({ forex: forexEntry }).map((destination) => {
         const active = isActiveDestination(pathname, destination.href);
         const unread = destination.showUnreadBadge && unreadSignalCount > 0;
         return (

@@ -53,6 +53,11 @@ export interface ForexSettingsState {
   oanda: KeyStatus;
 }
 
+export interface ForexPlacement {
+  keySaved: boolean;
+  pairs: ForexPair[];
+}
+
 export interface PairCoverage {
   pair: ForexPair;
   bars: number;
@@ -140,6 +145,20 @@ export class ForexRepository extends UserScopedRepository {
       twelveData: this.keyStatus(row, "twelve_data", secret),
       oanda: this.keyStatus(row, "oanda", secret),
     };
+  }
+
+  // A saved key, readable or not (docs/adr/0090 section 1): the shell's entry and search need no
+  // ciphertext, so none is selected.
+  async placement(): Promise<ForexPlacement> {
+    const [row] = await this.db
+      .select({
+        pairs: forexSettings.pairs,
+        keySaved: sql<boolean>`(${forexSettings.twelveDataKeyCiphertext} is not null or ${forexSettings.oandaTokenCiphertext} is not null)`,
+      })
+      .from(forexSettings)
+      .where(eq(forexSettings.userId, this.userId))
+      .limit(1);
+    return { keySaved: row?.keySaved ?? false, pairs: parsePairs(row?.pairs ?? null) };
   }
 
   // The plaintext this returns goes only to a provider adapter, server-side, inside the refresh or

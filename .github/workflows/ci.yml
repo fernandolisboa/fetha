@@ -202,6 +202,9 @@ jobs:
       # arquivos.b3.com.br times out from the runners, so the nightly job replays the instruments
       # registries recorded in the repo instead (docs/adr/0017 addendum 2026-10-16).
       E2E_B3_INSTRUMENTS_DIR: e2e/fixtures/b3-instruments
+      # Forex bars from a synthetic series and a clock cookie, never a provider (docs/adr/0090
+      # section 15); refused against production by `readE2EForexReplay`.
+      E2E_FOREX_REPLAY: "1"
       PLAYWRIGHT_BASE_URL: http://localhost:3000
     steps:
       - name: Checkout

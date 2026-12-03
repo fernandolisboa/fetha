@@ -13,6 +13,7 @@ import { buildForexView, conversionCandidates } from "./forex-view";
 import {
   activeSource,
   ForexRepository,
+  type ForexPlacement,
   type ForexSettingsState,
   type PairCoverage,
 } from "./forex-repository";
@@ -48,6 +49,11 @@ export const getMyForexSettings = cache(async (): Promise<ForexSettingsView> => 
     repository.studySettings(),
   ]);
   return { ...settings, source, coverage, creditsToday, study };
+});
+
+export const getMyForexPlacement = cache(async (): Promise<ForexPlacement> => {
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  return repository.placement();
 });
 
 // The forex module is on only while the key it reads with is saved and still opens.

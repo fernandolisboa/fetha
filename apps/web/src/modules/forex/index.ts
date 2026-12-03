@@ -16,6 +16,7 @@ export {
   getMyForexChartBars,
   getMyForexDesk,
   getMyForexInstrumentSpecs,
+  getMyForexPlacement,
   getMyForexSettings,
   isForexEnabled,
 } from "./queries";

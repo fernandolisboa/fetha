@@ -10,7 +10,12 @@ import { user } from "@/modules/auth/schema";
 import { TWELVE_DATA_BASIC_LIMITS } from "./adapters/twelve-data/provider";
 import { forexCandleSlots } from "./forex-calendar";
 import { ForexRepository } from "./forex-repository";
-import { type ForexHourlyBar, type ForexPair, forexInstrumentSpecSchema } from "./forex-types";
+import {
+  DEFAULT_FOREX_PAIRS,
+  type ForexHourlyBar,
+  type ForexPair,
+  forexInstrumentSpecSchema,
+} from "./forex-types";
 import { planRefresh } from "./refresh-plan";
 import { refreshForexData } from "./refresh";
 import { DEFAULT_STUDY_SETTINGS } from "./study-settings";
@@ -199,6 +204,23 @@ describe("forex isolation", () => {
       spreadPips: "1.5",
       pairOverrides: { EURUSD: { spreadPips: "0.9" } },
     });
+  });
+
+  it("the shell's placement read sees only the session user's key and pairs", async () => {
+    const db = getDb();
+    const userA = await newUser("placement-a");
+    const userB = await newUser("placement-b");
+    const repoA = new ForexRepository(db, userA);
+    const repoB = new ForexRepository(db, userB);
+    expect(await repoA.placement()).toEqual({ keySaved: false, pairs: [...DEFAULT_FOREX_PAIRS] });
+
+    await repoB.saveKey("oanda", KEY_B, SECRET);
+    await repoB.setPairs(["GBPJPY"]);
+    expect(await repoB.placement()).toEqual({ keySaved: true, pairs: ["GBPJPY"] });
+    expect(await repoA.placement()).toEqual({ keySaved: false, pairs: [...DEFAULT_FOREX_PAIRS] });
+
+    await repoA.saveKey("twelve_data", KEY_A, "another-secret-the-key-no-longer-opens-with");
+    expect(await repoA.placement()).toEqual({ keySaved: true, pairs: [...DEFAULT_FOREX_PAIRS] });
   });
 
   it("a refresh by user A fetches with A's key only, into A's cache only", async () => {
