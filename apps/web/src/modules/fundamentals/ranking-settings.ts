@@ -1,7 +1,7 @@
 import { centavosSchema, type Centavos } from "@fetha/contracts";
 import { z } from "zod";
 
-import { watchlistTabHref } from "@/modules/watchlist";
+import { watchlistTabHref } from "@/modules/watchlist/client";
 
 export const rankingOrders = ["magic", "valor", "qualidade"] as const;
 export type RankingOrder = (typeof rankingOrders)[number];
