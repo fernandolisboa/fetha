@@ -1,6 +1,8 @@
 import { centavosSchema, type Centavos } from "@fetha/contracts";
 import { z } from "zod";
 
+import { watchlistTabHref } from "@/modules/watchlist";
+
 export const rankingOrders = ["magic", "valor", "qualidade"] as const;
 export type RankingOrder = (typeof rankingOrders)[number];
 
@@ -32,7 +34,7 @@ const rankingParamsSchema = z.object({
   utilidades: z.literal("incluir").optional().catch(undefined),
 });
 
-export type RankingSearchParams = Record<string, string | string[] | undefined>;
+type RankingSearchParams = Record<string, string | string[] | undefined>;
 
 export function rankingSettingsFrom(params: RankingSearchParams): RankingSettings {
   const parsed = rankingParamsSchema.parse({
@@ -50,15 +52,18 @@ export function rankingSettingsFrom(params: RankingSearchParams): RankingSetting
 }
 
 // Defaults stay out of the URL, so the plain tab link and a link to the default view are one.
+// Composes on top of the watchlist's own href for the "Fundamentos" tab (one owner of the
+// `aba=` slug, CLAUDE.md principle 7).
 export function rankingHref(settings: RankingSettings): string {
-  const params = new URLSearchParams({ aba: "fundamentos" });
+  const [path = "/", query = ""] = watchlistTabHref("fundamentals").split("?");
+  const params = new URLSearchParams(query);
   if (settings.order !== defaultRankingSettings.order) params.set("ordem", settings.order);
   if (settings.top !== defaultRankingSettings.top) params.set("top", settings.top);
   if (settings.liquidity !== defaultRankingSettings.liquidity) {
     params.set("liquidez", settings.liquidity);
   }
   if (settings.includeUtilities) params.set("utilidades", "incluir");
-  return `/?${params.toString()}`;
+  return `${path}?${params.toString()}`;
 }
 
 export function minAverageDailyTradedValue(liquidity: LiquidityFloor): Centavos {

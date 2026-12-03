@@ -1,3 +1,13 @@
+// The ranking table and the asset panel show the same five metrics under the same names;
+// defined once per locale and referenced by both so they can never drift apart.
+const metricLabelsEn = {
+  earningsYield: "EBIT/EV",
+  returnOnCapital: "Return on capital (ROC)",
+  evToEbit: "EV/EBIT",
+  enterpriseValue: "Enterprise value (EV)",
+  marketCap: "Market cap",
+};
+
 const en = {
   ranking: {
     session: (date: string) => `Snapshot of the ${date} close`,
@@ -6,6 +16,8 @@ const en = {
     showing: (shown: number) => `showing the first ${String(shown)}`,
     empty:
       "The ranking appears after the next nightly run, once B3's closing prices and the companies' statements have been read.",
+    unreadable:
+      "The stored ranking could not be read right now. The numbers come back once the nightly run writes a new snapshot.",
     noneRanked: "No company passes these filters. Lower the liquidity floor or include utilities.",
     orderHint: {
       magic:
@@ -32,11 +44,7 @@ const en = {
       position: "#",
       ticker: "Ticker",
       company: "Company",
-      earningsYield: "EBIT/EV",
-      returnOnCapital: "Return on capital (ROC)",
-      evToEbit: "EV/EBIT",
-      enterpriseValue: "Enterprise value (EV)",
-      marketCap: "Market cap",
+      ...metricLabelsEn,
       liquidity: "Liquidity (R$/day)",
       statement: "Statement",
     },
@@ -107,18 +115,14 @@ const en = {
     unlisted_class_estimated:
       "One share class is not listed on B3; its count is estimated from the capital filed with the CVM.",
     share_count_unconfirmed:
-      "B3's share count does not match the capital filed with the CVM; the market cap may be off.",
+      "B3's share count could not be confirmed against the capital filed with the CVM (the numbers do not match, or the statement carries no capital table); the market cap may be off.",
   },
   panel: {
     title: "Fundamentals",
     session: (date: string) => `Snapshot of the ${date} close.`,
     figures: {
-      earningsYield: "EBIT/EV",
-      returnOnCapital: "Return on capital (ROC)",
-      evToEbit: "EV/EBIT",
+      ...metricLabelsEn,
       ebit: "EBIT (12 months)",
-      marketCap: "Market cap",
-      enterpriseValue: "Enterprise value (EV)",
       capitalEmployed: "Capital employed",
     },
     statement: (form: string, date: string) => `${form} ending ${date}`,
@@ -145,6 +149,14 @@ const en = {
   missing: "—",
 };
 
+const metricLabelsPtBR = {
+  earningsYield: "EBIT/EV",
+  returnOnCapital: "Retorno sobre o capital (ROC)",
+  evToEbit: "EV/EBIT",
+  enterpriseValue: "Valor da firma (EV)",
+  marketCap: "Valor de mercado",
+};
+
 const ptBR = {
   ranking: {
     session: (date: string) => `Retrato do fechamento de ${date}`,
@@ -153,6 +165,8 @@ const ptBR = {
     showing: (shown: number) => `mostrando as ${String(shown)} primeiras`,
     empty:
       "O ranking aparece depois da próxima rodada noturna, quando os fechamentos da B3 e os balanços das empresas já tiverem sido lidos.",
+    unreadable:
+      "O ranking guardado não pôde ser lido agora. Os números voltam quando a rodada noturna gravar um novo retrato.",
     noneRanked:
       "Nenhuma empresa passa por estes filtros. Baixe a liquidez mínima ou inclua as utilidades públicas.",
     orderHint: {
@@ -182,11 +196,7 @@ const ptBR = {
       position: "#",
       ticker: "Código",
       company: "Empresa",
-      earningsYield: "EBIT/EV",
-      returnOnCapital: "Retorno sobre o capital (ROC)",
-      evToEbit: "EV/EBIT",
-      enterpriseValue: "Valor da firma (EV)",
-      marketCap: "Valor de mercado",
+      ...metricLabelsPtBR,
       liquidity: "Liquidez (R$/dia)",
       statement: "Balanço",
     },
@@ -257,18 +267,14 @@ const ptBR = {
     unlisted_class_estimated:
       "Uma classe de ações não é listada na B3; a quantidade dela foi estimada pelo capital informado à CVM.",
     share_count_unconfirmed:
-      "A quantidade de ações da B3 não bate com o capital informado à CVM; o valor de mercado pode estar distorcido.",
+      "A quantidade de ações da B3 não pôde ser conferida com o capital informado à CVM (os números não batem ou o balanço não traz o capital); o valor de mercado pode estar distorcido.",
   },
   panel: {
     title: "Fundamentos",
     session: (date: string) => `Retrato do fechamento de ${date}.`,
     figures: {
-      earningsYield: "EBIT/EV",
-      returnOnCapital: "Retorno sobre o capital (ROC)",
-      evToEbit: "EV/EBIT",
+      ...metricLabelsPtBR,
       ebit: "EBIT (12 meses)",
-      marketCap: "Valor de mercado",
-      enterpriseValue: "Valor da firma (EV)",
       capitalEmployed: "Capital empregado",
     },
     statement: (form: string, date: string) => `${form} de ${date}`,

@@ -47,14 +47,9 @@ export async function replaceCompanyFundamentals(
 }
 
 // A row as stored: its reading is whatever an engine wrote on some night, parsed by the reader.
-export interface StoredCompanyFundamentalsRow {
-  cnpj: string;
-  session: string;
-  companyName: string | null;
-  tickers: string[];
+export type StoredCompanyFundamentalsRow = Omit<CompanyFundamentalsRow, "reading"> & {
   reading: unknown;
-  documentUrl: string | null;
-}
+};
 
 const storedColumns = {
   cnpj: companyFundamentals.cnpj,

@@ -61,7 +61,7 @@ function RankingRow({ row }: { row: RankedCompanyView }) {
               {row.ticker}
             </Link>
           ) : (
-            <span className="font-mono">{row.company}</span>
+            <span className="text-muted-foreground font-mono">{t.missing}</span>
           )}
           <FlagMarker ticker={ticker} flags={row.flags} />
         </span>
@@ -99,10 +99,14 @@ function RankingRow({ row }: { row: RankedCompanyView }) {
 }
 
 export async function FundamentalsRankingPanel({ settings }: { settings: RankingSettings }) {
-  const view = await loadFundamentalsRanking(getDb(), settings);
-  if (!view) {
+  const result = await loadFundamentalsRanking(getDb(), settings);
+  if (result.status === "empty") {
     return <EmptyState sentence={t.ranking.empty} />;
   }
+  if (result.status === "unreadable") {
+    return <EmptyState sentence={t.ranking.unreadable} />;
+  }
+  const { view } = result;
 
   const limited = view.ranked.length < view.rankedCount;
   return (

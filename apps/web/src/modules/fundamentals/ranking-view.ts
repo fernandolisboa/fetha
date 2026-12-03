@@ -13,6 +13,8 @@ import {
   type RankedCompany,
 } from "@fetha/engine";
 
+import { formatCNPJ } from "@/lib/format/cnpj";
+
 import type { RankingOrder } from "./ranking-settings";
 import type { StoredCompanyFundamentalsRow } from "./snapshot-repository";
 
@@ -48,6 +50,10 @@ export function parseSnapshot(
   const companies = rows
     .map(parseSnapshotRow)
     .filter((company): company is SnapshotCompany => company !== null);
+  const unreadable = rows.length - companies.length;
+  if (unreadable > 0) {
+    console.error(`fundamentals snapshot: ${String(unreadable)} stored row(s) could not be read`);
+  }
   const session = companies.reduce<string | null>(
     (newest, company) => (newest === null || company.session > newest ? company.session : newest),
     null,
@@ -106,7 +112,7 @@ function positionOf(row: RankedCompany, order: RankingOrder): number {
 }
 
 function excludedLabel(company: ExcludedCompanyView): string {
-  return company.ticker ?? company.companyName ?? company.company;
+  return company.ticker ?? company.companyName ?? formatCNPJ(company.company);
 }
 
 export function rankingView(

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { formatCNPJ } from "@/lib/format/cnpj";
 
 import type { ExclusionGroup } from "../ranking-view";
 import { t } from "../strings";
@@ -55,7 +56,7 @@ export function ExcludedCompanies({ groups, count }: { groups: ExclusionGroup[];
                         </Link>
                       )}
                       <span className="text-muted-foreground truncate">
-                        {company.companyName ?? company.company}
+                        {company.companyName ?? formatCNPJ(company.company)}
                       </span>
                     </li>
                   ))}

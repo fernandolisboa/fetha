@@ -123,4 +123,22 @@ describe("formatCompactBRL", () => {
     expect(compact(-2_500_000_000_00)).toBe("−R$ 2,5 bi");
     expect(compact(-4_00)).toBe("−R$ 4");
   });
+
+  it("picks the unit from the unrounded magnitude, not the rounded one", () => {
+    expect(compact(950_000_00)).toBe("R$ 950 mil");
+    expect(compact(999_400_000_00)).toBe("R$ 999 mi");
+    expect(compact(99_950_000_00)).toBe("R$ 100 mi");
+  });
+
+  it("moves up a unit only when the rounded value reaches 1.000 of the current one", () => {
+    expect(compact(999_500_000_00)).toBe("R$ 1,0 bi");
+    expect(compact(999_99)).toBe("R$ 1,0 mil");
+    expect(compact(999_00)).toBe("R$ 999");
+  });
+
+  it("keeps the sign across a unit promotion", () => {
+    expect(compact(-950_000_00)).toBe("−R$ 950 mil");
+    expect(compact(-999_99)).toBe("−R$ 1,0 mil");
+    expect(compact(-999_00)).toBe("−R$ 999");
+  });
 });

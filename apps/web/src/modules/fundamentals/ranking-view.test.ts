@@ -1,5 +1,5 @@
 import type { CompanyRanking } from "@fetha/engine";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { parseSnapshot, parseSnapshotRow, rankingView } from "./ranking-view";
 import type { StoredCompanyFundamentalsRow } from "./snapshot-repository";
@@ -71,6 +71,32 @@ describe("parseSnapshot", () => {
     ]);
     expect(snapshot?.session).toBe(SESSION);
     expect(snapshot?.companies.map((company) => company.reading.company)).toEqual(["AAAA", "BBBB"]);
+  });
+
+  it("logs the count of unreadable rows once, without their content", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      parseSnapshot([
+        row("AAAA"),
+        row("BBBB", { reading: "broken" }),
+        row("CCCC", { reading: { secret: "leaked content" } }),
+      ]);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error.mock.calls[0]?.join(" ")).not.toContain("leaked content");
+      expect(error.mock.calls[0]?.join(" ")).toContain("2");
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("does not log when every row parses", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      parseSnapshot([row("AAAA"), row("BBBB")]);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 });
 
@@ -163,6 +189,37 @@ describe("rankingView", () => {
         companies: [
           { company: "FFFF", ticker: null, companyName: "Alfa S.A." },
           { company: "EEEE", ticker: "EEEE3", companyName: "EEEE S.A." },
+        ],
+      },
+    ]);
+  });
+
+  it("sorts a company with neither ticker nor name by its masked CNPJ", () => {
+    const cnpj = "55555555000199";
+    const noNameSnapshot = parseSnapshot([
+      row("AAAA"),
+      row(cnpj, { companyName: null, reading: reading(cnpj, { ticker: null }) }),
+    ]);
+    if (!noNameSnapshot) throw new Error("fixture snapshot must parse");
+
+    const view = rankingView(
+      noNameSnapshot,
+      {
+        ranked: [],
+        excluded: [
+          { company: "AAAA", reason: "below_liquidity" },
+          { company: cnpj, reason: "below_liquidity" },
+        ],
+      },
+      { order: "magic", limit: null },
+    );
+
+    expect(view.excluded).toEqual([
+      {
+        reason: "below_liquidity",
+        companies: [
+          { company: cnpj, ticker: null, companyName: null },
+          { company: "AAAA", ticker: "AAAA3", companyName: "AAAA S.A." },
         ],
       },
     ]);

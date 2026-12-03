@@ -88,21 +88,24 @@ afterEach(async () => {
 });
 
 describe("loadFundamentalsRanking", () => {
-  it("is null before the first snapshot", async () => {
-    expect(await loadFundamentalsRanking(getDb(), defaultRankingSettings)).toBeNull();
+  it("is empty before the first snapshot", async () => {
+    expect(await loadFundamentalsRanking(getDb(), defaultRankingSettings)).toEqual({
+      status: "empty",
+    });
   });
 
   it("ranks the snapshot's readable rows and lists the rest with their reason", async () => {
     await seed();
 
-    const view = await loadFundamentalsRanking(getDb(), defaultRankingSettings);
+    const result = await loadFundamentalsRanking(getDb(), defaultRankingSettings);
+    if (result.status !== "ok") throw new Error("the seed must rank");
 
-    expect(view?.session).toBe(SESSION);
-    expect(view?.ranked.map((row) => [row.position, row.ticker, row.companyName])).toEqual([
+    expect(result.view.session).toBe(SESSION);
+    expect(result.view.ranked.map((row) => [row.position, row.ticker, row.companyName])).toEqual([
       [1, "ZQAC4", "ACME S.A."],
       [2, "ZQBB3", "BETA S.A."],
     ]);
-    expect(view?.excluded).toEqual([
+    expect(result.view.excluded).toEqual([
       {
         reason: "financial",
         companies: [{ company: "33333333000133", ticker: "ZQGM3", companyName: "BANCO GAMA S.A." }],
@@ -113,23 +116,47 @@ describe("loadFundamentalsRanking", () => {
   it("applies the order and the liquidity floor, in reais per day", async () => {
     await seed();
 
-    const view = await loadFundamentalsRanking(getDb(), {
+    const result = await loadFundamentalsRanking(getDb(), {
       ...defaultRankingSettings,
       order: "qualidade",
       liquidity: "3000000",
     });
+    if (result.status !== "ok") throw new Error("the seed must rank");
 
-    expect(view?.ranked.map((row) => row.ticker)).toEqual(["ZQAC4"]);
-    expect(view?.excluded.map((group) => group.reason)).toEqual(["financial", "below_liquidity"]);
+    expect(result.view.ranked.map((row) => row.ticker)).toEqual(["ZQAC4"]);
+    expect(result.view.excluded.map((group) => group.reason)).toEqual([
+      "financial",
+      "below_liquidity",
+    ]);
 
     const quality = await loadFundamentalsRanking(getDb(), {
       ...defaultRankingSettings,
       order: "qualidade",
     });
-    expect(quality?.ranked.map((row) => [row.position, row.ticker])).toEqual([
+    if (quality.status !== "ok") throw new Error("the seed must rank");
+    expect(quality.view.ranked.map((row) => [row.position, row.ticker])).toEqual([
       [1, "ZQBB3"],
       [2, "ZQAC4"],
     ]);
+  });
+
+  it("is unreadable when a snapshot exists but no row parses", async () => {
+    await getDb()
+      .insert(companyFundamentals)
+      .values([
+        {
+          cnpj: "55555555000155",
+          session: SESSION,
+          companyName: "QUEBRADA S.A.",
+          tickers: ["ZQQB3"],
+          reading: { company: "55555555000155", status: "from a future engine" },
+          documentUrl: null,
+        },
+      ]);
+
+    expect(await loadFundamentalsRanking(getDb(), defaultRankingSettings)).toEqual({
+      status: "unreadable",
+    });
   });
 });
 

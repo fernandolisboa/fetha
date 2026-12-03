@@ -20,21 +20,55 @@ function groupedReais(value: Decimal, decimals: number): string {
   }).format(value.toNumber());
 }
 
+type CompactUnit = (typeof COMPACT_UNITS)[number];
+
+// `index` always comes from a bound already checked against COMPACT_UNITS.length, so the
+// lookup can never miss; this is the one place that invariant is asserted.
+function unitAt(index: number): CompactUnit {
+  const unit: CompactUnit | undefined = COMPACT_UNITS[index];
+  if (!unit) throw new Error(`formatCompactBRL: unit index ${String(index)} out of range`);
+  return unit;
+}
+
+function roundWithinUnit(
+  reais: Decimal,
+  unit: CompactUnit,
+): { rounded: Decimal; decimals: number } {
+  const scaled = reais.div(unit.size);
+  const decimals = scaled.toDecimalPlaces(1, Decimal.ROUND_HALF_UP).lessThan(100) ? 1 : 0;
+  return { rounded: scaled.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP), decimals };
+}
+
+const SMALLEST_UNIT_INDEX = COMPACT_UNITS.length - 1;
+
 // A large amount at a glance, for columns of company sizes and traded value: "R$ 12,3 bi",
-// "R$ 850 mi". One decimal below a hundred units, none from there on.
+// "R$ 850 mi". One decimal below a hundred units, none from there on. The unit is chosen from
+// the unrounded magnitude (R$ 950 mil never reads as "R$ 1,0 mi"); it only moves to the next
+// unit when rounding within the current one reaches 1.000 of it (R$ 999.500 does read "R$ 1,0
+// mi", and so does a plain amount of R$ 999,99).
 export function formatCompactBRL(centavos: Centavos): string {
   const reais = new Decimal(centavos).abs().div(100);
   const sign =
     centavos < 0 && !reais.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).isZero() ? MINUS_SIGN : "";
-  for (const unit of COMPACT_UNITS) {
-    const scaled = reais.div(unit.size);
-    const decimals = scaled.toDecimalPlaces(1, Decimal.ROUND_HALF_UP).lessThan(100) ? 1 : 0;
-    const rounded = scaled.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP);
-    if (rounded.greaterThanOrEqualTo(1)) {
-      return `${sign}R$ ${groupedReais(rounded, decimals)}${unit.suffix}`;
+
+  let index = COMPACT_UNITS.findIndex((unit) => reais.greaterThanOrEqualTo(unit.size));
+  if (index === -1) {
+    const roundedPlain = reais.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+    if (roundedPlain.lessThan(unitAt(SMALLEST_UNIT_INDEX).size)) {
+      return `${sign}R$ ${groupedReais(roundedPlain, 0)}`;
     }
+    index = SMALLEST_UNIT_INDEX;
   }
-  return `${sign}R$ ${groupedReais(reais.toDecimalPlaces(0, Decimal.ROUND_HALF_UP), 0)}`;
+
+  for (;;) {
+    const unit = unitAt(index);
+    const { rounded, decimals } = roundWithinUnit(reais, unit);
+    if (rounded.greaterThanOrEqualTo(1000) && index > 0) {
+      index -= 1;
+      continue;
+    }
+    return `${sign}R$ ${groupedReais(rounded, decimals)}${unit.suffix}`;
+  }
 }
 
 // Instrument prices (a candle close, not a money amount) carry more decimal

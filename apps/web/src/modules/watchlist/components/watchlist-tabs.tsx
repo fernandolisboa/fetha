@@ -3,18 +3,12 @@
 import { useRouter } from "next/navigation";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+import { watchlistTabHref, watchlistTabs, type WatchlistTab } from "../tab-links";
 import { t } from "../strings";
 
-export type WatchlistTab = "watchlist" | "radar" | "fundamentals";
-
-const hrefs: Record<WatchlistTab, string> = {
-  watchlist: "/",
-  radar: "/?aba=radar",
-  fundamentals: "/?aba=fundamentos",
-};
-
 function isTab(value: unknown): value is WatchlistTab {
-  return value === "watchlist" || value === "radar" || value === "fundamentals";
+  return (watchlistTabs as readonly string[]).includes(value as string);
 }
 
 export function WatchlistTabs({ tab }: { tab: WatchlistTab }) {
@@ -24,7 +18,7 @@ export function WatchlistTabs({ tab }: { tab: WatchlistTab }) {
     <Tabs
       value={tab}
       onValueChange={(value) => {
-        router.push(isTab(value) ? hrefs[value] : hrefs.watchlist);
+        router.push(watchlistTabHref(isTab(value) ? value : "watchlist"));
       }}
     >
       <TabsList variant="line">

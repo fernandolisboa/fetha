@@ -18,7 +18,10 @@ interface Fixture {
 }
 
 // Earnings yield ranks FTHA3, PETR4, FTHB3 and return on capital PETR4, FTHB3, FTHA3, so each
-// of the three orders puts a different company first or second (docs/adr/0087).
+// of the three orders puts a different company first or second (docs/adr/0087). Each fixture's
+// ebit, enterpriseValue and capitalEmployed reconcile exactly with its stated ratios
+// (ebit / enterpriseValue = earningsYield, ebit / capitalEmployed = returnOnCapital,
+// enterpriseValue / ebit = evToEbit), pinned by e2e-seed.test.ts.
 function fixtures(ticker: string): Fixture[] {
   return [
     {
@@ -27,6 +30,9 @@ function fixtures(ticker: string): Fixture[] {
       tickers: [ticker],
       reading: {
         ticker,
+        ebit: 9_900_000_000_000,
+        enterpriseValue: 55_000_000_000_000,
+        capitalEmployed: 45_000_000_000_000,
         earningsYield: "0.18",
         returnOnCapital: "0.22",
         evToEbit: "5.555556",
@@ -39,6 +45,9 @@ function fixtures(ticker: string): Fixture[] {
       tickers: ["FTHA3"],
       reading: {
         ticker: "FTHA3",
+        ebit: 1_000_000_000_000,
+        enterpriseValue: 4_000_000_000_000,
+        capitalEmployed: 10_000_000_000_000,
         earningsYield: "0.25",
         returnOnCapital: "0.1",
         evToEbit: "4",
@@ -51,6 +60,9 @@ function fixtures(ticker: string): Fixture[] {
       tickers: ["FTHB3"],
       reading: {
         ticker: "FTHB3",
+        ebit: 300_000_000_000,
+        enterpriseValue: 2_500_000_000_000,
+        capitalEmployed: 2_000_000_000_000,
         earningsYield: "0.12",
         returnOnCapital: "0.15",
         evToEbit: "8.333333",
