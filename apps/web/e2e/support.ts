@@ -1,27 +1,39 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
-// `/sign-up/email` is rate-limited to 3 per 10s per IP, and the window
-// restarts from the *last allowed* request rather than the first
-// (options.ts, RATE_LIMIT_CUSTOM_RULES; better-auth bumps `lastRequest` on
-// every allowed call). Every spec in playwright.config.ts's "auth" project
-// runs from the same machine/IP, sequentially (fullyParallel: false,
+// `/sign-up/email` and `/sign-in/email` each get their own rate-limit
+// bucket, keyed by IP and path (options.ts, RATE_LIMIT_CUSTOM_RULES), but
+// with the same rule: 3 per 10s, and the window restarts from the *last
+// allowed* request rather than the first (better-auth bumps `lastRequest`
+// on every allowed call). Every spec in playwright.config.ts's "auth"
+// project runs from the same machine/IP, sequentially (fullyParallel: false,
 // workers: 1), so rather than exempting the E2E client from the limit it
 // exists to test, this lets bursts of up to 3 sign-ups through immediately
-// and then waits out the full window before the next burst.
+// and then waits out the full window before the next burst. `signIn` below
+// reuses `RATE_LIMIT_WINDOW_MS` for its own bucket; see its own comment for
+// why it retries instead of throttling.
 const SIGN_UP_BURST_SIZE = 3;
-const SIGN_UP_WINDOW_MS = 10_500;
+const RATE_LIMIT_WINDOW_MS = 10_500;
 let signUpsInWindow = 0;
 let windowStartedAt = 0;
 
+// Extends the test's own timeout by the wait, the same way a rate-limited
+// magic-link step below does: a 15s race to settle plus a 10.5s wait,
+// repeated up to a few times, can otherwise exceed the suite's default 30s
+// test timeout before the retry ever gets to recover.
+async function waitOutRateLimit(page: Page, waitMs: number): Promise<void> {
+  test.info().setTimeout(test.info().timeout + waitMs);
+  await page.waitForTimeout(waitMs);
+}
+
 async function throttleSignUp(): Promise<void> {
   const now = Date.now();
-  if (now - windowStartedAt >= SIGN_UP_WINDOW_MS) {
+  if (now - windowStartedAt >= RATE_LIMIT_WINDOW_MS) {
     signUpsInWindow = 0;
     windowStartedAt = now;
   }
   if (signUpsInWindow >= SIGN_UP_BURST_SIZE) {
-    const waitMs = windowStartedAt + SIGN_UP_WINDOW_MS - now;
+    const waitMs = windowStartedAt + RATE_LIMIT_WINDOW_MS - now;
     if (waitMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
@@ -85,11 +97,74 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
     if (attempt === SIGN_UP_MAX_ATTEMPTS) {
       break;
     }
-    await new Promise((resolve) => setTimeout(resolve, SIGN_UP_WINDOW_MS));
+    await waitOutRateLimit(page, RATE_LIMIT_WINDOW_MS);
     await fillForm();
   }
 
   await expect(page).toHaveURL(/\/verificar-email\?email=/);
+}
+
+export interface SignInFields {
+  email: string;
+  password: string;
+}
+
+// `/sign-in/email` has its own bucket (same rule, RATE_LIMIT_WINDOW_MS
+// above), but the chain that trips it crosses worker processes (one
+// password sign-in each in the parallel "default" project and the
+// single-worker "auth" project), so a module-level throttle like
+// `throttleSignUp`'s cannot see it coming; this owns the whole /entrar
+// submission and retries instead. Every attempt navigates to /entrar first,
+// fresh, so an alert left by an earlier call is never read as this one's.
+const SIGN_IN_MAX_ATTEMPTS = 3;
+
+export async function signIn(page: Page, fields: SignInFields): Promise<void> {
+  const emailInput = page.getByLabel("E-mail");
+  const passwordInput = page.getByLabel("Senha");
+  const signInButton = page.getByRole("button", { name: "Entrar" });
+  const invalidCredentialsAlert = page.getByText("E-mail ou senha incorretos.", { exact: false });
+  const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
+
+  const fillForm = async (): Promise<void> => {
+    await page.goto("/entrar");
+    await emailInput.fill(fields.email);
+    await passwordInput.fill(fields.password);
+  };
+
+  await fillForm();
+
+  for (let attempt = 1; attempt <= SIGN_IN_MAX_ATTEMPTS; attempt += 1) {
+    await signInButton.click();
+    await Promise.race([
+      page
+        .waitForURL((url) => !url.pathname.includes("/entrar"), { timeout: 15_000 })
+        .catch(() => undefined),
+      invalidCredentialsAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+      rateLimitedAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+    ]);
+
+    if (!page.url().includes("/entrar")) {
+      return;
+    }
+    if (await rateLimitedAlert.isVisible()) {
+      if (attempt === SIGN_IN_MAX_ATTEMPTS) {
+        break;
+      }
+      await waitOutRateLimit(page, RATE_LIMIT_WINDOW_MS);
+      await fillForm();
+      continue;
+    }
+    await expect(
+      invalidCredentialsAlert,
+      "the /entrar submission did not settle as left-the-page, invalid credentials or rate-limited within 15s",
+    ).toBeVisible();
+    return;
+  }
+
+  await expect(
+    rateLimitedAlert,
+    "/sign-in/email stayed rate-limited after every retry",
+  ).not.toBeVisible();
 }
 
 // The password is chosen after the verification link, which signs its
@@ -157,11 +232,6 @@ export async function readLatestLink(
 // retries, extending the test's own timeout by exactly that wait.
 const MAGIC_LINK_WINDOW_MS = 61_000;
 const MAGIC_LINK_MAX_ATTEMPTS = 3;
-
-async function waitOutRateLimit(page: Page, waitMs: number): Promise<void> {
-  test.info().setTimeout(test.info().timeout + waitMs);
-  await page.waitForTimeout(waitMs);
-}
 
 export async function requestMagicLink(page: Page, email: string): Promise<void> {
   const verifyPage = /\/link-magico\/verifique\?email=/;

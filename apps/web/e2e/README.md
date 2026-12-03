@@ -59,7 +59,7 @@ Every project depends on `setup` (`owner.setup.ts`), which runs first and does t
 The whole suite runs from one IP, and every auth endpoint keeps its real rate limits. Sign-ups are
 spaced by `throttleSignUp` and retried after the window (`e2e/support.ts`); a magic-link send or
 open that is answered with a rate limit waits the window out and retries (`requestMagicLink`,
-`openMagicLink`).
+`openMagicLink`); a password sign-in answered with a rate limit does the same (`signIn`).
 
 ## Manual run
 

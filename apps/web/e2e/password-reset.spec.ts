@@ -1,6 +1,6 @@
 import { expect, test } from "./tour";
 
-import { confirmEmailAndSetPassword, readLatestLink, signUp } from "./support";
+import { confirmEmailAndSetPassword, readLatestLink, signIn, signUp } from "./support";
 
 // Runs by hand against a Vercel preview deployment (see apps/web/e2e/README.md):
 //   E2E_SECRET=... PLAYWRIGHT_BASE_URL=https://<preview>.vercel.app pnpm --filter @fetha/web test:e2e
@@ -46,14 +46,10 @@ test("password reset lets the user sign in with a new password", async ({
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(page).toHaveURL(/\/entrar/);
 
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(oldPassword);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await signIn(page, { email, password: oldPassword });
   await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
 
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(newPassword);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await signIn(page, { email, password: newPassword });
   await expect(page).toHaveURL(baseURL ?? "/");
   await expect(page.getByText(email)).toBeVisible();
 });

@@ -27,7 +27,10 @@ const extraHTTPHeaders = protectionBypass
 // project forces one worker and sequential specs so all of them share that
 // state, instead of Playwright's default `fullyParallel`, which would run
 // each spec in its own worker process (and therefore its own untracked
-// sign-up clock) from the same machine/IP.
+// sign-up clock) from the same machine/IP. Password sign-ins hit the same
+// rule in their own bucket; `e2e/support.ts`'s `signIn` retries through it
+// rather than being exempted (see its own comment), including the chain
+// that crosses into the parallel "default" project's account.spec.ts.
 const authSpecs = [
   "magic-link.spec.ts",
   "password-reset.spec.ts",
