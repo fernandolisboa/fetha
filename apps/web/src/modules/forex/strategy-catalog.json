@@ -46,7 +46,7 @@
         "readOn": "2026-12-03"
       }
     ],
-    "notes": "Cruzamento de médias móveis simples de 50 e 200 períodos, sempre posicionado: depois de um stop, reentra na abertura seguinte se as médias ainda concordarem. O artigo de Moskowitz, Ooi e Pedersen (2012) é evidência para tendência em moedas, não para estes parâmetros exatos; 50/200 é o cruzamento de médio a longo prazo que o ChartSchool usa. Stop em 2×ATR(20) e risco fixo de 2% por operação, ambos das regras das Turtles. Sem uma tendência definida, cruzamentos de médias produzem muitos sinais falsos (whipsaws)."
+    "notes": "Long while the 50-bar SMA is above the 200-bar SMA on daily bars, short while it is below; always positioned: after a stop it re-enters at the next open if the averages still agree. Moskowitz, Ooi and Pedersen (2012) is evidence for trend in currencies, not for these parameters: their rule (the sign of the past 12-month excess return) cannot be written without a lagged-price operand, and 50/200 is the pair ChartSchool uses for a medium- to long-term crossover. ChartSchool warns that crossovers produce many whipsaws without a trend. The 2 × ATR(20) stop and the 2% fixed risk per operation are the Turtle rules', until the user picks another fraction."
   },
   {
     "id": "fx-donchian-20-10",
@@ -119,7 +119,7 @@
         "readOn": "2026-12-03"
       }
     ],
-    "notes": "Rompimento de canal de Donchian de 20 períodos, com saída no rompimento oposto de 10 períodos (System 1 das Turtles), stop em 2×ATR(20) e risco fixo de 2% por operação. Diferenças em relação à regra original, registradas na ADR: entra e sai no fechamento além do canal, com execução na abertura seguinte (as Turtles compravam no instante em que o preço excedia o canal); sem o filtro de pular a entrada após um ganho, sem o failsafe de 55 dias e sem adicionar unidades a ½N. 55/20 (System 2) é uma cópia que o próprio usuário pode fazer. A saída opposite_signal vem antes da saída de 10 períodos porque um fechamento abaixo da mínima de 20 períodos também está abaixo da mínima de 10 períodos; colocada primeiro, a barra é lida como reversão para o novo rompimento de 20 períodos, que as Turtles também teriam adotado."
+    "notes": "Turtle System 1 on daily bars: enters on a close beyond the 20-bar Donchian channel, exits on the opposite 10-bar breakout, stops at 2 × ATR(20), risks 2% per operation until the user picks another fraction. Departures from the published rules: entries and exits are on a close beyond the channel and fill at the next open, where the Turtles bought the moment price exceeded the channel; no skip-after-a-winner filter, no 55-day failsafe, no adding units at ½N. 55/20 (System 2) is the user's copy to make. opposite_signal is listed before the 10-bar exit on purpose: a close beyond the opposite 20-bar channel is also beyond the 10-bar one, and listed first it reverses into the new 20-bar breakout instead of only closing."
   },
   {
     "id": "fx-bollinger-rsi-revert",
@@ -244,6 +244,6 @@
         "readOn": "2026-12-03"
       }
     ],
-    "notes": "Reversão à média em candles de 240 minutos: entra quando a mínima toca a banda inferior de Bollinger (20 períodos, 2 desvios-padrão) e o fechamento volta para dentro dela, confirmada por RSI(14) abaixo de 30 e ADX(14) abaixo de 20 (ausência de tendência, na leitura de Wilder). Alvo na banda média (SMA de 20 períodos) lida na barra do sinal; stop em 2×ATR(20); risco fixo de 2% por operação. A regra de 'fechamento fora da banda' não foi usada: é justamente o caso que a própria regra 8 de Bollinger chama de sinal de continuação, não de reversão. Evidência fraca: quatro condições simultâneas são raras, e o stop de 2×ATR(20), regra diária das Turtles, é uma extrapolação para um timeframe de 4 horas, como a ADR registra."
+    "notes": "Mean reversion on 240m bars: enters when the bar's low tags the lower Bollinger band (20 periods, 2 population standard deviations) and its close is back at or above it, confirmed by RSI(14) below 30 and ADX(14) below 20 (no trend, in Wilder's reading); mirrored for the short. Target at the middle band (the 20-period SMA) as read at the signal bar; stop at 2 × ATR(20); 2% fixed risk per operation until the user picks another fraction. A close outside the band never enters: Bollinger's rule 8 calls it a continuation signal, not a reversal. Evidence is weak: four conditions at once are rare, and the 2 × ATR(20) stop is the Turtles' daily rule applied to four-hour bars, an extrapolation."
   }
 ]
