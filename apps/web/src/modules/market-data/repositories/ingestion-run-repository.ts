@@ -34,6 +34,19 @@ export async function findSucceededRun(
   return row;
 }
 
+export async function newestSucceededSession(
+  db: Database,
+  source: IngestionSource,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ session: ingestionRuns.session })
+    .from(ingestionRuns)
+    .where(and(eq(ingestionRuns.source, source), eq(ingestionRuns.status, "succeeded")))
+    .orderBy(desc(ingestionRuns.session))
+    .limit(1);
+  return row?.session;
+}
+
 export async function startRun(
   db: Database,
   source: IngestionSource,
