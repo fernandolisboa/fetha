@@ -28,8 +28,8 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "Over the following weekend, the market gaps to {{forex.marginAdverseLast}} by Monday's own open, a move of {{forex.marginAdversePipsAbs}} pips — not a crash, but a gap no stop order could have caught in between. That move alone costs {{forex.marginPnl}} on this position, a loss larger than the modest price move alone suggests, because leverage scales it up with the full {{forex.marginEntryNotional}} of notional exposure the position opened with.",
-        "pt": "No fim de semana seguinte, o mercado salta para {{forex.marginAdverseLast}} já na abertura de segunda-feira, um movimento de {{forex.marginAdversePipsAbs}} pips — nada parecido com uma quebra do mercado, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa {{forex.marginPnl}} nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de {{forex.marginEntryNotional}} com que a posição foi aberta."
+        "en": "Over the following weekend, the market gaps to {{forex.marginAdverseLast}} by Monday's own open, a move of {{forex.marginAdversePipsAbs}} pips — rare for a weekend on a major pair, but a gap no stop order could have caught in between. That move alone costs {{forex.marginPnl}} on this position, a loss far larger than the price move alone suggests, because leverage scales it up with the full {{forex.marginEntryNotional}} of notional exposure the position opened with.",
+        "pt": "No fim de semana seguinte, o mercado salta para {{forex.marginAdverseLast}} já na abertura de segunda-feira, um movimento de {{forex.marginAdversePipsAbs}} pips — raro para um fim de semana num par principal, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa {{forex.marginPnl}} nesta posição, uma perda muito maior do que o movimento de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de {{forex.marginEntryNotional}} com que a posição foi aberta."
       }
     },
     {
