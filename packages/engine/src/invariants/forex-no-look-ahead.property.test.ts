@@ -21,7 +21,7 @@ import type {
 } from "../api";
 import { forexCandleSlotsInRange, forexSessionsInRange } from "../internal/forex/calendar";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
-import { walkForexBars, type ForexBarLoop } from "../internal/forex/run-forex-backtest";
+import { walkForexBars, type ForexBarLoop } from "../internal/forex/forex-bar-loop";
 import { instantMs } from "../internal/instant";
 import { assertDefined } from "../internal/invariant";
 import { FOREX_PROVENANCE_BASE, forexView, minorUnits } from "../test/forex-support";

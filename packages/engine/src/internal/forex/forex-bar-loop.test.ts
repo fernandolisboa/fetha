@@ -34,7 +34,7 @@ import {
 import { forexCandleSlotsInRange, forexSessionsInRange } from "./calendar";
 import { markForexAccount } from "./mark-forex-account";
 import { priceForexOperation } from "./price-forex-operation";
-import { walkForexBars } from "./run-forex-backtest";
+import { walkForexBars } from "./forex-bar-loop";
 
 const PAIR = "EURUSD";
 const INITIAL_CAPITAL = 1_000_000;

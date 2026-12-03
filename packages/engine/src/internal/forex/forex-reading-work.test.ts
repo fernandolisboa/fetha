@@ -12,7 +12,7 @@ import { decimalString } from "../../test/support";
 import { forexCandleSlotsInRange, forexSessionsInRange } from "./calendar";
 import * as readingsModule from "./forex-readings";
 import { READING_WORK_BUDGET, readingWorkError, readingWorkPerBar } from "./forex-reading-work";
-import { walkForexBars } from "./run-forex-backtest";
+import { walkForexBars } from "./forex-bar-loop";
 
 vi.mock("./forex-readings", { spy: true });
 

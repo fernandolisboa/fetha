@@ -19,7 +19,7 @@ import {
   type ForexCurveSession,
 } from "./forex-backtest-metrics";
 import { orderedNotes, SWAP_NOT_MODELED_NOTE } from "./forex-notes";
-import { periodEnd, walkForexBars, type ForexBarLoop } from "./run-forex-backtest";
+import { periodEnd, walkForexBars, type ForexBarLoop } from "./forex-bar-loop";
 import { forexTruncation } from "./shared";
 
 const COSTS_SIMPLIFIED_NOTE: Note = {
