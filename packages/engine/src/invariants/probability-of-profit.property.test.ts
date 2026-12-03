@@ -305,21 +305,26 @@ describe("probabilityOfProfit (property, ADR-0082)", () => {
             return;
           }
           // computePayoffProfile rounds each break-even to PRICE_SCALE (half a cent at most)
-          // before this function sees it, and that rounding is the only step that does not
-          // scale with k. Each run's probability is therefore within sum(f(b) * 0.005) of the
-          // exact, scale-invariant one, f being its own lognormal density at its own
-          // break-evens; the two runs together are within the sum over both, plus 1e-4 for
-          // rounding both results to PROBABILITY_SCALE. The density barely moves across half
-          // a cent at these sigma/T floors, so a factor of 2 covers evaluating it at b itself.
+          // before this function sees it, and that rounding, with the deduplication of
+          // crossings that land on the same cent, is the only step that does not scale with k.
+          // Each run's probability is therefore within sum(f(b) * 0.005) of the exact,
+          // scale-invariant one, f being its own lognormal density at its own break-evens; the
+          // two runs together are within the sum over both, plus one tick for rounding both
+          // results to PROBABILITY_SCALE. The factor of 2 is for two crossings under a cent
+          // apart that are deduplicated into one break-even in one run but not the other: the
+          // mass lost between them is up to f(b) * 0.01. Comparing in whole ticks keeps a
+          // one-tick difference from failing on floating-point subtraction.
           const sigma = Number(base.probability.volatility);
-          const tolerance =
-            2 *
+          const toleranceTicks =
+            2e4 *
               (breakEvenRoundingBound(base.breakEvens, spot, sigma, t) +
                 breakEvenRoundingBound(scaled.breakEvens, spot * k, sigma, t)) +
-            1e-4;
-          expect(
-            Math.abs(Number(scaled.probability.probability) - Number(base.probability.probability)),
-          ).toBeLessThanOrEqual(tolerance);
+            1;
+          const diffTicks = Math.abs(
+            Math.round(Number(scaled.probability.probability) * 1e4) -
+              Math.round(Number(base.probability.probability) * 1e4),
+          );
+          expect(diffTicks).toBeLessThanOrEqual(toleranceTicks);
           expect(scaled.probability.volatility).toBe(base.probability.volatility);
           expect(scaled.probability.volatilityFrom).toEqual(base.probability.volatilityFrom);
         },
