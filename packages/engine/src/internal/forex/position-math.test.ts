@@ -22,13 +22,13 @@ import {
 const d = (value: string | number): Decimal => new Decimal(value);
 const same = { numerator: d(1), denominator: d(1) };
 
-describe("forex position math (ADR-0083 section 6)", () => {
+describe("forex position math (ADR-0088 section 6)", () => {
   // OANDA, "What is a pip": one pip on 100,000 EUR/USD is USD 10.
   it("prices a pip as units x pip size x conversion", () => {
     expect(pipValueAmount(d(100000), d("0.0001"), same)).toEqual(d(10));
   });
 
-  // ADR-0083 section 5: multiplications first and one division last, so a pair based on the
+  // ADR-0088 section 5: multiplications first and one division last, so a pair based on the
   // account currency gives back its units with no rounded reciprocal in between.
   it("values a pair based on the account currency at exactly its units", () => {
     const ratio = { numerator: d(1), denominator: d("0.85028") };
@@ -121,7 +121,7 @@ describe("forex position math (ADR-0083 section 6)", () => {
 
   const perUnit = (cost: Decimal) => (units: Decimal) => units.times(cost);
 
-  // Hand-computed from ADR-0083 section 6: budget 100 / (0.0030 a unit) = 33,333 units, floored
+  // Hand-computed from ADR-0088 section 6: budget 100 / (0.0030 a unit) = 33,333 units, floored
   // to 33 steps of 1,000; the margin bound 10,000 / (1.1 / 30) = 272 steps is not binding.
   it("sizes by risk in steps of the minimum trade size, bounded by the margin", () => {
     expect(

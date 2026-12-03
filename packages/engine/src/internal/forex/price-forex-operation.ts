@@ -113,7 +113,7 @@ function levelsError(
 
 type Spread = { price: Decimal; pips: Decimal; source: "quote" | "settings" };
 
-// ADR-0083 section 6: the data's spread comes before the setting.
+// ADR-0088 section 6: the data's spread comes before the setting.
 function spreadOf(
   reading: ForexReading | null,
   spreadPips: DecimalString | undefined,

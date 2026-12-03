@@ -6,7 +6,7 @@ import {
   positiveDecimalSchema,
 } from "./scalars";
 
-// Base currency (the first three letters) then quote currency (the last three); ADR-0083
+// Base currency (the first three letters) then quote currency (the last three); ADR-0088
 // section 1. A pair of six uppercase letters already satisfies `tickerSchema`
 // (`^[A-Z0-9]{4,12}$`), so a `ForexPair` is a valid `Ticker` without a separate brand.
 export const forexPairSchema = z

@@ -8,7 +8,7 @@ import {
   parseSessionDate,
 } from "./us-eastern";
 
-// The runtime's own `America/New_York` zone data, used here as the independent oracle ADR-0083
+// The runtime's own `America/New_York` zone data, used here as the independent oracle ADR-0088
 // says a DST test must cross-check against (`Intl` is allowed in test files only).
 const newYorkZoneName = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",

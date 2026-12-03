@@ -4,7 +4,7 @@ import type { AccountMoney, Result } from "../../api";
 import { err, invalidInput } from "../errors";
 import { minorUnitExponent } from "./currency";
 
-// ADR-0083 section 3: every money figure is rounded once, half away from zero, with the same
+// ADR-0088 section 3: every money figure is rounded once, half away from zero, with the same
 // `Decimal.round()` every centavos figure uses (decimal.js's default ROUND_HALF_UP).
 export function roundToMinorUnits(amount: Decimal, currency: ForexAccountCurrency): Decimal {
   return amount.times(new Decimal(10).pow(minorUnitExponent(currency))).round();

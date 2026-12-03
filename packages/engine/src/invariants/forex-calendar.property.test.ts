@@ -164,7 +164,7 @@ describe("forex calendar invariants (#413)", () => {
         const index = Math.floor(sessions.length / 2);
         const session = assertDefined(sessions[index], "test: index within bounds");
         // The session's own open, not its close: a close can coincide with the next session's
-        // open (ADR-0083's "an instant exactly at 17:00 belongs to the session that opens
+        // open (ADR-0088's "an instant exactly at 17:00 belongs to the session that opens
         // then"), which would make the next session, not this one, the right answer.
         const probe = session.open;
         const found = forexSessionOfInstant(probe);

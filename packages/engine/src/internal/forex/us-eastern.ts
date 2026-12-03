@@ -76,7 +76,7 @@ function lastSundayOfMonth(year: number, month: number): SessionDate {
   return sundayOnOrAfter(year, month, daysInMonth(year, month) - 6);
 }
 
-// ADR-0083 section 1: DST since 2007 runs from the second Sunday of March to the first Sunday
+// ADR-0088 section 1: DST since 2007 runs from the second Sunday of March to the first Sunday
 // of November; from 1987 to 2006 it ran from the first Sunday of April to the last Sunday of
 // October. Both switches happen at 02:00 local on a Sunday, so by 17:00 local the switch that
 // day has already taken effect: `start` reads as already-in-DST, `end` as already-back-to-

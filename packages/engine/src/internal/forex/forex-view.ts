@@ -26,7 +26,7 @@ function earliestCloseMs(timeframe: string, session: TradingSession): number | n
   return minutes === undefined ? null : instantMs(session.open) + minutes * MINUTE_MS;
 }
 
-// ADR-0083 section 1: the engine holds a forex candle to the rule instead of trusting its stamp,
+// ADR-0088 section 1: the engine holds a forex candle to the rule instead of trusting its stamp,
 // so an early-stamped close is never read before its session ends.
 function candleRuleError(candle: Candle, path: string): EngineError | null {
   const session =
@@ -91,7 +91,7 @@ function quotePriceError(quote: Quote, path: string): EngineError | null {
   return null;
 }
 
-// ADR-0083 sections 1 and 5: a repeated candle `(ticker, timeframe, asOf)` or quote
+// ADR-0088 sections 1 and 5: a repeated candle `(ticker, timeframe, asOf)` or quote
 // `(ticker, asOf)` would let array order pick the reading (I3); every visible candle of a
 // referenced pair keeps to the session rule, every visible row of one is stamped at a canonical
 // instant inside the rule's range, and every visible price is strictly positive. `view.calendar` is never read: forex sessions come from the rule.

@@ -5,7 +5,7 @@ import { forexPriceString, readForexPrice, staleAt } from "./price-reading";
 
 const AT = "2024-07-02T12:00:00.000Z";
 
-describe("readForexPrice (ADR-0083 section 5)", () => {
+describe("readForexPrice (ADR-0088 section 5)", () => {
   it("reads a two-sided quote at its mid, unrounded, with the spread beside it", () => {
     const view = forexView({
       quotes: [
@@ -121,7 +121,7 @@ describe("readForexPrice (ADR-0083 section 5)", () => {
   });
 });
 
-describe("staleAt (ADR-0083 section 5)", () => {
+describe("staleAt (ADR-0088 section 5)", () => {
   it("keeps Friday's close fresh through the weekend and until Monday's session closes", () => {
     expect(staleAt("2024-07-05", "2024-07-07T12:00:00.000Z")).toBeNull();
     expect(staleAt("2024-07-05", "2024-07-08T20:59:59.999Z")).toBeNull();
@@ -134,7 +134,7 @@ describe("staleAt (ADR-0083 section 5)", () => {
   });
 });
 
-describe("forexPriceString (ADR-0083 section 3)", () => {
+describe("forexPriceString (ADR-0088 section 3)", () => {
   it("reports a price at the pipette scale, or at its own scale when finer", () => {
     expect(forexPriceString(new Decimal("1.1"), new Decimal("0.0001"))).toBe("1.10000");
     expect(forexPriceString(new Decimal("1.085065"), new Decimal("0.0001"))).toBe("1.085065");

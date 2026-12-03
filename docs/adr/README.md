@@ -87,5 +87,5 @@ supersedes or amends them and says so.
 | 0080 | A roll chain is a linked list of operations, not a new table (#382, amends 0021)                                                                                            |
 | 0081 | Learning tracks are one catalog of lessons, grouped by level and topic (amends 0059)                                                                                        |
 | 0082 | The engine computes a probability of profit at expiry for a priced operation (amends 0013, 0067)                                                                            |
-| 0083 | Forex rules: a rule-generated 24/5 calendar behind `TradingSession`, account-currency money and three engine methods (#413, amends 0001, 0013)                              |
 | 0084 | Forex data is fetched on demand with each user's own provider key (amends 0007, 0068)                                                                                       |
+| 0088 | Forex rules: a rule-generated 24/5 calendar behind `TradingSession`, account-currency money and three engine methods (#413, amends 0001, 0013)                              |

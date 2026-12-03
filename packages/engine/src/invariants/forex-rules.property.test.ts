@@ -61,7 +61,7 @@ const scenarioArbitrary = fc.oneof(
 );
 const unitsArbitrary = fc.integer({ min: 1, max: 1_000_000 });
 
-describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance criteria)", () => {
+describe("forex rules hold for every input (ADR-0088 section 6, #413 acceptance criteria)", () => {
   it("pip value is exactly linear in units at full precision", () => {
     fc.assert(
       fc.property(
@@ -106,7 +106,7 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
     );
   });
 
-  // ADR-0083 section 5: a conversion multiplies first and divides once, so a pair whose base is
+  // ADR-0088 section 5: a conversion multiplies first and divides once, so a pair whose base is
   // the account currency is worth exactly its units, at any entry.
   it("the full-precision notional of a pair based on the account currency is exactly its units", () => {
     fc.assert(

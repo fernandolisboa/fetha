@@ -27,7 +27,7 @@ function timeframeOrder(a: string, b: string): number {
 const timeframesByCandles = new WeakMap<readonly Candle[], Map<string, string[]>>();
 
 // The timeframes a pair has candles in, D1 first then in code-unit order: the candle tie-break
-// of ADR-0083 section 5, computed once per candles array like the view-index lookups.
+// of ADR-0088 section 5, computed once per candles array like the view-index lookups.
 function timeframesOf(candles: readonly Candle[], pair: string): readonly string[] {
   let byPair = timeframesByCandles.get(candles);
   if (!byPair) {
@@ -87,7 +87,7 @@ function quoteCandidate(view: MarketView, pair: string, t: Instant): Candidate |
   return null;
 }
 
-// ADR-0083 section 5: the fresher of the pair's latest visible quote (mid, else last, else no
+// ADR-0088 section 5: the fresher of the pair's latest visible quote (mid, else last, else no
 // candidate) and its latest visible candle of any timeframe; the quote wins a tie. A quote whose
 // bid equals its ask is a mid written twice and carries no spread (section 6).
 export function readForexPrice(view: MarketView, pair: string, t: Instant): ForexReading | null {
@@ -105,7 +105,7 @@ export function readForexPrice(view: MarketView, pair: string, t: Instant): Fore
   };
 }
 
-// ADR-0083 section 5: stale iff a forex session closed after the reading's own session closed
+// ADR-0088 section 5: stale iff a forex session closed after the reading's own session closed
 // and at or before `t`.
 export function staleAt(session: SessionDate, t: Instant): { session: SessionDate } | null {
   return forexSessionClosesAfterSession(session, t) ? { session } : null;

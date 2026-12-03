@@ -18,7 +18,7 @@ const ratio = (numerator: string | number, denominator: string | number) => ({
 });
 const own = { price: new Decimal("154.01"), pipSize: new Decimal("0.01"), stale: null };
 
-describe("conversionCandidates (ADR-0083 section 5)", () => {
+describe("conversionCandidates (ADR-0088 section 5)", () => {
   it("lists the six candidates in route order, leaving out any that repeats a currency", () => {
     expect(conversionCandidates("EURGBP", "CAD")).toEqual([
       "GBPCAD",
@@ -58,7 +58,7 @@ describe("conversionCandidates (ADR-0083 section 5)", () => {
   });
 });
 
-describe("findConversionRoute and conversionRatio (ADR-0083 section 5)", () => {
+describe("findConversionRoute and conversionRatio (ADR-0088 section 5)", () => {
   it("needs no step when the quote currency is the account currency", () => {
     const route = findConversionRoute(forexView(), "EURUSD", "USD", AT);
     expect(route).toEqual([]);

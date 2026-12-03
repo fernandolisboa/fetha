@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 import { accountMoneyOf, roundToMinorUnits, toMajorUnits } from "./money";
 
-describe("account money (ADR-0083 sections 2 and 3)", () => {
+describe("account money (ADR-0088 sections 2 and 3)", () => {
   it("rounds once to the minor unit, half away from zero on both sides", () => {
     expect(roundToMinorUnits(new Decimal("10.005"), "USD")).toEqual(new Decimal(1001));
     expect(roundToMinorUnits(new Decimal("-10.005"), "USD")).toEqual(new Decimal(-1001));

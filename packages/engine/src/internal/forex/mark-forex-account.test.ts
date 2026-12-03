@@ -180,7 +180,7 @@ describe("markForexAccount: the OANDA EUR/USD example in a GBP account", () => {
   });
 });
 
-describe("markForexAccount: swap bookings (ADR-0083 section 6)", () => {
+describe("markForexAccount: swap bookings (ADR-0088 section 6)", () => {
   // OANDA financing example: 200,000 units at -2.68% a year, rate to the account 1.5203:
   // one night -22.33, three nights booked once -66.98.
   const eurcad: ForexInstrument = instrument("EURCAD", {

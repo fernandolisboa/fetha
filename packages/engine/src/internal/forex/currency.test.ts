@@ -11,7 +11,7 @@ import {
   quoteCurrencyOf,
 } from "./currency";
 
-describe("forex currency facts (ADR-0083 sections 2 and 6)", () => {
+describe("forex currency facts (ADR-0088 sections 2 and 6)", () => {
   it("splits a pair into base then quote", () => {
     expect(baseCurrencyOf("EURUSD")).toBe("EUR");
     expect(quoteCurrencyOf("EURUSD")).toBe("USD");

@@ -10,7 +10,7 @@ const instantMessage = (asOf: string) =>
 const pathOf = (error: ReturnType<typeof forexViewError>): string | null =>
   error?.code === "invalid_input" ? error.path : null;
 
-describe("forexViewError (ADR-0083 section 5 and whole-call errors)", () => {
+describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
   it("accepts a clean view, whatever its calendar holds", () => {
     const view = {
       ...forexView({

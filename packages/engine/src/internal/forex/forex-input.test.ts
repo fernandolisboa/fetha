@@ -14,7 +14,7 @@ import {
 const pathOf = (error: { code: string } | null): string | null =>
   error && error.code === "invalid_input" && "path" in error ? String(error.path) : null;
 
-describe("forex input checks (ADR-0083, whole-call errors)", () => {
+describe("forex input checks (ADR-0088, whole-call errors)", () => {
   it("parses canonical decimals only", () => {
     expect(parseDecimalInput("1.08")?.toString()).toBe("1.08");
     expect(parseDecimalInput("1e5")).toBeNull();

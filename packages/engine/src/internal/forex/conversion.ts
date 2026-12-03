@@ -17,7 +17,7 @@ function reciprocalOf(pair: string): string {
   return quoteCurrencyOf(pair) + baseCurrencyOf(pair);
 }
 
-// ADR-0083 section 5, in route order, leaving out any pair that repeats a currency and the
+// ADR-0088 section 5, in route order, leaving out any pair that repeats a currency and the
 // reciprocal of the operation's own pair, which is never consulted.
 export function conversionCandidates(ownPair: string, account: string): string[] {
   const quote = quoteCurrencyOf(ownPair);
@@ -43,7 +43,7 @@ export function referencedInstruments(pairs: readonly string[], account: string)
 
 // A leg from `from` to `to`: the pair `from+to` direct, else `to+from` inverted. The operation's
 // own pair, when it is either candidate, serves the leg at the scenario's price before the other
-// candidate is looked at (ADR-0083 section 5).
+// candidate is looked at (ADR-0088 section 5).
 function leg(
   view: MarketView,
   ownPair: string,

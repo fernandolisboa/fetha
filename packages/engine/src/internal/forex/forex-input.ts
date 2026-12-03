@@ -8,7 +8,7 @@ import { isForexAccountCurrency, isForexPair } from "./currency";
 const DECIMAL_PATTERN = /^-?(0|[1-9]\d*)(\.\d+)?$/;
 export const MAX_FOREX_UNITS = 100_000_000;
 
-// ADR-0083: the DST rule is not stated before 1987, and the upper bound keeps every walk over
+// ADR-0088: the DST rule is not stated before 1987, and the upper bound keeps every walk over
 // dates finite.
 const EARLIEST_FOREX_INSTANT_MS = Date.UTC(1987, 0, 1);
 const END_OF_FOREX_INSTANTS_MS = Date.UTC(2100, 0, 1);

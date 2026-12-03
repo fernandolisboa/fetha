@@ -12,7 +12,7 @@ import {
   WINDOW_HOURS,
 } from "./forex-arbitraries";
 
-// ADR-0083 section 5: the own pair serves its conversion leg before its reciprocal is looked
+// ADR-0088 section 5: the own pair serves its conversion leg before its reciprocal is looked
 // at, so a row of the reciprocal can never change a figure.
 const cases: { pair: string; reciprocal: string; account: ForexAccountCurrency }[] = [
   { pair: "USDJPY", reciprocal: "JPYUSD", account: "USD" },
@@ -65,7 +65,7 @@ function expectSameExceptReciprocalTruncation<
   }
 }
 
-describe("a reciprocal row never changes a forex figure (ADR-0083 section 5, review of #413)", () => {
+describe("a reciprocal row never changes a forex figure (ADR-0088 section 5, review of #413)", () => {
   it("priceForexOperation is deep-equal with and without reciprocal rows", () => {
     fc.assert(
       fc.property(

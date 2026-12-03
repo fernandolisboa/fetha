@@ -190,7 +190,7 @@ describe("priceForexOperation: margin (ESMA71-98-128)", () => {
   });
 });
 
-describe("priceForexOperation: reading the entry and the spread (ADR-0083 sections 5 and 6)", () => {
+describe("priceForexOperation: reading the entry and the spread (ADR-0088 sections 5 and 6)", () => {
   it("prices at the mid of a two-sided quote and takes its spread before the setting", () => {
     const pricing = priced({
       view: forexView({
@@ -384,7 +384,7 @@ describe("priceForexOperation: reading the entry and the spread (ADR-0083 sectio
   });
 });
 
-describe("priceForexOperation: risk, reward and swap (ADR-0083 section 6)", () => {
+describe("priceForexOperation: risk, reward and swap (ADR-0088 section 6)", () => {
   it("charges the whole spread against both the risk and the reward", () => {
     const pricing = priced({
       instrument: instrument("EURUSD", { spreadPips: decimalString("1") }),
@@ -483,7 +483,7 @@ describe("priceForexOperation: risk, reward and swap (ADR-0083 section 6)", () =
   });
 });
 
-describe("priceForexOperation: sizing by risk (hand-computed from ADR-0083 section 6)", () => {
+describe("priceForexOperation: sizing by risk (hand-computed from ADR-0088 section 6)", () => {
   const sized = (overrides: Overrides = {}) =>
     priced({
       size: fixedRisk("0.01", 1000000),

@@ -101,7 +101,7 @@ function inputError(input: MarkForexAccountInput): EngineError | null {
 
 type SwapBookings = { nights: number; amount: Decimal | null; notes: Note[] };
 
-// ADR-0083 section 6: one booking per rollover `openedAt < r <= at`, each read at `r` itself and
+// ADR-0088 section 6: one booking per rollover `openedAt < r <= at`, each read at `r` itself and
 // rounded on its own, the way a broker books it. A booking reads only what its formula uses: the
 // pair's price for an annual rate or an own-pair conversion step, and the conversion route.
 function bookSwap(
@@ -290,7 +290,7 @@ function sumOrNull(amounts: readonly (AccountMoney | null)[]): Decimal | null {
 
 type Totals = ForexAccountValuation["totals"];
 
-// ADR-0083 section 6: totals are sums of the rounded lines, and the margin level is read off
+// ADR-0088 section 6: totals are sums of the rounded lines, and the margin level is read off
 // those rounded figures.
 function accountTotals(
   operations: readonly ForexOperationValuation[],

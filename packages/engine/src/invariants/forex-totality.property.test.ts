@@ -41,7 +41,7 @@ const instantLike: fc.Arbitrary<Instant> = fc.oneof(
   fc.string(),
 );
 
-describe("forex methods return a Result, never a throw, for any input a caller can build (ADR-0083)", () => {
+describe("forex methods return a Result, never a throw, for any input a caller can build (ADR-0088)", () => {
   it("forexCalendar", () => {
     fc.assert(
       fc.property(

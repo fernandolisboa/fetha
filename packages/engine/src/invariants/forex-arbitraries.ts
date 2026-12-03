@@ -47,7 +47,7 @@ function priceOf(pair: string, tick: number): DecimalString {
 
 const tickArbitrary = fc.integer({ min: -2000, max: 2000 });
 
-// A conformant candle (ADR-0083 section 1) closes no earlier than its slot: an hourly candle at
+// A conformant candle (ADR-0088 section 1) closes no earlier than its slot: an hourly candle at
 // a whole hour of the session it ends in, a daily one at its session's close. Hours are whole
 // UTC hours and every open is one too, so the session an hour ends in has opened an hour before.
 function candleRow(

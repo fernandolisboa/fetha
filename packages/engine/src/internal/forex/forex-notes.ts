@@ -59,7 +59,7 @@ export function orderedNotes(notes: readonly Note[]): Note[] {
   return unique.sort((a, b) => codeRank(a.code) - codeRank(b.code));
 }
 
-// ADR-0083 section 6: the artifact carries one note per distinct code found on its operations.
+// ADR-0088 section 6: the artifact carries one note per distinct code found on its operations.
 export function rolledUpNotes(
   operations: readonly { id: string; notes: readonly Note[] }[],
 ): Note[] {

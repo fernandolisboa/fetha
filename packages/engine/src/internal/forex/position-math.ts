@@ -4,9 +4,9 @@ import { forexDefaults, type ForexMarginSource, type ForexSizeLimit, type Side }
 import { defaultLeverageOf } from "./currency";
 import type { RolloverWeekday } from "./us-eastern";
 
-// ADR-0083 section 6, every figure at full decimal.js precision; the callers round once.
+// ADR-0088 section 6, every figure at full decimal.js precision; the callers round once.
 
-// Account currency per unit of the quote currency, kept as a fraction: ADR-0083 section 5 applies
+// Account currency per unit of the quote currency, kept as a fraction: ADR-0088 section 5 applies
 // a conversion as its multiplications first and one division last, never a rounded reciprocal.
 export type ConversionRatio = { numerator: Decimal; denominator: Decimal };
 

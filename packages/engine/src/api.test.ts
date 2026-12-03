@@ -118,7 +118,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the fourteen frozen methods (ADR-0083 adds the three forex methods)", () => {
+  it("exposes exactly the fourteen frozen methods (ADR-0088 adds the three forex methods)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -211,7 +211,7 @@ describe("branded scalars at the seam", () => {
   });
 });
 
-describe("forex calendar (ADR-0083 section 1)", () => {
+describe("forex calendar (ADR-0088 section 1)", () => {
   it("shares the existing TradingSession shape and carries a candle slot's own session", () => {
     expectTypeOf<ForexCalendar["sessions"][number]>().toEqualTypeOf<TradingSession>();
     expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("session");
@@ -491,7 +491,7 @@ describe("closed vocabularies", () => {
     expect(optionLiquidityLabels).toEqual(["liquid", "thin", "none"]);
   });
 
-  it("enumerates the forex vocabularies and defaults (ADR-0083)", () => {
+  it("enumerates the forex vocabularies and defaults (ADR-0088)", () => {
     expectTypeOf<(typeof forexMarginSources)[number]>().toEqualTypeOf<ForexMarginSource>();
     expect(forexMarginSources).toEqual(["leverage", "rate", "esma_default"]);
     expectTypeOf<(typeof forexSpreadSources)[number]>().toEqualTypeOf<ForexSpreadSource>();

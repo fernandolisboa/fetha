@@ -56,7 +56,7 @@ const methods = [
   { name: "markForexAccount", arbitrary: markForexAccountInputArbitrary, run: markForexAccount },
 ] as const;
 
-describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0083)", () => {
+describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0088)", () => {
   it("I1 future-blind: priceForexOperation ignores rows after `at`, reporting them as truncated", () => {
     fc.assert(
       fc.property(priceForexOperationInputArbitrary, futureRowsArbitrary, (input, future) => {
@@ -124,7 +124,7 @@ describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0
   }
 });
 
-// I5 for forex (ADR-0083 section 3): integer minor units; prices at the pipette scale or their
+// I5 for forex (ADR-0088 section 3): integer minor units; prices at the pipette scale or their
 // own when finer; pips at 1 and lots at 2 or finer; leverage at 2; every other ratio at 6.
 function isCanonicalAtLeast(value: string, scale: number): boolean {
   const decimal = new Decimal(value);
@@ -230,7 +230,7 @@ function checkValuation(valuation: ForexAccountValuation): void {
   expect(isExactlyAt(valuation.stopOutLevel, 6)).toBe(true);
 }
 
-describe("I5 numeric discipline for the forex view-reading methods (ADR-0083 section 3)", () => {
+describe("I5 numeric discipline for the forex view-reading methods (ADR-0088 section 3)", () => {
   it("priceForexOperation: integer minor units, canonical decimals at the forex scales, JSON identity", () => {
     fc.assert(
       fc.property(priceForexOperationInputArbitrary, (input) => {

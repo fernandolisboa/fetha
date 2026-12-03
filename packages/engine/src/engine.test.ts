@@ -520,7 +520,7 @@ describe("engine", () => {
     expect(result.value.status).toBe("complete");
   });
 
-  it("generates a forex calendar through the Engine interface (ADR-0083)", () => {
+  it("generates a forex calendar through the Engine interface (ADR-0088)", () => {
     const result = engine.forexCalendar({ from: "2024-07-05", to: "2024-07-08", timeframe: "D1" });
     expect(result.ok && result.value.sessions.map((s) => s.date)).toEqual([
       "2024-07-05",

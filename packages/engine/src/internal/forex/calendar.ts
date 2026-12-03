@@ -9,7 +9,7 @@ import {
   type RolloverWeekday,
 } from "./us-eastern";
 
-// ADR-0083 section 1: a session exists for every Monday-to-Friday date other than 25 December
+// ADR-0088 section 1: a session exists for every Monday-to-Friday date other than 25 December
 // and 1 January (the dates OANDA lists the market as shut for). It opens at 17:00 New York on
 // the calendar day before and closes at 17:00 New York on the date itself.
 export function forexSessionExists(date: SessionDate): boolean {
@@ -54,7 +54,7 @@ function slicedSlots(
 }
 
 // D1 is the session itself; 240m cuts it into six four-hour slices, 60m into twenty-four
-// one-hour slices, each carrying the session it belongs to (ADR-0083 section 1).
+// one-hour slices, each carrying the session it belongs to (ADR-0088 section 1).
 export function forexCandleSlotsOf(
   session: TradingSession,
   timeframe: ForexTimeframe,
@@ -76,7 +76,7 @@ export function forexCandleSlotsInRange(
   return sessions.flatMap((session) => forexCandleSlotsOf(session, timeframe));
 }
 
-// The latest session whose open is at or before `instant` (ADR-0083 section 1): an instant
+// The latest session whose open is at or before `instant` (ADR-0088 section 1): an instant
 // exactly at 17:00 belongs to the session that opens then, and a weekend instant belongs to
 // Friday's session. A session's own open is at most one calendar day before its date, so the
 // correct date is never more than a couple of days behind the instant's own UTC date; the extra
@@ -94,7 +94,7 @@ export function forexSessionOfInstant(instant: Instant): TradingSession {
 export type Rollover = { at: Instant; weekday: RolloverWeekday };
 
 // Every Monday-to-Friday 17:00 New York instant `r` with `after < r <= upTo`, holiday or not
-// (ADR-0083 sections 1 and 6), ascending.
+// (ADR-0088 sections 1 and 6), ascending.
 export function forexRolloversInRange(after: Instant, upTo: Instant): Rollover[] {
   if (isAtOrBefore(upTo, after)) return [];
   const rollovers: Rollover[] = [];
@@ -109,7 +109,7 @@ export function forexRolloversInRange(after: Instant, upTo: Instant): Rollover[]
   return rollovers;
 }
 
-// Whether any forex session closes in `after < close <= upTo` (ADR-0083 section 5's stale
+// Whether any forex session closes in `after < close <= upTo` (ADR-0088 section 5's stale
 // rule): a session's close is exactly its date's rollover, so this is a rollover whose date is
 // not a skipped holiday. It stops at the first close past `after` instead of listing every
 // rollover up to `upTo`: a mark runs it once per rollover booking, against readings that can be

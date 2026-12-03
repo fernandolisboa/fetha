@@ -7,7 +7,7 @@ import {
   SWAP_NOT_MODELED_NOTE,
 } from "./forex-notes";
 
-describe("forex notes (ADR-0083 sections 5 and 6)", () => {
+describe("forex notes (ADR-0088 sections 5 and 6)", () => {
   it("names the pair and the session of a stale reading", () => {
     expect(stalePriceNote("EURUSD", "2024-07-01")).toEqual({
       code: "stale_price",
