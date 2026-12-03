@@ -246,6 +246,39 @@ describe("companyFundamentals: statuses", () => {
     ).toBe("computed");
   });
 
+  it("needs goodwill on a consolidated statement only", () => {
+    const withoutGoodwill = balance({ propertyPlantEquipment: "500", goodwill: null });
+    expect(readOne({ statements: [{ ...baseStatement, balance: withoutGoodwill }] })).toMatchObject(
+      { status: "incomplete_statement", capitalEmployed: null, returnOnCapital: null },
+    );
+    expect(
+      readOne({
+        statements: [{ ...baseStatement, basis: "individual", balance: withoutGoodwill }],
+      }),
+    ).toMatchObject({
+      status: "computed",
+      capitalEmployed: centavos(50000),
+      returnOnCapital: decimalString("0.200000"),
+    });
+  });
+
+  it("reads goodwill as zero on an individual statement, whatever it carries", () => {
+    // Capital: 500 (PP&E) + (300 intangibles - goodwill); 800 when goodwill counts as zero.
+    const withGoodwill = balance({
+      propertyPlantEquipment: "500",
+      intangibles: "300",
+      goodwill: "200",
+    });
+    expect(
+      readOne({ statements: [{ ...baseStatement, balance: withGoodwill }] }).capitalEmployed,
+    ).toBe(60000);
+    expect(
+      readOne({
+        statements: [{ ...baseStatement, basis: "individual", balance: withGoodwill }],
+      }).capitalEmployed,
+    ).toBe(80000);
+  });
+
   it("ignores non-controlling interest on an individual statement", () => {
     const minority = balance({ propertyPlantEquipment: "500", nonControllingInterest: "5000" });
     expect(readOne({ statements: [{ ...baseStatement, balance: minority }] }).enterpriseValue).toBe(

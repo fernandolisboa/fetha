@@ -352,19 +352,23 @@ const capitalLines = [
   "investmentProperty",
   "propertyPlantEquipment",
   "intangibles",
-  "goodwill",
 ] as const;
 
-// ADR-0087: `2.03.09` exists only on a consolidated statement and counts as zero on an individual one.
-function nonControllingInterest(statement: CompanyStatement): Decimal | null {
+// ADR-0087: `2.03.09` and `1.02.04.02` exist only on a consolidated statement and count as zero on
+// an individual one, whose chart keeps goodwill inside investments.
+function consolidatedOnly(
+  statement: CompanyStatement,
+  key: "nonControllingInterest" | "goodwill",
+): Decimal | null {
   if (statement.basis === "individual") return new Decimal(0);
-  const value = statement.balance.nonControllingInterest;
+  const value = statement.balance[key];
   return value === null ? null : new Decimal(value);
 }
 
-function capitalEmployedOf(balance: StatementBalance): Decimal | null {
-  const l = linesOf(balance, capitalLines);
-  if (l === null) return null;
+function capitalEmployedOf(statement: CompanyStatement): Decimal | null {
+  const l = linesOf(statement.balance, capitalLines);
+  const goodwill = consolidatedOnly(statement, "goodwill");
+  if (l === null || goodwill === null) return null;
   const workingCapital = l.currentAssets
     .minus(l.cash)
     .minus(l.shortTermInvestments)
@@ -375,12 +379,12 @@ function capitalEmployedOf(balance: StatementBalance): Decimal | null {
     .plus(l.longTermBiologicalAssets)
     .plus(l.investmentProperty)
     .plus(l.propertyPlantEquipment)
-    .plus(l.intangibles.minus(l.goodwill));
+    .plus(l.intangibles.minus(goodwill));
 }
 
 function enterpriseValueOf(marketCap: Decimal | null, statement: CompanyStatement): Decimal | null {
   const l = linesOf(statement.balance, enterpriseValueLines);
-  const minority = nonControllingInterest(statement);
+  const minority = consolidatedOnly(statement, "nonControllingInterest");
   if (marketCap === null || l === null || minority === null) return null;
   return marketCap
     .plus(l.shortTermDebt)
@@ -397,8 +401,8 @@ function isComplete(statement: CompanyStatement, ebit: Decimal | null): boolean 
     totalAssets !== null &&
     !new Decimal(totalAssets).isZero() &&
     linesOf(statement.balance, enterpriseValueLines) !== null &&
-    nonControllingInterest(statement) !== null &&
-    linesOf(statement.balance, capitalLines) !== null
+    consolidatedOnly(statement, "nonControllingInterest") !== null &&
+    capitalEmployedOf(statement) !== null
   );
 }
 
@@ -510,7 +514,7 @@ function readCompany(listing: CompanyListing, ctx: Context): Reading {
   }
 
   const ebit = trailingEbit(visible);
-  const capitalEmployed = capitalEmployedOf(newest.balance);
+  const capitalEmployed = capitalEmployedOf(newest);
   const marketCap = marketCapOf(listing, newest.filedCapital, ctx);
   const capValue = marketCap.status === null ? marketCap.value : null;
   const enterpriseValue = enterpriseValueOf(capValue, newest);
