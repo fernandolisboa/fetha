@@ -2569,7 +2569,7 @@ describe("walkForexBars: a stop-out on a bar that opened through the stop fills 
   const jpy = (date: string, ohlc: string): Candle => ({ ...candle(date, ohlc), ticker: "USDJPY" });
 
   it("closes at 148.500, the first price there was, not at the bar's low of 147.900", () => {
-    // 10,000.00 USD at 2% with a 100.5-pip stop (1.005 JPY, 0.0067651 USD a unit at the stop's
+    // 10,000.00 USD at 2% with a 100.5-pip stop (1.005 JPY, 0.0067450 USD a unit at the stop's
     // conversion): 29,000 units, entry 150.005, stop 149.000. At 2.95:1 the used margin is
     // 29,000 / 2.95 = 9,830.51 USD; with a stop-out level of 1 the account is not out at the fill
     // bar (equity 10,000.00) but is at 148.500: 10,000.00 + (148.500 - 150.005) x 29,000 / 148.500
@@ -2642,6 +2642,53 @@ describe("walkForexBars: a stop-out on a bar that opened through the stop fills 
     // The fill is half of 2 pips (0.010) plus 0.5 pips (0.005) below the open.
     expect(result.operations).toMatchObject([
       { units: 28_000, closeReason: "stop_out", exitReference: "148.500", exit: "148.485" },
+    ]);
+  });
+
+  it("mirrors it for a short: closes at the open plus half the spread and the slippage", () => {
+    // Signalled at 149.995 (close below 150), filled at 149.995 - 0.010 - 0.005 = 149.980 with
+    // the stop 1.005 above the open mid, 151.000. The round trip 0.030 JPY risks
+    // 1.035 / 151.000 = 0.0068543 USD a unit: 200.00 USD sizes 29,000 units. At 2.95:1 the used
+    // margin is 9,830.51 USD: not out at the fill bar's high, 150.000 (equity 9,996.13), out at
+    // the 151.500 open: 10,000.00 - (151.500 - 149.980) x 29,000 / 151.500 = 9,709.04. The fill
+    // buys half of 2 pips (0.010) plus 0.5 pips (0.005) above the open.
+    const strategy = definition({
+      short: { entry: closeBelow("150"), exit: [pipsStop("100.5")] },
+    });
+    const result = run(
+      forexView({
+        candles: [
+          jpy("2024-07-01", "150.000 150.100 149.900 149.995"),
+          jpy("2024-07-02", "149.995 150.000 149.900 149.950"),
+          jpy("2024-07-03", "151.500 152.100 151.400 151.800"),
+        ],
+      }),
+      config(
+        strategy,
+        { from: "2024-07-01", to: "2024-07-03" },
+        {
+          instrument: {
+            pair: "USDJPY",
+            spreadPips: decimalString("2"),
+            margin: { kind: "leverage", ratio: decimalString("2.95") },
+          },
+          account: { currency: "USD", stopOutLevel: decimalString("1") },
+          slippagePips: decimalString("0.5"),
+        },
+      ),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        side: "sell",
+        units: 29_000,
+        limitedBy: "risk",
+        entry: "149.980",
+        stop: "151.000",
+        closedAt: closeOf("2024-07-03"),
+        closeReason: "stop_out",
+        exitReference: "151.500",
+        exit: "151.515",
+      },
     ]);
   });
 });

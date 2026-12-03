@@ -49,6 +49,7 @@ import {
   forexCandleSlotsInRange,
   forexCandleSlotsOf,
   forexRolloversInRange,
+  forexSessionExists,
   forexSessionForDate,
   forexSessionsInRange,
 } from "./calendar";
@@ -231,7 +232,7 @@ function periodSpanError(
   const perSession = slotsPerSession(timeframe);
   let slots = 0;
   for (let date = period.from; date <= period.to; date = addDays(date, 1)) {
-    if (forexSessionForDate(date)) slots += perSession;
+    if (forexSessionExists(date)) slots += perSession;
     if (slots > MAX_PERIOD_SLOTS) {
       return invalidInput(
         "config.period",
@@ -1134,9 +1135,6 @@ export function walkForexBars(input: RunForexBacktestInput): Result<ForexBarLoop
 
   const bars = barsOf(view.candles, pair, definition.timeframe, end);
   if (!bars.ok) return bars;
-  const indicators = definitionIndicators(definition);
-  const tooMuchWork = readingWorkError(indicators, bars.value.length);
-  if (tooMuchWork) return err(tooMuchWork);
   const first = bars.value.findIndex((bar) => bar.candle.session >= period.from);
   if (first === -1) {
     return err({
@@ -1150,6 +1148,11 @@ export function walkForexBars(input: RunForexBacktestInput): Result<ForexBarLoop
       },
     });
   }
+  // Each reading costs its own window whatever history precedes it, so the bars walked, from
+  // the period's first bar to its end, are what a run pays for; its warm-up bars are only read.
+  const indicators = definitionIndicators(definition);
+  const tooMuchWork = readingWorkError(indicators, bars.value.length - first);
+  if (tooMuchWork) return err(tooMuchWork);
 
   const pipSize = pipSizeOf(instrument);
   const spreadPips = assertDefined(instrument.spreadPips, "walkForexBars: a spread is required");

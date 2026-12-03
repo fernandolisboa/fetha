@@ -5,11 +5,12 @@ import { warmUpCandleCount } from "../indicator-warm-up";
 import { invariant } from "../invariant";
 
 // The loop recomputes each distinct reading from its whole trailing window at every bar
-// (ADR-0048), so a run costs bars x the sum of the windows, each weighted by its kind's cost per
-// window candle: roughly one unit a microsecond, measured on 2026-12-03 as the worst cost per
-// window candle at any length from 1 to 500, which for short windows is mostly the fixed cost of
-// one reading. The budget keeps the worst admitted run near two minutes on one core, under the
-// route's `maxDuration` of 300 s.
+// (ADR-0048), so a run costs the bars it walks x the sum of the windows, each weighted by its
+// kind's cost per window candle. Measured on 2026-12-03 on one core of the reference machine, the
+// worst cost of a unit is about one microsecond: 0.4 to 1.0 for a reading alone at any length from
+// 1 to 500 (short windows are mostly the fixed cost of one reading), 0.5 to 0.8 inside a run. The
+// slowest admitted run measured, rsi(1..21) over 20,000 walked 60m bars (110.9M units), took 85 s,
+// under the route's `maxDuration` of 300 s.
 export const READING_WORK_BUDGET = 120_000_000;
 
 function weight(indicator: IndicatorSpec): number {
@@ -25,7 +26,7 @@ function weight(indicator: IndicatorSpec): number {
       return 4;
     case "bollinger_upper":
     case "bollinger_lower":
-      return 8;
+      return 12;
     case "adx":
       return 24;
     case "iv_rank":

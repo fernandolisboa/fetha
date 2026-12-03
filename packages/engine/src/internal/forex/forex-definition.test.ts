@@ -502,4 +502,31 @@ describe("forexDefinitionError: the document's own fields and its decimal string
     });
     expect(JSON.stringify(error).length).toBeLessThan(200);
   });
+
+  describe("the name counts Unicode code points, as the contracts' z.string().max(120) does", () => {
+    const named = (name: string) => ({ ...definition({ long: side(pipsStop) }), name });
+
+    it.each([
+      { label: "119 letters and an emoji (121 UTF-16 units)", name: `${"a".repeat(119)}😀` },
+      { label: "120 emoji (240 UTF-16 units)", name: "😀".repeat(120) },
+      { label: "120 lone high surrogates, one code point each", name: "\uD800".repeat(120) },
+    ])("admits $label", ({ name }) => {
+      expect(forexDefinitionError(named(name))).toBeNull();
+    });
+
+    it.each(["😀".repeat(121), "\uD800".repeat(121), `${"😀".repeat(119)}\uD800\uD800`])(
+      "refuses 121 code points",
+      (name) => {
+        expect(forexDefinitionError(named(name))).toMatchObject({ path: `${PATH}.name` });
+      },
+    );
+
+    it("refuses a name of 10,000,000 characters without counting it", () => {
+      const started = Date.now();
+      expect(forexDefinitionError(named("😀".repeat(5_000_000)))).toMatchObject({
+        path: `${PATH}.name`,
+      });
+      expect(Date.now() - started).toBeLessThan(50);
+    });
+  });
 });

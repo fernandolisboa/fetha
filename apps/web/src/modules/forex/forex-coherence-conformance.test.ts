@@ -264,7 +264,8 @@ describe("forex coherence conformance: contracts vs engine (ADR-0089 section 1)"
 // refuse; the messages are each side's own, and the paths agree up to a prefix: a bound inside a
 // condition is reported at the condition by the engine, and a write-edge refine at the document
 // by the schema.
-const boundFixtures: { name: string; definition: ForexStrategyDefinition }[] = [
+// `accepted` marks a fixture at a bound that both sides must admit; every other one both refuse.
+const boundFixtures: { name: string; definition: ForexStrategyDefinition; accepted?: true }[] = [
   {
     name: "an indicator of length 0 inside an entry condition",
     definition: definition({
@@ -292,6 +293,20 @@ const boundFixtures: { name: string; definition: ForexStrategyDefinition }[] = [
     definition: { ...definition({ long: side(STOP) }), name: "" },
   },
   {
+    name: "a name of 119 letters and an emoji: 120 code points in 121 UTF-16 units",
+    definition: { ...definition({ long: side(STOP) }), name: `${"a".repeat(119)}😀` },
+    accepted: true,
+  },
+  {
+    name: "a name of 120 emoji: 120 code points in 240 UTF-16 units",
+    definition: { ...definition({ long: side(STOP) }), name: "😀".repeat(120) },
+    accepted: true,
+  },
+  {
+    name: "a name of 121 emoji: 121 code points",
+    definition: { ...definition({ long: side(STOP) }), name: "😀".repeat(121) },
+  },
+  {
     name: `an \`or\` of ${String(MAX_FOREX_CONDITION_NODES)} compares, one node over the cap`,
     definition: definition({
       long: {
@@ -307,11 +322,16 @@ const boundFixtures: { name: string; definition: ForexStrategyDefinition }[] = [
   },
 ];
 
-describe("forex bound conformance: contracts and engine both refuse (ADR-0089 section 1)", () => {
-  it.each(boundFixtures)("$name", async ({ definition: value }) => {
+describe("forex bound conformance: contracts and engine refuse or admit together (ADR-0089 section 1)", () => {
+  it.each(boundFixtures)("$name", async ({ definition: value, accepted }) => {
     const contracts = forexStrategyDefinitionInputSchema.safeParse(value);
     const { definitionError } = await engineDefinitionError(value);
 
+    if (accepted) {
+      expect(contracts.success).toBe(true);
+      expect(definitionError).toBeNull();
+      return;
+    }
     expect(contracts.success).toBe(false);
     expect(definitionError).not.toBeNull();
     const schemaPath = prefixed(contracts.error?.issues[0]?.path ?? []);

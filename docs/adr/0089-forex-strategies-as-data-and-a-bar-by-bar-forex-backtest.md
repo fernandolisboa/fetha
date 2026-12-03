@@ -89,7 +89,8 @@ fixture matrix, as `coherence-conformance.test.ts` does for B3, and holds both l
 checks the definition at the input edge, before it reads the view, bounds before coherence, and
 returns the first issue as `invalid_input` under `config.strategy.definition`. Besides the
 coherence rules it mirrors what the schema bounds, because a run must never throw on it: an
-`instrument` other than `fx_pair`, a `name` of 0 or more than 120 characters, `sizing.fraction`
+`instrument` other than `fx_pair`, a `name` of 0 or more than 120 Unicode code points (the unit
+`z.string().max()` counts in, so both sides admit and refuse the same names), `sizing.fraction`
 (checked in the schema's order, before coherence), the indicator minimums (a length of at least 1,
 a Bollinger length of at least 2 with positive `deviations`), a malformed condition constant, a
 condition deeper than 6 (contracts' `MAX_CONDITION_DEPTH`), a definition holding more than 200
@@ -382,20 +383,28 @@ instant `end` is the close of the last forex session at or before `period.to`.
 reading.
 
 - **Indicator work budget** (`internal/forex/forex-reading-work.ts`). The loop recomputes each
-  distinct reading from its whole trailing window at every bar (ADR-0048: a recursive reading must
-  not depend on history before its window), so a run costs the bars times the sum of the windows.
-  The engine estimates `work = bars up to the period's end × Σ over distinct specs of
-(warmUpCandleCount × weight)` and refuses above `READING_WORK_BUDGET` (120,000,000), at
+  distinct reading from its whole trailing window at every bar it walks (ADR-0048: a recursive
+  reading must not depend on history before its window), and a reading costs its own window
+  whatever history precedes it, so a run costs the bars walked times the sum of the windows. The
+  engine estimates `work = bars walked × Σ over distinct specs of (warmUpCandleCount × weight)`,
+  the bars walked running from the period's first bar to its end (the warm-up bars before it are
+  read, never walked), and refuses above `READING_WORK_BUDGET` (120,000,000), at
   `config.strategy.definition`, before any reading is computed. The weights per window candle are
-  `donchian_*` 1, `ema` 2, `sma`, `atr` and `rsi` 4, `bollinger_*` 8 and `adx` 24. One unit is
-  roughly a microsecond on the development machine, measured on 2026-12-03 as the worst cost per
-  window candle at any length from 1 to 500; the worst admitted run takes about 83 s on one core.
-  At 20,000 bars the reference strategies cost: trend 29.6M units (8.7 s), Donchian 10.9M (7.5 s),
-  mean reversion 104.96M (62.6 s); `adx(500)` on 20,000 bars is refused (about 98 ms per bar,
-  about 1,400 s). The constants are engine-internal and not in the frozen block: only the engine
-  knows `warmUpCandleCount`, so the web cannot compute the estimate. A budget and not a
-  checkpoint, because chunking would add resume state to the frozen interface for a run the
-  budget keeps under the route's `maxDuration`.
+  `donchian_*` 1, `ema` 2, `sma`, `atr` and `rsi` 4, `bollinger_*` 12 and `adx` 24. Measured on
+  2026-12-03 on one core of the development machine (a reference machine: a Vercel function may
+  be slower), a unit costs at most about a microsecond. Alone, the worst cost of a unit over
+  lengths 1 to 500 is `ema` 1.03 µs (at length 2), `rsi` 0.91, `atr` 0.91, `adx` 0.80,
+  `donchian_*` 0.79, `bollinger_*` 0.68 and `sma` 0.50, mostly the fixed cost of one reading on
+  short windows; inside a run a unit costs 0.5 to 0.8 µs. The slowest admitted run measured is
+  `rsi(1..21)` over 20,000 walked `60m` bars (110.9M units): 85 s. At the budget, 398
+  `bollinger_*(3)` specs that differ only in `deviations` (8,375 walked bars) take 63 s and
+  `ema(1..44)` over 20,000 walked bars 59 s. At 20,000 walked bars the reference strategies cost:
+  trend 29.6M units (8.8 s), Donchian 10.9M (7.9 s), mean reversion 108.16M (66.1 s); `adx(500)`
+  over 20,000 walked bars is refused (about 98 ms per bar, about 1,400 s). The constants are
+  engine-internal and not in the frozen block: only the engine knows `warmUpCandleCount`, so the
+  web cannot compute the estimate. A budget and not a checkpoint, because chunking would add
+  resume state to the frozen interface for a run the budget keeps under the route's
+  `maxDuration`.
 - **Period bound.** A period whose sessions hold more than `2 × MAX_FOREX_BACKTEST_BARS` slots of
   the strategy's timeframe is refused at `config.period`: the curve, the walk-forward windows and
   the `missing_bars` count scale with the period, not with the bars. `D1` never binds (1987 to
@@ -629,8 +638,10 @@ bar (rule 4) loses to a stop-out its extreme reaches. A bar on which the stop wa
 
 After a stop-out the run continues on the remaining cash; an entry with no positive equity is
 `unsizeable`. `negative_cash` is recorded whenever an exit inside the run leaves cash below zero, a gap or not;
-the `period_end` valuation is not a trade and does not raise it (`non_positive_equity` reports that
-state).
+the `period_end` valuation is not a trade and does not raise it. The state it leaves shows in the
+curve's last point in every run, and `non_positive_equity` reports it on a run long enough to be
+annualized (126 observed sessions or more; below that, section 9's metrics add
+`short_window_not_annualized` alone).
 
 ### 9. Equity, metrics and walk-forward (question 16)
 
@@ -868,9 +879,11 @@ labels the rate's date. Both ADRs say the same thing.
   need. Today `hourlyBars` asks only for the newest `count` bars, so a backfill needs the
   adapters to page backwards.
 - **Cost.** Recursive readings over trailing windows cost about `warmUpCandleCount` steps per
-  bar (`12N` for `adx`), and a run costs the bars times the sum of its readings' windows. The
-  work budget of section 5 keeps the worst admitted run near 83 s on one core; the three
-  reference strategies at 20,000 bars are measured there. If a run outgrows a request, memoise
+  bar (`12N` for `adx`), and a run costs the bars it walks, from the period's first bar to its
+  end, times the sum of its readings' windows; warm-up bars are read, not walked. The work budget
+  of section 5 keeps the slowest admitted run measured, `rsi(1..21)` over 20,000 walked `60m`
+  bars, at 85 s on one core of the development machine; the three reference strategies at 20,000
+  walked bars take 8.8 s, 7.9 s and 66.1 s there. If a run outgrows a request, memoise
   readings per bar before considering a checkpoint.
 - **D1 fills land on the 17:00 roll**, where retail spreads widen; the spread the user sets
   should be the one their broker shows at that hour. The strategy page says so.
@@ -890,7 +903,11 @@ labels the rate's date. Both ADRs say the same thing.
   Also, from the review of part 2:
   - **Clamp before calling.** The route clamps the period to the cached data before calling (the
     period bound, section 5), and applies `MAX_FOREX_BACKTEST_BARS` to the bar query, warm-up
-    included, before fetching.
+    included, before fetching. A `D1` period is never refused by the slot bound, so the clamp is
+    what keeps it small: without it two bars a century apart yield about 29,000 curve points.
+  - **Size the route to the worst run.** The per-user rate limit on the run route is sized to a
+    run that can cost about 100 s of CPU, and the worst admitted definition (section 5) is
+    benchmarked on a real Vercel function before the route's `maxDuration` is fixed.
   - **Parse at the edge.** The request is parsed with the contracts input schemas, its body size
     capped, and parse exceptions caught: a `not` chain thousands deep overflows the stack inside
     Zod before the depth refine runs (existing `condition.ts` behaviour). A stored copy is
@@ -1008,8 +1025,9 @@ inside the sections they belong to; the sections of part 1's text that changed a
   bound.
 - Section 8: the stop-out test at the stop's reference, the target the bar opened through,
   `intrabar_stop_assumed` and `negative_cash`; a stop-out at an open that gapped through the
-  stop fills at the open; a zero used margin is never stopped out; the `period_end` valuation
-  does not raise `negative_cash`.
+  stop fills at the open, for a long and a short alike; a zero used margin is never stopped out;
+  the `period_end` valuation does not raise `negative_cash`, and `non_positive_equity` reports
+  the state it leaves only on a run long enough to be annualized.
 - Delivery, part 2, item 7: the stub swap was already done.
 - Section 1, Coherence: how the engine's mirror checks the definition (bounds, then coherence).
 - Section 5, step 5 and step 6: no entry or `signalAtEnd` before the first tradable bar.
@@ -1020,9 +1038,15 @@ inside the sections they belong to; the sections of part 1's text that changed a
   notes.
 - Delivery, part 2, item 6: what I7 asserts.
 - Section 5, "What bounds a run" (and sections 2 and 4): the indicator work budget, the period
-  bound and the 32-character decimal cap bound a run, not `MAX_FOREX_BACKTEST_BARS` alone.
+  bound and the 32-character decimal cap bound a run, not `MAX_FOREX_BACKTEST_BARS` alone. The
+  budget counts the bars walked, from the period's first bar to its end, not the warm-up;
+  `bollinger_*` weighs 12; the costs are re-measured, the slowest admitted run being
+  `rsi(1..21)` over 20,000 walked `60m` bars (85 s).
 - Section 1, Coherence: the engine mirror also refuses a bad `instrument`, `name`, condition
-  constant, depth, node count and strategy `id`; contracts no longer exports kind arrays.
+  constant, depth, node count and strategy `id`; contracts no longer exports kind arrays. The
+  `name` bound is 1 to 120 Unicode code points on both sides.
+- Consequences, "Left to #415": the run route's rate limit and `maxDuration` are sized to the
+  worst admitted run, and the period clamp is what bounds a `D1` curve.
 - Section 9: marks are at the close mid, and `exposure` reads the held flag at a session's last
   bar.
 - Section 12: the reference URL rule and the deep-frozen catalog.

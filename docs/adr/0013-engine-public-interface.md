@@ -3950,7 +3950,12 @@ earlier bound stays internal because only the engine enforces it; this one the w
 since it caps a request before fetching bars, and the one copy lives where it is enforced. A run
 handed more bars than that is `invalid_input`. The bound caps the bars a call is handed, not its
 cost; the work budget and the period bound (`READING_WORK_BUDGET` and the slot limit) stay
-engine-internal, since only the engine knows each indicator's warm-up window.
+engine-internal, since only the engine knows each indicator's warm-up window. The budget counts
+the bars a run walks, from the period's first bar to its end, times each reading's window weighted
+by kind (`bollinger_*` 12); warm-up bars are read, not walked. Measured on one core of the
+development machine, the slowest admitted run is `rsi(1..21)` over 20,000 walked `60m` bars, 85 s,
+and the three reference strategies at 20,000 walked bars take 8.8 s, 7.9 s and 66.1 s (ADR-0089
+section 5).
 
 The method follows the frozen view-reading shape: the `row.asOf <= at` visibility rule with the
 run's end instant as `at`, `Provenance` on the artifact whose `truncated` reports the view's

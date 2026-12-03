@@ -15,6 +15,7 @@ import { parseDecimalInput, positiveDecimalError, unitIntervalError } from "./fo
 const PATH = "config.strategy.definition";
 const MAX_EXITS_PER_SIDE = 10;
 const MAX_TIME_EXIT_BARS = 500;
+// In Unicode code points, the unit `z.string().max()` counts in.
 const MAX_NAME_LENGTH = 120;
 // `MAX_CONDITION_DEPTH` in `@fetha/contracts`'s `condition.ts`, by value: every walk over a
 // condition below recurses, so a deeper one must be refused before any of them runs.
@@ -170,12 +171,23 @@ function exitBoundsError(rule: ForexExitRule, path: string): EngineError | null 
   }
 }
 
+const SURROGATE_PAIR = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
+
+// A code point is one or two UTF-16 units (two for a well-formed surrogate pair, one for anything
+// else, as Zod counts), so a name over twice the maximum in units is refused before its code
+// points are counted.
+function isNameLength(name: string): boolean {
+  if (name.length < 1 || name.length > 2 * MAX_NAME_LENGTH) return false;
+  const pairs = name.match(SURROGATE_PAIR)?.length ?? 0;
+  return name.length - pairs <= MAX_NAME_LENGTH;
+}
+
 // The bounds `forexStrategyDefinitionSchema` parses before it refines.
 function boundsError(definition: ForexStrategyDefinition): EngineError | null {
   const instrument: string = definition.instrument;
   if (instrument !== "fx_pair") return invalidInput(`${PATH}.instrument`, "must be fx_pair");
   const name: unknown = definition.name;
-  if (typeof name !== "string" || name.length < 1 || name.length > MAX_NAME_LENGTH) {
+  if (typeof name !== "string" || !isNameLength(name)) {
     return invalidInput(`${PATH}.name`, `must be from 1 to ${String(MAX_NAME_LENGTH)} characters`);
   }
   if (!(forexTimeframes as readonly string[]).includes(definition.timeframe)) {
