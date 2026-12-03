@@ -98,6 +98,15 @@ const PTAX_NEWEST_START_BUDGET_FRACTION = 0.75;
 // ends before the route's own deadline, and the files left are read next run.
 const CVM_FUNDAMENTALS_START_BUDGET_FRACTION = 0.8;
 const CVM_FUNDAMENTALS_FILE_DEADLINE_FRACTION = 0.85;
+// Runs after ptax and before cvm_fundamentals (docs/adr/0091): not session-bound, but gated by
+// a start deadline the same way cvm_filings/cvm_fundamentals are, via `runSessionBoundSource`
+// with a single marker. No later than 76% of maxDurationMs (228 s of a 300 s run) — well after
+// every earlier source's own start budget — and no issuer is attempted once 79% (237 s) passes;
+// an issuer already in flight finishes on its own request timeout (bounded, ~15 s, doubled once
+// for a retry only when comfortably more than 30 s of budget remains), so the worst case lands
+// around 252 s, before the route's own deadline and before cvm_fundamentals' 80%/85% start.
+const PROVENTOS_START_BUDGET_FRACTION = 0.76;
+const PROVENTOS_HARD_STOP_FRACTION = 0.79;
 const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([
   "iv_index",
   "cvm_filings",
@@ -863,6 +872,31 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     outcome: mergeOutcomes("ptax", [ptaxOlderResult.outcome, ptaxNewestResult.outcome]),
   };
 
+  // Not session-bound (docs/adr/0091): one issuer-rotation attempt per invocation, reported
+  // under today's own calendar date as its "session", like `runSessionBoundSource`'s other
+  // cumulative callers (cvm_filings, cvm_fundamentals below). Off the critical path, so a
+  // stalled B3 issuer never turns the cron red. `runProventos` itself never advances an
+  // issuer's `last_fetched_at` unless its fetch actually succeeded, and throws when every issuer
+  // it attempted failed — which `runSource` then records as `failed`, not `succeeded`, so a
+  // later same-day invocation (the owner's manual trigger) retries those exact issuers; only a
+  // `succeeded` run for the day's key is ever skipped.
+  const proventosMarker = now.toISOString().slice(0, 10);
+  const proventosResult = await runSessionBoundSource(
+    db,
+    "proventos",
+    [proventosMarker],
+    maxDurationMs,
+    () =>
+      runProventos(
+        db,
+        options.cashDistributionCandidateTickers ?? [],
+        fetchImpl,
+        startedAt + maxDurationMs * PROVENTOS_HARD_STOP_FRACTION,
+      ),
+    startedAt + maxDurationMs * PROVENTOS_START_BUDGET_FRACTION,
+  );
+  const proventosOutcome = proventosResult.outcome;
+
   // Cumulative yearly files like cvm_filings: the first session attempted
   // reads them and every other gap shares its outcome. Like cvm_filings it
   // stays out of `ok` (docs/adr/0083).
@@ -898,19 +932,6 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
         ])
       : fundamentalsResult.outcome;
 
-  // Not session-bound (docs/adr/0091): one issuer-rotation attempt per
-  // invocation, reported like cvm_filings/cvm_fundamentals under today's
-  // date. Off the critical path, so a stalled B3 issuer never turns the
-  // cron red; the owner's manual re-run and tomorrow's cron both retry
-  // whatever this run's 80-issuer cap left out.
-  const proventosOutcome = await runSource(
-    db,
-    "proventos",
-    now.toISOString().slice(0, 10),
-    maxDurationMs,
-    () => runProventos(db, options.cashDistributionCandidateTickers ?? [], fetchImpl),
-  );
-
   // A source that is fully caught up drains no gaps this invocation
   // (`cotahistSessions` is empty), so `okSessions` is empty too even though a
   // previous run already succeeded on the newest session; falling back to
@@ -940,8 +961,8 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     session ? await withNewestSessionComputed(db, ivIndexOutcome, session) : ivIndexOutcome,
     cvmResult.outcome,
     ptaxResult.outcome,
-    fundamentalsOutcome,
     proventosOutcome,
+    fundamentalsOutcome,
   ];
 
   // iv_index errors stay out of `ok` the same way cotahistSucceeded keeps
