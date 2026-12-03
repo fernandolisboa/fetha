@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { engine } from "@fetha/engine";
+import { describe, expect, it, vi } from "vitest";
 
 import { forexTradingHourSet, latestClosedHourlyBar } from "./forex-calendar";
 
@@ -38,10 +39,14 @@ describe("forexTradingHourSet", () => {
     expect(times.map((at) => hours.has(at.getTime()))).toEqual([false, false, true]);
   });
 
-  it("asks the engine per date present, so a decades-wide outlier stays cheap", () => {
-    const started = performance.now();
+  it("asks the engine per date present, so a decades-wide outlier stays a one-day range", () => {
+    const calendar = vi.spyOn(engine, "forexCalendar");
     forexTradingHourSet([new Date("1990-01-02T10:00:00Z"), new Date("2026-12-01T10:00:00Z")]);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(calendar.mock.calls.map(([input]) => [input.from, input.to])).toEqual([
+      ["1990-01-02", "1990-01-03"],
+      ["2026-12-01", "2026-12-02"],
+    ]);
+    calendar.mockRestore();
   });
 });
 
