@@ -64,6 +64,19 @@ function accumulate<T>(
   }
 }
 
+export function collectionTruncationReport<T>(
+  rows: readonly T[],
+  tickerOf: (row: T) => Ticker,
+  asOfOf: (row: T) => Instant,
+  collection: MarketViewCollection,
+  instruments: readonly Ticker[],
+  at: Instant,
+): TruncationReport[] {
+  const out: TruncationReport[] = [];
+  accumulate(rows, tickerOf, asOfOf, collection, new Set(instruments), at, out);
+  return out;
+}
+
 export function batchTruncationReport(input: BatchTruncationInput): TruncationReport[] {
   const instrumentSet = new Set(input.instruments);
   const out: TruncationReport[] = [];

@@ -19,7 +19,13 @@ import { sentimentForInstrument } from "./queries";
 import { recordFinalFilingLabel } from "./repositories/filing-label-repository";
 import { insertNewsArticles } from "./repositories/news-repository";
 import { runSentimentJob } from "./run-sentiment-job";
-import { filingLabels, newsArticles, newsTonePoints, sentimentFetches } from "./schema";
+import {
+  filingLabels,
+  newsArticles,
+  newsProviderRequests,
+  newsTonePoints,
+  sentimentFetches,
+} from "./schema";
 import { sentimentUniverse } from "./universe";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +43,7 @@ const radarCleanups: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
   const db = getDb();
+  await db.delete(newsProviderRequests);
   for (const cleanup of radarCleanups.splice(0)) {
     await cleanup();
   }
@@ -739,6 +746,93 @@ describe("refreshProviderArticles", () => {
       now: new Date(Date.now() + 21 * 60 * 60 * 1000),
     });
     expect(later).toMatchObject({ refreshed: 2, articles: 0 });
+  });
+});
+
+describe("refreshProviderArticles within the provider's daily quota (docs/adr/0065 addendum)", () => {
+  const HOUR_MS = 60 * 60 * 1000;
+
+  async function spentRequests(count: number, hoursAgo: number): Promise<void> {
+    await getDb()
+      .insert(newsProviderRequests)
+      .values(
+        Array.from({ length: count }, () => ({
+          provider: "marketaux" as const,
+          requestedAt: new Date(Date.now() - hoursAgo * HOUR_MS),
+        })),
+      );
+  }
+
+  async function requestsOnRecord(): Promise<number> {
+    return (await getDb().select().from(newsProviderRequests)).length;
+  }
+
+  it("stops at 80 requests over the last 24 hours and forgets older ones", async () => {
+    const fixture = await company();
+    fixture.tickers.push(`${randomLetters(4)}3`);
+    await spentRequests(79, 23);
+    await spentRequests(5, 25);
+    const { provider, latestArticles } = fakeProvider(() => []);
+
+    const outcome = await refreshProviderArticles(getDb(), {
+      provider,
+      tickers: fixture.tickers,
+      watchedTickers: fixture.tickers,
+      now: new Date(),
+      deadlineAt: deadline(),
+    });
+
+    expect(latestArticles).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({
+      status: "budget_spent",
+      refreshed: 1,
+      articles: 0,
+      failed: 0,
+      deferred: 2,
+    });
+    expect(await requestsOnRecord()).toBe(80);
+  });
+
+  it("counts a request that came back rate limited", async () => {
+    const fixture = await company();
+    const latestArticles = vi.fn<NewsSentimentProvider["latestArticles"]>(() =>
+      Promise.resolve({ kind: "rate_limited" }),
+    );
+
+    const outcome = await refreshProviderArticles(getDb(), {
+      provider: { name: "marketaux", latestArticles },
+      tickers: fixture.tickers,
+      watchedTickers: fixture.tickers,
+      now: new Date(),
+      deadlineAt: deadline(),
+    });
+
+    expect(outcome).toMatchObject({ status: "rate_limited", deferred: 2 });
+    expect(await requestsOnRecord()).toBe(1);
+  });
+
+  it("gives the last request to only one of two overlapping runs", async () => {
+    const first = await company();
+    const second = await company(1);
+    await spentRequests(79, 1);
+    const { provider, latestArticles } = fakeProvider(() => []);
+    const run = (tickers: string[]) =>
+      refreshProviderArticles(getDb(), {
+        provider,
+        tickers,
+        watchedTickers: tickers,
+        now: new Date(),
+        deadlineAt: deadline(),
+      });
+
+    const outcomes = await Promise.all([run(first.tickers), run(second.tickers)]);
+
+    expect(latestArticles).toHaveBeenCalledTimes(1);
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([
+      "budget_spent",
+      "budget_spent",
+    ]);
+    expect(await requestsOnRecord()).toBe(80);
   });
 });
 

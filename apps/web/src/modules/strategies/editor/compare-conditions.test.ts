@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decimalStringSchema, type Condition } from "@fetha/contracts";
+import { decimalStringSchema, strategyDefinitionSchema, type Condition } from "@fetha/contracts";
 
 import {
   compareConditionsToEntry,
@@ -105,5 +105,75 @@ describe("toEditableExitCondition / fromEditableExitCondition", () => {
     const editable = toEditableExitCondition(notEntry);
     expect(editable).toEqual({ editable: false, original: notEntry });
     expect(fromEditableExitCondition(editable)).toBe(notEntry);
+  });
+});
+
+describe("a condition holding an indicator the editor cannot draw", () => {
+  const belowLowerBand: CompareCondition = {
+    kind: "compare",
+    left: { kind: "price", field: "close" },
+    comparator: "<",
+    right: {
+      kind: "indicator",
+      indicator: {
+        kind: "bollinger_lower",
+        length: 20,
+        deviations: decimalStringSchema.parse("2"),
+      },
+    },
+  };
+
+  it("keeps a single compare entry byte-for-byte as read-only", () => {
+    const editable = toEditableEntry(belowLowerBand);
+    expect(editable).toEqual({ editable: false, original: belowLowerBand });
+    expect(fromEditableEntry(editable)).toBe(belowLowerBand);
+  });
+
+  it("round-trips a parsed definition holding a bollinger_lower condition unchanged", () => {
+    const definition = strategyDefinitionSchema.parse({
+      name: "Bollinger reversion",
+      timeframe: "D1",
+      entry: {
+        kind: "compare",
+        left: { kind: "price", field: "close" },
+        comparator: "<",
+        right: {
+          kind: "indicator",
+          indicator: { kind: "bollinger_lower", length: 20, deviations: "2" },
+        },
+      },
+      structureId: "stock",
+      strikes: [],
+      sizing: { kind: "fixed_fractional", fraction: "0.10" },
+      exit: [],
+      adjustments: [],
+    });
+    const saved = { ...definition, entry: fromEditableEntry(toEditableEntry(definition.entry)) };
+    expect(saved).toEqual(definition);
+    expect(saved.entry).toBe(definition.entry);
+  });
+
+  it("keeps a flat and-of-compares byte-for-byte as read-only when one compare holds it", () => {
+    const entry: Condition = { kind: "and", conditions: [closeAboveSma, belowLowerBand] };
+    const editable = toEditableEntry(entry);
+    expect(editable).toEqual({ editable: false, original: entry });
+    expect(fromEditableEntry(editable)).toBe(entry);
+  });
+
+  it("keeps a compare exit condition byte-for-byte as read-only", () => {
+    const adxCompare: CompareCondition = {
+      kind: "compare",
+      left: { kind: "indicator", indicator: { kind: "adx", length: 14 } },
+      comparator: ">",
+      right: { kind: "constant", value: decimalStringSchema.parse("25") },
+    };
+    const editable = toEditableExitCondition(adxCompare);
+    expect(editable).toEqual({ editable: false, original: adxCompare });
+    expect(fromEditableExitCondition(editable)).toBe(adxCompare);
+  });
+
+  it("still edits a compare of the indicators the editor draws", () => {
+    expect(toEditableEntry(closeAboveSma).editable).toBe(true);
+    expect(toEditableExitCondition(rsiBelow30).editable).toBe(true);
   });
 });

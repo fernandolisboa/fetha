@@ -5,7 +5,7 @@ import {
   type ProviderResult,
   type QuotaLimits,
 } from "../../forex-data-provider";
-import { isForexTradingHour } from "../../forex-calendar";
+import { forexTradingHourSet } from "../../forex-calendar";
 import { forexPairLabel, type ForexHourlyBar, type ForexPair } from "../../forex-types";
 
 import {
@@ -61,12 +61,16 @@ export function parseTwelveDataTimeSeries(
   if (!parsed.success) {
     return { kind: "failed", reason: "unexpected_shape" };
   }
-  const bars = parsed.data.values
-    .map((value) => ({
-      time: new Date(`${value.datetime.replace(" ", "T")}Z`),
-      mid: { open: value.open, high: value.high, low: value.low, close: value.close },
-    }))
-    .filter((bar) => bar.time.getTime() + HOUR_MS <= now.getTime() && isForexTradingHour(bar.time))
+  const values = parsed.data.values.map((value) => ({
+    time: new Date(`${value.datetime.replace(" ", "T")}Z`),
+    mid: { open: value.open, high: value.high, low: value.low, close: value.close },
+  }));
+  const tradingHours = forexTradingHourSet(values.map((value) => value.time));
+  const bars = values
+    .filter(
+      (bar) =>
+        bar.time.getTime() + HOUR_MS <= now.getTime() && tradingHours.has(bar.time.getTime()),
+    )
     .sort((a, b) => a.time.getTime() - b.time.getTime())
     .map((bar): ForexHourlyBar => ({
       time: bar.time.toISOString(),

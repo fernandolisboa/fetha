@@ -1,5 +1,5 @@
 {
-  "id": "aca70b0f-ec0c-49c4-9b52-d8cc314ad012",
+  "id": "90b772b2-c221-47eb-bea3-01249cdb65c4",
   "prevId": "e74e552e-c8d5-4682-90b8-b39bcb7b7478",
   "version": "7",
   "dialect": "postgresql",
@@ -3083,62 +3083,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.company_fundamentals": {
-      "name": "company_fundamentals",
-      "schema": "",
-      "columns": {
-        "cnpj": {
-          "name": "cnpj",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "session": {
-          "name": "session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company_name": {
-          "name": "company_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tickers": {
-          "name": "tickers",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reading": {
-          "name": "reading",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "document_url": {
-          "name": "document_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "computed_at": {
-          "name": "computed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.lesson_progress": {
       "name": "lesson_progress",
       "schema": "",
@@ -3444,48 +3388,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.company_sectors": {
-      "name": "company_sectors",
-      "schema": "",
-      "columns": {
-        "cnpj": {
-          "name": "cnpj",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "activity": {
-          "name": "activity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sector": {
-          "name": "sector",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reference_date": {
-          "name": "reference_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_sectors_sector_check": {
-          "name": "company_sectors_sector_check",
-          "value": "\"company_sectors\".\"sector\" in ('financial', 'utility', 'other')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.company_statements": {
       "name": "company_statements",
       "schema": "",
@@ -3640,60 +3542,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "equity_method_income_quarter": {
-          "name": "equity_method_income_quarter",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "equity_method_income_year_to_date": {
-          "name": "equity_method_income_year_to_date",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "non_controlling_interest": {
-          "name": "non_controlling_interest",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "long_term_receivables": {
-          "name": "long_term_receivables",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "long_term_inventories": {
-          "name": "long_term_inventories",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "long_term_biological_assets": {
-          "name": "long_term_biological_assets",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "investment_property": {
-          "name": "investment_property",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "intangibles": {
-          "name": "intangibles",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "goodwill": {
-          "name": "goodwill",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
         "shares_on": {
           "name": "shares_on",
           "type": "numeric(20, 0)",
@@ -3711,30 +3559,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "filed_on_capital": {
-          "name": "filed_on_capital",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "filed_pn_capital": {
-          "name": "filed_pn_capital",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "filed_on_treasury": {
-          "name": "filed_on_treasury",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "filed_pn_treasury": {
-          "name": "filed_pn_treasury",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": false
         },
         "document_url": {
           "name": "document_url",
@@ -3911,13 +3735,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "lines_version": {
-          "name": "lines_version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
         },
         "read_at": {
           "name": "read_at",
@@ -4143,52 +3960,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.listed_shares": {
-      "name": "listed_shares",
-      "schema": "",
-      "columns": {
-        "ticker": {
-          "name": "ticker",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "share_class": {
-          "name": "share_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "shares": {
-          "name": "shares",
-          "type": "numeric(20, 0)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session": {
-          "name": "session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "listed_shares_share_class_check": {
-          "name": "listed_shares_share_class_check",
-          "value": "\"listed_shares\".\"share_class\" in ('on', 'pn', 'unit')"
-        },
-        "listed_shares_shares_check": {
-          "name": "listed_shares_shares_check",
-          "value": "\"listed_shares\".\"shares\" > 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.macro_points": {
@@ -5945,6 +5716,65 @@
       "checkConstraints": {
         "news_articles_provider_check": {
           "name": "news_articles_provider_check",
+          "value": "provider in ('marketaux')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.news_provider_requests": {
+      "name": "news_provider_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "news_provider_requests_provider_requested_at_idx": {
+          "name": "news_provider_requests_provider_requested_at_idx",
+          "columns": [
+            {
+              "expression": "provider",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "news_provider_requests_provider_check": {
+          "name": "news_provider_requests_provider_check",
           "value": "provider in ('marketaux')"
         }
       },

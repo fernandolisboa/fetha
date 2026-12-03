@@ -637,6 +637,74 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > chart-methods-and-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. O Fetha deixa esses métodos fora do catálogo por um motivo específico e testável, não por causa de onde vêm: as próprias regras costumam não ser públicas ou não são precisas o bastante para um backtest aplicar da mesma forma duas vezes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Além disso, normalmente não existe evidência publicada por trás do método de um curso — nenhum estudo que qualquer outra pessoa possa checar, reproduzir ou contestar, diferente das referências acadêmicas por trás do trend following, do carry ou do momentum cross-sectional.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O catálogo do Fetha só guarda estratégias cujas regras vêm de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quem acredita num método específico não fica impedido de usá-lo. Quando as estratégias de forex chegarem, numa versão futura do módulo, escrever as regras dele com precisão vai transformá-lo numa estratégia privada do usuário, testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "É questão de testabilidade: as regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar da mesma forma.",
+      "options": [
+        "O preço dos cursos, alto demais para o Fetha licenciar o conteúdo",
+        "A B3 não permite que eles sejam testados",
+        "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar",
+      ],
+      "prompt": "O Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Diferente de trend following ou carry, um método típico de curso não tem evidência publicada que se possa checar.",
+      "options": [
+        "Exatamente a mesma evidência publicada e revisada por pares",
+        "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir",
+        "Evidência mais forte, por ser testada em tempo real por mais traders",
+      ],
+      "prompt": "Comparado a trend following ou carry, um método gráfico típico de curso normalmente tem:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Escrever as regras com precisão o transforma na estratégia do próprio usuário, testável com a mesma higiene de qualquer outra quando as estratégias de forex chegarem.",
+      "options": [
+        "Escrever as regras e testá-lo quando houver estratégias de forex",
+        "Pedir que o Fetha compre o curso e copie o conteúdo para o catálogo",
+        "Só usá-lo à mão, porque estratégias de usuário não podem ser testadas",
+      ],
+      "prompt": "Quem acredita num método gráfico que não está no catálogo do Fetha pode:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Estratégias de forex ainda não fazem parte do catálogo do Fetha; chegam numa versão futura do módulo.",
+      "options": [
+        "Já disponíveis, limitadas a trend following e carry",
+        "Disponíveis só para usuários que importam as próprias regras de um curso",
+        "Ainda não disponíveis; chegam numa versão futura do módulo",
+      ],
+      "prompt": "Hoje, as estratégias de forex no catálogo do Fetha estão:",
+    },
+  ],
+  "summary": "O catálogo de estratégias do Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá.",
+  "title": "Métodos gráficos de cursos e por que não estão no catálogo do Fetha",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > corporate-events-on-b3 1`] = `
 {
   "blocks": [
@@ -1045,6 +1113,215 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-backtest-costs 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda entrada e toda saída em forex cruza o spread, a diferença entre o preço em que se vende (bid) e o preço em que se compra (ask). Um backtest que executa operações num único preço médio, ignorando essa diferença, está, sem avisar, dando à estratégia uma execução melhor do que ela jamais conseguiria de fato.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Manter uma posição aberta durante a noite cobra ou credita swap, também chamado de rolagem — o custo (ou, dependendo do par e da direção, o crédito) de carregar aquela posição além do próprio fechamento do dia forex. Um backtest que deixa o swap de fora trata manter a posição durante a noite como gratuito, o que nunca é.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A maioria das corretoras cobra swap triplo numa noite da semana — normalmente a de quarta-feira — para compensar o fim de semana em que o mercado fica fechado; um backtest que aplica o mesmo swap toda noite, sem a noite tripla, subestima o custo real de manter a posição naquele trecho da semana.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio consegue cobrar apenas um spread suposto, nunca o que foi de fato cotado.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O backtester do Fetha ainda não modela spread nem swap de forex, e hoje não roda estratégias de forex: os dois chegam junto com as estratégias de forex, numa versão futura do módulo. Até lá, leia esta lição como o que exigir de qualquer backtest de forex, inclusive o do Fetha.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Pular a diferença entre bid e ask, no preço médio, subestima o custo real de cada entrada e saída.",
+      "options": [
+        "Cobra exatamente o mesmo custo que um trader real pagaria",
+        "Uma execução melhor do que a real, por ignorar o spread",
+        "Só importa para pares que incluem uma moeda de mercado emergente",
+      ],
+      "prompt": "Um backtest que executa operações de forex num único preço médio:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O swap se aplica a cada noite mantida além do fechamento do dia forex, e pode ser uma cobrança ou um crédito, dependendo do par e da direção.",
+      "options": [
+        "Em toda noite em que a posição passa do fechamento do dia forex",
+        "Só uma vez, no momento em que a posição é aberta, e nunca mais",
+        "Só nas posições que terminam fechando com prejuízo no fim da operação",
+      ],
+      "prompt": "O swap (rolagem) em forex é cobrado ou creditado:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa.",
+      "options": [
+        "Punir as estratégias que abrem e fecham posições com frequência demais",
+        "Cobrir a taxa de plataforma da corretora",
+        "Compensar o fim de semana em que o mercado fica fechado",
+      ],
+      "prompt": "A noite de swap triplo costuma existir para:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Só dados de bid/ask preservam o spread de fato cotado; em candles de preço médio, um backtest só consegue cobrar um spread suposto.",
+      "options": [
+        "Eles carregam mais rápido e ocupam menos espaço que candles de preço médio",
+        "O candle de preço médio esconde o spread, que só pode ser suposto",
+        "Eles são exigidos pelas próprias regras de negociação da B3 para moedas",
+      ],
+      "prompt": "Por que candles de bid/ask importam, especificamente, para um backtest de forex?",
+    },
+  ],
+  "summary": "Um backtest de forex que pula o spread em cada entrada e saída, ou o swap cobrado em cada noite mantida, pode transformar uma estratégia perdedora num ganhador só no papel.",
+  "title": "Por que um backtest de forex precisa cobrar spread e swap",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-regulation-in-brazil 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A CVM (Comissão de Valores Mobiliários), o regulador do mercado de capitais no Brasil, responde isso na pergunta "Mercado FOREX: qual o posicionamento da CVM a respeito?" das suas perguntas frequentes (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm, consultado em 02/12/2026): contratos de forex são derivativos e, por isso, valores mobiliários; oferta feita por quem não tem registro na CVM é irregular; e um intermediário estrangeiro precisa ter registro ou atuar por uma instituição brasileira registrada.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O alerta da CVM "CFD e Forex" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) acrescenta que não há oferta de CFD ou forex registrada na CVM nem corretora autorizada por ela nesse mercado. Por isso, qualquer oferta desse tipo feita no Brasil é irregular, inclusive a de uma instituição estrangeira pela internet. A licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que essa empresa não é autorizada a intermediar valores mobiliários no Brasil. A fonte opcional da OANDA no Fetha é a API de cotações da OANDA, lida com o token do próprio usuário: o Fetha só lê preços e nunca envia uma ordem à OANDA nem a qualquer outro lugar.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, negociados numa bolsa regulada, diferente de uma oferta de forex não registrada.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet.",
+      "options": [
+        "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro",
+        "Irregular só quando o ofertante está baseado no Brasil, não no exterior",
+        "Irregular, esteja o ofertante aqui ou no exterior, inclusive pela internet",
+      ],
+      "prompt": "Segundo a CVM, uma oferta de forex ou CFD de varejo feita a residentes no Brasil é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O alerta da CVM afirma que a licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
+      "options": [
+        "Não autoriza oferecer forex ou CFDs a residentes no Brasil",
+        "Se estende automaticamente para cobrir ofertas feitas também no Brasil",
+        "Substitui a necessidade de qualquer registro na CVM",
+      ],
+      "prompt": "Uma licença de um regulador estrangeiro, por si só:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "DOL e WDO, os futuros de dólar da B3, são a via regulada para exposição ao dólar em solo brasileiro.",
+      "options": [
+        "Uma corretora de forex no exterior registrada lá fora",
+        "O futuro de dólar da B3, cheio (DOL) ou mini (WDO)",
+        "Um CFD sobre um par de moedas oferecido por uma plataforma estrangeira",
+      ],
+      "prompt": "A via regulada para exposição ao dólar em solo brasileiro é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e não envia ordens à OANDA nem a ninguém.",
+      "options": [
+        "O Fetha envia ordens reais à OANDA em nome do usuário, pela conta dele",
+        "O Fetha é registrado na CVM e por isso pode oferecer o forex da OANDA aqui",
+        "O Fetha só lê cotações da OANDA com o token do usuário e não envia ordens",
+      ],
+      "prompt": "A relação do Fetha com a OANDA, alvo de um alerta da CVM, é:",
+    },
+  ],
+  "summary": "O que a CVM diz sobre forex e CFDs de varejo oferecidos a residentes no Brasil, os riscos de uma corretora estrangeira não regulada, e a via regulada para exposição ao dólar na B3.",
+  "title": "A regulação do forex no Brasil",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-strategy-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Trend following, também chamado de momentum de série temporal, aposta que a direção recente de um par de moedas tende a continuar por um tempo. O artigo "Time series momentum", de Moskowitz, Ooi e Pedersen (Journal of Financial Economics, 2012), documenta esse padrão em vários mercados, o forex entre eles.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Carry aposta na moeda do lado de maior juro de um par, financiada pela de menor juro. O artigo "Common risk factors in currency markets", de Lustig, Roussanov e Verdelhan (Review of Financial Studies, 2011), liga o retorno do carry a um fator de risco, e "Carry trades and currency crashes", de Brunnermeier, Nagel e Pedersen (NBER Macroeconomics Annual, 2008), documenta como essa mesma operação pode se desfazer de forma brusca, toda de uma vez.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O momentum cross-sectional de moedas ranqueia moedas umas contra as outras, em vez de contra o próprio passado, com evidência em "Currency momentum strategies", de Menkhoff, Sarno, Schmeling e Schrimpf (Journal of Financial Economics, 2012). A reversão à média — apostar que o movimento de um par vai se inverter — tem evidência publicada mais fraca e menos consistente do que qualquer uma das três famílias acima.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a render menos depois que o artigo que as documenta sai — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O trend following, ou momentum de série temporal, aposta na continuidade da direção recente do próprio par, como documentam Moskowitz, Ooi e Pedersen (2012).",
+      "options": [
+        "A direção recente do próprio par tende a continuar por um tempo",
+        "Um par sempre reverte para a própria média de longo prazo em poucos dias",
+        "Só o anúncio de um banco central pode mover o preço de um par",
+      ],
+      "prompt": "O trend following em forex aposta que:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O carry se financia na moeda de menor juro para manter a de maior juro, um retorno que Lustig, Roussanov e Verdelhan ligam a um fator de risco.",
+      "options": [
+        "Na moeda cujo banco central se reúne mais perto",
+        "Na moeda que mais se moveu no pregão anterior",
+        "Na moeda de maior juro de um par, financiada pela de menor juro",
+      ],
+      "prompt": "O carry trade, como estudado por Lustig, Roussanov e Verdelhan (2011), aposta:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O estudo deles documenta que o carry pode quebrar de forma brusca e de uma vez, não só se desgastar aos poucos.",
+      "options": [
+        "Deixa de perder quando é diversificado entre vários pares",
+        "Pode se desfazer de forma brusca, de uma vez só, em vez de só derreter lentamente",
+        "Só existe em pares que incluem o dólar americano",
+      ],
+      "prompt": "O estudo de Brunnermeier, Nagel e Pedersen sobre quebras do carry documenta que o carry trade:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A evidência publicada da reversão à média é mais fraca e menos consistente do que a de trend following, carry ou momentum cross-sectional.",
+      "options": [
+        "Mais fraca e menos consistente",
+        "Exatamente tão forte, só documentada em menos artigos",
+        "Mais forte, por ser a mais antiga das quatro famílias",
+      ],
+      "prompt": "Comparada a trend following, carry e momentum cross-sectional, a evidência publicada para a reversão à média em forex é:",
+    },
+  ],
+  "summary": "Tendência (trend following), carry e momentum cross-sectional têm evidência acadêmica publicada por trás; a de reversão à média é mais fraca, e um retorno publicado é medido antes de muitos custos reais.",
+  "title": "Famílias de estratégias de forex e suas evidências",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > implied-volatility-and-iv-rank 1`] = `
 {
   "blocks": [
@@ -1271,6 +1548,74 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "Um crédito recebido por apostar que a ação fica dentro de uma faixa, montado com uma trava de puts e uma de calls.",
   "title": "Condor de ferro",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > leverage-and-margin 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A alavancagem permite controlar uma posição maior que o caixa colocado como margem. A precificação de forex do Fetha usa por padrão os limites de varejo do tipo ESMA: 30:1 para um par principal, 20:1 para os demais — uma taxa de margem de 3,33% e 5%, respectivamente.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A margem exigida é a exposição notional multiplicada por essa taxa. Um lote padrão de EUR/USD (cotado a 1,10000) é um par principal, então precisa de US$ 3.666,67 de margem na alavancagem padrão.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um par fora da lista de principais, como o AUD/USD (cotado a 0,66000), recebe a alavancagem padrão menor e uma taxa de margem maior: um lote padrão precisa de US$ 3.300,00.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Alavancagem mais alta significa que um movimento adverso menor apaga uma parcela maior da conta — a próxima lição trabalha isso em detalhes.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Um par principal usa por padrão alavancagem de 30:1, o limite de varejo do tipo ESMA.",
+      "options": [
+        "20:1",
+        "30:1",
+        "1:1",
+      ],
+      "prompt": "A alavancagem padrão que a precificação de forex do Fetha aplica a um par principal é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um par fora da lista de principais usa por padrão alavancagem de 20:1 e uma taxa de margem de 5%.",
+      "options": [
+        "3,33%",
+        "5%",
+        "0%",
+      ],
+      "prompt": "O AUD/USD, fora da lista de principais, usa por padrão uma taxa de margem de:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A margem exigida é a exposição notional da posição multiplicada pela sua taxa de margem.",
+      "options": [
+        "A exposição notional multiplicada pela taxa de margem",
+        "Um valor fixo que a CVM define para todo par",
+        "O spread multiplicado pela quantidade de lotes",
+      ],
+      "prompt": "A margem exigida é calculada como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Na alavancagem padrão, um lote padrão de EUR/USD precisa de US$ 3.666,67 em margem.",
+      "options": [
+        "US$ 3.300,00",
+        "US$ 10,00",
+        "US$ 3.666,67",
+      ],
+      "prompt": "Um lote padrão de EUR/USD no exemplo desta lição precisa de quanta margem na alavancagem padrão?",
+    },
+  ],
+  "summary": "Como a alavancagem permite que uma posição exceda o caixa por trás dela, e como a precificação de forex do Fetha calcula a margem que uma corretora exigiria, nos padrões de varejo do tipo ESMA.",
+  "title": "Alavancagem e margem",
 }
 `;
 
@@ -1608,6 +1953,150 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > lots-in-forex 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um lote é o tamanho padrão em que uma posição de forex é mensurada. O lote padrão é 100.000 unidades da moeda base; o minilote é 10.000; o microlote é 1.000.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Lote padrão: 100.000 unidades = 1,00 lote",
+        "Lote mini: 10.000 unidades = 0,10 lote",
+        "Lote micro: 1.000 unidades = 0,01 lote",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para gerenciar o risco numa conta pequena, assunto de uma lição mais adiante.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Um lote padrão é 100.000 unidades da moeda base.",
+      "options": [
+        "100.000",
+        "10.000",
+        "1.000",
+      ],
+      "prompt": "Quantas unidades compõem um lote padrão?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um lote micro é 1.000 unidades, um décimo de um lote mini.",
+      "options": [
+        "100.000",
+        "1.000",
+        "10.000",
+      ],
+      "prompt": "Um lote micro tem quantas unidades?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "10.000 unidades = 0,10 lote na notação do motor do Fetha.",
+      "options": [
+        "1,00 lote",
+        "0,10 lote",
+        "0,01 lote",
+      ],
+      "prompt": "Comprar 10.000 unidades de EUR/USD é, na notação de lotes do motor do Fetha:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Lotes menores permitem dimensionar uma posição a um orçamento de risco, não só para uma quantidade redonda de lotes.",
+      "options": [
+        "Porque a CVM exige lotes menores numa primeira conta",
+        "Porque um lote mini paga um spread menor que um lote padrão",
+        "Para dimensionar uma posição sem precisar da exposição completa de um lote padrão",
+      ],
+      "prompt": "Por que um operador usaria um lote mini ou micro em vez de um lote padrão?",
+    },
+  ],
+  "summary": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é mensurada, e como uma quantidade de unidades se converte numa quantidade de lotes.",
+  "title": "Lotes no forex",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > margin-level-and-stop-out 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O margin level (nível de margem) é o patrimônio dividido pela margem usada, expresso em porcentagem; é a distância da conta até um stop-out, o fechamento forçado de posições pela corretora para se proteger. A precificação de forex do Fetha usa por padrão um nível de stop-out de 50% de margin level.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Considere uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000 — US$ 29.700,00 de exposição notional — com alavancagem padrão de 30:1 exigindo US$ 990,00 em margem.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No fim de semana seguinte, o mercado salta para 1,07000 já na abertura de segunda-feira, um movimento de 300,0 pips — raro para um fim de semana num par principal, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa −US$ 810,00 nesta posição, uma perda muito maior do que o movimento de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de US$ 29.700,00 com que a posição foi aberta.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Na marcação de segunda-feira, o notional da posição é reprecificado para US$ 28.890,00 e a margem usada para US$ 963,00. O patrimônio cai para US$ 190,00 e o margin level para 19,73% (US$ 190,00 ÷ US$ 963,00) — abaixo do nível de stop-out de 50%, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde. Numa queda contínua em vez de um salto de fim de semana, a corretora já teria disparado o stop-out mais cedo, no instante em que o margin level tocasse 50%, sem nunca esperar chegar a 19,73%.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Isso é um exemplo ilustrativo e fictício, nunca uma conta real ou uma ordem real. A lição é válida do mesmo jeito: numa alavancagem alta, um movimento percentual pequeno pode apagar a maior parte do patrimônio de uma conta pequena.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O margin level é o patrimônio da conta dividido pela margem que ela usa, expresso em porcentagem.",
+      "options": [
+        "O patrimônio dividido pela margem usada",
+        "O spread dividido pelo valor do pip",
+        "A própria razão de alavancagem da conta",
+      ],
+      "prompt": "O margin level é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um stop-out é o fechamento forçado de posições pela corretora quando o margin level cai até o seu piso, para limitar sua própria perda.",
+      "options": [
+        "Uma taxa que a corretora cobra sobre posições perdedoras",
+        "O fechamento forçado de posições pela corretora quando o margin level cai até o piso dela",
+        "Uma multa da CVM por alavancagem excessiva",
+      ],
+      "prompt": "Um stop-out é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Esse movimento sozinho derruba o patrimônio para US$ 190,00 e o margin level abaixo do nível de stop-out, acionando-o.",
+      "options": [
+        "Não teve efeito na conta, já que a posição estava protegida (hedge)",
+        "Quase não mudou o margin level da conta",
+        "Derrubou o patrimônio da conta para US$ 190,00, disparando um stop-out",
+      ],
+      "prompt": "No exemplo trabalhado desta lição, um movimento adverso de 300,0 pips:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A alavancagem amplifica um dado movimento de preço por toda a exposição notional que ela controla, não só pelo caixa colocado como margem.",
+      "options": [
+        "Porque o movimento é ampliado por toda a exposição notional que a alavancagem controla",
+        "Porque as corretoras cobram uma taxa oculta em toda operação perdedora",
+        "Porque o spread aumenta automaticamente depois de toda operação perdedora se liquidar, uma regra definida pela corretora",
+      ],
+      "prompt": "Por que um movimento de preço modesto pode causar uma perda desproporcional numa alavancagem alta?",
+    },
+  ],
+  "summary": "Um exemplo prático de como um movimento adverso modesto pode apagar a maior parte do patrimônio de uma conta pequena e muito alavancada, disparando um stop-out.",
+  "title": "Margin level e stop-out",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > moneyness 1`] = `
 {
   "blocks": [
@@ -1678,6 +2167,150 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "Moneyness compara o strike da opção com o preço atual da ação, para uma call e para uma put.",
   "title": "Dentro, no e fora do dinheiro",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > pip-and-pipette 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, 0,0001: uma cotação que sai de 1,1000 para 1,1001 se movimentou um pip.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Pares cotados contra o iene japonês são a exceção: como o iene não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (cotado a 154,010) é 0,01.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados oferecem. O pipette do EUR/USD aqui é 0,00001; o do USD/JPY é 0,001.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Fetha nunca envia ordens a nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O pip do EUR/USD é a 4ª casa decimal dele, 0,0001.",
+      "options": [
+        "A 2ª casa decimal",
+        "A 4ª casa decimal",
+        "A 1ª casa decimal",
+      ],
+      "prompt": "Num par como EUR/USD, em que casa decimal fica um pip?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A menor unidade do iene fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY segue isso.",
+      "options": [
+        "Porque o iene não tem um equivalente de centavo nessa escala, então a convenção do par se desloca duas casas para cima",
+        "Porque a CVM define uma regra diferente para pares em iene",
+        "Porque o USD/JPY sempre negoceia com um spread maior que o EUR/USD",
+      ],
+      "prompt": "Por que o pip do USD/JPY fica duas casas decimais antes do pip do EUR/USD?",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Um pipette é um incremento mais fino que um pip: um décimo dele.",
+      "options": [
+        "Dez pips",
+        "A mesma coisa que um pip, só com outro nome",
+        "Um décimo de um pip",
+      ],
+      "prompt": "Um pipette é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O pipette do USD/JPY é um décimo do pip dele, 0,001.",
+      "options": [
+        "0,01, o mesmo valor do pip dele",
+        "0,001",
+        "0,0001, o tamanho do pip do EUR/USD",
+      ],
+      "prompt": "O pipette do USD/JPY nesse exemplo fixo desta lição é:",
+    },
+  ],
+  "summary": "Os menores incrementos de preço em que uma cotação de forex é expressa, e por que o pip de um par cotado em iene fica duas casas decimais antes.",
+  "title": "Pip e pipette",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > pip-value-bid-ask-and-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Uma corretora cota dois preços para um par: o bid (o que ela paga para comprar a moeda base de você) e o ask (o que ela cobra para vendê-la para você). No exemplo fixo desta lição, o EUR/USD cota bid 1,09995 e ask 1,10005; o motor do Fetha precifica uma entrada a mercado na média entre eles, 1,10000.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O spread é a diferença entre o bid e o ask — aqui, 1,0 pip. Num lote padrão, esse spread custa US$ 10,00 no momento em que a posição abre, antes mesmo de o mercado se mover.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O valor de um pip em dinheiro depende do tamanho da posição e da moeda da conta. Numa conta em dólares, um lote padrão de EUR/USD vale US$ 10,00 por pip; um lote mini, US$ 1,00; um lote micro, US$ 0,10.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quando a moeda de cotação do par não é a moeda da conta, o valor do pip precisa de conversão. Um lote padrão de USD/JPY (cotado a 154,010) vale US$ 6,49 por pip numa conta em dólares, convertido pela taxa JPY/USD do par.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a 169,411) não tem uma ponta em dólares; com o USDJPY cotado a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Fetha nunca envia ordens a nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O spread é a diferença entre o bid e o ask de uma corretora para um par.",
+      "options": [
+        "Uma taxa que a CVM cobra em toda operação de forex",
+        "A diferença entre o preço de bid e de ask de uma corretora",
+        "A mesma coisa que um pip",
+      ],
+      "prompt": "O spread é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O valor de um pip se converte para a moeda da conta sempre que a moeda de cotação do par é diferente dela; aqui, o iene não é o dólar.",
+      "options": [
+        "Porque a moeda de cotação dele, o JPY, não é a moeda da própria conta",
+        "Porque pares em JPY sempre custam mais para operar",
+        "Porque a CVM exige um aviso de conversão de moeda",
+      ],
+      "prompt": "Por que o valor do pip do USD/JPY precisa de uma conversão numa conta em dólar?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Nenhuma das moedas do EUR/JPY é o dólar da conta, então o USD/JPY converte o seu valor de pip.",
+      "options": [
+        "EUR/USD",
+        "USD/JPY",
+        "GBP/USD",
+      ],
+      "prompt": "O EUR/JPY precisa de qual par de conversão para precificar o valor do pip dele numa conta em dólar, no exemplo desta lição?",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O spread de um lote padrão custa US$ 10,00 neste exemplo, antes de qualquer movimento.",
+      "options": [
+        "US$ 1,00",
+        "US$ 3.666,67",
+        "US$ 10,00",
+      ],
+      "prompt": "Num lote padrão, o spread do exemplo desta lição custa, logo quando a posição abre:",
+    },
+  ],
+  "summary": "Como uma corretora cota dois preços para um par, quanto custa a diferença entre eles, e como um pip se transforma em dinheiro na moeda da conta — incluindo um par que precisa de conversão.",
+  "title": "Bid, ask, spread e o valor de um pip",
 }
 `;
 
@@ -2320,6 +2953,78 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 }
 `;
 
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > swap-and-sizing-by-risk 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Manter uma posição de forex durante a noite acumula swap (também chamado rollover): um pequeno débito ou crédito baseado na diferença de taxa de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula −US$ 7,10 numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam 3 noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha seguem essa mesma convenção; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital informado e uma distância de stop, e retorna as unidades que arriscam no máximo essa fração — incluindo o custo do próprio spread, já que a perda real de um stop também o paga — arredondando para baixo até o tamanho negociável mais próximo, de forma que o risco realizado costuma ficar um pouco abaixo da fração pedida, nunca acima.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Arriscar 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips e um spread de 1,0 pip dimensiona a posição em 32.000 unidades (0,32 lote), arriscando US$ 99,20 — spread incluído — se o stop for acionado, pouco abaixo da fração pedida por causa do arredondamento para baixo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O backtester do Fetha ainda não executa estratégias de forex; esse dimensionamento e essa precificação de swap estão disponíveis hoje para um plano manual, não para um backtest automatizado.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de taxa de juros entre as duas moedas dela.",
+      "options": [
+        "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de taxa de juros entre as duas moedas",
+        "Uma taxa única cobrada só quando uma posição abre",
+        "Um imposto que a própria CVM cobra diretamente de toda corretora em cada operação de forex que ela chega a executar",
+      ],
+      "prompt": "O swap (rollover) é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A liquidação de dois dias de uma operação à vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso.",
+      "options": [
+        "Porque quarta-feira sempre tem o triplo da diferença de taxa de juros",
+        "Para cobrir a liquidação do fim de semana da operação à vista",
+        "Porque as corretoras arredondam para cima todas as cobranças que incidem nas quartas-feiras",
+      ],
+      "prompt": "Por que um rollover de quarta-feira costuma lançar três noites de swap de uma vez?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital informado e de uma distância de stop para que a perda no stop fique dentro dessa fração.",
+      "options": [
+        "Uma quantidade redonda de lotes padrão",
+        "Uma fração do capital informado e a distância do stop",
+        "Apenas o tamanho mínimo de operação estabelecido pela própria corretora para o par",
+      ],
+      "prompt": "O dimensionamento de uma operação pelo risco (fixed_risk) escolhe as unidades a partir de:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Essa fração e distância de stop dimensionam a posição em 32.000 unidades = 0,32 lote.",
+      "options": [
+        "32.000 unidades (0,32 lote)",
+        "100.000 unidades (1,00 lote)",
+        "1.000 unidades (0,01 lote)",
+      ],
+      "prompt": "No exemplo desta lição, arriscar 1% de US$ 10.000,00 com um stop de 30,0 pips dimensiona a posição em:",
+    },
+  ],
+  "summary": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites simultaneamente, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop em vez de uma quantidade redonda de lotes.",
+  "title": "Swap, a quarta-feira tripla e dimensionamento pelo risco",
+}
+`;
+
 exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > the-decision-journal-and-scoring 1`] = `
 {
   "blocks": [
@@ -2406,6 +3111,79 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como a Fetha avalia cada uma contra o que de fato aconteceu.",
   "title": "O diário de decisões e a avaliação",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > the-forex-week 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O forex fica aberto 24 horas, 5 dias: a negociação roda sem parar do domingo à noite até a sexta à noite, horário de Nova York, porque, enquanto um centro financeiro fecha o dia, outro está só começando em algum lugar do mundo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O módulo de forex do Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, igual a qualquer virada de pregão no app.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Sydney abre a semana, o primeiro pregão relevante depois da pausa do fim de semana.",
+        "Tóquio vem a seguir, somando a liquidez do próprio pregão asiático principal.",
+        "Londres vem depois, normalmente o pregão isoladamente mais ativo.",
+        "Nova York fecha o dia, e sua sobreposição com o próprio fim de pregão de Londres costuma ser o trecho mais líquido do dia inteiro.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo. O módulo de forex do Fetha também trata 25 de dezembro e 1º de janeiro como dias fechados, então o gráfico não tem barras nessas duas datas.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O Fetha data o candle diário de forex pela convenção do dia forex, fechando às 17h de Nova York.",
+      "options": [
+        "À meia-noite de Nova York",
+        "Às 17h de Nova York",
+        "Quando o pregão de Londres fecha",
+      ],
+      "prompt": "O módulo de forex do Fetha considera que o dia de negociação termina:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O fim do pregão de Londres se sobrepõe ao começo do de Nova York, normalmente o trecho mais líquido do dia.",
+      "options": [
+        "Sydney",
+        "Tóquio",
+        "Londres",
+      ],
+      "prompt": "Qual pregão costuma se sobrepor a Nova York no trecho mais líquido do dia?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Enquanto o pregão de um centro financeiro termina, outro está abrindo em outro lugar, então a semana roda sem intervalo do domingo à noite até a sexta à noite, horário de Nova York.",
+      "options": [
+        "Sem interrupção do domingo à noite até a sexta à noite, horário de Nova York",
+        "Só durante o horário comercial local de cada região, com intervalos entre eles",
+        "Num horário fixo definido por uma única bolsa central",
+      ],
+      "prompt": "A negociação de forex, ao longo da semana, roda:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Notícias podem acontecer no fim de semana fechado, sem negociação para suavizá-las, então a abertura de domingo pode dar um gap em relação ao fechamento de sexta.",
+      "options": [
+        "Ficar parado, porque o preço é congelado",
+        "Dar um gap para um nível bem diferente, já que não houve negociação no meio",
+        "Só se mover se um banco central intervier diretamente",
+      ],
+      "prompt": "Como o mercado fica fechado no fim de semana, o preço de um par entre o fechamento de sexta e a abertura de domingo pode:",
+    },
+  ],
+  "summary": "O forex opera o tempo todo, do domingo à noite até a sexta à noite, horário de Nova York; os pregões que formam essa semana, e por que o fim de semana pode deixar um gap no preço.",
+  "title": "A semana do forex",
 }
 `;
 
@@ -2628,5 +3406,79 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   ],
   "summary": "Um contrato que dá um direito, não uma obrigação, pago com um prêmio.",
   "title": "O que é uma opção",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > what-is-forex 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Forex é o mercado em que uma moeda é negociada contra outra. Um par como EUR/USD tem uma moeda base (EUR) e uma moeda de cotação (USD); o preço diz quantas unidades da moeda de cotação compram uma unidade da moeda base.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Comprar um par significa comprar a moeda base e vender a moeda de cotação ao mesmo tempo; vender o par faz o contrário. As duas pontas se movem juntas numa única decisão — o preço de um par nunca é sobre apenas uma das duas moedas isolada.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Bancos e outras instituições financeiras, que negociam e liquidam fluxos de moeda para os próprios clientes e entre si.",
+        "Empresas com uma conta a pagar ou a receber em outra moeda, que operam forex principalmente para proteger essa exposição, não para especular com ela.",
+        "Fundos e outros investidores profissionais, tomando uma visão direcional ou relativa entre moedas.",
+        "Bancos centrais, administrando a própria moeda como parte da política monetária.",
+        "Investidores de varejo, que chegam ao mercado de forma indireta, por meio de uma corretora, não diretamente.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O forex é descentralizado: não tem uma bolsa única nem um preço oficial único. A negociação acontece diretamente entre as partes, no mercado de balcão, e cada corretora cota o próprio preço para um par — por isso duas corretoras podem mostrar preços um pouco diferentes para o mesmo par, no mesmo momento.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "A moeda base do par EUR/USD é o EUR; o preço diz quantas unidades da moeda de cotação (USD) compram uma unidade dela.",
+      "options": [
+        "Moeda base",
+        "Moeda de cotação",
+        "Moeda de liquidação",
+      ],
+      "prompt": "Num par como EUR/USD, o EUR é a:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Comprar um par significa comprar a moeda base e vender a moeda de cotação na mesma decisão, não em duas operações separadas.",
+      "options": [
+        "Vender a moeda base e comprar a moeda de cotação",
+        "Comprar a moeda base e vender a moeda de cotação, ao mesmo tempo",
+        "Apostar na própria taxa de juros da moeda de cotação, sem nenhuma moeda sendo de fato negociada",
+      ],
+      "prompt": "Comprar um par significa:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Empresas normalmente usam o forex para proteger um fluxo futuro conhecido em outra moeda, não para especular com ele.",
+      "options": [
+        "Registrar esse recebível numa bolsa de valores",
+        "Especular sobre a próxima decisão de política do banco central",
+        "Proteger o risco de moeda daquele recebimento futuro",
+      ],
+      "prompt": "Uma empresa que vai receber um pagamento em outra moeda normalmente opera forex para:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "De balcão significa que a negociação acontece direto entre as partes, sem uma bolsa central, então a cotação de cada corretora pode diferir um pouco da de outra.",
+      "options": [
+        "Não existe uma bolsa única nem um preço oficial; cada corretora cota o próprio preço",
+        "Só bancos centrais têm permissão para definir um preço para ele",
+        "As operações só podem ser encerradas num balcão dentro de uma agência bancária",
+      ],
+      "prompt": "O forex ser "de balcão" significa que:",
+    },
+  ],
+  "summary": "O mercado em que moedas são negociadas umas contra as outras, quem participa dele, e por que não existe um preço oficial único.",
+  "title": "O que é o mercado forex",
 }
 `;

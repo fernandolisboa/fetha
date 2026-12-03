@@ -52,10 +52,10 @@ export type TriggerNightlyJobResult =
 // not either: it is the least urgent source and the asset page shows its
 // freshness (docs/adr/0060); nor is cvm_fundamentals', which nothing reads
 // yet and whose files left unread are read by the next run (docs/adr/0083).
-// A sentiment step that threw is trouble; one that ran out of time or was
-// rate limited is not (docs/adr/0065). Nor is a fundamentals snapshot the
-// deadline left unstarted or a newer stored one superseded; one that failed
-// is (docs/adr/0087).
+// A sentiment step that threw is trouble; one that ran out of time, was
+// rate limited or spent its provider's daily budget is not (docs/adr/0065).
+// Nor is a fundamentals snapshot the deadline left unstarted or a newer
+// stored one superseded; one that failed is (docs/adr/0087).
 function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRecorded>>): boolean {
   if (
     outcome.sources.some(
