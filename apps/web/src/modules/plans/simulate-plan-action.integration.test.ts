@@ -270,6 +270,59 @@ describe("simulatePlanAction (docs/adr/0085 'Simular')", () => {
     ]);
   });
 
+  it("asks for prices when a leg's series did not trade at the latest close, today still closed", async () => {
+    const market = await seedMarket();
+    const latest = market.sessions[4] ?? "";
+    afterCloseOf(latest);
+    const owner = await signUp("stale-leg");
+    currentUser = owner;
+    const contemplatedId = await plannedCoveredCall(owner, market.underlying, market.call);
+    const target = { kind: "new", name: "Série parada", startingCash: "50.000,00" } as const;
+
+    expect(await simulatePlanAction(contemplatedId, target)).toEqual({
+      status: "error",
+      error: "prices_required",
+      legs: [
+        {
+          ticker: market.underlying,
+          side: "buy",
+          quantity: 100,
+          lastClose: { session: latest, price: "30.000000" },
+        },
+        {
+          ticker: market.call,
+          side: "sell",
+          quantity: 100,
+          lastClose: { session: market.tradeDay, price: "1.500000" },
+        },
+      ],
+    });
+    expect(
+      (await new PortfoliosRepository(getDb(), owner).list()).filter((ref) => ref.kind === "paper"),
+    ).toEqual([]);
+
+    // The stock still has its current close to default to; only the stale call needs a price.
+    const result = await simulatePlanAction(contemplatedId, {
+      ...target,
+      prices: { [market.call]: "1,40" },
+    });
+    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+    const portfolio = await new PortfoliosRepository(getDb(), owner).resolve(result.portfolioId);
+    if (!portfolio) throw new Error("unreachable");
+    const fills = await new PortfolioRepository(getDb(), owner, portfolio).listFills();
+    expect(
+      fills.map(({ ticker, price, session, costsCentavos }) => [
+        ticker,
+        price,
+        session,
+        costsCentavos,
+      ]),
+    ).toEqual([
+      [market.underlying, "30.000000", latest, 90],
+      [market.call, "1.400000", latest, 118],
+    ]);
+  });
+
   it("warns, never blocks, when the legs breach the risk profile read against the starting cash", async () => {
     const market = await seedMarket();
     afterCloseOf(market.tradeDay);

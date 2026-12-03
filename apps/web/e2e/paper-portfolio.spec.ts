@@ -43,14 +43,15 @@ test("create a paper portfolio, simulate a suggestion into it and see it marked"
   const simulate = page.getByRole("dialog", { name: "Simular esta operação" });
   await expect(simulate.getByLabel("Carteira simulada")).toContainText(PAPER);
   await simulate.getByRole("button", { name: "Simular" }).click();
-  // docs/adr/0085 "Paper fills": once today's session has opened the dialog asks for each leg's
-  // price instead, the last close shown beside it.
+  // docs/adr/0085 "Paper fills": once today's session has opened, or when a leg's series did not
+  // trade at the latest close, the dialog asks for each leg's price, the last close shown beside it.
   const done = simulate.getByRole("status");
   const legPrices = simulate.getByLabel(/^Preço para /);
   await expect(done.or(legPrices.first())).toBeVisible();
   if (!(await done.isVisible())) {
     for (const field of await legPrices.all()) {
-      const hint = await field.locator("xpath=following-sibling::p[1]").textContent();
+      const hintNode = field.locator("xpath=following-sibling::p[1]");
+      const hint = (await hintNode.count()) > 0 ? await hintNode.textContent() : null;
       await field.fill(/Último fechamento ([\d.,]+)/.exec(hint ?? "")?.[1] ?? "1,00");
     }
     await simulate.getByRole("button", { name: "Simular" }).click();

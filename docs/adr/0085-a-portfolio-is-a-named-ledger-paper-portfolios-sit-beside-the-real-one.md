@@ -140,8 +140,10 @@ entry (amends ADR-0021 item 8), with these differences:
   is stale and the price is required: the form asks for it, showing the last close only as a
   labelled hint, and a blank price is refused (`price_required`).
 - A leg whose reference close is carried forward from an earlier session, or that did not trade on
-  the session, has no reference price: the default is refused as `unpriced`, and the user types a
-  price. With a typed price, blank costs still come from the cost model at that price.
+  the session, has no reference price: as once today's session has opened, the form asks for the
+  price (`price_required`), the last close shown as a hint. With a typed price, blank costs still
+  come from the cost model at that price. `unpriced` is left for a leg the engine cannot price at
+  all.
 - An option's default price is the reference close moved against the side by the cost model's
   `optionSlippageRate`, the same adjustment the backtester applies to its option fills, so a paper
   fill and a backtest fill of the same leg agree. A stock fills at the reference itself. A price the
@@ -166,7 +168,9 @@ caller's own stored legs as paper fills grouped into one operation:
 Each leg is priced as a paper fill with a blank price: at the reference close, slipped for an
 option, with the cost model's costs, while the latest close is current. Once today's session has
 opened, the dialog asks for every leg's price, showing each leg's last close as a hint, and books
-the fills on today.
+the fills on today. While today is still closed, a leg whose series did not trade at the latest
+close gets the same request (`prices_required`); a leg the user leaves blank that does have a
+current close still defaults to it.
 
 The risk profile's limits, read against the target's own starting cash (`riskProfileFor`) and its
 live open operations, are checked as advice: a breach is shown with the result and never blocks

@@ -10,7 +10,7 @@ import {
   type SessionDate,
   type Ticker,
 } from "@fetha/contracts";
-import { engine, type LegValuation, type LimitBreach } from "@fetha/engine";
+import { engine } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
 import { nowInstant } from "@/lib/instant";
@@ -24,9 +24,10 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 
-import type { ResolveFillInstrumentInput } from "./fill-validation";
-import { paperFillAt, paperFillCosts } from "./paper-costs";
+import { fillPaperLegs, type PaperLeg, type PricedPaperLegs } from "./paper-leg-fill";
 import type { AssetClass, FillSide } from "./schema";
+
+export type { PaperLeg, PaperLegPrice, PricedPaperLegs } from "./paper-leg-fill";
 
 // The session a paper fill may carry (docs/adr/0085 "Paper fills"): today once today's session
 // has opened, otherwise the latest closed session, whose close is the reference price. Any earlier
@@ -85,8 +86,6 @@ export async function paperInstrument(
     : null;
 }
 
-export type PaperLegPrice = ResolveFillInstrumentInput;
-
 // docs/adr/0085 "Paper fills": the latest close is a default only while no newer session has
 // opened. Once today's has, booking yesterday's close would trade on a move already seen.
 export function referenceCloseIsCurrent(window: PaperEntryWindow): boolean {
@@ -96,10 +95,6 @@ export function referenceCloseIsCurrent(window: PaperEntryWindow): boolean {
 export function paperBookingSession(window: PaperEntryWindow): SessionDate {
   return window.today ?? window.latestClosed.date;
 }
-
-export type PaperLeg = Pick<ContemplatedLeg, "role" | "side" | "ticker" | "quantity"> & {
-  price?: DecimalString;
-};
 
 export interface PaperRisk {
   riskProfile: RiskProfile | null;
@@ -130,56 +125,19 @@ async function quoteLegs(
   });
 }
 
-function legFill(leg: PaperLeg, priced: LegValuation | undefined): PaperLegPrice | null {
-  const assetClass = leg.role === "stock" ? "stock" : "option";
-  if (leg.price) {
-    return {
-      ticker: leg.ticker,
-      side: leg.side,
-      quantity: leg.quantity,
-      price: leg.price,
-      costsCentavos: paperFillCosts(assetClass, leg.side, leg.price, leg.quantity),
-    };
-  }
-  // A reference only when the series traded at that very close (docs/adr/0085 "Paper fills"):
-  // a close carried forward from an earlier session is no price anyone could have had.
-  if (!priced || priced.price === null || priced.stale !== null) return null;
-  const filled = paperFillAt(assetClass, leg.side, priced.price, leg.quantity, true);
-  return {
-    ticker: leg.ticker,
-    side: leg.side,
-    quantity: leg.quantity,
-    price: filled.price,
-    costsCentavos: filled.costs,
-  };
-}
-
-export interface PricedPaperLegs {
-  prices: PaperLegPrice[];
-  // Advisory, as on the real portfolio: never blocks the write (ADR-0004).
-  limitBreaches: LimitBreach[];
-}
-
 // Each leg as a paper fill: at the user's own price when given, otherwise at the reference close
 // of the session `at` closes, an option's slipped against its side like a backtest fill
-// (ADR-0013 "Fills"), with the default cost model's charge at the fill's price (ADR-0040). Null
-// when a leg without a price of its own has no fresh reference.
+// (ADR-0013 "Fills"), with the default cost model's charge at the fill's price (ADR-0040).
 export async function pricePaperLegs(
   db: Database,
   underlying: Ticker,
   legs: readonly PaperLeg[],
   at: Instant,
   risk?: PaperRisk,
-): Promise<PricedPaperLegs | null> {
+): Promise<PricedPaperLegs> {
   const pricing = await quoteLegs(db, underlying, legs, at, risk);
-  if (!pricing.ok) return null;
-  const prices: PaperLegPrice[] = [];
-  for (const [index, leg] of legs.entries()) {
-    const fill = legFill(leg, pricing.value.legs[index]);
-    if (!fill) return null;
-    prices.push(fill);
-  }
-  return { prices, limitBreaches: pricing.value.limitBreaches };
+  if (!pricing.ok) return { ok: false, reason: "unpriced" };
+  return fillPaperLegs(legs, pricing.value.legs, pricing.value.limitBreaches);
 }
 
 export interface LastClose {
@@ -211,7 +169,8 @@ export async function lastCloses(
 
 export interface PaperFillDefaults {
   session: SessionDate;
-  // Null once today's session has opened: the user types the price.
+  // Null once today's session has opened, or when the series has no current close: the user
+  // types the price.
   price: DecimalString | null;
   costsCentavos: number | null;
   lastClose: LastClose | null;
@@ -222,7 +181,8 @@ export type PaperFillDefaultsResult =
   | { ok: false; reason: "unknown_instrument" | "unpriced" };
 
 // One paper fill's defaults: while the latest close is current, the reference close and the cost
-// model's costs at the given size; after today's session opens, only the last close as a hint.
+// model's costs at the given size; after today's session opens, or for a series with no close at
+// that session, only the last close as a hint.
 export async function paperFillDefaults(
   db: Database,
   input: { ticker: Ticker; side: FillSide; quantity: Quantity },
@@ -247,7 +207,14 @@ export async function paperFillDefaults(
     };
   }
   const priced = await pricePaperLegs(db, instrument.underlying, [leg], closed.close);
-  const [fill] = priced?.prices ?? [];
+  if (!priced.ok && priced.reason === "price_required") {
+    return {
+      ok: true,
+      defaults: { session, price: null, costsCentavos: null, lastClose: lastClose ?? null },
+      assetClass: instrument.assetClass,
+    };
+  }
+  const [fill] = priced.ok ? priced.prices : [];
   if (!fill) return { ok: false, reason: "unpriced" };
   return {
     ok: true,

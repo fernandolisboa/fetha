@@ -397,7 +397,7 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
 });
 
 describe("reference prices (docs/adr/0085 'Paper fills')", () => {
-  it("slips an option's reference against its side and refuses a close carried from an earlier session", async () => {
+  it("slips an option's reference against its side and asks for a price over a close carried from an earlier session", async () => {
     const market = await seedMarket();
     const tradeDay = market.sessions[2] ?? "";
     afterCloseOf(tradeDay);
@@ -416,10 +416,15 @@ describe("reference prices (docs/adr/0085 'Paper fills')", () => {
       price: "11.99",
     });
 
+    // The series last traded on the trade day: no reference at the later close, so the user is
+    // asked for a price, the last close shown as a hint, instead of a dead end.
     afterCloseOf(market.sessions[4] ?? "");
     expect(await paperFillDefaultsAction({ ...option, side: "buy" })).toEqual({
-      status: "error",
-      error: "unpriced",
+      status: "ok",
+      session: market.sessions[4],
+      price: null,
+      costsCentavos: null,
+      lastClose: { session: tradeDay, price: "12.000000" },
     });
     expect(
       await recordFillAction({
@@ -429,7 +434,7 @@ describe("reference prices (docs/adr/0085 'Paper fills')", () => {
         price: "",
         costs: "",
       }),
-    ).toEqual({ status: "error", error: "unpriced" });
+    ).toEqual({ status: "error", error: "price_required" });
 
     // The user's own price needs no reference, so blank costs come from the cost model at it:
     // R$ 1.200,00 at 0,1340% = R$ 1,61, plus R$ 0,99.

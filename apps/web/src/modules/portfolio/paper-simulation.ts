@@ -109,11 +109,11 @@ function parsePrices(raw: Record<string, string> | undefined): ParsedPrices | un
 
 // "Simular" (docs/adr/0085 "Simular"): the legs a caller read from its own stored row (a plan, a
 // suggestion), each as a paper fill, grouped into one operation of a paper portfolio this user
-// owns. While the latest close is current a leg without a price of its own fills at the reference
-// close; once today's session has opened, every leg needs the user's price and books today. The
-// risk profile's limits, read against the target's own starting cash, are checked as advice and
-// returned, never enforced. The legs loader runs with the session user, so a caller can only ever
-// read its own or shared rows.
+// owns. While the latest close is current, a leg without a price of its own fills at the reference
+// close if its series traded at that close; otherwise, and once today's session has opened, every
+// leg needs the user's price. The risk profile's limits, read against the target's own starting
+// cash, are checked as advice and returned, never enforced. The legs loader runs with the session
+// user, so a caller can only ever read its own or shared rows.
 export async function simulateIntoPaper(
   rawTarget: unknown,
   loadLegs: (db: Database, user: ScopedUser) => Promise<SimulatedLegs | null>,
@@ -162,7 +162,7 @@ export async function simulateIntoPaper(
         ...(price ? { price } : {}),
       };
     });
-    if (!referenceCloseIsCurrent(window) && legs.some((leg) => !leg.price)) {
+    const pricesRequired = async (): Promise<SimulateResult> => {
       const hints = await lastCloses(db, loaded.underlying, legs, closed.close, closed.date);
       return {
         status: "error",
@@ -174,6 +174,9 @@ export async function simulateIntoPaper(
           lastClose: hints[index] ?? null,
         })),
       };
+    };
+    if (!referenceCloseIsCurrent(window) && legs.some((leg) => !leg.price)) {
+      return pricesRequired();
     }
 
     const profile = await new RiskProfileRepository(db, user).current();
@@ -184,7 +187,13 @@ export async function simulateIntoPaper(
         ? await countLiveOpenOperations(db, user, existing, closed.close)
         : 0,
     });
-    if (!priced) return { status: "error", error: "unpriced" };
+    if (!priced.ok) {
+      // A leg whose series did not trade at the latest close has no reference to default to:
+      // the dialog asks for every leg's price, as it does once today's session has opened.
+      return priced.reason === "price_required"
+        ? pricesRequired()
+        : { status: "error", error: "unpriced" };
+    }
     const session: SessionDate = paperBookingSession(window);
 
     try {
