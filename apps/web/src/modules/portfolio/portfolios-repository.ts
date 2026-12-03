@@ -10,7 +10,7 @@ export const MAX_ACTIVE_PAPER_PORTFOLIOS = 10;
 declare const ownedPortfolio: unique symbol;
 
 // A portfolio already resolved through the session user's own `PortfoliosRepository` (docs/adr/
-// 0083). The brand keeps a raw id from ever standing in for one: only this file builds it, so
+// 0085 "Every derived path takes a resolved portfolio"). The brand keeps a raw id from ever standing in for one: only this file builds it, so
 // every ledger read and write downstream (`PortfolioRepository`, `loadPortfolio`, settlement, roll,
 // "Executei", "Simular") is handed a portfolio the user was proven to own.
 export interface PortfolioRef {
@@ -83,6 +83,18 @@ export class PortfoliosRepository extends UserScopedRepository {
       .from(portfolios)
       .where(and(eq(portfolios.id, id), eq(portfolios.userId, this.userId)));
     return row ? toRef(row) : null;
+  }
+
+  // docs/adr/0085 "Rename, archive, delete": an archived paper portfolio is read-only. Every
+  // ledger write resolves its portfolio here, so that one rule lives in one place.
+  async resolveWritable(id: string, executor: Executor = this.db): Promise<PortfolioRef | null> {
+    const portfolio = await this.resolve(id, executor);
+    return portfolio && portfolio.archivedAt === null ? portfolio : null;
+  }
+
+  async writableOfOperation(operationId: string): Promise<PortfolioRef | null> {
+    const portfolio = await this.ofOperation(operationId);
+    return portfolio && portfolio.archivedAt === null ? portfolio : null;
   }
 
   async ofOperation(operationId: string): Promise<PortfolioRef | null> {
@@ -192,7 +204,8 @@ export class PortfoliosRepository extends UserScopedRepository {
     return rows.map((row) => row.id);
   }
 
-  // Hard delete (docs/adr/0083 item 6): the portfolio's fills and operations cascade with it.
+  // Hard delete (docs/adr/0085 "Rename, archive, delete"): the portfolio's fills and operations
+  // cascade with it.
   async deletePaper(
     portfolio: PortfolioRef,
     tx: Transaction,

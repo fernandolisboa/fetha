@@ -67,8 +67,8 @@ function LatestDecision({ decision }: { decision: DecisionListItem }) {
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.portfolio}` };
 export const maxDuration = 120;
 
-// `?carteira=<id>` picks one of the user's portfolios (docs/adr/0083 item 10); without it, the
-// real one. An id the user does not own is a 404, never another user's data.
+// `?carteira=<id>` picks one of the user's portfolios (docs/adr/0085 "Carteira UI"); without it,
+// the real one. An id the user does not own is a 404, never another user's data.
 export default async function PortfolioPage({
   searchParams,
 }: {
@@ -209,7 +209,9 @@ export default async function PortfolioPage({
         deleteAction={deletePaperPortfolioAction}
       />
 
-      <RollAgendaPanel portfolioId={paper ? portfolio.portfolio.id : null} />
+      {!portfolio.portfolio.archivedAt && (
+        <RollAgendaPanel portfolioId={paper ? portfolio.portfolio.id : null} />
+      )}
 
       <PortfolioDashboard
         model={portfolio}

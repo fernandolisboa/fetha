@@ -122,7 +122,7 @@ export async function buildRollProposalAction(input: unknown): Promise<BuildRoll
     if (!(await withinRollRateLimit(user.email, "roll/build"))) {
       return { status: "error" as const, error: "rate_limited" as const };
     }
-    const portfolio = await new PortfoliosRepository(getDb(), user).ofOperation(
+    const portfolio = await new PortfoliosRepository(getDb(), user).writableOfOperation(
       parsed.data.operationId,
     );
     if (portfolio?.id !== parsed.data.portfolioId) {
@@ -224,7 +224,9 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     }
 
     const db = getDb();
-    const portfolio = await new PortfoliosRepository(db, user).resolve(parsed.data.portfolioId);
+    const portfolio = await new PortfoliosRepository(db, user).resolveWritable(
+      parsed.data.portfolioId,
+    );
     if (!portfolio) {
       return { status: "error" as const, error: "not_found" as const };
     }

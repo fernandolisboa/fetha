@@ -56,10 +56,12 @@ export function FillsPanel({
   portfolioId,
   fills,
   openOperations,
+  readOnly = false,
 }: {
   portfolioId: string;
   fills: FillRow[];
   openOperations: OpenOperationOption[];
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -178,7 +180,7 @@ export function FillsPanel({
         </TableHeader>
         <TableBody>
           {fills.map((fill) => {
-            const assignable = fill.operationLabel === null;
+            const assignable = !readOnly && fill.operationLabel === null;
             return (
               <TableRow key={fill.id}>
                 <TableCell data-label={assignable ? labels.select : undefined}>
