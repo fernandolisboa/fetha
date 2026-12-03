@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { confidenceSchema, tickerSchema, type DecimalString, type Ticker } from "@fetha/contracts";
+import {
+  confidenceSchema,
+  tickerSchema,
+  type AnalysisInputs,
+  type DecimalString,
+  type Ticker,
+} from "@fetha/contracts";
 import type { Score } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
@@ -16,7 +22,13 @@ import { PortfoliosRepository } from "@/modules/portfolio/portfolios-repository"
 import { fills, operations } from "@/modules/portfolio/schema";
 
 import { DecisionScoresRepository, type NewDecisionScore } from "./decision-scores-repository";
-import { decisions, decisionScores } from "./schema";
+import {
+  analysisRequests,
+  analysisResults,
+  analysisScores,
+  decisions,
+  decisionScores,
+} from "./schema";
 
 let currentUser: CurrentUser | null = null;
 
@@ -132,7 +144,7 @@ function scored(decisionId: string, claimHeld: boolean): NewDecisionScore {
   };
 }
 
-describe("decisions on paper operations (docs/adr/0083 item 2)", () => {
+describe("decisions on paper operations (docs/adr/0085 'Paper decisions are scored apart')", () => {
   it("records the paper kind and scores it in its own track record, never the real one", async () => {
     const owner = await signUp("track");
     currentUser = owner;
@@ -180,7 +192,48 @@ describe("decisions on paper operations (docs/adr/0083 item 2)", () => {
   });
 });
 
-describe("deletePaperPortfolioAction (docs/adr/0083 item 6)", () => {
+// A held-operation analysis with its result and score, rows only: the delete reads none of their
+// content.
+async function analysedOperation(owner: CurrentUser, operationId: string): Promise<string> {
+  const db = getDb();
+  const [request] = await db
+    .insert(analysisRequests)
+    .values({
+      userId: owner.id,
+      subjectKind: "held_operation",
+      subjectId: operationId,
+      inputs: { subject: "held_operation" } as unknown as AnalysisInputs,
+      promptVersion: "analysis@1",
+      model: "claude-sonnet-5-5",
+    })
+    .returning({ id: analysisRequests.id });
+  if (!request) throw new Error("failed to insert analysis request");
+  await db.insert(analysisResults).values({
+    userId: owner.id,
+    requestId: request.id,
+    outcome: "rejected",
+    reason: { kind: "refusal" },
+  });
+  await db.insert(analysisScores).values({
+    userId: owner.id,
+    requestId: request.id,
+    unscorableReason: "no_claim",
+    engineVersion: "test-1",
+  });
+  return request.id;
+}
+
+async function analysisRows(requestId: string): Promise<number[]> {
+  const db = getDb();
+  return [
+    (await db.select().from(analysisRequests).where(eq(analysisRequests.id, requestId))).length,
+    (await db.select().from(analysisResults).where(eq(analysisResults.requestId, requestId)))
+      .length,
+    (await db.select().from(analysisScores).where(eq(analysisScores.requestId, requestId))).length,
+  ];
+}
+
+describe("deletePaperPortfolioAction (docs/adr/0085 'Rename, archive, delete')", () => {
   it("hard-deletes the paper portfolio with its fills, operations and journal decisions", async () => {
     const db = getDb();
     const owner = await signUp("delete");
@@ -210,6 +263,23 @@ describe("deletePaperPortfolioAction (docs/adr/0083 item 6)", () => {
       (await new DecisionsRepository(db, owner).listMine()).map((decision) => decision.operationId),
     ).toEqual([realOperation.operationId]);
     expect(await (await realLedger(db, owner)).listOperations()).toHaveLength(1);
+  });
+
+  it("deletes this user's analyses of the deleted operations, keeping the real one's", async () => {
+    const db = getDb();
+    const owner = await signUp("delete-analyses");
+    currentUser = owner;
+    const { paper, operationId } = await heldPaperOperation(owner);
+    const realOperation = await seedStockOperation(db, owner, randomTicker(), [
+      { side: "buy", quantity: 100, price: "20.00", session: "2031-06-02" },
+    ]);
+    const paperAnalysis = await analysedOperation(owner, operationId);
+    const realAnalysis = await analysedOperation(owner, realOperation.operationId);
+
+    expect(await deletePaperPortfolioAction({ portfolioId: paper.id })).toEqual({ status: "ok" });
+
+    expect(await analysisRows(paperAnalysis)).toEqual([0, 0, 0]);
+    expect(await analysisRows(realAnalysis)).toEqual([1, 1, 1]);
   });
 
   it("refuses the real portfolio and another user's paper portfolio", async () => {
