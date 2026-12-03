@@ -19,6 +19,7 @@ import { Panel } from "@/modules/shell";
 import { RiskNotice } from "../builder/risk-notice";
 import { StatBlock } from "../builder/stat-blocks";
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
+import { paperSettlementCosts } from "../paper-costs";
 import { t } from "../strings";
 
 import { FillsPanel, type FillRow } from "./fills-panel";
@@ -169,22 +170,35 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
 // stock leg shows the engine's fill or its nominal quantity.
 export function settlementLegs(
   pending: PortfolioReadModel["pendingSettlements"][number],
+  paper = false,
 ): SettlementLegView[] {
   const { proposal, closingQuantities } = pending;
   if (!proposal || !closingQuantities) return [];
   return proposal.legs.map((settlement) => {
     const fill = settlement.fills[0];
+    const quantity =
+      closingQuantities[settlement.leg.ticker] ?? fill?.quantity ?? settlement.leg.quantity;
+    const strike = (pending.strikes[settlement.leg.ticker] as DecimalString | undefined) ?? null;
+    const deliveryPrice = fill?.price ?? strike;
     return {
       ticker: settlement.leg.ticker,
       role: settlement.leg.role,
       side: settlement.leg.side,
-      quantity:
-        closingQuantities[settlement.leg.ticker] ?? fill?.quantity ?? settlement.leg.quantity,
+      quantity,
       price: fill?.price ?? null,
-      strike: (pending.strikes[settlement.leg.ticker] as DecimalString | undefined) ?? null,
+      strike,
       intrinsicValue: settlement.intrinsicValue,
       proposed: settlement.outcome,
       cashSettlementValue: settlement.cashSettlementValue,
+      defaultCostsCentavos:
+        paper && settlement.outcome !== "kept" && deliveryPrice
+          ? paperSettlementCosts(
+              settlement.outcome,
+              deliveryPrice,
+              quantity,
+              settlement.cashSettlementValue !== null,
+            )
+          : null,
     };
   });
 }
@@ -194,12 +208,13 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
     return null;
   }
   const portfolioId = model.portfolio.id;
+  const readOnly = model.portfolio.archivedAt !== null;
   const settleable = model.pendingSettlements.filter(
     (pending) => pending.proposal && pending.closingQuantities,
   );
   return (
     <Panel title={labels.settlements.title} subtitle={labels.settlements.subtitle}>
-      {model.portfolio.kind === "paper" && settleable.length > 1 && (
+      {model.portfolio.kind === "paper" && !readOnly && settleable.length > 1 && (
         <SettleAllButton portfolioId={portfolioId} />
       )}
       <ul className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
@@ -212,14 +227,14 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
                 {pending.state.expiry && session(pending.state.expiry)}
               </span>
             </span>
-            {pending.proposal && pending.closingQuantities ? (
+            {readOnly ? null : pending.proposal && pending.closingQuantities ? (
               <SettlementDialog
                 portfolioId={portfolioId}
                 operationId={pending.operation.id}
                 underlying={pending.operation.underlying}
                 expiry={session(pending.proposal.expiry)}
                 underlyingClose={pending.proposal.underlyingClose}
-                legs={settlementLegs(pending)}
+                legs={settlementLegs(pending, model.portfolio.kind === "paper")}
               />
             ) : (
               <span className="text-[12px]" style={{ color: "var(--warning)" }}>
@@ -246,7 +261,9 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
                 {labels.settlements.ungroupedHint}
               </span>
             </span>
-            <GroupExpiredButton portfolioId={portfolioId} fillIds={expired.fillIds} />
+            {!readOnly && (
+              <GroupExpiredButton portfolioId={portfolioId} fillIds={expired.fillIds} />
+            )}
           </li>
         ))}
       </ul>
@@ -274,6 +291,7 @@ function OperationsTable({
   if (model.operations.length === 0) {
     return <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>;
   }
+  const readOnly = model.portfolio.archivedAt !== null;
   const rolledFromIds = new Set(
     model.operations.flatMap(({ operation }) =>
       operation.rolledFromOperationId ? [operation.rolledFromOperationId] : [],
@@ -354,7 +372,7 @@ function OperationsTable({
                   <span className="inline-flex flex-wrap items-start justify-end gap-2">
                     {analysisSlot?.(operation.id)}
                     {decisionSlot?.(operation.id)}
-                    {state?.legs.some((leg) => leg.role !== "stock") && (
+                    {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
                       <RollDialog
                         portfolioId={model.portfolio.id}
                         operationId={operation.id}
@@ -363,7 +381,9 @@ function OperationsTable({
                         defaultSession={rollSessionDefault}
                       />
                     )}
-                    <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
+                    {!readOnly && (
+                      <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
+                    )}
                   </span>
                 )}
               </TableCell>
@@ -512,6 +532,7 @@ export function PortfolioDashboard({
           <Panel title={labels.fills.title}>
             <FillsPanel
               portfolioId={model.portfolio.id}
+              readOnly={model.portfolio.archivedAt !== null}
               fills={fills}
               openOperations={openOperations}
             />

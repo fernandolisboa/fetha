@@ -440,7 +440,7 @@ describe("closingQuantities (#282)", () => {
   });
 });
 
-describe("acceptProposal (docs/adr/0083 item 3)", () => {
+describe("acceptProposal (docs/adr/0085 'Settlement')", () => {
   function proposalOf(legs: LegSettlement[]): SettlementProposal {
     return {
       operationId: "op",
@@ -487,6 +487,25 @@ describe("acceptProposal (docs/adr/0083 item 3)", () => {
         { ticker: "PETR4P24", quantity: 100, cashSettlementValue: null },
       ],
     });
+  });
+
+  it("charges each choice what costsFor returns for its outcome, price and quantity", () => {
+    const exercised = exercisedLeg();
+    const closing = new Map([["PETR4C28", 100]]);
+    const seen: unknown[] = [];
+    const { choices } = acceptProposal(
+      proposalOf([exercised]),
+      closing,
+      {},
+      (outcome, price, quantity, cashSettled) => {
+        seen.push([outcome, price, quantity, cashSettled]);
+        return 84;
+      },
+    );
+    expect(seen).toEqual([["exercised", "28.00", 100, false]]);
+    expect(choices).toEqual([
+      { ticker: "PETR4C28", outcome: "exercised", price: "28.00", costsCentavos: 84 },
+    ]);
   });
 
   it("produces choices planSettlement accepts as they are", () => {

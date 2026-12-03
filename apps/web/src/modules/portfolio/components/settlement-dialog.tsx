@@ -2,7 +2,8 @@
 
 import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Centavos, DecimalString } from "@fetha/contracts";
+import { Decimal } from "decimal.js";
+import { decimalStringSchema, type Centavos, type DecimalString } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +45,16 @@ export interface SettlementLegView {
   // the leg's close pays or receives in lieu of a fill on the underlying; a physically-settled
   // leg never carries one.
   cashSettlementValue: Centavos | null;
+  // docs/adr/0085 "Settlement": a paper delivery's cost-model charge, prefilled; null on real.
+  defaultCostsCentavos: number | null;
+}
+
+function defaultCosts(leg: SettlementLegView, outcome: OptionOutcome): string {
+  if (leg.defaultCostsCentavos === null || outcome === "expired_worthless") return "";
+  return formatDecimal(
+    decimalStringSchema.parse(new Decimal(leg.defaultCostsCentavos).div(100).toFixed(2)),
+    2,
+  );
 }
 
 interface Choice {
@@ -101,7 +112,7 @@ export function SettlementDialog({
         {
           outcome: leg.proposed as OptionOutcome,
           price: leg.price ? formatDecimal(leg.price) : leg.strike ? formatDecimal(leg.strike) : "",
-          costs: "",
+          costs: defaultCosts(leg, leg.proposed as OptionOutcome),
         },
       ]),
     ) as Record<string, Choice>;
@@ -212,7 +223,7 @@ export function SettlementDialog({
                       value={choice.outcome}
                       onValueChange={(next) => {
                         if (next === allowed || next === "expired_worthless") {
-                          update(leg.ticker, { outcome: next });
+                          update(leg.ticker, { outcome: next, costs: defaultCosts(leg, next) });
                         }
                       }}
                     >
