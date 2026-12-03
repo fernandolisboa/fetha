@@ -102,7 +102,8 @@ function inputError(input: MarkForexAccountInput): EngineError | null {
 type SwapBookings = { nights: number; amount: Decimal | null; notes: Note[] };
 
 // ADR-0083 section 6: one booking per rollover `openedAt < r <= at`, each read at `r` itself and
-// rounded on its own, the way a broker books it.
+// rounded on its own, the way a broker books it. A booking reads only what its formula uses: the
+// pair's price for an annual rate or an own-pair conversion step, and the conversion route.
 function bookSwap(
   view: MarketView,
   operation: ForexOperation,
@@ -120,27 +121,29 @@ function bookSwap(
     const count = rolloverNightsFor(instrument.rolloverNights, rollover.weekday);
     nights += count;
     if (count === 0) continue;
-    const reading = readForexPrice(view, instrument.pair, rollover.at);
-    const route = reading && findConversionRoute(view, instrument.pair, currency, rollover.at);
-    if (!reading || !route) {
+    const route = findConversionRoute(view, instrument.pair, currency, rollover.at);
+    const needsPrice = swap.kind === "annual_rate" || route?.some((step) => step.reading === "own");
+    const reading = needsPrice ? readForexPrice(view, instrument.pair, rollover.at) : null;
+    if (!route || (needsPrice && !reading)) {
       amount = null;
       continue;
     }
-    if (staleAt(reading.session, rollover.at)) notes.push(staleBookingNote(instrument.pair));
-    for (const step of conversionSteps(
-      route,
-      { price: reading.price, pipSize, stale: null },
-      rollover.at,
-    )) {
+    if (reading && staleAt(reading.session, rollover.at)) {
+      notes.push(staleBookingNote(instrument.pair));
+    }
+    // Without a reading the price is never read: only the pips formula on a route with no own
+    // step gets here, and neither the formula nor the route multiplies by it.
+    const price = reading?.price ?? new Decimal(1);
+    for (const step of conversionSteps(route, { price, pipSize, stale: null }, rollover.at)) {
       if (step.stale) notes.push(staleBookingNote(step.pair));
     }
     const night = swapNightAmount(
       swap,
       side,
       units,
-      reading.price,
+      price,
       pipSize,
-      conversionFactor(route, reading.price),
+      conversionFactor(route, price),
     );
     amount = amount?.add(roundToMinorUnits(night.times(count), currency)) ?? null;
   }
@@ -243,7 +246,7 @@ function valueOperation(
   let unrealizedPnl: AccountMoney | null = figures.pricePnl;
   if (bookings) {
     const swapAmount =
-      bookings.amount === null ? null : accountMoneyOf(bookings.amount, currency, path);
+      bookings.amount === null ? null : accountMoneyOf(bookings.amount, currency, path, "swap");
     if (swapAmount && !swapAmount.ok) return swapAmount;
     swap = { nights: bookings.nights, amount: swapAmount ? swapAmount.value : null };
     if (swapAmount === null) {
@@ -253,6 +256,7 @@ function valueOperation(
         new Decimal(figures.pricePnl.minorUnits).add(swapAmount.value.minorUnits),
         currency,
         path,
+        "unrealizedPnl",
       );
       if (!total.ok) return total;
       unrealizedPnl = total.value;

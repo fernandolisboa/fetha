@@ -1,9 +1,45 @@
-import type { DecimalString, Instant } from "@fetha/contracts";
-import type { Candle, EngineError, MarketView, Quote } from "../../api";
+import type { DecimalString, Instant, Timeframe } from "@fetha/contracts";
+import type { Candle, EngineError, MarketView, Quote, TradingSession } from "../../api";
 import { invalidInput } from "../errors";
-import { isAtOrBefore } from "../instant";
+import { instantMs, isAtOrBefore } from "../instant";
 import { codeUnitCompare, sortUnique } from "../order";
-import { parseDecimalInput } from "./forex-input";
+import { forexSessionForDate } from "./calendar";
+import { instantError, parseDecimalInput } from "./forex-input";
+
+const MINUTE_MS = 60_000;
+const FIRST_FOREX_SESSION = "1987-01-01";
+const LAST_FOREX_SESSION = "2099-12-31";
+
+// The earliest instant a candle of `timeframe` in `session` can close: the session's own close
+// for a daily candle, its open plus the candle's length for an intraday one.
+function earliestCloseMs(timeframe: Timeframe, session: TradingSession): number {
+  switch (timeframe) {
+    case "D1":
+      return instantMs(session.close);
+    case "15m":
+      return instantMs(session.open) + 15 * MINUTE_MS;
+    case "30m":
+      return instantMs(session.open) + 30 * MINUTE_MS;
+    case "60m":
+      return instantMs(session.open) + 60 * MINUTE_MS;
+  }
+}
+
+// ADR-0083 section 1: the engine holds a forex candle to the rule instead of trusting its stamp,
+// so an early-stamped close is never read before its session ends.
+function candleRuleError(candle: Candle, path: string): EngineError | null {
+  const session =
+    candle.session >= FIRST_FOREX_SESSION && candle.session <= LAST_FOREX_SESSION
+      ? forexSessionForDate(candle.session)
+      : null;
+  if (!session) {
+    return invalidInput(`${path}.session`, `not a forex session: ${candle.session}`);
+  }
+  if (instantMs(candle.asOf) < earliestCloseMs(candle.timeframe, session)) {
+    return invalidInput(`${path}.asOf`, "a forex candle cannot close before its slot ends");
+  }
+  return null;
+}
 
 function duplicateError<T>(
   rows: readonly T[],
@@ -41,9 +77,10 @@ function quotePriceError(quote: Quote, path: string): EngineError | null {
   return null;
 }
 
-// ADR-0083 section 5: a repeated candle `(ticker, timeframe, asOf)` or quote `(ticker, asOf)`
-// would let array order pick the reading (I3), and every visible price of a referenced pair must
-// be strictly positive. `view.calendar` is never read: forex sessions come from the rule.
+// ADR-0083 sections 1 and 5: a repeated candle `(ticker, timeframe, asOf)` or quote
+// `(ticker, asOf)` would let array order pick the reading (I3); every visible candle of a
+// referenced pair keeps to the session rule, every visible quote is stamped inside the calendar's
+// range, and every visible price is strictly positive. `view.calendar` is never read: forex sessions come from the rule.
 export function forexViewError(
   view: MarketView,
   referenced: ReadonlySet<string>,
@@ -66,12 +103,14 @@ export function forexViewError(
 
   for (const [index, candle] of view.candles.entries()) {
     if (!referenced.has(candle.ticker) || !isAtOrBefore(candle.asOf, at)) continue;
-    const error = candlePriceError(candle, `view.candles[${String(index)}]`);
+    const path = `view.candles[${String(index)}]`;
+    const error = candleRuleError(candle, path) ?? candlePriceError(candle, path);
     if (error) return error;
   }
   for (const [index, quote] of view.quotes.entries()) {
     if (!referenced.has(quote.ticker) || !isAtOrBefore(quote.asOf, at)) continue;
-    const error = quotePriceError(quote, `view.quotes[${String(index)}]`);
+    const path = `view.quotes[${String(index)}]`;
+    const error = instantError(quote.asOf, `${path}.asOf`) ?? quotePriceError(quote, path);
     if (error) return error;
   }
   return null;

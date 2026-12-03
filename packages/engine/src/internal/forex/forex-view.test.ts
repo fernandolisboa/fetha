@@ -64,4 +64,62 @@ describe("forexViewError (ADR-0083 section 5 and whole-call errors)", () => {
       forexViewError(forexView({ quotes: [later], candles: [other] }), REFERENCED, AT),
     ).toBeNull();
   });
+
+  it("refuses a visible D1 candle stamped before its session closes", () => {
+    const early = forexCandle("EURUSD", "2024-07-03", "2024-07-02T21:00:00.001Z", "1.08");
+    const view = forexView({ candles: [early] });
+    expect(pathOf(forexViewError(view, REFERENCED, "2024-07-03T12:00:00.000Z"))).toBe(
+      "view.candles[0].asOf",
+    );
+    expect(forexViewError(view, REFERENCED, "2024-07-02T21:00:00.000Z")).toBeNull();
+  });
+
+  it("refuses a visible intraday candle stamped before its session's open plus its length", () => {
+    const early = forexCandle("EURUSD", "2024-07-02", "2024-07-01T21:30:00.000Z", "1.08", "60m");
+    expect(pathOf(forexViewError(forexView({ candles: [early] }), REFERENCED, AT))).toBe(
+      "view.candles[0].asOf",
+    );
+  });
+
+  it.each(["2024-07-06", "2024-12-25", "2024-02-30", "not a date"])(
+    "refuses a visible candle whose session %s is not a session of the rule",
+    (session) => {
+      const candle = forexCandle("EURUSD", session, "2024-07-01T21:00:00.000Z", "1.08");
+      expect(pathOf(forexViewError(forexView({ candles: [candle] }), REFERENCED, AT))).toBe(
+        "view.candles[0].session",
+      );
+    },
+  );
+
+  it("accepts conformant candles of every timeframe, and a restated daily close", () => {
+    const view = forexView({
+      candles: [
+        forexCandle("EURUSD", "2024-07-01", "2024-07-01T21:00:00.000Z", "1.08"),
+        forexCandle("EURUSD", "2024-07-01", "2024-07-02T03:00:00.000Z", "1.081"),
+        forexCandle("EURUSD", "2024-07-02", "2024-07-01T22:00:00.000Z", "1.08", "60m"),
+        forexCandle("EURUSD", "2024-07-02", "2024-07-01T21:30:00.000Z", "1.08", "30m"),
+        forexCandle("EURUSD", "2024-07-02", "2024-07-01T21:15:00.000Z", "1.08", "15m"),
+      ],
+    });
+    expect(forexViewError(view, REFERENCED, AT)).toBeNull();
+  });
+
+  it("does not hold an invisible or unreferenced candle to the rule", () => {
+    const view = forexView({
+      candles: [
+        forexCandle("EURUSD", "2024-07-03", "2024-07-02T12:00:00.001Z", "1.08"),
+        forexCandle("GBPUSD", "2024-07-06", "2024-07-01T21:00:00.000Z", "1.27"),
+      ],
+    });
+    expect(forexViewError(view, REFERENCED, AT)).toBeNull();
+  });
+
+  it("refuses a visible quote stamped before 1987 or at a non-canonical instant", () => {
+    for (const asOf of ["1986-12-31T12:00:00.000Z", "2024-07-02T10:00:00Z"]) {
+      const quote = forexQuote("EURUSD", asOf, { last: "1.08" });
+      expect(pathOf(forexViewError(forexView({ quotes: [quote] }), REFERENCED, AT))).toBe(
+        "view.quotes[0].asOf",
+      );
+    }
+  });
 });

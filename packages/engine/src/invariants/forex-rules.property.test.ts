@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { FOREX_PROVENANCE_BASE } from "../test/forex-support";
 import type { DecimalString, ForexSwapRates, ForexUnits, MinorUnits } from "@fetha/contracts";
 import type {
   ForexOperation,
@@ -11,14 +12,7 @@ import type {
 import { markForexAccount } from "../internal/forex/mark-forex-account";
 import { marginRequired, notionalAmount, pipValueAmount } from "../internal/forex/position-math";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
-import type { ProvenanceBase } from "../internal/provenance";
 
-const BASE: ProvenanceBase = {
-  engineVersion: "test",
-  pricingModel: "bsm_continuous_yield",
-  dataVersion: null,
-  datasetNotes: [],
-};
 const AT = "2024-07-02T12:00:00.000Z";
 const decimal = (value: string): DecimalString => value as DecimalString;
 const view = (quotes: { ticker: string; price: string }[] = []) => ({
@@ -40,7 +34,7 @@ const view = (quotes: { ticker: string; price: string }[] = []) => ({
 });
 
 function priced(input: PriceForexOperationInput): ForexOperationPricing {
-  const result = priceForexOperation(input, BASE);
+  const result = priceForexOperation(input, FOREX_PROVENANCE_BASE);
   if (!result.ok) throw new Error(JSON.stringify(result.error));
   return result.value;
 }
@@ -170,8 +164,8 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
               },
             ],
           });
-          const buy = markForexAccount(input("buy"), BASE);
-          const sell = markForexAccount(input("sell"), BASE);
+          const buy = markForexAccount(input("buy"), FOREX_PROVENANCE_BASE);
+          const sell = markForexAccount(input("sell"), FOREX_PROVENANCE_BASE);
           if (!buy.ok || !sell.ok) throw new Error("expected both marks to succeed");
           const buyPnl: number = buy.value.operations[0]?.pricePnl?.minorUnits ?? NaN;
           const sellPnl: number = sell.value.operations[0]?.pricePnl?.minorUnits ?? NaN;
@@ -275,7 +269,7 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
                 cash: 0 as MinorUnits,
                 operations: [operation],
               },
-              BASE,
+              FOREX_PROVENANCE_BASE,
             );
             if (!result.ok) throw new Error(JSON.stringify(result.error));
             return result.value.operations[0]?.swap?.amount?.minorUnits ?? NaN;
@@ -331,7 +325,7 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
               entry: decimal(entry.toFixed()),
               stop: decimal(stop.toFixed()),
             },
-            BASE,
+            FOREX_PROVENANCE_BASE,
           );
           if (!result.ok) {
             expect([

@@ -47,14 +47,24 @@ function priceOf(pair: string, tick: number): DecimalString {
 
 const tickArbitrary = fc.integer({ min: -2000, max: 2000 });
 
-function candleRow(pair: string, hour: number, tick: number, daily: boolean): Candle {
-  const asOf = instantAtHour(hour);
+// A conformant candle (ADR-0083 section 1) closes no earlier than its slot: an hourly candle at
+// a whole hour of the session it ends in, a daily one at its session's close. Hours are whole
+// UTC hours and every open is one too, so the session an hour ends in has opened an hour before.
+function candleRow(
+  pair: string,
+  hour: number,
+  tick: number,
+  daily: boolean,
+  conformant: boolean,
+): Candle {
+  const stamp = instantAtHour(hour);
+  const session = forexSessionOfInstant(new Date(Date.parse(stamp) - 1).toISOString());
   const price = priceOf(pair, tick);
   return {
     ticker: pair,
     timeframe: daily ? "D1" : "60m",
-    session: forexSessionOfInstant(new Date(Date.parse(asOf) - 1).toISOString()).date,
-    asOf,
+    session: session.date,
+    asOf: daily && conformant ? session.close : stamp,
     open: price,
     high: price,
     low: price,
@@ -75,19 +85,15 @@ function quoteRow(pair: string, hour: number, tick: number, kind: number, spread
   };
 }
 
-function rowsArbitrary(hours: { min: number; max: number }, maxRows: number) {
+function rowsArbitrary(hours: { min: number; max: number }, maxRows: number, conformant: boolean) {
   const perPair = (pair: string) =>
     fc.record({
-      candles: fc
-        .uniqueArray(
-          fc.record({
-            hour: fc.integer(hours),
-            tick: tickArbitrary,
-            daily: fc.boolean(),
-          }),
-          { selector: (row) => `${String(row.hour)}|${String(row.daily)}`, maxLength: maxRows },
-        )
-        .map((rows) => rows.map((row) => candleRow(pair, row.hour, row.tick, row.daily))),
+      candles: fc.uniqueArray(
+        fc
+          .record({ hour: fc.integer(hours), tick: tickArbitrary, daily: fc.boolean() })
+          .map((row) => candleRow(pair, row.hour, row.tick, row.daily, conformant)),
+        { selector: (candle) => `${candle.timeframe}|${candle.asOf}`, maxLength: maxRows },
+      ),
       quotes: fc
         .uniqueArray(
           fc.record({
@@ -120,11 +126,13 @@ function viewOf(rows: { candles: Candle[]; quotes: Quote[] }): MarketView {
   };
 }
 
-export const forexViewArbitrary = rowsArbitrary({ min: 0, max: WINDOW_HOURS - 1 }, 12).map(viewOf);
+export const forexViewArbitrary = rowsArbitrary({ min: 0, max: WINDOW_HOURS - 1 }, 12, true).map(
+  viewOf,
+);
 
-// Rows strictly after every `at` the arbitraries below pick, some of them with prices no
-// visible row may carry: invisible, they must change nothing.
-export const futureRowsArbitrary = rowsArbitrary(FUTURE_HOURS, 4);
+// Rows strictly after every `at` the arbitraries below pick, their daily candles stamped inside
+// the session a visible one could not be: invisible, they must change nothing.
+export const futureRowsArbitrary = rowsArbitrary(FUTURE_HOURS, 4, false);
 
 const accountCurrencyArbitrary = fc.constantFrom<ForexAccountCurrency>("USD", "GBP", "JPY", "CAD");
 

@@ -56,7 +56,8 @@ changes and no B3 path reads anything new.
 The engine owns the rule, so it holds a forex candle to it instead of trusting the stamp: a
 visible candle of a referenced pair is `invalid_input` when its `session` is not a session of the
 rule, when it is a `D1` candle whose `asOf` precedes its session's close, or when it is an
-intraday candle whose `asOf` precedes its session's open plus its own length. A daily close
+intraday candle whose `asOf` precedes its session's open plus its own length; so is a visible
+candle or quote of a referenced pair stamped outside the years the rule covers. A daily close
 stamped early would otherwise be read hours before the session ends, which is look-ahead. A
 daily candle still forming is therefore not a candle: the latest price travels as an intraday
 candle or a quote.
@@ -444,14 +445,16 @@ pair.
     `pips_per_night` on a pair quoted in the account currency needs none. If a booking lacks one
     it needs, with no visible reading at all at its rollover, `amount` is `null` with a
     `no_market_price` note and `unrealizedPnl` is `null`.
-- **Sizing by risk** (`fixed_risk`): with `m = minimumTradeSize`, the units are
-  `m × min(floor(budget ÷ lossPerUnit ÷ m), floor(capital ÷ marginPerUnit ÷ m))`, where
-  `budget = capital × fraction`, `lossPerUnit` is `risk` for one unit and `marginPerUnit` the
-  required margin for one unit, all at full precision. `limitedBy` is `margin` only when the
-  margin bound is strictly the smaller. The full-precision risk never exceeds the budget; the
-  reported `risk` is that figure rounded. Zero units is `unsizeable: unaffordable_budget`. `stop`
-  is mandatory for it. A `units` size is taken as given and is not checked against
-  `minimumTradeSize`.
+- **Sizing by risk** (`fixed_risk`): with `m = minimumTradeSize` and `budget = capital × fraction`,
+  the size is the largest whole multiple of `m` whose `risk` stays within the budget and whose
+  required margin stays within the capital, both computed the way the reported figures are, before
+  rounding: `m × min(floor(budget ÷ lossPerUnit ÷ m), floor(capital ÷ marginPerUnit ÷ m))`, where
+  `lossPerUnit` and `marginPerUnit` are the risk and the required margin of one unit, and the
+  multiple next to each quotient is checked against its bound so that a size the bound meets
+  exactly is not lost to the quotient's last digit. `limitedBy` is `margin` only when the margin bound is
+  strictly the smaller. The full-precision risk never exceeds the budget; the reported `risk` is
+  that figure rounded. Zero units is `unsizeable: unaffordable_budget`. `stop` is mandatory for
+  it. A `units` size is taken as given and is not checked against `minimumTradeSize`.
 - **Stop-out in a backtest** (for #414): at each candle the engine marks the open operations of each
   pair at that pair's adverse extreme, one price per pair: the candle's low or its high, whichever
   leaves that pair's operations together with the lower P&L (the low for a net long, the high for a

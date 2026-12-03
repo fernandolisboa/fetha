@@ -27,13 +27,56 @@ const rangeArbitrary = fc
     return { from, to: addDays(from, spanDays) };
   });
 
-// The Friday-17:00-to-Sunday-17:00 New York gap, built independently of `calendar.ts`'s own
-// session rule (it never checks the holiday exclusion, since the gap is purely weekday-shaped).
+const newYorkFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hourCycle: "h23",
+  weekday: "short",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+// The oracle for the New York wall clock is the platform's tz database, independent of
+// `us-eastern.ts`'s own DST rule.
+function newYorkWallClock(instant: string): { date: string; time: string; weekday: string } {
+  const parts = newYorkFormat.formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    assertDefined(
+      parts.find((entry) => entry.type === type),
+      `test: Intl yields a ${type}`,
+    ).value;
+  return {
+    date: `${part("year")}-${part("month")}-${part("day")}`,
+    time: `${part("hour")}:${part("minute")}:${part("second")}`,
+    weekday: part("weekday"),
+  };
+}
+
+function utcDatePlus(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00.000Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+// 17:00 New York is 21:00Z under EDT and 22:00Z under EST; the tz database picks which.
+function newYork17ByIntl(date: string): string {
+  const instant = [`${date}T21:00:00.000Z`, `${date}T22:00:00.000Z`].find((candidate) => {
+    const wall = newYorkWallClock(candidate);
+    return wall.date === date && wall.time === "17:00:00";
+  });
+  return assertDefined(instant, "test: 17:00 New York exists on every date");
+}
+
+// The Friday-17:00-to-Sunday-17:00 New York gap, from the tz database alone.
 function weekendGapsIn(from: SessionDate, to: SessionDate): { start: string; end: string }[] {
   const gaps: { start: string; end: string }[] = [];
-  for (let date = addDays(from, -3); date <= addDays(to, 3); date = addDays(date, 1)) {
-    if (isUsWeekday(date) && rolloverWeekdayOf(date) === "friday") {
-      gaps.push({ start: newYork17ToInstant(date), end: newYork17ToInstant(addDays(date, 2)) });
+  for (let date = utcDatePlus(from, -3); date <= utcDatePlus(to, 3); date = utcDatePlus(date, 1)) {
+    const start = newYork17ByIntl(date);
+    if (newYorkWallClock(start).weekday === "Fri") {
+      gaps.push({ start, end: newYork17ByIntl(utcDatePlus(date, 2)) });
     }
   }
   return gaps;
@@ -63,7 +106,10 @@ describe("forex calendar invariants (#413)", () => {
         const sessions = forexSessionsInRange(from, to);
         const slots = forexCandleSlotsInRange(sessions, "D1");
         for (const slot of slots) {
-          expect(slot.close).toBe(newYork17ToInstant(slot.session));
+          const wall = newYorkWallClock(slot.close);
+          expect(wall.time).toBe("17:00:00");
+          expect(wall.date).toBe(slot.session);
+          expect(["Mon", "Tue", "Wed", "Thu", "Fri"]).toContain(wall.weekday);
         }
       }),
       { numRuns: 200 },

@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { FOREX_PROVENANCE_BASE } from "../test/forex-support";
 import type {
   ForexAccountValuation,
   ForexConversionStep,
@@ -12,19 +13,11 @@ import { defaultPipSizeOf } from "../internal/forex/currency";
 import { markForexAccount } from "../internal/forex/mark-forex-account";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
 import { assertDefined } from "../internal/invariant";
-import type { ProvenanceBase } from "../internal/provenance";
 import {
   futureRowsArbitrary,
   markForexAccountInputArbitrary,
   priceForexOperationInputArbitrary,
 } from "./forex-arbitraries";
-
-const BASE: ProvenanceBase = {
-  engineVersion: "test",
-  pricingModel: "bsm_continuous_yield",
-  dataVersion: null,
-  datasetNotes: [],
-};
 
 const shuffle = <T>(rows: readonly T[], seed: number): T[] => {
   const copy = [...rows];
@@ -67,8 +60,11 @@ describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0
   it("I1 future-blind: priceForexOperation ignores rows after `at`, reporting them as truncated", () => {
     fc.assert(
       fc.property(priceForexOperationInputArbitrary, futureRowsArbitrary, (input, future) => {
-        const base = priceForexOperation(input, BASE);
-        const later = priceForexOperation({ ...input, view: appended(input.view, future) }, BASE);
+        const base = priceForexOperation(input, FOREX_PROVENANCE_BASE);
+        const later = priceForexOperation(
+          { ...input, view: appended(input.view, future) },
+          FOREX_PROVENANCE_BASE,
+        );
         expect(withoutTruncation(later)).toEqual(withoutTruncation(base));
         if (later.ok && future.candles.length + future.quotes.length > 0) {
           expect(later.value.provenance.truncated.length).toBeGreaterThan(0);
@@ -80,8 +76,11 @@ describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0
   it("I1 future-blind: markForexAccount ignores rows after `at`, swap bookings included", () => {
     fc.assert(
       fc.property(markForexAccountInputArbitrary, futureRowsArbitrary, (input, future) => {
-        const base = markForexAccount(input, BASE);
-        const later = markForexAccount({ ...input, view: appended(input.view, future) }, BASE);
+        const base = markForexAccount(input, FOREX_PROVENANCE_BASE);
+        const later = markForexAccount(
+          { ...input, view: appended(input.view, future) },
+          FOREX_PROVENANCE_BASE,
+        );
         expect(withoutTruncation(later)).toEqual(withoutTruncation(base));
       }),
     );
@@ -102,7 +101,9 @@ describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0
                 quotes: shuffle(input.view.quotes, seed + 1),
               },
             };
-            expect(method.run(shuffled as never, BASE)).toEqual(method.run(input as never, BASE));
+            expect(method.run(shuffled as never, FOREX_PROVENANCE_BASE)).toEqual(
+              method.run(input as never, FOREX_PROVENANCE_BASE),
+            );
           },
         ),
       );
@@ -111,8 +112,11 @@ describe("forex view-reading methods keep the frozen invariants (ADR-0013, ADR-0
     it(`I4 determinism: ${method.name} on identical inputs round-tripped through JSON is byte-identical`, () => {
       fc.assert(
         fc.property(method.arbitrary as fc.Arbitrary<never>, (input: unknown) => {
-          const first = method.run(input as never, BASE);
-          const second = method.run(JSON.parse(JSON.stringify(input)) as never, BASE);
+          const first = method.run(input as never, FOREX_PROVENANCE_BASE);
+          const second = method.run(
+            JSON.parse(JSON.stringify(input)) as never,
+            FOREX_PROVENANCE_BASE,
+          );
           expect(JSON.stringify(second)).toBe(JSON.stringify(first));
         }),
       );
@@ -230,7 +234,7 @@ describe("I5 numeric discipline for the forex view-reading methods (ADR-0083 sec
   it("priceForexOperation: integer minor units, canonical decimals at the forex scales, JSON identity", () => {
     fc.assert(
       fc.property(priceForexOperationInputArbitrary, (input) => {
-        const result = priceForexOperation(input, BASE);
+        const result = priceForexOperation(input, FOREX_PROVENANCE_BASE);
         if (!result.ok) return;
         checkPricing(result.value);
         expect(JSON.parse(JSON.stringify(result.value))).toEqual(result.value);
@@ -241,7 +245,7 @@ describe("I5 numeric discipline for the forex view-reading methods (ADR-0083 sec
   it("markForexAccount: integer minor units, canonical decimals at the forex scales, JSON identity", () => {
     fc.assert(
       fc.property(markForexAccountInputArbitrary, (input) => {
-        const result = markForexAccount(input, BASE);
+        const result = markForexAccount(input, FOREX_PROVENANCE_BASE);
         if (!result.ok) return;
         checkValuation(result.value);
         expect(JSON.parse(JSON.stringify(result.value))).toEqual(result.value);
@@ -252,10 +256,10 @@ describe("I5 numeric discipline for the forex view-reading methods (ADR-0083 sec
   it("the arbitraries reach successful artifacts, so the checks above are not vacuous", () => {
     const priced = fc
       .sample(priceForexOperationInputArbitrary, { numRuns: 200, seed: 413 })
-      .filter((input) => priceForexOperation(input, BASE).ok);
+      .filter((input) => priceForexOperation(input, FOREX_PROVENANCE_BASE).ok);
     const marked = fc
       .sample(markForexAccountInputArbitrary, { numRuns: 200, seed: 413 })
-      .map((input) => markForexAccount(input, BASE))
+      .map((input) => markForexAccount(input, FOREX_PROVENANCE_BASE))
       .filter((result) => result.ok && result.value.operations.some((op) => op.pricePnl !== null));
     expect(priced.length).toBeGreaterThan(50);
     expect(marked.length).toBeGreaterThan(20);

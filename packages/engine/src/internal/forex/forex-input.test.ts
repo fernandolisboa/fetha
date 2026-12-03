@@ -29,6 +29,19 @@ describe("forex input checks (ADR-0083, whole-call errors)", () => {
     expect(isForexUnitCount(1.5)).toBe(false);
   });
 
+  it("bounds an instant to 1987-01-01 through 2099-12-31", () => {
+    expect(instantError("2099-12-31T23:59:59.999Z", "at")).toBeNull();
+    expect(pathOf(instantError("2100-01-01T00:00:00.000Z", "at"))).toBe("at");
+    expect(pathOf(instantError("9999-12-31T00:00:00.000Z", "at"))).toBe("at");
+  });
+
+  it("accepts only the canonical instant form", () => {
+    expect(pathOf(instantError("2024-07-02", "at"))).toBe("at");
+    expect(pathOf(instantError("July 2, 2024", "at"))).toBe("at");
+    expect(pathOf(instantError("2024-07-02T12:00:00Z", "at"))).toBe("at");
+    expect(pathOf(instantError("2024-02-30T12:00:00.000Z", "at"))).toBe("at");
+  });
+
   it("rejects an unparseable instant and one before 1987-01-01", () => {
     expect(instantError("1987-01-01T00:00:00.000Z", "at")).toBeNull();
     expect(pathOf(instantError("1986-12-31T23:59:59.999Z", "at"))).toBe("at");

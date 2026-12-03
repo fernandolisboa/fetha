@@ -19,7 +19,6 @@ import {
   findConversionRoute,
   referencedInstruments,
 } from "./conversion";
-import { quoteCurrencyOf } from "./currency";
 import {
   accountError,
   instantError,
@@ -163,7 +162,7 @@ export function priceForexOperation(
 
   const route = findConversionRoute(view, pair, currency, at);
   if (!route) {
-    return err(insufficientForexData(at, conversionCandidates(quoteCurrencyOf(pair), currency)));
+    return err(insufficientForexData(at, conversionCandidates(pair, currency)));
   }
 
   const spread = spreadOf(reading, instrument.spreadPips, pipSize);
@@ -192,15 +191,10 @@ export function priceForexOperation(
       const fraction = new Decimal(input.size.fraction);
       const sized = unitsByRisk({
         budget: toMajorUnits(capital, currency).times(fraction),
-        lossPerUnit: riskAmount(
-          entry,
-          stop,
-          spreadPrice,
-          new Decimal(1),
-          conversionFactor(route, stop),
-        ),
+        riskOf: (units) =>
+          riskAmount(entry, stop, spreadPrice, units, conversionFactor(route, stop)),
         capital: toMajorUnits(capital, currency),
-        marginPerUnit: marginRequired(notionalAmount(new Decimal(1), entry, factor), basis),
+        marginOf: (units) => marginRequired(notionalAmount(units, entry, factor), basis),
         step: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
       });
       if (sized.units.isZero()) return err({ code: "unsizeable", reason: "unaffordable_budget" });

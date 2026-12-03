@@ -16,16 +16,10 @@ import {
   instrument,
   minorUnits,
   units,
+  FOREX_PROVENANCE_BASE,
 } from "../../test/forex-support";
-import type { ProvenanceBase } from "../provenance";
 import { markForexAccount } from "./mark-forex-account";
 
-const BASE: ProvenanceBase = {
-  engineVersion: "test",
-  pricingModel: "bsm_continuous_yield",
-  dataVersion: null,
-  datasetNotes: [],
-};
 const AT = "2024-07-02T12:00:00.000Z";
 
 function operation(overrides: Partial<ForexOperation> = {}): ForexOperation {
@@ -52,7 +46,7 @@ function input(overrides: Partial<MarkForexAccountInput> = {}): MarkForexAccount
 }
 
 function marked(overrides: Partial<MarkForexAccountInput> = {}): ForexAccountValuation {
-  const result = markForexAccount(input(overrides), BASE);
+  const result = markForexAccount(input(overrides), FOREX_PROVENANCE_BASE);
   if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
   return result.value;
 }
@@ -62,7 +56,7 @@ function only(valuation: ForexAccountValuation): ForexOperationValuation {
 }
 
 function failure(overrides: Partial<MarkForexAccountInput>): EngineError {
-  const result = markForexAccount(input(overrides), BASE);
+  const result = markForexAccount(input(overrides), FOREX_PROVENANCE_BASE);
   if (result.ok) throw new Error("expected an error");
   return result.error;
 }
@@ -373,25 +367,34 @@ describe("markForexAccount: swap bookings (ADR-0083 section 6)", () => {
       operations: [
         operation({
           instrument: instrument("EURUSD", {
-            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+            swap: {
+              kind: "annual_rate",
+              long: decimalString("-0.0365"),
+              short: decimalString("0"),
+            },
           }),
           entry: decimalString("1.07"),
           openedAt: "2024-07-01T12:00:00.000Z",
         }),
       ],
     });
-    expect(only(valuation).swap).toEqual({ nights: 1, amount: usd(-1000) });
+    // 100,000 x 1.07 x -3.65% / 365 = USD -10.70
+    expect(only(valuation).swap).toEqual({ nights: 1, amount: usd(-1070) });
     expect(only(valuation).notes.filter((n) => n.code === "stale_price")).toHaveLength(2);
   });
 
-  it("has an unknown swap, P&L and totals when a booking has no reading at its rollover", () => {
+  it("has an unknown swap, P&L and totals when an annual-rate booking has no price at its rollover", () => {
     const valuation = marked({
       at: "2024-07-02T22:00:00.000Z",
       view: forexView({ quotes: [mid("EURUSD", "1.1", "2024-07-02T10:00:00.000Z")] }),
       operations: [
         operation({
           instrument: instrument("EURUSD", {
-            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+            swap: {
+              kind: "annual_rate",
+              long: decimalString("-0.0365"),
+              short: decimalString("0"),
+            },
           }),
           openedAt: "2024-07-01T12:00:00.000Z",
         }),
@@ -408,6 +411,68 @@ describe("markForexAccount: swap bookings (ADR-0083 section 6)", () => {
     expect(valuation.totals.marginLevel).toBeNull();
     expect(valuation.totals.usedMargin).toEqual(usd(366667));
     expect(valuation.stopOut).toBeNull();
+  });
+
+  // Review of #413: a pips booking on a pair quoted in the account currency reads no price.
+  it("books a pips swap on a pair quoted in the account currency with no reading at its rollovers", () => {
+    const valuation = marked({
+      at: "2026-06-11T10:00:00.000Z",
+      view: forexView({
+        candles: [forexCandle("EURUSD", "2026-06-10", "2026-06-10T21:00:00.000Z", "1.1")],
+      }),
+      operations: [
+        operation({
+          instrument: instrument("EURUSD", {
+            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+          }),
+          openedAt: "2026-06-08T12:00:00.000Z",
+        }),
+      ],
+    });
+    expect(only(valuation).swap).toEqual({ nights: 5, amount: usd(-5000) });
+    expect(only(valuation).unrealizedPnl).toEqual(usd(-5000));
+    expect(valuation.totals.equity).toEqual(usd(995000));
+    expect(valuation.stopOut).toBe(false);
+  });
+
+  it("books a pips swap with only the conversion reading at its rollover", () => {
+    const valuation = marked({
+      at: "2024-07-02T22:00:00.000Z",
+      view: forexView({
+        quotes: [
+          mid("USDJPY", "160", "2024-07-01T10:00:00.000Z"),
+          mid("EURJPY", "170", "2024-07-02T10:00:00.000Z"),
+        ],
+      }),
+      operations: [
+        operation({
+          instrument: instrument("EURJPY", {
+            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+          }),
+          entry: decimalString("170"),
+          openedAt: "2024-07-01T12:00:00.000Z",
+        }),
+      ],
+    });
+    // Two nights of 100,000 x 0.01 x -1 / 160 = USD -6.25
+    expect(only(valuation).swap).toEqual({ nights: 2, amount: usd(-1250) });
+  });
+
+  it("needs the own pair's price for a pips booking it converts through", () => {
+    const valuation = marked({
+      at: "2024-07-02T22:00:00.000Z",
+      view: forexView({ quotes: [mid("USDJPY", "160", "2024-07-02T10:00:00.000Z")] }),
+      operations: [
+        operation({
+          instrument: instrument("USDJPY", {
+            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+          }),
+          entry: decimalString("160"),
+          openedAt: "2024-07-01T12:00:00.000Z",
+        }),
+      ],
+    });
+    expect(only(valuation).swap).toEqual({ nights: 2, amount: null });
   });
 
   it("has an unknown booking when the conversion has no reading at its rollover", () => {
@@ -601,6 +666,19 @@ describe("markForexAccount: the account", () => {
     expect(valuation.totals.equity).toEqual({ currency: "JPY", minorUnits: 1000500 });
   });
 
+  it("ignores a reciprocal row an hour older than the own pair's mark", () => {
+    const usdjpy = mid("USDJPY", "155", "2024-07-02T11:00:00.000Z");
+    const jpyusd = mid("JPYUSD", "0.0064", "2024-07-02T10:00:00.000Z");
+    for (const quotes of [[usdjpy], [usdjpy, jpyusd]]) {
+      const valuation = marked({
+        view: forexView({ quotes }),
+        operations: [operation({ instrument: instrument("USDJPY"), entry: decimalString("160") })],
+      });
+      // (155 - 160) x 100,000 / 155 = USD -3,225.81
+      expect(only(valuation).pricePnl).toEqual(usd(-322581));
+    }
+  });
+
   it("converts a held USD/JPY at its own mark", () => {
     const valuation = marked({
       view: forexView({ quotes: [mid("USDJPY", "160")] }),
@@ -614,9 +692,33 @@ describe("markForexAccount: the account", () => {
   });
 });
 
+describe("markForexAccount: date bounds", () => {
+  it("accepts an at on 2099-12-31 and books the rollovers up to it", () => {
+    const valuation = marked({
+      at: "2099-12-31T23:59:59.999Z",
+      view: forexView({ quotes: [mid("EURUSD", "1.1", "2099-12-30T10:00:00.000Z")] }),
+      operations: [
+        operation({
+          instrument: instrument("EURUSD", {
+            swap: { kind: "pips_per_night", long: decimalString("-1"), short: decimalString("0") },
+          }),
+          openedAt: "2099-12-29T12:00:00.000Z",
+        }),
+      ],
+    });
+    expect(only(valuation).swap?.nights).toBeGreaterThan(0);
+  });
+});
+
 describe("markForexAccount: whole-call errors", () => {
   it.each<[string, Partial<MarkForexAccountInput>, string]>([
     ["an at before 1987", { at: "1986-06-01T00:00:00.000Z", operations: [] }, "at"],
+    ["an at after 2099", { at: "2100-01-01T00:00:00.000Z", operations: [] }, "at"],
+    [
+      "an operation opened at a malformed instant",
+      { operations: [operation({ openedAt: "2024-07-02" })] },
+      "operations[0].openedAt",
+    ],
     [
       "a stop-out level outside (0, 1]",
       { account: { currency: "USD", stopOutLevel: decimalString("0") } },
@@ -692,6 +794,11 @@ describe("markForexAccount: whole-call errors", () => {
       },
       "view.candles[0].open",
     ],
+  ])("returns invalid_input for %s", (_name, overrides, path) => {
+    expect(failure(overrides)).toMatchObject({ code: "invalid_input", path });
+  });
+
+  it.each<[string, Partial<MarkForexAccountInput>, string, string]>([
     [
       "an operation's money figure beyond a safe integer of minor units",
       {
@@ -699,6 +806,7 @@ describe("markForexAccount: whole-call errors", () => {
         operations: [operation({ units: units(100_000_000) })],
       },
       "operations[0]",
+      "notional",
     ],
     [
       "a swap beyond a safe integer of minor units",
@@ -719,6 +827,7 @@ describe("markForexAccount: whole-call errors", () => {
         ],
       },
       "operations[0]",
+      "swap",
     ],
     [
       "a price P&L and swap whose sum is beyond a safe integer of minor units",
@@ -741,6 +850,7 @@ describe("markForexAccount: whole-call errors", () => {
         ],
       },
       "operations[0]",
+      "unrealizedPnl",
     ],
     [
       "a total beyond a safe integer of minor units",
@@ -749,8 +859,13 @@ describe("markForexAccount: whole-call errors", () => {
         cash: minorUnits(Number.MAX_SAFE_INTEGER),
       },
       "operations",
+      "equity",
     ],
-  ])("returns invalid_input for %s", (_name, overrides, path) => {
-    expect(failure(overrides)).toMatchObject({ code: "invalid_input", path });
+  ])("names the figure for %s", (_name, overrides, path, figure) => {
+    expect(failure(overrides)).toEqual({
+      code: "invalid_input",
+      path,
+      message: `${figure} exceeds a safe integer of minor units`,
+    });
   });
 });

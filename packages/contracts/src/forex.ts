@@ -6,9 +6,6 @@ import {
   positiveDecimalSchema,
 } from "./scalars";
 
-export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
-export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
-
 // Base currency (the first three letters) then quote currency (the last three); ADR-0083
 // section 1. A pair of six uppercase letters already satisfies `tickerSchema`
 // (`^[A-Z0-9]{4,12}$`), so a `ForexPair` is a valid `Ticker` without a separate brand.

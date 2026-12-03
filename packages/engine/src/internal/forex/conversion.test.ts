@@ -16,7 +16,7 @@ const own = { price: new Decimal("154.01"), pipSize: new Decimal("0.01"), stale:
 
 describe("conversionCandidates (ADR-0083 section 5)", () => {
   it("lists the six candidates in route order, leaving out any that repeats a currency", () => {
-    expect(conversionCandidates("GBP", "CAD")).toEqual([
+    expect(conversionCandidates("EURGBP", "CAD")).toEqual([
       "GBPCAD",
       "CADGBP",
       "GBPUSD",
@@ -24,19 +24,32 @@ describe("conversionCandidates (ADR-0083 section 5)", () => {
       "USDCAD",
       "CADUSD",
     ]);
-    expect(conversionCandidates("JPY", "USD")).toEqual(["JPYUSD", "USDJPY"]);
-    expect(conversionCandidates("USD", "GBP")).toEqual(["USDGBP", "GBPUSD"]);
+    expect(conversionCandidates("EURJPY", "USD")).toEqual(["JPYUSD", "USDJPY"]);
+    expect(conversionCandidates("EURUSD", "GBP")).toEqual(["USDGBP", "GBPUSD"]);
   });
 
   it("needs no candidate when the quote currency is the account currency", () => {
-    expect(conversionCandidates("USD", "USD")).toEqual([]);
+    expect(conversionCandidates("EURUSD", "USD")).toEqual([]);
+  });
+
+  it("leaves out the reciprocal of the operation's own pair", () => {
+    expect(conversionCandidates("USDJPY", "USD")).toEqual(["USDJPY"]);
+    expect(conversionCandidates("USDJPY", "EUR")).toEqual([
+      "JPYEUR",
+      "EURJPY",
+      "USDJPY",
+      "USDEUR",
+      "EURUSD",
+    ]);
+    expect(referencedInstruments(["USDJPY"], "USD")).toEqual(["USDJPY"]);
+    expect(referencedInstruments(["GBPUSD"], "GBP")).toEqual(["GBPUSD"]);
   });
 
   it("references each pair and its candidates once, in order", () => {
     expect(referencedInstruments(["USDJPY", "EURJPY"], "USD")).toEqual([
       "USDJPY",
-      "JPYUSD",
       "EURJPY",
+      "JPYUSD",
     ]);
   });
 });
@@ -92,6 +105,27 @@ describe("findConversionRoute and conversionFactor (ADR-0083 section 5)", () => 
     expect(conversionSteps(route, { ...own, stale: { session: "2024-07-01" } }, AT)).toEqual([
       { pair: "USDJPY", price: "154.010", inverted: true, stale: { session: "2024-07-01" } },
     ]);
+  });
+
+  it("lets the own pair serve its leg before its reciprocal is looked at", () => {
+    const view = forexView({ quotes: [last("JPYUSD", "0.0064")] });
+    expect(findConversionRoute(view, "USDJPY", "USD", AT)).toEqual([
+      { pair: "USDJPY", inverted: true, reading: "own" },
+    ]);
+  });
+
+  it("lets the own pair serve a leg through the dollar, ignoring its reciprocal", () => {
+    const view = forexView({
+      quotes: [last("JPYUSD", "0.0064"), last("EURUSD", "1.08")],
+    });
+    const route = findConversionRoute(view, "USDJPY", "EUR", AT) ?? [];
+    expect(route.map((s) => [s.pair, s.inverted, s.reading === "own"])).toEqual([
+      ["USDJPY", true, true],
+      ["EURUSD", true, false],
+    ]);
+    expect(conversionFactor(route, new Decimal("160"))).toEqual(
+      new Decimal(1).div(160).div("1.08"),
+    );
   });
 
   it("is null when no route has a reading", () => {

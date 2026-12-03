@@ -14,17 +14,11 @@ import {
   instrument,
   minorUnits,
   units,
+  FOREX_PROVENANCE_BASE,
 } from "../../test/forex-support";
-import type { ProvenanceBase } from "../provenance";
 import { priceForexOperation } from "./price-forex-operation";
 
 const AT = "2024-07-02T12:00:00.000Z";
-const BASE: ProvenanceBase = {
-  engineVersion: "test",
-  pricingModel: "bsm_continuous_yield",
-  dataVersion: null,
-  datasetNotes: [],
-};
 
 type Overrides = {
   [K in keyof PriceForexOperationInput]?: PriceForexOperationInput[K] | undefined;
@@ -47,13 +41,16 @@ function input(overrides: Overrides = {}): PriceForexOperationInput {
 }
 
 function priced(overrides: Overrides = {}): ForexOperationPricing {
-  const result = priceForexOperation(input(overrides), BASE);
+  const result = priceForexOperation(input(overrides), FOREX_PROVENANCE_BASE);
   if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result.error)}`);
   return result.value;
 }
 
 function failure(overrides: Overrides): EngineError {
-  const result: Result<ForexOperationPricing> = priceForexOperation(input(overrides), BASE);
+  const result: Result<ForexOperationPricing> = priceForexOperation(
+    input(overrides),
+    FOREX_PROVENANCE_BASE,
+  );
   if (result.ok) throw new Error("expected an error");
   return result.error;
 }
@@ -110,6 +107,35 @@ describe("priceForexOperation: pip value (OANDA, What is a pip)", () => {
     expect(pricing.entry).toBe("1.1000");
     expect(pricing.stopPips).toBe("10.0");
     expect(pricing.pipValue).toEqual(usd(10000));
+  });
+
+  // Review of #413: a JPYUSD row once replaced the scenario price in the own-pair step.
+  it("converts USD/JPY at the scenario price whether or not its reciprocal is in the view", () => {
+    const usdjpy = forexQuote("USDJPY", "2024-07-02T10:00:00.000Z", {
+      bid: "154.995",
+      ask: "155.005",
+    });
+    const jpyusd = forexQuote("JPYUSD", "2024-07-02T11:00:00.000Z", {
+      bid: "0.0064",
+      ask: "0.0064",
+    });
+    for (const quotes of [[usdjpy], [usdjpy, jpyusd]]) {
+      const pricing = priced({
+        view: forexView({ quotes }),
+        instrument: instrument("USDJPY"),
+        entry: decimalString("160.000"),
+        stop: decimalString("158.000"),
+      });
+      expect([
+        pricing.notional.minorUnits,
+        pricing.margin.required.minorUnits,
+        pricing.pipValue.minorUnits,
+        pricing.risk?.minorUnits,
+      ]).toEqual([10000000, 333333, 625, 127215]);
+      expect(pricing.conversion).toEqual([
+        { pair: "USDJPY", price: "160.000", inverted: true, stale: null },
+      ]);
+    }
   });
 
   it("counts a JPY account in whole yen", () => {
@@ -192,6 +218,38 @@ describe("priceForexOperation: reading the entry and the spread (ADR-0083 sectio
     });
     expect(pricing.entry).toBe("1.085065");
     expect(pricing.spread?.pips).toBe("1.1");
+  });
+
+  // Review of #413: a quote whose bid equals its ask is a mid written twice, not a zero spread.
+  it("leaves a zero-width quote's spread to the setting", () => {
+    const pricing = priced({
+      view: forexView({
+        quotes: [
+          forexQuote("EURUSD", "2024-07-02T10:00:00.000Z", { bid: "1.1000", ask: "1.1000" }),
+        ],
+      }),
+      instrument: instrument("EURUSD", { spreadPips: decimalString("1.5") }),
+      entry: undefined,
+      stop: decimalString("1.0970"),
+    });
+    expect(pricing.entrySource).toBe("mid");
+    expect(pricing.spread).toEqual({ pips: "1.5", source: "settings", cost: usd(1500) });
+    expect(pricing.risk).toEqual(usd(31500));
+  });
+
+  it("leaves the spread out of a zero-width quote with no setting, and says so", () => {
+    const pricing = priced({
+      view: forexView({
+        quotes: [
+          forexQuote("EURUSD", "2024-07-02T10:00:00.000Z", { bid: "1.1000", ask: "1.1000" }),
+        ],
+      }),
+      entry: undefined,
+      stop: decimalString("1.0970"),
+    });
+    expect(pricing.spread).toBeNull();
+    expect(pricing.risk).toEqual(usd(30000));
+    expect(pricing.notes.map((n) => n.code)).toContain("spread_not_modeled");
   });
 
   it("uses the setting when the quote has only a last price", () => {
@@ -456,6 +514,24 @@ describe("priceForexOperation: sizing by risk (hand-computed from ADR-0083 secti
     expect(pricing.risk).toEqual(usd(9920));
   });
 
+  // 72,000 x 0.50000 / 36 is exactly USD 1,000.00; a per-unit margin of 0.5 / 36 rounded to
+  // decimal.js's 20 digits lands just above it and used to drop the last affordable unit.
+  it("takes a margin bound that equals the capital exactly", () => {
+    const pricing = sized({
+      size: fixedRisk("0.001", 100000),
+      instrument: instrument("EURUSD", {
+        minimumTradeSize: units(1),
+        margin: { kind: "leverage", ratio: decimalString("36") },
+        spreadPips: decimalString("0"),
+      }),
+      entry: decimalString("0.50000"),
+      stop: decimalString("0.49999"),
+    });
+    expect(pricing.units).toBe(72000);
+    expect(pricing.margin.required).toEqual(usd(100000));
+    expect(pricing.sizing?.limitedBy).toBe("margin");
+  });
+
   it("is limited by margin when the margin bound is strictly smaller", () => {
     const pricing = sized({
       instrument: instrument("EURUSD", { margin: { kind: "leverage", ratio: decimalString("1") } }),
@@ -476,7 +552,7 @@ describe("priceForexOperation: sizing by risk (hand-computed from ADR-0083 secti
   it("is unsizeable when one minimum trade size is over the budget", () => {
     const result = priceForexOperation(
       input({ size: fixedRisk("0.0001", 1000000), stop: decimalString("1.0970") }),
-      BASE,
+      FOREX_PROVENANCE_BASE,
     );
     expect(result).toEqual({
       ok: false,
@@ -488,6 +564,7 @@ describe("priceForexOperation: sizing by risk (hand-computed from ADR-0083 secti
 describe("priceForexOperation: whole-call errors", () => {
   it.each<[string, Overrides, string]>([
     ["an at before 1987", { at: "1986-12-31T12:00:00.000Z" }, "at"],
+    ["an at after 2099", { at: "2100-01-01T00:00:00.000Z" }, "at"],
     ["a non-positive entry", { entry: decimalString("0") }, "entry"],
     ["a non-positive stop", { stop: decimalString("0") }, "stop"],
     ["a non-positive target", { target: decimalString("-1") }, "target"],
@@ -590,13 +667,27 @@ describe("priceForexOperation: whole-call errors", () => {
       },
       "view.quotes[0].last",
     ],
-    [
-      "a money figure beyond a safe integer of minor units",
-      { size: { kind: "units", units: units(100_000_000) }, entry: decimalString("1000000000000") },
-      "size",
-    ],
   ])("returns invalid_input for %s", (_name, overrides, path) => {
     expect(failure(overrides)).toMatchObject({ code: "invalid_input", path });
+  });
+
+  it("names the money figure beyond a safe integer of minor units at the size path", () => {
+    expect(
+      failure({
+        size: { kind: "units", units: units(100_000_000) },
+        entry: decimalString("1000000000000"),
+      }),
+    ).toEqual({
+      code: "invalid_input",
+      path: "size",
+      message: "notional exceeds a safe integer of minor units",
+    });
+  });
+});
+
+describe("priceForexOperation: date bounds", () => {
+  it("accepts an at on 2099-12-31", () => {
+    expect(priced({ at: "2099-12-31T23:59:59.999Z" }).at).toBe("2099-12-31T23:59:59.999Z");
   });
 });
 
@@ -614,7 +705,7 @@ describe("priceForexOperation: provenance", () => {
       }),
     });
     expect(pricing.provenance).toEqual({
-      ...BASE,
+      ...FOREX_PROVENANCE_BASE,
       truncated: [
         { collection: "candles", ticker: "GBPUSD", dropped: 1, reason: "unreferenced_instrument" },
         { collection: "quotes", ticker: "USDJPY", dropped: 1, reason: "after_at" },

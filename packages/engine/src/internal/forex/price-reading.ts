@@ -69,7 +69,12 @@ function quoteCandidate(view: MarketView, pair: string, t: Instant): Candidate |
     const bid = parseDecimal(quote.bid);
     const ask = parseDecimal(quote.ask);
     return {
-      reading: { price: bid.add(ask).div(2), source: "mid", session, spread: ask.sub(bid) },
+      reading: {
+        price: bid.add(ask).div(2),
+        source: "mid",
+        session,
+        spread: ask.gt(bid) ? ask.sub(bid) : null,
+      },
       asOfMs,
     };
   }
@@ -83,7 +88,8 @@ function quoteCandidate(view: MarketView, pair: string, t: Instant): Candidate |
 }
 
 // ADR-0083 section 5: the fresher of the pair's latest visible quote (mid, else last, else no
-// candidate) and its latest visible candle of any timeframe; the quote wins a tie.
+// candidate) and its latest visible candle of any timeframe; the quote wins a tie. A quote whose
+// bid equals its ask is a mid written twice and carries no spread (section 6).
 export function readForexPrice(view: MarketView, pair: string, t: Instant): ForexReading | null {
   const fromQuote = quoteCandidate(view, pair, t);
   const candle = latestCandle(view.candles, pair, t);

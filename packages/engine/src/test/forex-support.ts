@@ -8,6 +8,14 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 import type { Candle, MarketView, Quote } from "../api";
+import type { ProvenanceBase } from "../internal/provenance";
+
+export const FOREX_PROVENANCE_BASE: ProvenanceBase = {
+  engineVersion: "test",
+  pricingModel: "bsm_continuous_yield",
+  dataVersion: null,
+  datasetNotes: [],
+};
 
 export function forexView(rows: { candles?: Candle[]; quotes?: Quote[] } = {}): MarketView {
   return {

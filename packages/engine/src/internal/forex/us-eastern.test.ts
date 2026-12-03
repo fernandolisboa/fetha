@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { SessionDate } from "@fetha/contracts";
-import { addDays, isDaylightSavingAt17, isUsWeekday, newYork17ToInstant } from "./us-eastern";
+import {
+  addDays,
+  isDaylightSavingAt17,
+  isUsWeekday,
+  newYork17ToInstant,
+  parseSessionDate,
+} from "./us-eastern";
 
 // The runtime's own `America/New_York` zone data, used here as the independent oracle ADR-0083
 // says a DST test must cross-check against (`Intl` is allowed in test files only).
@@ -76,5 +82,37 @@ describe("addDays", () => {
     expect(addDays("2024-01-31", 1)).toBe("2024-02-01");
     expect(addDays("2024-12-31", 1)).toBe("2025-01-01");
     expect(addDays("2024-03-01", -1)).toBe("2024-02-29");
+  });
+});
+
+describe("parseSessionDate", () => {
+  it("reads a calendar date into its parts", () => {
+    expect(parseSessionDate("2024-07-02")).toEqual({ year: 2024, month: 7, day: 2 });
+  });
+
+  it("is null for a malformed or impossible date", () => {
+    for (const date of [
+      "2024-7-02",
+      "2024-13-01",
+      "2024-00-10",
+      "2024-04-31",
+      "abc",
+      "+10000-01-01",
+    ]) {
+      expect(parseSessionDate(date)).toBeNull();
+    }
+  });
+
+  it("knows the Gregorian leap years", () => {
+    expect(parseSessionDate("2024-02-29")).not.toBeNull();
+    expect(parseSessionDate("2000-02-29")).not.toBeNull();
+    expect(parseSessionDate("1900-02-29")).toBeNull();
+    expect(parseSessionDate("2023-02-29")).toBeNull();
+  });
+});
+
+describe("addDays outside the twentieth century", () => {
+  it("does not read a two-digit year as 19xx", () => {
+    expect(addDays("0050-12-31", 1)).toBe("0051-01-01");
   });
 });

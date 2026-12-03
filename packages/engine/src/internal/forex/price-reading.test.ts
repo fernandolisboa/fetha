@@ -20,6 +20,17 @@ describe("readForexPrice (ADR-0083 section 5)", () => {
     });
   });
 
+  it("reads a quote whose bid equals its ask as a mid with no spread", () => {
+    const view = forexView({
+      quotes: [forexQuote("EURUSD", "2024-07-02T10:00:00.000Z", { bid: "1.1", ask: "1.1" })],
+    });
+    expect(readForexPrice(view, "EURUSD", AT)).toMatchObject({
+      price: new Decimal("1.1"),
+      source: "mid",
+      spread: null,
+    });
+  });
+
   it("reads a quote with only a last price as last, with no spread", () => {
     const view = forexView({
       quotes: [forexQuote("EURUSD", "2024-07-02T10:00:00.000Z", { last: "1.0850", bid: "1.0849" })],

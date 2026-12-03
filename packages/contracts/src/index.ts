@@ -68,7 +68,6 @@ export {
 } from "./scalars";
 export { timeframeSchema, timeframes, type Timeframe } from "./timeframe";
 export {
-  currencyCodeSchema,
   forexAccountCurrencies,
   forexAccountCurrencySchema,
   forexAccountSchema,
@@ -82,7 +81,6 @@ export {
   forexTimeframeSchema,
   forexUnitsSchema,
   minorUnitsSchema,
-  type CurrencyCode,
   type ForexAccount,
   type ForexAccountCurrency,
   type ForexInstrument,

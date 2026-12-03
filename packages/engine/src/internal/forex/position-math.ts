@@ -114,24 +114,25 @@ export function rolloverNightsFor(
   return (nights ?? forexDefaults.rolloverNights)[weekday];
 }
 
-// The largest count of `step`s whose total `perUnit` cost stays within `limit`. A quotient
-// rounded to decimal.js's precision can round up onto the next integer, never down past one, so
-// the floor is checked against the product once.
-function stepsWithin(limit: Decimal, perUnit: Decimal, step: Decimal): Decimal {
-  const perStep = perUnit.times(step);
-  const steps = limit.div(perStep).floor();
-  return steps.times(perStep).gt(limit) ? steps.sub(1) : steps;
+// The largest count of `step`s whose cost, computed exactly as the reported figure is, stays
+// within `limit`. The quotient off the one-step cost is rounded to decimal.js's precision, so it
+// can land one step to either side of the true count; one check each way settles it.
+function stepsWithin(limit: Decimal, costOf: (units: Decimal) => Decimal, step: Decimal): Decimal {
+  const fits = (steps: Decimal) => costOf(steps.times(step)).lte(limit);
+  const steps = limit.div(costOf(step)).floor();
+  if (fits(steps.add(1))) return steps.add(1);
+  return fits(steps) ? steps : steps.sub(1);
 }
 
 export function unitsByRisk(input: {
   budget: Decimal;
-  lossPerUnit: Decimal;
+  riskOf: (units: Decimal) => Decimal;
   capital: Decimal;
-  marginPerUnit: Decimal;
+  marginOf: (units: Decimal) => Decimal;
   step: Decimal;
 }): { units: Decimal; limitedBy: ForexSizeLimit } {
-  const byRisk = stepsWithin(input.budget, input.lossPerUnit, input.step);
-  const byMargin = stepsWithin(input.capital, input.marginPerUnit, input.step);
+  const byRisk = stepsWithin(input.budget, input.riskOf, input.step);
+  const byMargin = stepsWithin(input.capital, input.marginOf, input.step);
   return byMargin.lt(byRisk)
     ? { units: byMargin.times(input.step), limitedBy: "margin" }
     : { units: byRisk.times(input.step), limitedBy: "risk" };

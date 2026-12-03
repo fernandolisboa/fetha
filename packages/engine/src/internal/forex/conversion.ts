@@ -12,33 +12,37 @@ export type ConversionRouteStep = {
 
 const USD = "USD";
 
-function withoutRepeats(pairs: readonly string[]): string[] {
-  return [...new Set(pairs.filter((pair) => baseCurrencyOf(pair) !== quoteCurrencyOf(pair)))];
+function reciprocalOf(pair: string): string {
+  return quoteCurrencyOf(pair) + baseCurrencyOf(pair);
 }
 
-// ADR-0083 section 5, in route order.
-export function conversionCandidates(quote: string, account: string): string[] {
+// ADR-0083 section 5, in route order, leaving out any pair that repeats a currency and the
+// reciprocal of the operation's own pair, which is never consulted.
+export function conversionCandidates(ownPair: string, account: string): string[] {
+  const quote = quoteCurrencyOf(ownPair);
   if (quote === account) return [];
-  return withoutRepeats([
-    quote + account,
-    account + quote,
-    quote + USD,
-    USD + quote,
-    USD + account,
-    account + USD,
-  ]);
-}
-
-export function referencedInstruments(pairs: readonly string[], account: string): string[] {
+  const reciprocal = reciprocalOf(ownPair);
   return [
     ...new Set(
-      pairs.flatMap((pair) => [pair, ...conversionCandidates(quoteCurrencyOf(pair), account)]),
+      [
+        quote + account,
+        account + quote,
+        quote + USD,
+        USD + quote,
+        USD + account,
+        account + USD,
+      ].filter((pair) => baseCurrencyOf(pair) !== quoteCurrencyOf(pair) && pair !== reciprocal),
     ),
   ];
 }
 
+export function referencedInstruments(pairs: readonly string[], account: string): string[] {
+  return [...new Set(pairs.flatMap((pair) => [pair, ...conversionCandidates(pair, account)]))];
+}
+
 // A leg from `from` to `to`: the pair `from+to` direct, else `to+from` inverted. The operation's
-// own pair always has a price, the scenario's (ADR-0083 section 5).
+// own pair, when it is either candidate, serves the leg at the scenario's price before the other
+// candidate is looked at (ADR-0083 section 5).
 function leg(
   view: MarketView,
   ownPair: string,
@@ -46,11 +50,13 @@ function leg(
   to: string,
   t: Instant,
 ): ConversionRouteStep | null {
-  for (const [pair, inverted] of [
+  const candidates = [
     [from + to, false],
     [to + from, true],
-  ] as const) {
-    if (pair === ownPair) return { pair, inverted, reading: "own" };
+  ] as const;
+  const own = candidates.find(([pair]) => pair === ownPair);
+  if (own) return { pair: own[0], inverted: own[1], reading: "own" };
+  for (const [pair, inverted] of candidates) {
     const reading = readForexPrice(view, pair, t);
     if (reading) return { pair, inverted, reading };
   }

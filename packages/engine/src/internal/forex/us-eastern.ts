@@ -2,11 +2,32 @@ import type { Instant, SessionDate } from "@fetha/contracts";
 
 const MS_PER_DAY = 86_400_000;
 
+export type DateParts = { year: number; month: number; day: number };
+
+function isLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2) return isLeapYear(year) ? 29 : 28;
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+export function parseSessionDate(date: string): DateParts | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+  return { year, month, day };
+}
+
+// `Date.UTC` reads a year from 0 to 99 as 1900 plus it; `setUTCFullYear` does not.
 function epochDayOf(date: SessionDate): number {
-  const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7));
-  const day = Number(date.slice(8, 10));
-  return Date.UTC(year, month - 1, day) / MS_PER_DAY;
+  const parts = parseSessionDate(date);
+  if (!parts) return Number.NaN;
+  const utc = new Date(0);
+  utc.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+  return utc.getTime() / MS_PER_DAY;
 }
 
 function dateOfEpochDay(epochDay: number): SessionDate {
@@ -36,10 +57,6 @@ export function rolloverWeekdayOf(date: SessionDate): RolloverWeekday {
   const name = rolloverWeekdayNames[weekday - 1];
   if (!name) throw new Error(`us-eastern: ${date} is not a Monday-to-Friday date`);
   return name;
-}
-
-function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 // The Sunday on or after `year-month-day`: within any run of 7 consecutive calendar days

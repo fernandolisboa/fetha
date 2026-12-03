@@ -8,8 +8,10 @@ import { isForexAccountCurrency, isForexPair } from "./currency";
 const DECIMAL_PATTERN = /^-?(0|[1-9]\d*)(\.\d+)?$/;
 export const MAX_FOREX_UNITS = 100_000_000;
 
-// ADR-0083 section 1: the DST rule is not stated before 1987.
+// ADR-0083: the DST rule is not stated before 1987, and the upper bound keeps every walk over
+// dates finite.
 const EARLIEST_FOREX_INSTANT_MS = Date.UTC(1987, 0, 1);
+const END_OF_FOREX_INSTANTS_MS = Date.UTC(2100, 0, 1);
 
 export function parseDecimalInput(value: string): Decimal | null {
   return DECIMAL_PATTERN.test(value) ? new Decimal(value) : null;
@@ -21,8 +23,11 @@ export function isForexUnitCount(value: number): boolean {
 
 export function instantError(instant: Instant, path: string): EngineError | null {
   const ms = instantMs(instant);
-  if (Number.isNaN(ms)) return invalidInput(path, `not a valid instant: ${instant}`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString() !== instant) {
+    return invalidInput(path, `not a valid instant: ${instant}`);
+  }
   if (ms < EARLIEST_FOREX_INSTANT_MS) return invalidInput(path, "must not be before 1987-01-01");
+  if (ms >= END_OF_FOREX_INSTANTS_MS) return invalidInput(path, "must not be after 2099-12-31");
   return null;
 }
 

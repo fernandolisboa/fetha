@@ -18,8 +18,8 @@ tickets.
 
 ## Decision
 
-The engine exposes one `Engine` interface with exactly ten methods (eleven since the `assetReading`
-addendum below), one constant
+The engine exposes one `Engine` interface with exactly ten methods (fourteen since the `assetReading`
+and ADR-0083 addenda below), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,

@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
-  currencyCodeSchema,
   forexAccountCurrencies,
   forexAccountCurrencySchema,
   forexAccountSchema,
@@ -21,16 +20,6 @@ import {
   type MinorUnits,
 } from "./forex";
 import { tickerSchema } from "./scalars";
-
-describe("currencyCodeSchema", () => {
-  it.each(["USD", "BRL", "JPY"])("accepts %s", (value) => {
-    expect(currencyCodeSchema.safeParse(value).success).toBe(true);
-  });
-
-  it.each(["usd", "US", "USDX", "123"])("rejects %s", (value) => {
-    expect(currencyCodeSchema.safeParse(value).success).toBe(false);
-  });
-});
 
 describe("forexPairSchema", () => {
   it.each(["EURUSD", "USDJPY", "GBPCHF"])("accepts %s", (value) => {

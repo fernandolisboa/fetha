@@ -48,6 +48,29 @@ describe("computeForexCalendar", () => {
     expect(result.error.path).toBe("from");
   });
 
+  // Review of #413: this threw `RangeError: Invalid time value`.
+  it("refuses a to past 2099-12-31 instead of throwing", () => {
+    expect(computeForexCalendar({ from: "9999-12-30", to: "9999-12-31", timeframe: "D1" })).toEqual(
+      {
+        ok: false,
+        error: { code: "invalid_input", path: "to", message: "must not be after 2099-12-31" },
+      },
+    );
+    expect(computeForexCalendar({ from: "2099-12-30", to: "2100-01-01", timeframe: "D1" }).ok).toBe(
+      false,
+    );
+  });
+
+  it("accepts to exactly at 2099-12-31", () => {
+    const result = computeForexCalendar({ from: "2099-12-28", to: "2099-12-31", timeframe: "D1" });
+    expect(result.ok && result.value.sessions.map((s) => s.date)).toEqual([
+      "2099-12-28",
+      "2099-12-29",
+      "2099-12-30",
+      "2099-12-31",
+    ]);
+  });
+
   it("accepts from exactly at 1987-01-01", () => {
     const result = computeForexCalendar({ from: "1987-01-01", to: "1987-01-05", timeframe: "D1" });
     expect(result.ok).toBe(true);

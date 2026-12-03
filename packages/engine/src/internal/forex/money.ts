@@ -21,18 +21,20 @@ export function accountMoneyOf(
   minorUnits: Decimal,
   currency: ForexAccountCurrency,
   path: string,
+  figure: string,
 ): Result<AccountMoney> {
   const value = minorUnits.toNumber();
   if (!Number.isSafeInteger(value)) {
-    return err(invalidInput(path, "a money figure exceeds a safe integer of minor units"));
+    return err(invalidInput(path, `${figure} exceeds a safe integer of minor units`));
   }
+  // A negative amount that rounds to zero yields -0, which `toEqual` and JSON tell apart from 0.
   return { ok: true, value: { currency, minorUnits: (value === 0 ? 0 : value) as MinorUnits } };
 }
 
 type MoneyOf<T> = { [K in keyof T]: T[K] extends Decimal ? AccountMoney : AccountMoney | null };
 
 // Rounds each amount once and checks it, returning the first figure past a safe integer as
-// `invalid_input` at `path` instead of throwing.
+// `invalid_input` at `path`, named by its key, instead of throwing.
 export function accountMoneyAll<T extends Record<string, Decimal | null>>(
   amounts: T,
   currency: ForexAccountCurrency,
@@ -44,7 +46,7 @@ export function accountMoneyAll<T extends Record<string, Decimal | null>>(
       money[key] = null;
       continue;
     }
-    const checked = accountMoneyOf(roundToMinorUnits(amount, currency), currency, path);
+    const checked = accountMoneyOf(roundToMinorUnits(amount, currency), currency, path, key);
     if (!checked.ok) return checked;
     money[key] = checked.value;
   }

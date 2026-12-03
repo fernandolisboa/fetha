@@ -111,24 +111,26 @@ describe("forex position math (ADR-0083 section 6)", () => {
     expect(rolloverNightsFor(custom, "friday")).toBe(0);
   });
 
+  const perUnit = (cost: Decimal) => (units: Decimal) => units.times(cost);
+
   // Hand-computed from ADR-0083 section 6: budget 100 / (0.0030 a unit) = 33,333 units, floored
   // to 33 steps of 1,000; the margin bound 10,000 / (1.1 / 30) = 272 steps is not binding.
   it("sizes by risk in steps of the minimum trade size, bounded by the margin", () => {
     expect(
       unitsByRisk({
         budget: d(100),
-        lossPerUnit: d("0.003"),
+        riskOf: perUnit(d("0.003")),
         capital: d(10000),
-        marginPerUnit: d("1.1").div(30),
+        marginOf: perUnit(d("1.1").div(30)),
         step: d(1000),
       }),
     ).toEqual({ units: d(33000), limitedBy: "risk" });
     expect(
       unitsByRisk({
         budget: d(100),
-        lossPerUnit: d("0.003"),
+        riskOf: perUnit(d("0.003")),
         capital: d(10000),
-        marginPerUnit: d("1.1"),
+        marginOf: perUnit(d("1.1")),
         step: d(1000),
       }),
     ).toEqual({ units: d(9000), limitedBy: "margin" });
@@ -138,9 +140,9 @@ describe("forex position math (ADR-0083 section 6)", () => {
     expect(
       unitsByRisk({
         budget: d(3),
-        lossPerUnit: d("0.001"),
+        riskOf: perUnit(d("0.001")),
         capital: d(3),
-        marginPerUnit: d("0.001"),
+        marginOf: perUnit(d("0.001")),
         step: d(1000),
       }),
     ).toEqual({ units: d(3000), limitedBy: "risk" });
@@ -150,21 +152,33 @@ describe("forex position math (ADR-0083 section 6)", () => {
     expect(
       unitsByRisk({
         budget: d("2.99999999999999999999999999"),
-        lossPerUnit: d("0.001"),
+        riskOf: perUnit(d("0.001")),
         capital: d(1e9),
-        marginPerUnit: d("0.000001"),
+        marginOf: perUnit(d("0.000001")),
         step: d(1000),
       }),
     ).toEqual({ units: d(2000), limitedBy: "risk" });
+  });
+
+  it("takes a bound the true cost meets exactly, though the rounded per-unit cost overshoots it", () => {
+    expect(
+      unitsByRisk({
+        budget: d(100),
+        riskOf: perUnit(d("0.00001")),
+        capital: d(1000),
+        marginOf: (units) => units.times("0.5").div(36),
+        step: d(1),
+      }),
+    ).toEqual({ units: d(72000), limitedBy: "margin" });
   });
 
   it("returns zero units when one step is over the budget", () => {
     expect(
       unitsByRisk({
         budget: d(1),
-        lossPerUnit: d("0.003"),
+        riskOf: perUnit(d("0.003")),
         capital: d(10000),
-        marginPerUnit: d("0.03"),
+        marginOf: perUnit(d("0.03")),
         step: d(1000),
       }).units,
     ).toEqual(d(0));

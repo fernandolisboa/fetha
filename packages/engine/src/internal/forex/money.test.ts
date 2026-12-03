@@ -16,25 +16,30 @@ describe("account money (ADR-0083 sections 2 and 3)", () => {
   });
 
   it("tags an integer amount with its currency", () => {
-    expect(accountMoneyOf(new Decimal(-2233), "CAD", "size")).toEqual({
+    expect(accountMoneyOf(new Decimal(-2233), "CAD", "size", "risk")).toEqual({
       ok: true,
       value: { currency: "CAD", minorUnits: -2233 },
     });
   });
 
   it("canonicalizes a rounded negative zero to zero", () => {
-    const result = accountMoneyOf(roundToMinorUnits(new Decimal("-0.001"), "USD"), "USD", "size");
+    const result = accountMoneyOf(
+      roundToMinorUnits(new Decimal("-0.001"), "USD"),
+      "USD",
+      "size",
+      "risk",
+    );
     expect(result.ok && Object.is(result.value.minorUnits, 0)).toBe(true);
   });
 
   // ADR-0013's #344 addendum: an amount past a safe integer is returned, never thrown.
-  it("returns invalid_input at the given path for an amount beyond a safe integer", () => {
-    expect(accountMoneyOf(new Decimal(2).pow(53), "USD", "operations[0]")).toEqual({
+  it("returns invalid_input at the given path, naming the figure, for an amount beyond a safe integer", () => {
+    expect(accountMoneyOf(new Decimal(2).pow(53), "USD", "operations[0]", "notional")).toEqual({
       ok: false,
       error: {
         code: "invalid_input",
         path: "operations[0]",
-        message: "a money figure exceeds a safe integer of minor units",
+        message: "notional exceeds a safe integer of minor units",
       },
     });
   });
