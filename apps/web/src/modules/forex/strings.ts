@@ -910,15 +910,15 @@ const ptBR: typeof en = {
       spread: "Spread",
       slippage: "Deslizamento",
       swap: "Swap",
-      swapNotModeled: "swap não incluído: este instrumento não tem taxas de swap",
+      swapNotModeled: "swap não incluído: não há taxas de swap para este par",
     },
     notes: {
       missing_bars:
-        "Faltam candles neste período; uma ordem pendente foi preenchida no próximo candle disponível.",
+        "Faltam candles neste período; uma ordem que esperava por um deles foi executada no candle seguinte.",
       intrabar_stop_assumed:
-        "Em alguns candles o stop e o alvo foram atingidos juntos; considerou-se que o stop veio primeiro.",
+        "Em alguns candles o preço tocou o stop e o alvo; o teste considera que o stop veio primeiro.",
       negative_cash:
-        "O caixa ficou negativo depois de uma saída pelo menos uma vez; a simulação continuou assim mesmo.",
+        "O caixa ficou negativo ao menos uma vez depois de uma saída; a simulação seguiu mesmo assim.",
       short_window_not_annualized: "Poucas sessões para anualizar o CAGR e o Sharpe.",
     },
     windows: {
@@ -936,7 +936,7 @@ const ptBR: typeof en = {
       computing: "calculando…",
     },
     stale: "recalculando…",
-    recalcFailed: "O recálculo falhou; mostrando o último resumo calculado.",
+    recalcFailed: "Não deu para recalcular; este é o último resumo calculado.",
     failed: "Não deu para calcular este resumo. Tente de novo em instantes.",
     sessionExpired: "Sua sessão expirou; entre de novo para calcular este resumo.",
     testButton: (pair: string) => `Testar em ${pair}`,
