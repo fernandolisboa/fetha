@@ -4,39 +4,39 @@
   "minutes": 5,
   "title": {
     "en": "Swap, the triple Wednesday, and sizing by risk",
-    "pt": "Swap, a quarta tripla e o dimensionamento pelo risco"
+    "pt": "Swap, a quarta-feira tripla e dimensionamento pelo risco"
   },
   "summary": {
     "en": "The overnight charge or credit a held forex position accrues, why Wednesday's own rollover books three nights at once, and how to size a position from a risk fraction and a stop distance instead of a round lot count.",
-    "pt": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites de uma vez, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop, em vez de uma quantidade redonda de lotes."
+    "pt": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites simultaneamente, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop em vez de uma quantidade redonda de lotes."
   },
   "blocks": [
     {
       "type": "paragraph",
       "text": {
         "en": "Holding a forex position overnight accrues swap (also called rollover): a small charge or credit based on the interest-rate difference between the two currencies. In this lesson's fixed example, a long standard lot of EUR/USD accrues {{forex.swapPerNightStandard}} for one ordinary night — a charge here, though the same mechanism credits the other side of the trade.",
-        "pt": "Manter uma posição de forex durante a noite acumula swap (também chamado de rollover): um pequeno débito ou crédito baseado na diferença de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula {{forex.swapPerNightStandard}} numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação."
+        "pt": "Manter uma posição de forex durante a noite acumula swap (também chamado rollover): um pequeno débito ou crédito baseado na diferença de taxa de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula {{forex.swapPerNightStandard}} numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação."
       }
     },
     {
       "type": "paragraph",
       "text": {
         "en": "Because a spot forex trade settles two business days later, brokers book three nights of swap at once, on Wednesday's own rollover, to cover the weekend settlement in between. Fetha's defaults book {{forex.rolloverNightsWednesday}} nights on a Wednesday; in this example, that is {{forex.swapTripleNightStandard}} rather than one ordinary night's {{forex.swapOneNightStandard}}.",
-        "pt": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap de uma vez, no rollover de quarta-feira, para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam {{forex.rolloverNightsWednesday}} noites numa quarta-feira; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
+        "pt": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam {{forex.rolloverNightsWednesday}} noites numa quarta-feira; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
       }
     },
     {
       "type": "paragraph",
       "text": {
         "en": "Sizing a trade by risk means choosing its units from how much money a stop loss would cost, not from a round lot count. Fetha's fixed_risk sizing takes a fraction of declared capital and a stop distance, and returns the units that risk exactly that fraction.",
-        "pt": "Dimensionar uma operação pelo risco significa escolher as unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e devolve as unidades que arriscam exatamente essa fração."
+        "pt": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e retorna as unidades que arriscam exatamente essa fração."
       }
     },
     {
       "type": "paragraph",
       "text": {
         "en": "Risking {{forex.sizingFraction}} of {{forex.sizingCapital}} on EUR/USD with a {{forex.sizingStopPips}}-pip stop sizes the position at {{forex.sizingUnits}} units ({{forex.sizingLots}} lot), risking {{forex.sizingRiskAmount}} if the stop is hit.",
-        "pt": "Arriscando {{forex.sizingFraction}} de {{forex.sizingCapital}} no EUR/USD com um stop de {{forex.sizingStopPips}} pips dimensiona a posição em {{forex.sizingUnits}} unidades ({{forex.sizingLots}} lote), arriscando {{forex.sizingRiskAmount}} se o stop for atingido."
+        "pt": "Arriscar {{forex.sizingFraction}} de {{forex.sizingCapital}} no EUR/USD com um stop de {{forex.sizingStopPips}} pips dimensiona a posição em {{forex.sizingUnits}} unidades ({{forex.sizingLots}} lote), arriscando {{forex.sizingRiskAmount}} se o stop for acionado."
       }
     },
     {
@@ -60,7 +60,7 @@
           "id": "a",
           "text": {
             "en": "A charge or credit for holding a position overnight, from the two currencies' own rate difference",
-            "pt": "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de juros entre as duas moedas"
+            "pt": "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de taxa de juros entre as duas moedas"
           }
         },
         {
@@ -81,7 +81,7 @@
       "correctOptionId": "a",
       "explanation": {
         "en": "Swap is the overnight charge or credit a held position accrues from the interest-rate gap between its two currencies.",
-        "pt": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de juros entre as duas moedas dela."
+        "pt": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de taxa de juros entre as duas moedas dela."
       }
     },
     {
@@ -95,28 +95,28 @@
           "id": "a",
           "text": {
             "en": "Because Wednesday always has triple the interest-rate gap",
-            "pt": "Porque quarta-feira sempre tem o triplo da diferença de juros"
+            "pt": "Porque quarta-feira sempre tem o triplo da diferença de taxa de juros"
           }
         },
         {
           "id": "b",
           "text": {
             "en": "To cover the weekend settlement a spot trade's own two-day settlement falls across",
-            "pt": "Para cobrir a liquidação do fim de semana em que cai a liquidação de dois dias de uma operação a vista"
+            "pt": "Para cobrir a liquidação do fim de semana da operação a vista"
           }
         },
         {
           "id": "c",
           "text": {
             "en": "Because brokers round every charge up on Wednesdays",
-            "pt": "Porque as corretoras arredondam toda cobrança para cima nas quartas-feiras"
+            "pt": "Porque as corretoras arredondam para cima todas as cobranças que incidem nas quartas-feiras"
           }
         }
       ],
       "correctOptionId": "b",
       "explanation": {
         "en": "A spot trade's own two-day settlement falls across the weekend, so Wednesday's rollover books three nights at once to cover it.",
-        "pt": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites de uma vez para cobrir isso."
+        "pt": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso."
       }
     },
     {
@@ -137,21 +137,21 @@
           "id": "b",
           "text": {
             "en": "A fraction of declared capital and the stop's own distance",
-            "pt": "Uma fração do capital declarado e a distância do próprio stop"
+            "pt": "Uma fração do capital declarado e a distância do stop"
           }
         },
         {
           "id": "c",
           "text": {
             "en": "The broker's own minimum trade size alone",
-            "pt": "Só o tamanho mínimo de operação da própria corretora"
+            "pt": "Apenas o tamanho mínimo de operação estabelecido pela própria corretora para o par"
           }
         }
       ],
       "correctOptionId": "b",
       "explanation": {
         "en": "fixed_risk sizes a position from a declared-capital fraction and a stop distance, so the stop's own loss matches that fraction.",
-        "pt": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop, de modo que a perda no stop corresponda a essa fração."
+        "pt": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop para que a perda no stop corresponda a essa fração."
       }
     },
     {
@@ -186,7 +186,7 @@
       "correctOptionId": "a",
       "explanation": {
         "en": "That fraction and stop distance size the position at {{forex.sizingUnits}} units, {{forex.sizingLots}} lot.",
-        "pt": "Essa fração e essa distância de stop dimensionam a posição em {{forex.sizingUnits}} unidades, {{forex.sizingLots}} lote."
+        "pt": "Essa fração e distância de stop dimensionam a posição em {{forex.sizingUnits}} unidades = {{forex.sizingLots}} lote."
       }
     }
   ]

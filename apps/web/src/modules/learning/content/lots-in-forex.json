@@ -8,14 +8,14 @@
   },
   "summary": {
     "en": "The standard, mini and micro lot sizes a forex position is quoted in, and how a unit count converts to a lot count.",
-    "pt": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é cotada, e como uma quantidade de unidades se converte numa quantidade de lotes."
+    "pt": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é mensurada, e como uma quantidade de unidades se converte numa quantidade de lotes."
   },
   "blocks": [
     {
       "type": "paragraph",
       "text": {
         "en": "A lot is the standard unit size a forex position is quoted in. The standard lot is {{forex.standardLotUnits}} units of the base currency; the mini lot is {{forex.miniLotUnits}}; the micro lot is {{forex.microLotUnits}}.",
-        "pt": "Um lote é o tamanho padrão em que uma posição de forex é cotada. O lote padrão (standard) é {{forex.standardLotUnits}} unidades da moeda base; o minilote (mini) é {{forex.miniLotUnits}}; o microlote (micro) é {{forex.microLotUnits}}."
+        "pt": "Um lote é o tamanho padrão em que uma posição de forex é mensurada. O lote padrão é {{forex.standardLotUnits}} unidades da moeda base; o minilote é {{forex.miniLotUnits}}; o microlote é {{forex.microLotUnits}}."
       }
     },
     {
@@ -27,9 +27,9 @@
           "Micro lot: {{forex.microLotUnits}} units, {{forex.microLotLots}} lot"
         ],
         "pt": [
-          "Lote padrão: {{forex.standardLotUnits}} unidades, {{forex.standardLotLots}} lote",
-          "Minilote: {{forex.miniLotUnits}} unidades, {{forex.miniLotLots}} lote",
-          "Microlote: {{forex.microLotUnits}} unidades, {{forex.microLotLots}} lote"
+          "Lote padrão: {{forex.standardLotUnits}} unidades = {{forex.standardLotLots}} lote",
+          "Lote mini: {{forex.miniLotUnits}} unidades = {{forex.miniLotLots}} lote",
+          "Lote micro: {{forex.microLotUnits}} unidades = {{forex.microLotLots}} lote"
         ]
       }
     },
@@ -37,7 +37,7 @@
       "type": "paragraph",
       "text": {
         "en": "Smaller lots exist so a trader can size a position without needing a standard lot's full exposure — useful for managing risk on a small account, the subject of a later lesson.",
-        "pt": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para controlar o risco numa conta pequena, assunto de uma lição mais adiante."
+        "pt": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para gerenciar o risco numa conta pequena, assunto de uma lição mais adiante."
       }
     },
     {
@@ -45,7 +45,7 @@
       "tone": "info",
       "text": {
         "en": "These unit counts and lot sizes come from the engine's own forex pricing over a fixed example, not a live account.",
-        "pt": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do próprio motor sobre um exemplo fixo, não de uma conta real."
+        "pt": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta ativa."
       }
     }
   ],
@@ -54,7 +54,7 @@
       "id": "q1",
       "prompt": {
         "en": "How many units make up a standard lot?",
-        "pt": "Quantas unidades formam um lote padrão (standard)?"
+        "pt": "Quantas unidades compõem um lote padrão?"
       },
       "options": [
         {
@@ -74,7 +74,7 @@
       "id": "q2",
       "prompt": {
         "en": "A micro lot has how many units?",
-        "pt": "Um microlote tem quantas unidades?"
+        "pt": "Um lote micro tem quantas unidades?"
       },
       "options": [
         {
@@ -87,14 +87,14 @@
       "correctOptionId": "b",
       "explanation": {
         "en": "A micro lot is {{forex.microLotUnits}} units, a tenth of a mini lot.",
-        "pt": "Um microlote é {{forex.microLotUnits}} unidades, um décimo de um minilote."
+        "pt": "Um lote micro é {{forex.microLotUnits}} unidades, um décimo de um lote mini."
       }
     },
     {
       "id": "q3",
       "prompt": {
         "en": "Buying {{forex.miniLotUnits}} units of EUR/USD is, in the engine's own lot notation:",
-        "pt": "Comprar {{forex.miniLotUnits}} unidades de EUR/USD é, na notação de lotes do próprio motor:"
+        "pt": "Comprar {{forex.miniLotUnits}} unidades de EUR/USD é, na notação de lotes do motor do Fetha:"
       },
       "options": [
         {
@@ -113,14 +113,14 @@
       "correctOptionId": "b",
       "explanation": {
         "en": "{{forex.miniLotUnits}} units is {{forex.miniLotLots}} lot in the engine's own notation.",
-        "pt": "{{forex.miniLotUnits}} unidades é {{forex.miniLotLots}} lote na notação do próprio motor."
+        "pt": "{{forex.miniLotUnits}} unidades = {{forex.miniLotLots}} lote na notação do motor do Fetha."
       }
     },
     {
       "id": "q4",
       "prompt": {
         "en": "Why might a trader use a mini or micro lot instead of a standard one?",
-        "pt": "Por que um operador usaria um minilote ou microlote em vez de um lote padrão?"
+        "pt": "Por que um operador usaria um lote mini ou micro em vez de um lote padrão?"
       },
       "options": [
         {
@@ -134,7 +134,7 @@
           "id": "b",
           "text": {
             "en": "Because a mini lot is charged a lower spread than a standard lot",
-            "pt": "Porque um minilote paga um spread menor que um lote padrão"
+            "pt": "Porque um lote mini paga um spread menor que um lote padrão"
           }
         },
         {
@@ -148,7 +148,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "Smaller lots let a trader size a position to a risk budget, not just to a round lot count.",
-        "pt": "Lotes menores permitem dimensionar uma posição para um orçamento de risco, não só para uma quantidade redonda de lotes."
+        "pt": "Lotes menores permitem dimensionar uma posição a um orçamento de risco, não só para uma quantidade redonda de lotes."
       }
     }
   ]

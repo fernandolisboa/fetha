@@ -1555,19 +1555,19 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "A alavancagem permite controlar uma posição maior do que o caixa colocado como margem. A precificação de forex do Fetha usa por padrão os limites de varejo no estilo ESMA: 30:1 para um par principal (major), 20:1 para os demais — uma taxa de margem de 3,33% e 5%, respectivamente.",
+      "text": "A alavancagem permite controlar uma posição maior que o caixa colocado como margem. A precificação de forex do Fetha usa por padrão os limites de varejo do tipo ESMA: 30:1 para um par principal, 20:1 para os demais — uma taxa de margem de 3,33% e 5%, respectivamente.",
       "type": "paragraph",
     },
     {
-      "text": "A margem exigida é a exposição notional multiplicada por essa taxa. Um lote padrão de EUR/USD (entrado a 1,10000) é um par principal, então precisa de US$ 3.666,67 de margem na alavancagem padrão.",
+      "text": "A margem exigida é a exposição notional multiplicada por essa taxa. Um lote padrão de EUR/USD (cotado a 1,10000) é um par principal, então precisa de US$ 3.666,67 de margem na alavancagem padrão.",
       "type": "paragraph",
     },
     {
-      "text": "Um par fora da lista de principais, como o AUD/USD (entrado a 0,66000), recebe a alavancagem padrão menor e uma taxa de margem maior: um lote padrão precisa de US$ 3.300,00.",
+      "text": "Um par fora da lista de principais, como o AUD/USD (cotado a 0,66000), recebe a alavancagem padrão menor e uma taxa de margem maior: um lote padrão precisa de US$ 3.300,00.",
       "type": "paragraph",
     },
     {
-      "text": "Alavancagem mais alta significa que um movimento adverso menor apaga uma parcela maior da conta — a próxima lição mostra exatamente isso.",
+      "text": "Alavancagem mais alta significa que um movimento adverso menor apaga uma parcela maior da conta — a próxima lição trabalha isso em detalhes.",
       "tone": "warning",
       "type": "callout",
     },
@@ -1575,7 +1575,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "b",
-      "explanation": "Um par principal usa por padrão alavancagem de 30:1, o limite de varejo no estilo ESMA.",
+      "explanation": "Um par principal usa por padrão alavancagem de 30:1, o limite de varejo do tipo ESMA.",
       "options": [
         "20:1",
         "30:1",
@@ -1585,7 +1585,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "Um par fora da lista de principais usa por padrão alavancagem de 20:1, uma taxa de margem de 5%.",
+      "explanation": "Um par fora da lista de principais usa por padrão alavancagem de 20:1 e uma taxa de margem de 5%.",
       "options": [
         "3,33%",
         "5%",
@@ -1595,7 +1595,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "a",
-      "explanation": "A margem exigida é a exposição notional da própria posição multiplicada pela taxa de margem dela.",
+      "explanation": "A margem exigida é a exposição notional da posição multiplicada pela sua taxa de margem.",
       "options": [
         "A exposição notional multiplicada pela taxa de margem",
         "Um valor fixo que a CVM define para todo par",
@@ -1605,7 +1605,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "Na alavancagem padrão, um lote padrão de EUR/USD precisa de US$ 3.666,67 de margem.",
+      "explanation": "Na alavancagem padrão, um lote padrão de EUR/USD precisa de US$ 3.666,67 em margem.",
       "options": [
         "US$ 3.300,00",
         "US$ 10,00",
@@ -1614,7 +1614,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "Um lote padrão de EUR/USD no exemplo desta lição precisa de quanta margem na alavancagem padrão?",
     },
   ],
-  "summary": "Como a alavancagem permite que uma posição exceda o caixa por trás dela, e como a precificação de forex do Fetha calcula a margem que uma corretora exigiria, nos padrões de varejo no estilo ESMA.",
+  "summary": "Como a alavancagem permite que uma posição exceda o caixa por trás dela, e como a precificação de forex do Fetha calcula a margem que uma corretora exigiria, nos padrões de varejo do tipo ESMA.",
   "title": "Alavancagem e margem",
 }
 `;
@@ -1957,23 +1957,23 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Um lote é o tamanho padrão em que uma posição de forex é cotada. O lote padrão (standard) é 100.000 unidades da moeda base; o minilote (mini) é 10.000; o microlote (micro) é 1.000.",
+      "text": "Um lote é o tamanho padrão em que uma posição de forex é mensurada. O lote padrão é 100.000 unidades da moeda base; o minilote é 10.000; o microlote é 1.000.",
       "type": "paragraph",
     },
     {
       "items": [
-        "Lote padrão: 100.000 unidades, 1,00 lote",
-        "Minilote: 10.000 unidades, 0,10 lote",
-        "Microlote: 1.000 unidades, 0,01 lote",
+        "Lote padrão: 100.000 unidades = 1,00 lote",
+        "Lote mini: 10.000 unidades = 0,10 lote",
+        "Lote micro: 1.000 unidades = 0,01 lote",
       ],
       "type": "list",
     },
     {
-      "text": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para controlar o risco numa conta pequena, assunto de uma lição mais adiante.",
+      "text": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para gerenciar o risco numa conta pequena, assunto de uma lição mais adiante.",
       "type": "paragraph",
     },
     {
-      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do próprio motor sobre um exemplo fixo, não de uma conta real.",
+      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta ativa.",
       "tone": "info",
       "type": "callout",
     },
@@ -1987,40 +1987,40 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "10.000",
         "1.000",
       ],
-      "prompt": "Quantas unidades formam um lote padrão (standard)?",
+      "prompt": "Quantas unidades compõem um lote padrão?",
     },
     {
       "correctOptionId": "b",
-      "explanation": "Um microlote é 1.000 unidades, um décimo de um minilote.",
+      "explanation": "Um lote micro é 1.000 unidades, um décimo de um lote mini.",
       "options": [
         "100.000",
         "1.000",
         "10.000",
       ],
-      "prompt": "Um microlote tem quantas unidades?",
+      "prompt": "Um lote micro tem quantas unidades?",
     },
     {
       "correctOptionId": "b",
-      "explanation": "10.000 unidades é 0,10 lote na notação do próprio motor.",
+      "explanation": "10.000 unidades = 0,10 lote na notação do motor do Fetha.",
       "options": [
         "1,00 lote",
         "0,10 lote",
         "0,01 lote",
       ],
-      "prompt": "Comprar 10.000 unidades de EUR/USD é, na notação de lotes do próprio motor:",
+      "prompt": "Comprar 10.000 unidades de EUR/USD é, na notação de lotes do motor do Fetha:",
     },
     {
       "correctOptionId": "c",
-      "explanation": "Lotes menores permitem dimensionar uma posição para um orçamento de risco, não só para uma quantidade redonda de lotes.",
+      "explanation": "Lotes menores permitem dimensionar uma posição a um orçamento de risco, não só para uma quantidade redonda de lotes.",
       "options": [
         "Porque a CVM exige lotes menores numa primeira conta",
-        "Porque um minilote paga um spread menor que um lote padrão",
+        "Porque um lote mini paga um spread menor que um lote padrão",
         "Para dimensionar uma posição sem precisar da exposição completa de um lote padrão",
       ],
-      "prompt": "Por que um operador usaria um minilote ou microlote em vez de um lote padrão?",
+      "prompt": "Por que um operador usaria um lote mini ou micro em vez de um lote padrão?",
     },
   ],
-  "summary": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é cotada, e como uma quantidade de unidades se converte numa quantidade de lotes.",
+  "summary": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é mensurada, e como uma quantidade de unidades se converte numa quantidade de lotes.",
   "title": "Lotes no forex",
 }
 `;
@@ -2029,23 +2029,23 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "O margin level (nível de margem) é o patrimônio dividido pela margem usada, lido em porcentagem; é a distância da conta até um stop-out, o fechamento forçado de posições pela corretora para se proteger. A precificação de forex do Fetha usa por padrão um nível de stop-out de 50% do margin level.",
+      "text": "O margin level (nível de margem) é o patrimônio dividido pela margem usada, expresso em porcentagem; é a distância da conta até um stop-out, o fechamento forçado de posições pela corretora para se proteger. A precificação de forex do Fetha usa por padrão um nível de stop-out de 50% de margin level.",
       "type": "paragraph",
     },
     {
-      "text": "Veja uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000, com a alavancagem padrão de 30:1 exigindo US$ 963,00 de margem.",
+      "text": "Considere uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000, com alavancagem padrão de 30:1 exigindo US$ 963,00 em margem.",
       "type": "paragraph",
     },
     {
-      "text": "O mercado então cai para 1,07000, um movimento de 300,0 pips — nada parecido com uma quebra. Só esse movimento custa −US$ 810,00 nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplia com toda a exposição notional de US$ 28.890,00 por trás dela.",
+      "text": "O mercado então cai para 1,07000, um movimento de 300,0 pips — nada de um crash. Só esse movimento custa −US$ 810,00 nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de US$ 28.890,00 por trás dela.",
       "type": "paragraph",
     },
     {
-      "text": "O patrimônio cai para US$ 190,00 e o margin level para 19,73% — abaixo do nível de stop-out de 50%, então a conta é stopada: as posições são fechadas forçadamente antes que a perda cresça mais.",
+      "text": "O patrimônio cai para US$ 190,00 e o margin level para 19,73% — abaixo do nível de stop-out de 50%, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde.",
       "type": "paragraph",
     },
     {
-      "text": "Isso é um exemplo ilustrativo e fictício, nunca uma conta real ou uma ordem real. O ponto da lição vale do mesmo jeito: numa alavancagem alta, um movimento percentual pequeno pode apagar a maior parte do patrimônio de uma conta pequena.",
+      "text": "Isso é um exemplo ilustrativo e fictício, nunca uma conta real ou uma ordem real. A lição é válida do mesmo jeito: numa alavancagem alta, um movimento percentual pequeno pode apagar a maior parte do patrimônio de uma conta pequena.",
       "tone": "warning",
       "type": "callout",
     },
@@ -2053,7 +2053,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "a",
-      "explanation": "O margin level é o patrimônio da conta dividido pela margem usada por ela, lido em porcentagem.",
+      "explanation": "O margin level é o patrimônio da conta dividido pela margem que ela usa, expresso em porcentagem.",
       "options": [
         "O patrimônio dividido pela margem usada",
         "O spread dividido pelo valor do pip",
@@ -2063,7 +2063,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "Um stop-out é o fechamento forçado de posições pela corretora quando o margin level cai até o piso dela, para limitar a própria perda.",
+      "explanation": "Um stop-out é o fechamento forçado de posições pela corretora quando o margin level cai até o seu piso, para limitar sua própria perda.",
       "options": [
         "Uma taxa que a corretora cobra sobre posições perdedoras",
         "O fechamento forçado de posições pela corretora quando o margin level cai até o piso dela",
@@ -2073,17 +2073,17 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "Esse movimento sozinho derruba o patrimônio para US$ 190,00 e o margin level abaixo do nível de stop-out, disparando-o.",
+      "explanation": "Esse movimento sozinho derruba o patrimônio para US$ 190,00 e o margin level abaixo do nível de stop-out, acionando-o.",
       "options": [
         "Não teve efeito na conta, já que a posição estava protegida (hedge)",
-        "Quase não mudou o margin level da própria conta",
+        "Quase não mudou o margin level da conta",
         "Derrubou o patrimônio da conta para US$ 190,00, disparando um stop-out",
       ],
       "prompt": "No exemplo trabalhado desta lição, um movimento adverso de 300,0 pips:",
     },
     {
       "correctOptionId": "a",
-      "explanation": "A alavancagem amplia um dado movimento de preço por toda a exposição notional que ela controla, não só pelo caixa colocado como margem.",
+      "explanation": "A alavancagem amplifica um dado movimento de preço por toda a exposição notional que ela controla, não só pelo caixa colocado como margem.",
       "options": [
         "Porque o movimento é ampliado por toda a exposição notional que a alavancagem controla",
         "Porque as corretoras cobram uma taxa oculta em toda operação perdedora",
@@ -2092,7 +2092,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "Por que um movimento de preço modesto pode causar uma perda desproporcional numa alavancagem alta?",
     },
   ],
-  "summary": "Um exemplo trabalhado de como um movimento adverso modesto pode apagar a maior parte do patrimônio de uma conta pequena e muito alavancada, disparando um stop-out.",
+  "summary": "Um exemplo prático de como um movimento adverso modesto pode apagar a maior parte do patrimônio de uma conta pequena e muito alavancada, disparando um stop-out.",
   "title": "Margin level e stop-out",
 }
 `;
@@ -2174,19 +2174,19 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Um pip é o menor movimento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, 0,0001: uma cotação indo de 1,1000 para 1,1001 se moveu um pip.",
+      "text": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, 0,0001: uma cotação que sai de 1,1000 para 1,1001 se movimentou um pip.",
       "type": "paragraph",
     },
     {
-      "text": "Pares cotados contra o yen japonês são a exceção: como o yen não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (entrado a 154,010) é 0,01.",
+      "text": "Pares cotados contra o iene japonês são a exceção: como o iene não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (cotado a 154,010) é 0,01.",
       "type": "paragraph",
     },
     {
-      "text": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados cotam. O pipette do EUR/USD aqui é 0,00001; o do USD/JPY é 0,001.",
+      "text": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados oferecem. O pipette do EUR/USD aqui é 0,00001; o do USD/JPY é 0,001.",
       "type": "paragraph",
     },
     {
-      "text": "O Fetha nunca envia uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, precificado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
+      "text": "O Fetha nunca coloca uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
       "tone": "info",
       "type": "callout",
     },
@@ -2204,11 +2204,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "a",
-      "explanation": "A menor unidade do yen fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY acompanha isso.",
+      "explanation": "A menor unidade do iene fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY segue isso.",
       "options": [
-        "Porque o yen não tem um equivalente de centavo nessa escala, então a convenção do par sobe duas casas",
-        "Porque a CVM define uma regra diferente para pares em yen",
-        "Porque o USD/JPY sempre negocia com um spread maior que o EUR/USD",
+        "Porque o iene não tem um equivalente de centavo nessa escala, então a convenção do par se desloca duas casas para cima",
+        "Porque a CVM define uma regra diferente para pares em iene",
+        "Porque o USD/JPY sempre negoceia com um spread maior que o EUR/USD",
       ],
       "prompt": "Por que o pip do USD/JPY fica duas casas decimais antes do pip do EUR/USD?",
     },
@@ -2233,7 +2233,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "O pipette do USD/JPY nesse exemplo fixo desta lição é:",
     },
   ],
-  "summary": "Os menores movimentos de preço em que uma cotação de forex é medida, e por que o pip de um par cotado em yen fica duas casas decimais antes.",
+  "summary": "Os menores incrementos de preço em que uma cotação de forex é expressa, e por que o pip de um par cotado em iene fica duas casas decimais antes.",
   "title": "Pip e pipette",
 }
 `;
@@ -2242,27 +2242,27 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Uma corretora cota dois preços para um par: o bid (o que ela paga para comprar a moeda base de você) e o ask (o que ela cobra para vender para você). No exemplo fixo desta lição, o EUR/USD cota bid 1,09995 e ask 1,10005; o motor precifica uma entrada a mercado pela média (mid) entre eles, 1,10000.",
+      "text": "Uma corretora cota dois preços para um par: o bid (o que ela paga para comprar a moeda base de você) e o ask (o que ela cobra para vendê-la para você). No exemplo fixo desta lição, o EUR/USD cota bid 1,09995 e ask 1,10005; o motor do Fetha precifica uma entrada a mercado na média entre eles, 1,10000.",
       "type": "paragraph",
     },
     {
-      "text": "O spread é a diferença entre bid e ask — aqui, 1,0 pip. Num lote padrão, esse spread custa US$ 10,00 no instante em que a posição abre, antes mesmo de o mercado se mover.",
+      "text": "O spread é a diferença entre o bid e o ask — aqui, 1,0 pip. Num lote padrão, esse spread custa US$ 10,00 no momento em que a posição abre, antes mesmo de o mercado se mover.",
       "type": "paragraph",
     },
     {
-      "text": "O valor de um pip em dinheiro depende do tamanho da posição e da moeda da própria conta. Numa conta em dólar, um lote padrão de EUR/USD vale US$ 10,00 por pip; um minilote, US$ 1,00; um microlote, US$ 0,10.",
+      "text": "O valor de um pip em dinheiro depende do tamanho da posição e da moeda da conta. Numa conta em dólares, um lote padrão de EUR/USD vale US$ 10,00 por pip; um lote mini, US$ 1,00; um lote micro, US$ 0,10.",
       "type": "paragraph",
     },
     {
-      "text": "Quando a moeda de cotação do par não é a mesma moeda da conta, o valor do pip precisa de uma conversão. Um lote padrão de USD/JPY (entrado a 154,010) vale US$ 6,49 por pip numa conta em dólar, convertido pela própria taxa JPY/USD do par.",
+      "text": "Quando a moeda de cotação do par não é a moeda da conta, o valor do pip precisa de conversão. Um lote padrão de USD/JPY (cotado a 154,010) vale US$ 6,49 por pip numa conta em dólares, convertido pela taxa JPY/USD do par.",
       "type": "paragraph",
     },
     {
-      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (entrado a 165,000) não tem uma ponta própria em dólar; com o USDJPY visível a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólar — o mesmo valor do próprio USD/JPY, já que os dois compartilham o mesmo pip em yen e a mesma taxa de conversão aqui.",
+      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a 165,000) não tem uma ponta em dólares; com o USDJPY cotado a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui.",
       "type": "paragraph",
     },
     {
-      "text": "O Fetha nunca envia uma ordem por nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
+      "text": "O Fetha nunca roteia uma ordem por nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
       "tone": "info",
       "type": "callout",
     },
@@ -2270,7 +2270,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "b",
-      "explanation": "O spread é a diferença entre o preço de bid e de ask de uma corretora para um par.",
+      "explanation": "O spread é a diferença entre o bid e o ask de uma corretora para um par.",
       "options": [
         "Uma taxa que a CVM cobra em toda operação de forex",
         "A diferença entre o preço de bid e de ask de uma corretora",
@@ -2280,7 +2280,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "a",
-      "explanation": "O valor de um pip se converte para a moeda da própria conta sempre que a moeda de cotação do par é diferente dela; aqui, o JPY não é o dólar.",
+      "explanation": "O valor de um pip se converte para a moeda da conta sempre que a moeda de cotação do par é diferente dela; aqui, o iene não é o dólar.",
       "options": [
         "Porque a moeda de cotação dele, o JPY, não é a moeda da própria conta",
         "Porque pares em JPY sempre custam mais para operar",
@@ -2290,7 +2290,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "Nenhuma das moedas do EUR/JPY é o dólar da conta, então o USD/JPY converte o valor do pip dele.",
+      "explanation": "Nenhuma das moedas do EUR/JPY é o dólar da conta, então o USD/JPY converte o seu valor de pip.",
       "options": [
         "EUR/USD",
         "USD/JPY",
@@ -2300,7 +2300,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "O spread de um lote padrão custa US$ 10,00 neste exemplo, antes de qualquer movimento de preço.",
+      "explanation": "O spread de um lote padrão custa US$ 10,00 neste exemplo, antes de qualquer movimento.",
       "options": [
         "US$ 1,00",
         "US$ 3.666,67",
@@ -2309,7 +2309,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "Num lote padrão, o spread do exemplo desta lição custa, logo quando a posição abre:",
     },
   ],
-  "summary": "Como uma corretora cota dois preços para um par, quanto custa a diferença entre eles, e como um pip se transforma em dinheiro na moeda da própria conta — incluindo um par que precisa de uma conversão.",
+  "summary": "Como uma corretora cota dois preços para um par, quanto custa a diferença entre eles, e como um pip se transforma em dinheiro na moeda da conta — incluindo um par que precisa de conversão.",
   "title": "Bid, ask, spread e o valor de um pip",
 }
 `;
@@ -2957,19 +2957,19 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Manter uma posição de forex durante a noite acumula swap (também chamado de rollover): um pequeno débito ou crédito baseado na diferença de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula −US$ 7,10 numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação.",
+      "text": "Manter uma posição de forex durante a noite acumula swap (também chamado rollover): um pequeno débito ou crédito baseado na diferença de taxa de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula −US$ 7,10 numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação.",
       "type": "paragraph",
     },
     {
-      "text": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap de uma vez, no rollover de quarta-feira, para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam 3 noites numa quarta-feira; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
+      "text": "Como uma operação de forex a vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam 3 noites numa quarta-feira; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
       "type": "paragraph",
     },
     {
-      "text": "Dimensionar uma operação pelo risco significa escolher as unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e devolve as unidades que arriscam exatamente essa fração.",
+      "text": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e retorna as unidades que arriscam exatamente essa fração.",
       "type": "paragraph",
     },
     {
-      "text": "Arriscando 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips dimensiona a posição em 33.000 unidades (0,33 lote), arriscando US$ 99,00 se o stop for atingido.",
+      "text": "Arriscar 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips dimensiona a posição em 33.000 unidades (0,33 lote), arriscando US$ 99,00 se o stop for acionado.",
       "type": "paragraph",
     },
     {
@@ -2981,9 +2981,9 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "a",
-      "explanation": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de juros entre as duas moedas dela.",
+      "explanation": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de taxa de juros entre as duas moedas dela.",
       "options": [
-        "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de juros entre as duas moedas",
+        "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de taxa de juros entre as duas moedas",
         "Uma taxa única cobrada só quando uma posição abre",
         "Um imposto que a própria CVM cobra diretamente de toda corretora em cada operação de forex que ela chega a executar",
       ],
@@ -2991,27 +2991,27 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites de uma vez para cobrir isso.",
+      "explanation": "A liquidação de dois dias de uma operação a vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso.",
       "options": [
-        "Porque quarta-feira sempre tem o triplo da diferença de juros",
-        "Para cobrir a liquidação do fim de semana em que cai a liquidação de dois dias de uma operação a vista",
-        "Porque as corretoras arredondam toda cobrança para cima nas quartas-feiras",
+        "Porque quarta-feira sempre tem o triplo da diferença de taxa de juros",
+        "Para cobrir a liquidação do fim de semana da operação a vista",
+        "Porque as corretoras arredondam para cima todas as cobranças que incidem nas quartas-feiras",
       ],
       "prompt": "Por que um rollover de quarta-feira costuma lançar três noites de swap de uma vez?",
     },
     {
       "correctOptionId": "b",
-      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop, de modo que a perda no stop corresponda a essa fração.",
+      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop para que a perda no stop corresponda a essa fração.",
       "options": [
         "Uma quantidade redonda de lotes padrão",
-        "Uma fração do capital declarado e a distância do próprio stop",
-        "Só o tamanho mínimo de operação da própria corretora",
+        "Uma fração do capital declarado e a distância do stop",
+        "Apenas o tamanho mínimo de operação estabelecido pela própria corretora para o par",
       ],
       "prompt": "O dimensionamento de uma operação pelo risco (fixed_risk) escolhe as unidades a partir de:",
     },
     {
       "correctOptionId": "a",
-      "explanation": "Essa fração e essa distância de stop dimensionam a posição em 33.000 unidades, 0,33 lote.",
+      "explanation": "Essa fração e distância de stop dimensionam a posição em 33.000 unidades = 0,33 lote.",
       "options": [
         "33.000 unidades (0,33 lote)",
         "100.000 unidades (1,00 lote)",
@@ -3020,8 +3020,8 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "No exemplo desta lição, arriscar 1% de US$ 10.000,00 com um stop de 30,0 pips dimensiona a posição em:",
     },
   ],
-  "summary": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites de uma vez, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop, em vez de uma quantidade redonda de lotes.",
-  "title": "Swap, a quarta tripla e o dimensionamento pelo risco",
+  "summary": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites simultaneamente, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop em vez de uma quantidade redonda de lotes.",
+  "title": "Swap, a quarta-feira tripla e dimensionamento pelo risco",
 }
 `;
 

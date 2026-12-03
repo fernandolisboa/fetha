@@ -8,28 +8,28 @@
   },
   "summary": {
     "en": "The smallest price moves a forex quote is measured in, and why a yen-quoted pair's pip sits two decimal places earlier.",
-    "pt": "Os menores movimentos de preço em que uma cotação de forex é medida, e por que o pip de um par cotado em yen fica duas casas decimais antes."
+    "pt": "Os menores incrementos de preço em que uma cotação de forex é expressa, e por que o pip de um par cotado em iene fica duas casas decimais antes."
   },
   "blocks": [
     {
       "type": "paragraph",
       "text": {
         "en": "A pip is the smallest standard price move most currency pairs are quoted in. For a pair like EUR/USD, that is its 4th decimal place, {{forex.pipSizeStandard}}: a quote moving from 1.1000 to 1.1001 moved one pip.",
-        "pt": "Um pip é o menor movimento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, {{forex.pipSizeStandard}}: uma cotação indo de 1,1000 para 1,1001 se moveu um pip."
+        "pt": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, {{forex.pipSizeStandard}}: uma cotação que sai de 1,1000 para 1,1001 se movimentou um pip."
       }
     },
     {
       "type": "paragraph",
       "text": {
         "en": "Pairs quoted against the Japanese yen are the exception: since the yen has no equivalent of a cent at that scale, a pip sits two places earlier, at the 2nd decimal. USD/JPY's own pip size in this lesson's fixed example (entered at {{forex.usdjpyEntry}}) is {{forex.pipSizeJpy}}.",
-        "pt": "Pares cotados contra o yen japonês são a exceção: como o yen não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (entrado a {{forex.usdjpyEntry}}) é {{forex.pipSizeJpy}}."
+        "pt": "Pares cotados contra o iene japonês são a exceção: como o iene não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (cotado a {{forex.usdjpyEntry}}) é {{forex.pipSizeJpy}}."
       }
     },
     {
       "type": "paragraph",
       "text": {
         "en": "A pipette is one tenth of a pip, the finer increment some brokers and data feeds quote. EUR/USD's own pipette here is {{forex.pipetteSizeStandard}}; USD/JPY's is {{forex.pipetteSizeJpy}}.",
-        "pt": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados cotam. O pipette do EUR/USD aqui é {{forex.pipetteSizeStandard}}; o do USD/JPY é {{forex.pipetteSizeJpy}}."
+        "pt": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados oferecem. O pipette do EUR/USD aqui é {{forex.pipetteSizeStandard}}; o do USD/JPY é {{forex.pipetteSizeJpy}}."
       }
     },
     {
@@ -37,7 +37,7 @@
       "tone": "info",
       "text": {
         "en": "Fetha never places an order in any market. Every number in this lesson comes from a fixed, fictitious example the engine itself priced, not a real-time quote.",
-        "pt": "O Fetha nunca envia uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, precificado pelo próprio motor do Fetha, não de uma cotação em tempo real."
+        "pt": "O Fetha nunca coloca uma ordem em nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real."
       }
     }
   ],
@@ -70,28 +70,28 @@
           "id": "a",
           "text": {
             "en": "Because the yen has no equivalent of a cent at that scale, so the pair's own convention moves up two places",
-            "pt": "Porque o yen não tem um equivalente de centavo nessa escala, então a convenção do par sobe duas casas"
+            "pt": "Porque o iene não tem um equivalente de centavo nessa escala, então a convenção do par se desloca duas casas para cima"
           }
         },
         {
           "id": "b",
           "text": {
             "en": "Because the CVM sets a different rule for yen pairs",
-            "pt": "Porque a CVM define uma regra diferente para pares em yen"
+            "pt": "Porque a CVM define uma regra diferente para pares em iene"
           }
         },
         {
           "id": "c",
           "text": {
             "en": "Because USD/JPY always trades with a wider spread than EUR/USD",
-            "pt": "Porque o USD/JPY sempre negocia com um spread maior que o EUR/USD"
+            "pt": "Porque o USD/JPY sempre negoceia com um spread maior que o EUR/USD"
           }
         }
       ],
       "correctOptionId": "a",
       "explanation": {
         "en": "The yen's own smallest unit sits two decimal places earlier than a dollar's cent, so USD/JPY's pip convention follows it.",
-        "pt": "A menor unidade do yen fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY acompanha isso."
+        "pt": "A menor unidade do iene fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY segue isso."
       }
     },
     {
