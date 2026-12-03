@@ -24,6 +24,11 @@ export interface TriggerNightlyJobSummary {
   signalsWritten: number | null;
   decisionsScored: number;
   analysesScored: number;
+  fundamentals: {
+    status: "ok" | "deadline" | "failed";
+    companies: number;
+    computed: number;
+  } | null;
   radar: { read: number; universe: number; matches: number } | null;
   evaluationErrorCount: number;
   scoringErrorCount: number;
@@ -51,7 +56,8 @@ export type TriggerNightlyJobResult =
 // freshness (docs/adr/0060); nor is cvm_fundamentals', which nothing reads
 // yet and whose files left unread are read by the next run (docs/adr/0083).
 // A sentiment step that threw is trouble; one that ran out of time or was
-// rate limited is not (docs/adr/0065).
+// rate limited is not (docs/adr/0065). Nor is a fundamentals snapshot the
+// deadline left unstarted; one that failed is (docs/adr/0087).
 function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRecorded>>): boolean {
   if (
     outcome.sources.some(
@@ -88,6 +94,9 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
   if (outcome.radar !== null && (outcome.radar.status === "failed" || outcome.radar.errors > 0)) {
     return true;
   }
+  if (outcome.fundamentals?.status === "failed") {
+    return true;
+  }
   return (
     outcome.scoring.usersSkipped > 0 ||
     outcome.scoring.decisionsSkipped > 0 ||
@@ -109,6 +118,13 @@ function summarize(
     signalsWritten: outcome.evaluation ? outcome.evaluation.signalsWritten : null,
     decisionsScored: outcome.scoring.decisionsScored,
     analysesScored: outcome.analysisScoring.analysesScored,
+    fundamentals: outcome.fundamentals
+      ? {
+          status: outcome.fundamentals.status,
+          companies: outcome.fundamentals.companies,
+          computed: outcome.fundamentals.computed,
+        }
+      : null,
     radar: outcome.radar
       ? {
           read: outcome.radar.universe - outcome.radar.pending,

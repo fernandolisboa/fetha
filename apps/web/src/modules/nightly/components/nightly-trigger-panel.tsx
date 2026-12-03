@@ -12,6 +12,7 @@ import {
   triggerNightlyJobAction,
   type SourceStatusSummary,
   type TriggerNightlyJobResult,
+  type TriggerNightlyJobSummary,
 } from "../actions";
 import { t } from "../strings";
 
@@ -27,6 +28,17 @@ function sourceStatusLabel(status: SourceStatusSummary["status"]): string {
       return t.panel.sourcePending;
     case "failed":
       return t.panel.sourceFailed;
+  }
+}
+
+function fundamentalsLine(fundamentals: TriggerNightlyJobSummary["fundamentals"]): string {
+  if (fundamentals === null) return t.panel.fundamentalsSkipped;
+  switch (fundamentals.status) {
+    case "ok":
+      return t.panel.fundamentals(fundamentals.computed, fundamentals.companies);
+    case "deadline":
+    case "failed":
+      return t.panel.fundamentalsKept;
   }
 }
 
@@ -67,6 +79,7 @@ function ResultBody({ result }: { result: PanelResult }) {
           </p>
           <p>{t.panel.decisionsScored(result.summary.decisionsScored)}</p>
           <p>{t.panel.analysesScored(result.summary.analysesScored)}</p>
+          <p>{fundamentalsLine(result.summary.fundamentals)}</p>
           <p>
             {result.summary.radar
               ? t.panel.radar(

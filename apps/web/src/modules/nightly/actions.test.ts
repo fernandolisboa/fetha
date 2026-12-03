@@ -32,6 +32,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [{ decisionId: "someone-elses-decision", kind: "engine_error:boom" }],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -125,6 +126,7 @@ describe("triggerNightlyJobAction", () => {
         signalsWritten: 3,
         decisionsScored: 2,
         analysesScored: 0,
+        fundamentals: null,
         radar: null,
         evaluationErrorCount: 0,
         scoringErrorCount: 1,
@@ -161,6 +163,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "",
@@ -223,6 +226,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "",
@@ -286,6 +290,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -335,6 +340,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -389,6 +395,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -439,6 +446,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -489,6 +497,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -542,6 +551,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -783,6 +793,55 @@ describe("triggerNightlyJobAction", () => {
     });
   });
 
+  it("summarizes the fundamentals snapshot and logs a failed one server-side (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "failed",
+        companies: 0,
+        computed: 0,
+        error: "invalid_input",
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "failed", companies: 0, computed: 0 } },
+    });
+    expect(JSON.stringify(result)).not.toContain("invalid_input");
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not log a fundamentals snapshot the deadline left unstarted (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "deadline",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "deadline" } },
+    });
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects a second call while a run is already in progress", async () => {
     isOwnerMock.mockResolvedValue(true);
     let resolveJob: (() => void) | undefined;
@@ -803,6 +862,7 @@ describe("triggerNightlyJobAction", () => {
               decisionsSkipped: 0,
               errors: [],
             },
+            fundamentals: null,
             radar: null,
             analysisScoring: {
               asOfSession: "2026-09-08",

@@ -1,7 +1,7 @@
 CREATE TABLE "company_fundamentals" (
 	"cnpj" text PRIMARY KEY NOT NULL,
 	"session" date NOT NULL,
-	"company_name" text NOT NULL,
+	"company_name" text,
 	"tickers" text[] NOT NULL,
 	"reading" jsonb NOT NULL,
 	"document_url" text,

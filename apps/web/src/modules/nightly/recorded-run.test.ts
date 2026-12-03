@@ -28,6 +28,7 @@ function baseOutcome() {
       decisionsSkipped: 0,
       errors: [],
     },
+    fundamentals: null,
     radar: null,
     analysisScoring: {
       asOfSession: "2026-09-08",

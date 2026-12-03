@@ -9,8 +9,7 @@ import { getDb } from "@/db/client";
 import { companyStatements, cvmStatementFiles } from "./schema";
 
 import { backfillCvmFundamentals, ingestCvmFundamentals } from "./cvm-fundamentals-source";
-import { fundamentalsAsOf, trailingTwelveMonths } from "./fundamentals";
-import { companyStatementsDeliveredBy } from "./repositories/company-statement-repository";
+import { companyStatementsForSnapshot } from "./repositories/company-statement-repository";
 
 const FIXTURES = path.join(import.meta.dirname, "adapters", "cvm", "fixtures", "statements");
 const PETROBRAS = "33000167000101";
@@ -206,7 +205,7 @@ describe("ingestCvmFundamentals", () => {
     );
   });
 
-  it("keeps a restated period's old version visible until the new one's delivery date", async () => {
+  it("keeps a restated period's old version and offers each to a snapshot only after its delivery day", async () => {
     const db = getDb();
     const before = cvmFetch({
       itr: { 2025: { entries: snapshotBeforeValeRestated(), lastModified: FIRST_SNAPSHOT } },
@@ -220,26 +219,15 @@ describe("ingestCvmFundamentals", () => {
       .where(eq(companyStatements.cnpj, VALE));
     expect(stored).toHaveLength(2);
 
-    const visibleOn = async (date: string) =>
-      fundamentalsAsOf(await companyStatementsDeliveredBy(db, VALE, date), VALE, date);
-    expect(await visibleOn("2025-04-23")).toEqual([]);
-    expect((await visibleOn("2025-04-24")).map((s) => [s.version, s.ebitYearToDate])).toEqual([
-      [1, "1000000"],
-    ]);
-    const restated = await visibleOn("2025-04-25");
-    expect(restated.map((s) => s.version)).toEqual([2]);
-    expect(restated[0]?.ebitYearToDate).not.toBe("1000000");
-  });
-
-  it("derives Petrobras' trailing EBIT from what is stored, as of a date", async () => {
-    const db = getDb();
-    await ingestCvmFundamentals(db, JUNE_NIGHT, cvmFetch(RECORDED).fetchImpl, NO_DEADLINE);
-
-    const stored = await companyStatementsDeliveredBy(db, PETROBRAS, "2026-06-01");
-    const trailing = trailingTwelveMonths(fundamentalsAsOf(stored, PETROBRAS, "2026-06-01"));
-
-    expect(trailing?.periodEnd).toBe("2026-03-31");
-    expect(trailing?.ebit?.toFixed()).toBe("143858000000");
+    const offeredOn = async (session: string) =>
+      (await companyStatementsForSnapshot(db, session))
+        .filter((statement) => statement.cnpj === VALE)
+        .map((statement) => [statement.version, statement.ebitYearToDate]);
+    expect(await offeredOn("2025-04-24")).toEqual([]);
+    expect(await offeredOn("2025-04-25")).toEqual([[1, "1000000"]]);
+    const restated = await offeredOn("2025-04-26");
+    expect(restated.map(([version]) => version)).toEqual([1, 2]);
+    expect(restated[1]?.[1]).not.toBe("1000000");
   });
 
   it("leaves every file for the next run once its file deadline has passed", async () => {

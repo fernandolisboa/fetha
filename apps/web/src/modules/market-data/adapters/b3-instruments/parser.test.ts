@@ -225,6 +225,20 @@ describe("parseInstrumentsRegistry listed shares", () => {
     ]);
   });
 
+  it("leaves out a count of exactly 1, the registry's placeholder for a capital it does not carry", () => {
+    const parsed = parseInstrumentsRegistry(
+      registry(
+        cashRow("ABCD3", "ON", "1"),
+        cashRow("ABCE3", "ON", "0001"),
+        cashRow("ABCF3", "ON", "2"),
+      ),
+    );
+    expect(parsed.skipped).toBe(0);
+    expect(parsed.listedShares).toEqual([
+      { ticker: "ABCF3", shareClass: "on", shares: "2", session: "2026-11-12" },
+    ]);
+  });
+
   it("reads no listed share from a recording cut down to the option columns", () => {
     const header = "RptDt;TckrSymb;Asst;SctyCtgyNm;XprtnDt;ISIN;OptnTp;ExrcPric;OptnStyle;PricFctr";
     const option =

@@ -1,5 +1,5 @@
 {
-  "id": "f9bd7cfc-0e0d-42fe-87a2-9dbe6d5904ca",
+  "id": "aca70b0f-ec0c-49c4-9b52-d8cc314ad012",
   "prevId": "e74e552e-c8d5-4682-90b8-b39bcb7b7478",
   "version": "7",
   "dialect": "postgresql",
@@ -3103,7 +3103,7 @@
           "name": "company_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "tickers": {
           "name": "tickers",

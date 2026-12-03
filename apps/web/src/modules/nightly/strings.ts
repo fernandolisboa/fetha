@@ -29,6 +29,10 @@ const en = {
     radar: (read: number, universe: number, matches: number) =>
       `Radar: ${String(read)} of ${String(universe)} underlyings read, ${String(matches)} recipe entries`,
     radarSkipped: "Radar: not run",
+    fundamentals: (computed: number, companies: number) =>
+      `Fundamentals: ${String(computed)} of ${String(companies)} companies computed`,
+    fundamentalsKept: "Fundamentals: not computed, last snapshot kept",
+    fundamentalsSkipped: "Fundamentals: not run",
     evaluationErrors: (count: number) => `${countFormatterEn.format(count)} evaluation errors`,
     scoringErrors: (count: number) => `${countFormatterEn.format(count)} scoring errors`,
   },
@@ -62,6 +66,10 @@ const ptBR = {
     radar: (read: number, universe: number, matches: number) =>
       `Radar: ${String(read)} de ${String(universe)} ativos lidos, ${String(matches)} entradas de receitas`,
     radarSkipped: "Radar: não rodou",
+    fundamentals: (computed: number, companies: number) =>
+      `Fundamentos: ${String(computed)} de ${String(companies)} empresas calculadas`,
+    fundamentalsKept: "Fundamentos: não calculados, segue valendo o retrato anterior",
+    fundamentalsSkipped: "Fundamentos: não rodou",
     evaluationErrors: (count: number) => `${countFormatterPtBR.format(count)} erros na avaliação`,
     scoringErrors: (count: number) => `${countFormatterPtBR.format(count)} erros na pontuação`,
   },

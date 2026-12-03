@@ -49,8 +49,9 @@ What the data showed:
 | return on capital | EBIT / capital employed, when capital employed is positive                                                                                                   |
 | EV/EBIT           | enterprise value / EBIT, when both are positive                                                                                                              |
 
-`2.03.09` (non-controlling interests) exists only on a consolidated statement and counts as zero on
-an individual one. Capital employed is Greenblatt's net working capital (current assets without
+`2.03.09` (non-controlling interests) and `1.02.04.02` (goodwill) exist only on a consolidated
+statement and count as zero on an individual one, whose chart keeps goodwill inside investments.
+Capital employed is Greenblatt's net working capital (current assets without
 cash, minus current liabilities without debt) plus net fixed assets, where fixed assets are read
 as every operating long-lived asset the standard chart names: PP&E with right-of-use assets
 (`1.02.03`), investment property (`1.02.02.02`), intangibles without goodwill (`1.02.04` −
@@ -86,7 +87,8 @@ per-thousand risk its own text names. For each class (ON, PN):
 
 Flag `share_count_unconfirmed` marks a class whose registry count over its filed capital is not
 within 0.8 to 1.25 of either 1 or 1,000, or whose statement has no capital table: the cross-check
-ADR-0083 asked for, shown beside the figure rather than hidden. `company_statements` keeps
+ADR-0083 asked for, shown beside the figure rather than hidden. Flags qualify a computed market
+cap; a company without one carries none. `company_statements` keeps
 `shares_on`, `shares_pn` and `share_count_scale` for a future historical read; nothing here reads
 them.
 
@@ -119,8 +121,8 @@ sequential, a single metric sorts descending with the company id breaking ties, 
 sorts by rank sum, then earnings yield descending, then company id. The "Valor" and "Qualidade"
 screens are the same rows sorted by one rank, so a company never appears in one and vanishes from
 another. Financial companies are always out; utilities are behind a filter that starts on; the
-liquidity floor defaults to R$ 1 million a day (129 companies ranked on 2026-12-02; 168 with no
-floor, 113 at R$ 3 million, 96 at R$ 10 million).
+liquidity floor defaults to R$ 1 million a day (126 companies ranked on 2026-12-02; 164 with no
+floor, 111 at R$ 3 million, 95 at R$ 10 million).
 
 **No look-ahead.** A statement's `asOf` is the end of its delivery day in São Paulo (03:00 UTC of
 the next day), so a reading at a session's close sees only statements delivered on earlier days:
@@ -165,13 +167,17 @@ kept; a ranking backtest (out of scope) will need its own history.
 - `listed_shares` (ticker, share class, shares, session; newest only): the registry's cash rows,
   read by the `instruments` source from the file it already downloads. A row is kept when its
   specification's first token and ticker suffix agree (ON with 3; PN, PNA to PND with 4 to 8;
-  UNT with 11) and its count is positive. When the table is empty the source reads the registry of
+  UNT with 11) and its count is above 1: a count of exactly 1 is the registry's placeholder for a
+  capital it does not carry (41 of the 626 rows of 2026-11-12, all shells or untraded). When the table is empty the source reads the registry of
   the newest session it has already ingested, once, so the first snapshot does not wait for B3's
   next file.
 - `company_sectors` (CNPJ, the CVM's activity label, the class above, reference date), written by
   `cvm_filings`.
-- A company's tickers are the FCA's (ADR-0060) plus every listed share whose first four
-  characters match one of them; a four-character root two CNPJs claim is ignored.
+- A company's tickers are the listed shares whose first four characters match one of its FCA
+  tickers (ADR-0060) and whose session is within 10 days of the newest session in `listed_shares`;
+  a four-character root two CNPJs claim is ignored. A ticker the registry stopped listing (a PN
+  class converted to ON) therefore leaves the company within days instead of holding it at
+  `no_share_count`, and one partial file does not drop the tickers it omits.
 
 All four are shared reference data, read-only to users (CLAUDE.md principle 5): no isolation test.
 

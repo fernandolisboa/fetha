@@ -98,7 +98,7 @@ const CONTROLLING_SHARE = /^atribu[íi]do a(os)? s[óo]cios da (empresa )?contro
 // An income period no longer than this is a quarter; a longer one is the
 // year to date. It also bounds the gap between a nine-month statement and
 // its fiscal year's end (../../fundamentals.ts).
-export const MAX_QUARTER_DAYS = 100;
+const MAX_QUARTER_DAYS = 100;
 
 // The ratio of shares implied by net income over earnings per share to the
 // shares filed must sit within half a decade of 1 (filed in units) or of
@@ -184,7 +184,7 @@ function labelOf(account: string, description: string): AccountLabel {
   return CONTROLLING_SHARE.test(text) ? "controlling_share" : "other";
 }
 
-export function daysBetween(start: string, end: string): number {
+function daysBetween(start: string, end: string): number {
   return (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
 }
 

@@ -63,6 +63,10 @@ const SUFFIXES_OF_CLASS: Readonly<Record<ListedShareClass, ReadonlySet<string>>>
   unit: new Set(["11"]),
 };
 
+// The registry's count for a capital it does not carry: shells and untraded
+// shares (docs/adr/0087).
+const REGISTRY_PLACEHOLDER_COUNT = "1";
+
 interface ListedShareColumns {
   segment: number;
   market: number;
@@ -106,7 +110,7 @@ function listedShareOf(
     shares: /^\d+$/.test(count) ? count.replace(/^0+/, "") : count,
     session,
   });
-  return parsed.success ? parsed.data : null;
+  return parsed.success && parsed.data.shares !== REGISTRY_PLACEHOLDER_COUNT ? parsed.data : null;
 }
 
 function styleFrom(optionStyle: string): "american" | "european" | null {

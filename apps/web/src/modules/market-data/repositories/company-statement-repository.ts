@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lt, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { Database, Transaction } from "@/db/client";
@@ -125,21 +125,6 @@ export async function recordCvmStatementFile(
       target: cvmStatementFiles.file,
       set: { lastModified, linesVersion: STATEMENT_LINES_VERSION, readAt: sql`now()` },
     });
-}
-
-// Every stored version of a company's statements delivered on or before
-// `deliveredBy`; `fundamentalsAsOf` picks the one visible per period, and
-// `trailingTwelveMonths` derives the figures (../fundamentals.ts).
-export async function companyStatementsDeliveredBy(
-  db: Database,
-  cnpj: string,
-  deliveredBy: string,
-): Promise<CompanyStatement[]> {
-  return db
-    .select()
-    .from(companyStatements)
-    .where(and(eq(companyStatements.cnpj, cnpj), lte(companyStatements.deliveredOn, deliveredBy)))
-    .orderBy(asc(companyStatements.periodEnd), asc(companyStatements.version));
 }
 
 // Every company's statements a reading at `session`'s close can see

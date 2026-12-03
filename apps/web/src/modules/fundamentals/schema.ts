@@ -6,7 +6,7 @@ import { date, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 export const companyFundamentals = pgTable("company_fundamentals", {
   cnpj: text("cnpj").primaryKey(),
   session: date("session", { mode: "string" }).notNull(),
-  companyName: text("company_name").notNull(),
+  companyName: text("company_name"),
   tickers: text("tickers").array().notNull(),
   reading: jsonb("reading").notNull(),
   documentUrl: text("document_url"),
