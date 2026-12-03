@@ -61,7 +61,7 @@ function KeyUnreadable() {
   return (
     <section
       aria-labelledby="forex-key-unreadable"
-      className="border-border border-l-warning bg-card flex max-w-[72ch] flex-col gap-3 rounded-[var(--radius)] border border-l-2 p-4"
+      className="border-warning bg-card flex max-w-[72ch] flex-col gap-3 rounded-[var(--radius)] border p-4"
     >
       <h2 id="forex-key-unreadable" className="text-[15px] font-medium">
         {s.keyUnreadable.title}
