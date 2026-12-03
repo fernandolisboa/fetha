@@ -141,6 +141,9 @@ export function RecordFillDialog({
             router.refresh();
           } else {
             setError(t.dashboard.errors[result.error]);
+            // Today's session opened after the page rendered: refetch the window so the dialog
+            // shows the session the fill can book on now.
+            if (result.error === "not_paper_session") router.refresh();
           }
         })
         .catch(() => {

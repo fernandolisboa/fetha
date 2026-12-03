@@ -289,7 +289,7 @@ const en = {
       unpriceable: "Could not price the roll with the current data.",
       unpriced: "No reference close to start from for this instrument.",
       not_paper_session:
-        "A simulated portfolio only takes fills on today's session once it has opened, otherwise on the latest closed session.",
+        "A simulated portfolio only takes fills on today's session once it has opened, otherwise on the latest closed session. Refresh the page and try again.",
       cap_reached: "You already have 10 active simulated portfolios; archive or delete one first.",
       no_session: "No closed trading session yet to take a reference close from.",
       price_required:
@@ -729,7 +729,7 @@ const ptBR = {
       unpriceable: "Não foi possível precificar a rolagem com os dados atuais.",
       unpriced: "Não há fechamento de referência para este ativo.",
       not_paper_session:
-        "Uma carteira simulada só aceita execuções no pregão de hoje, depois que ele abre; antes disso, no último pregão fechado.",
+        "Uma carteira simulada só aceita execuções no pregão de hoje, depois que ele abre; antes disso, no último pregão fechado. Atualize a página e tente de novo.",
       cap_reached:
         "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
       no_session: "Ainda não há um pregão encerrado para servir de referência.",
