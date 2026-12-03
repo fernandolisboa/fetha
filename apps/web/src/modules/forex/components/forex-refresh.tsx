@@ -107,16 +107,17 @@ export function ForexRefreshProvider({
 
   useEffect(() => {
     if (flow.kind !== "syncing") return;
-    // Guards against React Strict Mode's double effect invocation in dev (same `flow` reference
-    // both times): a genuinely new sync, from a click or a resumed loop, is a new state object
-    // even when its fields match, so it is never mistaken for this one.
+    // One request per flow state: Strict Mode re-runs this effect with the same `flow`, and a new
+    // step is always a new state object. No cancel-on-cleanup, which would drop the only response
+    // after Strict Mode's first run; a response is dropped only once a newer step has started.
     if (syncRequestedFor.current === flow) return;
     syncRequestedFor.current = flow;
-    let cancelled = false;
+    const requestedFor = flow;
+    const superseded = () => syncRequestedFor.current !== requestedFor;
     startTransition(() => {
       syncForexAction()
         .then((result) => {
-          if (cancelled) return;
+          if (superseded()) return;
           setLastSync(result);
           if (result.status === "error" && result.error === "rate_limited") {
             dispatch({ type: "rate_limited" });
@@ -125,7 +126,7 @@ export function ForexRefreshProvider({
           dispatch({ type: "sync_result", result, now: Date.now() });
         })
         .catch(() => {
-          if (cancelled) return;
+          if (superseded()) return;
           dispatch({
             type: "sync_result",
             result: { status: "error", error: "unavailable" },
@@ -133,20 +134,18 @@ export function ForexRefreshProvider({
           });
         });
     });
-    return () => {
-      cancelled = true;
-    };
   }, [flow]);
 
   useEffect(() => {
     if (flow.kind !== "finding_ideas") return;
     if (ideasRequestedFor.current === flow) return;
     ideasRequestedFor.current = flow;
-    let cancelled = false;
+    const requestedFor = flow;
+    const superseded = () => ideasRequestedFor.current !== requestedFor;
     startTransition(() => {
       findForexIdeasAction()
         .then((result) => {
-          if (cancelled) return;
+          if (superseded()) return;
           if (result.status === "ok") setIdeas(result.view);
           if (result.status === "error" && result.error === "rate_limited") {
             dispatch({ type: "rate_limited" });
@@ -156,7 +155,7 @@ export function ForexRefreshProvider({
           router.refresh();
         })
         .catch(() => {
-          if (cancelled) return;
+          if (superseded()) return;
           dispatch({
             type: "ideas_result",
             result: { status: "error", error: "unavailable" },
@@ -164,9 +163,6 @@ export function ForexRefreshProvider({
           });
         });
     });
-    return () => {
-      cancelled = true;
-    };
   }, [flow, router]);
 
   useEffect(() => {
