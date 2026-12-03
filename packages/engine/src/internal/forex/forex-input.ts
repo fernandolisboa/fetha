@@ -29,7 +29,7 @@ export function isForexUnitCount(value: number): boolean {
 export function instantError(instant: Instant, path: string): EngineError | null {
   const ms = instantMs(instant);
   if (Number.isNaN(ms) || new Date(ms).toISOString() !== instant) {
-    return invalidInput(path, `not a valid instant: ${instant}`);
+    return invalidInput(path, "not a valid instant");
   }
   if (ms < EARLIEST_FOREX_INSTANT_MS) return invalidInput(path, "must not be before 1987-01-01");
   if (ms >= END_OF_FOREX_INSTANTS_MS) return invalidInput(path, "must not be after 2099-12-31");
@@ -55,7 +55,7 @@ export function unitIntervalError(value: DecimalString, path: string): EngineErr
 export function accountError(account: ForexAccount): EngineError | null {
   const currency: string = account.currency;
   if (!isForexAccountCurrency(currency)) {
-    return invalidInput("account.currency", `not a supported account currency: ${currency}`);
+    return invalidInput("account.currency", "not a supported account currency");
   }
   return account.stopOutLevel === undefined
     ? null
@@ -99,7 +99,7 @@ function rolloverNightsError(instrument: ForexInstrument, path: string): EngineE
 
 export function instrumentError(instrument: ForexInstrument, path: string): EngineError | null {
   if (!isForexPair(instrument.pair)) {
-    return invalidInput(`${path}.pair`, `not a forex pair: ${instrument.pair}`);
+    return invalidInput(`${path}.pair`, "not a forex pair");
   }
   const pipSizeError = positiveDecimalError(instrument.pipSize, `${path}.pipSize`);
   if (pipSizeError) return pipSizeError;

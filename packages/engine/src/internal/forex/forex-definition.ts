@@ -19,6 +19,9 @@ const MAX_NAME_LENGTH = 120;
 // `MAX_CONDITION_DEPTH` in `@fetha/contracts`'s `condition.ts`, by value: every walk over a
 // condition below recurses, so a deeper one must be refused before any of them runs.
 const MAX_CONDITION_DEPTH = 6;
+// `MAX_FOREX_CONDITION_NODES` in `@fetha/contracts`'s `forex-strategy.ts`, by value: the loop
+// evaluates every node at every bar, so breadth decides a run's cost as much as its readings do.
+export const MAX_FOREX_CONDITION_NODES = 200;
 
 const SIDE_NAMES = ["long", "short"] as const;
 
@@ -91,6 +94,35 @@ function conditionConstants(condition: Condition): string[] {
   }
 }
 
+function sideConditions(side: ForexSideRules): Condition[] {
+  return [
+    side.entry,
+    ...side.exit.flatMap((rule) => (rule.kind === "condition" ? [rule.condition] : [])),
+  ];
+}
+
+// Iterative and stopped once over the cap, so it is the first walk over any condition: every
+// other walk then meets at most MAX_FOREX_CONDITION_NODES nodes.
+function exceedsConditionNodes(conditions: readonly Condition[]): boolean {
+  const pending = [...conditions];
+  let count = 0;
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    count += 1;
+    if (count > MAX_FOREX_CONDITION_NODES) return true;
+    switch (node.kind) {
+      case "compare":
+        break;
+      case "not":
+        pending.push(node.condition);
+        break;
+      case "and":
+      case "or":
+        for (const child of node.conditions) pending.push(child);
+    }
+  }
+  return false;
+}
+
 function conditionBoundsError(condition: Condition, path: string): EngineError | null {
   if (exceedsDepth(condition, 1)) {
     return invalidInput(path, `a condition is at most ${String(MAX_CONDITION_DEPTH)} levels deep`);
@@ -148,6 +180,13 @@ function boundsError(definition: ForexStrategyDefinition): EngineError | null {
   }
   if (!(forexTimeframes as readonly string[]).includes(definition.timeframe)) {
     return invalidInput(`${PATH}.timeframe`, "not a forex timeframe");
+  }
+  const sides = SIDE_NAMES.flatMap((sideName) => definition[sideName] ?? []);
+  if (exceedsConditionNodes(sides.flatMap(sideConditions))) {
+    return invalidInput(
+      PATH,
+      `a forex strategy holds at most ${String(MAX_FOREX_CONDITION_NODES)} condition nodes`,
+    );
   }
   for (const sideName of SIDE_NAMES) {
     const side = definition[sideName];

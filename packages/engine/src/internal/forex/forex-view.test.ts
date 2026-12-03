@@ -6,7 +6,7 @@ import { forexViewError } from "./forex-view";
 const AT = "2024-07-02T12:00:00.000Z";
 const REFERENCED = new Set(["EURUSD"]);
 const instantMessage = (asOf: string) =>
-  asOf.startsWith("1986") ? "must not be before 1987-01-01" : `not a valid instant: ${asOf}`;
+  asOf.startsWith("1986") ? "must not be before 1987-01-01" : "not a valid instant";
 const pathOf = (error: ReturnType<typeof forexViewError>): string | null =>
   error?.code === "invalid_input" ? error.path : null;
 
@@ -160,7 +160,7 @@ describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
     ).toEqual({
       code: "invalid_input",
       path: "view.candles[0].timeframe",
-      message: "not a timeframe with a known length: 5m",
+      message: "not a timeframe with a known length",
     });
   });
 
@@ -171,5 +171,17 @@ describe("forexViewError (ADR-0088 section 5 and whole-call errors)", () => {
         "view.quotes[0].asOf",
       );
     }
+  });
+
+  it("never echoes a candle's session, whatever its length", () => {
+    const candle = {
+      ...forexCandle("EURUSD", "2024-07-01", "2024-07-01T21:00:00.000Z", "1.08"),
+      session: "X".repeat(10_000),
+    };
+    expect(forexViewError(forexView({ candles: [candle] }), REFERENCED, AT)).toEqual({
+      code: "invalid_input",
+      path: "view.candles[0].session",
+      message: "not a forex session",
+    });
   });
 });

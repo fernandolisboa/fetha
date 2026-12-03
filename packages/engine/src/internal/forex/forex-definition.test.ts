@@ -8,7 +8,7 @@ import type {
 } from "@fetha/contracts";
 import { closeAbove } from "../../test/forex-support";
 import { decimalString } from "../../test/support";
-import { forexDefinitionError } from "./forex-definition";
+import { forexDefinitionError, MAX_FOREX_CONDITION_NODES } from "./forex-definition";
 
 const closeAboveOne: Condition = closeAbove("1");
 const pipsStop: ForexExitRule = {
@@ -427,9 +427,52 @@ describe("forexDefinitionError: the document's own fields and its decimal string
     expect(
       forexDefinitionError(definition({ long: { entry: nested(6), exit: [pipsStop] } })),
     ).toBeNull();
-    expect(
-      forexDefinitionError(definition({ long: { entry: nested(50_000), exit: [pipsStop] } })),
-    ).toMatchObject({ path: `${PATH}.long.entry` });
+  });
+
+  describe("condition nodes, counted across both sides' entries and every condition exit", () => {
+    const orOf = (compares: number): Condition => ({
+      kind: "or",
+      conditions: Array.from({ length: compares }, () => closeAboveOne) as [
+        Condition,
+        ...Condition[],
+      ],
+    });
+    // 100 + 99 nodes in the entries, plus the condition exit's.
+    const withExitCondition = (exitCondition: Condition) =>
+      definition({
+        long: { entry: orOf(99), exit: [pipsStop] },
+        short: {
+          entry: orOf(98),
+          exit: [{ kind: "condition", condition: exitCondition }, pipsStop],
+        },
+      });
+    const tooMany = {
+      code: "invalid_input",
+      path: PATH,
+      message: "a forex strategy holds at most 200 condition nodes",
+    };
+
+    it("admits 200, the contracts' MAX_FOREX_CONDITION_NODES", () => {
+      expect(MAX_FOREX_CONDITION_NODES).toBe(200);
+      expect(forexDefinitionError(withExitCondition(closeAboveOne))).toBeNull();
+    });
+
+    it("refuses 201", () => {
+      expect(
+        forexDefinitionError(withExitCondition({ kind: "not", condition: closeAboveOne })),
+      ).toEqual(tooMany);
+    });
+
+    it("refuses a million-wide `or` and a 50,000-deep `not` chain without walking them", () => {
+      let deep = closeAboveOne;
+      for (let level = 1; level < 50_000; level += 1) deep = { kind: "not", condition: deep };
+      expect(forexDefinitionError(definition({ long: { entry: deep, exit: [pipsStop] } }))).toEqual(
+        tooMany,
+      );
+      expect(
+        forexDefinitionError(definition({ long: { entry: orOf(1_000_000), exit: [pipsStop] } })),
+      ).toEqual(tooMany);
+    });
   });
 
   it("accepts decimal strings of 32 characters", () => {

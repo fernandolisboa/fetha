@@ -183,6 +183,7 @@ export {
   forexStrategyEvidenceSchema,
   forexStrategyReferenceSchema,
   forexExitRuleSchema,
+  MAX_FOREX_CONDITION_NODES,
   type ForexExitRule,
   type ForexLevel,
   type ForexSideRules,

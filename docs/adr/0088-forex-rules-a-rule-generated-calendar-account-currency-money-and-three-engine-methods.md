@@ -497,7 +497,8 @@ is not stated for earlier years, and the upper bound keeps every walk finite), a
 that breaks the rule of section 1, a duplicated candle or quote, a visible price of a referenced
 pair that is not strictly positive, a visible quote of a referenced pair whose ask is below its
 bid, a money figure beyond a safe integer of minor units (returned, never thrown, as the #344
-addendum of ADR-0013 did for centavos).
+addendum of ADR-0013 did for centavos). (2026-12-03, #414: every forex decimal input is capped at
+32 characters, in `parseDecimalInput`, which the forex methods share.)
 `insufficient_data` when `priceForexOperation` has no visible price for the pair and no `entry`, or
 no way to convert to the account currency; `needed` is
 `{ from: at, to: at, instruments, timeframes: [], collections: ["candles", "quotes"] }`, with

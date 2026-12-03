@@ -3924,8 +3924,10 @@ I5 is asserted for `indicators` in `forex-view-invariants.property.test.ts`.
 A fifteenth method joins `Engine`:
 `runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>`, one call
 over one `MarketView` that walks a pair's bars at a forex strategy's timeframe (section 5 of
-ADR-0089) and returns the whole run. It has no checkpoint and no `seed`: a run is bounded by
-`MAX_FOREX_BACKTEST_BARS` instead of chunked, and the loop draws no random number. ADR-0089 holds
+ADR-0089) and returns the whole run. It has no checkpoint and no `seed`: a run is bounded by an
+indicator work budget, a period bound and `MAX_FOREX_BACKTEST_BARS` (all engine-enforced, ADR-0089
+section 5) instead of chunked, since chunking would add resume state to this interface for a run
+the budget keeps under the route's `maxDuration`; and the loop draws no random number. ADR-0089 holds
 the rules, their references and the reasons behind them.
 
 New types, spelled as ADR-0089 section 4 gives them: `ForexStrategyVersion`,
@@ -3933,19 +3935,22 @@ New types, spelled as ADR-0089 section 4 gives them: `ForexStrategyVersion`,
 `ForexEquityPoint`, `ForexBacktestMetrics`, `ForexWalkForwardWindow`, `ForexSignalLevel`,
 `ForexEntrySignal` and `ForexBacktestRun`, plus three closed vocabularies with their `as const`
 arrays: `ForexCloseReason`/`forexCloseReasons`, `ForexMissedEntryReason`/`forexMissedEntryReasons`
-and `ForexLevelKind`/`forexLevelKinds`. The strategy document itself (`ForexStrategyDefinition`)
+and `ForexSignalLevelKind`/`forexSignalLevelKinds`. The strategy document itself (`ForexStrategyDefinition`)
 is Zod in `packages/contracts/src/forex-strategy.ts`, and `api.ts` imports its type only; the
 engine mirrors its coherence rules and the schema bounds it cannot trust, refusing them as
 `invalid_input` at the path the schema reports. `NoteCode` gains `forex_costs_simplified`,
 `intrabar_stop_assumed`, `swap_rounded_to_zero` and `missing_bars`, appended at the end of
 `noteCodes` and mirrored in contracts' `noteCodeSchema` and the web's note strings.
-`forexDefaults` gains `slippagePips: "0.5"` and `sessionsPerYear: 260`. `Capabilities` gains
+`forexDefaults` gains `slippagePips: "0.5"` and `sessionsPerYear: 260`; the latter is public
+because #415's report states the annualization basis beside the annualized return and Sharpe. `Capabilities` gains
 nothing beyond the indicator kinds and `240m` ADR-0089 already added.
 
 `MAX_FOREX_BACKTEST_BARS` (20,000) is the first numeric bound the frozen interface exports. Every
 earlier bound stays internal because only the engine enforces it; this one the web also needs,
 since it caps a request before fetching bars, and the one copy lives where it is enforced. A run
-handed more bars than that is `invalid_input`.
+handed more bars than that is `invalid_input`. The bound caps the bars a call is handed, not its
+cost; the work budget and the period bound (`READING_WORK_BUDGET` and the slot limit) stay
+engine-internal, since only the engine knows each indicator's warm-up window.
 
 The method follows the frozen view-reading shape: the `row.asOf <= at` visibility rule with the
 run's end instant as `at`, `Provenance` on the artifact whose `truncated` reports the view's

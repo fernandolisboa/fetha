@@ -242,6 +242,9 @@ function periodSpanError(
   return null;
 }
 
+// Every operation's id repeats the strategy id, so its length multiplies into the run's output.
+const MAX_STRATEGY_ID_LENGTH = 128;
+
 function configError(config: ForexBacktestConfig): EngineError | null {
   const { period } = config;
   const periodError =
@@ -253,6 +256,13 @@ function configError(config: ForexBacktestConfig): EngineError | null {
   }
   if (!Number.isSafeInteger(config.initialCapital) || config.initialCapital <= 0) {
     return invalidInput("config.initialCapital", "must be a positive whole number of minor units");
+  }
+  const id: unknown = config.strategy.id;
+  if (typeof id !== "string" || id.length < 1 || id.length > MAX_STRATEGY_ID_LENGTH) {
+    return invalidInput(
+      "config.strategy.id",
+      `must be from 1 to ${String(MAX_STRATEGY_ID_LENGTH)} characters`,
+    );
   }
   const invalid =
     instrumentError(config.instrument, "config.instrument") ??

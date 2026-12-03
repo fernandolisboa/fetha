@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   forexStrategyDefinitionInputSchema,
   forexStrategyDefinitionSchema,
+  MAX_FOREX_CONDITION_NODES,
   type Condition,
   type DecimalString,
   type ForexExitRule,
@@ -289,6 +290,20 @@ const boundFixtures: { name: string; definition: ForexStrategyDefinition }[] = [
   {
     name: "an empty name",
     definition: { ...definition({ long: side(STOP) }), name: "" },
+  },
+  {
+    name: `an \`or\` of ${String(MAX_FOREX_CONDITION_NODES)} compares, one node over the cap`,
+    definition: definition({
+      long: {
+        entry: {
+          kind: "or",
+          conditions: Array.from({ length: MAX_FOREX_CONDITION_NODES }, () =>
+            closeAbove({ kind: "sma", length: 5 }),
+          ) as [Condition, ...Condition[]],
+        },
+        exit: [STOP],
+      },
+    }),
   },
 ];
 

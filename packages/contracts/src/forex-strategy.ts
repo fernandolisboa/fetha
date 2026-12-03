@@ -105,11 +105,15 @@ function conditionConstants(condition: Condition): string[] {
   }
 }
 
-function sideDecimals(side: ForexSideRules): string[] {
-  const conditions = [
+function sideConditions(side: ForexSideRules): Condition[] {
+  return [
     side.entry,
     ...side.exit.flatMap((rule) => (rule.kind === "condition" ? [rule.condition] : [])),
   ];
+}
+
+function sideDecimals(side: ForexSideRules): string[] {
+  const conditions = sideConditions(side);
   const levels = side.exit.flatMap((rule): string[] => {
     if (rule.kind !== "stop" && rule.kind !== "target") return [];
     switch (rule.level.kind) {
@@ -223,8 +227,33 @@ export type ForexStrategyDefinition = z.infer<typeof forexStrategyDefinitionSche
 // would be re-parsed at every bar of a run.
 export const MAX_FOREX_DECIMAL_LENGTH = 32;
 
+// The engine evaluates every node at every bar of a run, so the breadth of the conditions, not
+// only their depth, decides what a run costs.
+export const MAX_FOREX_CONDITION_NODES = 200;
+
 const definedSides = (definition: ForexStrategyDefinition): ForexSideRules[] =>
   [definition.long, definition.short].filter((side): side is ForexSideRules => side !== undefined);
+
+// Iterative, and stops once over the cap: a stored definition can be any size.
+function exceedsConditionNodes(conditions: readonly Condition[]): boolean {
+  const pending = [...conditions];
+  let count = 0;
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    count += 1;
+    if (count > MAX_FOREX_CONDITION_NODES) return true;
+    switch (node.kind) {
+      case "compare":
+        break;
+      case "not":
+        pending.push(node.condition);
+        break;
+      case "and":
+      case "or":
+        for (const child of node.conditions) pending.push(child);
+    }
+  }
+  return false;
+}
 
 export const forexStrategyDefinitionInputSchema = forexStrategyDefinitionSchema
   .refine(
@@ -245,6 +274,12 @@ export const forexStrategyDefinitionInputSchema = forexStrategyDefinitionSchema
         (value) => value.length <= MAX_FOREX_DECIMAL_LENGTH,
       ),
     { message: `decimal values must be at most ${String(MAX_FOREX_DECIMAL_LENGTH)} characters` },
+  )
+  .refine(
+    (definition) => !exceedsConditionNodes(definedSides(definition).flatMap(sideConditions)),
+    {
+      message: `a forex strategy holds at most ${String(MAX_FOREX_CONDITION_NODES)} condition nodes`,
+    },
   );
 
 export const forexStrategyEvidenceLevels = ["documented", "weak"] as const;

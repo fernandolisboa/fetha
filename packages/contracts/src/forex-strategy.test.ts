@@ -5,6 +5,7 @@ import {
   forexStrategyCatalogSchema,
   forexStrategyDefinitionInputSchema,
   forexStrategyDefinitionSchema,
+  MAX_FOREX_CONDITION_NODES,
   type ForexExitRule,
   type ForexStrategyDefinition,
 } from "./forex-strategy";
@@ -347,6 +348,40 @@ describe("forexStrategyDefinitionInputSchema", () => {
       sizing: { kind: "fixed_risk", fraction: decimal(`0.${"1".repeat(30)}`) },
     });
     expect(forexStrategyDefinitionInputSchema.safeParse(definition).success).toBe(true);
+  });
+
+  describe("condition nodes, counted across both sides' entries and every condition exit", () => {
+    // `or` of `compares` compares: 1 + compares nodes.
+    const orOf = (compares: number): Condition => ({
+      kind: "or",
+      conditions: Array.from({ length: compares }, () => smaAboveClose(20)) as [
+        Condition,
+        ...Condition[],
+      ],
+    });
+    const withExitCondition = (exitCondition: Condition) =>
+      baseDefinition({
+        long: { entry: orOf(99), exit: [atrStop()] },
+        short: {
+          entry: orOf(98),
+          exit: [{ kind: "condition", condition: exitCondition }, atrStop()],
+        },
+      });
+
+    it(`admits ${String(MAX_FOREX_CONDITION_NODES)} nodes`, () => {
+      expect(MAX_FOREX_CONDITION_NODES).toBe(200);
+      const definition = withExitCondition(smaAboveClose(10));
+      expect(forexStrategyDefinitionInputSchema.safeParse(definition).success).toBe(true);
+    });
+
+    it("refuses one node more at the write edge, and still reads it", () => {
+      const definition = withExitCondition({ kind: "not", condition: smaAboveClose(10) });
+      expect(forexStrategyDefinitionSchema.safeParse(definition).success).toBe(true);
+      const parsed = forexStrategyDefinitionInputSchema.safeParse(definition);
+      expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
+        "a forex strategy holds at most 200 condition nodes",
+      ]);
+    });
   });
 
   it("keeps a stored definition over bounds readable by the plain schema", () => {

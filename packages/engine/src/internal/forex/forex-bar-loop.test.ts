@@ -898,6 +898,16 @@ describe("walkForexBars: the bars it walks (section 5, Inputs and Bars)", () => 
       path: "config.slippagePips",
     },
     {
+      name: "an empty strategy id",
+      overrides: { strategy: { id: "", definition: strategy } },
+      path: "config.strategy.id",
+    },
+    {
+      name: "a strategy id of 129 characters, which every operation id would repeat",
+      overrides: { strategy: { id: "s".repeat(129), definition: strategy } },
+      path: "config.strategy.id",
+    },
+    {
       name: "a walk-forward window of zero sessions",
       overrides: { walkForward: { windowSessions: 0 } },
       path: "config.walkForward.windowSessions",
@@ -917,6 +927,27 @@ describe("walkForexBars: the bars it walks (section 5, Inputs and Bars)", () => 
       expect(result).toMatchObject({ ok: false, error: { code: "invalid_input", path } });
     },
   );
+
+  it("admits a strategy id of 128 characters, and refuses a longer one without echoing it", () => {
+    const run = (id: string) =>
+      walkForexBars({
+        view: forexView({ candles: [candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010")] }),
+        config: config(
+          strategy,
+          { from: "2024-07-01", to: "2024-07-01" },
+          { strategy: { id, definition: strategy } },
+        ),
+      });
+    expect(run("s".repeat(128)).ok).toBe(true);
+    expect(run("s".repeat(129))).toEqual({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        path: "config.strategy.id",
+        message: "must be from 1 to 128 characters",
+      },
+    });
+  });
 
   it("refuses a forex candle that breaks ADR-0088's rule, through forexViewError", () => {
     const early = candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010", {

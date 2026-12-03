@@ -222,7 +222,7 @@
       {
         "title": "John Bollinger, \"Bollinger Band Rules\"",
         "url": "https://www.bollingerbands.com/bollinger-band-rules",
-        "section": "rules 6, 8, 9 and 11 (a tag is not a signal on its own; a close outside the bands is initially a continuation signal, not a reversal one; a confirmed tag is traded)",
+        "section": "rules 2 to 4 (price action is compared with indicator action; indicators can come from momentum and other kinds, and more than one should not be directly related), 6 and 8 (a tag is not a signal on its own; a close outside the bands is initially a continuation signal, not a reversal one), 9 (20 periods and 2 standard deviations are defaults) and 21 (bands work on bars of any length that hold enough activity)",
         "readOn": "2026-12-03"
       },
       {

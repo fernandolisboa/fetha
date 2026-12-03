@@ -339,10 +339,25 @@ const badConstantRunArbitrary = fc
     };
   });
 
+// An otherwise valid run whose long entry is an `or` of that entry repeated, around the cap on
+// condition nodes and far past it.
+const wideConditionRunArbitrary = fc
+  .tuple(runInputOf(true), fc.constantFrom(1, 99, 199, 200, 100_000))
+  .map(([input, copies]) => {
+    const long = input.definition.long ?? input.definition.short;
+    if (!long) return input;
+    const entry: Condition = {
+      kind: "or",
+      conditions: Array.from({ length: copies }, () => long.entry) as [Condition, ...Condition[]],
+    };
+    return { ...input, definition: { ...input.definition, long: { ...long, entry } } };
+  });
+
 const runInputArbitrary = fc.oneof(
   { weight: 2, arbitrary: runInputOf(true) },
   { weight: 1, arbitrary: runInputOf(false) },
   { weight: 1, arbitrary: badConstantRunArbitrary },
+  { weight: 1, arbitrary: wideConditionRunArbitrary },
 );
 
 describe("forex methods return a Result, never a throw, for any input a caller can build (ADR-0088)", () => {
