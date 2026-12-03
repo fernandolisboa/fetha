@@ -1,85 +1,62 @@
+import { engine, type ForexCandleSlot } from "@fetha/engine";
 import type { SessionDate } from "@fetha/contracts";
 
 import type { ForexTimeframe } from "./forex-types";
 
-// The forex week and day by market convention: open Sunday 17:00 New York, close Friday 17:00,
-// each session ending at 17:00 New York and dated by that close; no session on Dec 25 or Jan 1.
-// A stub of the engine's `forexCalendar` (#413): once it is on main, these answer from it.
-
 const HOUR_MS = 60 * 60 * 1000;
 
-const newYorkParts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/New_York",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  hourCycle: "h23",
-  weekday: "short",
-});
+// A couple of UTC days of slack on each side of the instants a caller passes in is always
+// enough to cover New York's offset from UTC and the weekend/holiday gaps the engine's own
+// calendar already knows about (ADR-0088 section 1), without reimplementing New York time here.
+const SESSION_PADDING_DAYS = 2;
 
-function inNewYork(at: Date): { date: string; hour: number; weekday: string } {
-  const parts = Object.fromEntries(
-    newYorkParts.formatToParts(at).map((part) => [part.type, part.value]),
-  );
-  return {
-    date: `${parts.year ?? ""}-${parts.month ?? ""}-${parts.day ?? ""}`,
-    hour: Number(parts.hour),
-    weekday: parts.weekday ?? "",
+function sessionDateOf(at: Date): SessionDate {
+  return at.toISOString().slice(0, 10);
+}
+
+function shiftSessionDate(date: SessionDate, days: number): SessionDate {
+  const shifted = new Date(`${date}T00:00:00.000Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}
+
+// `from`/`to` are always derived from our own instants with padding, so a range the engine
+// rejects is a bug in this module, not a user-facing condition: there is nothing to recover.
+export function forexCandleSlots(
+  from: Date,
+  to: Date,
+  timeframe: ForexTimeframe,
+): ForexCandleSlot[] {
+  const input = {
+    from: shiftSessionDate(sessionDateOf(from), -SESSION_PADDING_DAYS),
+    to: shiftSessionDate(sessionDateOf(to), SESSION_PADDING_DAYS),
+    timeframe,
   };
+  const result = engine.forexCalendar(input);
+  if (!result.ok) {
+    throw new Error(`forex calendar rejected ${JSON.stringify(input)}: ${result.error.code}`);
+  }
+  return result.value.slots;
 }
 
-// New York's offset is a whole number of hours and its DST switch falls on Sunday 02:00, inside
-// the weekend close, so counting hours back to the last 17:00 never straddles one.
-function hoursSinceRoll(at: Date): number {
-  return (inNewYork(at).hour + 7) % 24;
+// The open, as epoch milliseconds, of every 60m slot covering `times`: a batch answer so a
+// provider adapter filtering a page of candles asks the engine once, not once per candle.
+export function forexTradingHourSet(times: readonly Date[]): Set<number> {
+  if (times.length === 0) return new Set();
+  const ms = times.map((at) => at.getTime());
+  const slots = forexCandleSlots(new Date(Math.min(...ms)), new Date(Math.max(...ms)), "60m");
+  return new Set(slots.map((slot) => Date.parse(slot.open)));
 }
 
-export function isForexMarketOpen(at: Date): boolean {
-  const { weekday, hour } = inNewYork(at);
-  if (weekday === "Sat") return false;
-  if (weekday === "Fri") return hour < 17;
-  if (weekday === "Sun") return hour >= 17;
-  return true;
-}
-
-export function forexSessionOf(at: Date): SessionDate {
-  return inNewYork(new Date(at.getTime() + 7 * HOUR_MS)).date;
-}
-
-export function isForexHoliday(session: SessionDate): boolean {
-  const monthDay = session.slice(5);
-  return monthDay === "12-25" || monthDay === "01-01";
-}
-
-// Whether a provider's hourly bar opening at `at` belongs to a forex session at all.
 export function isForexTradingHour(at: Date): boolean {
-  return isForexMarketOpen(at) && !isForexHoliday(forexSessionOf(at));
+  return forexTradingHourSet([at]).has(at.getTime());
 }
 
-// The open of the newest hourly bar that has closed by `now`.
+// The open of the newest 60m slot that has closed by `now`.
 export function latestClosedHourlyBar(now: Date): Date {
-  let bar = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS - HOUR_MS);
-  while (!isForexTradingHour(bar)) {
-    bar = new Date(bar.getTime() - HOUR_MS);
-  }
-  return bar;
-}
-
-export function periodHours(timeframe: ForexTimeframe): number {
-  switch (timeframe) {
-    case "60m":
-      return 1;
-    case "240m":
-      return 4;
-    case "D1":
-      return 24;
-  }
-}
-
-// The open of the `timeframe` bar holding the hour that opens at `at`: 240m bars open at 17, 21,
-// 01, 05, 09 and 13 New York, D1 bars at 17:00.
-export function periodOpen(at: Date, timeframe: ForexTimeframe): Date {
-  const back = hoursSinceRoll(at) % periodHours(timeframe);
-  return new Date(at.getTime() - back * HOUR_MS);
+  const slots = forexCandleSlots(new Date(now.getTime() - 7 * 24 * HOUR_MS), now, "60m");
+  const closed = slots.filter((slot) => Date.parse(slot.close) <= now.getTime());
+  const latest = closed.at(-1);
+  if (!latest) throw new Error(`forex calendar: no closed hour before ${now.toISOString()}`);
+  return new Date(Date.parse(latest.open));
 }
