@@ -30,16 +30,19 @@ integer `Centavos`, prices and weights as `DecimalString`, quantities as integer
   to the centavo), `roundLot` (the instrument's standard lot, 100 for shares, 1 for most FIIs),
   `targetWeight`. A holding the target does not name has weight 0, so a triggered rebalance
   sells it.
-- `cash` and an optional `contribution` (new money, "só com aportes"), both non-negative
-  centavos, summed into the cash the rebalance has. Negative cash is refused: the edge decides
-  what to pass when the ledger's derived cash is negative.
-- `cashWeight`: the target cash weight. Every weight lies in `[0, 1]` and the asset weights plus
-  the cash weight sum to exactly 1 (decimal equality, no tolerance).
+- `cash`: non-negative centavos, already including any new contribution ("só com aportes"):
+  the edge adds it. Negative cash is refused: the edge decides what to pass when the ledger's
+  derived cash is negative.
+- `cashWeight`: the target cash weight. Every weight and the band lie in `[0, 1]` with at most
+  six decimal places (the scale the artifact reports weights at), and the asset weights plus the
+  cash weight sum to exactly 1 (decimal equality, no tolerance). The scale limit is what makes
+  "exactly 1" meaningful: at decimal.js's 20 significant digits, a weight such as `1e-23` beside a
+  weight of 1 would otherwise be lost in the sum.
 - `policy`: `band` (absolute weight, `"0.05"` = 5 percentage points, issue decision 5),
-  `minimumTrade` (centavos, per order), `mode` (`sell_and_buy` | `buy_only`), `lots`
+  `minimumTrade` (centavos, per trade), `mode` (`sell_and_buy` | `buy_only`), `lots`
   (`round_lot_and_fractional`, the default the edge offers, or `round_lot_only`, issue
   decision 2).
-- `costModel`: the same `CostModel` backtests use; each order costs `fillCosts(..., "stock")`,
+- `costModel`: the same `CostModel` backtests use; each trade costs `fillCosts(..., "stock")`,
   i.e. `round_half_up(value × b3FeeRate) + brokerage.stockPerOrder` (ADR-0040). ETFs, FIIs and
   BDRs are charged the same share rate; the per-class difference is not modeled.
 
@@ -54,41 +57,44 @@ proposal and the portfolio screen both show.
 
 ### Algorithm
 
-Let `T` be the sleeve's value before trading (`Σ held × price + cash + contribution`), and for
-each asset its value `v`, target value `t = targetWeight × T`, gap `g = t − v`, and drift
-`v / T − targetWeight` (cash likewise).
+Let `T` be the sleeve's value before trading (`Σ held × price + cash`), and for each asset its
+value `v`, target value `t = targetWeight × T`, gap `g = t − v`, and drift
+`v / T − targetWeight` rounded half-up to six places, exactly as the artifact publishes it (cash
+likewise).
 
 1. **Trigger.** If no asset's drift and not the cash drift exceeds the band in absolute value
-   (a drift equal to the band is inside), the proposal has no orders. Otherwise every asset is
+   (a published drift equal to the band is inside), the proposal has no trades. Otherwise every
+   asset is
    rebalanced toward its target, not only the ones outside the band. The calendar is the edge's:
    a calendar-only policy calls with band `"0"` on its due session; a band policy calls nightly
    with its band; `outsideBand` (overall and per line) reports what triggered.
 2. **Sells** (`sell_and_buy` only; `buy_only` never sells). Each asset with `g < 0` sells
    `floor(−g / price)` units, never crossing its target and never more than held. The quantity is
    split into `floor(q / roundLot) × roundLot` in the round-lot market and the remainder in the
-   fractional market (dropped under `round_lot_only`; a lot of 1 has no remainder). An order is
+   fractional market (dropped under `round_lot_only`; a lot of 1 has no remainder). A trade is
    dropped if its value is below `minimumTrade` or if its costs reach its value (a sale that only
    loses cash). Sells are listed by ticker.
 3. **Budget.** Cash after sales, net of their costs, minus a reserve of
    `ceil(cashWeight × T)` centavos, floored at zero. The cash target is a target too: buys never
    spend it.
 4. **Buys, greedy by largest underweight.** Assets with `g > 0`, ordered by `g` descending, ties
-   by ticker. Each wants `floor(g / price)` units. First the largest whole number of round lots
-   within that quantity whose value plus costs fits the budget left; then, if the fractional
+   by ticker (UTF-16 code unit order, independent of locale). Each wants `floor(g / price)`
+   units. First the largest whole number of round lots within that quantity whose value plus
+   costs fits the budget left; then, if the fractional
    market is allowed and the lot is above 1, the largest fractional quantity, at most
    `roundLot − 1` and at most the units still wanted, that fits what is left. "Fits" is a
-   bisection: one order's value plus costs never falls as its quantity grows. An order below
+   bisection: one trade's value plus costs never falls as its quantity grows. A trade below
    `minimumTrade` is dropped. One pass: an asset never buys past its own target, so cash left
    after the last asset cannot buy more of an earlier one.
-5. **Report.** Orders (sells then buys, in the order cash was used), each with market,
-   quantity, price, value and costs; per asset the held quantity, weight and drift before and
-   after (weights at six places); the cash before and after with its weights; `valueBefore`,
-   `valueAfter = valueBefore − costs`; total `costs`; and `stockSales`, the value of every sell
-   order. No tax is computed. The edge, which knows which tickers are common shares, narrows
-   `stockSales` to them and warns when the month's share sales cross the exemption (issue
-   decision 1).
+5. **Report.** `trades` (sells then buys, in the order cash was used), each with market,
+   quantity, price, value and costs; per asset the held quantity, target weight, weight and drift
+   before and after (all at six places); the cash before and after with its weights;
+   `valueBefore`, `valueAfter = valueBefore − costs`; and total `costs`. No tax is computed and
+   no sale total is reported: the edge, which knows which tickers are common shares, sums their
+   sell trades and warns when the month's share sales cross the exemption (issue decision 1).
+   They are trades Fetha proposes, never orders it sends (ADR-0003).
 
-An optimizer could fit lots and budget more tightly; a greedy pass is chosen because every order
+An optimizer could fit lots and budget more tightly; a greedy pass is chosen because every trade
 it proposes can be explained in one sentence ("WEGE3 is the most underweight, so it is bought
 first, 200 in round lots and 82 fractional, which is what it needs").
 
@@ -99,20 +105,26 @@ first, 200 in round lots and 82 fractional, which is what it needs").
 - no ticker sells more than it holds, and held after = held before − sold + bought;
 - buys spend at most the budget of step 3, cash after is never negative, and
   `valueAfter = valueBefore − costs`;
-- every quantity is a positive integer, a round-lot order is a multiple of its lot, a fractional
-  order is below one lot and exists only under `round_lot_and_fractional`, and every order is
+- every quantity is a positive integer, a round-lot trade is a multiple of its lot, a fractional
+  trade is below one lot and exists only under `round_lot_and_fractional`, and every trade is
   worth at least `minimumTrade`;
-- a portfolio whose every drift is within the band proposes nothing;
+- a portfolio whose every published drift is within the band proposes nothing;
 - with a cost-free model no asset's absolute drift grows; with costs it grows by at most
   `costs / valueAfter` (paying costs shrinks the total every weight is measured against);
+- buys never take cash below its target: cash after is at least the lesser of the cash after
+  sales and the reserve;
+- the cash line has no clean upper bound in general (see "Stranded proceeds" below). With no
+  costs, no minimum trade, the fractional market and `sell_and_buy`, cash after is at most the
+  reserve plus one unit's price of each asset that started underweight: each such asset is either
+  bought up to `floor(gap / price)` or runs out of budget with less than one unit's price left;
 - `buy_only` never sells;
 - the same input gives the same proposal, and so does any permutation of `assets`.
 
 ### Worked example
 
 The reference fixture in `packages/engine/src/internal/propose-rebalance.test.ts`. Cost model
-`b3FeeRate = 0.0003`, brokerage R$ 2,50 per order; band 5 pp, minimum trade R$ 100,00,
-`sell_and_buy`, round lots of 100 plus fractional.
+`b3FeeRate = 0.0003`, brokerage R$ 2,50 per trade (`stockPerOrder`); band 5 pp, minimum trade
+R$ 100,00, `sell_and_buy`, round lots of 100 plus fractional.
 
 | asset | held | price | value        | target | target value | gap           | drift before |
 | ----- | ---- | ----- | ------------ | ------ | ------------ | ------------- | ------------ |
@@ -125,7 +137,7 @@ The reference fixture in `packages/engine/src/internal/propose-rebalance.test.ts
 
 Sells: PETR4 `floor(5.437,50 / 38,00) = 143` → 100 round lot + 43 fractional.
 
-| order          | value       | B3 fee                          | costs   |
+| trade          | value       | B3 fee                          | costs   |
 | -------------- | ----------- | ------------------------------- | ------- |
 | sell 100 PETR4 | R$ 3.800,00 | 380.000 × 0,0003 = 114,00 → 114 | R$ 3,64 |
 | sell 43 PETR4F | R$ 1.634,00 | 163.400 × 0,0003 = 49,02 → 49   | R$ 2,99 |
@@ -142,7 +154,7 @@ Buys, WEGE3 (gap R$ 11.625,00) before ITUB4 (R$ 1.875,00):
   185.250 + 56 (55,575) + 250 = 185.556 ≤ 186.299 → buy 57; left 743.
 
 Result: costs 364 + 299 + 497 + 351 + 306 = R$ 18,17; cash after 193.750 + 743 = R$ 1.944,93;
-value after R$ 38.750,00 − R$ 18,17 = R$ 38.731,83; stock sales R$ 5.434,00.
+value after R$ 38.750,00 − R$ 18,17 = R$ 38.731,83.
 
 | asset | held after | value after  | weight after | drift after |
 | ----- | ---------- | ------------ | ------------ | ----------- |
@@ -166,12 +178,15 @@ carries the version that computed it in `provenance.engineVersion`, and a later 
 
 - **Rebalance only the assets outside the band.** Leaves in-band assets drifting and cash
   piling up after sales; once the user is trading anyway, bringing everything to target costs
-  at most two more orders per asset, and the minimum trade filters the trivial ones.
+  at most two more trades per asset, and the minimum trade filters the trivial ones.
 - **Band relative to the target weight.** Harder to read; issue decision 5 chose absolute points.
 - **An integer optimizer over lots and budget.** Tighter fills, but no one-sentence explanation
-  per order, and a solver dependency in a pure package.
+  per trade, and a solver dependency in a pure package.
 - **Weights over the whole portfolio, satellite included.** The target would then have to name
   a weight for positions the rebalance is forbidden to trade.
+- **A sale total for the monthly exemption.** The engine does not know which tickers are common
+  shares, so a total of every sale would read like `MonthlyTax.stockSales` without meaning the
+  same; the edge sums the right sell trades itself.
 - **Reading prices from a `MarketView`.** Consistent with the other methods, but the edge already
   holds the mark it shows; a second resolution could disagree with it.
 
@@ -180,10 +195,20 @@ carries the version that computed it in `provenance.engineVersion`, and a later 
 - The edge PR must: store targets and policies (mirroring `rebalanceModes`, `lotRules` and
   `orderMarkets` in `packages/contracts` with a drift test, as for every persisted engine
   vocabulary, ADR-0013 #91 addendum); supply each ticker's round lot; decide when a policy is
-  due; pass non-negative cash; narrow `stockSales` to common shares for the exemption warning;
-  turn a fractional order into its `F` ticker for display; and show that cash from proventos is
-  missing until #410 (issue decision 6).
-- Costs per order make a split order (round lot plus fractional) pay brokerage twice; the
-  minimum trade is the user's lever against tiny fractional orders.
+  due; pass non-negative cash that already includes any contribution; sum the sell trades of
+  common shares for the exemption warning; turn a fractional trade into its `F` ticker for
+  display; and show that cash from proventos is missing until #410 (issue decision 6).
+- Brokerage is charged per order, so a split trade (round lot plus fractional) pays it twice;
+  the minimum trade is the user's lever against tiny fractional trades.
 - Buys never dip into the cash target, so a `buy_only` rebalance with cash at or below its
   target proposes nothing even when assets are underweight.
+- **Stranded proceeds.** A sale can leave its proceeds in cash when the lot rule, the minimum
+  trade or the reserve blocks reinvesting them, which can push the cash line out of its band.
+  The unit fixture "strands sale proceeds in cash when the lot rule blocks reinvestment" pins
+  one: `round_lot_only`, band 5 pp, minimum trade R$ 100,00, ITUB4 300 at 60,00 (target 40%),
+  PETR4 600 at 38,00 (30%), cash R$ 17.485,71 (30%). PETR4 sells 100; ITUB4 wants 88, under one
+  round lot, so nothing is bought; cash ends at R$ 21.282,07 and its drift moves from 0,000000 to
+  +0,065156. Run again on that result, it proposes no trades.
+- So `outsideBand: true` with `trades: []` is a reachable steady state: stranded proceeds, an
+  unaffordable lot, or `buy_only` with cash under its target. The edge treats it as nothing
+  actionable (no signal), not as a failure.

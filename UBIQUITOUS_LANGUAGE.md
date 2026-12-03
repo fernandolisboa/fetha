@@ -538,18 +538,20 @@ _Avoid_: deviation, tracking error
 
 **Band**:
 The tolerance, in absolute percentage points, a drift may reach before a rebalance is due: a 5 pp
-band on a 30% target tolerates 25% to 35%. A drift equal to the band is inside it. A calendar-only
+band on a 30% target tolerates 25% to 35%. A drift equal to the band, as reported (six decimal
+places), is inside it. A calendar-only
 policy is a band of zero checked on the due session (ADR-0086).
 _Avoid_: threshold, corridor, relative band
 
 **Rebalance proposal**:
 The engine's answer to "what trades bring this portfolio back to its target allocation": the
-orders (ticker, buy or sell, integer quantity, round-lot or fractional market, value and costs),
-the weights and drift of every asset and of cash before and after, the cash left and the value of
-the sales. Sells first (unless "só com aportes", which never sells), then buys by largest
-underweight, never spending the cash target. Fetha never sends it as an order (ADR-0003): the user
-executes it at the broker or applies it to a paper portfolio.
-_Avoid_: rebalance order, trade list, recommendation
+trades (ticker, buy or sell, integer quantity, round-lot or fractional market, value and costs),
+the weights and drift of every asset and of cash before and after, and the cash left. Sells first
+(unless "só com aportes", which never sells), then buys by largest underweight, never spending
+the cash target. Fetha never sends it as an order (ADR-0003): the user executes it at the broker
+or applies it to a paper portfolio. A proposal can be outside the band and still have no trades
+(sale proceeds a lot rule keeps from reinvesting, an unaffordable lot); that is nothing to act on.
+_Avoid_: order, rebalance order, trade list, recommendation
 
 **Settlement proposal**:
 The engine's proposed outcome for each leg of an operation at its expiry: exercised or assigned

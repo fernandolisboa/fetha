@@ -269,4 +269,4 @@ next to the expiry curve (0077), production moved to `fetha.filx.app` with mail 
 and a roll chain as a linked list of operations rather than a new table, amending ADR-0021's
 "adjusted and rolled lifecycles stay out of v1" (0080), and the engine's rebalance proposal toward
 a target allocation: band-triggered, greedy by largest underweight, round lots plus fractional,
-costed per order (0086).
+costed per trade (0086).
