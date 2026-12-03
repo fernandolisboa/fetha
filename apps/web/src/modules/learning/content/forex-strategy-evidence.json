@@ -1,0 +1,186 @@
+{
+  "id": "forex-strategy-evidence",
+  "version": 1,
+  "minutes": 5,
+  "title": {
+    "en": "Forex strategy families and their evidence",
+    "pt": "Famílias de estratégias de forex e suas evidências"
+  },
+  "summary": {
+    "en": "Trend following, carry and cross-sectional momentum each have published academic evidence behind them; mean reversion's is weaker, and a published return is measured before many real costs.",
+    "pt": "Tendência (trend following), carry e momentum cross-sectional têm evidência acadêmica publicada por trás; a de reversão à média é mais fraca, e um retorno publicado é medido antes de muitos custos reais."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Trend following, also called time-series momentum, bets that a currency pair's own recent direction tends to continue for a while. Moskowitz, Ooi and Pedersen's \"Time series momentum\" (Journal of Financial Economics, 2012) documents this pattern across many markets, forex among them.",
+        "pt": "Trend following, também chamado de momentum de série temporal, aposta que a direção recente de um par de moedas tende a continuar por um tempo. O artigo \"Time series momentum\", de Moskowitz, Ooi e Pedersen (Journal of Financial Economics, 2012), documenta esse padrão em vários mercados, o forex entre eles."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Carry bets on the currency of the higher-yielding side of a pair, funded by the lower-yielding one. Lustig, Roussanov and Verdelhan's \"Common risk factors in currency markets\" (Review of Financial Studies, 2011) ties carry's own return to a risk factor, and Brunnermeier, Nagel and Pedersen's \"Carry trades and currency crashes\" (NBER Macroeconomics Annual, 2008) documents how that same trade can unwind sharply all at once.",
+        "pt": "Carry aposta na moeda do lado de maior juro de um par, financiada pela de menor juro. O artigo \"Common risk factors in currency markets\", de Lustig, Roussanov e Verdelhan (Review of Financial Studies, 2011), liga o retorno do carry a um fator de risco, e \"Carry trades and currency crashes\", de Brunnermeier, Nagel e Pedersen (NBER Macroeconomics Annual, 2008), documenta como essa mesma operação pode se desfazer de forma brusca, toda de uma vez."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Cross-sectional currency momentum ranks currencies against each other rather than against their own past, reading evidence from Menkhoff, Sarno, Schmeling and Schrimpf's \"Currency momentum strategies\" (Journal of Financial Economics, 2012). Mean reversion — betting a pair's own move will reverse — has weaker and less consistent published evidence than any of the three families above.",
+        "pt": "O momentum cross-sectional de moedas ranqueia moedas umas contra as outras, em vez de contra o próprio passado, com evidência em \"Currency momentum strategies\", de Menkhoff, Sarno, Schmeling e Schrimpf (Journal of Financial Economics, 2012). A reversão à média — apostar que o movimento de um par vai se inverter — tem evidência publicada mais fraca e menos consistente do que qualquer uma das três famílias acima."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "text": {
+        "en": "A published return is usually measured before many of the real costs a trader actually pays, and known strategies tend to earn less after the paper that documents them comes out — a pattern researchers call return fading after publication. None of this is in Fetha's own strategy catalog yet: forex strategies are a later version of the module, still to be built.",
+        "pt": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a render menos depois que o artigo que as documenta sai — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "Trend following in forex bets that:",
+        "pt": "O trend following em forex aposta que:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "A pair's own recent direction tends to continue for a while",
+            "pt": "A direção recente do próprio par tende a continuar por um tempo"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "A pair always reverts to its long-run average within days",
+            "pt": "Um par sempre reverte para a própria média de longo prazo em poucos dias"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only a central bank's own announcement can move a pair's price",
+            "pt": "Só o anúncio de um banco central pode mover o preço de um par"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Trend following, or time-series momentum, bets on a pair's own recent direction continuing, as Moskowitz, Ooi and Pedersen (2012) document.",
+        "pt": "O trend following, ou momentum de série temporal, aposta na continuidade da direção recente do próprio par, como documentam Moskowitz, Ooi e Pedersen (2012)."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "The carry trade, as studied by Lustig, Roussanov and Verdelhan (2011), bets on:",
+        "pt": "O carry trade, como estudado por Lustig, Roussanov e Verdelhan (2011), aposta:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "The currency whose central bank meets soonest",
+            "pt": "Na moeda cujo banco central se reúne mais perto"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Whichever currency moved the most in the prior session",
+            "pt": "Na moeda que mais se moveu no pregão anterior"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "The higher-yielding currency of a pair, funded by the lower-yielding one",
+            "pt": "Na moeda de maior juro de um par, financiada pela de menor juro"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "Carry funds the lower-yielding currency to hold the higher-yielding one, a return Lustig, Roussanov and Verdelhan tie to a risk factor.",
+        "pt": "O carry se financia na moeda de menor juro para manter a de maior juro, um retorno que Lustig, Roussanov e Verdelhan ligam a um fator de risco."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "Brunnermeier, Nagel and Pedersen's study of carry crashes documents that the carry trade:",
+        "pt": "O estudo de Brunnermeier, Nagel e Pedersen sobre quebras do carry documenta que o carry trade:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Stops losing once diversified across several pairs",
+            "pt": "Deixa de perder quando é diversificado entre vários pares"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Can unwind sharply, all at once, rather than only drifting slowly",
+            "pt": "Pode se desfazer de forma brusca, de uma vez só, em vez de só derreter lentamente"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Only exists in pairs that include the US dollar",
+            "pt": "Só existe em pares que incluem o dólar americano"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Their study documents that carry can crash sharply and all at once, not merely fade gradually.",
+        "pt": "O estudo deles documenta que o carry pode quebrar de forma brusca e de uma vez, não só se desgastar aos poucos."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Compared to trend following, carry and cross-sectional momentum, published evidence for mean reversion in forex is:",
+        "pt": "Comparada a trend following, carry e momentum cross-sectional, a evidência publicada para a reversão à média em forex é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Weaker and less consistent",
+            "pt": "Mais fraca e menos consistente"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Exactly as strong, just documented in fewer papers",
+            "pt": "Exatamente tão forte, só documentada em menos artigos"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Stronger, since it is the oldest of the four families",
+            "pt": "Mais forte, por ser a mais antiga das quatro famílias"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Mean reversion's published evidence is weaker and less consistent than trend following, carry or cross-sectional momentum.",
+        "pt": "A evidência publicada da reversão à média é mais fraca e menos consistente do que a de trend following, carry ou momentum cross-sectional."
+      }
+    }
+  ]
+}

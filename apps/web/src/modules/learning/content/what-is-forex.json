@@ -1,0 +1,198 @@
+{
+  "id": "what-is-forex",
+  "version": 1,
+  "minutes": 3,
+  "title": {
+    "en": "What is forex",
+    "pt": "O que é o mercado forex"
+  },
+  "summary": {
+    "en": "The market where currencies trade against each other, who trades it, and why there is no single official price.",
+    "pt": "O mercado em que moedas são negociadas umas contra as outras, quem participa dele, e por que não existe um preço oficial único."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Forex is the market where one currency is traded against another. A pair like EUR/USD has a base currency (EUR) and a quote currency (USD); the price says how many units of the quote currency it takes to buy one unit of the base currency.",
+        "pt": "Forex é o mercado em que uma moeda é negociada contra outra. Um par como EUR/USD tem uma moeda base (EUR) e uma moeda de cotação (USD); o preço diz quantas unidades da moeda de cotação compram uma unidade da moeda base."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Buying a pair means buying its base currency and selling its quote currency at the same time; selling the pair does the opposite. Both legs move together as a single decision — a pair's price is never about just one of the two currencies in isolation.",
+        "pt": "Comprar um par significa comprar a moeda base e vender a moeda de cotação ao mesmo tempo; vender o par faz o contrário. As duas pontas se movem juntas numa única decisão — o preço de um par nunca é sobre apenas uma das duas moedas isolada."
+      }
+    },
+    {
+      "type": "list",
+      "items": {
+        "en": [
+          "Banks and other financial institutions, who deal and settle currency flows for their own clients and for each other.",
+          "Companies with a bill or a receipt in another currency, who trade forex mainly to hedge that exposure rather than to speculate on it.",
+          "Funds and other professional investors, taking a directional or relative view across currencies.",
+          "Central banks, managing their own currency as part of monetary policy.",
+          "Retail traders, who reach the market indirectly, through a broker rather than directly."
+        ],
+        "pt": [
+          "Bancos e outras instituições financeiras, que negociam e liquidam fluxos de moeda para os próprios clientes e entre si.",
+          "Empresas com uma conta a pagar ou a receber em outra moeda, que operam forex principalmente para proteger essa exposição, não para especular com ela.",
+          "Fundos e outros investidores profissionais, tomando uma visão direcional ou relativa entre moedas.",
+          "Bancos centrais, administrando a própria moeda como parte da política monetária.",
+          "Investidores de varejo, que chegam ao mercado de forma indireta, por meio de uma corretora, não diretamente."
+        ]
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "text": {
+        "en": "Forex is decentralized: it has no single exchange and no single official price. Trading happens directly between parties, over the counter, and each broker quotes its own price for a pair — which is why two brokers can show slightly different prices for the same pair at the same moment.",
+        "pt": "O forex é descentralizado: não tem uma bolsa única nem um preço oficial único. A negociação acontece diretamente entre as partes, no mercado de balcão, e cada corretora cota o próprio preço para um par — por isso duas corretoras podem mostrar preços um pouco diferentes para o mesmo par, no mesmo momento."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "In a pair like EUR/USD, EUR is the:",
+        "pt": "Num par como EUR/USD, o EUR é a:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Base currency",
+            "pt": "Moeda base"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Quote currency",
+            "pt": "Moeda de cotação"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Settlement currency",
+            "pt": "Moeda de liquidação"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "EUR/USD's base currency is EUR; the price states how many units of the quote currency (USD) buy one unit of it.",
+        "pt": "A moeda base do par EUR/USD é o EUR; o preço diz quantas unidades da moeda de cotação (USD) compram uma unidade dela."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "Buying a pair means:",
+        "pt": "Comprar um par significa:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Selling the base currency and buying the quote currency",
+            "pt": "Vender a moeda base e comprar a moeda de cotação"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Buying the base currency and selling the quote currency, both at once",
+            "pt": "Comprar a moeda base e vender a moeda de cotação, ao mesmo tempo"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Betting on the quote currency's own interest rate, with no currency actually traded",
+            "pt": "Apostar na própria taxa de juros da moeda de cotação, sem nenhuma moeda sendo de fato negociada"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "Buying a pair means buying its base currency and selling its quote currency in the same decision, not two separate trades.",
+        "pt": "Comprar um par significa comprar a moeda base e vender a moeda de cotação na mesma decisão, não em duas operações separadas."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "A company expecting to receive a payment in another currency typically trades forex to:",
+        "pt": "Uma empresa que vai receber um pagamento em outra moeda normalmente opera forex para:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Register that receivable with a stock exchange",
+            "pt": "Registrar esse recebível numa bolsa de valores"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Speculate on a central bank's next policy decision",
+            "pt": "Especular sobre a próxima decisão de política do banco central"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Hedge the currency risk of that future receipt",
+            "pt": "Proteger o risco de moeda daquele recebimento futuro"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "Companies usually use forex to hedge a known future flow in another currency, not to speculate on it.",
+        "pt": "Empresas normalmente usam o forex para proteger um fluxo futuro conhecido em outra moeda, não para especular com ele."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Forex being \"over the counter\" means:",
+        "pt": "O forex ser \"de balcão\" significa que:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "There is no single exchange or official price; each broker quotes its own",
+            "pt": "Não existe uma bolsa única nem um preço oficial; cada corretora cota o próprio preço"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Only central banks are allowed to set a price for it",
+            "pt": "Só bancos centrais têm permissão para definir um preço para ele"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Trades can only be closed at a counter inside a bank branch",
+            "pt": "As operações só podem ser encerradas num balcão dentro de uma agência bancária"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Over the counter means trading happens directly between parties with no central exchange, so each broker's own quote can differ a little from another's.",
+        "pt": "De balcão significa que a negociação acontece direto entre as partes, sem uma bolsa central, então a cotação de cada corretora pode diferir um pouco da de outra."
+      }
+    }
+  ]
+}
