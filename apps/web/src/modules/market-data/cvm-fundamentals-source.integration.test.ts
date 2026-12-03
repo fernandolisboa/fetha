@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { zipSync } from "fflate";
 import { and, eq, inArray } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db/client";
 import { companyStatements, cvmStatementFiles } from "./schema";
@@ -221,19 +221,17 @@ describe("ingestCvmFundamentals", () => {
     const { fetchImpl: served } = cvmFetch({
       itr: { 2026: { entries, lastModified: SECOND_SNAPSHOT } },
     });
-    let clock = 0;
-    vi.spyOn(Date, "now").mockImplementation(() => clock);
-    const fetchImpl = ((input: string, init?: RequestInit) => {
-      clock = 2;
+    const fileDeadline = Date.now() + 200;
+    const fetchImpl = (async (input: string, init?: RequestInit) => {
+      while (Date.now() <= fileDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
       return served(input, init);
     }) as typeof fetch;
 
-    try {
-      const result = await ingestCvmFundamentals(db, JUNE_NIGHT, fetchImpl, 1);
-      expect(result).toMatchObject({ pending: true, skippedRows: 1 });
-    } finally {
-      vi.restoreAllMocks();
-    }
+    const result = await ingestCvmFundamentals(db, JUNE_NIGHT, fetchImpl, fileDeadline);
+
+    expect(result).toMatchObject({ pending: true, skippedRows: 1 });
   });
 
   it("fails the run on a CVM outage and marks no file read", async () => {
