@@ -292,6 +292,8 @@ const en = {
         "A simulated portfolio only takes fills on the latest closed session or today.",
       cap_reached: "You already have 10 active simulated portfolios; archive or delete one first.",
       no_session: "No closed trading session yet to take a reference close from.",
+      price_required:
+        "Today's session has opened: type the price, the latest close no longer stands for it.",
     },
   },
   roll: {
@@ -375,11 +377,18 @@ const en = {
       "Blank price and costs take the latest closed session's reference close and the default cost model.",
     referenceClose: (price: string, session: string) => `Reference close ${price} on ${session}`,
     estimatedCosts: (costs: string) => `estimated costs ${costs}`,
+    priceRequiredHint:
+      "Today's session has opened, so type the price you would trade at; blank costs still come from the default cost model.",
+    lastClose: (price: string, session: string) => `Last close ${price} on ${session}`,
     simulate: {
       action: "Simulate",
       title: "Simulate this operation",
+      pricesRequired:
+        "Today's session has opened: type each leg's price, the latest close no longer stands for it.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `${side === "buy" ? "Buy" : "Sell"} ${String(quantity)} ${ticker}: price`,
       description:
-        "Records every leg as a simulated fill at the latest closed session's reference close, with the default cost model's costs, grouped into one operation.",
+        "Records every leg as a simulated fill at the latest closed session's reference close (once today's session has opened, at the price you type), with the default cost model's costs, grouped into one operation.",
       target: "Simulated portfolio",
       newTarget: "New simulated portfolio",
       submit: "Simulate",
@@ -724,6 +733,8 @@ const ptBR = {
       cap_reached:
         "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
       no_session: "Ainda não há um pregão encerrado para servir de referência.",
+      price_required:
+        "O pregão de hoje já abriu: informe o preço, o último fechamento não vale mais como referência.",
     },
   },
   roll: {
@@ -808,11 +819,18 @@ const ptBR = {
     referenceClose: (price: string, session: string) =>
       `Fechamento de referência ${price} em ${session}`,
     estimatedCosts: (costs: string) => `custos estimados ${costs}`,
+    priceRequiredHint:
+      "O pregão de hoje já abriu: informe o preço a que você operaria. Custos em branco seguem o modelo de custos padrão.",
+    lastClose: (price: string, session: string) => `Último fechamento ${price} em ${session}`,
     simulate: {
       action: "Simular",
       title: "Simular esta operação",
+      pricesRequired:
+        "O pregão de hoje já abriu: informe o preço de cada perna, o último fechamento não vale mais como referência.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `Preço para ${side === "buy" ? "comprar" : "vender"} ${String(quantity)} ${ticker}`,
       description:
-        "Registra cada perna como execução simulada, pelo fechamento de referência do último pregão e com os custos do modelo padrão, agrupadas numa operação.",
+        "Registra cada perna como execução simulada pelo fechamento de referência do último pregão (com o pregão de hoje aberto, pelo preço que você informar) e com os custos do modelo padrão, tudo agrupado numa operação.",
       target: "Carteira simulada",
       newTarget: "Nova carteira simulada",
       submit: "Simular",

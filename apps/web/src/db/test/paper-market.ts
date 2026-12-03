@@ -49,8 +49,8 @@ export function randomUnderlying(letter: string): Ticker {
 }
 
 // Ten 1988 sessions with the underlying at 30 (35 on the expiry, the eighth session) and each
-// call's close recorded on the third: the paper entry window (docs/adr/0083 item 8) reads the
-// clock, so `afterCloseOf` moves `Date` past a session's close. 1988 keeps clear of every other
+// call's close recorded on the third: the paper entry window (docs/adr/0085 "Paper fills") reads
+// the clock, so `afterCloseOf` moves `Date` past a session's close. 1988 keeps clear of every other
 // fixture's calendar.
 export async function seedPaperMarket(
   db: Database,
@@ -137,4 +137,8 @@ export async function seedPaperMarket(
 
 export function afterCloseOf(session: string): void {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${session}T21:00:00.000Z`) });
+}
+
+export function duringSession(session: string): void {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${session}T15:00:00.000Z`) });
 }

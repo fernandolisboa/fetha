@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import {
   afterCloseOf,
+  duringSession,
   randomUnderlying,
   seedPaperMarket,
   type PaperMarket,
@@ -49,8 +50,10 @@ const {
   ungroupOperationAction,
 } = await import("./portfolio-actions");
 const { buildRollProposalAction, recordRollAction } = await import("./roll/roll-actions");
+const { createPaperPortfolioAction } = await import("./portfolios-actions");
 const { getMyPortfolio } = await import("./portfolio-queries");
 const { PortfolioRepository } = await import("./portfolio-repository");
+const { PortfoliosRepository } = await import("./portfolios-repository");
 
 const createdEmails: string[] = [];
 const seededMarkets: PaperMarket[] = [];
@@ -86,19 +89,23 @@ async function signUp(label: string): Promise<CurrentUser> {
 
 interface Market extends PaperMarket {
   call: string;
+  deepCall: string;
 }
 
 async function seedMarket(): Promise<Market> {
   const underlying = randomUnderlying("Y");
   const call = `${underlying.slice(0, 4)}C320`;
+  const deepCall = `${underlying.slice(0, 4)}C180`;
   const market = await seedPaperMarket(getDb(), underlying, () => [
     { ticker: call, strike: "32.00000000", close: "1.500000" },
+    { ticker: deepCall, strike: "18.00000000", close: "12.000000" },
   ]);
   seededMarkets.push(market);
-  return { ...market, call };
+  return { ...market, call, deepCall };
 }
 
-describe("a paper fill (docs/adr/0083 item 8)", () => {
+// Inside a session: after its 13:00Z open, before its 20:00Z close.
+describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
   it("defaults to the reference close and the cost model's costs, and accepts an override", async () => {
     const market = await seedMarket();
     const tradeDay = market.sessions[2] ?? "";
@@ -114,7 +121,13 @@ describe("a paper fill (docs/adr/0083 item 8)", () => {
         side: "buy",
         quantity: 100,
       }),
-    ).toEqual({ status: "ok", session: tradeDay, price: "30.000000", costsCentavos: 90 });
+    ).toEqual({
+      status: "ok",
+      session: tradeDay,
+      price: "30.000000",
+      costsCentavos: 90,
+      lastClose: { session: tradeDay, price: "30.000000" },
+    });
 
     const base = { portfolioId: paper.id, session: tradeDay, costs: "" };
     expect(
@@ -235,7 +248,7 @@ describe("a paper fill (docs/adr/0083 item 8)", () => {
   });
 });
 
-describe("Confirmar tudo (docs/adr/0083 item 3)", () => {
+describe("Confirmar tudo (docs/adr/0085 'Settlement')", () => {
   it("settles every expired paper operation as proposed, and is refused on the real portfolio", async () => {
     const market = await seedMarket();
     const tradeDay = market.sessions[2] ?? "";
@@ -264,9 +277,223 @@ describe("Confirmar tudo (docs/adr/0083 item 3)", () => {
     const [operation] = await ledger.listOperations();
     expect(operation).toMatchObject({ status: "expired", closedAt: market.expiry });
     const settlement = (await ledger.listFills()).filter((fill) => fill.session === market.expiry);
-    expect(settlement.map(({ ticker, side, quantity }) => ({ ticker, side, quantity }))).toEqual(
-      expect.arrayContaining([{ ticker: market.underlying, side: "sell", quantity: 100 }]),
+    // Assigned at 32: R$ 3.200,00 of shares delivered at 0,0300% = R$ 0,96 (docs/adr/0085
+    // "Settlement").
+    expect(
+      settlement.map(({ ticker, side, quantity, price, costsCentavos }) => ({
+        ticker,
+        side,
+        quantity,
+        price,
+        costsCentavos,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          ticker: market.underlying,
+          side: "sell",
+          quantity: 100,
+          price: "32.000000",
+          costsCentavos: 96,
+        },
+      ]),
     );
+  });
+});
+
+describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fills')", () => {
+  it("refuses a blank price, shows the last close only as a hint, and books the user's own price", async () => {
+    const market = await seedMarket();
+    const closed = market.sessions[2] ?? "";
+    const today = market.sessions[3] ?? "";
+    duringSession(today);
+    const owner = await signUp("look-ahead");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: 100 };
+
+    expect(await recordFillAction({ ...fill, session: today, price: "", costs: "" })).toEqual({
+      status: "error",
+      error: "price_required",
+    });
+    expect(await recordFillAction({ ...fill, session: closed, price: "", costs: "" })).toEqual({
+      status: "error",
+      error: "price_required",
+    });
+    expect(await paperFillDefaultsAction(fill)).toEqual({
+      status: "ok",
+      session: today,
+      price: null,
+      costsCentavos: null,
+      lastClose: { session: closed, price: "30.000000" },
+    });
+    expect(await recordFillAction({ ...fill, session: today, price: "31,00", costs: "" })).toEqual({
+      status: "ok",
+    });
+    const [booked] = await new PortfolioRepository(getDb(), owner, paper).listFills();
+    expect(booked).toMatchObject({ session: today, price: "31.000000", costsCentavos: 93 });
+  });
+});
+
+describe("reference prices (docs/adr/0085 'Paper fills')", () => {
+  it("slips an option's reference against its side and refuses a close carried from an earlier session", async () => {
+    const market = await seedMarket();
+    const tradeDay = market.sessions[2] ?? "";
+    afterCloseOf(tradeDay);
+    const owner = await signUp("slippage");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const option = { portfolioId: paper.id, ticker: market.deepCall, quantity: 100 };
+
+    // R$ 12,00 slips 0,1% to R$ 12,012 bought (R$ 12,01) and R$ 11,988 sold (R$ 11,99); costs
+    // at the slipped price: R$ 1.201,00 at 0,1340% = R$ 1,61, plus R$ 0,99.
+    expect(await paperFillDefaultsAction({ ...option, side: "buy" })).toMatchObject({
+      price: "12.01",
+      costsCentavos: 260,
+    });
+    expect(await paperFillDefaultsAction({ ...option, side: "sell" })).toMatchObject({
+      price: "11.99",
+    });
+
+    afterCloseOf(market.sessions[4] ?? "");
+    expect(await paperFillDefaultsAction({ ...option, side: "buy" })).toEqual({
+      status: "error",
+      error: "unpriced",
+    });
+    expect(
+      await recordFillAction({
+        ...option,
+        side: "buy",
+        session: market.sessions[4],
+        price: "",
+        costs: "",
+      }),
+    ).toEqual({ status: "error", error: "unpriced" });
+  });
+});
+
+describe("input bounds", () => {
+  it("answers invalid_input for a quantity above 1.000.000 instead of throwing", async () => {
+    const owner = await signUp("quantity");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const fill = { portfolioId: paper.id, ticker: "PETR4", side: "buy" };
+    expect(
+      await recordFillAction({
+        ...fill,
+        quantity: 1_000_001,
+        price: "30",
+        session: "2026-09-15",
+        costs: "",
+      }),
+    ).toEqual({ status: "error", error: "invalid_input" });
+    expect(await paperFillDefaultsAction({ ...fill, quantity: 1_000_001 })).toEqual({
+      status: "error",
+      error: "invalid_input",
+    });
+    expect(await paperFillDefaultsAction({ ...fill, quantity: "1e400" })).toEqual({
+      status: "error",
+      error: "invalid_input",
+    });
+  });
+});
+
+describe("starting cash (docs/adr/0085 'Starting cash')", () => {
+  it("accepts up to R$ 1 bilhão and answers invalid_input beyond it, however many digits", async () => {
+    const owner = await signUp("starting-cash");
+    currentUser = owner;
+    for (const startingCash of [
+      "1.000.000.000,01",
+      "90071992547409,93",
+      "999999999999999999999,99",
+      "1".repeat(25),
+    ]) {
+      expect(await createPaperPortfolioAction({ name: "Grande", startingCash })).toEqual({
+        status: "error",
+        error: "invalid_input",
+      });
+    }
+
+    const created = await createPaperPortfolioAction({
+      name: "Bilionária",
+      startingCash: "1.000.000.000,00",
+    });
+    if (created.status !== "ok") throw new Error(`expected ok, got ${created.error}`);
+    const portfolio = await new PortfoliosRepository(getDb(), owner).resolve(created.portfolioId);
+    expect(portfolio?.startingCashCentavos).toBe(100_000_000_000);
+  });
+});
+
+describe("an archived paper portfolio is read-only (docs/adr/0085 'Rename, archive, delete')", () => {
+  it("refuses every ledger write until it is restored", async () => {
+    const market = await seedMarket();
+    const tradeDay = market.sessions[2] ?? "";
+    afterCloseOf(tradeDay);
+    const owner = await signUp("archived");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const base = { portfolioId: paper.id, session: tradeDay, price: "", costs: "" };
+    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 100 });
+    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: 100 });
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const [first, second] = (await ledger.listFills()).map((fill) => fill.id);
+    await groupFillsAction({ portfolioId: paper.id, fillIds: [first], operationId: null });
+    const [operation] = await ledger.listOperations();
+    if (!operation || !second) throw new Error("fixture setup failed");
+    const portfolios = new PortfoliosRepository(getDb(), owner);
+    expect(await portfolios.archive(paper)).toEqual({ ok: true });
+
+    const notFound = { status: "error", error: "not_found" };
+    expect(
+      await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 1 }),
+    ).toEqual(notFound);
+    expect(
+      await paperFillDefaultsAction({
+        portfolioId: paper.id,
+        ticker: market.underlying,
+        side: "buy",
+        quantity: 1,
+      }),
+    ).toEqual(notFound);
+    expect(await deleteFillAction({ portfolioId: paper.id, id: second })).toEqual(notFound);
+    expect(
+      await groupFillsAction({
+        portfolioId: paper.id,
+        fillIds: [second],
+        operationId: operation.id,
+      }),
+    ).toEqual(notFound);
+    expect(await ungroupOperationAction({ portfolioId: paper.id, id: operation.id })).toEqual(
+      notFound,
+    );
+    expect(
+      await confirmSettlementAction({
+        portfolioId: paper.id,
+        operationId: operation.id,
+        choices: [],
+      }),
+    ).toEqual(notFound);
+    expect(await confirmAllSettlementsAction({ portfolioId: paper.id })).toEqual(notFound);
+    expect(
+      await buildRollProposalAction({ portfolioId: paper.id, operationId: operation.id }),
+    ).toEqual(notFound);
+    expect(
+      await recordRollAction({
+        portfolioId: paper.id,
+        operationId: operation.id,
+        session: tradeDay,
+        closingFills: [],
+        openingFills: [],
+      }),
+    ).toEqual(notFound);
+    expect(await ledger.listFills()).toHaveLength(2);
+
+    const archived = await portfolios.resolve(paper.id);
+    if (!archived) throw new Error("unreachable");
+    expect(await portfolios.restore(archived)).toEqual({ ok: true });
+    expect(await deleteFillAction({ portfolioId: paper.id, id: second })).toEqual({
+      status: "ok",
+    });
   });
 });
 

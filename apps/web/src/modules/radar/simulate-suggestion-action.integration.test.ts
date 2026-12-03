@@ -1,6 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { B3_DEFAULT_COST_MODEL, decimalStringSchema, quantitySchema } from "@fetha/contracts";
-import { engine } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -95,16 +93,7 @@ async function seedSuggestedSpread() {
   return { market, suggestionId: suggestion.id, bought, sold };
 }
 
-function optionCosts(price: string): number {
-  return engine.fillCosts({
-    costModel: B3_DEFAULT_COST_MODEL,
-    assetClass: "option",
-    price: decimalStringSchema.parse(price),
-    quantity: quantitySchema.parse(100),
-  });
-}
-
-describe("simulateSuggestionAction (docs/adr/0083 item 9)", () => {
+describe("simulateSuggestionAction (docs/adr/0085 'Simular')", () => {
   it("writes the suggestion's lot as paper fills of one operation at the reference close", async () => {
     const { market, suggestionId, bought, sold } = await seedSuggestedSpread();
     afterCloseOf(market.tradeDay);
@@ -140,7 +129,8 @@ describe("simulateSuggestionAction (docs/adr/0083 item 9)", () => {
         side: "buy",
         quantity: 100,
         price: "1.900000",
-        costsCentavos: optionCosts("1.900000"),
+        // R$ 190,00 of premium at 0,1340% = R$ 0,25, plus R$ 0,99 brokerage.
+        costsCentavos: 124,
         source: "paper",
         session: market.tradeDay,
         operationId: result.operationId,
@@ -150,7 +140,8 @@ describe("simulateSuggestionAction (docs/adr/0083 item 9)", () => {
         side: "sell",
         quantity: 100,
         price: "0.950000",
-        costsCentavos: optionCosts("0.950000"),
+        // R$ 95,00 at 0,1340% = R$ 0,13, plus R$ 0,99.
+        costsCentavos: 112,
         source: "paper",
         session: market.tradeDay,
         operationId: result.operationId,

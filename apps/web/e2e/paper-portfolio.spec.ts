@@ -2,7 +2,7 @@ import { expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
 
-// docs/adr/0083: a paper portfolio beside the real one, filled by "Simular" from the suggestion
+// docs/adr/0085: a paper portfolio beside the real one, filled by "Simular" from the suggestion
 // `/api/e2e/seed-radar` files for PETR4 at its newest close (docs/adr/0067), and marked by the
 // same closes as the real portfolio.
 const e2eSecret = process.env.E2E_SECRET;
@@ -43,7 +43,19 @@ test("create a paper portfolio, simulate a suggestion into it and see it marked"
   const simulate = page.getByRole("dialog", { name: "Simular esta operação" });
   await expect(simulate.getByLabel("Carteira simulada")).toContainText(PAPER);
   await simulate.getByRole("button", { name: "Simular" }).click();
-  await expect(simulate.getByRole("status")).toHaveText("Simulação registrada.");
+  // docs/adr/0085 "Paper fills": once today's session has opened the dialog asks for each leg's
+  // price instead, the last close shown beside it.
+  const done = simulate.getByRole("status");
+  const legPrices = simulate.getByLabel(/^Preço para /);
+  await expect(done.or(legPrices.first())).toBeVisible();
+  if (!(await done.isVisible())) {
+    for (const field of await legPrices.all()) {
+      const hint = await field.locator("xpath=following-sibling::p[1]").textContent();
+      await field.fill(/Último fechamento ([\d.,]+)/.exec(hint ?? "")?.[1] ?? "1,00");
+    }
+    await simulate.getByRole("button", { name: "Simular" }).click();
+  }
+  await expect(done).toHaveText("Simulação registrada.");
   await simulate.getByRole("link", { name: "Abrir a carteira" }).click();
 
   await expect(page).toHaveURL(/\/carteira\?carteira=/);

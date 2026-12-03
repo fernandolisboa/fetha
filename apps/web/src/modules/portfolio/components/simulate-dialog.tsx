@@ -23,7 +23,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import type { SimulateResult, SimulateTarget } from "../paper-simulation";
+import type { LimitBreach } from "@fetha/engine";
+
+import { formatDecimal } from "@/lib/format/decimal";
+import { formatSessionDate } from "@/lib/format/date-time";
+
+import { RiskNotice } from "../builder/risk-notice";
+import type { SimulateLegQuote, SimulateResult, SimulateTarget } from "../paper-simulation";
+import { PORTFOLIO_NAME_MAX_LENGTH } from "../portfolio-name";
 import { t } from "../strings";
 
 const labels = t.portfolios.simulate;
@@ -33,6 +40,8 @@ export type Simulate = (target: SimulateTarget) => Promise<SimulateResult>;
 
 function errorText(error: Extract<SimulateResult, { status: "error" }>["error"]): string {
   switch (error) {
+    case "prices_required":
+      return labels.pricesRequired;
     case "invalid_input":
     case "not_found":
     case "cap_reached":
@@ -45,9 +54,10 @@ function errorText(error: Extract<SimulateResult, { status: "error" }>["error"])
   }
 }
 
-// "Simular" (docs/adr/0083 item 9), next to "Executei" on a plan and on a suggestion card: the
+// "Simular" (docs/adr/0085 "Simular"), next to "Executei" on a plan and on a suggestion card: the
 // caller's own server action, already bound to the plan or suggestion it simulates, writes the
-// legs as paper fills in the paper portfolio picked here or a new one.
+// legs as paper fills in the paper portfolio picked here or a new one. Once today's session has
+// opened the action answers with the legs, and the dialog asks for each one's price.
 export function SimulateDialog({
   paperPortfolios,
   simulate,
@@ -60,6 +70,8 @@ export function SimulateDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [quotes, setQuotes] = useState<SimulateLegQuote[] | null>(null);
+  const [breaches, setBreaches] = useState<LimitBreach[]>([]);
 
   function submit(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -67,18 +79,26 @@ export function SimulateDialog({
       const raw = data.get(name);
       return typeof raw === "string" ? raw : "";
     };
+    const prices = quotes
+      ? Object.fromEntries(quotes.map((quote) => [quote.ticker, value(`price-${quote.ticker}`)]))
+      : undefined;
     const chosen: SimulateTarget =
       target === NEW_TARGET
-        ? { kind: "new", name: value("name"), startingCash: value("startingCash") }
-        : { kind: "existing", portfolioId: target };
+        ? { kind: "new", name: value("name"), startingCash: value("startingCash"), prices }
+        : { kind: "existing", portfolioId: target, prices };
     setPending(true);
     setError(null);
     startTransition(() => {
       simulate(chosen)
         .then((result) => {
           setPending(false);
-          if (result.status === "ok") setDone(result.portfolioId);
-          else setError(errorText(result.error));
+          if (result.status === "ok") {
+            setDone(result.portfolioId);
+            setBreaches(result.limitBreaches);
+          } else {
+            if (result.error === "prices_required") setQuotes(result.legs);
+            setError(errorText(result.error));
+          }
         })
         .catch(() => {
           setPending(false);
@@ -95,6 +115,8 @@ export function SimulateDialog({
         if (!next) {
           setError(null);
           setDone(null);
+          setQuotes(null);
+          setBreaches([]);
         }
       }}
     >
@@ -111,6 +133,7 @@ export function SimulateDialog({
             <p role="status" className="text-[13px]">
               {labels.done}
             </p>
+            <RiskNotice breaches={breaches} announce={false} />
             <Link
               href={`/carteira?carteira=${done}`}
               className={buttonVariants({ variant: "default", className: "self-start" })}
@@ -159,7 +182,7 @@ export function SimulateDialog({
                     id="simulate-name"
                     name="name"
                     required
-                    maxLength={60}
+                    maxLength={PORTFOLIO_NAME_MAX_LENGTH}
                     autoComplete="off"
                     placeholder={t.portfolios.namePlaceholder}
                   />
@@ -175,6 +198,33 @@ export function SimulateDialog({
                     className="font-mono tabular-nums"
                   />
                 </div>
+              </div>
+            )}
+            {quotes && (
+              <div className="flex flex-col gap-3">
+                {quotes.map((quote) => (
+                  <div key={quote.ticker} className="flex flex-col gap-1">
+                    <Label htmlFor={`simulate-price-${quote.ticker}`}>
+                      {labels.legPrice(quote.side, quote.quantity, quote.ticker)}
+                    </Label>
+                    <Input
+                      id={`simulate-price-${quote.ticker}`}
+                      name={`price-${quote.ticker}`}
+                      required
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className="font-mono tabular-nums"
+                    />
+                    {quote.lastClose && (
+                      <p className="text-muted-foreground text-[12px]">
+                        {t.portfolios.lastClose(
+                          formatDecimal(quote.lastClose.price, 2),
+                          formatSessionDate(quote.lastClose.session),
+                        )}
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
             {error && (

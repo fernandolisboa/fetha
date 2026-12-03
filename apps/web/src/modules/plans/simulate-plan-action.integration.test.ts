@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import type { ContemplatedLeg, PlanRules, Ticker } from "@fetha/contracts";
+import {
+  centavosSchema,
+  decimalStringSchema,
+  type ContemplatedLeg,
+  type PlanRules,
+  type Ticker,
+} from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -9,6 +15,7 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import {
   afterCloseOf,
+  duringSession,
   randomUnderlying,
   seedPaperMarket,
   type PaperMarket,
@@ -17,6 +24,7 @@ import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
 import { PortfolioRepository } from "@/modules/portfolio/portfolio-repository";
 import { PortfoliosRepository } from "@/modules/portfolio/portfolios-repository";
+import { RiskProfileRepository } from "@/modules/portfolio/risk-profile-repository";
 import { contemplatedOperations } from "@/modules/portfolio/schema";
 import { structures } from "@/modules/strategies/schema";
 
@@ -137,7 +145,7 @@ function legsOf(fills: { ticker: string; side: string; quantity: number; price: 
   return fills.map(({ ticker, side, quantity, price }) => ({ ticker, side, quantity, price }));
 }
 
-describe("simulatePlanAction (docs/adr/0083 item 9)", () => {
+describe("simulatePlanAction (docs/adr/0085 'Simular')", () => {
   it("writes the plan's legs as paper fills of one operation in a new paper portfolio", async () => {
     const market = await seedMarket();
     afterCloseOf(market.tradeDay);
@@ -211,6 +219,94 @@ describe("simulatePlanAction (docs/adr/0083 item 9)", () => {
     expect(operations).toHaveLength(2);
   });
 
+  it("asks for every leg's price once today's session has opened, the last close only a hint", async () => {
+    const market = await seedMarket();
+    const today = market.sessions[3] ?? "";
+    duringSession(today);
+    const owner = await signUp("look-ahead");
+    currentUser = owner;
+    const contemplatedId = await plannedCoveredCall(owner, market.underlying, market.call);
+    const target = { kind: "new", name: "Hoje", startingCash: "50.000,00" } as const;
+
+    expect(await simulatePlanAction(contemplatedId, target)).toEqual({
+      status: "error",
+      error: "prices_required",
+      legs: [
+        {
+          ticker: market.underlying,
+          side: "buy",
+          quantity: 100,
+          lastClose: { session: market.tradeDay, price: "30.000000" },
+        },
+        {
+          ticker: market.call,
+          side: "sell",
+          quantity: 100,
+          lastClose: { session: market.tradeDay, price: "1.500000" },
+        },
+      ],
+    });
+    expect(
+      await simulatePlanAction(contemplatedId, {
+        ...target,
+        prices: { [market.underlying]: "31,00" },
+      }),
+    ).toMatchObject({ status: "error", error: "prices_required" });
+    expect(
+      (await new PortfoliosRepository(getDb(), owner).list()).filter((ref) => ref.kind === "paper"),
+    ).toEqual([]);
+
+    const result = await simulatePlanAction(contemplatedId, {
+      ...target,
+      prices: { [market.underlying]: "31,00", [market.call]: "1,40" },
+    });
+    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+    const portfolio = await new PortfoliosRepository(getDb(), owner).resolve(result.portfolioId);
+    if (!portfolio) throw new Error("unreachable");
+    const fills = await new PortfolioRepository(getDb(), owner, portfolio).listFills();
+    expect(fills.map(({ ticker, price, session }) => [ticker, price, session])).toEqual([
+      [market.underlying, "31.000000", today],
+      [market.call, "1.400000", today],
+    ]);
+  });
+
+  it("warns, never blocks, when the legs breach the risk profile read against the starting cash", async () => {
+    const market = await seedMarket();
+    afterCloseOf(market.tradeDay);
+    const owner = await signUp("limits");
+    currentUser = owner;
+    await new RiskProfileRepository(getDb(), owner).declare({
+      declaredCapital: centavosSchema.parse(100_000_000),
+      limits: {
+        maxLossPerOperation: decimalStringSchema.parse("0.5"),
+        maxExposurePerOperation: decimalStringSchema.parse("0.1"),
+        maxOpenOperations: 5,
+        maxPremiumBought: decimalStringSchema.parse("0.5"),
+      },
+    });
+    const contemplatedId = await plannedCoveredCall(owner, market.underlying, market.call);
+
+    const roomy = await simulatePlanAction(contemplatedId, {
+      kind: "new",
+      name: "Folgada",
+      startingCash: "1.000.000,00",
+    });
+    expect(roomy).toMatchObject({ status: "ok", limitBreaches: [] });
+
+    const tight = await simulatePlanAction(contemplatedId, {
+      kind: "new",
+      name: "Apertada",
+      startingCash: "5.000,00",
+    });
+    if (tight.status !== "ok") throw new Error(`expected ok, got ${tight.error}`);
+    expect(tight.limitBreaches).toEqual(
+      expect.arrayContaining([expect.objectContaining({ limit: "maxExposurePerOperation" })]),
+    );
+    const portfolio = await new PortfoliosRepository(getDb(), owner).resolve(tight.portfolioId);
+    if (!portfolio) throw new Error("unreachable");
+    expect(await new PortfolioRepository(getDb(), owner, portfolio).listFills()).toHaveLength(2);
+  });
+
   it("refuses the real portfolio, an archived paper one and invalid starting cash", async () => {
     const market = await seedMarket();
     afterCloseOf(market.tradeDay);
@@ -232,6 +328,13 @@ describe("simulatePlanAction (docs/adr/0083 item 9)", () => {
     ).toEqual({ status: "error", error: "not_found" });
     expect(
       await simulatePlanAction(contemplatedId, { kind: "new", name: "Zero", startingCash: "0" }),
+    ).toEqual({ status: "error", error: "invalid_input" });
+    expect(
+      await simulatePlanAction(contemplatedId, {
+        kind: "new",
+        name: "Bilhão e um centavo",
+        startingCash: "1.000.000.000,01",
+      }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect(
       (await new PortfoliosRepository(getDb(), owner).list()).map((ref) => ref.id).sort(),

@@ -39,16 +39,16 @@ function field(data: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-// A paper portfolio's fills may only carry these sessions (docs/adr/0083 item 8): the latest
-// closed one and, once it has opened, today.
+// A paper portfolio's fills may only carry these sessions (docs/adr/0085 "Paper fills"): the
+// latest closed one and, once it has opened, today. Once today has opened the price is the user's.
 export interface PaperSessions {
   latestClosed: string;
   today: string | null;
 }
 
 interface PaperDefaults {
-  price: string;
-  costs: string;
+  price: string | null;
+  costs: string | null;
   hint: string;
 }
 
@@ -72,12 +72,15 @@ export function RecordFillDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<Side>("buy");
-  const [paperSession, setPaperSession] = useState(paperSessions?.latestClosed ?? today);
+  const [paperSession, setPaperSession] = useState(
+    paperSessions?.today ?? paperSessions?.latestClosed ?? today,
+  );
   const [defaults, setDefaults] = useState<PaperDefaults | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const labels = t.dashboard.recordDialog;
   const paper = paperSessions !== null;
+  const priceRequired = !paper || paperSessions.today !== null;
 
   function loadDefaults(form: HTMLFormElement | null, nextSide: Side = side) {
     if (!paper || !form) return;
@@ -90,6 +93,20 @@ export function RecordFillDialog({
         .then((result) => {
           if (result.status !== "ok") {
             setDefaults(null);
+            return;
+          }
+          const lastClose = result.lastClose
+            ? t.portfolios.lastClose(
+                formatDecimal(result.lastClose.price, 2),
+                sessionLabel(result.lastClose.session),
+              )
+            : null;
+          if (result.price === null || result.costsCentavos === null) {
+            setDefaults({
+              price: null,
+              costs: null,
+              hint: [lastClose, t.portfolios.priceRequiredHint].filter(Boolean).join(" · "),
+            });
             return;
           }
           const price = formatDecimal(result.price, 2);
@@ -220,9 +237,9 @@ export function RecordFillDialog({
               <Input
                 id="fill-price"
                 name="price"
-                required={!paper}
+                required={priceRequired}
                 inputMode="decimal"
-                placeholder={defaults?.price ?? "38,42"}
+                placeholder={priceRequired ? "38,42" : (defaults?.price ?? "38,42")}
                 className="font-mono tabular-nums"
               />
             </div>
@@ -282,7 +299,8 @@ export function RecordFillDialog({
           </div>
           {paper && (
             <p className="text-muted-foreground text-[12px]" aria-live="polite">
-              {defaults?.hint ?? t.portfolios.paperFillHint}
+              {defaults?.hint ??
+                (priceRequired ? t.portfolios.priceRequiredHint : t.portfolios.paperFillHint)}
             </p>
           )}
           {error && (

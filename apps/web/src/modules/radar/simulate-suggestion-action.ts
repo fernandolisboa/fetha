@@ -7,7 +7,7 @@ import { simulateIntoPaper, type SimulateResult } from "@/modules/portfolio";
 
 import { findSuggestion } from "./suggestions-repository";
 
-// "Simular" on a suggestion card (docs/adr/0083 item 9): the suggestion's own stored lot, shared
+// "Simular" on a suggestion card (docs/adr/0085 "Simular"): the suggestion's own stored lot, shared
 // reference data read by id, never legs the client sends.
 export async function simulateSuggestionAction(
   suggestionId: unknown,

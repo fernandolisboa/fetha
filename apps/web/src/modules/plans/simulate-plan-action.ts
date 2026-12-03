@@ -12,7 +12,7 @@ import {
 
 import { PlanRulesRepository } from "./plan-rules-repository";
 
-// "Simular" next to "Executei" (docs/adr/0083 item 9): the plan's own saved legs, never the
+// "Simular" next to "Executei" (docs/adr/0085 "Simular"): the plan's own saved legs, never the
 // client's, as paper fills in a paper portfolio. Unlike "Executei" it never links the plan to the
 // operation it creates, so the plan can still be executed for real.
 export async function simulatePlanAction(
