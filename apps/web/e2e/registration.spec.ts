@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test } from "./tour";
 
-import { readLatestLink, signUp } from "./support";
+import { readLatestLink, signIn, signUp } from "./support";
 
 // Runs by hand against a Vercel preview deployment (see apps/web/e2e/README.md):
 //   E2E_SECRET=... PLAYWRIGHT_BASE_URL=https://<preview>.vercel.app pnpm --filter @fetha/web test:e2e
@@ -61,10 +61,7 @@ test("registration, email verification, login and logout", async ({ page, baseUR
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar/);
 
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill("correct-horse-battery-staple");
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await signIn(page, { email, password: "correct-horse-battery-staple" });
 
   await expect(page).toHaveURL(baseURL ?? "/");
   const accountMenuTrigger = page.getByRole("button", { name: "Menu da conta" });

@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "./tour";
 
 import { password, registerAndSignIn } from "./helpers";
+import { signIn } from "./support";
 
 // Runs by hand against a Vercel preview deployment; see apps/web/e2e/README.md.
 const e2eSecret = process.env.E2E_SECRET;
@@ -73,8 +74,6 @@ test("delete my account and every piece of its data", async ({ page, baseURL, re
 
   await page.goto("/configuracoes/conta");
   await expect(page).toHaveURL(/\/entrar/);
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Entrar" }).click();
+  await signIn(page, { email, password });
   await expect(page.getByText("E-mail ou senha incorretos.")).toBeVisible();
 });
