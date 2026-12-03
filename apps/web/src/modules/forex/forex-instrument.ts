@@ -26,8 +26,21 @@ function rolloverNightsOf(spec: ForexInstrumentSpec): ForexInstrument["rolloverN
   return { monday, tuesday, wednesday, thursday, friday };
 }
 
+const fields = forexInstrumentSchema.shape;
+
+function within<T>(
+  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+  value: unknown,
+): T | undefined {
+  if (value === undefined) return undefined;
+  const parsed = schema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+}
+
 // The instrument handed to the engine for a pair, built only here (docs/adr/0090 section 3): the
-// user's own setting first, then OANDA's spec, else left out for the engine's default.
+// user's own setting first, then OANDA's spec, else left out for the engine's default. Each figure
+// is checked against the engine's own bounds on its own: a provider figure outside them is
+// dropped, so the engine default applies and nothing here throws on provider data.
 export function forexInstrumentFor(
   pair: ForexPair,
   settings: ForexStudySettings,
@@ -35,35 +48,45 @@ export function forexInstrumentFor(
 ): ForexInstrument {
   const own = spec?.pair === pair ? spec : null;
   const override = settings.pairOverrides[pair];
-  const spreadPips = override?.spreadPips ?? settings.spreadPips;
   const margin =
     settings.leverage !== null
-      ? { kind: "leverage" as const, ratio: settings.leverage }
+      ? within(fields.margin, { kind: "leverage", ratio: settings.leverage })
       : own !== null
-        ? { kind: "rate" as const, rate: own.marginRate }
+        ? within(fields.margin, { kind: "rate", rate: own.marginRate })
         : undefined;
   const swap =
     override?.swapPipsPerNight !== undefined
-      ? { kind: "pips_per_night" as const, ...override.swapPipsPerNight }
+      ? within(fields.swap, { kind: "pips_per_night", ...override.swapPipsPerNight })
       : own?.financing
-        ? {
-            kind: "annual_rate" as const,
+        ? within(fields.swap, {
+            kind: "annual_rate",
             long: own.financing.longRate,
             short: own.financing.shortRate,
-          }
+          })
         : undefined;
-  const rolloverNights = own === null ? undefined : rolloverNightsOf(own);
-  return forexInstrumentSchema.parse({
+  const pipSize = within(fields.pipSize, own?.pipSize);
+  const minimumTradeSize =
+    own === null
+      ? undefined
+      : within(
+          fields.minimumTradeSize,
+          Decimal.max(1, new Decimal(own.minimumTradeSize).ceil()).toNumber(),
+        );
+  const spreadPips = within(
+    fields.spreadPips,
+    override?.spreadPips ?? settings.spreadPips ?? undefined,
+  );
+  const rolloverNights = within(
+    fields.rolloverNights,
+    own === null ? undefined : rolloverNightsOf(own),
+  );
+  return {
     pair,
-    ...(own === null
-      ? {}
-      : {
-          pipSize: own.pipSize,
-          minimumTradeSize: Decimal.max(1, new Decimal(own.minimumTradeSize).ceil()).toNumber(),
-        }),
+    ...(pipSize === undefined ? {} : { pipSize }),
+    ...(minimumTradeSize === undefined ? {} : { minimumTradeSize }),
     ...(margin === undefined ? {} : { margin }),
-    ...(spreadPips === null ? {} : { spreadPips }),
+    ...(spreadPips === undefined ? {} : { spreadPips }),
     ...(swap === undefined ? {} : { swap }),
     ...(rolloverNights === undefined ? {} : { rolloverNights }),
-  });
+  };
 }

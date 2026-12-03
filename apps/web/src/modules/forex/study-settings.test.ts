@@ -88,6 +88,23 @@ describe("forexStudySettingsPatchSchema", () => {
 });
 
 describe("applyStudySettingsPatch", () => {
+  it("merges overrides per pair: an entry replaces, null clears, the others stay", () => {
+    const current = forexStudySettingsSchema.parse({
+      ...configured,
+      pairOverrides: {
+        EURUSD: { spreadPips: "0.8" },
+        GBPUSD: { spreadPips: "1.4" },
+        USDJPY: { spreadPips: "1.1" },
+      },
+    });
+    expect(
+      applyStudySettingsPatch(
+        current,
+        patch({ pairOverrides: { EURUSD: { spreadPips: "0.9" }, GBPUSD: null } }),
+      ).pairOverrides,
+    ).toEqual({ EURUSD: { spreadPips: "0.9" }, USDJPY: { spreadPips: "1.1" } });
+  });
+
   it("changing the currency clears the capital", () => {
     expect(applyStudySettingsPatch(configured, patch({ accountCurrency: "EUR" }))).toEqual({
       ...configured,
@@ -161,5 +178,22 @@ describe("readStudySettings", () => {
   it("every value it returns passes the schema", () => {
     expect(forexStudySettingsSchema.safeParse(readStudySettings(undefined)).success).toBe(true);
     expect(forexStudySettingsSchema.safeParse(configured).success).toBe(true);
+  });
+});
+
+describe("forexStudySettingsPatchSchema on malformed decimals", () => {
+  const malformed = ["x", ""];
+  const fields = ["riskFraction", "leverage", "slippagePips", "spreadPips"] as const;
+
+  it("refuses a malformed decimal in every bounded field without throwing", () => {
+    for (const value of malformed) {
+      for (const field of fields) {
+        expect(() => forexStudySettingsPatchSchema.safeParse({ [field]: value })).not.toThrow();
+        expect(forexStudySettingsPatchSchema.safeParse({ [field]: value }).success).toBe(false);
+      }
+      const override = { pairOverrides: { EURUSD: { spreadPips: value } } };
+      expect(() => forexStudySettingsPatchSchema.safeParse(override)).not.toThrow();
+      expect(forexStudySettingsPatchSchema.safeParse(override).success).toBe(false);
+    }
   });
 });

@@ -1,10 +1,17 @@
 import { Decimal } from "decimal.js";
 import { z } from "zod";
-import { decimalStringSchema, forexAccountCurrencySchema } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  forexAccountCurrencySchema,
+  minorUnitsSchema,
+} from "@fetha/contracts";
 
 import { forexPairSchema, type ForexPair } from "./forex-types";
+import type { forexSettings } from "./schema";
 import { forexStrategyById } from "./strategy-catalog";
 
+// `when` keeps the range check off a value the decimal regex refused: `new Decimal` throws on it,
+// and Zod runs a refine after a failed regex by default.
 function decimalWithin(min: string, max: string, { minExclusive = false } = {}) {
   return decimalStringSchema.refine(
     (value) => {
@@ -12,7 +19,10 @@ function decimalWithin(min: string, max: string, { minExclusive = false } = {}) 
       const aboveMin = minExclusive ? decimal.greaterThan(min) : decimal.greaterThanOrEqualTo(min);
       return aboveMin && decimal.lessThanOrEqualTo(max);
     },
-    { message: `must be within ${minExclusive ? "(" : "["}${min}, ${max}]` },
+    {
+      message: `must be within ${minExclusive ? "(" : "["}${min}, ${max}]`,
+      when: (payload) => payload.issues.length === 0,
+    },
   );
 }
 
@@ -45,7 +55,7 @@ const enabledStrategiesSchema = z
 // spread for a pair without its own (no run for it), all three catalog strategies.
 export const forexStudySettingsSchema = z.strictObject({
   accountCurrency: forexAccountCurrencySchema,
-  capitalMinor: z.int().positive().max(Number.MAX_SAFE_INTEGER).nullable(),
+  capitalMinor: minorUnitsSchema.positive().nullable(),
   riskFraction: riskFractionSchema.nullable(),
   leverage: leverageSchema.nullable(),
   slippagePips: slippagePipsSchema.nullable(),
@@ -55,7 +65,11 @@ export const forexStudySettingsSchema = z.strictObject({
 });
 export type ForexStudySettings = z.infer<typeof forexStudySettingsSchema>;
 
-export const forexStudySettingsPatchSchema = forexStudySettingsSchema.partial();
+// A patch names only the pairs it changes: an entry replaces that pair's override, null clears it,
+// and a pair it does not name keeps its own, so two writers on different pairs both land.
+export const forexStudySettingsPatchSchema = forexStudySettingsSchema.partial().extend({
+  pairOverrides: z.record(forexPairSchema, forexPairOverrideSchema.nullable()).optional(),
+});
 export type ForexStudySettingsPatch = z.infer<typeof forexStudySettingsPatchSchema>;
 export type ForexStudySettingsPatchInput = z.input<typeof forexStudySettingsPatchSchema>;
 
@@ -78,24 +92,34 @@ export function applyStudySettingsPatch(
 ): ForexStudySettings {
   const currencyChanged =
     patch.accountCurrency !== undefined && patch.accountCurrency !== current.accountCurrency;
+  const { pairOverrides, ...fields } = patch;
   const next = { ...current };
-  for (const key of Object.keys(patch) as (keyof ForexStudySettingsPatch)[]) {
-    if (patch[key] !== undefined) Object.assign(next, { [key]: patch[key] });
+  for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+    if (fields[key] !== undefined) Object.assign(next, { [key]: fields[key] });
+  }
+  if (pairOverrides !== undefined) {
+    const merged = new Map(Object.entries(current.pairOverrides));
+    for (const [pair, override] of Object.entries(pairOverrides)) {
+      if (override === null) merged.delete(pair);
+      else merged.set(pair, override);
+    }
+    next.pairOverrides = Object.fromEntries(merged);
   }
   if (currencyChanged && patch.capitalMinor === undefined) next.capitalMinor = null;
   return next;
 }
 
-export interface StudySettingsRow {
-  accountCurrency: string;
-  capitalMinor: number | null;
-  riskFraction: string | null;
-  leverage: string | null;
-  slippagePips: string | null;
-  spreadPips: string | null;
-  pairOverrides: unknown;
-  enabledStrategies: unknown;
-}
+export type StudySettingsRow = Pick<
+  typeof forexSettings.$inferSelect,
+  | "accountCurrency"
+  | "capitalMinor"
+  | "riskFraction"
+  | "leverage"
+  | "slippagePips"
+  | "spreadPips"
+  | "pairOverrides"
+  | "enabledStrategies"
+>;
 
 function fieldOr<T>(schema: z.ZodType<T>, value: unknown, fallback: T): T {
   const parsed = schema.safeParse(value);

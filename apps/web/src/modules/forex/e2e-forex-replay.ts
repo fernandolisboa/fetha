@@ -16,8 +16,19 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const SERIES_START = Date.parse("2020-01-01T00:00:00Z");
 const BASE_PIPETTES = 100_000;
+const TREND_PIPETTES_PER_HOUR = 1;
+const WAVE_HALF_PERIOD_HOURS = 120;
+const WAVE_PIPETTES_PER_HOUR = 3;
+const FALL_PIPETTES_PER_HOUR = 100;
 const WICK_PIPETTES = 5;
 const HALF_SPREAD_PIPETTES = 5;
+
+// The one fall of the series (docs/adr/0090 section 15): eight consecutive hours inside the D1
+// session of Tuesday 2027-01-19, each opening at the previous close, 800 pipettes in all, after
+// which the series rises again from the lower level.
+export const REPLAY_FALL_START = new Date("2027-01-19T10:00:00Z");
+export const REPLAY_FALL_HOURS = 8;
+const FALL_START_HOUR = (REPLAY_FALL_START.getTime() - SERIES_START) / HOUR_MS;
 
 function jpyQuoted(pair: ForexPair): boolean {
   return pair.slice(3) === "JPY";
@@ -31,29 +42,40 @@ function price(pair: ForexPair, pipettes: number): DecimalString {
   return `${String(whole)}.${fraction}` as DecimalString;
 }
 
+// A rise of one pipette an hour, plus a triangle wave of ten days (five up at three pipettes an
+// hour, five down), so daily closes both rise and fall while the 50-day average stays above the
+// 200-day one, minus the fall.
+function closePipettes(hour: number): number {
+  const phase = hour % (2 * WAVE_HALF_PERIOD_HOURS);
+  const wave = Math.abs(phase - WAVE_HALF_PERIOD_HOURS) * WAVE_PIPETTES_PER_HOUR;
+  const fallen = Math.min(Math.max(hour - FALL_START_HOUR + 1, 0), REPLAY_FALL_HOURS);
+  return BASE_PIPETTES + hour * TREND_PIPETTES_PER_HOUR + wave - fallen * FALL_PIPETTES_PER_HOUR;
+}
+
 function ohlc(pair: ForexPair, open: number, close: number, shift: number): ForexOhlc {
   return {
     open: price(pair, open + shift),
-    high: price(pair, close + WICK_PIPETTES + shift),
-    low: price(pair, open - WICK_PIPETTES + shift),
+    high: price(pair, Math.max(open, close) + WICK_PIPETTES + shift),
+    low: price(pair, Math.min(open, close) - WICK_PIPETTES + shift),
     close: price(pair, close + shift),
   };
 }
 
-// E2E only (docs/adr/0090 section 15): a steady rise of one pipette an hour from 2020, generated
-// in code so no provider data is committed. Each hour opens at the previous hour's close.
+// E2E only (docs/adr/0090 section 15), generated in code so no provider data is committed. Each
+// hour opens at the previous hour's close.
 export function replayHourlyBar(pair: ForexPair, open: Date, source: ForexSource): ForexHourlyBar {
   const hour = Math.floor((open.getTime() - SERIES_START) / HOUR_MS);
-  const close = BASE_PIPETTES + hour;
-  const mid = ohlc(pair, close - 1, close, 0);
+  const opened = closePipettes(hour - 1);
+  const close = closePipettes(hour);
+  const mid = ohlc(pair, opened, close, 0);
   if (source === "twelve_data") {
     return { time: open.toISOString(), mid, bid: null, ask: null, volume: null };
   }
   return {
     time: open.toISOString(),
     mid,
-    bid: ohlc(pair, close - 1, close, -HALF_SPREAD_PIPETTES),
-    ask: ohlc(pair, close - 1, close, HALF_SPREAD_PIPETTES),
+    bid: ohlc(pair, opened, close, -HALF_SPREAD_PIPETTES),
+    ask: ohlc(pair, opened, close, HALF_SPREAD_PIPETTES),
     volume: 100,
   };
 }

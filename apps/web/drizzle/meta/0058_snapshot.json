@@ -1,5 +1,5 @@
 {
-  "id": "5ec0c639-358f-4f57-8a50-e036ee93310d",
+  "id": "4954b387-00dd-4f6d-8652-51f95fa1803a",
   "prevId": "b8342066-9d72-4149-bb29-232fa9af9dc4",
   "version": "7",
   "dialect": "postgresql",
@@ -3207,7 +3207,7 @@
         },
         "forex_settings_capital_minor": {
           "name": "forex_settings_capital_minor",
-          "value": "\"forex_settings\".\"capital_minor\" > 0"
+          "value": "\"forex_settings\".\"capital_minor\" > 0 and \"forex_settings\".\"capital_minor\" <= 9007199254740991"
         },
         "forex_settings_risk_fraction": {
           "name": "forex_settings_risk_fraction",

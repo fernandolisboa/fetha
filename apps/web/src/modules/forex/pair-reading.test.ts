@@ -77,11 +77,14 @@ describe("readForexPair", () => {
 
     const reading = await readForexPair(view, { pair: "EURUSD" }, until);
 
-    expect(reading?.session).toBe("2026-12-02");
-    expect(reading?.trend.label).toBe("up");
-    expect(reading?.close).toMatch(/^\d\.\d{5}$/);
-    expect(reading?.trend.smaShort).toMatch(/^\d\.\d{5}$/);
-    expect(reading?.atrPips).toMatch(/^\d+(\.\d+)?$/);
+    expect(reading).toEqual({
+      session: "2026-12-02",
+      close: "1.60876",
+      trend: { label: "up", smaShort: "1.60025", smaLong: "1.57505" },
+      momentum: { label: "overbought", rsi: "72.141832" },
+      atr: "0.00098",
+      atrPips: "9.8",
+    });
   });
 
   it("reads nothing from an empty view", async () => {

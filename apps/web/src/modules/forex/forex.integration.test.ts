@@ -387,6 +387,26 @@ describe("refreshForexData", () => {
     });
   });
 
+  it("two writers changing different pairs' overrides both land", async () => {
+    const db = getDb();
+    const owner = await newUser("study-overrides-race");
+    const first = new ForexRepository(db, owner);
+    const second = new ForexRepository(db, owner);
+    await first.setPairs(["EURUSD", "GBPUSD", "USDJPY"]);
+    await first.updateStudySettings({ pairOverrides: { USDJPY: { spreadPips: "1.1" } } });
+
+    await Promise.all([
+      first.updateStudySettings({ pairOverrides: { EURUSD: { spreadPips: "0.8" } } }),
+      second.updateStudySettings({ pairOverrides: { GBPUSD: { spreadPips: "1.4" } } }),
+    ]);
+    await first.updateStudySettings({ pairOverrides: { USDJPY: null } });
+
+    expect((await first.studySettings()).pairOverrides).toEqual({
+      EURUSD: { spreadPips: "0.8" },
+      GBPUSD: { spreadPips: "1.4" },
+    });
+  });
+
   it("refuses a study override for a pair outside the list", async () => {
     const db = getDb();
     const owner = await newUser("study-unknown-pair");
@@ -410,6 +430,11 @@ describe("refreshForexData", () => {
     ).rejects.toThrow();
     await expect(
       db.insert(forexSettings).values({ userId: owner.id, accountCurrency: "XAU" }),
+    ).rejects.toThrow();
+    await expect(
+      db
+        .insert(forexSettings)
+        .values({ userId: owner.id, capitalMinor: Number.MAX_SAFE_INTEGER + 1 }),
     ).rejects.toThrow();
   });
 
@@ -665,6 +690,131 @@ describe("forex backfill and quota", () => {
     ]);
   });
 
+  it("a backfill against a provider with less history than the cap completes and stops asking", async () => {
+    const { db, owner } = await twelveDataUser("short-provider", ["EURUSD"]);
+    const earliest = tradingHours(new Date(NOW.getTime() - 400 * DAY_MS), NOW)[0];
+    if (!earliest) throw new Error("test setup: no provider hour");
+    const fetchImpl = fakeTwelveData(NOW, earliest);
+
+    const results = [];
+    for (let run = 0; run < 4; run += 1) {
+      results.push(await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET }));
+    }
+
+    const history = results.map((result) =>
+      result.status === "ok" ? result.pairs[0]?.history : null,
+    );
+    expect(history[2]).toEqual({ months: 13, complete: true });
+    expect(history[3]).toEqual({ months: 13, complete: true });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const [state] = await db
+      .select()
+      .from(forexBackfillState)
+      .where(eq(forexBackfillState.userId, owner.id));
+    const window = fetchImpl.mock.calls.at(-1)?.[0];
+    expect(state?.exhaustedBefore).toEqual(
+      new Date(`${requestUrl(window).searchParams.get("start_date") ?? ""}Z`),
+    );
+  });
+
+  it("a forward window the provider cannot fill restarts the pair, which is then fetched as new", async () => {
+    const { db, owner, repository } = await twelveDataUser("restart-empty", ["EURUSD"]);
+    const seeded = tradingHours(
+      new Date(NOW.getTime() - 405 * DAY_MS),
+      new Date(NOW.getTime() - 400 * DAY_MS),
+    );
+    await repository.upsertHourlyBars(
+      "twelve_data",
+      "EURUSD",
+      hourlyRows("EURUSD", seeded, hourPrice),
+    );
+    const fetchImpl = fakeTwelveData(NOW, new Date(NOW.getTime() - 50 * DAY_MS));
+
+    const first = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    if (first.status !== "ok") throw new Error("expected a refresh");
+    expect(first.pairs[0]).toMatchObject({ deferred: "history_restarted", outcome: "deferred" });
+    expect(await repository.hourlyBars("twelve_data", "EURUSD")).toEqual([]);
+    expect(await repository.pairStates("twelve_data", ["EURUSD"])).toEqual([
+      { pair: "EURUSD", latestBar: null, oldestBar: null, exhausted: false },
+    ]);
+
+    fetchImpl.mockClear();
+    await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+    const asked = requestUrl(fetchImpl.mock.calls[0]?.[0]).searchParams;
+    expect(asked.has("start_date")).toBe(false);
+    expect(asked.get("outputsize")).toBe("5000");
+    expect((await repository.hourlyBars("twelve_data", "EURUSD")).length).toBeGreaterThan(0);
+  });
+
+  it("a forward window whose answer starts later keeps a cache with no hole from its first hour", async () => {
+    const { db, owner, repository } = await twelveDataUser("restart-later", ["EURUSD"]);
+    const seeded = tradingHours(
+      new Date(NOW.getTime() - 405 * DAY_MS),
+      new Date(NOW.getTime() - 400 * DAY_MS),
+    );
+    await repository.upsertHourlyBars(
+      "twelve_data",
+      "EURUSD",
+      hourlyRows("EURUSD", seeded, () => "1.50000"),
+    );
+    const providerFirst = tradingHours(new Date(NOW.getTime() - 300 * DAY_MS), NOW)[0];
+    if (!providerFirst) throw new Error("test setup: no provider hour");
+    const fetchImpl = fakeTwelveData(NOW, providerFirst);
+
+    const result = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    if (result.status !== "ok") throw new Error("expected a refresh");
+    expect(result.pairs[0]?.deferred).toBe("history_restarted");
+    const cached = await repository.hourlyBars("twelve_data", "EURUSD");
+    const last = cached.at(-1);
+    if (!last) throw new Error("expected cached hours");
+    expect(cached.map((row) => row.time)).toEqual(
+      tradingHours(providerFirst, new Date(last.time)).map((open) => open.toISOString()),
+    );
+    expect(cached.some((row) => row.mid.close === "1.50000")).toBe(false);
+  });
+
+  it("a newest request that brings no new bar deletes nothing", async () => {
+    const { db, owner, repository } = await twelveDataUser("newest-empty", ["EURUSD"]);
+    const seeded = tradingHours(new Date("2026-12-02T10:00:00Z"), new Date("2026-12-02T19:00:00Z"));
+    await repository.upsertHourlyBars(
+      "twelve_data",
+      "EURUSD",
+      hourlyRows("EURUSD", seeded, hourPrice),
+    );
+    const fetchImpl = fakeTwelveData(NOW, new Date(NOW.getTime() + DAY_MS));
+
+    const result = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    if (result.status !== "ok") throw new Error("expected a refresh");
+    expect(result.pairs[0]?.deferred).not.toBe("history_restarted");
+    expect(await repository.hourlyBars("twelve_data", "EURUSD")).toHaveLength(seeded.length);
+  });
+
+  it("a provider 429 defers the pair and asks to retry in a minute", async () => {
+    const { db, owner, repository } = await twelveDataUser("provider-429", ["EURUSD"]);
+    await repository.upsertHourlyBars("twelve_data", "EURUSD", [
+      bar("2026-12-02T19:00:00.000Z", "1.08"),
+    ]);
+    const fetchImpl = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json(fixture("twelve-data/fixtures/minute-credits-exhausted.json"), {
+          status: 429,
+        }),
+      ),
+    );
+
+    const result = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    if (result.status !== "ok") throw new Error("expected a refresh");
+    expect(result.pairs[0]).toMatchObject({
+      deferred: "provider_rate_limited",
+      outcome: "deferred",
+    });
+    expect(result.retryAfterSeconds).toBe(60);
+  });
+
   it("an overlapping fetch rewrites the newest cached hour", async () => {
     const { db, owner, repository } = await twelveDataUser("overlap", ["EURUSD"]);
     const newest = new Date("2026-12-02T19:00:00Z");
@@ -698,6 +848,7 @@ describe("forex backfill and quota", () => {
     await repoA.markExhausted("twelve_data", "GBPUSD", NOW, NOW);
     await repoA.setPairs(["GBPUSD"]);
     await repoA.removeKey("twelve_data");
+    await repoA.saveKey("twelve_data", KEY_A, SECRET);
 
     expect(await repoB.pairStates("twelve_data", ["EURUSD"])).toEqual([
       expect.objectContaining({ pair: "EURUSD", exhausted: true }),

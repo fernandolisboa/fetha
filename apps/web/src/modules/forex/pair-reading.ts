@@ -53,7 +53,7 @@ function momentumOf(rsi: Decimal): MomentumLabel {
   return "neutral";
 }
 
-function defaultPipSize(pair: ForexPair): string {
+export function defaultPipSize(pair: ForexPair): string {
   return pair.slice(3) === "JPY" ? forexDefaults.jpyQuotedPipSize : forexDefaults.pipSize;
 }
 

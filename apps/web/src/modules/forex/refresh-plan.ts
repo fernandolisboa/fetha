@@ -154,3 +154,27 @@ export function planRefresh(
       .map((entry) => ({ pair: entry.pair, purpose: entry.purpose, reason })),
   };
 }
+
+type TimedBar = { time: string };
+type RangeWindow = { from: Date; to: Date };
+
+// A backfill page that brings no hour strictly older than its window's end found the provider's
+// oldest hour: true whether the provider's end bound is inclusive (the answer then repeats the
+// cached hour at `to`) or exclusive (the answer is empty).
+export function backfillExhausted(answer: readonly TimedBar[], window: RangeWindow): boolean {
+  return !answer.some((bar) => Date.parse(bar.time) < window.to.getTime());
+}
+
+// A weekend plus a holiday: the longest stretch a provider may hold no hour after the cached one.
+const JOIN_HOURS = 96;
+
+// A forward window joins the cache when its answer holds an hour opening within JOIN_HOURS of the
+// window's start (the newest cached hour); otherwise the key cannot bridge the cache to the present.
+export function forwardJoins(answer: readonly TimedBar[], window: RangeWindow): boolean {
+  const from = window.from.getTime();
+  const limit = from + JOIN_HOURS * HOUR_MS;
+  return answer.some((bar) => {
+    const time = Date.parse(bar.time);
+    return time >= from && time <= limit;
+  });
+}

@@ -1,6 +1,6 @@
 import { and, asc, count, eq, gte, inArray, lt, max, min, notInArray, sql, sum } from "drizzle-orm";
 
-import type { Transaction } from "@/db/client";
+import type { Database, Transaction } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { openProviderKey, sealProviderKey } from "./key-box";
@@ -236,7 +236,8 @@ export class ForexRepository extends UserScopedRepository {
         .where(eq(forexSettings.userId, this.userId))
         .limit(1);
       const pairs = parsePairs(row?.pairs ?? null);
-      if (Object.keys(valid.pairOverrides ?? {}).some((pair) => !pairs.includes(pair))) {
+      const named = Object.entries(valid.pairOverrides ?? {});
+      if (named.some(([pair, override]) => override !== null && !pairs.includes(pair))) {
         return { status: "error", error: "unknown_pair" } as const;
       }
       const next = applyStudySettingsPatch(readStudySettings(row), valid);
@@ -416,7 +417,51 @@ export class ForexRepository extends UserScopedRepository {
     return Number(row?.total ?? 0);
   }
 
+  // The hours older than the answer's first (all of them for an empty answer) and the pair's
+  // backfill state go, then the answer is stored: one transaction, so no reader sees the hole.
+  async restartHistory(
+    source: ForexSource,
+    pair: ForexPair,
+    bars: readonly ForexHourlyBar[],
+  ): Promise<void> {
+    const first = bars.reduce<number | null>((oldest, bar) => {
+      const time = Date.parse(bar.time);
+      return oldest === null || time < oldest ? time : oldest;
+    }, null);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(forexCandles)
+        .where(
+          and(
+            eq(forexCandles.userId, this.userId),
+            eq(forexCandles.source, source),
+            eq(forexCandles.pair, pair),
+            ...(first === null ? [] : [lt(forexCandles.time, new Date(first))]),
+          ),
+        );
+      await tx
+        .delete(forexBackfillState)
+        .where(
+          and(
+            eq(forexBackfillState.userId, this.userId),
+            eq(forexBackfillState.source, source),
+            eq(forexBackfillState.pair, pair),
+          ),
+        );
+      await this.writeHourlyBars(tx, source, pair, bars);
+    });
+  }
+
   async upsertHourlyBars(
+    source: ForexSource,
+    pair: ForexPair,
+    bars: readonly ForexHourlyBar[],
+  ): Promise<void> {
+    await this.writeHourlyBars(this.db, source, pair, bars);
+  }
+
+  private async writeHourlyBars(
+    executor: Database | Transaction,
     source: ForexSource,
     pair: ForexPair,
     bars: readonly ForexHourlyBar[],
@@ -444,7 +489,7 @@ export class ForexRepository extends UserScopedRepository {
         askClose: bar.ask?.close ?? null,
         volume: bar.volume,
       }));
-      await this.db
+      await executor
         .insert(forexCandles)
         .values(rows)
         .onConflictDoUpdate({

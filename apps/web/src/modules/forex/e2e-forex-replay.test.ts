@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { forexTradingHourSet } from "./forex-calendar";
-import { createReplayForexProvider, replayHourlyBar } from "./e2e-forex-replay";
+import { Decimal } from "decimal.js";
+import { engine } from "@fetha/engine";
+
+import { forexCandleSlots, forexTradingHourSet } from "./forex-calendar";
+import {
+  createReplayForexProvider,
+  REPLAY_FALL_HOURS,
+  REPLAY_FALL_START,
+  replayHourlyBar,
+} from "./e2e-forex-replay";
+import { buildForexView } from "./forex-view";
+import type { ForexHourlyBar } from "./forex-types";
 import { createForexProvider } from "./provider-factory";
 
 const HOUR_MS = 3_600_000;
@@ -23,13 +33,16 @@ describe("replayHourlyBar", () => {
     expect(replayHourlyBar("USDJPY", at, "twelve_data").mid.close).toMatch(/^\d{3}\.\d{3}$/);
   });
 
-  it("rises steadily, each hour opening at the previous close", () => {
-    const first = replayHourlyBar("EURUSD", new Date("2026-11-30T14:00:00Z"), "twelve_data");
-    const next = replayHourlyBar("EURUSD", new Date("2026-11-30T15:00:00Z"), "twelve_data");
-    expect(next.mid.open).toBe(first.mid.close);
-    expect(Number(next.mid.close)).toBeGreaterThan(Number(first.mid.close));
-    expect(Number(next.mid.high)).toBeGreaterThan(Number(next.mid.close));
-    expect(Number(next.mid.low)).toBeLessThan(Number(next.mid.open));
+  it("opens each hour at the previous close, its wicks holding both ends", () => {
+    for (const time of ["2026-11-30T15:00:00Z", REPLAY_FALL_START.toISOString()]) {
+      const at = new Date(time);
+      const previous = replayHourlyBar("EURUSD", new Date(at.getTime() - HOUR_MS), "twelve_data");
+      const next = replayHourlyBar("EURUSD", at, "twelve_data");
+      expect(next.mid.open).toBe(previous.mid.close);
+      const { open, high, low, close } = next.mid;
+      expect(Number(high)).toBeGreaterThan(Math.max(Number(open), Number(close)));
+      expect(Number(low)).toBeLessThan(Math.min(Number(open), Number(close)));
+    }
   });
 
   it("quotes both sides only on the OANDA side", () => {
@@ -138,5 +151,111 @@ describe("createForexProvider", () => {
     });
     await live.checkKey();
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+function seriesUntil(clockAt: Date, days: number): ForexHourlyBar[] {
+  return forexCandleSlots(new Date(clockAt.getTime() - days * 24 * HOUR_MS), clockAt, "60m")
+    .map((slot) => new Date(Date.parse(slot.open)))
+    .filter((open) => open.getTime() + HOUR_MS <= clockAt.getTime())
+    .map((open) => replayHourlyBar("EURUSD", open, "twelve_data"));
+}
+
+async function dailyIndicators(clockAt: Date, days: number) {
+  const view = buildForexView({
+    pair: "EURUSD",
+    timeframe: "D1",
+    until: clockAt,
+    source: "twelve_data",
+    accountCurrency: "USD",
+    hourly: new Map([["EURUSD", seriesUntil(clockAt, days)]]),
+  });
+  const result = await engine.indicators({
+    view,
+    ticker: "EURUSD",
+    timeframe: "D1",
+    indicators: [
+      { kind: "rsi", length: 14 },
+      { kind: "sma", length: 50 },
+      { kind: "sma", length: 200 },
+      { kind: "atr", length: 20 },
+    ],
+    at: clockAt.toISOString(),
+    instrument: { pair: "EURUSD" },
+  });
+  if (!result.ok) throw new Error(JSON.stringify(result.error));
+  const [rsi, sma50, sma200, atr20] = result.value.series.map((series) => series.values);
+  return { rsi: rsi ?? [], sma50: sma50 ?? [], sma200: sma200 ?? [], atr20: atr20 ?? [] };
+}
+
+// The fall's eve: the close of the D1 session before the fall's own.
+const FALL_EVE = new Date("2027-01-18T22:00:00Z");
+
+describe("the replay series", () => {
+  it("keeps RSI(14) on D1 strictly inside 0 and 100, and moving, over a year", async () => {
+    const { rsi } = await dailyIndicators(new Date("2026-12-03T05:30:00Z"), 600);
+    const year = rsi
+      .slice(-260)
+      .filter((value): value is NonNullable<typeof value> => value !== null);
+    expect(year.length).toBe(260);
+    for (const value of year) {
+      expect(new Decimal(value).greaterThan(0)).toBe(true);
+      expect(new Decimal(value).lessThan(100)).toBe(true);
+    }
+    expect(new Set(year).size).toBeGreaterThan(10);
+  });
+
+  it("holds SMA(50) above SMA(200) on D1 at the fall's eve and on the tests' dates", async () => {
+    for (const at of [FALL_EVE, new Date("2026-12-02T22:00:00Z")]) {
+      const { sma50, sma200 } = await dailyIndicators(at, 400);
+      const short = sma50.at(-1);
+      const long = sma200.at(-1);
+      if (!short || !long) throw new Error("expected both averages");
+      expect(new Decimal(short).greaterThan(long)).toBe(true);
+    }
+  });
+
+  it("falls, inside one session and with no gap, at least 3 x ATR(20) of D1, then rises again", async () => {
+    const { atr20 } = await dailyIndicators(FALL_EVE, 400);
+    const atr = atr20.at(-1);
+    if (!atr) throw new Error("expected an ATR");
+    const hours = Array.from(
+      { length: REPLAY_FALL_HOURS },
+      (_, index) => new Date(REPLAY_FALL_START.getTime() + index * HOUR_MS),
+    );
+    const bars = hours.map((open) => replayHourlyBar("EURUSD", open, "twelve_data"));
+    const before = replayHourlyBar(
+      "EURUSD",
+      new Date(REPLAY_FALL_START.getTime() - HOUR_MS),
+      "twelve_data",
+    );
+    const sessions = new Set(
+      hours.map(
+        (open) =>
+          forexCandleSlots(open, new Date(open.getTime() + HOUR_MS), "D1").find(
+            (slot) => Date.parse(slot.open) <= open.getTime(),
+          )?.session,
+      ),
+    );
+    expect(sessions.size).toBe(1);
+    let previous = before;
+    for (const bar of bars) {
+      expect(bar.mid.open).toBe(previous.mid.close);
+      expect(new Decimal(bar.mid.close).lessThan(bar.mid.open)).toBe(true);
+      previous = bar;
+    }
+    const depth = new Decimal(before.mid.close).minus(previous.mid.close);
+    expect(depth.greaterThanOrEqualTo(new Decimal(atr).times(3))).toBe(true);
+    const after = replayHourlyBar(
+      "EURUSD",
+      new Date(REPLAY_FALL_START.getTime() + (REPLAY_FALL_HOURS + 24) * HOUR_MS),
+      "twelve_data",
+    );
+    expect(new Decimal(after.mid.close).greaterThan(previous.mid.close)).toBe(true);
+  });
+
+  it("stays positive decades ahead", () => {
+    const far = replayHourlyBar("USDJPY", new Date("2070-06-04T14:00:00Z"), "twelve_data");
+    expect(new Decimal(far.mid.low).greaterThan(0)).toBe(true);
   });
 });

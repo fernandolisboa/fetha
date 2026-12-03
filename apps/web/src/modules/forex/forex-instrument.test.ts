@@ -2,18 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { forexInstrumentFor } from "./forex-instrument";
 import { forexInstrumentSpecSchema, type ForexInstrumentSpec } from "./forex-types";
-import { forexStudySettingsSchema, type ForexStudySettings } from "./study-settings";
+import {
+  DEFAULT_STUDY_SETTINGS,
+  forexStudySettingsSchema,
+  type ForexStudySettings,
+} from "./study-settings";
 
 function settings(fields: Partial<Record<keyof ForexStudySettings, unknown>> = {}) {
   return forexStudySettingsSchema.parse({
-    accountCurrency: "USD",
+    ...DEFAULT_STUDY_SETTINGS,
     capitalMinor: 1_000_000,
-    riskFraction: null,
-    leverage: null,
-    slippagePips: null,
-    spreadPips: null,
-    pairOverrides: {},
-    enabledStrategies: null,
     ...fields,
   });
 }
@@ -90,5 +88,33 @@ describe("forexInstrumentFor", () => {
 
   it("ignores a spec of another pair", () => {
     expect(forexInstrumentFor("EURUSD", settings(), spec)).toEqual({ pair: "EURUSD" });
+  });
+
+  it("drops a provider figure outside the engine's bounds instead of throwing", () => {
+    const wild = {
+      ...spec,
+      marginRate: "1.5",
+      minimumTradeSize: "200000000",
+    } as ForexInstrumentSpec;
+    expect(() => forexInstrumentFor("USDJPY", settings(), wild)).not.toThrow();
+    const instrument = forexInstrumentFor("USDJPY", settings(), wild);
+    expect(instrument.margin).toBeUndefined();
+    expect(instrument.minimumTradeSize).toBeUndefined();
+    expect(instrument.pipSize).toBe("0.01");
+  });
+
+  it("drops OANDA's days charged when one is past a week", () => {
+    const financing = spec.financing ?? { longRate: "0", shortRate: "0", daysOfWeek: [] };
+    const wild = {
+      ...spec,
+      financing: {
+        ...financing,
+        daysOfWeek: financing.daysOfWeek.map((day) =>
+          day.day === "WEDNESDAY" ? { ...day, daysCharged: 9 } : day,
+        ),
+      },
+    };
+    expect(() => forexInstrumentFor("USDJPY", settings(), wild)).not.toThrow();
+    expect(forexInstrumentFor("USDJPY", settings(), wild).rolloverNights).toBeUndefined();
   });
 });

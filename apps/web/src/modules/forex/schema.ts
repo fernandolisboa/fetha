@@ -11,6 +11,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { forexAccountCurrencies } from "@fetha/contracts";
 
 import { user } from "../auth/schema";
 
@@ -59,9 +60,12 @@ export const forexSettings = pgTable(
     ),
     check(
       "forex_settings_account_currency",
-      sql`${table.accountCurrency} in ('USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'BRL')`,
+      sql`${table.accountCurrency} in (${sql.raw(forexAccountCurrencies.map((currency) => `'${currency}'`).join(", "))})`,
     ),
-    check("forex_settings_capital_minor", sql`${table.capitalMinor} > 0`),
+    check(
+      "forex_settings_capital_minor",
+      sql`${table.capitalMinor} > 0 and ${table.capitalMinor} <= ${sql.raw(String(Number.MAX_SAFE_INTEGER))}`,
+    ),
     check("forex_settings_risk_fraction", sql`${table.riskFraction} between 0.001 and 0.05`),
     check("forex_settings_leverage", sql`${table.leverage} between 1 and 50`),
     check("forex_settings_slippage_pips", sql`${table.slippagePips} between 0 and 10`),

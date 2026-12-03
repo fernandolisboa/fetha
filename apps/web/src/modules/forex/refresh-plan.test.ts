@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { TWELVE_DATA_BASIC_LIMITS } from "./adapters/twelve-data/provider";
 import { MAX_BARS_PER_REQUEST } from "./forex-data-provider";
-import { pairHistory, planRefresh, type PairState } from "./refresh-plan";
+import {
+  backfillExhausted,
+  forwardJoins,
+  pairHistory,
+  planRefresh,
+  type PairState,
+} from "./refresh-plan";
 import type { ForexPair } from "./forex-types";
 
 const HOUR_MS = 3_600_000;
@@ -340,5 +346,55 @@ describe("pairHistory", () => {
     expect(
       pairHistory(current("EURUSD", new Date(firstHourInCap.getTime() + HOUR_MS)), now),
     ).toEqual({ months: 23, complete: false });
+  });
+});
+
+describe("backfillExhausted", () => {
+  const window = { kind: "range" as const, from: daysAgo(600), to: daysAgo(400) };
+  const at = (date: Date) => ({ time: date.toISOString() });
+
+  it("an empty answer exhausts the pair", () => {
+    expect(backfillExhausted([], window)).toBe(true);
+  });
+
+  it("an inclusive provider answering only the window's end hour exhausts the pair", () => {
+    expect(backfillExhausted([at(window.to)], window)).toBe(true);
+  });
+
+  it("an exclusive provider answering nothing before the end exhausts the pair", () => {
+    expect(backfillExhausted([], window)).toBe(true);
+  });
+
+  it("any hour strictly older than the window's end is progress", () => {
+    expect(
+      backfillExhausted([at(new Date(window.to.getTime() - HOUR_MS)), at(window.to)], window),
+    ).toBe(false);
+    expect(backfillExhausted([at(new Date(window.to.getTime() - HOUR_MS))], window)).toBe(false);
+  });
+});
+
+describe("forwardJoins", () => {
+  const window = { kind: "range" as const, from: daysAgo(400), to: daysAgo(110) };
+  const at = (date: Date) => ({ time: date.toISOString() });
+
+  it("joins when the answer holds an hour opening within 96 hours after the window's start", () => {
+    expect(forwardJoins([at(window.from)], window)).toBe(true);
+    expect(forwardJoins([at(new Date(window.from.getTime() + 96 * HOUR_MS))], window)).toBe(true);
+  });
+
+  it("does not join on an empty answer or one starting later", () => {
+    expect(forwardJoins([], window)).toBe(false);
+    expect(forwardJoins([at(new Date(window.from.getTime() + 97 * HOUR_MS))], window)).toBe(false);
+  });
+
+  it("a pair emptied after a restart plans a newest page", () => {
+    const plan = planRefresh([state("EURUSD")], now, noUsage, TWELVE_DATA_BASIC_LIMITS);
+    expect(plan.requests).toEqual([
+      {
+        pair: "EURUSD",
+        purpose: "forward",
+        request: { kind: "newest", count: MAX_BARS_PER_REQUEST },
+      },
+    ]);
   });
 });

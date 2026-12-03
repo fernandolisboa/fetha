@@ -3,9 +3,11 @@ import type { ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { ForexDataProvider, ProviderFailure } from "./forex-data-provider";
 import { activeSource, ForexRepository } from "./forex-repository";
-import type { ForexPair, ForexSource } from "./forex-types";
+import type { ForexHourlyBar, ForexPair, ForexSource } from "./forex-types";
 import { createForexProvider } from "./provider-factory";
 import {
+  backfillExhausted,
+  forwardJoins,
   historyStart,
   pairHistory,
   planRefresh,
@@ -19,10 +21,12 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SPECS_MAX_AGE_MS = DAY_MS;
 // The minute quota is counted over the last 60 seconds of bookings, so a minute from now every
-// credit booked so far has left the window.
+// credit booked so far has left the window; a provider's own 429 is read as the same minute.
 const MINUTE_QUOTA_RETRY_SECONDS = 60;
 
-export type DeferredReason = QuotaReason | "provider_rate_limited";
+// `history_restarted`: a forward window could not join the cache to the present, so the pair's
+// older hours were dropped and its history starts again from what the provider holds.
+export type DeferredReason = QuotaReason | "provider_rate_limited" | "history_restarted";
 
 // `deferred` names why some request of the pair was left for a later sync (its forward request or
 // its backfill page); `outcome` is what happened to its data now.
@@ -57,6 +61,7 @@ export interface RefreshDeps {
 type RequestOutcome = PlannedRequest &
   (
     | { result: "stored"; newBars: number }
+    | { result: "restart"; bars: ForexHourlyBar[] }
     | { result: "rate_limited" }
     | { result: "failed"; reason: ProviderFailure }
   );
@@ -110,13 +115,22 @@ async function runRequest(
     case "failed":
       return { ...planned, result: "failed", reason: result.reason };
     case "ok": {
-      // Only a backfill page that comes back empty says the provider holds nothing older.
-      if (result.value.length === 0) {
-        if (planned.purpose === "backfill" && planned.request.kind === "range") {
-          await repository.markExhausted(provider.source, planned.pair, planned.request.to, now);
-        }
-        return { ...planned, result: "stored", newBars: 0 };
+      const { request } = planned;
+      if (
+        planned.purpose === "forward" &&
+        request.kind === "range" &&
+        !forwardJoins(result.value, request)
+      ) {
+        return { ...planned, result: "restart", bars: result.value };
       }
+      if (
+        planned.purpose === "backfill" &&
+        request.kind === "range" &&
+        backfillExhausted(result.value, request)
+      ) {
+        await repository.markExhausted(provider.source, planned.pair, request.from, now);
+      }
+      if (result.value.length === 0) return { ...planned, result: "stored", newBars: 0 };
       await repository.upsertHourlyBars(provider.source, planned.pair, result.value);
       const latest = before?.latestBar?.getTime() ?? -Infinity;
       const oldest = before?.oldestBar?.getTime() ?? Infinity;
@@ -141,7 +155,8 @@ function pairOutcome(
     plan.deferred.find((entry) => entry.pair === pair && entry.purpose === purpose)?.reason;
   const rateLimited = (entry: RequestOutcome | undefined) =>
     entry?.result === "rate_limited" ? ("provider_rate_limited" as const) : undefined;
-  const forwardDeferred = planDeferred("forward") ?? rateLimited(forward);
+  const restarted = forward?.result === "restart" ? ("history_restarted" as const) : undefined;
+  const forwardDeferred = planDeferred("forward") ?? rateLimited(forward) ?? restarted;
   const deferred = forwardDeferred ?? planDeferred("backfill") ?? rateLimited(backfill) ?? null;
   const base = { pair, history, deferred };
 
@@ -185,6 +200,13 @@ export async function refreshForexData(
     ),
   );
 
+  // After every request has landed, so a backfill page of the same pair cannot write behind it.
+  for (const entry of done) {
+    if (entry.result === "restart") {
+      await repository.restartHistory(provider.source, entry.pair, entry.bars);
+    }
+  }
+
   const specs = await refreshSpecs(repository, provider, settings.pairs, now);
   await repository.prune(now, historyStart(now));
 
@@ -200,8 +222,10 @@ export async function refreshForexData(
     source,
     pairs,
     specs,
-    retryAfterSeconds: plan.deferred.some((entry) => entry.reason === "quota_minute")
-      ? MINUTE_QUOTA_RETRY_SECONDS
-      : null,
+    retryAfterSeconds:
+      plan.deferred.some((entry) => entry.reason === "quota_minute") ||
+      done.some((entry) => entry.result === "rate_limited")
+        ? MINUTE_QUOTA_RETRY_SECONDS
+        : null,
   };
 }

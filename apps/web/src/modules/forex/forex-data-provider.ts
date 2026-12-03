@@ -31,8 +31,9 @@ export interface ForexDataProvider {
   // Credits a `checkKey` call spends against `limits`.
   checkKeyCredits: number;
   checkKey(): Promise<KeyCheck>;
-  // Closed hourly bars only, oldest first. An empty list is the provider saying it has no bar
-  // for the request, the one answer that may mark a pair's history exhausted.
+  // Closed hourly bars only, oldest first; an empty list is the provider saying it has no bar for
+  // the request. A range's end bound may be inclusive or exclusive: a backfill page with no bar
+  // strictly older than its `to` marks the pair's history exhausted (`backfillExhausted`).
   hourlyBars(
     pair: ForexPair,
     request: HourlyBarsRequest,

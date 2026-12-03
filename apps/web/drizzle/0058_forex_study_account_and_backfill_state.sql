@@ -18,7 +18,7 @@ ALTER TABLE "forex_settings" ADD COLUMN "pair_overrides" jsonb DEFAULT '{}'::jso
 ALTER TABLE "forex_settings" ADD COLUMN "enabled_strategies" jsonb;--> statement-breakpoint
 ALTER TABLE "forex_backfill_state" ADD CONSTRAINT "forex_backfill_state_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_account_currency" CHECK ("forex_settings"."account_currency" in ('USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'BRL'));--> statement-breakpoint
-ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_capital_minor" CHECK ("forex_settings"."capital_minor" > 0);--> statement-breakpoint
+ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_capital_minor" CHECK ("forex_settings"."capital_minor" > 0 and "forex_settings"."capital_minor" <= 9007199254740991);--> statement-breakpoint
 ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_risk_fraction" CHECK ("forex_settings"."risk_fraction" between 0.001 and 0.05);--> statement-breakpoint
 ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_leverage" CHECK ("forex_settings"."leverage" between 1 and 50);--> statement-breakpoint
 ALTER TABLE "forex_settings" ADD CONSTRAINT "forex_settings_slippage_pips" CHECK ("forex_settings"."slippage_pips" between 0 and 10);--> statement-breakpoint
