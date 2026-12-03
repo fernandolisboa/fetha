@@ -2,18 +2,26 @@ import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FOREX_PROVENANCE_BASE } from "../test/forex-support";
-import type { DecimalString, ForexSwapRates, ForexUnits, MinorUnits } from "@fetha/contracts";
+import type {
+  DecimalString,
+  ForexAccountCurrency,
+  ForexSwapRates,
+  ForexUnits,
+  MinorUnits,
+} from "@fetha/contracts";
 import type {
   ForexOperation,
   ForexOperationPricing,
   MarkForexAccountInput,
   PriceForexOperationInput,
 } from "../api";
+import { conversionRatio, findConversionRoute } from "../internal/forex/conversion";
 import { markForexAccount } from "../internal/forex/mark-forex-account";
 import { marginRequired, notionalAmount, pipValueAmount } from "../internal/forex/position-math";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
 
 const AT = "2024-07-02T12:00:00.000Z";
+const ratioOf = (numerator: Decimal) => ({ numerator, denominator: new Decimal(1) });
 const decimal = (value: string): DecimalString => value as DecimalString;
 const view = (quotes: { ticker: string; price: string }[] = []) => ({
   calendar: [],
@@ -62,8 +70,12 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
         fc.constantFrom("0.0001", "0.01", "0.001"),
         fc.integer({ min: 1, max: 10_000_000 }).map((n) => new Decimal(n).div(1e6)),
         (units, k, pipSize, factor) => {
-          const one = pipValueAmount(new Decimal(units), new Decimal(pipSize), factor);
-          const many = pipValueAmount(new Decimal(units * k), new Decimal(pipSize), factor);
+          const one = pipValueAmount(new Decimal(units), new Decimal(pipSize), ratioOf(factor));
+          const many = pipValueAmount(
+            new Decimal(units * k),
+            new Decimal(pipSize),
+            ratioOf(factor),
+          );
           expect(many.equals(one.times(k))).toBe(true);
         },
       ),
@@ -94,6 +106,30 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
     );
   });
 
+  // ADR-0083 section 5: a conversion multiplies first and divides once, so a pair whose base is
+  // the account currency is worth exactly its units, at any entry.
+  it("the full-precision notional of a pair based on the account currency is exactly its units", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<[string, ForexAccountCurrency]>(
+          ["USDJPY", "USD"],
+          ["USDCAD", "USD"],
+          ["USDCHF", "USD"],
+          ["GBPUSD", "GBP"],
+          ["EURUSD", "EUR"],
+        ),
+        fc.integer({ min: 1, max: 100_000_000 }),
+        fc.integer({ min: 1, max: 99_999_999 }).map((ticks) => new Decimal(ticks).div(1e5)),
+        ([pair, account], units, entry) => {
+          const route = findConversionRoute(view(), pair, account, AT) ?? [];
+          expect(route).toHaveLength(1);
+          const notional = notionalAmount(new Decimal(units), entry, conversionRatio(route, entry));
+          expect(notional.equals(units)).toBe(true);
+        },
+      ),
+    );
+  });
+
   // decimal.js rounds a quotient to 20 significant digits, so notional / L x L is notional to
   // that precision rather than to the last digit.
   it("margin x leverage = notional at full precision", () => {
@@ -103,7 +139,11 @@ describe("forex rules hold for every input (ADR-0083 section 6, #413 acceptance 
         eurusdArbitrary,
         fc.integer({ min: 1, max: 500 }),
         (units, price, ratio) => {
-          const notional = notionalAmount(new Decimal(units), new Decimal(price), new Decimal(1));
+          const notional = notionalAmount(
+            new Decimal(units),
+            new Decimal(price),
+            ratioOf(new Decimal(1)),
+          );
           const margin = marginRequired(notional, { kind: "leverage", ratio: new Decimal(ratio) });
           expect(margin.times(ratio).sub(notional).abs().lte(notional.times("1e-18"))).toBe(true);
         },

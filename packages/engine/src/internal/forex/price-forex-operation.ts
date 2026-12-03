@@ -14,7 +14,7 @@ import { RATIO_SCALE, toDecimalString } from "../decimal";
 import { err, invalidInput } from "../errors";
 import {
   conversionCandidates,
-  conversionFactor,
+  conversionRatio,
   conversionSteps,
   findConversionRoute,
   referencedInstruments,
@@ -170,7 +170,7 @@ export function priceForexOperation(
   const stale: { session: SessionDate } | null =
     reading && readingUsed ? staleAt(reading.session, at) : null;
 
-  const factor = conversionFactor(route, entry);
+  const ratio = conversionRatio(route, entry);
   const conversion = conversionSteps(
     route,
     { price: entry, pipSize, stale: entryGiven ? null : stale },
@@ -192,9 +192,9 @@ export function priceForexOperation(
       const sized = unitsByRisk({
         budget: toMajorUnits(capital, currency).times(fraction),
         riskOf: (units) =>
-          riskAmount(entry, stop, spreadPrice, units, conversionFactor(route, stop)),
+          riskAmount(entry, stop, spreadPrice, units, conversionRatio(route, stop)),
         capital: toMajorUnits(capital, currency),
-        marginOf: (units) => marginRequired(notionalAmount(units, entry, factor), basis),
+        marginOf: (units) => marginRequired(notionalAmount(units, entry, ratio), basis),
         step: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
       });
       if (sized.units.isZero()) return err({ code: "unsizeable", reason: "unaffordable_budget" });
@@ -207,21 +207,19 @@ export function priceForexOperation(
     }
   }
 
-  const notional = notionalAmount(units, entry, factor);
+  const notional = notionalAmount(units, entry, ratio);
   const money = accountMoneyAll(
     {
-      pipValue: pipValueAmount(units, pipSize, factor),
+      pipValue: pipValueAmount(units, pipSize, ratio),
       notional,
       margin: marginRequired(notional, basis),
-      spreadCost: spread ? spreadCostAmount(spread.price, units, factor) : null,
+      spreadCost: spread ? spreadCostAmount(spread.price, units, ratio) : null,
       swapPerNight: instrument.swap
-        ? swapNightAmount(instrument.swap, side, units, entry, pipSize, factor)
+        ? swapNightAmount(instrument.swap, side, units, entry, pipSize, ratio)
         : null,
-      risk: stop
-        ? riskAmount(entry, stop, spreadPrice, units, conversionFactor(route, stop))
-        : null,
+      risk: stop ? riskAmount(entry, stop, spreadPrice, units, conversionRatio(route, stop)) : null,
       reward: target
-        ? rewardAmount(entry, target, spreadPrice, units, conversionFactor(route, target))
+        ? rewardAmount(entry, target, spreadPrice, units, conversionRatio(route, target))
         : null,
       capital: sizing ? toMajorUnits(sizing.capital, currency) : null,
     },

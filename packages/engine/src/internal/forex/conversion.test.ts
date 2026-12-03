@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { forexCandle, forexQuote, forexView } from "../../test/forex-support";
 import {
   conversionCandidates,
-  conversionFactor,
+  conversionRatio,
   conversionSteps,
   findConversionRoute,
   referencedInstruments,
@@ -12,6 +12,10 @@ import {
 const AT = "2024-07-02T12:00:00.000Z";
 const last = (pair: string, price: string, asOf = "2024-07-02T10:00:00.000Z") =>
   forexQuote(pair, asOf, { last: price });
+const ratio = (numerator: string | number, denominator: string | number) => ({
+  numerator: new Decimal(numerator),
+  denominator: new Decimal(denominator),
+});
 const own = { price: new Decimal("154.01"), pipSize: new Decimal("0.01"), stale: null };
 
 describe("conversionCandidates (ADR-0083 section 5)", () => {
@@ -54,24 +58,24 @@ describe("conversionCandidates (ADR-0083 section 5)", () => {
   });
 });
 
-describe("findConversionRoute and conversionFactor (ADR-0083 section 5)", () => {
+describe("findConversionRoute and conversionRatio (ADR-0083 section 5)", () => {
   it("needs no step when the quote currency is the account currency", () => {
     const route = findConversionRoute(forexView(), "EURUSD", "USD", AT);
     expect(route).toEqual([]);
-    expect(conversionFactor(route ?? [], new Decimal("1.1"))).toEqual(new Decimal(1));
+    expect(conversionRatio(route ?? [], new Decimal("1.1"))).toEqual(ratio(1, 1));
   });
 
   it("prefers QUOTE+ACCOUNT to ACCOUNT+QUOTE", () => {
     const view = forexView({ quotes: [last("JPYUSD", "0.0065"), last("USDJPY", "154.01")] });
     const route = findConversionRoute(view, "EURJPY", "USD", AT);
     expect(route?.map((s) => [s.pair, s.inverted])).toEqual([["JPYUSD", false]]);
-    expect(conversionFactor(route ?? [], new Decimal(1))).toEqual(new Decimal("0.0065"));
+    expect(conversionRatio(route ?? [], new Decimal(1))).toEqual(ratio("0.0065", 1));
   });
 
   it("inverts ACCOUNT+QUOTE", () => {
     const view = forexView({ quotes: [last("USDJPY", "154.01")] });
     const route = findConversionRoute(view, "EURJPY", "USD", AT) ?? [];
-    expect(conversionFactor(route, new Decimal(1))).toEqual(new Decimal(1).div("154.01"));
+    expect(conversionRatio(route, new Decimal(1))).toEqual(ratio(1, "154.01"));
     expect(conversionSteps(route, own, AT)).toEqual([
       { pair: "USDJPY", price: "154.010", inverted: true, stale: null },
     ]);
@@ -84,7 +88,7 @@ describe("findConversionRoute and conversionFactor (ADR-0083 section 5)", () => 
       ["GBPUSD", false],
       ["CADUSD", true],
     ]);
-    expect(conversionFactor(route, new Decimal(1))).toEqual(new Decimal("1.5625"));
+    expect(conversionRatio(route, new Decimal(1))).toEqual(ratio("1.25", "0.8"));
   });
 
   it("takes the first route that has any reading, stale or not, and flags the stale step", () => {
@@ -101,7 +105,7 @@ describe("findConversionRoute and conversionFactor (ADR-0083 section 5)", () => 
   it("uses the scenario price for the operation's own pair, with or without a reading", () => {
     const route = findConversionRoute(forexView(), "USDJPY", "USD", AT) ?? [];
     expect(route).toEqual([{ pair: "USDJPY", inverted: true, reading: "own" }]);
-    expect(conversionFactor(route, new Decimal("150"))).toEqual(new Decimal(1).div(150));
+    expect(conversionRatio(route, new Decimal("150"))).toEqual(ratio(1, 150));
     expect(conversionSteps(route, { ...own, stale: { session: "2024-07-01" } }, AT)).toEqual([
       { pair: "USDJPY", price: "154.010", inverted: true, stale: { session: "2024-07-01" } },
     ]);
@@ -123,9 +127,7 @@ describe("findConversionRoute and conversionFactor (ADR-0083 section 5)", () => 
       ["USDJPY", true, true],
       ["EURUSD", true, false],
     ]);
-    expect(conversionFactor(route, new Decimal("160"))).toEqual(
-      new Decimal(1).div(160).div("1.08"),
-    );
+    expect(conversionRatio(route, new Decimal("160"))).toEqual(ratio(1, "172.8"));
   });
 
   it("is null when no route has a reading", () => {

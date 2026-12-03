@@ -10,12 +10,14 @@ import {
 
 // The runtime's own `America/New_York` zone data, used here as the independent oracle ADR-0083
 // says a DST test must cross-check against (`Intl` is allowed in test files only).
+const newYorkZoneName = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  timeZoneName: "short",
+  hour: "numeric",
+});
+
 function isDstByIntl(date: SessionDate): boolean {
-  const formatted = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    timeZoneName: "short",
-    hour: "numeric",
-  }).formatToParts(new Date(`${date}T21:30:00.000Z`));
+  const formatted = newYorkZoneName.formatToParts(new Date(`${date}T21:30:00.000Z`));
   const zone = formatted.find((part) => part.type === "timeZoneName")?.value;
   if (zone !== "EDT" && zone !== "EST") throw new Error(`unexpected zone name: ${String(zone)}`);
   return zone === "EDT";
@@ -45,10 +47,10 @@ describe("isDaylightSavingAt17", () => {
     }
   });
 
-  it("exhaustively matches the runtime's America/New_York data from 1987-01-01 to 2040-12-31", () => {
+  it("exhaustively matches the runtime's America/New_York data from 1987-01-01 to 2099-12-31", () => {
     let date: SessionDate = "1987-01-01";
     let mismatches = 0;
-    while (date <= "2040-12-31") {
+    while (date <= "2099-12-31") {
       if (isDaylightSavingAt17(date) !== isDstByIntl(date)) mismatches += 1;
       date = addDays(date, 1);
     }

@@ -20,20 +20,28 @@ import {
 } from "./position-math";
 
 const d = (value: string | number): Decimal => new Decimal(value);
+const same = { numerator: d(1), denominator: d(1) };
 
 describe("forex position math (ADR-0083 section 6)", () => {
   // OANDA, "What is a pip": one pip on 100,000 EUR/USD is USD 10.
   it("prices a pip as units x pip size x conversion", () => {
-    expect(pipValueAmount(d(100000), d("0.0001"), d(1))).toEqual(d(10));
+    expect(pipValueAmount(d(100000), d("0.0001"), same)).toEqual(d(10));
+  });
+
+  // ADR-0083 section 5: multiplications first and one division last, so a pair based on the
+  // account currency gives back its units with no rounded reciprocal in between.
+  it("values a pair based on the account currency at exactly its units", () => {
+    const ratio = { numerator: d(1), denominator: d("0.85028") };
+    expect(notionalAmount(d(75000), d("0.85028"), ratio)).toEqual(d(75000));
   });
 
   it("values the notional as units x price x conversion", () => {
-    expect(notionalAmount(d(100000), d("1.1"), d(1))).toEqual(d(110000));
+    expect(notionalAmount(d(100000), d("1.1"), same)).toEqual(d(110000));
   });
 
   it("signs the price move by side and reads the favourable move in pips", () => {
-    expect(priceMoveAmount("buy", d("1.0782"), d("1.0781"), d(1000000), d(1))).toEqual(d(-100));
-    expect(priceMoveAmount("sell", d("1.0782"), d("1.0781"), d(1000000), d(1))).toEqual(d(100));
+    expect(priceMoveAmount("buy", d("1.0782"), d("1.0781"), d(1000000), same)).toEqual(d(-100));
+    expect(priceMoveAmount("sell", d("1.0782"), d("1.0781"), d(1000000), same)).toEqual(d(100));
     expect(favourablePips("buy", d("1.0782"), d("1.0781"), d("0.0001"))).toEqual(d(-1));
     expect(favourablePips("sell", d("1.0782"), d("1.0781"), d("0.0001"))).toEqual(d(1));
   });
@@ -73,10 +81,10 @@ describe("forex position math (ADR-0083 section 6)", () => {
   });
 
   it("charges the whole spread against both the risk and the reward", () => {
-    expect(riskAmount(d("1.1"), d("1.097"), d("0.0001"), d(1000), d(1))).toEqual(d("3.1"));
-    expect(rewardAmount(d("1.1"), d("1.106"), d("0.0001"), d(1000), d(1))).toEqual(d("5.9"));
-    expect(rewardAmount(d("1.1"), d("1.1001"), d("0.0002"), d(1000), d(1))).toEqual(d("-0.1"));
-    expect(spreadCostAmount(d("0.0001"), d(100000), d(1))).toEqual(d(10));
+    expect(riskAmount(d("1.1"), d("1.097"), d("0.0001"), d(1000), same)).toEqual(d("3.1"));
+    expect(rewardAmount(d("1.1"), d("1.106"), d("0.0001"), d(1000), same)).toEqual(d("5.9"));
+    expect(rewardAmount(d("1.1"), d("1.1001"), d("0.0002"), d(1000), same)).toEqual(d("-0.1"));
+    expect(spreadCostAmount(d("0.0001"), d(100000), same)).toEqual(d(10));
   });
 
   // OANDA financing example: 200,000 units at -2.68% a year, rate to the account 1.5203.
@@ -87,9 +95,9 @@ describe("forex position math (ADR-0083 section 6)", () => {
       short: decimalString("0.01"),
     } as const;
     expect(
-      swapNightAmount(swap, "buy", d(200000), d("1.5203"), d("0.0001"), d(1)).toDecimalPlaces(4),
+      swapNightAmount(swap, "buy", d(200000), d("1.5203"), d("0.0001"), same).toDecimalPlaces(4),
     ).toEqual(d("-22.3255"));
-    expect(swapNightAmount(swap, "sell", d(365), d(1), d("0.0001"), d(1))).toEqual(d("0.01"));
+    expect(swapNightAmount(swap, "sell", d(365), d(1), d("0.0001"), same)).toEqual(d("0.01"));
   });
 
   // Dukascopy rollover example: a long charged 0.71 pips, a short credited 0.63 pips a night.
@@ -99,8 +107,8 @@ describe("forex position math (ADR-0083 section 6)", () => {
       long: decimalString("-0.71"),
       short: decimalString("0.63"),
     } as const;
-    expect(swapNightAmount(swap, "buy", d(100000), d("1.1"), d("0.0001"), d(1))).toEqual(d("-7.1"));
-    expect(swapNightAmount(swap, "sell", d(100000), d("1.1"), d("0.0001"), d(1))).toEqual(d("6.3"));
+    expect(swapNightAmount(swap, "buy", d(100000), d("1.1"), d("0.0001"), same)).toEqual(d("-7.1"));
+    expect(swapNightAmount(swap, "sell", d(100000), d("1.1"), d("0.0001"), same)).toEqual(d("6.3"));
   });
 
   it("counts one night a rollover, three on Wednesday, unless the instrument says otherwise", () => {

@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import type { Instant, SessionDate } from "@fetha/contracts";
 import type { ForexConversionStep, MarketView } from "../../api";
 import { baseCurrencyOf, defaultPipSizeOf, quoteCurrencyOf } from "./currency";
+import type { ConversionRatio } from "./position-math";
 import { forexPriceString, readForexPrice, staleAt, type ForexReading } from "./price-reading";
 
 export type ConversionRouteStep = {
@@ -84,15 +85,19 @@ function stepPrice(step: ConversionRouteStep, ownPrice: Decimal): Decimal {
   return step.reading === "own" ? ownPrice : step.reading.price;
 }
 
-// Account currency per unit of the quote currency.
-export function conversionFactor(
+export function conversionRatio(
   route: readonly ConversionRouteStep[],
   ownPrice: Decimal,
-): Decimal {
-  return route.reduce((factor, step) => {
-    const price = stepPrice(step, ownPrice);
-    return step.inverted ? factor.div(price) : factor.times(price);
-  }, new Decimal(1));
+): ConversionRatio {
+  return route.reduce(
+    ({ numerator, denominator }, step) => {
+      const price = stepPrice(step, ownPrice);
+      return step.inverted
+        ? { numerator, denominator: denominator.times(price) }
+        : { numerator: numerator.times(price), denominator };
+    },
+    { numerator: new Decimal(1), denominator: new Decimal(1) },
+  );
 }
 
 export function conversionSteps(

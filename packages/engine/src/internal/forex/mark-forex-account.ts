@@ -20,7 +20,7 @@ import { codeUnitCompare, sortUnique } from "../order";
 import type { ProvenanceBase } from "../provenance";
 import { forexRolloversInRange } from "./calendar";
 import {
-  conversionFactor,
+  conversionRatio,
   conversionSteps,
   findConversionRoute,
   referencedInstruments,
@@ -137,14 +137,7 @@ function bookSwap(
     for (const step of conversionSteps(route, { price, pipSize, stale: null }, rollover.at)) {
       if (step.stale) notes.push(staleBookingNote(step.pair));
     }
-    const night = swapNightAmount(
-      swap,
-      side,
-      units,
-      price,
-      pipSize,
-      conversionFactor(route, price),
-    );
+    const night = swapNightAmount(swap, side, units, price, pipSize, conversionRatio(route, price));
     amount = amount?.add(roundToMinorUnits(night.times(count), currency)) ?? null;
   }
   if (amount === null) notes.push(noBookingPriceNote(instrument.pair));
@@ -221,8 +214,8 @@ function valueOperation(
 
   const units = new Decimal(operation.units);
   const entry = new Decimal(operation.entry);
-  const factor = conversionFactor(route, price);
-  const notional = notionalAmount(units, price, factor);
+  const ratio = conversionRatio(route, price);
+  const notional = notionalAmount(units, price, ratio);
   const basis = resolveMarginBasis(instrument);
   const bookings = instrument.swap
     ? bookSwap(view, operation, instrument.swap, currency, at)
@@ -231,10 +224,10 @@ function valueOperation(
 
   const money = accountMoneyAll(
     {
-      pipValue: pipValueAmount(units, pipSize, factor),
+      pipValue: pipValueAmount(units, pipSize, ratio),
       notional,
       margin: marginRequired(notional, basis),
-      pricePnl: priceMoveAmount(side, entry, price, units, factor),
+      pricePnl: priceMoveAmount(side, entry, price, units, ratio),
     },
     currency,
     path,

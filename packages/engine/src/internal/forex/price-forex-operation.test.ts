@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import { describe, expect, it } from "vitest";
 import type { ForexSize } from "@fetha/contracts";
 import type {
@@ -531,6 +532,24 @@ describe("priceForexOperation: sizing by risk (hand-computed from ADR-0083 secti
     expect(pricing.margin.required).toEqual(usd(100000));
     expect(pricing.sizing?.limitedBy).toBe("margin");
   });
+
+  // 75,000 USD/CHF in a USD account is USD 75,000.00 of notional at any entry, so the default
+  // 1:30 margin is USD 2,500.00, exactly the capital; a rounded 1 / 0.85028 used to cost a step.
+  it.each(["0.85028", "0.85029"])(
+    "sizes 75,000 USD/CHF at %s, a margin bound the capital meets exactly",
+    (entry) => {
+      const pricing = priced({
+        instrument: instrument("USDCHF"),
+        size: fixedRisk("0.05", 250000),
+        entry: decimalString(entry),
+        stop: decimalString(new Decimal(entry).sub("0.0010").toFixed()),
+      });
+      expect(pricing.units).toBe(75000);
+      expect(pricing.notional).toEqual(usd(7500000));
+      expect(pricing.margin.required).toEqual(usd(250000));
+      expect(pricing.sizing?.limitedBy).toBe("margin");
+    },
+  );
 
   it("is limited by margin when the margin bound is strictly smaller", () => {
     const pricing = sized({

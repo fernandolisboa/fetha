@@ -6,12 +6,20 @@ import type { RolloverWeekday } from "./us-eastern";
 
 // ADR-0083 section 6, every figure at full decimal.js precision; the callers round once.
 
-export function pipValueAmount(units: Decimal, pipSize: Decimal, factor: Decimal): Decimal {
-  return units.times(pipSize).times(factor);
+// Account currency per unit of the quote currency, kept as a fraction: ADR-0083 section 5 applies
+// a conversion as its multiplications first and one division last, never a rounded reciprocal.
+export type ConversionRatio = { numerator: Decimal; denominator: Decimal };
+
+function converted(amount: Decimal, ratio: ConversionRatio, divisor = new Decimal(1)): Decimal {
+  return amount.times(ratio.numerator).div(ratio.denominator.times(divisor));
 }
 
-export function notionalAmount(units: Decimal, price: Decimal, factor: Decimal): Decimal {
-  return units.times(price).times(factor);
+export function pipValueAmount(units: Decimal, pipSize: Decimal, ratio: ConversionRatio): Decimal {
+  return converted(units.times(pipSize), ratio);
+}
+
+export function notionalAmount(units: Decimal, price: Decimal, ratio: ConversionRatio): Decimal {
+  return converted(units.times(price), ratio);
 }
 
 function favourableMove(side: Side, entry: Decimal, price: Decimal): Decimal {
@@ -23,9 +31,9 @@ export function priceMoveAmount(
   entry: Decimal,
   price: Decimal,
   units: Decimal,
-  factor: Decimal,
+  ratio: ConversionRatio,
 ): Decimal {
-  return favourableMove(side, entry, price).times(units).times(factor);
+  return converted(favourableMove(side, entry, price).times(units), ratio);
 }
 
 export function favourablePips(
@@ -66,8 +74,8 @@ export function marginLeverage(basis: MarginBasis): Decimal {
   return basis.kind === "rate" ? new Decimal(1).div(basis.rate) : basis.ratio;
 }
 
-export function spreadCostAmount(spread: Decimal, units: Decimal, factor: Decimal): Decimal {
-  return spread.times(units).times(factor);
+export function spreadCostAmount(spread: Decimal, units: Decimal, ratio: ConversionRatio): Decimal {
+  return converted(spread.times(units), ratio);
 }
 
 export function riskAmount(
@@ -75,9 +83,9 @@ export function riskAmount(
   stop: Decimal,
   spread: Decimal,
   units: Decimal,
-  factor: Decimal,
+  ratio: ConversionRatio,
 ): Decimal {
-  return entry.sub(stop).abs().add(spread).times(units).times(factor);
+  return converted(entry.sub(stop).abs().add(spread).times(units), ratio);
 }
 
 export function rewardAmount(
@@ -85,9 +93,9 @@ export function rewardAmount(
   target: Decimal,
   spread: Decimal,
   units: Decimal,
-  factor: Decimal,
+  ratio: ConversionRatio,
 ): Decimal {
-  return target.sub(entry).abs().sub(spread).times(units).times(factor);
+  return converted(target.sub(entry).abs().sub(spread).times(units), ratio);
 }
 
 export function swapNightAmount(
@@ -96,14 +104,18 @@ export function swapNightAmount(
   units: Decimal,
   price: Decimal,
   pipSize: Decimal,
-  factor: Decimal,
+  ratio: ConversionRatio,
 ): Decimal {
   const rate = new Decimal(side === "buy" ? swap.long : swap.short);
   switch (swap.kind) {
     case "annual_rate":
-      return units.times(price).times(rate).div(forexDefaults.swapDayCount).times(factor);
+      return converted(
+        units.times(price).times(rate),
+        ratio,
+        new Decimal(forexDefaults.swapDayCount),
+      );
     case "pips_per_night":
-      return units.times(pipSize).times(rate).times(factor);
+      return converted(units.times(pipSize).times(rate), ratio);
   }
 }
 

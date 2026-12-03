@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Candle } from "../../api";
 import { forexCandle, forexQuote, forexView } from "../../test/forex-support";
 import { forexViewError } from "./forex-view";
 
 const AT = "2024-07-02T12:00:00.000Z";
 const REFERENCED = new Set(["EURUSD"]);
+const instantMessage = (asOf: string) =>
+  asOf.startsWith("1986") ? "must not be before 1987-01-01" : `not a valid instant: ${asOf}`;
 const pathOf = (error: ReturnType<typeof forexViewError>): string | null =>
   error?.code === "invalid_input" ? error.path : null;
 
@@ -112,6 +115,44 @@ describe("forexViewError (ADR-0083 section 5 and whole-call errors)", () => {
       ],
     });
     expect(forexViewError(view, REFERENCED, AT)).toBeNull();
+  });
+
+  it.each([
+    ["an unparseable stamp", "not an instant", "2026-06-11T10:00:00.000Z"],
+    ["a stamp without milliseconds", "2026-06-10T21:00:00Z", "2026-06-11T10:00:00.000Z"],
+    ["a stamp before 1987", "1986-12-31T22:00:00.000Z", "2024-07-02T12:00:00.000Z"],
+  ])("refuses a referenced candle with %s, as it does a quote", (_name, asOf, at) => {
+    const candle = forexCandle("EURUSD", "2026-06-10", asOf, "1.08");
+    const quote = forexQuote("EURUSD", asOf, { last: "1.08" });
+    expect(forexViewError(forexView({ candles: [candle] }), REFERENCED, at)).toEqual({
+      code: "invalid_input",
+      path: "view.candles[0].asOf",
+      message: instantMessage(asOf),
+    });
+    expect(pathOf(forexViewError(forexView({ quotes: [quote] }), REFERENCED, at))).toBe(
+      "view.quotes[0].asOf",
+    );
+  });
+
+  it("still leaves a referenced candle validly stamped after `at` unchecked", () => {
+    const candle = forexCandle("EURUSD", "2024-07-06", "2024-07-02T12:00:00.001Z", "0");
+    expect(forexViewError(forexView({ candles: [candle] }), REFERENCED, AT)).toBeNull();
+  });
+
+  // Reachable only through a cast: the engine has no length for a 240-minute candle, so it
+  // cannot hold one to the slot rule.
+  it("refuses a visible candle whose timeframe the engine has no length for", () => {
+    const candle = {
+      ...forexCandle("EURUSD", "2024-07-03", "2024-07-02T21:00:00.000Z", "1.08"),
+      timeframe: "240m",
+    } as unknown as Candle;
+    expect(
+      forexViewError(forexView({ candles: [candle] }), REFERENCED, "2024-07-03T12:00:00.000Z"),
+    ).toEqual({
+      code: "invalid_input",
+      path: "view.candles[0].timeframe",
+      message: "not a timeframe with a known length: 240m",
+    });
   });
 
   it("refuses a visible quote stamped before 1987 or at a non-canonical instant", () => {
