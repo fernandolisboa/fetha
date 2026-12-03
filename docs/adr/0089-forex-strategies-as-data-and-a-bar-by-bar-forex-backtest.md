@@ -195,7 +195,8 @@ creates a type; the two timeframe columns, `candles.timeframe` (`market-data/sch
 **Files the change forces**, from a search for `Record<Timeframe`, `timeframes` and switches on a
 timeframe: in `apps/web`, only `modules/strategies/editor/strategy-editor-form.tsx`, which imports
 `timeframes` for its select and must take `strategyTimeframes` (the forex module's own
-`forex-calendar.ts` switches on its local `ForexTimeframe` stub and is untouched); in the engine,
+`forex-calendar.ts` takes its `ForexTimeframe` from `forex-types.ts`, which has re-exported the
+contracts type since #425 replaced its local stub, so `240m` reaches it with no change there); in the engine,
 `internal/data-window.ts`, `internal/forex/forex-view.ts`, `internal/vocabularies.ts` and the
 test `invariants/data-window-sufficiency.property.test.ts`; in contracts, `timeframe.ts` and
 `strategy-definition.ts`.
@@ -331,6 +332,10 @@ type ForexBacktestRun = {
 const MAX_FOREX_BACKTEST_BARS = 20000;
 ```
 
+`ForexEntrySignal.indicators` holds the readings at the last bar of the side's entry-condition
+specs, then its stop level's spec, then its target level's spec, deduplicated; an `atr` level
+contributes its `atr(length)` spec, a `pips` level none.
+
 The closed unions get their `as const` arrays (`forexCloseReasons`, `forexMissedEntryReasons`,
 `forexLevelKinds`), asserted by `api.test.ts`. `MAX_FOREX_BACKTEST_BARS` bounds one call (section 5,
 Inputs): #412's cache holds at most 730 days, about 518 sessions or 12,400 hourly bars, the largest
@@ -394,8 +399,8 @@ not for forex readings, and `CONTEXT.md`'s invariant says so (Delivery, part 2).
    follow section 6. An operation's `openedAt` and a market exit's `closedAt` are `o_t`.
 2. **Intrabar exits on bar `t`**, for an operation whose `openedAt <= o_t` (so the bar it was
    filled in counts: it opened at that bar's first price, and ADR-0088 exposes an operation to
-   "candles that open at or after its fill"): the stop and target of section 7, then the
-   stop-out of section 8. `closedAt` is `c_t`; the exit's own instant inside the bar is unknown.
+   "candles that open at or after its fill"): the stop and target of section 7 and the
+   stop-out of section 8, in the order section 8 gives. `closedAt` is `c_t`; the exit's own instant inside the bar is unknown.
 3. **Swap.** An operation is booked every rollover `r` with `openedAt < r <= o_x`, where `o_x` is
    the open of the bar it exits in (market or intrabar alike), or up to the last bar's close when
    it is still held at the end. Rollovers fall on slot boundaries (every slot starts at 17:00 New
@@ -464,28 +469,35 @@ level `± s ÷ 2` with no slippage. A `period_end` mark pays neither on its exit
   not a sourced figure: zero would be the "ideal" run ADR-0004 forbids, and a D1 strategy fills
   at the session's open, which is the 17:00 New York roll, the thinnest hour of the day. #415
   shows the value and lets the user change it.
-- **Swap.** Booked per rollover by #413's own booking: `bookSwap` in `mark-forex-account.ts` is
-  split into a one-rollover booking that both `markForexAccount` and the loop call, with
-  `markForexAccount`'s tests unchanged as the guard. No swap rates on the instrument: nothing is
+- **Swap.** Booked per rollover by #413's own booking: `bookSwap` in `mark-forex-account.ts` now
+  sums a one-rollover booking, `bookRollover` in `swap-booking.ts`, that both `markForexAccount`
+  and the loop call, with `markForexAccount`'s tests unchanged as the guard. No swap rates on the instrument: nothing is
   charged, `swap` is `null` on every operation and the run carries `swap_not_modeled`. A booking
   that needs a price and has none visible at its rollover makes the run `insufficient_data`
   (`needed` names the pair and its conversion candidates): a run cannot carry unknown cash.
   Any booking that rounded to zero adds `swap_rounded_to_zero` (ADR-0088's demand).
-- **Conversion.** ADR-0088 section 5 at the fill's instant: the own-pair step at the fill's
+- **Conversion.** ADR-0088 section 5 at the instant of the fill: the own-pair step at the fill's
   reference mid, other pairs at their latest reading visible at that instant (a stale one used
-  and flagged `stale_price`); no route at all is `insufficient_data`.
+  and flagged `stale_price`); no route at all is `insufficient_data`. An entry and a market exit
+  at an open read at `o_t`, the fill's own instant. A close inside a bar (stop, target, stop-out)
+  reads swap bookings and other pairs' prices at the bar's open `o_t`, and the own-pair step at
+  the exit reference; reading at `c_t` would let prices from later in the bar into the exit. The
+  `period_end` valuation reads at `c_t`, where it is marked.
 - **Figures.** With `c` the conversion at exit, each rounded once (ADR-0088 section 3):
 
   ```
   pricePnl = (exit − entry) × units × c         (buy)
   pricePnl = (entry − exit) × units × c         (sell)
   pnl = pricePnl + Σ swap bookings
-  spread = spreadPips × pipSize × units × c
-  slippage = slippagePips × pipSize × units × c × (market fills of the operation)
+  spread = (s ÷ 2) × units × c × (fills of the operation that pay half a spread)
+  slippage = g × units × c × (market fills of the operation)
   ```
 
-  Spread and slippage are already inside `entry` and `exit`; their lines say how much, as B3's
-  `slippage` metric does. Cash changes only when an operation closes, by `pnl`.
+  An operation's `spread` charges half a spread per fill that pays one: a market entry and a
+  market exit a full spread together, a target's limit fill half, a `period_end` valuation none on
+  its side. Its `slippage` counts one slippage per market fill. Spread and slippage are already
+  inside `entry` and `exit`; their lines say how much, as B3's `slippage` metric does. Cash
+  changes only when an operation closes, by `pnl`.
 
 - **Sizing.** `fixed_risk` by ADR-0088 section 6's `unitsByRisk`, with `capital` the equity at
   the signal bar's close (never a declared capital), `budget = capital × fraction`, the entry at
@@ -496,11 +508,18 @@ level `± s ÷ 2` with no slippage. A `period_end` mark pays neither on its exit
   risk = (|entryReference − stop| + s + 2g) × units × c_entry
   ```
 
-  Zero units, or a capital at or below zero, is a missed entry `unsizeable`. A stop not strictly
-  on the losing side of the fill's mid, or a target not strictly on the winning side, is
-  `levels_crossed` (an `atr` reading of zero gives a zero distance and lands here). One
-  operation at a time: no pyramiding, and an entry signal while holding is ignored unless it is
-  a reversal.
+  `c_entry` is the conversion at the entry instant with the own-pair step read at the stop, as
+  ADR-0088 and `priceForexOperation` read it for `risk`. Only this reading makes a stop on a
+  non-gap bar with zero slippage realize exactly `−risk` for a pair such as USDJPY in a USD
+  account.
+
+  At the fill, an entry is checked in this order. `levels_crossed`: the stop not strictly on the
+  losing side of the fill's mid, or the target not strictly on the winning side (an `atr` reading
+  of zero gives a zero distance and lands here). `unsizeable`: the sizing capital at or below
+  zero. `insufficient_data`: no conversion route exists at the fill. `unsizeable`: the size
+  rounds to zero units. An operation sized beyond 100,000,000 units is `invalid_input` at
+  `config.initialCapital`, mirroring ADR-0088's bound on `priceForexOperation`. One operation at
+  a time: no pyramiding, and an entry signal while holding is ignored unless it is a reversal.
 
 - **Commission and tax (question 8).** Neither is modeled. The run assumes a spread-only account
   (the cost is in the spread; no per-trade commission), and Brazilian tax on gains made in a
@@ -533,7 +552,7 @@ it is left out until a run shows the note often enough to matter.
 ADR-0088 section 6's rule, with one pair per run: at each bar, the open operation is marked at
 the bar's adverse extreme (the low for a long, the high for a short), its used margin at that
 same price, the conversion's own-pair step at that price and any other pair at its reading
-visible at `o_t`; if `equity <= stopOutLevel × usedMargin`, the operation closes at that extreme
+visible at `o_t` (a close inside a bar reads there, section 6); if `equity <= stopOutLevel × usedMargin`, the operation closes at that extreme
 (less half the spread and the slippage, as any market fill) with reason `stop_out`. The operation
 is exposed to the bar it was filled in (step 2 of section 5).
 
@@ -543,10 +562,15 @@ stop (`low <= S` for a long), the account test is first made with the operation 
 stop's own fill reference (`S`, or the open on a gap, section 7): if the account is already
 stopped out there, the stop-out level lies between the open and that price, and the stop-out
 wins, at the extreme; otherwise the stop fills and the stop-out is not tested on that bar. When
-the bar does not reach the stop, the test is made at the extreme as above. A target touched in a
-bar whose extreme stops the account out loses to the stop-out (section 7, rule 3).
+the bar does not reach the stop, the test is made at the extreme as above.
+
+**A target the bar opened through is not tested.** Section 7, rule 2 fills it at the bar's first
+price, before any extreme, so no stop-out test is made on that bar. A target touched later in the
+bar (rule 4) loses to a stop-out its extreme reaches. A bar on which the stop was assumed first
+(rule 3) counts for `intrabar_stop_assumed` even when the stop-out then closes it.
+
 After a stop-out the run continues on the remaining cash; an entry with no positive equity is
-`unsizeable`. A gap can leave cash negative, which adds `negative_cash`.
+`unsizeable`. `negative_cash` is recorded whenever a close leaves cash below zero, a gap or not.
 
 ### 9. Equity, metrics and walk-forward (question 16)
 
@@ -848,10 +872,10 @@ touched.
    and frozen block (`scripts/check-adr-0013-frozen-block.sh`), `api.test.ts` arrays, note
    mirrors; `forex-backtest-invariants.property.test.ts` (I1 with only `truncated` changing, I3,
    I4, I5, and I7 prefix consistency up to a session `D`).
-7. The catalog file and `strategy-catalog.test.ts` in `apps/web/src/modules/forex`, with
-   `forex-types.ts`'s local `ForexPair` and `ForexTimeframe` stubs swapped for the contracts exports
-   (the import change its own comment anticipates): every entry parses, every reference has a
-   source, and each reference strategy runs through `runForexBacktest` on a committed scenario
+7. The catalog file and `strategy-catalog.test.ts` in `apps/web/src/modules/forex`
+   (`forex-types.ts` already takes `ForexPair` and `ForexTimeframe` from the contracts exports:
+   #425 swapped its local stubs before part 2, so this slice has none to replace): every entry
+   parses, every reference has a source, and each reference strategy runs through `runForexBacktest` on a committed scenario
    series built so its expected operations (entry and exit instants, prices, pnl, spread and swap to
    the minor unit, a Wednesday triple rollover crossed) are derived by hand in the test, not
    snapshotted.
@@ -869,6 +893,19 @@ provider candles are licensed to the user's own key (ADR-0084), so committing th
 redistribute them; and an expectation derived by hand from the rules is a stronger test than a
 snapshot of whatever the implementation produced. Recorded candles, if ever wanted, are a later
 ticket.
+
+**Clarified during implementation (2026-12-03).** Part 2's implementation fixed these rules
+inside the sections they belong to; the sections of part 1's text that changed are:
+
+- Section 3: `forex-calendar.ts` takes its timeframe type from the contracts export, not a stub.
+- Section 4: what `ForexEntrySignal.indicators` holds and in which order.
+- Section 6, Conversion: where a close inside a bar reads swap and other pairs' prices.
+- Section 6, Figures: the `spread` and `slippage` of an operation count fills.
+- Section 6, Sizing: `c_entry` and the order of the entry checks, including the 100,000,000-unit
+  bound.
+- Section 8: the stop-out test at the stop's reference, the target the bar opened through,
+  `intrabar_stop_assumed` and `negative_cash`.
+- Delivery, part 2, item 7: the stub swap was already done.
 
 ## Considered options
 
