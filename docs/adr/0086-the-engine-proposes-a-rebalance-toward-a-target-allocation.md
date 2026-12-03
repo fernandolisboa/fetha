@@ -193,7 +193,7 @@ carries the version that computed it in `provenance.engineVersion`, and a later 
 ## Consequences
 
 - The edge PR must: store targets and policies (mirroring `rebalanceModes`, `lotRules` and
-  `orderMarkets` in `packages/contracts` with a drift test, as for every persisted engine
+  `tradeMarkets` in `packages/contracts` with a drift test, as for every persisted engine
   vocabulary, ADR-0013 #91 addendum); supply each ticker's round lot; decide when a policy is
   due; pass non-negative cash that already includes any contribution; sum the sell trades of
   common shares for the exemption warning; turn a fractional trade into its `F` ticker for

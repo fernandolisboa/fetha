@@ -896,13 +896,13 @@ export const lotRules = [
   "round_lot_only",
 ] as const satisfies readonly LotRule[];
 
-export type OrderMarket = "round_lot" | "fractional";
-export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
+export type TradeMarket = "round_lot" | "fractional";
+export const tradeMarkets = ["round_lot", "fractional"] as const satisfies readonly TradeMarket[];
 
 export type RebalanceTrade = {
   ticker: Ticker;
   side: Side;
-  market: OrderMarket;
+  market: TradeMarket;
   quantity: Quantity;
   price: DecimalString;
   value: Centavos;

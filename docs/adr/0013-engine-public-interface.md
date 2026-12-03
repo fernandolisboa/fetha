@@ -954,13 +954,13 @@ export const lotRules = [
   "round_lot_only",
 ] as const satisfies readonly LotRule[];
 
-export type OrderMarket = "round_lot" | "fractional";
-export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
+export type TradeMarket = "round_lot" | "fractional";
+export const tradeMarkets = ["round_lot", "fractional"] as const satisfies readonly TradeMarket[];
 
 export type RebalanceTrade = {
   ticker: Ticker;
   side: Side;
-  market: OrderMarket;
+  market: TradeMarket;
   quantity: Quantity;
   price: DecimalString;
   value: Centavos;
@@ -3655,7 +3655,7 @@ and its provenance carries `dataVersion: null`, no dataset notes and no truncati
 `ProposeRebalanceInput`, `RebalanceAsset`, `RebalancePolicy`, `RebalanceProposal`,
 `RebalanceTrade`, `RebalanceLine`, `AllocationDrift`, and three vocabularies with their
 `as const` arrays — `RebalanceMode`/`rebalanceModes`, `LotRule`/`lotRules`,
-`OrderMarket`/`orderMarkets`. A proposal's `trades` are trades Fetha proposes, never orders it
+`TradeMarket`/`tradeMarkets`. A proposal's `trades` are trades Fetha proposes, never orders it
 sends (ADR-0003). Every input is validated whole and refused as `invalid_input` (weights or a
 band finer than six places or not summing to exactly 1, a price finer than a centavo, negative
 cash, a duplicated ticker, an unsafe total, ...); nothing is defaulted, so the artifact carries

@@ -3,7 +3,7 @@ import type { CostModel, DecimalString } from "@fetha/contracts";
 import type {
   AllocationDrift,
   LotRule,
-  OrderMarket,
+  TradeMarket,
   ProposeRebalanceInput,
   RebalanceAsset,
   RebalanceLine,
@@ -31,7 +31,7 @@ type Holding = {
   gap: Decimal;
 };
 
-type Slice = { market: OrderMarket; quantity: number };
+type Slice = { market: TradeMarket; quantity: number };
 
 function isWeight(value: Decimal): boolean {
   return value.gte(0) && value.lte(1) && value.decimalPlaces() <= RATIO_SCALE;
@@ -170,7 +170,7 @@ function buyTrades(
 ): RebalanceTrade[] {
   const { roundLot } = holding.asset;
   const desired = holding.gap.div(holding.priceCentavos).floor().toNumber();
-  const priced = (market: OrderMarket, quantity: number): RebalanceTrade =>
+  const priced = (market: TradeMarket, quantity: number): RebalanceTrade =>
     trade(holding, "buy", { market, quantity }, input.costModel);
   const keep = (t: RebalanceTrade): boolean => t.value >= input.policy.minimumTrade;
 

@@ -31,7 +31,7 @@ import {
   noteCodes,
   optionLiquidityLabels,
   optionRights,
-  orderMarkets,
+  tradeMarkets,
   priceSources,
   pricingModels,
   rangeLabels,
@@ -81,7 +81,7 @@ import {
   type OperationPricing,
   type OptionLiquidityLabel,
   type OptionRight,
-  type OrderMarket,
+  type TradeMarket,
   type PortfolioValuation,
   type Position,
   type PriceSource,
@@ -471,8 +471,8 @@ describe("closed vocabularies", () => {
     expect(rebalanceModes).toEqual(["sell_and_buy", "buy_only"]);
     expectTypeOf<(typeof lotRules)[number]>().toEqualTypeOf<LotRule>();
     expect(lotRules).toEqual(["round_lot_and_fractional", "round_lot_only"]);
-    expectTypeOf<(typeof orderMarkets)[number]>().toEqualTypeOf<OrderMarket>();
-    expect(orderMarkets).toEqual(["round_lot", "fractional"]);
+    expectTypeOf<(typeof tradeMarkets)[number]>().toEqualTypeOf<TradeMarket>();
+    expect(tradeMarkets).toEqual(["round_lot", "fractional"]);
   });
 
   it.each([
@@ -511,7 +511,7 @@ describe("closed vocabularies", () => {
     ["optionLiquidityLabels", optionLiquidityLabels],
     ["rebalanceModes", rebalanceModes],
     ["lotRules", lotRules],
-    ["orderMarkets", orderMarkets],
+    ["tradeMarkets", tradeMarkets],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });
