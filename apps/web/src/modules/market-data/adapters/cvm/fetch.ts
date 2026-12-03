@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 
-import type { ParsedCompanyFilings, ParsedCompanyTickers } from "./parser";
-import { parseFcaTickers, parseIpeFilings } from "./parser";
+import type { ParsedCompanyFilings, ParsedCompanySectors, ParsedCompanyTickers } from "./parser";
+import { parseFcaSectors, parseFcaTickers, parseIpeFilings } from "./parser";
 
 export class CvmFetchError extends Error {
   constructor(
@@ -29,56 +29,71 @@ export function fcaFileUrl(year: number): string {
 }
 
 // `null` when CVM has not generated that year's file yet (404), which is
-// expected for the current year in its first days.
-async function fetchZipEntry(
+// expected for the current year in its first days. Only the named entries
+// are inflated, each within the entry cap.
+async function fetchZipEntries(
   url: string,
-  entryName: string,
+  entryNames: readonly string[],
   fetchImpl: typeof fetch,
-): Promise<string | null> {
+): Promise<Map<string, string> | null> {
+  const label = entryNames.join(", ");
   const response = await fetchImpl(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (response.status === 404) {
     return null;
   }
   if (!response.ok) {
-    throw new CvmFetchError(`CVM fetch failed for ${entryName}`, response.status);
+    throw new CvmFetchError(`CVM fetch failed for ${label}`, response.status);
   }
   if (Number(response.headers.get("content-length") ?? 0) > MAX_ZIP_BYTES) {
-    throw new CvmFetchError(`CVM zip for ${entryName} is too large`);
+    throw new CvmFetchError(`CVM zip for ${label} is too large`);
   }
   const zipBytes = new Uint8Array(await response.arrayBuffer());
   if (zipBytes.byteLength > MAX_ZIP_BYTES) {
-    throw new CvmFetchError(`CVM zip for ${entryName} is too large`);
+    throw new CvmFetchError(`CVM zip for ${label} is too large`);
   }
   const entries = unzipSync(zipBytes, {
-    filter: (file) => file.name === entryName && file.originalSize <= MAX_ENTRY_BYTES,
+    filter: (file) => entryNames.includes(file.name) && file.originalSize <= MAX_ENTRY_BYTES,
   });
-  const bytes = entries[entryName];
-  if (!bytes) {
-    throw new CvmFetchError(`CVM zip has no usable ${entryName}`);
+  const decoder = new TextDecoder("latin1");
+  const contents = new Map<string, string>();
+  for (const entryName of entryNames) {
+    const bytes = entries[entryName];
+    if (!bytes) {
+      throw new CvmFetchError(`CVM zip has no usable ${entryName}`);
+    }
+    contents.set(entryName, decoder.decode(bytes));
   }
-  return new TextDecoder("latin1").decode(bytes);
+  return contents;
 }
 
 export async function fetchIpeFilings(
   year: number,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ParsedCompanyFilings | null> {
-  const content = await fetchZipEntry(
-    ipeFileUrl(year),
-    `ipe_cia_aberta_${String(year)}.csv`,
-    fetchImpl,
-  );
-  return content === null ? null : parseIpeFilings(content);
+  const entryName = `ipe_cia_aberta_${String(year)}.csv`;
+  const contents = await fetchZipEntries(ipeFileUrl(year), [entryName], fetchImpl);
+  return contents === null ? null : parseIpeFilings(contents.get(entryName) ?? "");
 }
 
-export async function fetchFcaTickers(
+export interface ParsedFca {
+  tickers: ParsedCompanyTickers;
+  sectors: ParsedCompanySectors;
+}
+
+// The securities table maps codes to companies (docs/adr/0060), the general
+// table files each company's activity (docs/adr/0087).
+export async function fetchFca(
   year: number,
   fetchImpl: typeof fetch = fetch,
-): Promise<ParsedCompanyTickers | null> {
-  const content = await fetchZipEntry(
-    fcaFileUrl(year),
-    `fca_cia_aberta_valor_mobiliario_${String(year)}.csv`,
-    fetchImpl,
-  );
-  return content === null ? null : parseFcaTickers(content);
+): Promise<ParsedFca | null> {
+  const securities = `fca_cia_aberta_valor_mobiliario_${String(year)}.csv`;
+  const general = `fca_cia_aberta_geral_${String(year)}.csv`;
+  const contents = await fetchZipEntries(fcaFileUrl(year), [securities, general], fetchImpl);
+  if (contents === null) {
+    return null;
+  }
+  return {
+    tickers: parseFcaTickers(contents.get(securities) ?? ""),
+    sectors: parseFcaSectors(contents.get(general) ?? ""),
+  };
 }

@@ -12,6 +12,10 @@ import {
   candleForms,
   capabilityVocabularies,
   closeReasonKinds,
+  companyFundamentalsFlags,
+  companyFundamentalsStatuses,
+  companyRankingExclusions,
+  companySectors,
   decisionKinds,
   decisionOriginKinds,
   ENGINE_VERSION,
@@ -44,8 +48,12 @@ import {
   scoreSubjects,
   settlementOutcomes,
   settlementStyles,
+  shareClasses,
   signalKinds,
   simulatedOperationStatuses,
+  statementBases,
+  statementCharts,
+  statementForms,
   trendLabels,
   truncationReasons,
   unsizeableReasons,
@@ -57,6 +65,12 @@ import {
   type CapabilityVocabulary,
   type CandleForm,
   type CloseReasonKind,
+  type CompanyFundamentalsFlag,
+  type CompanyFundamentalsReading,
+  type CompanyFundamentalsStatus,
+  type CompanyRanking,
+  type CompanyRankingExclusion,
+  type CompanySector,
   type DataWindow,
   type DecisionKind,
   type DecisionOriginKind,
@@ -108,10 +122,14 @@ import {
   type SettlementOutcome,
   type SettlementProposal,
   type SettlementStyle,
+  type ShareClass,
   type Side,
   type SignalKind,
   type SimulatedOperation,
   type SimulatedOperationStatus,
+  type StatementBasis,
+  type StatementChart,
+  type StatementForm,
   type TradingSession,
   type TrendLabel,
   type TruncationReason,
@@ -126,7 +144,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the fifteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest)", () => {
+  it("exposes exactly the seventeen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -143,6 +161,8 @@ describe("engine public interface", () => {
       | "priceForexOperation"
       | "markForexAccount"
       | "runForexBacktest"
+      | "companyFundamentals"
+      | "rankCompanies"
     >();
   });
 
@@ -152,7 +172,7 @@ describe("engine public interface", () => {
     expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
   });
 
-  it("makes every one of the twelve computations async and wrapped in a Result", () => {
+  it("makes every one of the fourteen computations async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -186,6 +206,12 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["runForexBacktest"]>>().toEqualTypeOf<
       Promise<Result<ForexBacktestRun>>
+    >();
+    expectTypeOf<ReturnType<Engine["companyFundamentals"]>>().toEqualTypeOf<
+      Promise<Result<CompanyFundamentalsReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["rankCompanies"]>>().toEqualTypeOf<
+      Promise<Result<CompanyRanking>>
     >();
   });
 
@@ -550,6 +576,55 @@ describe("closed vocabularies", () => {
     expect(MAX_FOREX_BACKTEST_BARS).toBe(20000);
   });
 
+  it("enumerates the company fundamentals vocabularies (ADR-0087)", () => {
+    expectTypeOf<(typeof companySectors)[number]>().toEqualTypeOf<CompanySector>();
+    expect(companySectors).toEqual(["financial", "utility", "other"]);
+    expectTypeOf<(typeof shareClasses)[number]>().toEqualTypeOf<ShareClass>();
+    expect(shareClasses).toEqual(["on", "pn", "unit"]);
+    expectTypeOf<(typeof statementForms)[number]>().toEqualTypeOf<StatementForm>();
+    expect(statementForms).toEqual(["quarterly", "annual"]);
+    expectTypeOf<(typeof statementBases)[number]>().toEqualTypeOf<StatementBasis>();
+    expect(statementBases).toEqual(["consolidated", "individual"]);
+    expectTypeOf<(typeof statementCharts)[number]>().toEqualTypeOf<StatementChart>();
+    expect(statementCharts).toEqual(["standard", "financial"]);
+    expectTypeOf<
+      (typeof companyFundamentalsStatuses)[number]
+    >().toEqualTypeOf<CompanyFundamentalsStatus>();
+    expect(companyFundamentalsStatuses).toEqual([
+      "computed",
+      "financial",
+      "no_statement",
+      "stale_statement",
+      "incomplete_statement",
+      "no_price",
+      "no_share_count",
+    ]);
+    expectTypeOf<
+      (typeof companyFundamentalsFlags)[number]
+    >().toEqualTypeOf<CompanyFundamentalsFlag>();
+    expect(companyFundamentalsFlags).toEqual([
+      "priced_at_other_class",
+      "unlisted_class_estimated",
+      "share_count_unconfirmed",
+    ]);
+    expectTypeOf<
+      (typeof companyRankingExclusions)[number]
+    >().toEqualTypeOf<CompanyRankingExclusion>();
+    expect(companyRankingExclusions).toEqual([
+      "financial",
+      "utility",
+      "no_statement",
+      "stale_statement",
+      "incomplete_statement",
+      "no_price",
+      "no_share_count",
+      "non_positive_ebit",
+      "non_positive_enterprise_value",
+      "non_positive_capital",
+      "below_liquidity",
+    ]);
+  });
+
   it.each([
     ["engineErrorCodes", engineErrorCodes],
     ["unsizeableReasons", unsizeableReasons],
@@ -590,6 +665,14 @@ describe("closed vocabularies", () => {
     ["forexCloseReasons", forexCloseReasons],
     ["forexMissedEntryReasons", forexMissedEntryReasons],
     ["forexSignalLevelKinds", forexSignalLevelKinds],
+    ["companySectors", companySectors],
+    ["shareClasses", shareClasses],
+    ["statementForms", statementForms],
+    ["statementBases", statementBases],
+    ["statementCharts", statementCharts],
+    ["companyFundamentalsStatuses", companyFundamentalsStatuses],
+    ["companyFundamentalsFlags", companyFundamentalsFlags],
+    ["companyRankingExclusions", companyRankingExclusions],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });

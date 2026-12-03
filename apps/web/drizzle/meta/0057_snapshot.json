@@ -1,5 +1,5 @@
 {
-  "id": "82c4d3bf-9c33-474a-95c9-3fc36a28fce2",
+  "id": "b8342066-9d72-4149-bb29-232fa9af9dc4",
   "prevId": "90b772b2-c221-47eb-bea3-01249cdb65c4",
   "version": "7",
   "dialect": "postgresql",
@@ -3033,56 +3033,6 @@
           "notNull": true,
           "default": "'practice'"
         },
-        "account_currency": {
-          "name": "account_currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'USD'"
-        },
-        "capital_minor": {
-          "name": "capital_minor",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "risk_fraction": {
-          "name": "risk_fraction",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "leverage": {
-          "name": "leverage",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "slippage_pips": {
-          "name": "slippage_pips",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "spread_pips": {
-          "name": "spread_pips",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pair_overrides": {
-          "name": "pair_overrides",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "enabled_strategies": {
-          "name": "enabled_strategies",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3129,40 +3079,64 @@
         "forex_settings_oanda_environment": {
           "name": "forex_settings_oanda_environment",
           "value": "\"forex_settings\".\"oanda_environment\" in ('practice', 'live')"
-        },
-        "forex_settings_account_currency": {
-          "name": "forex_settings_account_currency",
-          "value": "\"forex_settings\".\"account_currency\" in ('USD', 'EUR', 'GBP', 'CHF', 'CAD', 'AUD', 'NZD', 'JPY', 'BRL')"
-        },
-        "forex_settings_capital_minor": {
-          "name": "forex_settings_capital_minor",
-          "value": "\"forex_settings\".\"capital_minor\" > 0"
-        },
-        "forex_settings_risk_fraction": {
-          "name": "forex_settings_risk_fraction",
-          "value": "\"forex_settings\".\"risk_fraction\" between 0.001 and 0.05"
-        },
-        "forex_settings_leverage": {
-          "name": "forex_settings_leverage",
-          "value": "\"forex_settings\".\"leverage\" between 1 and 50"
-        },
-        "forex_settings_slippage_pips": {
-          "name": "forex_settings_slippage_pips",
-          "value": "\"forex_settings\".\"slippage_pips\" between 0 and 10"
-        },
-        "forex_settings_spread_pips": {
-          "name": "forex_settings_spread_pips",
-          "value": "\"forex_settings\".\"spread_pips\" > 0 and \"forex_settings\".\"spread_pips\" <= 100"
-        },
-        "forex_settings_pair_overrides": {
-          "name": "forex_settings_pair_overrides",
-          "value": "jsonb_typeof(\"forex_settings\".\"pair_overrides\") = 'object'"
-        },
-        "forex_settings_enabled_strategies": {
-          "name": "forex_settings_enabled_strategies",
-          "value": "jsonb_typeof(\"forex_settings\".\"enabled_strategies\") = 'array'"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.company_fundamentals": {
+      "name": "company_fundamentals",
+      "schema": "",
+      "columns": {
+        "cnpj": {
+          "name": "cnpj",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "session": {
+          "name": "session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company_name": {
+          "name": "company_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tickers": {
+          "name": "tickers",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reading": {
+          "name": "reading",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_url": {
+          "name": "document_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.lesson_progress": {
@@ -3470,6 +3444,48 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.company_sectors": {
+      "name": "company_sectors",
+      "schema": "",
+      "columns": {
+        "cnpj": {
+          "name": "cnpj",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sector": {
+          "name": "sector",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_date": {
+          "name": "reference_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "company_sectors_sector_check": {
+          "name": "company_sectors_sector_check",
+          "value": "\"company_sectors\".\"sector\" in ('financial', 'utility', 'other')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.company_statements": {
       "name": "company_statements",
       "schema": "",
@@ -3624,6 +3640,60 @@
           "primaryKey": false,
           "notNull": false
         },
+        "equity_method_income_quarter": {
+          "name": "equity_method_income_quarter",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "equity_method_income_year_to_date": {
+          "name": "equity_method_income_year_to_date",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "non_controlling_interest": {
+          "name": "non_controlling_interest",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_term_receivables": {
+          "name": "long_term_receivables",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_term_inventories": {
+          "name": "long_term_inventories",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "long_term_biological_assets": {
+          "name": "long_term_biological_assets",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "investment_property": {
+          "name": "investment_property",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "intangibles": {
+          "name": "intangibles",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goodwill": {
+          "name": "goodwill",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
         "shares_on": {
           "name": "shares_on",
           "type": "numeric(20, 0)",
@@ -3641,6 +3711,30 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "filed_on_capital": {
+          "name": "filed_on_capital",
+          "type": "numeric(20, 0)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_pn_capital": {
+          "name": "filed_pn_capital",
+          "type": "numeric(20, 0)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_on_treasury": {
+          "name": "filed_on_treasury",
+          "type": "numeric(20, 0)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filed_pn_treasury": {
+          "name": "filed_pn_treasury",
+          "type": "numeric(20, 0)",
+          "primaryKey": false,
+          "notNull": false
         },
         "document_url": {
           "name": "document_url",
@@ -3817,6 +3911,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "lines_version": {
+          "name": "lines_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "read_at": {
           "name": "read_at",
@@ -4042,6 +4143,52 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.listed_shares": {
+      "name": "listed_shares",
+      "schema": "",
+      "columns": {
+        "ticker": {
+          "name": "ticker",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "share_class": {
+          "name": "share_class",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shares": {
+          "name": "shares",
+          "type": "numeric(20, 0)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session": {
+          "name": "session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "listed_shares_share_class_check": {
+          "name": "listed_shares_share_class_check",
+          "value": "\"listed_shares\".\"share_class\" in ('on', 'pn', 'unit')"
+        },
+        "listed_shares_shares_check": {
+          "name": "listed_shares_shares_check",
+          "value": "\"listed_shares\".\"shares\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.macro_points": {

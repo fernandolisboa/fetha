@@ -4,7 +4,7 @@ import path from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 
-import { CvmFetchError, fcaFileUrl, fetchFcaTickers, fetchIpeFilings, ipeFileUrl } from "./fetch";
+import { CvmFetchError, fcaFileUrl, fetchFca, fetchIpeFilings, ipeFileUrl } from "./fetch";
 
 function readFixtureBytes(name: string): Uint8Array {
   return new Uint8Array(readFileSync(path.join(import.meta.dirname, "fixtures", name)));
@@ -71,26 +71,50 @@ describe("fetchIpeFilings", () => {
   });
 });
 
-describe("fetchFcaTickers", () => {
-  it("reads only the securities table out of the FCA zip", async () => {
+describe("fetchFca", () => {
+  it("reads only the securities and general tables out of the FCA zip, in one download", async () => {
     const { fetchImpl, urls } = fetchReturning(() =>
       zipResponse({
         "fca_cia_aberta_2026.csv": new TextEncoder().encode("unrelated"),
         "fca_cia_aberta_valor_mobiliario_2026.csv": readFixtureBytes(
           "fca-valor-mobiliario-sample.csv",
         ),
+        "fca_cia_aberta_geral_2026.csv": readFixtureBytes("fca-geral-sample.csv"),
       }),
     );
 
-    const parsed = await fetchFcaTickers(2026, fetchImpl);
+    const parsed = await fetchFca(2026, fetchImpl);
 
     expect(urls).toEqual([fcaFileUrl(2026)]);
-    expect(parsed?.tickers.map((ticker) => ticker.ticker)).toEqual([
+    expect(parsed?.tickers.tickers.map((ticker) => ticker.ticker)).toEqual([
       "PETR3",
       "PETR4",
       "VALE3",
       "TGMA3",
       "ENGI11",
     ]);
+    expect(parsed?.sectors.sectors).toHaveLength(7);
+    expect(parsed?.sectors.sectors.find((row) => row.cnpj === "00864214000106")).toMatchObject({
+      activity: "Emp. Adm. Part. - Energia Elétrica",
+      sector: "utility",
+    });
+  });
+
+  it("fails when the zip lacks the general table", async () => {
+    const { fetchImpl } = fetchReturning(() =>
+      zipResponse({
+        "fca_cia_aberta_valor_mobiliario_2026.csv": readFixtureBytes(
+          "fca-valor-mobiliario-sample.csv",
+        ),
+      }),
+    );
+
+    await expect(fetchFca(2026, fetchImpl)).rejects.toThrow(/fca_cia_aberta_geral_2026\.csv/);
+  });
+
+  it("returns null while CVM has not generated the year's file", async () => {
+    const { fetchImpl } = fetchReturning(() => new Response("not found", { status: 404 }));
+
+    await expect(fetchFca(2027, fetchImpl)).resolves.toBeNull();
   });
 });

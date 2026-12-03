@@ -91,7 +91,10 @@ function strikeEpochKey(epoch: StrikeEpoch): string {
 // `as_of` moves only backward on conflict (`LEAST`) — the same monotonic
 // rule ADR-0017 uses for `option_series.as_of` itself, so a re-ingested
 // older snapshot can never erase a newer epoch a later run already recorded.
-async function upsertStrikeEpochs(db: Database, epochs: StrikeEpoch[]): Promise<void> {
+async function upsertStrikeEpochs(
+  db: Database | Transaction,
+  epochs: StrikeEpoch[],
+): Promise<void> {
   const deduped = dedupeByKey(epochs, strikeEpochKey);
   if (deduped.length === 0) {
     return;
@@ -140,7 +143,7 @@ export async function boundOptionStrikeEpochs(
 // registry snapshot can never erase a newer as_of a later run already
 // recorded, while ticker/underlying/right/strike/expiry/style stay current.
 export async function upsertOptionSeries(
-  db: Database,
+  db: Database | Transaction,
   asOf: Date,
   rows: InstrumentOptionSeries[],
 ): Promise<number> {

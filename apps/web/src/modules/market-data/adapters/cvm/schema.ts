@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import {
   companyFilingCategoryValues,
+  companySectorValues,
   shareCountScaleValues,
   statementBasisValues,
   statementChartValues,
@@ -40,6 +41,15 @@ export const companyTickerSchema = z.object({
   referenceDate: sessionDateSchema,
 });
 export type CompanyTicker = z.infer<typeof companyTickerSchema>;
+
+// A company's activity from the FCA's general table (docs/adr/0087).
+export const companySectorSchema = z.object({
+  cnpj: cnpjSchema,
+  activity: z.string().min(1).max(200).nullable(),
+  sector: z.enum(companySectorValues),
+  referenceDate: sessionDateSchema,
+});
+export type CompanySectorEntry = z.infer<typeof companySectorSchema>;
 
 export const statementFormSchema = z.enum(statementFormValues);
 
@@ -112,9 +122,22 @@ export const companyStatementSchema = z.object({
   shortTermDebt: decimalStringSchema.nullable(),
   longTermDebt: decimalStringSchema.nullable(),
   equity: decimalStringSchema.nullable(),
+  equityMethodIncomeQuarter: decimalStringSchema.nullable(),
+  equityMethodIncomeYearToDate: decimalStringSchema.nullable(),
+  nonControllingInterest: decimalStringSchema.nullable(),
+  longTermReceivables: decimalStringSchema.nullable(),
+  longTermInventories: decimalStringSchema.nullable(),
+  longTermBiologicalAssets: decimalStringSchema.nullable(),
+  investmentProperty: decimalStringSchema.nullable(),
+  intangibles: decimalStringSchema.nullable(),
+  goodwill: decimalStringSchema.nullable(),
   sharesOn: shareCountSchema.nullable(),
   sharesPn: shareCountSchema.nullable(),
   shareCountScale: z.enum(shareCountScaleValues),
+  filedOnCapital: shareCountSchema.nullable(),
+  filedPnCapital: shareCountSchema.nullable(),
+  filedOnTreasury: shareCountSchema.nullable(),
+  filedPnTreasury: shareCountSchema.nullable(),
   documentUrl: radDocumentUrlSchema.nullable(),
 });
 export type CompanyStatement = z.infer<typeof companyStatementSchema>;

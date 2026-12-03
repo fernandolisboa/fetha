@@ -626,3 +626,12 @@ Session-bound, one read shared by every gap session of an invocation, and out of
 like `cvm_filings`. It runs last, after `ptax`, with its own 80% start budget and an 85% deadline
 for starting each file; files left unread make the session `pending`. Only the owner's manual
 trigger backfills past years, one per run. ADR-0083 has the details.
+
+## Addendum: `instruments` also writes listed shares, `cvm_filings` company sectors (2026-12-03, #409, ADR-0087)
+
+No new source. `instruments` keeps the registry's cash share rows as `listed_shares` (the number of
+shares issued per ticker, newest file only) in the same transaction as the session's option series,
+and when that table is empty it reads once more the registry of the newest session it has already
+ingested. `cvm_filings` also reads the FCA's general table into `company_sectors`. Both row counts
+join their source's own. A nightly step after the sources, not a source, computes the fundamentals
+snapshot from them (ADR-0087).
