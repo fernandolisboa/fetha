@@ -1,3 +1,4 @@
+import { Decimal } from "decimal.js";
 import type { DecimalString, ForexStrategyEvidence } from "@fetha/contracts";
 import type {
   AccountMoney,
@@ -88,10 +89,18 @@ export type ForexIdeaCardModel = {
     spread: { pips: string; cost: string; sourceLabel: string } | null;
     slippagePips: string;
     swapPerNight: string | null;
+    swapNotModeled: boolean;
+    timeLimitLabel: string;
     timeLimitDate: string;
   };
   brl:
-    | { status: "ok"; text: string; stale: boolean }
+    | {
+        status: "ok";
+        amount: string;
+        ptax: { rate: string; date: string } | null;
+        stale: boolean;
+        text: string;
+      }
     | { status: "missing"; text: string }
     | { status: "not_needed" };
   details: {
@@ -130,6 +139,13 @@ function sentenceOf(
   );
 }
 
+// ADR-0090 section 7 shows "PTAX 5,4300", four decimals, whatever the engine's own conversion
+// step carries (`exchange_rates.rate` is `numeric(18, 8)`, so the step's price is never shorter).
+const PTAX_DISPLAY_DECIMALS = 4;
+
+// docs/adr/0090 section 7: the sentence carries only the BRL amount in its parenthesis; the PTAX
+// rate, date and staleness stay on the card's own BRL line (`text`), never nested inside another
+// parenthesis.
 function brlModel(brl: ForexBrlRisk): ForexIdeaCardModel["brl"] {
   switch (brl.status) {
     case "not_needed":
@@ -138,22 +154,34 @@ function brlModel(brl: ForexBrlRisk): ForexIdeaCardModel["brl"] {
       return { status: "missing", text: c.brl.missing };
     case "ok": {
       const amount = moneyAbs(brl.risk);
-      const base =
+      const ptax =
         brl.rate === undefined || brl.asOf === undefined
-          ? c.brl.amountOnly(amount)
-          : c.brl.amount(
-              amount,
-              formatDecimal(brl.rate, literalDecimalPlaces(brl.rate)),
-              formatSessionDate(brl.asOf),
-            );
-      const text = `${base}${brl.stale ? ` (${c.brl.stale})` : ""}`;
-      return { status: "ok", text, stale: brl.stale };
+          ? null
+          : {
+              rate: formatDecimal(brl.rate, PTAX_DISPLAY_DECIMALS),
+              date: formatSessionDate(brl.asOf),
+            };
+      const text = [
+        amount,
+        ptax === null ? null : c.brl.ptax(ptax.rate, ptax.date),
+        brl.stale ? c.brl.stale : null,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(" · ");
+      return { status: "ok", amount, ptax, stale: brl.stale, text };
     }
   }
 }
 
 function marginSourceLabel(source: ForexOperationPricing["margin"]["source"]): string {
   return c.size.marginSource[MARGIN_SOURCE_KEY[source]];
+}
+
+// ADR-0090 section 6, item 5: the leverage figure as a whole number when it is one, else two
+// decimals (OANDA's own rate-derived leverage is rarely whole).
+function formatLeverage(value: DecimalString): string {
+  const decimal = new Decimal(value);
+  return formatDecimal(value, decimal.isInteger() ? 0 : 2);
 }
 
 // docs/adr/0090 section 6, items 1-6 and 8 (minus the chart): the card's display model built only
@@ -168,13 +196,13 @@ export function forexIdeaCardModel(
   const { pricing, signal, timeLimit } = idea;
   const title = c.title(signal.side, forexPairLabel(idea.pair));
   const brlInfo = brlModel(brl);
-  const brlText = brlInfo.status === "ok" ? brlInfo.text : null;
+  const brlAmount = brlInfo.status === "ok" ? brlInfo.amount : null;
 
   return {
     title,
     evidence,
     strategyName,
-    sentence: sentenceOf(title, pricing, signal, brlText, idea.timeframe, timeLimit.bars),
+    sentence: sentenceOf(title, pricing, signal, brlAmount, idea.timeframe, timeLimit.bars),
     figures: {
       risk: pricing.risk === null ? "—" : moneyAbs(pricing.risk),
       reward: pricing.reward === null ? c.figures.noTarget : moneyAbs(pricing.reward),
@@ -203,7 +231,7 @@ export function forexIdeaCardModel(
       lots: formatDecimal(pricing.lots, 2),
       margin: {
         required: moneyAbs(pricing.margin.required),
-        leverage: formatDecimal(pricing.margin.leverage, 2),
+        leverage: formatLeverage(pricing.margin.leverage),
         sourceLabel: marginSourceLabel(pricing.margin.source),
       },
     },
@@ -218,13 +246,18 @@ export function forexIdeaCardModel(
             },
       slippagePips: formatPips(idea.slippagePips),
       swapPerNight: pricing.swapPerNight === null ? null : moneyAbs(pricing.swapPerNight),
-      timeLimitDate: c.costs.timeLimit(formatDateTime(new Date(timeLimit.endAt))),
+      swapNotModeled: pricing.notes.some((note) => note.code === "swap_not_modeled"),
+      timeLimitLabel: c.costs.timeLimitLabel,
+      timeLimitDate: formatDateTime(new Date(timeLimit.endAt)),
     },
     brl: brlInfo,
     details: {
       indicators: signal.indicators.map((reading) => ({
         label: indicatorText(reading.indicator),
-        value: reading.value,
+        value:
+          reading.value === null
+            ? null
+            : formatDecimal(reading.value, literalDecimalPlaces(reading.value)),
       })),
       notes: [...new Set(pricing.notes.map((note) => noteCopy(note.code)))],
     },

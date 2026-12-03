@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { formatDateTime } from "@/lib/format/date-time";
 
 import type { ForexIdeaCardModel } from "../idea-card-model";
 import type { ForexIdeaOutcomeCopy } from "../forex-ideas-view";
@@ -102,9 +103,27 @@ function ForexIdeaSize({ model }: { model: ForexIdeaCardModel }) {
       <Figure
         label={c.size.margin}
         value={size.margin.required}
-        hint={`${size.margin.leverage} · ${size.margin.sourceLabel}`}
+        hint={c.size.marginHint(size.margin.leverage, size.margin.sourceLabel)}
       />
     </dl>
+  );
+}
+
+// ADR-0090 section 7's BRL line, with only the numbers (the amount, the PTAX rate and its date)
+// in `--font-mono` tabular, the words around them in the body font (DESIGN.md).
+function ForexIdeaBrlLine({ brl }: { brl: Extract<ForexIdeaCardModel["brl"], { status: "ok" }> }) {
+  return (
+    <span className="text-muted-foreground text-xs">
+      <span className="font-mono tabular-nums">{brl.amount}</span>
+      {brl.ptax !== null ? (
+        <>
+          {" · "}
+          {c.brl.ptaxLabel} <span className="font-mono tabular-nums">{brl.ptax.rate}</span>{" "}
+          {c.brl.ptaxOf} <span className="font-mono tabular-nums">{brl.ptax.date}</span>
+        </>
+      ) : null}
+      {brl.stale ? ` · ${c.brl.stale}` : null}
+    </span>
   );
 }
 
@@ -126,17 +145,20 @@ function ForexIdeaCosts({ model }: { model: ForexIdeaCardModel }) {
           <span className="text-muted-foreground">{c.costs.slippage}: </span>
           <span className="font-mono tabular-nums">{costs.slippagePips}</span>
         </span>
-        <span>
-          <span className="text-muted-foreground">{c.costs.swapPerNight}: </span>
-          <span className="font-mono tabular-nums">{costs.swapPerNight ?? "—"}</span>
-        </span>
+        {costs.swapNotModeled ? (
+          <span className="text-muted-foreground">{c.costs.swapNotModeled}</span>
+        ) : (
+          <span>
+            <span className="text-muted-foreground">{c.costs.swapPerNight}: </span>
+            <span className="font-mono tabular-nums">{costs.swapPerNight ?? "—"}</span>
+          </span>
+        )}
       </div>
-      <span className="text-muted-foreground font-mono text-xs tabular-nums">
-        {costs.timeLimitDate}
+      <span className="text-muted-foreground text-xs">
+        {costs.timeLimitLabel} <span className="font-mono tabular-nums">{costs.timeLimitDate}</span>
       </span>
-      {brl.status === "ok" ? (
-        <span className="font-mono text-xs tabular-nums">{brl.text}</span>
-      ) : brl.status === "missing" ? (
+      {brl.status === "ok" ? <ForexIdeaBrlLine brl={brl} /> : null}
+      {brl.status === "missing" ? (
         <span className="text-muted-foreground text-xs">{brl.text}</span>
       ) : null}
     </div>
@@ -212,10 +234,21 @@ export function ForexIdeaCard({ model, badge }: { model: ForexIdeaCardModel; bad
   );
 }
 
-export function ForexIdeaOpenBadge({ barsOpen }: { barsOpen: number }) {
+// docs/adr/0090 section 8: "o sinal continua (<time>)" only while this click's own signal run
+// named this idea as the one still holding (`continuingAt`); otherwise the generic "aberta há N
+// barras" duration, read from the persisted idea alone.
+export function ForexIdeaOpenBadge({
+  barsOpen,
+  continuingAt,
+}: {
+  barsOpen: number;
+  continuingAt: string | null;
+}) {
   return (
     <Badge variant="secondary" className="font-mono tabular-nums">
-      {t.ideas.openBadge(barsOpen)}
+      {continuingAt === null
+        ? t.ideas.openedBadge(barsOpen)
+        : t.ideas.continuesBadge(formatDateTime(new Date(continuingAt)))}
     </Badge>
   );
 }

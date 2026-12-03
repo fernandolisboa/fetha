@@ -17,7 +17,16 @@ export type ForexIdeaOutcomeCopy = {
 };
 
 export type ForexIdeasActionView = {
-  cards: { ideaId: string; isNew: boolean; model: ForexIdeaCardModel }[];
+  // `continuesAt` is the instant of *this click's* signal bar when the run reported a side that
+  // already had an open idea (docs/adr/0090 section 8): the row the engine refused to write, kept
+  // here only so the display can say "o sinal continua" at that newer time. `null` for a brand
+  // new idea (`isNew: true`), which is simply open, not continuing anything yet.
+  cards: {
+    ideaId: string;
+    isNew: boolean;
+    continuesAt: string | null;
+    model: ForexIdeaCardModel;
+  }[];
   openIdeas: { ideaId: string; barsOpen: number; model: ForexIdeaCardModel }[];
   outcomes: ForexIdeaOutcomeCopy[];
 };

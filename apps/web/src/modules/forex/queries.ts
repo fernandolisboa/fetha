@@ -8,12 +8,12 @@ import { recordAccess } from "@/modules/audit";
 
 import { barsOf } from "./forex-bars";
 import { ForexIdeasRepository, type ForexIdeaRecordRow } from "./forex-ideas-repository";
+import type { ForexOpenIdeaEntry } from "./forex-ideas-order";
 import {
   barsOpenSince,
   brlFromSnapshot,
   cardModelFor,
   storedIdeaToFound,
-  type ForexIdeasActionView,
 } from "./forex-ideas-view";
 import { forexInstrumentFor } from "./forex-instrument";
 import { forexNow } from "./forex-now";
@@ -165,20 +165,22 @@ export async function getMyForexDesk(): Promise<ForexDesk> {
 }
 
 export interface ForexIdeasAndRecord {
-  openIdeas: ForexIdeasActionView["openIdeas"];
+  openIdeas: ForexOpenIdeaEntry[];
   record: ForexIdeaRecordRow[];
 }
 
 // docs/adr/0090 sections 9 and 12: the page's own read, beside the click orchestrator's action —
 // the user's currently open ideas and "Como as ideias envelheceram", the record of every scored
 // one. `forex_read` is written once per request (ADR-0027's read-model pattern, like
-// `decisions_read`): Fetha's recommendations and their outcomes are decision data.
+// `decisions_read`): Fetha's recommendations and their outcomes are decision data. This read
+// knows nothing of any click, so every idea's `continuingAt` starts `null` here; a click's own
+// result fills it in for the one(s) it matched (`forexIdeaSections`, docs/adr/0090 section 8).
 export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
   await recordAccess("forex_read");
   const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
   const [open, record] = await Promise.all([repository.openIdeas(), repository.record()]);
   const now = await forexNow();
-  const openIdeas: ForexIdeasActionView["openIdeas"] = [];
+  const openIdeas: ForexOpenIdeaEntry[] = [];
   for (const idea of open) {
     const model = cardModelFor(storedIdeaToFound(idea), brlFromSnapshot(idea));
     if (model === null) continue;
@@ -186,6 +188,7 @@ export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
       ideaId: idea.id,
       barsOpen: barsOpenSince(idea.signalAt, idea.timeframe, now),
       model,
+      continuingAt: null,
     });
   }
   return { openIdeas, record };

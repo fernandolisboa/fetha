@@ -270,7 +270,14 @@ export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult
           ? cardModelFor(result, result.brl)
           : cardModelFor(storedIdeaToFound(stored.idea), brlFromSnapshot(stored.idea));
       if (model === null) continue;
-      cards.push({ ideaId: stored.idea.id, isNew: stored.status === "stored", model });
+      cards.push({
+        ideaId: stored.idea.id,
+        isNew: stored.status === "stored",
+        // docs/adr/0090 section 8: this click's own signal bar time, kept only to tell the open
+        // idea it matched "o sinal continua (<time>)"; a brand new idea has nothing to continue.
+        continuesAt: stored.status === "already_open" ? result.signal.at : null,
+        model,
+      });
     }
 
     const storedIds = new Set(cards.map((card) => card.ideaId));

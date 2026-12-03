@@ -26,20 +26,32 @@ function fixtureModel(title: string): ForexIdeaCardModel {
       spread: { pips: "1,0 pip", cost: "US$ 1,00", sourceLabel: "from your setting" },
       slippagePips: "0,5 pip",
       swapPerNight: null,
-      timeLimitDate: "Time limit: closes by 30/12/2026",
+      swapNotModeled: false,
+      timeLimitLabel: "Time limit: closes by",
+      timeLimitDate: "30/12/2026",
     },
     brl: { status: "not_needed" },
     details: { indicators: [], notes: [] },
   };
 }
 
-function openEntry(ideaId: string, barsOpen = 1): ForexOpenIdeaEntry {
-  return { ideaId, barsOpen, model: fixtureModel(ideaId) };
+function openEntry(
+  ideaId: string,
+  barsOpen = 1,
+  continuingAt: string | null = null,
+): ForexOpenIdeaEntry {
+  return { ideaId, barsOpen, model: fixtureModel(ideaId), continuingAt };
 }
 
-function cardsView(cards: { ideaId: string; isNew: boolean }[]): ForexIdeasActionView {
+function cardsView(
+  cards: { ideaId: string; isNew: boolean; continuesAt?: string | null }[],
+): ForexIdeasActionView {
   return {
-    cards: cards.map((card) => ({ ...card, model: fixtureModel(card.ideaId) })),
+    cards: cards.map((card) => ({
+      ...card,
+      continuesAt: card.continuesAt ?? null,
+      model: fixtureModel(card.ideaId),
+    })),
     openIdeas: [],
     outcomes: [],
   };
@@ -73,5 +85,31 @@ describe("forexIdeaSections", () => {
 
   it("is empty on both sides with nothing open and no click", () => {
     expect(forexIdeaSections([], null)).toEqual({ open: [], fresh: [] });
+  });
+
+  it("never marks a brand new idea as continuing, even though it is already open in the DB", () => {
+    // docs/adr/0090 section 8: a brand new idea is open (zero bars), not continuing a signal.
+    const open = [openEntry("idea-new", 0)];
+    const clicked = cardsView([{ ideaId: "idea-new", isNew: true, continuesAt: null }]);
+    const result = forexIdeaSections(open, clicked);
+    expect(result.open).toEqual([{ ...open[0], continuingAt: null }]);
+  });
+
+  it("marks a persisted open idea as continuing when this click's signal run named it again", () => {
+    const open = [openEntry("idea-1", 3)];
+    const clicked = cardsView([
+      { ideaId: "idea-1", isNew: false, continuesAt: "2026-12-02T19:00:00.000Z" },
+    ]);
+    const result = forexIdeaSections(open, clicked);
+    expect(result.open).toEqual([{ ...open[0], continuingAt: "2026-12-02T19:00:00.000Z" }]);
+  });
+
+  it("leaves a persisted open idea's continuingAt null when no click touched it", () => {
+    const open = [openEntry("idea-1", 2), openEntry("idea-2", 5)];
+    const clicked = cardsView([
+      { ideaId: "idea-1", isNew: false, continuesAt: "2026-12-02T19:00:00.000Z" },
+    ]);
+    const result = forexIdeaSections(open, clicked);
+    expect(result.open.find((entry) => entry.ideaId === "idea-2")?.continuingAt).toBeNull();
   });
 });

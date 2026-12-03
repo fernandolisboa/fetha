@@ -33,7 +33,9 @@ export function ForexIdeas({
               <ForexIdeaCard
                 key={entry.ideaId}
                 model={entry.model}
-                badge={<ForexIdeaOpenBadge barsOpen={entry.barsOpen} />}
+                badge={
+                  <ForexIdeaOpenBadge barsOpen={entry.barsOpen} continuingAt={entry.continuingAt} />
+                }
               />
             ))}
           </div>

@@ -129,7 +129,10 @@ describe("forexIdeaCardModel", () => {
 
     expect(model.brl).toMatchObject({ status: "ok", stale: false });
     if (model.brl.status !== "ok") return;
-    expect(model.brl.text).toContain("5,43000");
+    // PTAX shown at four decimals (docs/adr/0090 section 7's "PTAX 5,4300"), never the engine's
+    // own wider scale verbatim.
+    expect(model.brl.ptax).toEqual({ rate: "5,4300", date: "02/12/2026" });
+    expect(model.brl.text).toContain("5,4300");
     expect(model.brl.text).toContain("02/12/2026");
   });
 
@@ -161,5 +164,84 @@ describe("forexIdeaCardModel", () => {
 
     const missing = forexIdeaCardModel(idea, "documented", "x", { status: "missing" });
     expect(missing.brl).toEqual({ status: "missing", text: "R$ —, sem PTAX" });
+  });
+
+  it("carries only the BRL amount in the sentence's parenthesis, never the PTAX clause nested inside it", async () => {
+    const idea = await realIdea();
+    const model = forexIdeaCardModel(idea, "documented", "x", {
+      status: "ok",
+      risk: { currency: "BRL", minorUnits: 102_820 as MinorUnits },
+      rate: "5.15750" as DecimalString,
+      asOf: "2026-09-18",
+      stale: true,
+    });
+
+    expect(model.sentence).toContain("(R$ 1.028,20)");
+    expect(model.sentence).not.toContain("PTAX");
+    expect(model.sentence).not.toContain("))");
+  });
+
+  it("formats the leverage figure as a whole number when it is one, else two decimals", async () => {
+    const idea = await realIdea();
+    const whole = forexIdeaCardModel(
+      {
+        ...idea,
+        pricing: {
+          ...idea.pricing,
+          margin: { ...idea.pricing.margin, leverage: "30" as DecimalString },
+        },
+      },
+      "documented",
+      "x",
+      { status: "not_needed" },
+    );
+    expect(whole.size.margin.leverage).toBe("30");
+
+    const fractional = forexIdeaCardModel(
+      {
+        ...idea,
+        pricing: {
+          ...idea.pricing,
+          margin: { ...idea.pricing.margin, leverage: "25.5" as DecimalString },
+        },
+      },
+      "documented",
+      "x",
+      { status: "not_needed" },
+    );
+    expect(fractional.size.margin.leverage).toBe("25,50");
+  });
+
+  it("flags a Twelve Data idea with no swap rates so the costs line can say so, not just the detail", async () => {
+    const idea = await realIdea();
+    const model = forexIdeaCardModel(
+      {
+        ...idea,
+        pricing: {
+          ...idea.pricing,
+          swapPerNight: null,
+          notes: [...idea.pricing.notes, { code: "swap_not_modeled", message: "" }],
+        },
+      },
+      "documented",
+      "x",
+      { status: "not_needed" },
+    );
+    expect(model.costs.swapNotModeled).toBe(true);
+  });
+
+  it("formats indicator readings with a decimal comma at the engine's own scale", async () => {
+    const idea = await realIdea();
+    const model = forexIdeaCardModel(idea, "documented", "x", { status: "not_needed" });
+    for (const reading of model.details.indicators) {
+      expect(reading.value).not.toContain(".");
+    }
+  });
+
+  it("splits the time limit into a body-font label and a mono date", async () => {
+    const idea = await realIdea();
+    const model = forexIdeaCardModel(idea, "documented", "x", { status: "not_needed" });
+    expect(model.costs.timeLimitLabel).toBe("Limite de tempo: encerra até");
+    expect(model.costs.timeLimitDate).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   });
 });
