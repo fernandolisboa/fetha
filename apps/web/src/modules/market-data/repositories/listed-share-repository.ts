@@ -1,4 +1,4 @@
-import { asc, sql } from "drizzle-orm";
+import { asc, max, sql } from "drizzle-orm";
 
 import type { Database, Transaction } from "@/db/client";
 import { listedShares } from "../schema";
@@ -44,4 +44,9 @@ export async function hasListedShares(db: Database): Promise<boolean> {
 
 export async function allListedShares(db: Database): Promise<ListedShare[]> {
   return db.select().from(listedShares).orderBy(asc(listedShares.ticker));
+}
+
+export async function newestListedShareSession(db: Database): Promise<string | null> {
+  const [row] = await db.select({ session: max(listedShares.session) }).from(listedShares);
+  return row?.session ?? null;
 }

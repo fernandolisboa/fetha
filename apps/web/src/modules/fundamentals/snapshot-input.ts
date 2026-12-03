@@ -1,4 +1,4 @@
-import { decimalStringSchema, type DecimalString, type Instant } from "@fetha/contracts";
+import { decimalStringSchema, type DecimalString } from "@fetha/contracts";
 import type {
   CompanyListing,
   CompanyStatement as EngineStatement,
@@ -6,6 +6,8 @@ import type {
   StatementIncome,
 } from "@fetha/engine";
 
+import { addDays, daysBetween } from "@/lib/calendar-date";
+import { startOfDaySaoPaulo } from "@/lib/today-sao-paulo";
 import type {
   CompanySectorEntry,
   CompanyStatement as StoredStatement,
@@ -17,22 +19,7 @@ import type {
 // does not drop the tickers it omits (docs/adr/0087).
 const FRESH_LISTING_DAYS = 10;
 
-const DAY_MS = 86_400_000;
 const ROOT_LENGTH = 4;
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
-}
-
-function addDays(date: string, days: number): string {
-  return new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-// São Paulo has been on a fixed UTC-3 since Brazil dropped DST in 2019, so its days start at
-// 03:00 UTC.
-function startOfDayInSaoPaulo(date: string): Instant {
-  return `${date}T03:00:00.000Z`;
-}
 
 function decimalOrNull(value: string | null): DecimalString | null {
   return value === null ? null : decimalStringSchema.parse(value);
@@ -71,7 +58,7 @@ export function engineStatement(statement: StoredStatement): EngineStatement {
     form: quarterly ? "quarterly" : "annual",
     periodEnd: statement.periodEnd,
     version: statement.version,
-    asOf: startOfDayInSaoPaulo(addDays(statement.deliveredOn, 1)),
+    asOf: startOfDaySaoPaulo(addDays(statement.deliveredOn, 1)),
     basis: statement.basis,
     chart: statement.chart,
     // A statement without an income statement has no fiscal year start: its period end stands in,
@@ -162,7 +149,7 @@ export function companyUniverse(input: CompanyUniverseInput): CompanyUniverse {
       ticker: share.ticker,
       shares: Number(share.shares),
       session: share.session,
-      asOf: startOfDayInSaoPaulo(share.session),
+      asOf: startOfDaySaoPaulo(share.session),
     }))
     .sort((a, b) => a.ticker.localeCompare(b.ticker));
   return { companies, shareCounts };

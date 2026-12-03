@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { filingCategories } from "@fetha/contracts";
+import { companySectorSchema, filingCategories } from "@fetha/contracts";
 import {
   bigint,
   boolean,
@@ -354,7 +354,7 @@ export const listedShares = pgTable(
   ],
 );
 
-export const companySectorValues = ["financial", "utility", "other"] as const;
+export const companySectorValues = companySectorSchema.options;
 export type CompanySector = (typeof companySectorValues)[number];
 
 // A company's activity as its newest FCA files it (`Setor_Atividade`), and
@@ -370,7 +370,7 @@ export const companySectors = pgTable(
   (table) => [
     check(
       "company_sectors_sector_check",
-      sql`${table.sector} in ('financial', 'utility', 'other')`,
+      sql`${table.sector} in (${sql.raw(companySectorValues.map((sector) => `'${sector}'`).join(", "))})`,
     ),
   ],
 );

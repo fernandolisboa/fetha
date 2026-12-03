@@ -1,5 +1,7 @@
 import { Decimal } from "decimal.js";
 
+import { daysBetween } from "@/lib/calendar-date";
+
 import type { ShareCountScale, StatementBasis, StatementChart, StatementForm } from "../../schema";
 
 import { CvmFileFormatError, digitsOf, failOnTooManySkipped } from "./parser";
@@ -182,10 +184,6 @@ function labelOf(account: string, description: string): AccountLabel {
     return "ordinary_share";
   }
   return CONTROLLING_SHARE.test(text) ? "controlling_share" : "other";
-}
-
-function daysBetween(start: string, end: string): number {
-  return (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86_400_000;
 }
 
 // The index links each document over plain http; RAD serves the same path

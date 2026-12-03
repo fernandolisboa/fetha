@@ -36,6 +36,8 @@ function fundamentalsLine(fundamentals: TriggerNightlyJobSummary["fundamentals"]
   switch (fundamentals.status) {
     case "ok":
       return t.panel.fundamentals(fundamentals.computed, fundamentals.companies);
+    case "superseded":
+      return t.panel.fundamentalsSuperseded;
     case "deadline":
     case "failed":
       return t.panel.fundamentalsKept;

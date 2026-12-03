@@ -316,6 +316,40 @@ describe("buildNightlyRunReport fundamentals step", () => {
     });
   });
 
+  it("records a snapshot kept because a newer one is stored (#409)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      fundamentals: {
+        session: "2026-09-08",
+        status: "superseded",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      fundamentals: { status: "superseded", error: null },
+    });
+  });
+
+  it("records an empty reading as a failure with its own error (#409)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      fundamentals: {
+        session: "2026-09-08",
+        status: "failed",
+        companies: 0,
+        computed: 0,
+        error: "empty_universe",
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      fundamentals: { status: "failed", error: "empty_universe" },
+    });
+  });
+
   it("still parses a run recorded before the step existed", () => {
     const older = Object.fromEntries(
       Object.entries(buildNightlyRunReport(baseOutcome())).filter(

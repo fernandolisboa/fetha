@@ -93,7 +93,8 @@ cap; a company without one carries none. `company_statements` keeps
 them.
 
 **Liquidity.** Average daily traded value = the sum of close × traded quantity over the last 42
-sessions, divided by 42 (a session without a candle counts zero), for the company's most liquid
+sessions, divided by the number of sessions in that window (42, or fewer while the calendar holds
+fewer; a session without a candle counts zero), for the company's most liquid
 ticker, units included. That ticker represents the company on the screen.
 
 **Sector.** From the FCA's `Setor_Atividade` (`fca_cia_aberta_geral_<year>.csv`, in the zip the
@@ -156,6 +157,18 @@ ranks it on the server with the user's filters; the asset page reads one row. A 
 that no longer parses is treated as absent until the next night. Only the newest snapshot is
 kept; a ranking backtest (out of scope) will need its own history.
 
+The snapshot only moves forward. The step does nothing, and says so in the nightly report, when
+its session is older than the stored snapshot's or older than the newest session in
+`listed_shares`: a manual run on a past session, or a COTAHIST catch-up that ends behind the
+registry, would see no share count (the counts are the newest registry's, not a history) and
+would replace a good ranking with an empty one. A reading with no company at all is a failure and
+leaves the stored rows in place, like an engine refusal.
+
+One company's bad source data never costs the others their reading. A statement figure that does
+not fit a safe integer of centavos (a statement filed in the wrong scale) makes that company
+`incomplete_statement`; a market cap that does not fit (a garbage share count) makes it
+`no_share_count`.
+
 **Data additions.**
 
 - `company_statements` gains the eight accounts above (`3.04.06` for the quarter and the year to
@@ -181,7 +194,7 @@ kept; a ranking backtest (out of scope) will need its own history.
 
 All four are shared reference data, read-only to users (CLAUDE.md principle 5): no isolation test.
 
-**Screens.** A "Fundamentos" tab beside the radar on the home screen: the ranking table (rank,
+**Screens.** A "Fundamentos" tab beside the radar on the watchlist page: the ranking table (rank,
 ticker, company, earnings yield, return on capital, enterprise value, market cap, liquidity,
 statement date, flags), a switch between Magic Formula, Valor and Qualidade, top N, the liquidity
 floor and the utilities filter, and the list of companies left out with the reason. The asset page

@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { listedShares } from "../schema";
 
-import { allListedShares, hasListedShares, upsertListedShares } from "./listed-share-repository";
+import {
+  allListedShares,
+  hasListedShares,
+  newestListedShareSession,
+  upsertListedShares,
+} from "./listed-share-repository";
 
 async function cleanup(): Promise<void> {
   await getDb().delete(listedShares);
@@ -12,6 +17,18 @@ async function cleanup(): Promise<void> {
 
 beforeEach(cleanup);
 afterEach(cleanup);
+
+describe("newestListedShareSession", () => {
+  it("is the newest session any count carries, or null on an empty table", async () => {
+    const db = getDb();
+    expect(await newestListedShareSession(db)).toBeNull();
+    await upsertListedShares(db, [
+      { ticker: "ZZZA3", shareClass: "on", shares: "1000", session: "2026-11-12" },
+      { ticker: "ZZZB3", shareClass: "on", shares: "1000", session: "2026-12-03" },
+    ]);
+    expect(await newestListedShareSession(db)).toBe("2026-12-03");
+  });
+});
 
 describe("upsertListedShares", () => {
   it("replaces a count only from the same or a newer session, and keeps tickers a newer file omits", async () => {

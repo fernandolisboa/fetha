@@ -818,6 +818,30 @@ describe("triggerNightlyJobAction", () => {
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("does not log a fundamentals snapshot kept because a newer one is stored (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "superseded",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "superseded" } },
+    });
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
   it("does not log a fundamentals snapshot the deadline left unstarted (#409)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({

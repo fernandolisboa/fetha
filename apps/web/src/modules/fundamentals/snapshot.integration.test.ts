@@ -19,6 +19,7 @@ import type { CompanyStatement } from "@/modules/market-data";
 
 import { companyFundamentals } from "./schema";
 import { computeFundamentalsSnapshot } from "./snapshot";
+import { replaceCompanyFundamentals } from "./snapshot-repository";
 
 const ACME = "11111111000111";
 const SHELL = "22222222000122";
@@ -275,8 +276,19 @@ describe("computeFundamentalsSnapshot", () => {
     await computeFundamentalsSnapshot(getDb(), { session: SESSION });
     const before = await storedRows();
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await insertCompanyStatements(getDb(), [
-      acmeAnnual({ version: 3, deliveredOn: BEFORE, longTermDebt: "900000000000000000" }),
+    await upsertDailyCandles(getDb(), NEXT, new Date(closeOf(NEXT)), [
+      {
+        kind: "stock",
+        session: NEXT,
+        ticker: ACME_TICKER,
+        open: PRICE,
+        high: PRICE,
+        low: PRICE,
+        average: PRICE,
+        close: decimalStringSchema.parse("0"),
+        trades: 1,
+        tradedQuantity: 1,
+      },
     ]);
 
     const outcome = await computeFundamentalsSnapshot(getDb(), { session: NEXT });
@@ -319,5 +331,110 @@ describe("computeFundamentalsSnapshot", () => {
       error: null,
     });
     expect(await storedRows()).toEqual([]);
+  });
+
+  it("keeps a newer stored snapshot when run on a past session", async () => {
+    await seedUniverse();
+    await computeFundamentalsSnapshot(getDb(), { session: NEXT });
+    const before = await storedRows();
+
+    const outcome = await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+
+    expect(outcome).toEqual({
+      session: SESSION,
+      status: "superseded",
+      companies: 0,
+      computed: 0,
+      error: null,
+    });
+    expect(await storedRows()).toEqual(before);
+  });
+
+  it("does nothing when its session is older than the registry's newest count", async () => {
+    await seedUniverse();
+    await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+    const before = await storedRows();
+    await upsertListedShares(getDb(), [
+      { ticker: "ZQAC4", shareClass: "pn", shares: "500", session: "2031-03-15" },
+    ]);
+
+    const outcome = await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+
+    expect(outcome).toMatchObject({ session: SESSION, status: "superseded", error: null });
+    expect(await storedRows()).toEqual(before);
+  });
+
+  it("recomputes the session it already holds", async () => {
+    await seedUniverse();
+    await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+    await getDb()
+      .delete(companyTickers)
+      .where(inArray(companyTickers.cnpj, [SHELL]));
+
+    const outcome = await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+
+    expect(outcome).toMatchObject({ status: "ok", companies: 1 });
+    expect((await storedRows()).map((row) => [row.cnpj, row.session])).toEqual([[ACME, SESSION]]);
+  });
+
+  it("keeps the stored rows and fails when the reading has no company", async () => {
+    await seedUniverse();
+    await computeFundamentalsSnapshot(getDb(), { session: SESSION });
+    const before = await storedRows();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await getDb().delete(companyTickers);
+
+    const outcome = await computeFundamentalsSnapshot(getDb(), { session: NEXT });
+
+    expect(outcome).toEqual({
+      session: NEXT,
+      status: "failed",
+      companies: 0,
+      computed: 0,
+      error: "empty_universe",
+    });
+    expect(await storedRows()).toEqual(before);
+  });
+});
+
+describe("replaceCompanyFundamentals", () => {
+  async function readingRow(session: string) {
+    await seedUniverse();
+    await computeFundamentalsSnapshot(getDb(), { session });
+    const [row] = await storedRows();
+    if (!row) throw new Error("no stored row");
+    return {
+      cnpj: row.cnpj,
+      session: row.session,
+      companyName: row.companyName,
+      tickers: row.tickers,
+      reading: companyFundamentalsSchema.parse(row.reading) as never,
+      documentUrl: row.documentUrl,
+    };
+  }
+
+  it("never replaces a snapshot from a newer session, whoever checked before", async () => {
+    const row = await readingRow(NEXT);
+    const before = await storedRows();
+
+    const written = await replaceCompanyFundamentals(getDb(), SESSION, [
+      { ...row, session: SESSION },
+    ]);
+
+    expect(written).toBe("superseded");
+    expect(await storedRows()).toEqual(before);
+  });
+
+  it("serializes two concurrent replacements of the same session", async () => {
+    const row = await readingRow(SESSION);
+
+    const written = await Promise.all([
+      replaceCompanyFundamentals(getDb(), SESSION, [row]),
+      replaceCompanyFundamentals(getDb(), SESSION, [row]),
+      replaceCompanyFundamentals(getDb(), SESSION, [row]),
+    ]);
+
+    expect(written).toEqual(["replaced", "replaced", "replaced"]);
+    expect((await storedRows()).map((stored) => stored.cnpj)).toEqual([ACME]);
   });
 });

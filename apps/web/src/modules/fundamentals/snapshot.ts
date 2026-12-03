@@ -9,24 +9,31 @@ import {
   allListedShares,
   buildCompanyFundamentalsView,
   companyStatementsForSnapshot,
+  newestListedShareSession,
   tradingSessionForDate,
   type CompanyStatement,
 } from "@/modules/market-data";
 
 import { companyUniverse, engineStatement } from "./snapshot-input";
-import { replaceCompanyFundamentals, type CompanyFundamentalsRow } from "./snapshot-repository";
+import {
+  replaceCompanyFundamentals,
+  storedSnapshotSession,
+  type CompanyFundamentalsRow,
+} from "./snapshot-repository";
 
 export const fundamentalsSnapshotErrors = [
   ...engineErrorCodes,
   "missing_session",
+  "empty_universe",
   "unexpected",
 ] as const;
 export type FundamentalsSnapshotError = (typeof fundamentalsSnapshotErrors)[number];
 
 export interface FundamentalsSnapshotOutcome {
   session: string;
-  // `deadline`: the run had no time left to start; the stored snapshot is untouched, as on `failed`.
-  status: "ok" | "deadline" | "failed";
+  // Only `ok` writes. `deadline`: no time left to start. `superseded`: the session is older than
+  // the stored snapshot's or the registry's newest count, so the snapshot is kept as it is.
+  status: "ok" | "deadline" | "superseded" | "failed";
   companies: number;
   computed: number;
   error: FundamentalsSnapshotError | null;
@@ -113,6 +120,14 @@ export async function computeFundamentalsSnapshot(
     if (!trading) {
       return outcome(session, { status: "failed", error: "missing_session" });
     }
+    // Counts are the newest registry's, not a history: a reading before its session would see
+    // none and replace a good ranking with an empty one (docs/adr/0087).
+    const newer = (await Promise.all([storedSnapshotSession(db), newestListedShareSession(db)]))
+      .filter((newest) => newest !== null)
+      .some((newest) => newest > session);
+    if (newer) {
+      return outcome(session, { status: "superseded" });
+    }
     const [companyTickers, sectors, listedShares, stored] = await Promise.all([
       allCompanyTickers(db),
       allCompanySectors(db),
@@ -144,10 +159,18 @@ export async function computeFundamentalsSnapshot(
     }
 
     const { companies } = result.value;
-    await replaceCompanyFundamentals(
+    if (companies.length === 0) {
+      console.error("fundamentals snapshot read no company");
+      return outcome(session, { status: "failed", error: "empty_universe" });
+    }
+    const written = await replaceCompanyFundamentals(
       db,
+      result.value.session,
       snapshotRows(companies, result.value.session, tickersOf, statements),
     );
+    if (written === "superseded") {
+      return outcome(session, { status: "superseded" });
+    }
     return outcome(session, {
       companies: companies.length,
       computed: companies.filter((company) => company.status === "computed").length,

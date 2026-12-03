@@ -87,7 +87,7 @@ const sentimentReportSchema = z.object({
 });
 
 const fundamentalsReportSchema = z.object({
-  status: z.enum(["ok", "deadline", "failed"]),
+  status: z.enum(["ok", "deadline", "superseded", "failed"]),
   companies: z.number().int().nonnegative(),
   computed: z.number().int().nonnegative(),
   error: z.enum(fundamentalsSnapshotErrors).nullable(),
