@@ -82,11 +82,20 @@ export function conditionIndicators(condition: Condition): IndicatorSpec[] {
 // condition and stays far from the stack.
 export const MAX_CONDITION_NESTING = 32;
 
-function exceedsNesting(value: unknown, maxNesting: number): boolean {
+// A Server Action body is decoded by React Flight, where a `$<id>` reference makes many slots
+// share one object: a 2 KB body can decode to a tree of 10^8 logical nodes, which every walk
+// (Zod's, and the refines') then visits in full. Counting objects and arrays as visited, shared
+// ones once per visit, bounds that work. Plain JSON, as stored, holds at most about 30,000 of
+// them per megabyte of body, so 100,000 never refuses a stored condition.
+export const MAX_CONDITION_CONTAINERS = 100_000;
+
+function exceedsShape(value: unknown): boolean {
   const pending: { value: unknown; level: number }[] = [{ value, level: 1 }];
+  let containers = 0;
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     if (typeof next.value !== "object" || next.value === null) continue;
-    if (next.level > maxNesting) return true;
+    containers += 1;
+    if (next.level > MAX_CONDITION_NESTING || containers > MAX_CONDITION_CONTAINERS) return true;
     for (const child of Object.values(next.value)) {
       pending.push({ value: child, level: next.level + 1 });
     }
@@ -145,8 +154,8 @@ function operandDecimals(operand: Operand): DecimalString[] {
 
 export const conditionSchema: z.ZodType<Condition> = z
   .unknown()
-  .refine((value) => !exceedsNesting(value, MAX_CONDITION_NESTING), {
-    message: `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON`,
+  .refine((value) => !exceedsShape(value), {
+    message: `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON and hold at most ${String(MAX_CONDITION_CONTAINERS)} objects and arrays`,
     // Without it the refines of whatever holds this condition still run, on the unparsed tree.
     abort: true,
   })

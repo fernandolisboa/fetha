@@ -104,6 +104,13 @@ export const MAX_STRATEGY_DECIMAL_LENGTH = 32;
 // stored versions keep parsing with `strategyDefinitionSchema`, so a bound
 // added later never makes an existing strategy unreadable.
 export const strategyDefinitionInputSchema = strategyDefinitionSchema
+  .refine(
+    (definition) => !exceedsConditionNodes(definitionConditions(definition), MAX_CONDITION_NODES),
+    {
+      message: `a strategy holds at most ${String(MAX_CONDITION_NODES)} condition nodes`,
+      abort: true,
+    },
+  )
   .refine((definition) => definitionIndicators(definition).every(isWithinIndicatorBounds), {
     message: "indicator parameters exceed their bounds",
   })
@@ -113,8 +120,4 @@ export const strategyDefinitionInputSchema = strategyDefinitionSchema
     {
       message: `decimal values must be at most ${String(MAX_STRATEGY_DECIMAL_LENGTH)} characters`,
     },
-  )
-  .refine(
-    (definition) => !exceedsConditionNodes(definitionConditions(definition), MAX_CONDITION_NODES),
-    { message: `a strategy holds at most ${String(MAX_CONDITION_NODES)} condition nodes` },
   );

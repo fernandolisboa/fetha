@@ -144,7 +144,7 @@ describe("conditionSchema nesting guard", () => {
     const parsed = conditionSchema.safeParse(notChain(20_000));
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.message).toBe(
-      `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON`,
+      `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON and hold at most 100000 objects and arrays`,
     );
   });
 
@@ -175,6 +175,30 @@ describe("conditionSchema nesting guard", () => {
     expect(
       conditionSchema.safeParse({ ...closeAboveSma20, left: deep }).error?.issues[0]?.message,
     ).toMatch(/levels of JSON/);
+  });
+});
+
+describe("conditionSchema size guard", () => {
+  // What a React Flight body with `$<id>` references decodes to: every child slot is the same
+  // object, so a few kilobytes on the wire become 100^4 = 10^8 logical leaves.
+  function aliasedTree(width: number, levels: number): unknown {
+    let node: unknown = rsiOversold;
+    for (let level = 0; level < levels; level += 1) {
+      node = { kind: "or", conditions: Array.from({ length: width }, () => node) };
+    }
+    return node;
+  }
+
+  it("refuses a tree of shared references quickly, before any recursive walk", () => {
+    const started = Date.now();
+    const parsed = conditionSchema.safeParse(aliasedTree(100, 4));
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toMatch(/at most 100000 objects and arrays/);
+  });
+
+  it("still reads one `or` of a thousand compares", () => {
+    expect(conditionSchema.safeParse(aliasedTree(1_000, 1)).success).toBe(true);
   });
 });
 

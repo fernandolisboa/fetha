@@ -209,6 +209,25 @@ describe("createStrategyAction", () => {
     expect(await repository.listMine()).toEqual([]);
   });
 
+  it("refuses a tree of shared references, as a Flight body decodes one, as invalid", async () => {
+    const email = uniqueEmail("create-aliased");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+
+    let entry: StrategyDefinition["entry"] = definition().entry;
+    for (let level = 0; level < 4; level += 1) {
+      const child = entry;
+      entry = { kind: "or", conditions: [child, ...Array.from({ length: 99 }, () => child)] };
+    }
+
+    const result = await createStrategyAction({ definition: definition({ entry }) });
+
+    expect(result).toEqual({ status: "error", error: "invalid" });
+
+    const repository = new StrategiesRepository(getDb(), currentUser);
+    expect(await repository.listMine()).toEqual([]);
+  });
+
   it("rejects an indicator above the bound in a roll adjustment's trigger (#249)", async () => {
     const email = uniqueEmail("create-roll-bound");
     createdEmails.push(email);
