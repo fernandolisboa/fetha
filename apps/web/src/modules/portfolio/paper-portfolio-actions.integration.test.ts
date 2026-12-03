@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
@@ -15,6 +15,7 @@ import {
 } from "@/db/test/paper-market";
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { accessLog } from "@/modules/audit/schema";
+import { optionSeries } from "@/modules/market-data/schema";
 import { user } from "@/modules/auth/schema";
 
 let currentUser: CurrentUser | null = null;
@@ -334,6 +335,51 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
     expect(booked).toMatchObject({ session: today, price: "31.000000", costsCentavos: 93 });
   });
 
+  it("costs a typed price as an option on a series first listed today", async () => {
+    const market = await seedMarket();
+    const today = market.sessions[3] ?? "";
+    const listedToday = `${market.underlying.slice(0, 4)}C340`;
+    await getDb()
+      .insert(optionSeries)
+      .values({
+        isin: `ISIN-${listedToday}`,
+        ticker: listedToday,
+        underlying: market.underlying,
+        right: "call",
+        strike: "34.00000000",
+        expiry: market.expiry,
+        style: "european",
+        asOf: new Date(`${today}T13:00:00.000Z`),
+      });
+    onTestFinished(async () => {
+      await getDb().delete(optionSeries).where(eq(optionSeries.ticker, listedToday));
+    });
+    duringSession(today);
+    const owner = await signUp("listed-today");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+
+    expect(
+      await recordFillAction({
+        portfolioId: paper.id,
+        ticker: listedToday,
+        side: "sell",
+        quantity: 100,
+        session: today,
+        price: "1,00",
+        costs: "",
+      }),
+    ).toEqual({ status: "ok" });
+    // R$ 100,00 at the option rate 0,1340% = R$ 0,13, plus R$ 0,99 brokerage.
+    const [booked] = await new PortfolioRepository(getDb(), owner, paper).listFills();
+    expect(booked).toMatchObject({
+      ticker: listedToday,
+      assetClass: "option",
+      session: today,
+      costsCentavos: 112,
+    });
+  });
+
   it("books only on today: the latest closed session is refused even with the user's own price", async () => {
     const market = await seedMarket();
     const closed = market.sessions[2] ?? "";
@@ -454,6 +500,54 @@ describe("starting cash (docs/adr/0085 'Starting cash')", () => {
     if (created.status !== "ok") throw new Error(`expected ok, got ${created.error}`);
     const portfolio = await new PortfoliosRepository(getDb(), owner).resolve(created.portfolioId);
     expect(portfolio?.startingCashCentavos).toBe(100_000_000_000);
+  });
+});
+
+describe("a paper roll (docs/adr/0085 'Paper fills')", () => {
+  it("books only on the paper session: a past session that has opened is refused", async () => {
+    const market = await seedMarket();
+    const tradeDay = market.sessions[2] ?? "";
+    afterCloseOf(tradeDay);
+    const owner = await signUp("roll-session");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await recordFillAction({
+      portfolioId: paper.id,
+      ticker: market.call,
+      side: "sell",
+      quantity: 100,
+      session: tradeDay,
+      price: "",
+      costs: "",
+    });
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const [fill] = await ledger.listFills();
+    if (!fill) throw new Error("fixture setup failed");
+    await groupFillsAction({ portfolioId: paper.id, fillIds: [fill.id], operationId: null });
+    const [operation] = await ledger.listOperations();
+    if (!operation) throw new Error("fixture setup failed");
+
+    const later = market.sessions[4] ?? "";
+    afterCloseOf(later);
+    const roll = {
+      portfolioId: paper.id,
+      operationId: operation.id,
+      closingFills: [],
+      openingFills: [],
+    };
+    expect(await recordRollAction({ ...roll, session: tradeDay })).toEqual({
+      status: "error",
+      error: "not_paper_session",
+    });
+    expect(await recordRollAction({ ...roll, session: market.sessions[3] })).toEqual({
+      status: "error",
+      error: "not_paper_session",
+    });
+    expect(await recordRollAction({ ...roll, session: later })).not.toEqual({
+      status: "error",
+      error: "not_paper_session",
+    });
+    expect(await ledger.listFills()).toHaveLength(1);
   });
 });
 

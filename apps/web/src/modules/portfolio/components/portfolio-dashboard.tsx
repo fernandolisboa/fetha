@@ -281,12 +281,14 @@ function OperationsTable({
   analysisSlot,
   today,
   rollSessionDefault,
+  paperSession = null,
 }: {
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
 }) {
   if (model.operations.length === 0) {
     return <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>;
@@ -379,6 +381,7 @@ function OperationsTable({
                         underlying={operation.underlying}
                         today={today}
                         defaultSession={rollSessionDefault}
+                        paperSession={paperSession}
                       />
                     )}
                     {!readOnly && (
@@ -472,12 +475,14 @@ export function PortfolioDashboard({
   analysisSlot,
   today,
   rollSessionDefault,
+  paperSession = null,
 }: {
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
 }) {
   const labelOf = new Map(
     model.operations.map(({ operation }) => [
@@ -526,6 +531,7 @@ export function PortfolioDashboard({
               analysisSlot={analysisSlot}
               today={today}
               rollSessionDefault={rollSessionDefault}
+              paperSession={paperSession}
             />
           </Panel>
           <OpenOperationPayoffsPanel operations={model.operations} />

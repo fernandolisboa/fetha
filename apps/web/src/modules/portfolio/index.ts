@@ -31,7 +31,7 @@ export {
   type PortfolioRef,
 } from "./portfolios-repository";
 export { deletePaperPortfolio, type DeletePaperPortfolioResult } from "./paper-deletion";
-export { paperEntryWindow, type PaperEntryWindow } from "./paper-entry";
+export { paperBookingSession, paperEntryWindow, type PaperEntryWindow } from "./paper-entry";
 export {
   simulateIntoPaper,
   type SimulateResult,

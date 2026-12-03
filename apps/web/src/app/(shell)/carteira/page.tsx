@@ -34,6 +34,7 @@ import {
   getMyOperations,
   getMyPortfolio,
   getMyPortfolios,
+  paperBookingSession,
   paperEntryWindow,
   PortfolioDashboard,
   resolveRollSessionDefault,
@@ -219,6 +220,7 @@ export default async function PortfolioPage({
         analysisSlot={heldOperationAnalysis}
         today={today}
         rollSessionDefault={rollSessionDefault}
+        paperSession={paperWindow ? paperBookingSession(paperWindow) : null}
       />
 
       <Panel title={t.list.title}>

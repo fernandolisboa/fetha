@@ -19,6 +19,7 @@ import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { holdingKey } from "../bookkeeping";
 import { idSchema } from "../id-schema";
+import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
 import { parsePriceInput } from "../parse-price";
 import { entrySourceFor, type EntrySource } from "../fill-validation";
 import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
@@ -42,6 +43,7 @@ export type RollActionError =
   | "unpriceable"
   | "conflict"
   | "not_a_session"
+  | "not_paper_session"
   | "rate_limited";
 
 export type BuildRollProposalResult =
@@ -233,6 +235,13 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     const executionSession = await tradingSessionForDate(db, parsed.data.session);
     if (!executionSession || new Date(executionSession.open) > new Date(nowInstant())) {
       return { status: "error" as const, error: "not_a_session" as const };
+    }
+    if (portfolio.kind === "paper") {
+      // docs/adr/0085 "Paper fills": a paper roll books on the one session a paper fill may.
+      const window = await paperEntryWindow(db);
+      if (!window || !isPaperEntrySession(window, parsed.data.session)) {
+        return { status: "error" as const, error: "not_paper_session" as const };
+      }
     }
 
     const resolved = await resolveRoll(parsed.data.operationId);
