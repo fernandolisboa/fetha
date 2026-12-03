@@ -45,12 +45,12 @@ function canonicalDecimal(value: string): string {
   return value.replace(/0+$/, "").replace(/\.$/, "");
 }
 
-const BOLLINGER_DEVIATIONS_WITHIN_CAP = new RegExp(
-  `^([0-${String(MAX_BOLLINGER_DEVIATIONS - 1)}](\\.\\d+)?|${String(MAX_BOLLINGER_DEVIATIONS)})$`,
-);
-
 function isWithinBollingerDeviations(deviations: string): boolean {
-  return BOLLINGER_DEVIATIONS_WITHIN_CAP.test(canonicalDecimal(deviations));
+  const [whole = "", fraction] = canonicalDecimal(deviations).split(".");
+  const cap = String(MAX_BOLLINGER_DEVIATIONS);
+  if (whole.length !== cap.length) return whole.length < cap.length;
+  if (whole !== cap) return whole < cap;
+  return fraction === undefined;
 }
 
 export function indicatorSpecKey(spec: IndicatorSpec): string {

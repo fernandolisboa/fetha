@@ -604,6 +604,9 @@ throw from a non-finite decimal:
 - `winRate` is `null` with no operation closed other than by `period_end`; `profitFactor` is
   `null` when gross losses are zero.
 - `exposure` is zero when `n` is zero.
+- `drawdown` is zero while `runningPeak` is at or below zero, the run's and a walk-forward
+  window's rebased one alike (`walk-forward.ts` guards the same case): section 8 lets a forex
+  run's equity go non-positive, so a window can start from a baseline of zero and never rise.
 
 So a run of 126 sessions or more that never opens an operation has every return zero, a zero
 deviation, and comes back with `sharpe`, `winRate` and `profitFactor` `null`, `cagr` and
