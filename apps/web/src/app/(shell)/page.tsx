@@ -6,6 +6,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
 import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
+import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
 import { RollAgendaPanel } from "@/modules/portfolio";
 import { RadarPanel } from "@/modules/radar";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
@@ -15,6 +16,7 @@ import {
   getMyWatchlist,
   RemoveFromWatchlistButton,
   t,
+  watchlistTabOf,
   WatchlistSparkline,
   WatchlistTabs,
 } from "@/modules/watchlist";
@@ -34,11 +36,11 @@ export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations
 export default async function WatchlistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireUser();
-  const { aba } = await searchParams;
-  const tab = aba === "radar" ? "radar" : "watchlist";
+  const params = await searchParams;
+  const tab = watchlistTabOf(params.aba);
 
   return (
     <div className="flex flex-1 flex-col gap-8 px-5 py-8">
@@ -50,7 +52,13 @@ export default async function WatchlistPage({
       <RollAgendaPanel />
       <TodaySuggestions limit={tab === "radar" ? undefined : WATCHLIST_SUGGESTIONS} />
       <WatchlistTabs tab={tab} />
-      {tab === "radar" ? <RadarPanel /> : <WatchlistTable />}
+      {tab === "radar" ? (
+        <RadarPanel />
+      ) : tab === "fundamentals" ? (
+        <FundamentalsRankingPanel settings={rankingSettingsFrom(params)} />
+      ) : (
+        <WatchlistTable />
+      )}
     </div>
   );
 }

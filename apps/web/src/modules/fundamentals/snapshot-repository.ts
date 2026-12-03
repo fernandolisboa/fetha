@@ -1,5 +1,5 @@
 import type { CompanyFundamentals } from "@fetha/engine";
-import { max, sql } from "drizzle-orm";
+import { arrayContains, max, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 
@@ -44,4 +44,36 @@ export async function replaceCompanyFundamentals(
     }
     return "replaced";
   });
+}
+
+// A row as stored: its reading is whatever an engine wrote on some night, parsed by the reader.
+export type StoredCompanyFundamentalsRow = Omit<CompanyFundamentalsRow, "reading"> & {
+  reading: unknown;
+};
+
+const storedColumns = {
+  cnpj: companyFundamentals.cnpj,
+  session: companyFundamentals.session,
+  companyName: companyFundamentals.companyName,
+  tickers: companyFundamentals.tickers,
+  reading: companyFundamentals.reading,
+  documentUrl: companyFundamentals.documentUrl,
+};
+
+export async function allCompanyFundamentals(
+  db: Database,
+): Promise<StoredCompanyFundamentalsRow[]> {
+  return db.select(storedColumns).from(companyFundamentals);
+}
+
+export async function companyFundamentalsOfTicker(
+  db: Database,
+  ticker: string,
+): Promise<StoredCompanyFundamentalsRow | null> {
+  const [row] = await db
+    .select(storedColumns)
+    .from(companyFundamentals)
+    .where(arrayContains(companyFundamentals.tickers, [ticker]))
+    .limit(1);
+  return row ?? null;
 }
