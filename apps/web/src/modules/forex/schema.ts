@@ -305,8 +305,9 @@ export const forexIdeaScores = pgTable(
 // A full-cache run per user, strategy and pair (docs/adr/0090 section 10): replaced when
 // recomputed (upsert), not append-only — unlike an idea or its score, a summary is a cache of a
 // deterministic computation, not a record of a decision. `period_from`/`period_to` duplicate the
-// jsonb `summary.period` as plain columns so `isCurrentForexSummary` never needs to parse jsonb
-// to decide whether a stored summary is still current.
+// jsonb `summary.period` as plain columns readable by export and by ad hoc inspection (the LGPD
+// export and a one-off query) without parsing `summary`; `isCurrentForexSummary` itself compares
+// the parsed envelope's own `period`, not these columns.
 export const forexBacktestSummaries = pgTable(
   "forex_backtest_summaries",
   {

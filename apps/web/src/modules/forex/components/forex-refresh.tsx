@@ -27,6 +27,7 @@ import {
   type ForexSummaryCardState,
 } from "../forex-summary-model";
 import type { ForexPair } from "../forex-types";
+import { forexSummaryErrorMessage } from "../forex-summary-error";
 import { forexSummaryResponseSchema } from "../forex-summary-response";
 import type { ForexSummaryEntry, ForexSummaryStatus } from "../queries";
 import { scheduleQuotaRetry } from "../quota-retry";
@@ -45,7 +46,7 @@ function summaryKey(strategyId: string, pair: ForexPair): string {
   return `${strategyId}\u0000${pair}`;
 }
 
-type SummaryOverride = ForexSummaryStatus | "failed";
+type SummaryOverride = ForexSummaryStatus | { kind: "failed"; message: string };
 
 interface RecommendationsContextValue {
   flow: RecommendationsFlowState;
@@ -139,7 +140,7 @@ export function ForexRefreshProvider({
   const statusFor = useCallback(
     (strategyId: string, pair: ForexPair): ForexSummaryStatus => {
       const override = overrides.get(summaryKey(strategyId, pair));
-      if (override !== undefined && override !== "failed") return override;
+      if (override !== undefined && override.kind !== "failed") return override;
       return (
         summaries.find((entry) => entry.strategyId === strategyId && entry.pair === pair)
           ?.status ?? { kind: "not_ready" }
@@ -148,6 +149,10 @@ export function ForexRefreshProvider({
     [overrides, summaries],
   );
 
+  // `client` is only non-null while the loop can actually be acting on this card right now
+  // (`finding_ideas`/`summarizing`) or once a request for it has already failed: a "missing"
+  // summary on a page that only ran its open-time sync gets no pending label at all
+  // (docs/adr/0090 section 5, step 1; `forexSummaryCardState`'s own rule).
   const summaryStateFor = useCallback(
     (strategyId: string, pair: ForexPair): ForexSummaryCardState => {
       const entry = forexStrategyById(strategyId);
@@ -156,11 +161,14 @@ export function ForexRefreshProvider({
       const current = flow.kind === "summarizing" ? flow.queue[flow.index] : undefined;
       const inFlight =
         current !== undefined && summaryKey(current.strategyId, current.pair) === key;
-      const failed = overrides.get(key) === "failed";
-      return forexSummaryCardState(statusFor(strategyId, pair), hasOwnTimeExit, {
-        inFlight,
-        failed,
-      });
+      const override = overrides.get(key);
+      const failed = override?.kind === "failed";
+      const flowActive = flow.kind === "finding_ideas" || flow.kind === "summarizing";
+      const client =
+        flowActive || failed
+          ? { inFlight, failed, message: failed ? override.message : null }
+          : null;
+      return forexSummaryCardState(statusFor(strategyId, pair), hasOwnTimeExit, client);
     },
     [flow, overrides, statusFor],
   );
@@ -269,8 +277,12 @@ export function ForexRefreshProvider({
             return;
           }
           if (response.status !== 200) {
+            const message = await forexSummaryErrorMessage(response);
             setOverrides((current) =>
-              new Map(current).set(summaryKey(item.strategyId, item.pair), "failed"),
+              new Map(current).set(summaryKey(item.strategyId, item.pair), {
+                kind: "failed",
+                message,
+              }),
             );
             dispatch({ type: "summary_result", outcome: "failed", now: Date.now() });
             return;
@@ -279,7 +291,10 @@ export function ForexRefreshProvider({
           const parsed = forexSummaryResponseSchema.safeParse(body);
           if (!parsed.success) {
             setOverrides((current) =>
-              new Map(current).set(summaryKey(item.strategyId, item.pair), "failed"),
+              new Map(current).set(summaryKey(item.strategyId, item.pair), {
+                kind: "failed",
+                message: t.summaries.failed,
+              }),
             );
             dispatch({ type: "summary_result", outcome: "failed", now: Date.now() });
             return;
@@ -304,7 +319,10 @@ export function ForexRefreshProvider({
         .catch(() => {
           if (superseded()) return;
           setOverrides((current) =>
-            new Map(current).set(summaryKey(item.strategyId, item.pair), "failed"),
+            new Map(current).set(summaryKey(item.strategyId, item.pair), {
+              kind: "failed",
+              message: t.summaries.failed,
+            }),
           );
           dispatch({ type: "summary_result", outcome: "failed", now: Date.now() });
         });

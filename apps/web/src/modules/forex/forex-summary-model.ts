@@ -39,14 +39,16 @@ export type ForexSummaryFigures = {
   winRate: string | null;
   operations: number;
   stopOuts: number;
-  costs: { spread: string; slippage: string; swap: string };
+  costs: { spread: string; slippage: string; swap: string | null };
   basisLine: string;
   windows: ForexSummaryWindowModel[];
+  notes: string[];
 };
 
 function metricsFigures(
   metrics: ForexBacktestSummary["metrics"],
   currency: ForexAccountCurrency,
+  swapRatesGiven: boolean,
 ): Pick<
   ForexSummaryFigures,
   | "totalReturn"
@@ -69,19 +71,32 @@ function metricsFigures(
     costs: {
       spread: formatForexMoney(metrics.spread.minorUnits, currency),
       slippage: formatForexMoney(metrics.slippage.minorUnits, currency),
-      swap: formatForexMoney(metrics.swap.minorUnits, currency),
+      swap: swapRatesGiven ? formatForexMoney(metrics.swap.minorUnits, currency) : null,
     },
   };
 }
 
+// docs/adr/0090 section 10, "The report states its basis": the material note codes a card or the
+// strategy page can show under the basis line, fixed copy only, never the engine's own message
+// (`toForexBacktestSummary` already strips it). An unmapped code (every other one `noteCodes`
+// allows, and any future one) is dropped rather than shown raw.
+export function forexSummaryNoteLines(notes: readonly string[]): string[] {
+  return notes.flatMap((code) => {
+    const line = (s.notes as Record<string, string | undefined>)[code];
+    return line === undefined ? [] : [line];
+  });
+}
+
 // docs/adr/0090 section 10: every figure on the card's section 7 and on the strategy page's
 // summary table, read field by field from the stored envelope. The web formats, it does not
-// compute (`idea-card-model.test.ts`'s own rule, mirrored here).
+// compute (`idea-card-model.test.ts`'s own rule, mirrored here). The swap total is a fabricated
+// zero without swap rates (a Twelve Data user has none): `costs.swap` is null then, and the card
+// shows `s.figures.swapNotModeled` instead of a total.
 export function forexSummaryFigures(summary: ForexBacktestSummary): ForexSummaryFigures {
   return {
     period: periodLabel(summary.period.from, summary.period.to),
     dataThrough: formatDateTime(new Date(summary.dataThrough)),
-    ...metricsFigures(summary.metrics, summary.config.currency),
+    ...metricsFigures(summary.metrics, summary.config.currency, summary.config.swapRatesGiven),
     basisLine: s.basisLine,
     windows: summary.walkForward.map((window) => ({
       period: periodLabel(window.from, window.to),
@@ -89,6 +104,7 @@ export function forexSummaryFigures(summary: ForexBacktestSummary): ForexSummary
       maxDrawdown: formatPercent(window.metrics.maxDrawdown),
       operations: window.metrics.operations,
     })),
+    notes: forexSummaryNoteLines(summary.notes),
   };
 }
 
@@ -104,21 +120,48 @@ export type ForexSummaryCardState =
   | { kind: "pending_history" }
   | { kind: "queued" }
   | { kind: "computing" }
-  | { kind: "ready"; figures: ForexSummaryFigures; stale: boolean; timeExitNote: string | null }
-  | { kind: "failed" };
+  | {
+      kind: "ready";
+      figures: ForexSummaryFigures;
+      stale: boolean;
+      recalcFailed: string | null;
+      timeExitNote: string | null;
+    }
+  | { kind: "failed"; message: string };
 
-export type ForexSummaryClientState = { inFlight: boolean; failed: boolean };
+export type ForexSummaryClientState = {
+  inFlight: boolean;
+  failed: boolean;
+  message: string | null;
+};
 
 // docs/adr/0090 section 10: the card's section 7, combining the server's own read of readiness
 // and staleness (`ForexSummaryStatus`, `queries.ts`) with the client orchestrator's own queue
 // position for a summary still missing (section 5, step 3). Every number inside `ready` still
 // comes from `forexSummaryFigures`, never computed here.
+//
+// `client` is null when the recommendations loop is not actually running for this card (page
+// open runs sync only, with no summaries step): a "missing" summary then shows nothing pending
+// rather than a permanent, misleading "queued". A card already holding a stored summary
+// ("current"/"stale") always keeps showing it; `stale` (the "recalculando…" badge) is true only
+// while this exact card is the one the loop is recomputing right now, and a failed recompute
+// adds `recalcFailed` beside the stored figures instead of hiding them — `failed` alone is only
+// for a card with no stored summary to fall back on.
 export function forexSummaryCardState(
   status: ForexSummaryStatus,
   hasOwnTimeExit: boolean,
   client: ForexSummaryClientState | null,
 ): ForexSummaryCardState {
-  if (client?.failed) return { kind: "failed" };
+  if (status.kind === "current" || status.kind === "stale") {
+    return {
+      kind: "ready",
+      figures: forexSummaryFigures(status.summary.summary),
+      stale: client?.inFlight ?? false,
+      recalcFailed: client?.failed ? (client.message ?? s.failed) : null,
+      timeExitNote: hasOwnTimeExit ? null : s.timeExitNote,
+    };
+  }
+  if (client?.failed) return { kind: "failed", message: client.message ?? s.failed };
   switch (status.kind) {
     case "not_ready":
     case "spread_missing":
@@ -126,15 +169,8 @@ export function forexSummaryCardState(
     case "history_incomplete":
       return { kind: "pending_history" };
     case "missing":
-      return client?.inFlight ? { kind: "computing" } : { kind: "queued" };
-    case "current":
-    case "stale":
-      return {
-        kind: "ready",
-        figures: forexSummaryFigures(status.summary.summary),
-        stale: status.kind === "stale",
-        timeExitNote: hasOwnTimeExit ? null : s.timeExitNote,
-      };
+      if (client === null) return { kind: "none" };
+      return client.inFlight ? { kind: "computing" } : { kind: "queued" };
   }
 }
 

@@ -12,6 +12,7 @@ import {
   forexInstrumentSpecs,
   forexProviderCalls,
   forexSettings,
+  forexSummaryRateLimit,
 } from "./schema";
 
 function keyStatus(ciphertext: string | null, last4: string | null, updatedAt: Date | null) {
@@ -86,6 +87,14 @@ export class ForexDataExport extends UserScopedRepository {
       .from(forexBacktestSummaries)
       .where(eq(forexBacktestSummaries.userId, this.userId))
       .orderBy(asc(forexBacktestSummaries.strategyId), asc(forexBacktestSummaries.pair));
+    const [rateLimit] = await this.db
+      .select({
+        windowStart: forexSummaryRateLimit.windowStart,
+        count: forexSummaryRateLimit.count,
+      })
+      .from(forexSummaryRateLimit)
+      .where(eq(forexSummaryRateLimit.userId, this.userId))
+      .limit(1);
 
     return {
       forex_settings:
@@ -167,6 +176,7 @@ export class ForexDataExport extends UserScopedRepository {
         engineVersion: summary.engineVersion,
         computedAt: summary.computedAt,
       })),
+      forex_summary_rate_limit: rateLimit === undefined ? [] : [rateLimit],
     };
   }
 }

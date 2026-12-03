@@ -437,6 +437,15 @@ const en = {
       spread: "Spread",
       slippage: "Slippage",
       swap: "Swap",
+      swapNotModeled: "swap not included: no swap rates for this instrument",
+    },
+    notes: {
+      missing_bars:
+        "Some bars are missing in this period; an order waiting on one filled at the next bar present.",
+      intrabar_stop_assumed:
+        "On some bars both the stop and the target were reached; the stop was assumed to come first.",
+      negative_cash: "Cash went below zero after an exit at least once; the run went on with it.",
+      short_window_not_annualized: "Too few sessions to annualize CAGR and Sharpe.",
     },
     windows: {
       title: "Walk-forward windows",
@@ -453,7 +462,9 @@ const en = {
       computing: "computing…",
     },
     stale: "recomputing…",
+    recalcFailed: "Recompute failed; showing the last summary.",
     failed: "Couldn't compute this summary. Try again in a moment.",
+    sessionExpired: "Your session expired; sign in again to compute this summary.",
     testButton: (pair: string) => `Test on ${pair}`,
     noHistoryYet: "This pair's history is not complete yet.",
   },
@@ -899,6 +910,16 @@ const ptBR: typeof en = {
       spread: "Spread",
       slippage: "Deslizamento",
       swap: "Swap",
+      swapNotModeled: "swap não incluído: este instrumento não tem taxas de swap",
+    },
+    notes: {
+      missing_bars:
+        "Faltam candles neste período; uma ordem pendente foi preenchida no próximo candle disponível.",
+      intrabar_stop_assumed:
+        "Em alguns candles o stop e o alvo foram atingidos juntos; considerou-se que o stop veio primeiro.",
+      negative_cash:
+        "O caixa ficou negativo depois de uma saída pelo menos uma vez; a simulação continuou assim mesmo.",
+      short_window_not_annualized: "Poucas sessões para anualizar o CAGR e o Sharpe.",
     },
     windows: {
       title: "Janelas de walk-forward",
@@ -915,7 +936,9 @@ const ptBR: typeof en = {
       computing: "calculando…",
     },
     stale: "recalculando…",
+    recalcFailed: "O recálculo falhou; mostrando o último resumo calculado.",
     failed: "Não deu para calcular este resumo. Tente de novo em instantes.",
+    sessionExpired: "Sua sessão expirou; entre de novo para calcular este resumo.",
     testButton: (pair: string) => `Testar em ${pair}`,
     noHistoryYet: "O histórico deste par ainda está incompleto.",
   },

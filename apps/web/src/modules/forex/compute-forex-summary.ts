@@ -7,6 +7,7 @@ import { readBetterAuthSecret } from "@/lib/secret-box";
 import type { CurrentUser } from "@/modules/auth";
 
 import { clampForexViewBars } from "./clamp-forex-view-bars";
+import { earliestSessionAmong } from "./forex-calendar";
 import {
   ForexBacktestSummariesRepository,
   type StoredForexBacktestSummary,
@@ -105,13 +106,30 @@ export async function computeForexSummary(
     until: now,
   });
   // ADR-0089's "Left to #415", "Clamp before calling": the bar query capped at
-  // `MAX_FOREX_BACKTEST_BARS`, warm-up included, before the engine ever sees it.
+  // `MAX_FOREX_BACKTEST_BARS`, warm-up included, before the engine ever sees it. When the clamp
+  // actually trims something, the period handed to the engine starts at the first bar the view
+  // still carries, not at the plan's unclamped `from`: the stored summary's own period must
+  // match what was really walked (#415's follow-up).
+  const ownBeforeClamp = loadedView.candles.filter(
+    (candle) => candle.ticker === pair && candle.timeframe === entry.definition.timeframe,
+  ).length;
   const view = clampForexViewBars(
     loadedView,
     pair,
     entry.definition.timeframe,
     MAX_FOREX_BACKTEST_BARS,
   );
+  const ownAfterClamp = view.candles.filter(
+    (candle) => candle.ticker === pair && candle.timeframe === entry.definition.timeframe,
+  );
+  const clampedFrom =
+    ownAfterClamp.length < ownBeforeClamp
+      ? earliestSessionAmong(ownAfterClamp.map((candle) => candle.asOf))
+      : null;
+  const period =
+    clampedFrom !== null && clampedFrom > plan.period.from
+      ? { from: clampedFrom, to: plan.period.to }
+      : plan.period;
 
   const run = await engine.runForexBacktest({
     view,
@@ -122,7 +140,7 @@ export async function computeForexSummary(
       },
       instrument,
       account,
-      period: plan.period,
+      period,
       initialCapital: capitalMinor,
       slippagePips,
       walkForward: { windowSessions: WALK_FORWARD_WINDOW_SESSIONS },
@@ -151,14 +169,17 @@ export async function computeForexSummary(
     dataThrough,
   );
 
-  const stored2 = await summariesRepository.upsert({
-    strategyId,
-    pair,
-    source,
-    definitionDigest: plan.definitionDigest,
-    settingsDigest: plan.settingsDigest,
-    summary,
-    engineVersion: engine.capabilities().engineVersion,
-  });
+  const stored2 = await summariesRepository.upsert(
+    {
+      strategyId,
+      pair,
+      source,
+      definitionDigest: plan.definitionDigest,
+      settingsDigest: plan.settingsDigest,
+      summary,
+      engineVersion: engine.capabilities().engineVersion,
+    },
+    now,
+  );
   return { status: "ok", summary: stored2, recomputed: true };
 }

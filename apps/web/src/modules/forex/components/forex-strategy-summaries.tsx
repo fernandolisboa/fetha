@@ -115,9 +115,20 @@ function ForexStrategySummaryRow({
         {sum.figures.slippage}{" "}
         <span className="font-mono tabular-nums">{figures.costs.slippage}</span>
         {" · "}
-        {sum.figures.swap} <span className="font-mono tabular-nums">{figures.costs.swap}</span>
+        {figures.costs.swap === null ? (
+          sum.figures.swapNotModeled
+        ) : (
+          <>
+            {sum.figures.swap} <span className="font-mono tabular-nums">{figures.costs.swap}</span>
+          </>
+        )}
       </p>
       <p className="text-faint text-xs">{figures.basisLine}</p>
+      {figures.notes.map((note) => (
+        <p key={note} className="text-muted-foreground text-xs">
+          {note}
+        </p>
+      ))}
       {!hasOwnTimeExit ? <p className="text-muted-foreground text-xs">{sum.timeExitNote}</p> : null}
       {figures.windows.length > 0 ? (
         <div className="flex flex-col gap-1.5">

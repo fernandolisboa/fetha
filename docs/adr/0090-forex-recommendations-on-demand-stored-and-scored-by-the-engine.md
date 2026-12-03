@@ -1060,6 +1060,10 @@ holding only the window start and a count). The click's summaries step runs afte
 one request at a time in card order; a request refused after the queue was built (the history or
 spread changed meanwhile) shows as a failed summary, not a separate state. The benchmark route
 ships; the measurement on a preview and the `maxDuration` change wait for the owner (section 5).
+The benchmark's three catalog cases run with the same `walkForward: { windowSessions: 130 }` as
+the route's own call to the engine, on a USD account holding EURUSD (the quote currency), so it
+excludes a non-quote account's per-bar conversion cost; the measured time is a lower bound for an
+account whose currency differs from the pair it studies.
 
 1. Persisted envelopes in `packages/contracts` (`forex-persisted.test.ts`), and
    `persisted-envelopes.test.ts` in the forex module parsing real engine outputs with them.

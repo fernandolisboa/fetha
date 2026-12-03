@@ -6,6 +6,7 @@ import {
   forexBenchmarkCaseIds,
   isForexBenchmarkCaseId,
   runForexBenchmarkCase,
+  walkForwardFor,
 } from "./forex-benchmark-cases";
 
 describe("isForexBenchmarkCaseId", () => {
@@ -38,6 +39,18 @@ describe("forexBenchmarkCase", () => {
 
   it("sizes revert-full to a full 3,110-bar 240m cache", () => {
     expect(forexBenchmarkCase("revert-full")).toMatchObject({ timeframe: "240m", bars: 3_110 });
+  });
+});
+
+describe("walkForwardFor", () => {
+  it("runs the three catalog cases with the route's own 130-session window", () => {
+    expect(walkForwardFor("trend-full")).toEqual({ windowSessions: 130 });
+    expect(walkForwardFor("donchian-full")).toEqual({ windowSessions: 130 });
+    expect(walkForwardFor("revert-full")).toEqual({ windowSessions: 130 });
+  });
+
+  it("leaves worst-admitted without walk-forward, the worst case for bar-walking work alone", () => {
+    expect(walkForwardFor("worst-admitted")).toBeNull();
   });
 });
 

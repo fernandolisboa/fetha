@@ -85,12 +85,24 @@ export function sessionContaining(at: Date): SessionDate {
   return slot.session;
 }
 
+// The D1 session of the earliest of a set of instants, or null for an empty set: used to find
+// the period a clamped view's own candles actually start at (ADR-0089's "Clamp before calling",
+// #415's follow-up), rather than reporting the unclamped plan's own `from`.
+export function earliestSessionAmong(instants: readonly string[]): SessionDate | null {
+  if (instants.length === 0) return null;
+  const earliest = instants.reduce((min, at) => (at < min ? at : min), instants[0] as string);
+  return sessionContaining(new Date(earliest));
+}
+
 // How many forex (D1) sessions separate two session dates, by the engine's own calendar
 // (docs/adr/0090 section 10's "within 5 forex sessions" rule): 0 for the same session, the
-// number of trading-day steps between them otherwise.
+// number of trading-day steps between them otherwise. A range the engine rejects is not failed
+// open as "0 sessions apart" (which `isCurrentForexSummary` would then read as current and never
+// recompute): it is `Infinity`, which fails every `<= N sessions` check a caller makes of it.
 export function forexSessionsBetween(a: SessionDate, b: SessionDate): number {
   const [lo, hi] = a <= b ? [a, b] : [b, a];
-  const slots = slotsBetween(lo, hi, "D1") ?? [];
+  const slots = slotsBetween(lo, hi, "D1");
+  if (slots === null) return Number.POSITIVE_INFINITY;
   const sessions = slots
     .map((slot) => slot.session)
     .filter((session) => session >= lo && session <= hi);

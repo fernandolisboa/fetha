@@ -149,6 +149,16 @@ export interface ForexBenchmarkResult {
 // `performance.now()` (docs/adr/0090 section 5). Never throws on an engine refusal: `ok: false`
 // is itself a measurement (how long the engine took to refuse), useful if a case ever drifts
 // out of the work budget again.
+// The three catalog cases run with the same `walkForward: { windowSessions: 130 }` as
+// `computeForexSummary`'s own call to the engine (docs/adr/0090 section 10), so the benchmark
+// measures the route's real shape; `worst-admitted` has no catalog strategy behind it and stays
+// without walk-forward, the worst case for raw bar-walking work alone.
+const CATALOG_WALK_FORWARD_WINDOW_SESSIONS = 130;
+
+export function walkForwardFor(id: ForexBenchmarkCaseId): { windowSessions: number } | null {
+  return id === "worst-admitted" ? null : { windowSessions: CATALOG_WALK_FORWARD_WINDOW_SESSIONS };
+}
+
 export async function runForexBenchmarkCase(
   id: ForexBenchmarkCaseId,
 ): Promise<ForexBenchmarkResult> {
@@ -172,7 +182,7 @@ export async function runForexBenchmarkCase(
       period: { from: first.session, to: last.session },
       initialCapital: CAPITAL,
       slippagePips: decimal("0"),
-      walkForward: null,
+      walkForward: walkForwardFor(id),
     },
   });
   const ms = performance.now() - started;

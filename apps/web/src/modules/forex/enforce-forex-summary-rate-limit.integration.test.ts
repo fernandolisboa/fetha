@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/modules/auth";
 
@@ -9,6 +10,7 @@ import {
   enforceForexSummaryRateLimit,
   ForexSummaryRateLimitExceededError,
 } from "./enforce-forex-summary-rate-limit";
+import { forexSummaryRateLimit } from "./schema";
 
 const createdEmails: string[] = [];
 
@@ -63,6 +65,41 @@ describe("enforceForexSummaryRateLimit", () => {
     await expect(
       enforceForexSummaryRateLimit(getDb(), owner, afterWindow),
     ).resolves.toBeUndefined();
+  });
+
+  it("admits exactly 24 of 25 concurrent calls", async () => {
+    const owner = await newUser("concurrent-exhausted");
+    const now = new Date("2026-12-03T12:00:00Z");
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 25 }, () => enforceForexSummaryRateLimit(getDb(), owner, now)),
+    );
+
+    const admitted = results.filter((result) => result.status === "fulfilled");
+    const refused = results.filter(
+      (result) =>
+        result.status === "rejected" && result.reason instanceof ForexSummaryRateLimitExceededError,
+    );
+    expect(admitted).toHaveLength(24);
+    expect(refused).toHaveLength(1);
+  });
+
+  it("counts both of two concurrent first-ever calls, never losing one to the insert race", async () => {
+    const owner = await newUser("concurrent-first");
+    const now = new Date("2026-12-03T12:00:00Z");
+
+    const results = await Promise.allSettled([
+      enforceForexSummaryRateLimit(getDb(), owner, now),
+      enforceForexSummaryRateLimit(getDb(), owner, now),
+    ]);
+
+    expect(results.every((result) => result.status === "fulfilled")).toBe(true);
+    const rows = await getDb()
+      .select()
+      .from(forexSummaryRateLimit)
+      .where(eq(forexSummaryRateLimit.userId, owner.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.count).toBe(2);
   });
 
   it("never lets user A's exhausted bucket block user B", async () => {

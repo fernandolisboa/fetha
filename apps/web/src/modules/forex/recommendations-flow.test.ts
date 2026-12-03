@@ -445,8 +445,45 @@ describe("recommendationsFlow", () => {
       });
       expect(stopped).toEqual({
         kind: "stopped",
-        reason: { kind: "summaries_rate_limited", remaining: [donchianItem] },
+        reason: { kind: "summaries_rate_limited", remaining: [donchianItem], pending: null },
       });
+    });
+
+    it("keeps a pending sync-quota retry when the summaries' own rate limit stops the loop", () => {
+      const finding = recommendationsFlow(started(), {
+        type: "sync_result",
+        result: okRefresh([
+          { pair: "EURUSD", history: complete, deferred: null, outcome: "fresh" },
+          { pair: "GBPUSD", history: short, deferred: "quota_minute", outcome: "deferred" },
+        ]),
+        now: T0,
+      });
+      const summarizing = recommendationsFlow(finding, {
+        type: "ideas_result",
+        result: okIdeas,
+        now: T0 + 500,
+        queue,
+      });
+      expect(summarizing.kind).toBe("summarizing");
+      if (summarizing.kind !== "summarizing") throw new Error("fixture: expected summarizing");
+      expect(summarizing.pending).not.toBeNull();
+
+      const stopped = recommendationsFlow(summarizing, {
+        type: "summary_result",
+        outcome: "rate_limited",
+        now: T0 + 2000,
+      });
+      expect(stopped).toEqual({
+        kind: "stopped",
+        reason: {
+          kind: "summaries_rate_limited",
+          remaining: queue,
+          pending: summarizing.pending,
+        },
+      });
+      if (stopped.kind === "stopped" && stopped.reason.kind === "summaries_rate_limited") {
+        expect(stopped.reason.pending).not.toBeNull();
+      }
     });
 
     it("does not restart a summaries step already running", () => {

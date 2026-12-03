@@ -92,31 +92,59 @@ describe("ForexBacktestSummariesRepository", () => {
     const owner = await newUser("upsert");
     const repository = new ForexBacktestSummariesRepository(db, owner);
 
-    const first = await repository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-1",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    const first = await repository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
     expect(first.definitionDigest).toBe("def-1");
 
-    const second = await repository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-2",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary({ period: { from: "2026-11-09", to: "2026-12-02" } }),
-      engineVersion: "0.21.0",
-    });
+    const second = await repository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-2",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary({ period: { from: "2026-11-09", to: "2026-12-02" } }),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
     expect(second.definitionDigest).toBe("def-2");
 
     const stored = await repository.read("fx-trend-sma-50-200", "EURUSD");
     expect(stored?.definitionDigest).toBe("def-2");
     expect(stored?.summary.period.from).toBe("2026-11-09");
+  });
+
+  it("stamps computedAt with the given now, not the time the write lands", async () => {
+    const db = getDb();
+    const owner = await newUser("upsert-now");
+    const repository = new ForexBacktestSummariesRepository(db, owner);
+    const now = new Date("2026-12-02T22:05:00Z");
+
+    const stored = await repository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      now,
+    );
+    expect(stored.computedAt).toEqual(now);
+    expect((await repository.read("fx-trend-sma-50-200", "EURUSD"))?.computedAt).toEqual(now);
 
     const all = await db
       .select()
@@ -153,15 +181,18 @@ describe("ForexBacktestSummariesRepository", () => {
     const db = getDb();
     const owner = await newUser("export");
     const repository = new ForexBacktestSummariesRepository(db, owner);
-    await repository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-1",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    await repository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
 
     const document = await new ForexDataExport(db, owner).tables();
     expect(document.forex_backtest_summaries).toEqual([
@@ -173,15 +204,18 @@ describe("ForexBacktestSummariesRepository", () => {
     const db = getDb();
     const owner = await newUser("cascade");
     const repository = new ForexBacktestSummariesRepository(db, owner);
-    await repository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-1",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    await repository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
 
     await deleteTestUser(db, owner.email);
 
@@ -208,15 +242,18 @@ describe("ForexBacktestSummariesRepository", () => {
       new Date("2024-01-01T00:00:00Z"),
       new Date(),
     );
-    await summariesRepository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-1",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    await summariesRepository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
 
     await forexRepository.removeKey("twelve_data");
 
@@ -233,15 +270,18 @@ describe("ForexBacktestSummariesRepository", () => {
     const summariesRepository = new ForexBacktestSummariesRepository(db, owner);
     await forexRepository.saveKey("twelve_data", "a-twelve-data-key-value", "test-secret");
     await forexRepository.setPairs(["EURUSD", "USDJPY"]);
-    await summariesRepository.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-1",
-      settingsDigest: "settings-1",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    await summariesRepository.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-1",
+        settingsDigest: "settings-1",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
 
     await forexRepository.setPairs(["USDJPY"]);
 
@@ -255,15 +295,18 @@ describe("ForexBacktestSummariesRepository", () => {
     const repoA = new ForexBacktestSummariesRepository(db, ownerA);
     const repoB = new ForexBacktestSummariesRepository(db, ownerB);
     const forexRepoA = new ForexRepository(db, ownerA);
-    await repoB.upsert({
-      strategyId: "fx-trend-sma-50-200",
-      pair: "EURUSD",
-      source: "twelve_data",
-      definitionDigest: "def-b",
-      settingsDigest: "settings-b",
-      summary: fixtureSummary(),
-      engineVersion: "0.21.0",
-    });
+    await repoB.upsert(
+      {
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        source: "twelve_data",
+        definitionDigest: "def-b",
+        settingsDigest: "settings-b",
+        summary: fixtureSummary(),
+        engineVersion: "0.21.0",
+      },
+      new Date("2026-12-02T22:05:00Z"),
+    );
 
     expect(await repoA.read("fx-trend-sma-50-200", "EURUSD")).toBeNull();
     expect(await repoA.readAll()).toEqual([]);

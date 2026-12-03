@@ -42,7 +42,7 @@ function toStoredForexBacktestSummary(
     source: row.source as ForexSource,
     definitionDigest: row.definitionDigest,
     settingsDigest: row.settingsDigest,
-    summary: row.summary,
+    summary: parsed.data,
     engineVersion: row.engineVersion,
     computedAt: row.computedAt,
   };
@@ -75,7 +75,7 @@ export class ForexBacktestSummariesRepository extends UserScopedRepository {
     return rows.flatMap((row) => toStoredForexBacktestSummary(row) ?? []);
   }
 
-  async upsert(input: NewForexBacktestSummary): Promise<StoredForexBacktestSummary> {
+  async upsert(input: NewForexBacktestSummary, now: Date): Promise<StoredForexBacktestSummary> {
     // Validated on write, as on read (section 12's "validated twice").
     forexBacktestSummarySchema.parse(input.summary);
     const values = {
@@ -90,7 +90,7 @@ export class ForexBacktestSummariesRepository extends UserScopedRepository {
       dataThrough: new Date(input.summary.dataThrough),
       summary: input.summary,
       engineVersion: input.engineVersion,
-      computedAt: new Date(),
+      computedAt: now,
     };
     const [row] = await this.db
       .insert(forexBacktestSummaries)

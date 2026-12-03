@@ -220,7 +220,7 @@ function ForexIdeaSummary({ summary }: { summary: ForexSummaryCardState }) {
         : summary.kind === "computing"
           ? sum.pending.computing
           : summary.kind === "failed"
-            ? sum.failed
+            ? summary.message
             : sum.pending.queued;
     return (
       <div className="border-line-soft border-t pt-2.5">
@@ -265,9 +265,23 @@ function ForexIdeaSummary({ summary }: { summary: ForexSummaryCardState }) {
         {sum.figures.slippage}{" "}
         <span className="font-mono tabular-nums">{figures.costs.slippage}</span>
         {" · "}
-        {sum.figures.swap} <span className="font-mono tabular-nums">{figures.costs.swap}</span>
+        {figures.costs.swap === null ? (
+          sum.figures.swapNotModeled
+        ) : (
+          <>
+            {sum.figures.swap} <span className="font-mono tabular-nums">{figures.costs.swap}</span>
+          </>
+        )}
       </p>
       <p className="text-faint text-xs">{figures.basisLine}</p>
+      {figures.notes.map((note) => (
+        <p key={note} className="text-muted-foreground text-xs">
+          {note}
+        </p>
+      ))}
+      {summary.recalcFailed !== null ? (
+        <p className="text-destructive text-xs">{summary.recalcFailed}</p>
+      ) : null}
       {summary.timeExitNote !== null ? (
         <p className="text-muted-foreground text-xs">{summary.timeExitNote}</p>
       ) : null}

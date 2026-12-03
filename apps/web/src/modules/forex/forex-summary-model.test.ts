@@ -5,6 +5,7 @@ import {
   forexStrategyHasOwnTimeExit,
   forexSummaryCardState,
   forexSummaryFigures,
+  forexSummaryNoteLines,
   forexSummaryQueueFrom,
 } from "./forex-summary-model";
 import type { ForexSummaryEntry } from "./queries";
@@ -105,6 +106,37 @@ describe("forexSummaryFigures", () => {
     expect(figures.sharpe).toBeNull();
     expect(figures.winRate).toBeNull();
   });
+
+  it("drops the swap total rather than showing a fabricated zero when no swap rates were given", () => {
+    const noSwap: ForexBacktestSummary = {
+      ...fixture,
+      config: { ...fixture.config, swapRatesGiven: false },
+    };
+    const figures = forexSummaryFigures(noSwap);
+    expect(figures.costs.swap).toBeNull();
+  });
+
+  it("keeps the swap total when swap rates were given", () => {
+    const figures = forexSummaryFigures(fixture);
+    expect(figures.costs.swap).not.toBeNull();
+  });
+});
+
+describe("forexSummaryNoteLines", () => {
+  it("maps every material note code to fixed copy", () => {
+    const lines = forexSummaryNoteLines([
+      "missing_bars",
+      "intrabar_stop_assumed",
+      "negative_cash",
+      "short_window_not_annualized",
+    ]);
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(typeof line).toBe("string");
+  });
+
+  it("drops an unknown code rather than showing it raw", () => {
+    expect(forexSummaryNoteLines(["forex_costs_simplified", "swap_not_modeled"])).toEqual([]);
+  });
 });
 
 describe("forexStrategyHasOwnTimeExit", () => {
@@ -127,17 +159,35 @@ describe("forexSummaryCardState", () => {
     expect(forexSummaryCardState({ kind: "spread_missing" }, true, null)).toEqual({ kind: "none" });
   });
 
-  it("is queued or computing while missing, depending on the client's own queue position", () => {
-    expect(forexSummaryCardState({ kind: "missing" }, true, null)).toEqual({ kind: "queued" });
+  it("shows no pending label while missing and the recommendations loop is not running (page open runs sync only)", () => {
+    expect(forexSummaryCardState({ kind: "missing" }, true, null)).toEqual({ kind: "none" });
+  });
+
+  it("is queued or computing while missing and the loop is actually running, depending on the queue position", () => {
     expect(
-      forexSummaryCardState({ kind: "missing" }, true, { inFlight: true, failed: false }),
+      forexSummaryCardState({ kind: "missing" }, true, {
+        inFlight: false,
+        failed: false,
+        message: null,
+      }),
+    ).toEqual({ kind: "queued" });
+    expect(
+      forexSummaryCardState({ kind: "missing" }, true, {
+        inFlight: true,
+        failed: false,
+        message: null,
+      }),
     ).toEqual({ kind: "computing" });
   });
 
-  it("is failed once the client's own request for it failed", () => {
+  it("is failed, with the route's message, once the client's own request for it failed and nothing is stored", () => {
     expect(
-      forexSummaryCardState({ kind: "missing" }, true, { inFlight: false, failed: true }),
-    ).toEqual({ kind: "failed" });
+      forexSummaryCardState({ kind: "missing" }, true, {
+        inFlight: false,
+        failed: true,
+        message: "deu erro",
+      }),
+    ).toEqual({ kind: "failed", message: "deu erro" });
   });
 
   it("shows the stored figures, current or stale, with the 20-bar note only without a time exit", () => {
@@ -146,6 +196,7 @@ describe("forexSummaryCardState", () => {
     expect(current.kind).toBe("ready");
     if (current.kind === "ready") {
       expect(current.stale).toBe(false);
+      expect(current.recalcFailed).toBeNull();
       expect(current.timeExitNote).not.toBeNull();
       expect(current.figures).toEqual(forexSummaryFigures(fixture));
     }
@@ -153,8 +204,33 @@ describe("forexSummaryCardState", () => {
     const stale = forexSummaryCardState({ kind: "stale", summary: stored }, true, null);
     expect(stale.kind).toBe("ready");
     if (stale.kind === "ready") {
-      expect(stale.stale).toBe(true);
+      expect(stale.stale).toBe(false);
       expect(stale.timeExitNote).toBeNull();
+    }
+  });
+
+  it("marks a stale card as recalculating only while it is the one actually in flight", () => {
+    const stored = storedFrom(fixture);
+    const inFlight = forexSummaryCardState({ kind: "stale", summary: stored }, true, {
+      inFlight: true,
+      failed: false,
+      message: null,
+    });
+    expect(inFlight).toMatchObject({ kind: "ready", stale: true });
+  });
+
+  it("keeps the stored figures, with a recompute-failed note, rather than hiding them on a failed recompute", () => {
+    const stored = storedFrom(fixture);
+    const state = forexSummaryCardState({ kind: "stale", summary: stored }, true, {
+      inFlight: false,
+      failed: true,
+      message: null,
+    });
+    expect(state.kind).toBe("ready");
+    if (state.kind === "ready") {
+      expect(state.stale).toBe(false);
+      expect(state.recalcFailed).not.toBeNull();
+      expect(state.figures).toEqual(forexSummaryFigures(fixture));
     }
   });
 });

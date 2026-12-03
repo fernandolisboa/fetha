@@ -32,7 +32,10 @@ export type RecommendationsStopReason =
   | { kind: "rate_limited" }
   // The summaries route's own rate limit (24 per 10 minutes, docs/adr/0090 section 5): the
   // remaining queue, never requested, "ficam para daqui a até 10 min" (no retry time is known).
-  | { kind: "summaries_rate_limited"; remaining: SummaryQueueItem[] }
+  // `pending` survives from the sync step that led here (never dropped): a later "Buscar" the
+  // user clicks, or anything else that reads this stopped state, still finds the sync-level
+  // minute-quota retry it was carrying, rather than losing it to the summaries limit alone.
+  | { kind: "summaries_rate_limited"; remaining: SummaryQueueItem[]; pending: PendingRetry | null }
   | { kind: "user" }
   | { kind: "time_cap" };
 
@@ -190,6 +193,7 @@ export function recommendationsFlow(
           reason: {
             kind: "summaries_rate_limited",
             remaining: state.queue.slice(state.index),
+            pending: state.pending,
           },
         };
       }
