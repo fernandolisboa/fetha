@@ -41,6 +41,7 @@ type TickerTrading = { ticker: Ticker; tradedValue: Decimal; lastClose: Decimal 
 
 type Context = {
   session: SessionDate;
+  windowSessions: number;
   statementsByCompany: Map<string, CompanyStatement[]>;
   trading: Map<Ticker, TickerTrading>;
   counts: Map<Ticker, ListedShareCount>;
@@ -429,8 +430,12 @@ type Reading = Omit<CompanyFundamentals, keyof Money> & { money: Money };
 
 const toCentavosAmount = (reais: Decimal): Decimal => reais.mul(CENTAVOS_PER_REAL);
 
-// ADR-0013's #344 addendum: an amount past a safe integer of centavos is refused as invalid_input
-// before any conversion, never thrown out of `toCentavos`.
+const fitsCentavos = (reais: Decimal | null): boolean =>
+  reais === null || isSafeCentavosAmount(toCentavosAmount(reais));
+
+// ADR-0013's #344 addendum: an amount past a safe integer of centavos is never thrown out of
+// `toCentavos`. Only the traded value can still be out of range here; it comes from the shared
+// candles, not from one company's filings, so the caller refuses the whole reading for it.
 function inCentavos(reading: Reading): CompanyFundamentals | null {
   const { money, ...rest } = reading;
   const amounts = [
@@ -501,7 +506,7 @@ function readCompany(listing: CompanyListing, ctx: Context): Reading {
             asOf: newest.asOf,
           },
     averageDailyTradedValue: (representative?.tradedValue ?? new Decimal(0)).div(
-      thresholds.liquidityWindowSessions,
+      ctx.windowSessions,
     ),
   };
 
@@ -513,14 +518,24 @@ function readCompany(listing: CompanyListing, ctx: Context): Reading {
     return withoutFigures(base, "stale_statement");
   }
 
-  const ebit = trailingEbit(visible);
-  const capitalEmployed = capitalEmployedOf(newest);
+  const trailing = trailingEbit(visible);
+  const capital = capitalEmployedOf(newest);
   const marketCap = marketCapOf(listing, newest.filedCapital, ctx);
-  const capValue = marketCap.status === null ? marketCap.value : null;
-  const enterpriseValue = enterpriseValueOf(capValue, newest);
-  const status: CompanyFundamentalsStatus = isComplete(newest, ebit)
-    ? (marketCap.status ?? "computed")
-    : "incomplete_statement";
+  const computedCap = marketCap.status === null ? marketCap.value : null;
+  // ADR-0087: one company's bad source data never costs the others their reading. A statement
+  // filed in the wrong scale reads incomplete, a garbage share count reads no_share_count.
+  const capOverflow = !fitsCentavos(computedCap);
+  const capValue = capOverflow ? null : computedCap;
+  const value = enterpriseValueOf(capValue, newest);
+  const statementOverflow =
+    !fitsCentavos(trailing) || !fitsCentavos(capital) || !fitsCentavos(value);
+  const ebit = fitsCentavos(trailing) ? trailing : null;
+  const capitalEmployed = fitsCentavos(capital) ? capital : null;
+  const enterpriseValue = fitsCentavos(value) ? value : null;
+  const status: CompanyFundamentalsStatus =
+    !isComplete(newest, trailing) || statementOverflow
+      ? "incomplete_statement"
+      : (marketCap.status ?? (capOverflow ? "no_share_count" : "computed"));
 
   const positiveEv = positiveOrNull(enterpriseValue);
   const positiveCapital = positiveOrNull(capitalEmployed);
@@ -533,7 +548,7 @@ function readCompany(listing: CompanyListing, ctx: Context): Reading {
     earningsYield: ebit && positiveEv ? ratio(ebit, positiveEv) : null,
     returnOnCapital: ebit && positiveCapital ? ratio(ebit, positiveCapital) : null,
     evToEbit: positiveEv && positiveEbit ? ratio(positiveEv, positiveEbit) : null,
-    flags: marketCap.status === null ? marketCap.flags : [],
+    flags: marketCap.status === null && !capOverflow ? marketCap.flags : [],
     money: {
       ebit,
       marketCap: capValue,
@@ -573,6 +588,7 @@ export function computeCompanyFundamentals(
 
   const ctx: Context = {
     session,
+    windowSessions: window.size,
     at: input.at,
     statementsByCompany: groupBy(input.statements, (s) => s.company),
     trading: tradingByTicker(input.view.candles, listed, window, input.at),
@@ -593,7 +609,7 @@ export function computeCompanyFundamentals(
       return err(
         invalidInput(
           `companies[${String(index)}]`,
-          `a figure of ${listing.company} overflows a safe integer of centavos`,
+          `the traded value of ${listing.company} overflows a safe integer of centavos`,
         ),
       );
     }

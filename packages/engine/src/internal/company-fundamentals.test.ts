@@ -519,9 +519,105 @@ describe("companyFundamentals: shares and market cap", () => {
     expect(read.marketCap).toBe(1000000);
     expect(read.flags).toEqual(["share_count_unconfirmed"]);
   });
+});
 
-  it("returns invalid_input, not a throw, when a figure passes a safe integer of centavos", () => {
-    const result = run({ shareCounts: [shareCount("XPTO3", 9_000_000_000_000_000)] });
+describe("companyFundamentals: figures past a safe integer of centavos", () => {
+  const Y = "88888888000188";
+  const HUGE = "100000000000000000000";
+  const healthy = {
+    companies: [baseListing, listing(Y, [["YYYY3", "on"]])],
+    candles: [...baseCandles, candle("YYYY3", READING_DAY, "10.00", 420)],
+    shareCounts: [...baseCounts, shareCount("YYYY3", 1000)],
+  };
+
+  function readBoth(other: CompanyStatement, scenario: Scenario = {}) {
+    const result = run({ ...healthy, statements: [baseStatement, other], ...scenario });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const byId = (id: string) => result.value.companies.find((c) => c.company === id);
+    return { x: byId(X), y: byId(Y) };
+  }
+
+  it("reads an overflowing EBIT as incomplete_statement for that company only", () => {
+    const { x, y } = readBoth({ ...baseStatement, company: Y, yearToDate: income(HUGE) });
+    expect(x?.status).toBe("computed");
+    expect(y).toMatchObject({
+      status: "incomplete_statement",
+      ebit: null,
+      marketCap: centavos(1000000),
+      enterpriseValue: centavos(1000000),
+      capitalEmployed: centavos(50000),
+      earningsYield: null,
+      returnOnCapital: null,
+      evToEbit: null,
+    });
+  });
+
+  it("reads an overflowing capital employed as incomplete_statement for that company only", () => {
+    const { x, y } = readBoth({
+      ...baseStatement,
+      company: Y,
+      balance: balance({ propertyPlantEquipment: HUGE }),
+    });
+    expect(x?.status).toBe("computed");
+    expect(y).toMatchObject({
+      status: "incomplete_statement",
+      ebit: centavos(10000),
+      capitalEmployed: null,
+      returnOnCapital: null,
+      earningsYield: decimalString("0.010000"),
+    });
+  });
+
+  it("reads an overflowing enterprise value as incomplete_statement, market cap kept", () => {
+    const { x, y } = readBoth({
+      ...baseStatement,
+      company: Y,
+      balance: balance({ propertyPlantEquipment: "500", longTermDebt: HUGE }),
+    });
+    expect(x?.status).toBe("computed");
+    expect(y).toMatchObject({
+      status: "incomplete_statement",
+      marketCap: centavos(1000000),
+      enterpriseValue: null,
+      earningsYield: null,
+      evToEbit: null,
+      returnOnCapital: decimalString("0.200000"),
+    });
+  });
+
+  it("reads an overflowing market cap as no_share_count for that company only", () => {
+    const { x, y } = readBoth(
+      { ...baseStatement, company: Y },
+      { shareCounts: [...baseCounts, shareCount("YYYY3", 9_000_000_000_000_000)] },
+    );
+    expect(x?.status).toBe("computed");
+    expect(y).toMatchObject({
+      status: "no_share_count",
+      ebit: centavos(10000),
+      marketCap: null,
+      enterpriseValue: null,
+      capitalEmployed: centavos(50000),
+      earningsYield: null,
+      returnOnCapital: decimalString("0.200000"),
+      evToEbit: null,
+      flags: [],
+    });
+  });
+
+  it("keeps the earlier statuses ahead of an overflow", () => {
+    const hugeCount = { shareCounts: [...baseCounts, shareCount("YYYY3", 9_000_000_000_000_000)] };
+    const incomplete = { ...baseStatement, company: Y, balance: balance({ cash: null }) };
+    expect(readBoth(incomplete, hugeCount).y?.status).toBe("incomplete_statement");
+    const financial = { ...baseStatement, company: Y, chart: "financial" as const };
+    expect(readBoth(financial, hugeCount).y?.status).toBe("financial");
+    const hugeEbit = { ...baseStatement, company: Y, yearToDate: income(HUGE) };
+    expect(readBoth(hugeEbit, { candles: baseCandles }).y?.status).toBe("incomplete_statement");
+  });
+
+  it("still refuses the whole reading, without a throw, when traded value overflows", () => {
+    const result = run({
+      candles: [candle("XPTO3", READING_DAY, "1000000000000", 9_000_000_000_000)],
+    });
     expect(result).toEqual({
       ok: false,
       error: {
@@ -608,10 +704,11 @@ describe("companyFundamentals: liquidity", () => {
     expect(read.averageDailyTradedValue).toBe(20000);
   });
 
-  it("divides by 42 even when the calendar holds fewer sessions", () => {
+  it("averages over the sessions the window holds when the calendar has fewer than 42", () => {
+    // 21 sessions, 2026-11-12 to 2026-12-02: 10.00 x 420 / 21 = 200.
     const result = computeCompanyFundamentals(
       {
-        view: marketView(baseCandles, [], dailySessions("2026-12-01", READING_DAY)),
+        view: marketView(baseCandles, [], dailySessions("2026-11-12", READING_DAY)),
         companies: [baseListing],
         statements: [baseStatement],
         shareCounts: baseCounts,
@@ -619,7 +716,7 @@ describe("companyFundamentals: liquidity", () => {
       },
       provenanceBase,
     );
-    expect(result.ok && result.value.companies[0]?.averageDailyTradedValue).toBe(10000);
+    expect(result.ok && result.value.companies[0]?.averageDailyTradedValue).toBe(20000);
   });
 
   it("reads at the newest session whose close is at or before `at`", () => {
