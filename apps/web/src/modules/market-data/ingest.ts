@@ -98,13 +98,9 @@ const PTAX_NEWEST_START_BUDGET_FRACTION = 0.75;
 // ends before the route's own deadline, and the files left are read next run.
 const CVM_FUNDAMENTALS_START_BUDGET_FRACTION = 0.8;
 const CVM_FUNDAMENTALS_FILE_DEADLINE_FRACTION = 0.85;
-// Runs after ptax and before cvm_fundamentals (docs/adr/0091): not session-bound, but gated by
-// a start deadline the same way cvm_filings/cvm_fundamentals are, via `runSessionBoundSource`
-// with a single marker. No later than 76% of maxDurationMs (228 s of a 300 s run) — well after
-// every earlier source's own start budget — and no issuer is attempted once 79% (237 s) passes;
-// an issuer already in flight finishes on its own request timeout (bounded, ~15 s, doubled once
-// for a retry only when comfortably more than 30 s of budget remains), so the worst case lands
-// around 252 s, before the route's own deadline and before cvm_fundamentals' 80%/85% start.
+// Proventos (docs/adr/0091) starts by 76% of maxDurationMs and attempts no issuer after 79%; an
+// issuer in flight ends on its own ~15 s timeout, so the worst case is ~252 s, inside the route's
+// deadline. On such a night cvm_fundamentals misses its 80% start gate and runs the next night.
 const PROVENTOS_START_BUDGET_FRACTION = 0.76;
 const PROVENTOS_HARD_STOP_FRACTION = 0.79;
 const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([

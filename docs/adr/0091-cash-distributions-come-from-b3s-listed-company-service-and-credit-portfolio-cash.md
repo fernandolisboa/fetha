@@ -40,7 +40,7 @@ excluded, sequentially, at most 80 issuers per run, oldest-fetched first, so a l
 rotates instead of failing. A failed or malformed issuer is counted and skipped; the step reports
 `partial` or `failed` without turning the cron red, like the other reference sources. It may only
 start before 76% of the run's `maxDuration` has elapsed and stops issuing new requests past 79%,
-budget fractions placed after PTAX and before `cvm_fundamentals` (ADR-0085) in `ingest.ts`'s start
+budget fractions placed after PTAX and before `cvm_fundamentals` (ADR-0083) in `ingest.ts`'s start
 order so the heaviest reference sources still get their own share of the run; an issuer not
 reached before the hard stop is left untouched and rotates to the next night. When every issuer
 attempted in a run fails, the step reports `failed` instead of `succeeded` so a same-day manual

@@ -429,10 +429,6 @@ export const cashDistributions = pgTable(
   ],
 );
 
-// One row per issuer the universe has ever queued (docs/adr/0091): `last_fetched_at` null means
-// never attempted, so a newly added issuer sorts first; the nightly step rotates through at most
-// 80 per run, oldest-fetched first, success or failure alike, so a consistently failing issuer
-// never starves the rest of a large universe.
 export const cashDistributionIssuers = pgTable("cash_distribution_issuers", {
   issuer: text("issuer").primaryKey(),
   lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
