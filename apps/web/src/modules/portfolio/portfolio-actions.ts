@@ -34,6 +34,7 @@ import { paperFillCosts, paperSettlementCosts } from "./paper-costs";
 import { parsePriceInput } from "./parse-price";
 import {
   isPaperEntrySession,
+  paperBookingSession,
   paperEntryWindow,
   paperFillDefaults,
   paperInstrument,
@@ -300,8 +301,8 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
         }
       } else if (costsBlank) {
         // The user's own price needs no reference close, so a stale or untraded series still
-        // gets the cost model's charge at that price.
-        const instrument = await paperInstrument(db, ticker, window.latestClosed.date);
+        // gets the cost model's charge at that price, read on the session the fill books.
+        const instrument = await paperInstrument(db, ticker, paperBookingSession(window));
         if (!instrument) {
           return { status: "error" as const, error: "unknown_instrument" as const };
         }
