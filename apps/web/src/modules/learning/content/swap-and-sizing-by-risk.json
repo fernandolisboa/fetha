@@ -21,22 +21,22 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "Because a spot forex trade settles two business days later, brokers book three nights of swap at once, on Wednesday's own rollover, to cover the weekend settlement in between. Fetha's defaults book {{forex.rolloverNightsWednesday}} nights on a Wednesday; in this example, that is {{forex.swapTripleNightStandard}} rather than one ordinary night's {{forex.swapOneNightStandard}}.",
-        "pt": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam {{forex.rolloverNightsWednesday}} noites numa quarta-feira; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
+        "en": "Because a spot forex trade settles two business days later, brokers book {{forex.rolloverNightsWednesday}} nights of swap at once, on Wednesday's own rollover, to cover the weekend settlement in between. Fetha's defaults follow that same convention; in this example, that is {{forex.swapTripleNightStandard}} rather than one ordinary night's {{forex.swapOneNightStandard}}.",
+        "pt": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam {{forex.rolloverNightsWednesday}} noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha seguem essa mesma convenção; neste exemplo, isso é {{forex.swapTripleNightStandard}} em vez de {{forex.swapOneNightStandard}} de uma noite comum."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "Sizing a trade by risk means choosing its units from how much money a stop loss would cost, not from a round lot count. Fetha's fixed_risk sizing takes a fraction of declared capital and a stop distance, and returns the units that risk exactly that fraction.",
-        "pt": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e retorna as unidades que arriscam exatamente essa fração."
+        "en": "Sizing a trade by risk means choosing its units from how much money a stop loss would cost, not from a round lot count. Fetha's fixed_risk sizing takes a fraction of the capital you give it and a stop distance, and returns the units that risk at most that fraction — the spread's own cost included, since a stop's real loss pays it too — rounding down to the nearest tradeable size, so the risk realized is usually a little less than the fraction asked for, never more.",
+        "pt": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital informado e uma distância de stop, e retorna as unidades que arriscam no máximo essa fração — incluindo o custo do próprio spread, já que a perda real de um stop também o paga — arredondando para baixo até o tamanho negociável mais próximo, de forma que o risco realizado costuma ficar um pouco abaixo da fração pedida, nunca acima."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "Risking {{forex.sizingFraction}} of {{forex.sizingCapital}} on EUR/USD with a {{forex.sizingStopPips}}-pip stop sizes the position at {{forex.sizingUnits}} units ({{forex.sizingLots}} lot), risking {{forex.sizingRiskAmount}} if the stop is hit.",
-        "pt": "Arriscar {{forex.sizingFraction}} de {{forex.sizingCapital}} no EUR/USD com um stop de {{forex.sizingStopPips}} pips dimensiona a posição em {{forex.sizingUnits}} unidades ({{forex.sizingLots}} lote), arriscando {{forex.sizingRiskAmount}} se o stop for acionado."
+        "en": "Risking {{forex.sizingFraction}} of {{forex.sizingCapital}} on EUR/USD with a {{forex.sizingStopPips}}-pip stop and a {{forex.sizingSpreadPips}}-pip spread sizes the position at {{forex.sizingUnits}} units ({{forex.sizingLots}} lot), risking {{forex.sizingRiskAmount}} — spread included — if the stop is hit, just under the fraction asked for because of the round-down.",
+        "pt": "Arriscar {{forex.sizingFraction}} de {{forex.sizingCapital}} no EUR/USD com um stop de {{forex.sizingStopPips}} pips e um spread de {{forex.sizingSpreadPips}} pip dimensiona a posição em {{forex.sizingUnits}} unidades ({{forex.sizingLots}} lote), arriscando {{forex.sizingRiskAmount}} — spread incluído — se o stop for acionado, pouco abaixo da fração pedida por causa do arredondamento para baixo."
       }
     },
     {
@@ -136,8 +136,8 @@
         {
           "id": "b",
           "text": {
-            "en": "A fraction of declared capital and the stop's own distance",
-            "pt": "Uma fração do capital declarado e a distância do stop"
+            "en": "A fraction of the capital you give it and the stop's own distance",
+            "pt": "Uma fração do capital informado e a distância do stop"
           }
         },
         {
@@ -150,8 +150,8 @@
       ],
       "correctOptionId": "b",
       "explanation": {
-        "en": "fixed_risk sizes a position from a declared-capital fraction and a stop distance, so the stop's own loss matches that fraction.",
-        "pt": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop para que a perda no stop corresponda a essa fração."
+        "en": "fixed_risk sizes a position from a fraction of the capital you give it and a stop distance, so the stop's own loss stays within that fraction.",
+        "pt": "O fixed_risk dimensiona uma posição a partir de uma fração do capital informado e de uma distância de stop para que a perda no stop fique dentro dessa fração."
       }
     },
     {

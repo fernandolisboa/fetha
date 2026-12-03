@@ -14,12 +14,7 @@ import { formatPercent } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 import { DEFAULT_RISK_PROFILE, riskLimitCentavos } from "@/modules/portfolio/client";
 
-import {
-  FOREX_MARGIN_SCENARIO_ADVERSE_PRICE,
-  FOREX_MARGIN_SCENARIO_CASH,
-  FOREX_SPREAD_ASK,
-  FOREX_SPREAD_BID,
-} from "./illustrative-forex-market";
+import { FOREX_SPREAD_ASK, FOREX_SPREAD_BID } from "./illustrative-forex-market";
 import type { IllustrativeExamples } from "./illustrative-market";
 import { seriesLetterOf } from "./series-code";
 
@@ -198,6 +193,13 @@ function resolveForexPlaceholder(
     );
   }
   if (field === "eurusdEntry") return formatDecimal(forex.eurusdStandard.entry, 5);
+  if (field === "eurusdEntryPip") return formatDecimal(forex.eurusdStandard.entry, 4);
+  if (field === "eurusdEntryPlusOnePip") {
+    const plusOnePip = new Decimal(forex.eurusdStandard.entry)
+      .plus(forex.eurusdStandard.pipSize)
+      .toFixed(4);
+    return formatDecimal(decimalStringSchema.parse(plusOnePip), 4);
+  }
   if (field === "usdjpyEntry") return formatDecimal(forex.usdjpyStandard.entry, 3);
   if (field === "audusdEntry") return formatDecimal(forex.audusdStandard.entry, 5);
 
@@ -248,10 +250,20 @@ function resolveForexPlaceholder(
 
   const marginOperation = (): NonNullable<(typeof forex.marginScenario.operations)[number]> =>
     need(forex.marginScenario.operations[0], token);
-  if (field === "marginAccountCash") return formatAccountMoneyUSD(FOREX_MARGIN_SCENARIO_CASH);
+  if (field === "marginAccountCash") {
+    return formatAccountMoneyUSD(forex.marginScenario.totals.cash);
+  }
   if (field === "marginEntryPrice") return formatDecimal(marginOperation().entry, 5);
-  if (field === "marginAdverseLast") return formatDecimal(FOREX_MARGIN_SCENARIO_ADVERSE_PRICE, 5);
+  if (field === "marginAdverseLast") {
+    return formatDecimal(need(marginOperation().price, token), 5);
+  }
   if (field === "marginUnits") return formatQuantity(marginOperation().units);
+  if (field === "marginEntryNotional") {
+    return formatAccountMoneyUSD(need(forex.marginScenarioAtEntry.notional, token));
+  }
+  if (field === "marginEntryUsed") {
+    return formatAccountMoneyUSD(need(forex.marginScenarioAtEntry.margin, token).required);
+  }
   if (field === "marginAdversePipsAbs") {
     const pips = new Decimal(need(marginOperation().pips, token)).abs().toFixed(1);
     return formatDecimal(decimalStringSchema.parse(pips), 1);
@@ -295,6 +307,9 @@ function resolveForexPlaceholder(
   if (field === "sizingLots") return formatDecimal(forex.sizingByRisk.lots, 2);
   if (field === "sizingRiskAmount")
     return formatAccountMoneyUSD(need(forex.sizingByRisk.risk, token));
+  if (field === "sizingSpreadPips") {
+    return formatDecimal(need(forex.sizingByRisk.spread, token).pips, 1);
+  }
 
   throw new Error(`unknown placeholder token "${token}"`);
 }

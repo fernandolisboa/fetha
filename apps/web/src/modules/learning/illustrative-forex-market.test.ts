@@ -35,6 +35,16 @@ describe("loadForexIllustrativeExamples", () => {
     expect(forex.audusdStandard.margin.leverage).toBe("20.00");
   });
 
+  it("rates EUR/USD and AUD/USD margin at their own default rate and required amount", async () => {
+    const forex = await loadForexIllustrativeExamples();
+    expect(forex.eurusdStandard.margin.rate).toBe("0.033333");
+    expect(forex.eurusdStandard.margin.required).toEqual({ currency: "USD", minorUnits: 366667 });
+    expect(forex.eurusdStandard.pipSize).toBe("0.0001");
+    expect(forex.audusdStandard.margin.rate).toBe("0.050000");
+    expect(forex.audusdStandard.margin.required).toEqual({ currency: "USD", minorUnits: 330000 });
+    expect(forex.audusdStandard.pipSize).toBe("0.0001");
+  });
+
   it("prices the two-sided quote's own spread", async () => {
     const forex = await loadForexIllustrativeExamples();
     expect(forex.eurusdSpread.entry).toBe("1.10000");
@@ -42,6 +52,18 @@ describe("loadForexIllustrativeExamples", () => {
       pips: "1.0",
       source: "quote",
       cost: { currency: "USD", minorUnits: 1000 },
+    });
+  });
+
+  it("prices the margin scenario's entry notional and margin before the weekend gap", async () => {
+    const forex = await loadForexIllustrativeExamples();
+    expect(forex.marginScenarioAtEntry.notional).toEqual({
+      currency: "USD",
+      minorUnits: 2970000,
+    });
+    expect(forex.marginScenarioAtEntry.margin.required).toEqual({
+      currency: "USD",
+      minorUnits: 99000,
     });
   });
 
@@ -69,10 +91,15 @@ describe("loadForexIllustrativeExamples", () => {
     expect(forex.eurusdSwapOneNight.swapPerNight).toEqual({ currency: "USD", minorUnits: -710 });
   });
 
-  it("sizes 33,000 units at 1% risk and a 30-pip stop", async () => {
+  it("sizes 32,000 units at 1% risk, a 30-pip stop and a 1-pip spread", async () => {
     const forex = await loadForexIllustrativeExamples();
-    expect(forex.sizingByRisk.units).toBe(33000);
-    expect(forex.sizingByRisk.lots).toBe("0.33");
-    expect(forex.sizingByRisk.risk).toEqual({ currency: "USD", minorUnits: 9900 });
+    expect(forex.sizingByRisk.units).toBe(32000);
+    expect(forex.sizingByRisk.lots).toBe("0.32");
+    expect(forex.sizingByRisk.risk).toEqual({ currency: "USD", minorUnits: 9920 });
+    expect(forex.sizingByRisk.spread).toEqual({
+      pips: "1.0",
+      source: "settings",
+      cost: { currency: "USD", minorUnits: 320 },
+    });
   });
 });

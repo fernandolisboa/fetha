@@ -14,8 +14,8 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "A pip is the smallest standard price move most currency pairs are quoted in. For a pair like EUR/USD, that is its 4th decimal place, {{forex.pipSizeStandard}}: a quote moving from 1.1000 to 1.1001 moved one pip.",
-        "pt": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, {{forex.pipSizeStandard}}: uma cotação que sai de 1,1000 para 1,1001 se movimentou um pip."
+        "en": "A pip is the smallest standard price move most currency pairs are quoted in. For a pair like EUR/USD, that is its 4th decimal place, {{forex.pipSizeStandard}}: a quote moving from {{forex.eurusdEntryPip}} to {{forex.eurusdEntryPlusOnePip}} moved one pip.",
+        "pt": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, {{forex.pipSizeStandard}}: uma cotação que sai de {{forex.eurusdEntryPip}} para {{forex.eurusdEntryPlusOnePip}} se movimentou um pip."
       }
     },
     {

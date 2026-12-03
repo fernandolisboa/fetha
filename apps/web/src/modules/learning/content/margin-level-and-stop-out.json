@@ -21,22 +21,22 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "Take a small account: {{forex.marginAccountCash}} in cash, buying {{forex.marginUnits}} units of EUR/USD at {{forex.marginEntryPrice}}, the default {{forex.leverageMajor}}:1 leverage requiring {{forex.marginUsed}} of margin.",
-        "pt": "Considere uma conta pequena: {{forex.marginAccountCash}} em caixa, comprando {{forex.marginUnits}} unidades de EUR/USD a {{forex.marginEntryPrice}}, com alavancagem padrão de {{forex.leverageMajor}}:1 exigindo {{forex.marginUsed}} em margem."
+        "en": "Take a small account: {{forex.marginAccountCash}} in cash, buying {{forex.marginUnits}} units of EUR/USD at {{forex.marginEntryPrice}} — {{forex.marginEntryNotional}} of notional exposure — the default {{forex.leverageMajor}}:1 leverage requiring {{forex.marginEntryUsed}} of margin.",
+        "pt": "Considere uma conta pequena: {{forex.marginAccountCash}} em caixa, comprando {{forex.marginUnits}} unidades de EUR/USD a {{forex.marginEntryPrice}} — {{forex.marginEntryNotional}} de exposição notional — com alavancagem padrão de {{forex.leverageMajor}}:1 exigindo {{forex.marginEntryUsed}} em margem."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "The market then falls to {{forex.marginAdverseLast}}, a move of {{forex.marginAdversePipsAbs}} pips — not a crash. That move alone costs {{forex.marginPnl}} on this position, a loss larger than the modest price move alone suggests, because leverage scales it up with the full {{forex.marginNotional}} of notional exposure behind it.",
-        "pt": "O mercado então cai para {{forex.marginAdverseLast}}, um movimento de {{forex.marginAdversePipsAbs}} pips — nada de um crash. Só esse movimento custa {{forex.marginPnl}} nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de {{forex.marginNotional}} por trás dela."
+        "en": "Over the following weekend, the market gaps to {{forex.marginAdverseLast}} by Monday's own open, a move of {{forex.marginAdversePipsAbs}} pips — not a crash, but a gap no stop order could have caught in between. That move alone costs {{forex.marginPnl}} on this position, a loss larger than the modest price move alone suggests, because leverage scales it up with the full {{forex.marginEntryNotional}} of notional exposure the position opened with.",
+        "pt": "No fim de semana seguinte, o mercado salta para {{forex.marginAdverseLast}} já na abertura de segunda-feira, um movimento de {{forex.marginAdversePipsAbs}} pips — nada parecido com uma quebra do mercado, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa {{forex.marginPnl}} nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de {{forex.marginEntryNotional}} com que a posição foi aberta."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "Equity drops to {{forex.marginEquity}} and margin level to {{forex.marginLevelPercent}} — below the {{forex.stopOutLevelPercent}} stop-out level, so the account is stopped out: positions get force-closed before the loss grows further.",
-        "pt": "O patrimônio cai para {{forex.marginEquity}} e o margin level para {{forex.marginLevelPercent}} — abaixo do nível de stop-out de {{forex.stopOutLevelPercent}}, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde."
+        "en": "At Monday's own mark, the position's notional re-prices to {{forex.marginNotional}} and its used margin to {{forex.marginUsed}}. Equity drops to {{forex.marginEquity}} and margin level to {{forex.marginLevelPercent}} ({{forex.marginEquity}} ÷ {{forex.marginUsed}}) — below the {{forex.stopOutLevelPercent}} stop-out level, so the account is stopped out: positions get force-closed before the loss grows further. On a continuous fall instead of a weekend gap, the broker would have stopped the account out earlier, the moment margin level first touched {{forex.stopOutLevelPercent}}, never waiting for it to reach {{forex.marginLevelPercent}}.",
+        "pt": "Na marcação de segunda-feira, o notional da posição é reprecificado para {{forex.marginNotional}} e a margem usada para {{forex.marginUsed}}. O patrimônio cai para {{forex.marginEquity}} e o margin level para {{forex.marginLevelPercent}} ({{forex.marginEquity}} ÷ {{forex.marginUsed}}) — abaixo do nível de stop-out de {{forex.stopOutLevelPercent}}, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde. Numa queda contínua em vez de um salto de fim de semana, a corretora já teria disparado o stop-out mais cedo, no instante em que o margin level tocasse {{forex.stopOutLevelPercent}}, sem nunca esperar chegar a {{forex.marginLevelPercent}}."
       }
     },
     {

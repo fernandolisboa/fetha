@@ -2033,15 +2033,15 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Considere uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000, com alavancagem padrão de 30:1 exigindo US$ 963,00 em margem.",
+      "text": "Considere uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000 — US$ 29.700,00 de exposição notional — com alavancagem padrão de 30:1 exigindo US$ 990,00 em margem.",
       "type": "paragraph",
     },
     {
-      "text": "O mercado então cai para 1,07000, um movimento de 300,0 pips — nada de um crash. Só esse movimento custa −US$ 810,00 nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de US$ 28.890,00 por trás dela.",
+      "text": "No fim de semana seguinte, o mercado salta para 1,07000 já na abertura de segunda-feira, um movimento de 300,0 pips — nada parecido com uma quebra do mercado, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa −US$ 810,00 nesta posição, uma perda maior do que o movimento modesto de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de US$ 29.700,00 com que a posição foi aberta.",
       "type": "paragraph",
     },
     {
-      "text": "O patrimônio cai para US$ 190,00 e o margin level para 19,73% — abaixo do nível de stop-out de 50%, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde.",
+      "text": "Na marcação de segunda-feira, o notional da posição é reprecificado para US$ 28.890,00 e a margem usada para US$ 963,00. O patrimônio cai para US$ 190,00 e o margin level para 19,73% (US$ 190,00 ÷ US$ 963,00) — abaixo do nível de stop-out de 50%, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde. Numa queda contínua em vez de um salto de fim de semana, a corretora já teria disparado o stop-out mais cedo, no instante em que o margin level tocasse 50%, sem nunca esperar chegar a 19,73%.",
       "type": "paragraph",
     },
     {
@@ -2258,7 +2258,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a 165,000) não tem uma ponta em dólares; com o USDJPY cotado a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui.",
+      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a 169,411) não tem uma ponta em dólares; com o USDJPY cotado a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui.",
       "type": "paragraph",
     },
     {
@@ -2961,15 +2961,15 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam três noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha lançam 3 noites numa quarta-feira; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
+      "text": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam 3 noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha seguem essa mesma convenção; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
       "type": "paragraph",
     },
     {
-      "text": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital declarado e uma distância de stop, e retorna as unidades que arriscam exatamente essa fração.",
+      "text": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital informado e uma distância de stop, e retorna as unidades que arriscam no máximo essa fração — incluindo o custo do próprio spread, já que a perda real de um stop também o paga — arredondando para baixo até o tamanho negociável mais próximo, de forma que o risco realizado costuma ficar um pouco abaixo da fração pedida, nunca acima.",
       "type": "paragraph",
     },
     {
-      "text": "Arriscar 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips dimensiona a posição em 33.000 unidades (0,33 lote), arriscando US$ 99,00 se o stop for acionado.",
+      "text": "Arriscar 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips e um spread de 1,0 pip dimensiona a posição em 32.000 unidades (0,32 lote), arriscando US$ 99,20 — spread incluído — se o stop for acionado, pouco abaixo da fração pedida por causa do arredondamento para baixo.",
       "type": "paragraph",
     },
     {
@@ -3001,19 +3001,19 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital declarado e de uma distância de stop para que a perda no stop corresponda a essa fração.",
+      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital informado e de uma distância de stop para que a perda no stop fique dentro dessa fração.",
       "options": [
         "Uma quantidade redonda de lotes padrão",
-        "Uma fração do capital declarado e a distância do stop",
+        "Uma fração do capital informado e a distância do stop",
         "Apenas o tamanho mínimo de operação estabelecido pela própria corretora para o par",
       ],
       "prompt": "O dimensionamento de uma operação pelo risco (fixed_risk) escolhe as unidades a partir de:",
     },
     {
       "correctOptionId": "a",
-      "explanation": "Essa fração e distância de stop dimensionam a posição em 33.000 unidades = 0,33 lote.",
+      "explanation": "Essa fração e distância de stop dimensionam a posição em 32.000 unidades = 0,32 lote.",
       "options": [
-        "33.000 unidades (0,33 lote)",
+        "32.000 unidades (0,32 lote)",
         "100.000 unidades (1,00 lote)",
         "1.000 unidades (0,01 lote)",
       ],

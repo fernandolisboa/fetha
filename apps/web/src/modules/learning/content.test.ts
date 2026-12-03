@@ -244,6 +244,23 @@ describe("the lesson catalog and its content files", () => {
     }
   });
 
+  it("gives every quiz question distinct resolved option texts, in each locale", async () => {
+    const examples = await loadIllustrativeExamples();
+    for (const lesson of lessons) {
+      for (const question of lesson.quiz) {
+        for (const locale of localeKeys) {
+          const resolvedTexts = question.options.map((option) =>
+            resolveText(option.text[locale], examples),
+          );
+          expect(
+            new Set(resolvedTexts).size,
+            `lesson "${lesson.id}" question "${question.id}" (${locale}): duplicate resolved option text`,
+          ).toBe(resolvedTexts.length);
+        }
+      }
+    }
+  });
+
   it("pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test", async () => {
     const examples = await loadIllustrativeExamples();
     for (const lesson of lessons) {

@@ -226,28 +226,45 @@ figures.
    margin scenario priced through `markForexAccount` (worked in decision 3 below), two swap
    accruals (an ordinary weekday rollover and a Wednesday one), and a `fixed_risk` sizing call. Every row is a `quote`, or an `entry` given directly with no market row at all —
    never a `candle` — since `priceForexOperation`/`markForexAccount` only hold a _candle_ to the
-   engine's own forex-session rule (ADR-0088 section 1), never a quote; this fixture's own
-   calendar is therefore the empty array. `loadIllustrativeExamples()` resolves this fixture
-   alongside the options one, in the same `Promise.all`, and exposes it as `examples.forex`; no
-   lesson outside the `forex` topic ever reads it.
+   engine's own forex-session rule (ADR-0088 section 1); a `quote` is still checked against the
+   engine's 1987–2099 year bounds, just not that session-slot rule, so this fixture's own
+   calendar is still the empty array with no loss of validation. The margin scenario's own
+   EUR/USD position opens on a Friday evening and is marked the following Monday, a real
+   weekend-gap `at`/`openedAt` pair, not a same-day one. `loadIllustrativeExamples()` resolves
+   this fixture alongside the options one, in the same `Promise.all`, and exposes it as
+   `examples.forex`; no lesson outside the `forex` topic ever reads it. The fixture is memoized
+   at module level (a lazily created, cached `Promise`): every input is a constant and the engine
+   is deterministic, so a lesson page re-rendering never re-runs its dozen-plus engine calls.
 2. **A second placeholder family, `forex.<field>`, one USD account throughout.** `placeholders.ts`
    resolves `forex.pipSizeStandard`, `.pipValueEurUsdStandard`, `.marginRequiredEurUsdStandard`,
-   `.swapTripleNightStandard`, `.sizingUnits` and about 40 more, every one from
+   `.swapTripleNightStandard`, `.sizingUnits`, `.eurusdEntryPip`/`.eurusdEntryPlusOnePip` (an
+   entry and entry-plus-one-pip pair, Decimal-derived, so "a quote moving one pip" never hand-types
+   either side), `.marginEntryNotional`/`.marginEntryUsed` (the margin scenario's own position
+   priced at entry, before any mark), `.sizingSpreadPips` and about 45 more, every one from
    `ForexOperationPricing`/`ForexAccountValuation` output or from the fixture's own fixed input
    (an account cash amount, a bid/ask pair, a stop distance — echoed, never a second hand-typed
    copy of the same number). ADR-0088 defers a BRL equivalent, so every amount is a USD
    `AccountMoney`, formatted by a new `formatAccountMoneyUSD` (`lib/format/account-money.ts`,
    pt-BR grouping, "US$", the true minus sign) rather than `formatBRL` — the first amount
    formatter in the app that is not reais, because this is the first lesson content that is not.
-3. **The margin-level worked example is the fixture's own small account, not a textbook one.**
-   Rather than scale down a published broker example, decision 1's own margin scenario is a
-   worked-from-scratch USD 1,000.00 account buying 27,000 units of EUR/USD (just under a mini
-   lot) at the default 30:1 leverage, then marked after EUR/USD falls 300 pips (about 2.7%) to
-   1.0700: that alone costs USD 810.00, dropping equity to USD 190.00 and margin level to
-   19.73%, under the 50% stop-out level — a modest move by any FX trader's own standard, chosen
-   and checked (`illustrative-forex-market.test.ts`) precisely because it reads as more dramatic
-   than its own percentage suggests, the "margin-level-and-stop-out" lesson's whole point.
-4. **Six new lessons, two new topics closed at their level, nothing before ships.** `pip-and-pipette`,
+   `formatBRL` and `formatAccountMoneyUSD` share their digit-grouping logic through a private
+   `formatMinorUnits(symbol, minorUnits)` (`lib/format/minor-units.ts`): the symbol in front is
+   the only thing that ever differed between the two.
+3. **The margin-level worked example is the fixture's own small account, not a textbook one, and
+   its mark is a weekend gap, not a missed stop-out.** Rather than scale down a published broker
+   example, decision 1's own margin scenario is a worked-from-scratch USD 1,000.00 account buying
+   27,000 units of EUR/USD — 0.27 standard lot (2.7 mini lots) — at the default 30:1 leverage on
+   a Friday evening, when that position's own entry notional and margin are USD 29,700.00 and
+   USD 990.00. By Monday's open, EUR/USD has gapped 300 pips (about 2.7%) to 1.0700 — a weekend
+   move no stop order still inside the gap could have caught — re-pricing the position's notional
+   to USD 28,890.00 and its used margin to USD 963.00: that move alone costs USD 810.00, dropping
+   equity to USD 190.00 and margin level to 19.73% (190 ÷ 963), under the 50% stop-out level. The
+   lesson also states that on a continuous fall instead of a gap, the broker would have stopped
+   the account out earlier, the moment margin level first touched 50%, never waiting for 19.73% —
+   a modest move by any FX trader's own standard, chosen and checked
+   (`illustrative-forex-market.test.ts`) precisely because it reads as more dramatic than its own
+   percentage suggests, the "margin-level-and-stop-out" lesson's whole point.
+4. **Six new lessons, two levels of the one forex topic closed, nothing before ships.** `pip-and-pipette`,
    `lots-in-forex` and `pip-value-bid-ask-and-spread` at `fundamentals`; `leverage-and-margin`,
    `margin-level-and-stop-out` and `swap-and-sizing-by-risk` at `intermediate`; each placed at the
    end of its level in `catalog.json`, after part 1's own forex lessons at `first-steps` and
