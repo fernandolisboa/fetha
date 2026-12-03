@@ -268,11 +268,15 @@ inside one of its days were never known.
 **Decision.** Every request to a paid news provider is first reserved in a ledger,
 `news_provider_requests` (provider, requested_at), and a request is sent only while the last 24
 hours hold fewer than `REQUESTS_PER_24_HOURS` (80) for that provider. A rolling window keeps every
-calendar day, in any time zone, under the quota, so the reset hour does not matter. The remaining
-20 of the free plan's 100 cover probes after a limit and requests made with the same key outside
-Fetha. Reservation runs in a transaction under an advisory lock on the provider, so a cron run
-and a manual run that overlap cannot both take the last request. A request counts whatever its
-answer (articles, failure, rate limited). Rows older than 24 hours are deleted on the next
+calendar day, in any time zone, under the quota, so the reset hour does not matter. The 80 cover
+every request Fetha sends, probes after a limit included; the remaining 20 of the free plan's 100
+are for the same key used outside Fetha. Reservation runs in a transaction under an advisory lock
+on the provider, so a cron run and a manual run that overlap cannot both take the last request and
+together never pass the budget. The lock does not stop them from asking about the same tickers:
+two overlapping runs can spend part of the day's budget twice on one ticker, which wastes
+coverage but never quota. A request counts whatever its answer (articles, failure, rate limited).
+Because each night's runs start near the hour the previous night's requests leave the window,
+which run gets the freed requests can shift by a run; the day's total stays 80. Rows older than 24 hours are deleted on the next
 reservation; nothing else reads them.
 
 **Outcome.** A run that finds the budget spent stops with status `budget_spent` and reports the

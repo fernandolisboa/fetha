@@ -12,9 +12,9 @@ const ITEM_BUDGET_MS = 20_000;
 const REFRESH_AFTER_MS = 20 * 60 * 60 * 1000;
 // Marketaux's free plan allows 100 requests a day. The provider's reset hour
 // is not documented, so the budget is counted over any rolling 24 hours,
-// which keeps every calendar day under the quota whatever its time zone; the
-// 20 left over cover a manual run's probe after a limit and requests made
-// with the same key outside Fetha (docs/adr/0065 addendum).
+// which keeps every calendar day under the quota whatever its time zone. The
+// 80 cover every request Fetha sends, probes after a limit included; the 20
+// left over are for the same key used outside Fetha (docs/adr/0065 addendum).
 const REQUESTS_PER_24_HOURS = 80;
 const MAX_REQUESTS_PER_RUN = 30;
 
