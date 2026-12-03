@@ -905,6 +905,58 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type RebalanceMode = "sell_and_buy" | "buy_only";
+export const rebalanceModes = [
+  "sell_and_buy",
+  "buy_only",
+] as const satisfies readonly RebalanceMode[];
+
+export type LotRule = "round_lot_and_fractional" | "round_lot_only";
+export const lotRules = [
+  "round_lot_and_fractional",
+  "round_lot_only",
+] as const satisfies readonly LotRule[];
+
+export type TradeMarket = "round_lot" | "fractional";
+export const tradeMarkets = ["round_lot", "fractional"] as const satisfies readonly TradeMarket[];
+
+export type RebalanceTrade = {
+  ticker: Ticker;
+  side: Side;
+  market: TradeMarket;
+  quantity: Quantity;
+  price: DecimalString;
+  value: Centavos;
+  costs: Centavos;
+};
+
+export type AllocationDrift = {
+  targetWeight: DecimalString;
+  weightBefore: DecimalString;
+  weightAfter: DecimalString;
+  driftBefore: DecimalString;
+  driftAfter: DecimalString;
+  outsideBand: boolean;
+};
+
+export type RebalanceLine = AllocationDrift & {
+  ticker: Ticker;
+  // Integer share counts, not money; zero is allowed, so not a Quantity.
+  heldBefore: number;
+  heldAfter: number;
+};
+
+export type RebalanceProposal = {
+  outsideBand: boolean;
+  trades: RebalanceTrade[];
+  assets: RebalanceLine[];
+  cash: AllocationDrift & { before: Centavos; after: Centavos };
+  valueBefore: Centavos;
+  valueAfter: Centavos;
+  costs: Centavos;
+  provenance: Provenance;
+};
+
 export type CompanySector = "financial" | "utility" | "other";
 export const companySectors = [
   "financial",
@@ -1443,6 +1495,30 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type RebalanceAsset = {
+  ticker: Ticker;
+  // An integer share count, not money; zero is allowed, so not a Quantity.
+  held: number;
+  price: DecimalString;
+  roundLot: Quantity;
+  targetWeight: DecimalString;
+};
+
+export type RebalancePolicy = {
+  band: DecimalString;
+  minimumTrade: Centavos;
+  mode: RebalanceMode;
+  lots: LotRule;
+};
+
+export type ProposeRebalanceInput = {
+  assets: RebalanceAsset[];
+  cash: Centavos;
+  cashWeight: DecimalString;
+  policy: RebalancePolicy;
+  costModel: CostModel;
+};
+
 export type CompanyFundamentalsInput = {
   view: MarketView;
   companies: CompanyListing[];
@@ -1501,6 +1577,7 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;

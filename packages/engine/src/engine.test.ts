@@ -9,6 +9,7 @@ import type {
   MarkForexAccountInput,
   MarkToMarketInput,
   Operation,
+  ProposeRebalanceInput,
   PriceForexOperationInput,
   ProposeSettlementInput,
   RunBacktestInput,
@@ -520,6 +521,55 @@ describe("engine", () => {
     expect(result.value.provenance.pricingModel).toBe("bsm_continuous_yield");
     expect(result.value.provenance.dataVersion).toBe("2024-01-01T00:00:00.000Z");
     expect(result.value.provenance.datasetNotes).toEqual(["b3-cotahist-2024"]);
+  });
+
+  it("proposes a rebalance end to end through the Engine interface, provenance stamped", async () => {
+    const result = await engine.proposeRebalance({
+      assets: [
+        {
+          ticker: "BOVA11",
+          held: 60,
+          price: decimalString("100.00"),
+          roundLot: quantity(1),
+          targetWeight: decimalString("0.50"),
+        },
+        {
+          ticker: "IVVB11",
+          held: 40,
+          price: decimalString("100.00"),
+          roundLot: quantity(1),
+          targetWeight: decimalString("0.50"),
+        },
+      ],
+      cash: centavos(0),
+      cashWeight: decimalString("0"),
+      policy: {
+        band: decimalString("0.05"),
+        minimumTrade: centavos(0),
+        mode: "sell_and_buy",
+        lots: "round_lot_and_fractional",
+      },
+      costModel: {
+        b3FeeRate: decimalString("0"),
+        brokerage: { stockPerOrder: centavos(0), optionPerOrder: centavos(0) },
+        optionSlippageRate: decimalString("0"),
+        incomeTaxRate: decimalString("0.15"),
+        monthlyStockSalesExemption: centavos(2_000_000),
+      },
+    } satisfies ProposeRebalanceInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.trades.map((t) => [t.ticker, t.side, t.quantity])).toEqual([
+      ["BOVA11", "sell", 10],
+      ["IVVB11", "buy", 10],
+    ]);
+    expect(result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: null,
+      datasetNotes: [],
+    });
   });
 
   it("runs a stock-only backtest end to end through the Engine interface", async () => {
