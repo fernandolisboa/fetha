@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 
-import { forexCandleSlots } from "./forex-calendar";
+import { forexCandleSlots, spanOf } from "./forex-calendar";
 import type { ForexBar, ForexHourlyBar, ForexOhlc, ForexTimeframe } from "./forex-types";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -36,12 +36,8 @@ function mergeHour(into: ForexHourlyBar | null, hour: ForexHourlyBar): ForexHour
 export function barsOf(hourly: readonly ForexHourlyBar[], timeframe: ForexTimeframe): ForexBar[] {
   if (hourly.length === 0) return [];
   const byOpen = new Map(hourly.map((hour) => [Date.parse(hour.time), hour] as const));
-  const times = [...byOpen.keys()];
-  const slots = forexCandleSlots(
-    new Date(Math.min(...times)),
-    new Date(Math.max(...times) + HOUR_MS),
-    timeframe,
-  );
+  const [first, last] = spanOf([...byOpen.keys()]);
+  const slots = forexCandleSlots(new Date(first), new Date(last + HOUR_MS), timeframe);
 
   const bars: ForexBar[] = [];
   for (const slot of slots) {

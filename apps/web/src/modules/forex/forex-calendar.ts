@@ -39,12 +39,23 @@ export function forexCandleSlots(
   return result.value.slots;
 }
 
+// A loop, not `Math.min(...values)`: a long cached series would overflow the argument stack.
+export function spanOf(values: readonly number[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return [min, max];
+}
+
 // The open, as epoch milliseconds, of every 60m slot covering `times`: a batch answer so a
 // provider adapter filtering a page of candles asks the engine once, not once per candle.
 export function forexTradingHourSet(times: readonly Date[]): Set<number> {
   if (times.length === 0) return new Set();
-  const ms = times.map((at) => at.getTime());
-  const slots = forexCandleSlots(new Date(Math.min(...ms)), new Date(Math.max(...ms)), "60m");
+  const [first, last] = spanOf(times.map((at) => at.getTime()));
+  const slots = forexCandleSlots(new Date(first), new Date(last), "60m");
   return new Set(slots.map((slot) => Date.parse(slot.open)));
 }
 
