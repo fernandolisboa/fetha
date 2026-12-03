@@ -23,6 +23,7 @@ import {
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
+  lotRules,
   macroSeriesKinds,
   marketViewCollections,
   missedEntryReasons,
@@ -30,9 +31,11 @@ import {
   noteCodes,
   optionLiquidityLabels,
   optionRights,
+  orderMarkets,
   priceSources,
   pricingModels,
   rangeLabels,
+  rebalanceModes,
   scoreSubjects,
   settlementOutcomes,
   settlementStyles,
@@ -67,6 +70,7 @@ import {
   type LegRole,
   type LegSettlement,
   type LimitMode,
+  type LotRule,
   type MacroSeriesKind,
   type MarketView,
   type MarketViewCollection,
@@ -77,12 +81,15 @@ import {
   type OperationPricing,
   type OptionLiquidityLabel,
   type OptionRight,
+  type OrderMarket,
   type PortfolioValuation,
   type Position,
   type PriceSource,
   type PricingModel,
   type ProposeSettlementInput,
   type RangeLabel,
+  type RebalanceMode,
+  type RebalanceProposal,
   type Result,
   type Score,
   type ScoreInput,
@@ -107,7 +114,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the eleven frozen methods", () => {
+  it("exposes exactly the frozen methods", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -120,6 +127,7 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "proposeRebalance"
     >();
   });
 
@@ -128,7 +136,7 @@ describe("engine public interface", () => {
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
   });
 
-  it("makes every one of the eight computations async and wrapped in a Result", () => {
+  it("makes every computation async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -153,6 +161,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["assetReading"]>>().toEqualTypeOf<
       Promise<Result<AssetReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["proposeRebalance"]>>().toEqualTypeOf<
+      Promise<Result<RebalanceProposal>>
     >();
   });
 
@@ -455,6 +466,15 @@ describe("closed vocabularies", () => {
     expect(optionLiquidityLabels).toEqual(["liquid", "thin", "none"]);
   });
 
+  it("enumerates the rebalance proposal's vocabularies (ADR-0086)", () => {
+    expectTypeOf<(typeof rebalanceModes)[number]>().toEqualTypeOf<RebalanceMode>();
+    expect(rebalanceModes).toEqual(["sell_and_buy", "buy_only"]);
+    expectTypeOf<(typeof lotRules)[number]>().toEqualTypeOf<LotRule>();
+    expect(lotRules).toEqual(["round_lot_and_fractional", "round_lot_only"]);
+    expectTypeOf<(typeof orderMarkets)[number]>().toEqualTypeOf<OrderMarket>();
+    expect(orderMarkets).toEqual(["round_lot", "fractional"]);
+  });
+
   it.each([
     ["engineErrorCodes", engineErrorCodes],
     ["unsizeableReasons", unsizeableReasons],
@@ -489,6 +509,9 @@ describe("closed vocabularies", () => {
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],
     ["optionLiquidityLabels", optionLiquidityLabels],
+    ["rebalanceModes", rebalanceModes],
+    ["lotRules", lotRules],
+    ["orderMarkets", orderMarkets],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });

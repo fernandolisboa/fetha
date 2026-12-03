@@ -17,8 +17,10 @@ import type {
   OperationPricing,
   PortfolioValuation,
   PriceOperationInput,
+  ProposeRebalanceInput,
   ProposeSettlementInput,
   Provenance,
+  RebalanceProposal,
   Result,
   RunBacktestInput,
   Score,
@@ -34,6 +36,7 @@ import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-ind
 import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
 import { priceOperation as computePriceOperation } from "./internal/price-operation";
+import { proposeRebalance as computeProposeRebalance } from "./internal/propose-rebalance";
 import { proposeSettlement as computeProposeSettlement } from "./internal/propose-settlement";
 import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
@@ -107,6 +110,17 @@ export const engine: Engine = {
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>> {
     return Promise.resolve(
       computeAssetReading(input.view, input.ticker, input.at, provenanceBaseFor(input.view)),
+    );
+  },
+
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
+    return Promise.resolve(
+      computeProposeRebalance(input, {
+        engineVersion: ENGINE_VERSION,
+        pricingModel: pricingModelKind,
+        dataVersion: null,
+        datasetNotes: [],
+      }),
     );
   },
 };

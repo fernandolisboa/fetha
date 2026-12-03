@@ -19,7 +19,7 @@ tickets.
 ## Decision
 
 The engine exposes one `Engine` interface with exactly ten methods (eleven since the `assetReading`
-addendum below), one constant
+addendum below, one more since the `proposeRebalance` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -942,6 +942,58 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type RebalanceMode = "sell_and_buy" | "buy_only";
+export const rebalanceModes = [
+  "sell_and_buy",
+  "buy_only",
+] as const satisfies readonly RebalanceMode[];
+
+export type LotRule = "round_lot_and_fractional" | "round_lot_only";
+export const lotRules = [
+  "round_lot_and_fractional",
+  "round_lot_only",
+] as const satisfies readonly LotRule[];
+
+export type OrderMarket = "round_lot" | "fractional";
+export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
+
+export type RebalanceOrder = {
+  ticker: Ticker;
+  side: Side;
+  market: OrderMarket;
+  quantity: Quantity;
+  price: DecimalString;
+  value: Centavos;
+  costs: Centavos;
+};
+
+export type AllocationDrift = {
+  targetWeight: DecimalString;
+  weightBefore: DecimalString;
+  weightAfter: DecimalString;
+  driftBefore: DecimalString;
+  driftAfter: DecimalString;
+  outsideBand: boolean;
+};
+
+export type RebalanceLine = AllocationDrift & {
+  ticker: Ticker;
+  heldBefore: number;
+  heldAfter: number;
+};
+
+export type RebalanceProposal = {
+  outsideBand: boolean;
+  orders: RebalanceOrder[];
+  assets: RebalanceLine[];
+  cash: AllocationDrift & { before: Centavos; after: Centavos };
+  valueBefore: Centavos;
+  valueAfter: Centavos;
+  costs: Centavos;
+  stockSales: Centavos;
+  provenance: Provenance;
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -1038,6 +1090,30 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type RebalanceAsset = {
+  ticker: Ticker;
+  held: number;
+  price: DecimalString;
+  roundLot: Quantity;
+  targetWeight: DecimalString;
+};
+
+export type RebalancePolicy = {
+  band: DecimalString;
+  minimumTrade: Centavos;
+  mode: RebalanceMode;
+  lots: LotRule;
+};
+
+export type ProposeRebalanceInput = {
+  assets: RebalanceAsset[];
+  cash: Centavos;
+  contribution?: Centavos;
+  cashWeight: DecimalString;
+  policy: RebalancePolicy;
+  costModel: CostModel;
+};
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -1052,6 +1128,7 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
 }
 ```
 
@@ -3564,3 +3641,28 @@ account, including the model, the reference values it was tested against and the
 `OperationPricing` as `jsonb`, so this is a shape change to a persisted artifact: `ENGINE_VERSION`
 moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by that version and, in
 `catch-up-evaluation.json`, the new field on each stock-only proposal (`null`).
+
+## Addendum: `proposeRebalance` (2026-12-03, #407, see ADR-0086)
+
+One more method, `proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>`,
+turns a portfolio's holdings, cash and target allocation into the orders that bring it back to
+target under a policy (tolerance band, minimum trade, `sell_and_buy` or `buy_only`, round lots
+with or without the fractional market) and a `CostModel`, costed per order exactly as
+`runBacktest` costs a stock fill (`fillCosts`, ADR-0040). It is the only method that takes no
+`MarketView`: the edge hands it one price per ticker (the session close it marks the portfolio
+at), so there is no visibility rule to apply and its provenance carries `dataVersion: null`,
+no dataset notes and no truncation. New types: `ProposeRebalanceInput`, `RebalanceAsset`,
+`RebalancePolicy`, `RebalanceProposal`, `RebalanceOrder`, `RebalanceLine`, `AllocationDrift`, and
+three vocabularies with their `as const` arrays — `RebalanceMode`/`rebalanceModes`,
+`LotRule`/`lotRules`, `OrderMarket`/`orderMarkets`. Every input is validated whole and refused
+as `invalid_input` (weights that do not sum to exactly 1, a price finer than a centavo, negative
+cash, a duplicated ticker, an unsafe total, ...); nothing is defaulted, so the artifact carries
+no `notes`. ADR-0086 has the algorithm, its invariants and a worked example.
+
+This is a new method and a new artifact, not a change to the shape of any artifact already
+checkpointed or persisted, so under the change policy above `ENGINE_VERSION` does not move (the
+`assetReading` addendum is the precedent for a new method). A stored proposal records the
+version that computed it in `provenance.engineVersion`; a later change to `RebalanceProposal`'s
+shape is what would bump it. The method count in the Decision section reads "one more since
+the `proposeRebalance` addendum" rather than a number so that it stays correct whichever order
+this and any other method-adding addendum merge in.

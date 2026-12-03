@@ -884,6 +884,58 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type RebalanceMode = "sell_and_buy" | "buy_only";
+export const rebalanceModes = [
+  "sell_and_buy",
+  "buy_only",
+] as const satisfies readonly RebalanceMode[];
+
+export type LotRule = "round_lot_and_fractional" | "round_lot_only";
+export const lotRules = [
+  "round_lot_and_fractional",
+  "round_lot_only",
+] as const satisfies readonly LotRule[];
+
+export type OrderMarket = "round_lot" | "fractional";
+export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
+
+export type RebalanceOrder = {
+  ticker: Ticker;
+  side: Side;
+  market: OrderMarket;
+  quantity: Quantity;
+  price: DecimalString;
+  value: Centavos;
+  costs: Centavos;
+};
+
+export type AllocationDrift = {
+  targetWeight: DecimalString;
+  weightBefore: DecimalString;
+  weightAfter: DecimalString;
+  driftBefore: DecimalString;
+  driftAfter: DecimalString;
+  outsideBand: boolean;
+};
+
+export type RebalanceLine = AllocationDrift & {
+  ticker: Ticker;
+  heldBefore: number;
+  heldAfter: number;
+};
+
+export type RebalanceProposal = {
+  outsideBand: boolean;
+  orders: RebalanceOrder[];
+  assets: RebalanceLine[];
+  cash: AllocationDrift & { before: Centavos; after: Centavos };
+  valueBefore: Centavos;
+  valueAfter: Centavos;
+  costs: Centavos;
+  stockSales: Centavos;
+  provenance: Provenance;
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -980,6 +1032,30 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type RebalanceAsset = {
+  ticker: Ticker;
+  held: number;
+  price: DecimalString;
+  roundLot: Quantity;
+  targetWeight: DecimalString;
+};
+
+export type RebalancePolicy = {
+  band: DecimalString;
+  minimumTrade: Centavos;
+  mode: RebalanceMode;
+  lots: LotRule;
+};
+
+export type ProposeRebalanceInput = {
+  assets: RebalanceAsset[];
+  cash: Centavos;
+  contribution?: Centavos;
+  cashWeight: DecimalString;
+  policy: RebalancePolicy;
+  costModel: CostModel;
+};
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -994,4 +1070,5 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
 }
