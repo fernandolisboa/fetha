@@ -3,6 +3,8 @@ import type { Candle, ImpliedVolatilityIndexPoint, IndicatorsInput } from "../ap
 import Decimal from "decimal.js";
 import { computeIndicators, lastRecursiveValue } from "./indicators-computation";
 import { decimalString } from "../test/support";
+import { forexView, instrument } from "../test/forex-support";
+import { forexSessionForDate } from "./forex/calendar";
 
 const candle = (session: string, close: string): Candle => ({
   ticker: "PETR4",
@@ -444,5 +446,188 @@ describe("lastRecursiveValue", () => {
     expect(lastRecursiveValue("rsi", 3, bars.slice(0, 3))).toBeNull();
     expect(lastRecursiveValue("atr", 3, bars.slice(0, 3))).toBeNull();
     expect(lastRecursiveValue("adx", 3, bars.slice(0, 5))).toBeNull();
+  });
+});
+
+describe("computeIndicators on a forex pair (ADR-0089)", () => {
+  const forexOhlc = (
+    pair: string,
+    date: string,
+    high: string,
+    low: string,
+    close: string,
+  ): Candle => {
+    const session = forexSessionForDate(date);
+    if (!session) throw new Error(`no forex session on ${date}`);
+    return {
+      ...candle(date, close),
+      ticker: pair,
+      asOf: session.close,
+      open: decimalString(close),
+      high: decimalString(high),
+      low: decimalString(low),
+    };
+  };
+
+  const dates = ["2024-07-01", "2024-07-02", "2024-07-03", "2024-07-04", "2024-07-05"];
+  const eurUsd = dates.map((date, i) =>
+    forexOhlc(
+      "EURUSD",
+      date,
+      `1.0${String(8 + i)}1237`,
+      `1.0${String(7 + i)}2347`,
+      `1.0${String(7 + i)}7891`,
+    ),
+  );
+  const usdJpy = dates.map((date, i) =>
+    forexOhlc(
+      "USDJPY",
+      date,
+      `155.${String(40 + i)}1234`,
+      `155.${String(10 + i)}2345`,
+      `155.${String(20 + i)}6789`,
+    ),
+  );
+  const at = "2024-07-05T22:00:00.000Z";
+  const priceKinds = [
+    { kind: "sma", length: 2 },
+    { kind: "ema", length: 2 },
+    { kind: "atr", length: 2 },
+    { kind: "donchian_high", length: 2 },
+    { kind: "donchian_low", length: 2 },
+    { kind: "bollinger_upper", length: 3, deviations: decimalString("2") },
+    { kind: "bollinger_lower", length: 3, deviations: decimalString("2") },
+  ] as const;
+  const decimalsOf = (value: string | null): number => (value?.split(".")[1] ?? "").length;
+
+  for (const [pair, candles, scale] of [
+    ["EURUSD", eurUsd, 5],
+    ["USDJPY", usdJpy, 3],
+  ] as const) {
+    it(`rounds every price-unit output of ${pair} to ${String(scale)} decimals`, () => {
+      const result = computeIndicators({
+        view: forexView({ candles }),
+        ticker: pair,
+        timeframe: "D1",
+        indicators: [...priceKinds],
+        at,
+        instrument: instrument(pair),
+      });
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      for (const { indicator, values } of result.value.series) {
+        const present = values.filter((v) => v !== null);
+        expect(present.length, indicator.kind).toBeGreaterThan(0);
+        for (const value of present) expect(decimalsOf(value), indicator.kind).toBe(scale);
+      }
+    });
+  }
+
+  it("rounds half away from zero at the pipette scale, like the B3 price scale does", () => {
+    const candles = ["2024-07-01", "2024-07-02"].map((date, i) =>
+      forexOhlc("EURUSD", date, "1.00000", "1.00000", i === 0 ? "1.00001" : "1.00004"),
+    );
+    const result = computeIndicators({
+      view: forexView({ candles }),
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [{ kind: "sma", length: 2 }],
+      at: "2024-07-02T22:00:00.000Z",
+      instrument: instrument("EURUSD"),
+    });
+    expect(result.ok && result.value.series[0]?.values).toEqual([null, "1.00003"]);
+  });
+
+  it("keeps rsi and adx at the ratio scale", () => {
+    const result = computeIndicators({
+      view: forexView({ candles: eurUsd }),
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [
+        { kind: "rsi", length: 2 },
+        { kind: "adx", length: 2 },
+      ],
+      at,
+      instrument: instrument("EURUSD"),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    for (const { values } of result.value.series) {
+      for (const value of values.filter((v) => v !== null)) expect(decimalsOf(value)).toBe(6);
+    }
+  });
+
+  it("refuses an instrument whose pair is not the ticker", () => {
+    const result = computeIndicators({
+      view: forexView({ candles: eurUsd }),
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [{ kind: "sma", length: 2 }],
+      at,
+      instrument: instrument("USDJPY"),
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", path: "instrument.pair" },
+    });
+  });
+
+  it("refuses iv_rank on a forex instrument", () => {
+    const result = computeIndicators({
+      view: forexView({ candles: eurUsd }),
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [
+        { kind: "sma", length: 2 },
+        { kind: "iv_rank", lookbackSessions: 5 },
+      ],
+      at,
+      instrument: instrument("EURUSD"),
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", path: "indicators[1].kind" },
+    });
+  });
+
+  it("holds the pair's candles to the rule calendar through forexViewError", () => {
+    const [first, ...rest] = eurUsd;
+    const offCalendar = { ...first, session: "2024-07-06", asOf: "2024-07-05T20:00:00.000Z" };
+    const result = computeIndicators({
+      view: forexView({ candles: [offCalendar as Candle, ...rest] }),
+      ticker: "EURUSD",
+      timeframe: "D1",
+      indicators: [{ kind: "sma", length: 2 }],
+      at,
+      instrument: instrument("EURUSD"),
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", path: "view.candles[0].session" },
+    });
+  });
+
+  it("reads a call without an instrument exactly as before", () => {
+    const candles = [
+      candle("2024-01-02", "10.123456"),
+      candle("2024-01-03", "11.987654"),
+      candle("2024-01-04", "12.5"),
+    ];
+    const result = computeIndicators({
+      view: { ...emptyView, candles },
+      ticker: "PETR4",
+      timeframe: "D1",
+      indicators: [
+        { kind: "sma", length: 2 },
+        { kind: "ema", length: 2 },
+        { kind: "rsi", length: 2 },
+      ],
+      at: "2024-01-04T23:00:00.000Z",
+    });
+    expect(result.ok && result.value.series.map((s) => s.values)).toEqual([
+      [null, "11.06", "12.24"],
+      [null, "11.06", "12.02"],
+      [null, null, "100.000000"],
+    ]);
   });
 });

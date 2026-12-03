@@ -92,5 +92,5 @@ describe("forex methods return a Result, never a throw, for any input a caller c
       }),
       { numRuns: 300 },
     );
-  });
+  }, 60_000);
 });

@@ -1,20 +1,27 @@
 import Decimal from "decimal.js";
 import fc from "fast-check";
+import type { DecimalString } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
 import { FOREX_PROVENANCE_BASE } from "../test/forex-support";
 import type {
   ForexAccountValuation,
   ForexConversionStep,
   ForexOperationPricing,
+  IndicatorsInput,
   MarketView,
   Result,
 } from "../api";
 import { defaultPipSizeOf } from "../internal/forex/currency";
+import { computeIndicators } from "../internal/indicators-computation";
 import { markForexAccount } from "../internal/forex/mark-forex-account";
 import { priceForexOperation } from "../internal/forex/price-forex-operation";
 import { assertDefined } from "../internal/invariant";
 import {
+  PAIR_NAMES,
+  atHourArbitrary,
+  forexViewArbitrary,
   futureRowsArbitrary,
+  instantAtHour,
   markForexAccountInputArbitrary,
   priceForexOperationInputArbitrary,
 } from "./forex-arbitraries";
@@ -263,5 +270,59 @@ describe("I5 numeric discipline for the forex view-reading methods (ADR-0088 sec
       .filter((result) => result.ok && result.value.operations.some((op) => op.pricePnl !== null));
     expect(priced.length).toBeGreaterThan(50);
     expect(marked.length).toBeGreaterThan(20);
+  });
+});
+
+const indicatorsInputArbitrary: fc.Arbitrary<IndicatorsInput> = fc
+  .record({
+    view: forexViewArbitrary,
+    pair: fc.constantFrom(...PAIR_NAMES),
+    timeframe: fc.constantFrom("D1" as const, "60m" as const),
+    atHour: atHourArbitrary,
+    length: fc.integer({ min: 2, max: 6 }),
+  })
+  .map((r) => ({
+    view: r.view,
+    ticker: r.pair,
+    timeframe: r.timeframe,
+    at: instantAtHour(r.atHour),
+    instrument: { pair: r.pair },
+    indicators: [
+      { kind: "sma" as const, length: r.length },
+      { kind: "ema" as const, length: r.length },
+      { kind: "atr" as const, length: r.length },
+      { kind: "donchian_high" as const, length: r.length },
+      { kind: "donchian_low" as const, length: r.length },
+      { kind: "bollinger_upper" as const, length: r.length, deviations: "2" as DecimalString },
+      { kind: "bollinger_lower" as const, length: r.length, deviations: "2" as DecimalString },
+      { kind: "rsi" as const, length: r.length },
+      { kind: "adx" as const, length: r.length },
+    ],
+  }));
+
+describe("I5 numeric discipline for forex indicators (ADR-0089)", () => {
+  it("indicators with an instrument: price-unit outputs at the pipette scale, ratios at RATIO_SCALE, JSON identity", () => {
+    fc.assert(
+      fc.property(indicatorsInputArbitrary, (input) => {
+        const result = computeIndicators(input);
+        if (!result.ok) return;
+        const pipette = pipetteScale(defaultPipSizeOf(input.ticker).toString());
+        for (const { indicator, values } of result.value.series) {
+          const ratio = indicator.kind === "rsi" || indicator.kind === "adx";
+          for (const value of values) {
+            if (value !== null) expect(isExactlyAt(value, ratio ? 6 : pipette)).toBe(true);
+          }
+        }
+        expect(JSON.parse(JSON.stringify(result.value))).toEqual(result.value);
+      }),
+    );
+  });
+
+  it("the arbitrary reaches successful artifacts with computed values, so the check above is not vacuous", () => {
+    const computed = fc
+      .sample(indicatorsInputArbitrary, { numRuns: 200, seed: 413 })
+      .map((input) => computeIndicators(input))
+      .filter((r) => r.ok && r.value.series.some((s) => s.values.some((v) => v !== null)));
+    expect(computed.length).toBeGreaterThan(20);
   });
 });

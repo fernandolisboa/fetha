@@ -1075,6 +1075,7 @@ export type IndicatorsInput = {
   indicators: IndicatorSpec[];
   at: Instant;
   form?: CandleForm;
+  instrument?: ForexInstrument;
 };
 
 export type PriceOperationInput = {

@@ -7,9 +7,13 @@ import type {
   Result,
   TruncationReport,
 } from "../api";
-import type { DecimalString, IndicatorSpec } from "@fetha/contracts";
+import type { DecimalString, ForexInstrument, IndicatorSpec } from "@fetha/contracts";
 import { alignByInstant } from "./align-by-instant";
 import { buildCandleSeries } from "./candle-series";
+import { forexViewError } from "./forex/forex-view";
+import { instrumentError } from "./forex/forex-input";
+import { pipetteScaleOf } from "./forex/price-reading";
+import { pipSizeOf } from "./forex/shared";
 import { PRICE_SCALE, RATIO_SCALE, parseDecimal, toDecimalString } from "./decimal";
 import { adx } from "./indicators/adx";
 import { atr, type PriceBar } from "./indicators/atr";
@@ -28,6 +32,9 @@ export function computeIndicators(input: IndicatorsInput): Result<IndicatorSerie
     const invalid = validateIndicatorSpec(indicator, index);
     if (invalid) return invalid;
   }
+
+  const priceScale = input.instrument ? forexPriceScale(input, input.instrument) : PRICE_SCALE;
+  if (typeof priceScale !== "number") return priceScale;
 
   const candleSeries = buildCandleSeries({
     candles: input.view.candles,
@@ -71,23 +78,23 @@ export function computeIndicators(input: IndicatorsInput): Result<IndicatorSerie
   const series = input.indicators.map((indicator) => {
     switch (indicator.kind) {
       case "sma":
-        return { indicator, values: toDecimalStrings(sma(closes, indicator.length), PRICE_SCALE) };
+        return { indicator, values: toDecimalStrings(sma(closes, indicator.length), priceScale) };
       case "donchian_high":
         return {
           indicator,
-          values: toDecimalStrings(donchianHigh(bars, indicator.length), PRICE_SCALE),
+          values: toDecimalStrings(donchianHigh(bars, indicator.length), priceScale),
         };
       case "donchian_low":
         return {
           indicator,
-          values: toDecimalStrings(donchianLow(bars, indicator.length), PRICE_SCALE),
+          values: toDecimalStrings(donchianLow(bars, indicator.length), priceScale),
         };
       case "bollinger_upper":
         return {
           indicator,
           values: toDecimalStrings(
             bollingerUpper(closes, indicator.length, parseDecimal(indicator.deviations)),
-            PRICE_SCALE,
+            priceScale,
           ),
         };
       case "bollinger_lower":
@@ -95,14 +102,19 @@ export function computeIndicators(input: IndicatorsInput): Result<IndicatorSerie
           indicator,
           values: toDecimalStrings(
             bollingerLower(closes, indicator.length, parseDecimal(indicator.deviations)),
-            PRICE_SCALE,
+            priceScale,
           ),
         };
       case "ema":
       case "rsi":
       case "atr":
       case "adx": {
-        const { values, scale } = recursiveSeries(indicator.kind, indicator.length, bars);
+        const { values, scale } = recursiveSeries(
+          indicator.kind,
+          indicator.length,
+          bars,
+          priceScale,
+        );
         return { indicator, values: toDecimalStrings(values, scale) };
       }
       case "iv_rank": {
@@ -142,6 +154,7 @@ function recursiveSeries(
   kind: RecursiveKind,
   length: number,
   bars: readonly PriceBar[],
+  priceScale: number = PRICE_SCALE,
 ): { values: (Decimal | null)[]; scale: number } {
   switch (kind) {
     case "ema":
@@ -150,7 +163,7 @@ function recursiveSeries(
           bars.map((b) => b.close),
           length,
         ),
-        scale: PRICE_SCALE,
+        scale: priceScale,
       };
     case "rsi":
       return {
@@ -161,7 +174,7 @@ function recursiveSeries(
         scale: RATIO_SCALE,
       };
     case "atr":
-      return { values: atr(bars, length), scale: PRICE_SCALE };
+      return { values: atr(bars, length), scale: priceScale };
     case "adx":
       return { values: adx(bars, length), scale: RATIO_SCALE };
   }
@@ -185,6 +198,31 @@ export function lastRecursiveValue(
   const { values, scale } = recursiveSeries(kind, length, bars);
   const last = values.at(-1);
   return last ? toDecimalString(last, scale) : null;
+}
+
+function forexPriceScale(
+  input: IndicatorsInput,
+  instrument: ForexInstrument,
+): number | { ok: false; error: EngineError } {
+  const invalid = instrumentError(instrument, "instrument");
+  if (invalid) return { ok: false, error: invalid };
+  if (instrument.pair !== input.ticker) {
+    return invalidInput(
+      "instrument.pair",
+      `the instrument's pair must be the ticker ${input.ticker}`,
+    );
+  }
+  for (const [index, indicator] of input.indicators.entries()) {
+    if (indicator.kind === "iv_rank") {
+      return invalidInput(
+        `indicators[${String(index)}].kind`,
+        "a forex pair has no implied-volatility index",
+      );
+    }
+  }
+  const viewError = forexViewError(input.view, new Set([instrument.pair]), input.at);
+  if (viewError) return { ok: false, error: viewError };
+  return pipetteScaleOf(pipSizeOf(instrument));
 }
 
 function toDecimalStrings(values: (Decimal | null)[], scale: number) {
