@@ -274,7 +274,7 @@ card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Pró
 - **No risk profile**: pricing proceeds with a `sem perfil de risco` chip linking to Configurações.
 - **Paper portfolio**: chip `Simulada` in `--paper` text and border on `--paper-soft`, beside the
   page headline and the portfolio switcher, on every screen that shows a paper portfolio's
-  figures (ADR-0083). Never a risk color: a simulated ledger is not a warning.
+  figures (ADR-0085). Never a risk color: a simulated ledger is not a warning.
 - **Approximation notes**: every note code from the engine (`european_pricing`,
   `intraday_option_fill_at_fair_value`, `short_window_not_annualized`, ...) renders as a
   `--muted` line under the affected number, never hidden.

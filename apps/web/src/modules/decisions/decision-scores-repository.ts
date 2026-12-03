@@ -195,10 +195,10 @@ export class DecisionScoresRepository extends UserScopedRepository {
   // rewrite that drops the first `WHERE` cannot silently widen this past one
   // tenant.
   //
-  // `ledger` splits the record (docs/adr/0083 item 2): decisions on paper operations are scored
-  // like any other but never mixed into the real record. The kind is the decision's own snapshot
-  // (`inputs.portfolioKind`), so this stays a query on `decisions` alone; a decision without it
-  // predates paper portfolios and was on the real one.
+  // `ledger` splits the record (docs/adr/0085 "Paper decisions are scored apart"): decisions on
+  // paper operations are scored like any other but never mixed into the real record. The kind is
+  // the decision's own snapshot (`inputs.portfolioKind`), so this stays a query on `decisions`
+  // alone; a decision without it predates paper portfolios and was on the real one.
   async trackRecordStats(ledger: "real" | "paper" = "real"): Promise<TrackRecordStats> {
     const portfolioKind = sql<string>`coalesce(${decisions.inputs}->>'portfolioKind', 'real')`;
     const rows = await this.db

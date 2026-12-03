@@ -156,7 +156,7 @@ class RollRefusal extends Error {
   }
 }
 
-// One portfolio's ledger (docs/adr/0083): every read and write is scoped by the session user and
+// One portfolio's ledger (docs/adr/0085): every read and write is scoped by the session user and
 // by a portfolio that user's own `PortfoliosRepository` resolved, never a raw id.
 export class PortfolioRepository extends UserScopedRepository {
   constructor(

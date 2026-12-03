@@ -52,7 +52,8 @@ export const getMyTrackRecordStats = cache(async (): Promise<TrackRecordStats> =
   return repository.trackRecordStats("real");
 });
 
-// The paper portfolios' own record (docs/adr/0083 item 2), shown in its own panel.
+// The paper portfolios' own record (docs/adr/0085 "Paper decisions are scored apart"), shown in its
+// own panel.
 export const getMyPaperTrackRecordStats = cache(async (): Promise<TrackRecordStats> => {
   const repository = await forCurrentUser(getDb(), DecisionScoresRepository);
   await recordAccess("decisions_read");

@@ -31,7 +31,7 @@ export interface HeldOperation {
   legs: OperationLeg[];
   fillIds: string[];
   // Which ledger the operation sits in: a paper operation's decisions are scored like any other
-  // but kept out of the real track record (docs/adr/0083 item 2).
+  // but kept out of the real track record (docs/adr/0085 "Paper decisions are scored apart").
   portfolioKind: PortfolioKind;
 }
 

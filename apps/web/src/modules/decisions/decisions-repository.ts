@@ -314,10 +314,11 @@ export class DecisionsRepository extends UserScopedRepository {
     return map;
   }
 
-  // Only for deleting a paper portfolio (docs/adr/0083 item 6), inside the transaction that
-  // deletes it: the journal is append-only (no row is ever updated), but a simulation the user
-  // throws away takes its own decisions and their scores with it. Never reached for a real
-  // operation: `deletePaperPortfolio` hands over only the ids of a paper portfolio's operations.
+  // Only for deleting a paper portfolio (docs/adr/0085 "Rename, archive, delete"), inside the
+  // transaction that deletes it: the journal is append-only (no row is ever updated), but a
+  // simulation the user throws away takes its own decisions and their scores with it. Never reached
+  // for a real operation: `deletePaperPortfolio` hands over only the ids of a paper portfolio's
+  // operations.
   async discardForPaperOperations(
     operationIds: readonly string[],
     executor: Executor,

@@ -14,7 +14,7 @@ function centavos(value: number): Centavos {
   return value as Centavos;
 }
 
-// The `b3_default` preset lives in `@fetha/contracts` (docs/adr/0083): `portfolio` prices a paper
+// The `b3_default` preset lives in `@fetha/contracts` (docs/adr/0085): `portfolio` prices a paper
 // fill's costs with it too, and `portfolio` cannot depend on this module.
 export const DEFAULT_COST_MODEL: CostModel = B3_DEFAULT_COST_MODEL;
 

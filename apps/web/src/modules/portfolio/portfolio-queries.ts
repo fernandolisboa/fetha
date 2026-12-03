@@ -13,7 +13,7 @@ import type { OperationStatus } from "./schema";
 
 // One portfolio of the signed-in user, valued now: the real one by default, or the one
 // `portfolioId` names when this user owns it. A paper portfolio's read is logged exactly like the
-// real one's (docs/adr/0083, ADR-0027). Null when the id is not one of this user's portfolios.
+// real one's (docs/adr/0085, ADR-0027). Null when the id is not one of this user's portfolios.
 export const getMyPortfolio = cache(
   async (portfolioId?: string | null): Promise<PortfolioReadModel | null> => {
     const user = await requireUser();

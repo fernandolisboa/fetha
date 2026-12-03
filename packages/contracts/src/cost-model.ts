@@ -27,8 +27,9 @@ export type CostModel = z.infer<typeof costModelSchema>;
 // Custódia is a monthly charge on the held balance, not a per-trade rate, so it is not modeled.
 // Also zero stock brokerage, a flat per-order option brokerage, a small option slippage, the
 // simplified 15% monthly income tax and the R$ 20.000 monthly stock-sales exemption (income-tax
-// law 11.033/2004 art. 3 II). A run starts from a preset the create-run form lets the owner pick
-// (`apps/web` backtests' COST_MODEL_PRESETS); nothing in v1 lets the owner edit a preset's individual fields.
+// law 11.033/2004 art. 3 II). A run starts from a preset the create-run form lets the owner pick;
+// nothing in v1 lets the owner edit a preset's individual fields. It lives here, not in the
+// backtests, because paper fills charge it too (ADR-0085, ADR-0040 addendum).
 export const B3_DEFAULT_COST_MODEL: CostModel = costModelSchema.parse({
   b3FeeRate: "0.0003",
   b3OptionFeeRate: "0.00134",

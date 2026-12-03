@@ -16,7 +16,7 @@ ALTER TABLE "portfolios" ADD CONSTRAINT "portfolios_user_id_user_id_fk" FOREIGN 
 CREATE INDEX "portfolios_user_id_created_at_idx" ON "portfolios" USING btree ("user_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "portfolios_id_user_id_idx" ON "portfolios" USING btree ("id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "portfolios_user_id_real_idx" ON "portfolios" USING btree ("user_id") WHERE "portfolios"."kind" = 'real';--> statement-breakpoint
--- Backfill (docs/adr/0083): one real portfolio per existing user, then every existing fill and
+-- Backfill (docs/adr/0085): one real portfolio per existing user, then every existing fill and
 -- operation into it. Both statements are no-ops on a second run.
 INSERT INTO "portfolios" ("id", "user_id", "kind", "name")
 SELECT gen_random_uuid()::text, "user"."id", 'real', 'Real' FROM "user"

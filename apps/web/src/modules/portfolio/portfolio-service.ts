@@ -110,7 +110,7 @@ export interface PortfolioReadModel {
   at: Instant;
   portfolio: PortfolioRef;
   // The profile as this portfolio reads it: a paper portfolio's limits are fractions of its own
-  // starting cash (docs/adr/0083 item 4).
+  // starting cash (docs/adr/0085 "Risk limits").
   riskProfile: RiskProfile | null;
   cash: number;
   valuation: Result<PortfolioValuation> | null;
@@ -289,7 +289,7 @@ function addGreeks(all: readonly Greeks[]): Greeks {
 }
 
 // Everything the portfolio page reads for one portfolio, valued by the engine at `at`
-// (ADR-0021 items 3, 5 and 6; docs/adr/0083).
+// (ADR-0021 items 3, 5 and 6; docs/adr/0085).
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
@@ -563,7 +563,7 @@ export async function recordFillsAsOperation(
   return recordParsedFillsAsOperation(db, tx, user, portfolio, session, parsed);
 }
 
-// `recordFillsAsOperation` past the parsing of the user's own strings: "Simular" (docs/adr/0083)
+// `recordFillsAsOperation` past the parsing of the user's own strings: "Simular" (docs/adr/0085)
 // starts from the engine's reference close and the cost model's costs, already typed.
 export async function recordParsedFillsAsOperation(
   db: Database,

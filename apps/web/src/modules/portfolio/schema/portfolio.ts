@@ -52,7 +52,7 @@ export const operations = pgTable(
     // created it and never after. A self-referencing composite foreign key, the same pattern
     // `operation_plan_rules` uses against `contemplated_operations` (docs/adr/0080): the
     // database, not the repository, keeps a roll from ever pointing at another user's operation
-    // or at another portfolio's (docs/adr/0083).
+    // or at another portfolio's (docs/adr/0085).
     rolledFromOperationId: text("rolled_from_operation_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -62,7 +62,7 @@ export const operations = pgTable(
     // Target of `decisions` and `operation_plan_rules`' composite foreign keys.
     uniqueIndex("operations_id_user_id_idx").on(table.id, table.userId),
     // Target of the fills' composite foreign key below: a fill's user and portfolio are bound to
-    // its operation's by the database, not by discipline (docs/adr/0083).
+    // its operation's by the database, not by discipline (docs/adr/0085).
     uniqueIndex("operations_id_portfolio_id_user_id_idx").on(
       table.id,
       table.portfolioId,

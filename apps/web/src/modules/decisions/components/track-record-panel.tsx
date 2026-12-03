@@ -288,8 +288,8 @@ function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
   );
 }
 
-// The paper portfolios' own record (docs/adr/0083 item 2): the same figures, in a panel of its
-// own, never folded into the real one above.
+// The paper portfolios' own record (docs/adr/0085 "Paper decisions are scored apart"): the same
+// figures, in a panel of its own, never folded into the real one above.
 export function PaperTrackRecordPanel({ stats }: { stats: TrackRecordStats }) {
   return (
     <Panel title={t.trackRecord.paperTitle} subtitle={t.trackRecord.paperSubtitle}>

@@ -89,7 +89,7 @@ export function GroupExpiredButton({
   );
 }
 
-// "Confirmar tudo" (docs/adr/0083 item 3): only ever rendered for a paper portfolio.
+// "Confirmar tudo" (docs/adr/0085 "Settlement"): only ever rendered for a paper portfolio.
 export function SettleAllButton({ portfolioId }: { portfolioId: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
