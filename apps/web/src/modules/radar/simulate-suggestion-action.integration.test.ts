@@ -164,7 +164,7 @@ describe("simulateSuggestionAction (docs/adr/0085 'Simular')", () => {
     ).toEqual([]);
   });
 
-  it("creates the paper portfolio in the same step, and creates nothing when the legs cannot be priced", async () => {
+  it("creates the paper portfolio in the same step, and creates nothing while a leg has no current close to fill at", async () => {
     const { market, suggestionId } = await seedSuggestedSpread();
     const owner = await signUp("new");
     currentUser = owner;
@@ -176,7 +176,7 @@ describe("simulateSuggestionAction (docs/adr/0085 'Simular')", () => {
         name: "Cedo demais",
         startingCash: "20.000",
       }),
-    ).toEqual({ status: "error", error: "unpriced" });
+    ).toMatchObject({ status: "error", error: "prices_required" });
 
     afterCloseOf(market.tradeDay);
     const created = await simulateSuggestionAction(suggestionId, {
