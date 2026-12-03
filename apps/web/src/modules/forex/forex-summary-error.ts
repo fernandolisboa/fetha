@@ -14,6 +14,7 @@ const forexSummaryErrorBodySchema = z.object({
 // user to sign in again instead of implying the backtest itself broke.
 export async function forexSummaryErrorMessage(response: Response): Promise<string> {
   if (response.status === 401) return t.summaries.sessionExpired;
+  if (response.status === 429) return t.summaries.rateLimited;
   try {
     const body: unknown = await response.json();
     const parsed = forexSummaryErrorBodySchema.safeParse(body);

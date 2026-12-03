@@ -465,6 +465,7 @@ const en = {
     recalcFailed: "Recompute failed; showing the last summary.",
     failed: "Couldn't compute this summary. Try again in a moment.",
     sessionExpired: "Your session expired; sign in again to compute this summary.",
+    rateLimited: "Summary limit reached (24 every 10 minutes); try again in up to 10 min.",
     testButton: (pair: string) => `Test on ${pair}`,
     noHistoryYet: "This pair's history is not complete yet.",
   },
@@ -939,6 +940,8 @@ const ptBR: typeof en = {
     recalcFailed: "Não deu para recalcular; este é o último resumo calculado.",
     failed: "Não deu para calcular este resumo. Tente de novo em instantes.",
     sessionExpired: "Sua sessão expirou; entre de novo para calcular este resumo.",
+    rateLimited:
+      "Chegou ao limite de 24 resumos a cada 10 minutos; tente de novo daqui a até 10 min.",
     testButton: (pair: string) => `Testar em ${pair}`,
     noHistoryYet: "O histórico deste par ainda está incompleto.",
   },

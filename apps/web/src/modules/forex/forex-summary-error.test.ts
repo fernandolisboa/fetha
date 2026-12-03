@@ -8,6 +8,12 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 describe("forexSummaryErrorMessage", () => {
+  it("shows the summaries-limit copy on 429", async () => {
+    expect(await forexSummaryErrorMessage(jsonResponse(429, { status: "rate_limited" }))).toBe(
+      t.summaries.rateLimited,
+    );
+  });
+
   it("shows the session-expired copy on 401, never the computation-failed one", async () => {
     expect(await forexSummaryErrorMessage(jsonResponse(401, { status: "unauthenticated" }))).toBe(
       t.summaries.sessionExpired,
