@@ -8,14 +8,20 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  ForexAccountValuation,
+  ForexCalendar,
+  ForexCalendarInput,
+  ForexOperationPricing,
   ImpliedVolatilityIndex,
   ImpliedVolatilityIndexInput,
   IndicatorSeries,
   IndicatorsInput,
+  MarkForexAccountInput,
   MarketView,
   MarkToMarketInput,
   OperationPricing,
   PortfolioValuation,
+  PriceForexOperationInput,
   PriceOperationInput,
   ProposeSettlementInput,
   Provenance,
@@ -30,6 +36,9 @@ import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeForexCalendar } from "./internal/forex/forex-calendar";
+import { markForexAccount as computeMarkForexAccount } from "./internal/forex/mark-forex-account";
+import { priceForexOperation as computePriceForexOperation } from "./internal/forex/price-forex-operation";
 import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-index";
 import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
@@ -61,6 +70,10 @@ export const engine: Engine = {
 
   dataWindow(input: DataWindowInput): DataWindow {
     return computeDataWindow(input);
+  },
+
+  forexCalendar(input: ForexCalendarInput): Result<ForexCalendar> {
+    return computeForexCalendar(input);
   },
 
   indicators(input: IndicatorsInput): Promise<Result<IndicatorSeries>> {
@@ -108,5 +121,13 @@ export const engine: Engine = {
     return Promise.resolve(
       computeAssetReading(input.view, input.ticker, input.at, provenanceBaseFor(input.view)),
     );
+  },
+
+  priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>> {
+    return Promise.resolve(computePriceForexOperation(input, provenanceBaseFor(input.view)));
+  },
+
+  markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>> {
+    return Promise.resolve(computeMarkForexAccount(input, provenanceBaseFor(input.view)));
   },
 };

@@ -20,6 +20,10 @@ import {
   evaluationReasons,
   exerciseStyles,
   fillSources,
+  forexDefaults,
+  forexMarginSources,
+  forexSizeLimits,
+  forexSpreadSources,
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
@@ -60,6 +64,12 @@ import {
   type ExerciseStyle,
   type Fill,
   type FillSource,
+  type ForexAccountValuation,
+  type ForexCalendar,
+  type ForexMarginSource,
+  type ForexOperationPricing,
+  type ForexSizeLimit,
+  type ForexSpreadSource,
   type ImpliedVolatilityIndex,
   type ImpliedVolatilityIndexMethod,
   type ImpliedVolatilityLabel,
@@ -94,6 +104,7 @@ import {
   type SignalKind,
   type SimulatedOperation,
   type SimulatedOperationStatus,
+  type TradingSession,
   type TrendLabel,
   type TruncationReason,
   type UnsizeableReason,
@@ -107,10 +118,11 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the eleven frozen methods", () => {
+  it("exposes exactly the fourteen frozen methods (ADR-0083 adds the three forex methods)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
+      | "forexCalendar"
       | "indicators"
       | "priceOperation"
       | "evaluateStrategy"
@@ -120,15 +132,18 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "priceForexOperation"
+      | "markForexAccount"
     >();
   });
 
-  it("keeps capabilities and dataWindow synchronous", () => {
+  it("keeps capabilities, dataWindow and forexCalendar synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
+    expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
   });
 
-  it("makes every one of the eight computations async and wrapped in a Result", () => {
+  it("makes every one of the ten computations async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -153,6 +168,12 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["assetReading"]>>().toEqualTypeOf<
       Promise<Result<AssetReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["priceForexOperation"]>>().toEqualTypeOf<
+      Promise<Result<ForexOperationPricing>>
+    >();
+    expectTypeOf<ReturnType<Engine["markForexAccount"]>>().toEqualTypeOf<
+      Promise<Result<ForexAccountValuation>>
     >();
   });
 
@@ -187,6 +208,19 @@ describe("branded scalars at the seam", () => {
     expectTypeOf<string>().not.toExtend<ScoreInput["confidence"]>();
     expectTypeOf<DecimalString>().not.toExtend<ScoreInput["confidence"]>();
     expectTypeOf<ScoreInput["confidence"]>().toExtend<DecimalString>();
+  });
+});
+
+describe("forex calendar (ADR-0083 section 1)", () => {
+  it("shares the existing TradingSession shape and carries a candle slot's own session", () => {
+    expectTypeOf<ForexCalendar["sessions"][number]>().toEqualTypeOf<TradingSession>();
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("session");
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("open");
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("close");
+  });
+
+  it("errors are a plain Result, not a Promise, unlike the other two forex methods", () => {
+    expectTypeOf<ReturnType<Engine["forexCalendar"]>>().not.toExtend<Promise<unknown>>();
   });
 });
 
@@ -292,6 +326,8 @@ describe("closed vocabularies", () => {
       "adjustment_not_applied",
       "roll_no_series_match",
       "roll_refused_limit_breach",
+      "spread_not_modeled",
+      "swap_not_modeled",
     ]);
   });
 
@@ -455,6 +491,27 @@ describe("closed vocabularies", () => {
     expect(optionLiquidityLabels).toEqual(["liquid", "thin", "none"]);
   });
 
+  it("enumerates the forex vocabularies and defaults (ADR-0083)", () => {
+    expectTypeOf<(typeof forexMarginSources)[number]>().toEqualTypeOf<ForexMarginSource>();
+    expect(forexMarginSources).toEqual(["leverage", "rate", "esma_default"]);
+    expectTypeOf<(typeof forexSpreadSources)[number]>().toEqualTypeOf<ForexSpreadSource>();
+    expect(forexSpreadSources).toEqual(["quote", "settings"]);
+    expectTypeOf<(typeof forexSizeLimits)[number]>().toEqualTypeOf<ForexSizeLimit>();
+    expect(forexSizeLimits).toEqual(["risk", "margin"]);
+    expect(forexDefaults).toEqual({
+      pipSize: "0.0001",
+      jpyQuotedPipSize: "0.01",
+      standardLotUnits: 100000,
+      minimumTradeSize: 1000,
+      majorCurrencies: ["USD", "EUR", "JPY", "GBP", "CAD", "CHF"],
+      majorPairLeverage: "30",
+      otherPairLeverage: "20",
+      stopOutLevel: "0.5",
+      rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
+      swapDayCount: 365,
+    });
+  });
+
   it.each([
     ["engineErrorCodes", engineErrorCodes],
     ["unsizeableReasons", unsizeableReasons],
@@ -489,6 +546,9 @@ describe("closed vocabularies", () => {
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],
     ["optionLiquidityLabels", optionLiquidityLabels],
+    ["forexMarginSources", forexMarginSources],
+    ["forexSpreadSources", forexSpreadSources],
+    ["forexSizeLimits", forexSizeLimits],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });
