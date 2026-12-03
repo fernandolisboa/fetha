@@ -5,12 +5,14 @@ import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import {
   forexBackfillState,
+  forexBacktestSummaries,
   forexCandles,
   forexIdeaScores,
   forexIdeas,
   forexInstrumentSpecs,
   forexProviderCalls,
   forexSettings,
+  forexSummaryRateLimit,
 } from "./schema";
 
 function keyStatus(ciphertext: string | null, last4: string | null, updatedAt: Date | null) {
@@ -80,6 +82,19 @@ export class ForexDataExport extends UserScopedRepository {
       .from(forexIdeaScores)
       .where(eq(forexIdeaScores.userId, this.userId))
       .orderBy(asc(forexIdeaScores.scoredAt));
+    const summaries = await this.db
+      .select()
+      .from(forexBacktestSummaries)
+      .where(eq(forexBacktestSummaries.userId, this.userId))
+      .orderBy(asc(forexBacktestSummaries.strategyId), asc(forexBacktestSummaries.pair));
+    const [rateLimit] = await this.db
+      .select({
+        windowStart: forexSummaryRateLimit.windowStart,
+        count: forexSummaryRateLimit.count,
+      })
+      .from(forexSummaryRateLimit)
+      .where(eq(forexSummaryRateLimit.userId, this.userId))
+      .limit(1);
 
     return {
       forex_settings:
@@ -148,6 +163,20 @@ export class ForexDataExport extends UserScopedRepository {
         engineVersion: score.engineVersion,
         scoredAt: score.scoredAt,
       })),
+      forex_backtest_summaries: summaries.map((summary) => ({
+        strategyId: summary.strategyId,
+        pair: summary.pair,
+        source: summary.source,
+        definitionDigest: summary.definitionDigest,
+        settingsDigest: summary.settingsDigest,
+        periodFrom: summary.periodFrom,
+        periodTo: summary.periodTo,
+        dataThrough: summary.dataThrough,
+        summary: summary.summary,
+        engineVersion: summary.engineVersion,
+        computedAt: summary.computedAt,
+      })),
+      forex_summary_rate_limit: rateLimit === undefined ? [] : [rateLimit],
     };
   }
 }

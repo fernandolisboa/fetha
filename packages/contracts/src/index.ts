@@ -304,12 +304,14 @@ export {
   type FilingTopic,
 } from "./filing-label";
 export {
+  forexBacktestSummarySchema,
   forexCloseReasonSchema,
   forexEntrySignalSchema,
   forexMissedEntryReasonSchema,
   forexOperationPricingSchema,
   forexSideSchema,
   forexSimulatedOperationSchema,
+  type ForexBacktestSummary,
   type ForexEntrySignal,
   type ForexOperationPricing,
   type ForexSimulatedOperation,

@@ -1,5 +1,5 @@
 {
-  "id": "9406f2a5-a2eb-45ce-b9da-be59b8f0343b",
+  "id": "509d8172-b5dc-4d46-82b9-693d734cf952",
   "prevId": "defca1f0-d8f4-4aca-863a-6b395a3e7c90",
   "version": "7",
   "dialect": "postgresql",
@@ -2714,6 +2714,120 @@
         "forex_backfill_state_source": {
           "name": "forex_backfill_state_source",
           "value": "\"forex_backfill_state\".\"source\" in ('twelve_data', 'oanda')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.forex_backtest_summaries": {
+      "name": "forex_backtest_summaries",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strategy_id": {
+          "name": "strategy_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pair": {
+          "name": "pair",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definition_digest": {
+          "name": "definition_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_digest": {
+          "name": "settings_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_through": {
+          "name": "data_through",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine_version": {
+          "name": "engine_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "forex_backtest_summaries_user_id_user_id_fk": {
+          "name": "forex_backtest_summaries_user_id_user_id_fk",
+          "tableFrom": "forex_backtest_summaries",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "forex_backtest_summaries_user_id_strategy_id_pair_pk": {
+          "name": "forex_backtest_summaries_user_id_strategy_id_pair_pk",
+          "columns": [
+            "user_id",
+            "strategy_id",
+            "pair"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "forex_backtest_summaries_source": {
+          "name": "forex_backtest_summaries_source",
+          "value": "\"forex_backtest_summaries\".\"source\" in ('twelve_data', 'oanda')"
         }
       },
       "isRLSEnabled": false
@@ -5751,152 +5865,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.portfolios": {
-      "name": "portfolios",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starting_cash_centavos": {
-          "name": "starting_cash_centavos",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "archived_at": {
-          "name": "archived_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "portfolios_user_id_created_at_idx": {
-          "name": "portfolios_user_id_created_at_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "portfolios_id_user_id_idx": {
-          "name": "portfolios_id_user_id_idx",
-          "columns": [
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "portfolios_user_id_real_idx": {
-          "name": "portfolios_user_id_real_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"portfolios\".\"kind\" = 'real'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "portfolios_user_id_user_id_fk": {
-          "name": "portfolios_user_id_user_id_fk",
-          "tableFrom": "portfolios",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "portfolios_kind_check": {
-          "name": "portfolios_kind_check",
-          "value": "\"portfolios\".\"kind\" in ('real', 'paper')"
-        },
-        "portfolios_starting_cash_check": {
-          "name": "portfolios_starting_cash_check",
-          "value": "(\"portfolios\".\"kind\" = 'real' and \"portfolios\".\"starting_cash_centavos\" is null) or (\"portfolios\".\"kind\" = 'paper' and coalesce(\"portfolios\".\"starting_cash_centavos\", 0) > 0)"
-        },
-        "portfolios_real_not_archived_check": {
-          "name": "portfolios_real_not_archived_check",
-          "value": "\"portfolios\".\"kind\" = 'paper' or \"portfolios\".\"archived_at\" is null"
-        },
-        "portfolios_name_check": {
-          "name": "portfolios_name_check",
-          "value": "char_length(\"portfolios\".\"name\") between 1 and 60"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.fills": {
       "name": "fills",
       "schema": "",
@@ -5909,12 +5877,6 @@
         },
         "user_id": {
           "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "portfolio_id": {
-          "name": "portfolio_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -6033,27 +5995,6 @@
           "method": "btree",
           "with": {}
         },
-        "fills_portfolio_id_session_idx": {
-          "name": "fills_portfolio_id_session_idx",
-          "columns": [
-            {
-              "expression": "portfolio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "session",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "fills_operation_id_idx": {
           "name": "fills_operation_id_idx",
           "columns": [
@@ -6106,33 +6047,16 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "fills_portfolio_id_user_id_fk": {
-          "name": "fills_portfolio_id_user_id_fk",
-          "tableFrom": "fills",
-          "tableTo": "portfolios",
-          "columnsFrom": [
-            "portfolio_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fills_operation_same_portfolio_fk": {
-          "name": "fills_operation_same_portfolio_fk",
+        "fills_operation_id_user_id_operations_id_user_id_fk": {
+          "name": "fills_operation_id_user_id_operations_id_user_id_fk",
           "tableFrom": "fills",
           "tableTo": "operations",
           "columnsFrom": [
             "operation_id",
-            "portfolio_id",
             "user_id"
           ],
           "columnsTo": [
             "id",
-            "portfolio_id",
             "user_id"
           ],
           "onDelete": "no action",
@@ -6153,7 +6077,7 @@
         },
         "fills_source_check": {
           "name": "fills_source_check",
-          "value": "\"fills\".\"source\" in ('manual', 'b3_import', 'settlement', 'paper')"
+          "value": "\"fills\".\"source\" in ('manual', 'b3_import', 'settlement')"
         },
         "fills_quantity_positive_check": {
           "name": "fills_quantity_positive_check",
@@ -6186,12 +6110,6 @@
         },
         "user_id": {
           "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "portfolio_id": {
-          "name": "portfolio_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -6262,59 +6180,11 @@
           "method": "btree",
           "with": {}
         },
-        "operations_portfolio_id_status_idx": {
-          "name": "operations_portfolio_id_status_idx",
-          "columns": [
-            {
-              "expression": "portfolio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "operations_id_user_id_idx": {
           "name": "operations_id_user_id_idx",
           "columns": [
             {
               "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "operations_id_portfolio_id_user_id_idx": {
-          "name": "operations_id_portfolio_id_user_id_idx",
-          "columns": [
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "portfolio_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -6361,33 +6231,16 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "operations_portfolio_id_user_id_fk": {
-          "name": "operations_portfolio_id_user_id_fk",
-          "tableFrom": "operations",
-          "tableTo": "portfolios",
-          "columnsFrom": [
-            "portfolio_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "operations_rolled_from_same_portfolio_fk": {
-          "name": "operations_rolled_from_same_portfolio_fk",
+        "operations_rolled_from_operation_id_user_id_operations_id_user_id_fk": {
+          "name": "operations_rolled_from_operation_id_user_id_operations_id_user_id_fk",
           "tableFrom": "operations",
           "tableTo": "operations",
           "columnsFrom": [
             "rolled_from_operation_id",
-            "portfolio_id",
             "user_id"
           ],
           "columnsTo": [
             "id",
-            "portfolio_id",
             "user_id"
           ],
           "onDelete": "no action",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  forexBacktestSummarySchema,
   forexEntrySignalSchema,
   forexOperationPricingSchema,
   forexSimulatedOperationSchema,
@@ -11,6 +12,7 @@ import {
 import { engine, type Candle, type MarketView } from "@fetha/engine";
 
 import { forexCandleSlots } from "./forex-calendar";
+import { toForexBacktestSummary } from "./forex-backtest-summary";
 
 // Runs the real engine on a small, hand-built synthetic D1 series and asserts the contracts'
 // persisted-envelope schemas (docs/adr/0090 section 12) parse every field it returns: these are
@@ -126,5 +128,61 @@ describe("persisted envelopes round-trip the real engine's forex outputs", () =>
     const parsedPricing = forexOperationPricingSchema.parse(pricing.value);
     expect(parsedPricing.pair).toBe(PAIR);
     expect(parsedPricing.side).toBe("buy");
+  });
+
+  it("a backtest summary reduced from a real walk-forward run parses", async () => {
+    const slots = forexCandleSlots(
+      new Date("2026-01-05T00:00:00Z"),
+      new Date("2026-01-14T00:00:00Z"),
+      "D1",
+    );
+    expect(slots.length).toBeGreaterThanOrEqual(6);
+    const sessions = slots.slice(0, 6);
+    const view: MarketView = {
+      ...emptyView,
+      candles: sessions.map((slot, index) =>
+        candle(slot.session, slot.close, [
+          "1.1000",
+          "1.1000",
+          "1.1000",
+          index % 2 === 0 ? "1.1005" : "1.0995",
+        ]),
+      ),
+    };
+    const first = sessions[0];
+    const last = sessions.at(-1);
+    if (!first || !last) throw new Error("test setup: not enough D1 slots");
+
+    const run = await engine.runForexBacktest({
+      view,
+      config: {
+        strategy: { id: "fixture", definition },
+        instrument: { pair: PAIR, spreadPips: decimal("1") },
+        account: { currency: "USD" },
+        period: { from: first.session, to: last.session },
+        initialCapital: 100000 as MinorUnits,
+        slippagePips: decimal("0.5"),
+        walkForward: { windowSessions: 2 },
+      },
+    });
+    expect(run.ok).toBe(true);
+    if (!run.ok) return;
+
+    const summary = toForexBacktestSummary(
+      run.value,
+      {
+        capitalMinor: 100000 as MinorUnits,
+        currency: "USD",
+        fraction: decimal("0.02"),
+        spreadPips: decimal("1"),
+        slippagePips: decimal("0.5"),
+        swapRatesGiven: false,
+      },
+      last.close,
+    );
+    const parsed = forexBacktestSummarySchema.parse(summary);
+    expect(parsed.period).toEqual({ from: first.session, to: last.session });
+    expect(parsed.walkForward.length).toBeGreaterThan(0);
+    expect(parsed.notes.every((code) => typeof code === "string")).toBe(true);
   });
 });

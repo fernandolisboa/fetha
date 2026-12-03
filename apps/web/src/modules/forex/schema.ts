@@ -18,6 +18,7 @@ import {
   forexAccountCurrencies,
   forexCloseReasonSchema,
   forexMissedEntryReasonSchema,
+  type ForexBacktestSummary,
 } from "@fetha/contracts";
 import type {
   ForexEntrySignal,
@@ -300,3 +301,49 @@ export const forexIdeaScores = pgTable(
     ),
   ],
 );
+
+// A full-cache run per user, strategy and pair (docs/adr/0090 section 10): replaced when
+// recomputed (upsert), not append-only — unlike an idea or its score, a summary is a cache of a
+// deterministic computation, not a record of a decision. `period_from`/`period_to` duplicate the
+// jsonb `summary.period` as plain columns readable by export and by ad hoc inspection (the LGPD
+// export and a one-off query) without parsing `summary`; `isCurrentForexSummary` itself compares
+// the parsed envelope's own `period`, not these columns.
+export const forexBacktestSummaries = pgTable(
+  "forex_backtest_summaries",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    strategyId: text("strategy_id").notNull(),
+    pair: text("pair").notNull(),
+    source: text("source").notNull(),
+    definitionDigest: text("definition_digest").notNull(),
+    settingsDigest: text("settings_digest").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    dataThrough: timestamp("data_through", { withTimezone: true }).notNull(),
+    summary: jsonb("summary").notNull().$type<ForexBacktestSummary>(),
+    engineVersion: text("engine_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.strategyId, table.pair] }),
+    check("forex_backtest_summaries_source", sql`${table.source} in ('twelve_data', 'oanda')`),
+  ],
+);
+
+// One row per user, never purged: `/api/forex/summaries`'s own 24-per-10-minute bucket
+// (docs/adr/0090 section 5). `enforceAccountRateLimit` cannot host it: its shared bucket
+// retention is 60 s (`ACCOUNT_BUCKET_RETENTION_SECONDS`), below this window, and raising that
+// shared constant would also loosen every other account bucket and the privacy policy's "a
+// minute has passed" wording. Checked with a lock-free compare-and-swap
+// (`enforce-forex-summary-rate-limit.ts`), never inside `lockUserScope`'s advisory lock: the
+// run this bucket gates can take seconds, and a lock held across it would keep a Neon
+// transaction open that long (section 5, "No per-user lock").
+export const forexSummaryRateLimit = pgTable("forex_summary_rate_limit", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
+});

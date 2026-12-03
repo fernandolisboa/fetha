@@ -21,6 +21,7 @@ import {
   forexStrategyCatalog,
   getMyForexDesk,
   getMyForexIdeasAndRecord,
+  getMyForexSummaries,
   setupIncompleteLine,
   t,
 } from "@/modules/forex";
@@ -48,6 +49,8 @@ export default async function ForexPage() {
     timeframe: entry.definition.timeframe,
     evidence: entry.evidence,
   }));
+  const enabledStrategyIds = study.enabledStrategies ?? forexStrategyCatalog.map((e) => e.id);
+  const summaries = usable ? await getMyForexSummaries(settings.pairs, enabledStrategyIds) : [];
   const hints = Object.fromEntries(
     pairs.flatMap((row) => (row.spreadHint ? [[row.pair, row.spreadHint]] : [])),
   );
@@ -59,7 +62,7 @@ export default async function ForexPage() {
     usable && setup !== null ? t.screen.setupIncomplete(setupIncompleteLine(setup)) : null;
 
   return (
-    <ForexRefreshProvider refreshOnOpen={usable}>
+    <ForexRefreshProvider refreshOnOpen={usable} openIdeas={openIdeas} summaries={summaries}>
       <div className="flex min-w-0 flex-col gap-[14px] px-5 py-4">
         <PageHeader
           overline={t.screen.overline}

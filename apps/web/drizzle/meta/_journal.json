@@ -425,8 +425,22 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1796331048519,
-      "tag": "0060_paper_portfolios",
+      "when": 1796324390245,
+      "tag": "0060_forex_backtest_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796325925091,
+      "tag": "0061_forex_summary_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796334520150,
+      "tag": "0062_paper_portfolios",
       "breakpoints": true
     }
   ]
