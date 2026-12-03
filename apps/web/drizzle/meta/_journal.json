@@ -428,6 +428,13 @@
       "when": 1796324390245,
       "tag": "0060_forex_backtest_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796325925091,
+      "tag": "0061_forex_summary_rate_limit",
+      "breakpoints": true
     }
   ]
 }

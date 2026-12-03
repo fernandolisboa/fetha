@@ -408,6 +408,13 @@ const en = {
       stop_out: "Stop-out",
     },
   },
+  // docs/adr/0090 section 11: `/api/forex/summaries`'s own fixed copy for the statuses that
+  // are not an engine error (`engineErrorCopy` covers `engine_error`).
+  summaries: {
+    notReady: "Finish setting up the study account before computing a summary for this pair.",
+    spreadMissing: "Set a spread for this pair in the study account to get a summary.",
+    historyIncomplete: "This pair's history is not complete yet; try again after the next sync.",
+  },
 };
 
 const ptBR: typeof en = {
@@ -821,6 +828,12 @@ const ptBR: typeof en = {
       time: "Tempo",
       stop_out: "Stop-out",
     },
+  },
+  summaries: {
+    notReady: "Termine de configurar a conta de estudo antes de calcular um resumo deste par.",
+    spreadMissing: "Defina um spread para este par na conta de estudo para ter um resumo.",
+    historyIncomplete:
+      "O histórico deste par ainda não está completo; tente de novo após a próxima sincronização.",
   },
 };
 

@@ -35,6 +35,14 @@ export {
   isForexEnabled,
   type ForexIdeasAndRecord,
 } from "./queries";
+export {
+  forexBenchmarkCaseIds,
+  isForexBenchmarkCaseId,
+  runForexBenchmarkCase,
+  type ForexBenchmarkCaseId,
+} from "./forex-benchmark-cases";
+export { forexNow } from "./forex-now";
+export { handleForexSummaryRequest } from "./forex-summary-request";
 export { setupIncompleteLine } from "./refresh-copy";
 export { forexSetupIncomplete } from "./screen-state";
 export { t } from "./strings";
