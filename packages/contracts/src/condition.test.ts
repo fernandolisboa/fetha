@@ -194,6 +194,17 @@ describe("exceedsConditionNodes", () => {
   });
 });
 
+describe("very wide condition trees", () => {
+  it("are counted and measured without spreading their children onto the stack", () => {
+    const wide: Condition = {
+      kind: "or",
+      conditions: [rsiOversold, ...Array.from({ length: 300_000 }, () => rsiOversold)],
+    };
+    expect(exceedsConditionNodes([wide], 200)).toBe(true);
+    expect(conditionDepth(wide)).toBe(2);
+  });
+});
+
 describe("conditionDecimals", () => {
   it("collects constants and Bollinger deviations from every branch", () => {
     const tree: Condition = {

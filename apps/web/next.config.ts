@@ -11,8 +11,8 @@ import {
 const nextConfig: NextConfig = {
   experimental: {
     // Next's default, pinned: it is the only body cap a Server Action gets (there is no
-    // per-action one), the strategy actions rely on it as the outer bound before the contracts'
-    // own caps, and the B3 import upload needs the full 1 MB.
+    // per-action one), and the strategy actions rely on it as the outer bound before the
+    // contracts' own caps.
     serverActions: { bodySizeLimit: "1mb" },
   },
   headers() {

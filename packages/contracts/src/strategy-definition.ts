@@ -96,8 +96,8 @@ function definitionDecimals(definition: StrategyDefinition): string[] {
   ];
 }
 
-// The same cap as a forex strategy (ADR-0089): the engine re-parses a decimal string wherever
-// it reads one, and no price, fraction or threshold needs more.
+// The engine re-parses a decimal string wherever it reads one, and no price, fraction or
+// threshold needs more. The forex strategy document (#414) uses the same 32.
 export const MAX_STRATEGY_DECIMAL_LENGTH = 32;
 
 // docs/adr/0049: the write edge (actions, editor) parses with this schema;

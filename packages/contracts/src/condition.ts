@@ -58,7 +58,7 @@ export function conditionDepth(condition: Condition): number {
   if (condition.kind === "not") {
     return 1 + conditionDepth(condition.condition);
   }
-  return 1 + Math.max(...condition.conditions.map(conditionDepth));
+  return 1 + condition.conditions.reduce((max, child) => Math.max(max, conditionDepth(child)), 0);
 }
 
 export function conditionIndicators(condition: Condition): IndicatorSpec[] {
@@ -95,7 +95,8 @@ function exceedsNesting(value: unknown, maxNesting: number): boolean {
 }
 
 // The engine evaluates every node at every bar of a run, so the breadth of a strategy's
-// conditions, not only their depth, decides what a run costs (the forex cap, ADR-0089).
+// conditions, not only their depth, decides what a run costs. The forex strategy document
+// (#414) caps its conditions at the same 200.
 export const MAX_CONDITION_NODES = 200;
 
 // Iterative, and stops once over the cap.
@@ -113,7 +114,7 @@ export function exceedsConditionNodes(conditions: readonly Condition[], maxNodes
         break;
       case "and":
       case "or":
-        pending.push(...node.conditions);
+        for (const child of node.conditions) pending.push(child);
     }
   }
   return false;
