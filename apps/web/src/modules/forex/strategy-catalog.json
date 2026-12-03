@@ -1,0 +1,249 @@
+[
+  {
+    "id": "fx-trend-sma-50-200",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Tendência: cruzamento de médias 50/200",
+      "timeframe": "D1",
+      "long": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "indicator", "indicator": { "kind": "sma", "length": 50 } },
+          "comparator": ">",
+          "right": { "kind": "indicator", "indicator": { "kind": "sma", "length": 200 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "indicator", "indicator": { "kind": "sma", "length": 50 } },
+          "comparator": "<",
+          "right": { "kind": "indicator", "indicator": { "kind": "sma", "length": 200 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "documented",
+    "references": [
+      {
+        "title": "Moskowitz, Ooi and Pedersen, \"Time series momentum\", Journal of Financial Economics 104 (2012) 228–250",
+        "url": "https://w4.stern.nyu.edu/facdir/lpederse/papers/TimeSeriesMomentum.pdf",
+        "section": "sections 2.4 and 4 (12-month look-back, currency forwards); evidence for trend in currencies, not for the 50/200 parameters",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Moving Averages - Simple and Exponential\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "50-day and 200-day crossover for a medium- to long-term trend; crossovers produce many whipsaws without a trend",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Cruzamento de médias móveis simples de 50 e 200 períodos, sempre posicionado: depois de um stop, reentra na abertura seguinte se as médias ainda concordarem. O artigo de Moskowitz, Ooi e Pedersen (2012) é evidência para tendência em moedas, não para estes parâmetros exatos; 50/200 é o cruzamento de médio a longo prazo que o ChartSchool usa. Stop em 2×ATR(20) e risco fixo de 2% por operação, ambos das regras das Turtles. Sem uma tendência definida, cruzamentos de médias produzem muitos sinais falsos (whipsaws)."
+  },
+  {
+    "id": "fx-donchian-20-10",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Rompimento de canal de Donchian 20/10",
+      "timeframe": "D1",
+      "long": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "price", "field": "close" },
+          "comparator": ">",
+          "right": { "kind": "indicator", "indicator": { "kind": "donchian_high", "length": 20 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          {
+            "kind": "condition",
+            "condition": {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": "<",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "donchian_low", "length": 10 }
+              }
+            }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "price", "field": "close" },
+          "comparator": "<",
+          "right": { "kind": "indicator", "indicator": { "kind": "donchian_low", "length": 20 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          {
+            "kind": "condition",
+            "condition": {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": ">",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "donchian_high", "length": 10 }
+              }
+            }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "documented",
+    "references": [
+      {
+        "title": "The Original Turtle Trading Rules",
+        "url": "https://www.tradingblox.com/originalturtles/originalturtlerules.pdf",
+        "section": "chapter 4 (System 1: 20-day breakout), the exits chapter (System 1: 10-day opposite breakout), chapter 5 (stops at 2N, at most 2% risk)",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Price Channels\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "price channels (Donchian channels) exclude the most recent period; developed by Richard Donchian",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Rompimento de canal de Donchian de 20 períodos, com saída no rompimento oposto de 10 períodos (System 1 das Turtles), stop em 2×ATR(20) e risco fixo de 2% por operação. Diferenças em relação à regra original, registradas na ADR: entra e sai no fechamento além do canal, com execução na abertura seguinte (as Turtles compravam no instante em que o preço excedia o canal); sem o filtro de pular a entrada após um ganho, sem o failsafe de 55 dias e sem adicionar unidades a ½N. 55/20 (System 2) é uma cópia que o próprio usuário pode fazer. A saída opposite_signal vem antes da saída de 10 períodos porque um fechamento abaixo da mínima de 20 períodos também está abaixo da mínima de 10 períodos; colocada primeiro, a barra é lida como reversão para o novo rompimento de 20 períodos, que as Turtles também teriam adotado."
+  },
+  {
+    "id": "fx-bollinger-rsi-revert",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Reversão à média: Bollinger + RSI",
+      "timeframe": "240m",
+      "long": {
+        "entry": {
+          "kind": "and",
+          "conditions": [
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "low" },
+              "comparator": "<=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_lower", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": ">=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_lower", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "rsi", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "30" }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "adx", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "20" }
+            }
+          ]
+        },
+        "exit": [
+          {
+            "kind": "target",
+            "level": { "kind": "indicator", "indicator": { "kind": "sma", "length": 20 } }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "and",
+          "conditions": [
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "high" },
+              "comparator": ">=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_upper", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": "<=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_upper", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "rsi", "length": 14 } },
+              "comparator": ">",
+              "right": { "kind": "constant", "value": "70" }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "adx", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "20" }
+            }
+          ]
+        },
+        "exit": [
+          {
+            "kind": "target",
+            "level": { "kind": "indicator", "indicator": { "kind": "sma", "length": 20 } }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "weak",
+    "references": [
+      {
+        "title": "John Bollinger, \"Bollinger Band Rules\"",
+        "url": "https://www.bollingerbands.com/bollinger-band-rules",
+        "section": "rules 6, 8, 9 and 11 (a tag is not a signal on its own; a close outside the bands is initially a continuation signal, not a reversal one; a confirmed tag is traded)",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "John Bollinger, \"Bollinger Bands\"",
+        "url": "https://www.bollingerbands.com/bollinger-bands",
+        "section": "20 periods, 2 standard deviations default; population calculation for standard deviation",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Relative Strength Index (RSI)\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "14 periods; 70 and 30 thresholds",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Average Directional Index (ADX)\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "no trend is present when ADX is below 20",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Reversão à média em candles de 240 minutos: entra quando a mínima toca a banda inferior de Bollinger (20 períodos, 2 desvios-padrão) e o fechamento volta para dentro dela, confirmada por RSI(14) abaixo de 30 e ADX(14) abaixo de 20 (ausência de tendência, na leitura de Wilder). Alvo na banda média (SMA de 20 períodos) lida na barra do sinal; stop em 2×ATR(20); risco fixo de 2% por operação. A regra de 'fechamento fora da banda' não foi usada: é justamente o caso que a própria regra 8 de Bollinger chama de sinal de continuação, não de reversão. Evidência fraca: quatro condições simultâneas são raras, e o stop de 2×ATR(20), regra diária das Turtles, é uma extrapolação para um timeframe de 4 horas, como a ADR registra."
+  }
+]

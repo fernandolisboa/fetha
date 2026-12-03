@@ -8,3 +8,4 @@ export {
   isForexEnabled,
 } from "./queries";
 export { t } from "./strings";
+export { forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";
