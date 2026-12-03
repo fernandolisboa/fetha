@@ -7,9 +7,12 @@ import { requireUser } from "@/modules/auth";
 import {
   ForexIdeaRecord,
   ForexStrategyEvidence,
+  ForexStrategySummaries,
   ForexStrategyView,
   forexCatalogEntry,
   getMyForexRecord,
+  getMyForexSettings,
+  getMyForexSummaries,
   t,
 } from "@/modules/forex";
 import { PageHeader } from "@/modules/shell";
@@ -32,7 +35,9 @@ export default async function ForexStrategyPage({ params }: { params: Promise<{ 
     notFound();
   }
   const { entry } = found;
-  const record = await getMyForexRecord();
+  const [record, settings] = await Promise.all([getMyForexRecord(), getMyForexSettings()]);
+  const summaries =
+    settings.source === null ? [] : await getMyForexSummaries(settings.pairs, [found.id]);
 
   return (
     <div className="flex min-w-0 flex-col gap-[14px] px-5 py-4">
@@ -52,6 +57,7 @@ export default async function ForexStrategyPage({ params }: { params: Promise<{ 
         </li>
       </ul>
       <ForexStrategyView id={found.id} entry={entry} />
+      <ForexStrategySummaries entry={entry} summaries={summaries} />
       <ForexIdeaRecord record={record} strategyId={found.id} />
     </div>
   );

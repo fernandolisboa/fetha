@@ -7,6 +7,11 @@ import { forCurrentUser } from "@/modules/auth";
 import { recordAccess } from "@/modules/audit";
 
 import { barsOf } from "./forex-bars";
+import { DEFAULT_SLIPPAGE_PIPS } from "./compute-forex-summary";
+import {
+  ForexBacktestSummariesRepository,
+  type StoredForexBacktestSummary,
+} from "./forex-backtest-summaries-repository";
 import { ForexIdeasRepository, type ForexIdeaRecordRow } from "./forex-ideas-repository";
 import type { ForexOpenIdeaEntry } from "./forex-ideas-order";
 import {
@@ -36,6 +41,8 @@ import { defaultPipSize, readForexPair, type ForexPairReading } from "./pair-rea
 import { forexPairQuote, type ForexPairQuote } from "./pair-row";
 import { pairHistory, type PairHistory } from "./refresh-plan";
 import { oandaSpreadHint, type SpreadHint } from "./spread-hint";
+import { forexStrategyById } from "./strategy-catalog";
+import { isCurrentForexSummary, planForexSummary } from "./summary-plan";
 import type { ForexStudySettings } from "./study-settings";
 
 export interface ForexSettingsView extends ForexSettingsState {
@@ -186,6 +193,8 @@ export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
     if (model === null) continue;
     openIdeas.push({
       ideaId: idea.id,
+      strategyId: idea.strategyId,
+      pair: idea.pair,
       barsOpen: barsOpenSince(idea.signalAt, idea.timeframe, now),
       model,
       continuingAt: null,
@@ -202,4 +211,110 @@ export async function getMyForexRecord(): Promise<ForexIdeaRecordRow[]> {
   await recordAccess("forex_read");
   const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
   return repository.record();
+}
+
+export type ForexSummaryStatus =
+  | { kind: "current"; summary: StoredForexBacktestSummary }
+  | { kind: "stale"; summary: StoredForexBacktestSummary }
+  | { kind: "missing" }
+  | { kind: "history_incomplete" }
+  | { kind: "spread_missing" }
+  | { kind: "not_ready" };
+
+export type ForexSummaryEntry = {
+  strategyId: string;
+  pair: ForexPair;
+  status: ForexSummaryStatus;
+};
+
+function summaryKey(strategyId: string, pair: ForexPair): string {
+  return `${strategyId}\u0000${pair}`;
+}
+
+// docs/adr/0090 section 10 and part 2 slice 7: the client orchestrator's and the card's own read
+// of what a summary route call would do for a strategy × pair, built the same way
+// `computeForexSummary` checks readiness (`not_ready`, `spread_missing`, `history_incomplete`),
+// but with no engine run and no write: the card shows the stored summary immediately (current or
+// stale, "recalculando"), and the client decides what the summaries step still owes a current
+// summary to (docs/adr/0090 section 5, step 3) without ever running the engine itself.
+export async function getMyForexSummaries(
+  pairs: readonly ForexPair[],
+  strategyIds: readonly string[],
+): Promise<ForexSummaryEntry[]> {
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  const settings = await repository.settings(readBetterAuthSecret());
+  const source = activeSource(settings);
+  const entries: ForexSummaryEntry[] = [];
+  const notReady = (): ForexSummaryEntry[] =>
+    strategyIds.flatMap((strategyId) =>
+      pairs.map((pair) => ({ strategyId, pair, status: { kind: "not_ready" as const } })),
+    );
+  if (source === null) return notReady();
+
+  const study = await repository.studySettings();
+  if (study.capitalMinor === null) return notReady();
+
+  const [specs, states, summariesRepository] = await Promise.all([
+    repository.specs(),
+    repository.pairStates(source, pairs),
+    forCurrentUser(getDb(), ForexBacktestSummariesRepository),
+  ]);
+  const stored = new Map(
+    (await summariesRepository.readAll()).map((row) => [summaryKey(row.strategyId, row.pair), row]),
+  );
+  const now = await forexNow();
+  const account = { currency: study.accountCurrency };
+
+  for (const strategyId of strategyIds) {
+    const strategyEntry = forexStrategyById(strategyId);
+    if (strategyEntry === null) continue;
+    const fraction = study.riskFraction ?? strategyEntry.definition.sizing.fraction;
+    const slippagePips = study.slippagePips ?? DEFAULT_SLIPPAGE_PIPS;
+
+    for (const [index, pair] of pairs.entries()) {
+      const spec = specs.find((candidate) => candidate.pair === pair) ?? null;
+      const instrument = forexInstrumentFor(pair, study, spec);
+      if (instrument.spreadPips === undefined) {
+        entries.push({ strategyId, pair, status: { kind: "spread_missing" } });
+        continue;
+      }
+      const state = states[index] ?? { pair, latestBar: null, oldestBar: null, exhausted: false };
+      if (!pairHistory(state, now).complete) {
+        entries.push({ strategyId, pair, status: { kind: "history_incomplete" } });
+        continue;
+      }
+      const plan = planForexSummary({
+        cachedFirst: state.oldestBar,
+        cachedLast: state.latestBar,
+        timeframe: strategyEntry.definition.timeframe,
+        now,
+        definition: strategyEntry.definition,
+        fraction,
+        settings: { source, account, capitalMinor: study.capitalMinor, slippagePips, instrument },
+      });
+      if (plan === null) {
+        entries.push({ strategyId, pair, status: { kind: "history_incomplete" } });
+        continue;
+      }
+      const row = stored.get(summaryKey(strategyId, pair));
+      if (row === undefined) {
+        entries.push({ strategyId, pair, status: { kind: "missing" } });
+        continue;
+      }
+      const current = isCurrentForexSummary(
+        {
+          definitionDigest: row.definitionDigest,
+          settingsDigest: row.settingsDigest,
+          period: row.summary.period,
+        },
+        plan,
+      );
+      entries.push({
+        strategyId,
+        pair,
+        status: { kind: current ? "current" : "stale", summary: row },
+      });
+    }
+  }
+  return entries;
 }

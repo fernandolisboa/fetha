@@ -1,8 +1,11 @@
+import type { ForexPair } from "./forex-types";
 import type { ForexIdeaCardModel } from "./idea-card-model";
 import type { ForexIdeasActionView } from "./forex-ideas-view";
 
 export type ForexOpenIdeaEntry = {
   ideaId: string;
+  strategyId: string;
+  pair: ForexPair;
   barsOpen: number;
   model: ForexIdeaCardModel;
   // Set only while this click's own signal run named this idea as the one still holding
@@ -11,7 +14,12 @@ export type ForexOpenIdeaEntry = {
   // or an open idea this click's run did not touch, leaves it `null`.
   continuingAt: string | null;
 };
-export type ForexNewIdeaEntry = { ideaId: string; model: ForexIdeaCardModel };
+export type ForexNewIdeaEntry = {
+  ideaId: string;
+  strategyId: string;
+  pair: ForexPair;
+  model: ForexIdeaCardModel;
+};
 
 export type ForexIdeaSections = { open: ForexOpenIdeaEntry[]; fresh: ForexNewIdeaEntry[] };
 
@@ -39,6 +47,11 @@ export function forexIdeaSections(
   }));
   const fresh = (clicked?.cards ?? [])
     .filter((card) => card.isNew && !openIds.has(card.ideaId))
-    .map((card) => ({ ideaId: card.ideaId, model: card.model }));
+    .map((card) => ({
+      ideaId: card.ideaId,
+      strategyId: card.strategyId,
+      pair: card.pair,
+      model: card.model,
+    }));
   return { open, fresh };
 }

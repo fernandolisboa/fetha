@@ -40,7 +40,14 @@ function openEntry(
   barsOpen = 1,
   continuingAt: string | null = null,
 ): ForexOpenIdeaEntry {
-  return { ideaId, barsOpen, model: fixtureModel(ideaId), continuingAt };
+  return {
+    ideaId,
+    strategyId: "fx-trend-sma-50-200",
+    pair: "EURUSD",
+    barsOpen,
+    model: fixtureModel(ideaId),
+    continuingAt,
+  };
 }
 
 function cardsView(
@@ -49,6 +56,8 @@ function cardsView(
   return {
     cards: cards.map((card) => ({
       ...card,
+      strategyId: "fx-trend-sma-50-200",
+      pair: "EURUSD",
       continuesAt: card.continuesAt ?? null,
       model: fixtureModel(card.ideaId),
     })),
@@ -67,7 +76,14 @@ describe("forexIdeaSections", () => {
     const clicked = cardsView([{ ideaId: "idea-2", isNew: true }]);
     const result = forexIdeaSections(open, clicked);
     expect(result.open).toEqual(open);
-    expect(result.fresh).toEqual([{ ideaId: "idea-2", model: clicked.cards[0]?.model }]);
+    expect(result.fresh).toEqual([
+      {
+        ideaId: "idea-2",
+        strategyId: "fx-trend-sma-50-200",
+        pair: "EURUSD",
+        model: clicked.cards[0]?.model,
+      },
+    ]);
   });
 
   it("drops a fresh card once it has been folded into the persisted open ideas (no double render)", () => {

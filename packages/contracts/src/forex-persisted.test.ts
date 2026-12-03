@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  forexBacktestSummarySchema,
   forexEntrySignalSchema,
   forexOperationPricingSchema,
   forexSimulatedOperationSchema,
@@ -131,6 +132,68 @@ describe("forexOperationPricingSchema", () => {
     expect(forexOperationPricingSchema.safeParse({ ...operationPricing, units: -1 }).success).toBe(
       false,
     );
+  });
+});
+
+const backtestMetrics = {
+  sessions: 260,
+  operations: 12,
+  totalReturn: decimal("0.0420"),
+  cagr: decimal("0.0860"),
+  maxDrawdown: decimal("0.0310"),
+  sharpe: decimal("0.95"),
+  winRate: decimal("0.5"),
+  profitFactor: decimal("1.8"),
+  exposure: decimal("0.4"),
+  stopOuts: 0,
+  spread: accountMoney,
+  slippage: accountMoney,
+  swap: accountMoney,
+};
+
+const backtestSummary = {
+  period: { from: "2026-01-02", to: "2026-12-01" },
+  dataThrough: "2026-12-01T22:00:00.000Z",
+  config: {
+    capitalMinor: 1_000_000,
+    currency: "USD" as const,
+    fraction: decimal("0.02"),
+    spreadPips: decimal("1"),
+    slippagePips: decimal("0.5"),
+    swapRatesGiven: false,
+  },
+  metrics: backtestMetrics,
+  walkForward: [{ from: "2026-01-02", to: "2026-07-01", metrics: backtestMetrics }],
+  operations: 12,
+  missedEntries: 2,
+  notes: ["missing_bars", "swap_not_modeled"],
+};
+
+describe("forexBacktestSummarySchema", () => {
+  it("round-trips a summary", () => {
+    expect(forexBacktestSummarySchema.parse(backtestSummary)).toEqual(backtestSummary);
+  });
+
+  it("drops an unrecognised key", () => {
+    const withExtra = { ...backtestSummary, somethingNew: "x" };
+    expect(forexBacktestSummarySchema.parse(withExtra)).toEqual(backtestSummary);
+  });
+
+  it("accepts an empty walk-forward list and note codes array", () => {
+    const empty = { ...backtestSummary, walkForward: [], notes: [] };
+    expect(forexBacktestSummarySchema.parse(empty)).toEqual(empty);
+  });
+
+  it("refuses a malformed summary", () => {
+    expect(
+      forexBacktestSummarySchema.safeParse({ ...backtestSummary, operations: -1 }).success,
+    ).toBe(false);
+  });
+
+  it("never carries a note message, only its code", () => {
+    const parsed = forexBacktestSummarySchema.parse(backtestSummary);
+    expect(parsed.notes).toEqual(["missing_bars", "swap_not_modeled"]);
+    expect(parsed.notes.every((code) => typeof code === "string")).toBe(true);
   });
 });
 
