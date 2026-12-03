@@ -1,9 +1,20 @@
 import { Decimal } from "decimal.js";
 
-import { forexCandleSlots, spanOf } from "./forex-calendar";
+import { forexCandleSlots } from "./forex-calendar";
 import type { ForexBar, ForexHourlyBar, ForexOhlc, ForexTimeframe } from "./forex-types";
 
 const HOUR_MS = 60 * 60 * 1000;
+
+// A loop, not `Math.min(...values)`: a long cached series would overflow the argument stack.
+function spanOf(values: readonly number[]): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  return [min, max];
+}
 
 function merge(first: ForexOhlc, next: ForexOhlc): ForexOhlc {
   return {
@@ -18,8 +29,7 @@ function mergeSide(first: ForexOhlc | null, next: ForexOhlc | null): ForexOhlc |
   return first === null || next === null ? null : merge(first, next);
 }
 
-function mergeHour(into: ForexHourlyBar | null, hour: ForexHourlyBar): ForexHourlyBar {
-  if (into === null) return hour;
+function mergeHour(into: ForexHourlyBar, hour: ForexHourlyBar): ForexHourlyBar {
   return {
     time: into.time,
     mid: merge(into.mid, hour.mid),
@@ -36,21 +46,21 @@ function mergeHour(into: ForexHourlyBar | null, hour: ForexHourlyBar): ForexHour
 export function barsOf(hourly: readonly ForexHourlyBar[], timeframe: ForexTimeframe): ForexBar[] {
   if (hourly.length === 0) return [];
   const byOpen = new Map(hourly.map((hour) => [Date.parse(hour.time), hour] as const));
-  const [first, last] = spanOf([...byOpen.keys()]);
-  const slots = forexCandleSlots(new Date(first), new Date(last + HOUR_MS), timeframe);
+  const [earliest, latest] = spanOf([...byOpen.keys()]);
+  const slots = forexCandleSlots(new Date(earliest), new Date(latest + HOUR_MS), timeframe);
 
   const bars: ForexBar[] = [];
   for (const slot of slots) {
     const openMs = Date.parse(slot.open);
     const closeMs = Date.parse(slot.close);
-    if (!byOpen.has(openMs) || !byOpen.has(closeMs - HOUR_MS)) continue;
+    const first = byOpen.get(openMs);
+    if (!first || !byOpen.has(closeMs - HOUR_MS)) continue;
 
-    let merged: ForexHourlyBar | null = null;
-    for (let hourStart = openMs; hourStart < closeMs; hourStart += HOUR_MS) {
+    let merged = first;
+    for (let hourStart = openMs + HOUR_MS; hourStart < closeMs; hourStart += HOUR_MS) {
       const hour = byOpen.get(hourStart);
       if (hour) merged = mergeHour(merged, hour);
     }
-    if (merged === null) continue;
 
     bars.push({ ...merged, time: slot.open, session: slot.session, asOf: slot.close });
   }
