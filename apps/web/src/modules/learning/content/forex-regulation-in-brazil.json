@@ -30,7 +30,7 @@
       "tone": "warning",
       "text": {
         "en": "That same alert lists the risks: fraud, money that is hard to recover from an offeror based abroad, and none of the protections Brazilian rules give. A separate CVM alert on OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, checked on 2026-12-02) states it is not authorized to intermediate securities in Brazil; Fetha only ever uses OANDA as an optional data source with the user's own token, and never sends an order to it or to anyone else.",
-        "pt": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; a Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar."
+        "pt": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; o Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar."
       }
     },
     {
@@ -74,7 +74,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "CVM's own alert states that no such offer is registered or authorized, and that this holds even for a foreign institution offering it over the internet.",
-        "pt": "O próprio alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, e que isso vale até para uma instituição estrangeira que a ofereça pela internet."
+        "pt": "O alerta próprio da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet."
       }
     },
     {

@@ -71,8 +71,8 @@
         {
           "id": "b",
           "text": {
-            "en": "Quote currency, the one whose price is being measured",
-            "pt": "Moeda de cotação, aquela cujo preço está sendo medido"
+            "en": "Quote currency, the reference currency for the price",
+            "pt": "Moeda de cotação, a moeda de referência do preço"
           }
         },
         {

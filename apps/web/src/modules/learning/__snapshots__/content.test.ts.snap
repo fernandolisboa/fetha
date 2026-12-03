@@ -641,7 +641,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. A Fetha deixa esses métodos fora do catálogo de estratégias por um motivo específico e testável, não por causa de onde eles vêm: as próprias regras costumam não ser públicas, ou não são precisas o bastante para um backtest aplicar sempre do mesmo jeito.",
+      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. O Fetha deixa esses métodos fora do catálogo por um motivo específico e testável, não por causa de onde vêm: as próprias regras costumam não ser públicas ou não são precisas o bastante para um backtest aplicar da mesma forma duas vezes.",
       "type": "paragraph",
     },
     {
@@ -649,11 +649,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O próprio catálogo de estratégias da Fetha só guarda estratégias cujas regras vêm escritas de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
+      "text": "O catálogo do Fetha só guarda estratégias cujas regras vêm de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
       "type": "paragraph",
     },
     {
-      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada daquele usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra estratégia. Estratégias de forex de qualquer tipo, inclusive as do próprio usuário, chegam numa versão futura do módulo, ainda por construir.",
+      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada do usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra. Estratégias de forex de qualquer tipo, inclusive do próprio usuário, chegam numa versão futura do módulo.",
       "tone": "info",
       "type": "callout",
     },
@@ -661,17 +661,17 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "c",
-      "explanation": "O motivo é a testabilidade: as próprias regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar de forma consistente.",
+      "explanation": "É questão de testabilidade: as regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar da mesma forma.",
       "options": [
         "Eles sempre custam mais do que a Fetha está dispondo a pagar por eles",
         "A B3 não permite que eles sejam testados",
         "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar",
       ],
-      "prompt": "A Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
+      "prompt": "O Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
     },
     {
       "correctOptionId": "b",
-      "explanation": "Diferente do trend following ou do carry, um método típico de curso não tem evidência publicada e verificável por trás.",
+      "explanation": "Diferente de trend following ou carry, um método típico de curso não tem evidência publicada que se possa checar.",
       "options": [
         "Exatamente a mesma evidência publicada e revisada por pares",
         "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir",
@@ -681,7 +681,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "a",
-      "explanation": "Escrever as regras de um método com precisão o transforma na própria estratégia do usuário, testável com a mesma higiene de qualquer outra.",
+      "explanation": "Escrever as regras com precisão o transforma na estratégia privada do usuário, testável com a mesma higiene de qualquer outra.",
       "options": [
         "Escrever as próprias regras com precisão e testá-lo como estratégia privada própria",
         "Pedir para a equipe da Fetha comprar o curso e copiar o conteúdo para o catálogo",
@@ -691,7 +691,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "Estratégias de forex ainda não fazem parte do catálogo da Fetha; elas estão planejadas para uma versão futura do módulo.",
+      "explanation": "Estratégias de forex ainda não fazem parte do catálogo do Fetha; chegam numa versão futura do módulo.",
       "options": [
         "Já disponíveis, limitadas a trend following e carry",
         "Disponíveis só para usuários que importam as próprias regras de um curso",
@@ -1193,7 +1193,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; a Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar.",
+      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; o Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar.",
       "tone": "warning",
       "type": "callout",
     },
@@ -1205,7 +1205,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "c",
-      "explanation": "O próprio alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, e que isso vale até para uma instituição estrangeira que a ofereça pela internet.",
+      "explanation": "O alerta próprio da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet.",
       "options": [
         "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro",
         "Irregular só quando o ofertante está baseado no Brasil, não no exterior",
@@ -1265,7 +1265,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a rentabilizar menos depois que o próprio artigo que as documenta é publicado — um padrão que pesquisadores chamam de enfraquecimento do retorno após a publicação. Nada disso está no próprio catálogo de estratégias da Fetha ainda: estratégias de forex são uma versão futura do módulo, ainda por construir.",
+      "text": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a rentabilizar menos depois que o próprio artigo que as documenta é publicado — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo.",
       "tone": "warning",
       "type": "callout",
     },
@@ -2689,7 +2689,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O módulo de forex da Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, do mesmo jeito que a virada de pregão funciona para qualquer outro candle diário no app.",
+      "text": "O módulo de forex do Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, igual a qualquer virada de pregão no app.",
       "type": "paragraph",
     },
     {
@@ -2710,9 +2710,9 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "b",
-      "explanation": "A Fetha data o candle diário de forex pela convenção do dia forex, que se fecha às 17h de Nova York.",
+      "explanation": "O Fetha data o candle diário de forex pela convenção do dia forex, fechando às 17h de Nova York.",
       "options": [
-        "A meia-noite, horário de Nova York",
+        "Meia-noite, horário de Nova York",
         "17h de Nova York",
         "No momento em que o pregão de Londres fecha",
       ],
@@ -3009,7 +3009,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "explanation": "A moeda base do par EUR/USD é o EUR; o preço diz quantas unidades da moeda de cotação (USD) compram uma unidade dela.",
       "options": [
         "Moeda base — o preço diz quanto da moeda de cotação compra uma unidade dela",
-        "Moeda de cotação, aquela cujo preço está sendo medido",
+        "Moeda de cotação, a moeda de referência do preço",
         "Nome da corretora que cota aquele par específico",
       ],
       "prompt": "Num par como EUR/USD, o EUR é a:",

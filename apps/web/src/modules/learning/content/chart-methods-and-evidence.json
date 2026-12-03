@@ -15,7 +15,7 @@
       "type": "paragraph",
       "text": {
         "en": "Many chart-reading methods are sold in courses, each with its own name and its own claimed edge. Fetha leaves them out of its strategy catalog for a specific, testable reason, not because of where they come from: their own rules are usually not public, or not precise enough for a backtest to apply the same way twice.",
-        "pt": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. A Fetha deixa esses métodos fora do catálogo de estratégias por um motivo específico e testável, não por causa de onde eles vêm: as próprias regras costumam não ser públicas, ou não são precisas o bastante para um backtest aplicar sempre do mesmo jeito."
+        "pt": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. O Fetha deixa esses métodos fora do catálogo por um motivo específico e testável, não por causa de onde vêm: as próprias regras costumam não ser públicas ou não são precisas o bastante para um backtest aplicar da mesma forma duas vezes."
       }
     },
     {
@@ -29,7 +29,7 @@
       "type": "paragraph",
       "text": {
         "en": "Fetha's own strategy catalog only ever holds strategies whose rules come written down from a standard reference, never copied from anyone's paid content — the same bar every structure and strategy already in the catalog has to clear.",
-        "pt": "O próprio catálogo de estratégias da Fetha só guarda estratégias cujas regras vêm escritas de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar."
+        "pt": "O catálogo do Fetha só guarda estratégias cujas regras vêm de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar."
       }
     },
     {
@@ -37,7 +37,7 @@
       "tone": "info",
       "text": {
         "en": "A user who believes in a particular method is not locked out of it: writing its rules down, precisely, turns it into that user's own private strategy, which can then be backtested with the very same hygiene — spread, swap and every other cost — as any other strategy. Forex strategies of any kind, including a user's own, arrive in a later version of the module, still to be built.",
-        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada daquele usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra estratégia. Estratégias de forex de qualquer tipo, inclusive as do próprio usuário, chegam numa versão futura do módulo, ainda por construir."
+        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada do usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra. Estratégias de forex de qualquer tipo, inclusive do próprio usuário, chegam numa versão futura do módulo."
       }
     }
   ],
@@ -46,7 +46,7 @@
       "id": "q1",
       "prompt": {
         "en": "Fetha leaves course-sold chart methods out of its strategy catalog mainly because:",
-        "pt": "A Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:"
+        "pt": "O Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:"
       },
       "options": [
         {
@@ -74,7 +74,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "The reason is testability: a method's own rules have to be public and precise enough for a backtest to apply consistently.",
-        "pt": "O motivo é a testabilidade: as próprias regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar de forma consistente."
+        "pt": "É questão de testabilidade: as regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar da mesma forma."
       }
     },
     {
@@ -109,7 +109,7 @@
       "correctOptionId": "b",
       "explanation": {
         "en": "Unlike trend following or carry, a typical course-sold method has no published, checkable evidence behind it.",
-        "pt": "Diferente do trend following ou do carry, um método típico de curso não tem evidência publicada e verificável por trás."
+        "pt": "Diferente de trend following ou carry, um método típico de curso não tem evidência publicada que se possa checar."
       }
     },
     {
@@ -144,7 +144,7 @@
       "correctOptionId": "a",
       "explanation": {
         "en": "Writing a method's rules down precisely turns it into the user's own strategy, testable with the same hygiene as any other.",
-        "pt": "Escrever as regras de um método com precisão o transforma na própria estratégia do usuário, testável com a mesma higiene de qualquer outra."
+        "pt": "Escrever as regras com precisão o transforma na estratégia privada do usuário, testável com a mesma higiene de qualquer outra."
       }
     },
     {
@@ -179,7 +179,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "Forex strategies are not part of Fetha's catalog yet; they are planned for a later version of the module.",
-        "pt": "Estratégias de forex ainda não fazem parte do catálogo da Fetha; elas estão planejadas para uma versão futura do módulo."
+        "pt": "Estratégias de forex ainda não fazem parte do catálogo do Fetha; chegam numa versão futura do módulo."
       }
     }
   ]

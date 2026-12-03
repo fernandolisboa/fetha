@@ -22,7 +22,7 @@
       "type": "paragraph",
       "text": {
         "en": "Fetha's forex module treats 17h de Nova York as the line between one trading day and the next: a daily candle for a pair closes at that hour and the next one opens right after it, the same way a session boundary works for any other daily candle in the app.",
-        "pt": "O módulo de forex da Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, do mesmo jeito que a virada de pregão funciona para qualquer outro candle diário no app."
+        "pt": "O módulo de forex do Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, igual a qualquer virada de pregão no app."
       }
     },
     {
@@ -61,7 +61,7 @@
       "options": [
         {
           "id": "a",
-          "text": { "en": "Midnight, New York time", "pt": "A meia-noite, horário de Nova York" }
+          "text": { "en": "Midnight, New York time", "pt": "Meia-noite, horário de Nova York" }
         },
         { "id": "b", "text": { "en": "17h de Nova York", "pt": "17h de Nova York" } },
         {
@@ -75,7 +75,7 @@
       "correctOptionId": "b",
       "explanation": {
         "en": "Fetha dates a forex daily candle by the forex-day convention, closing at 17h de Nova York.",
-        "pt": "A Fetha data o candle diário de forex pela convenção do dia forex, que se fecha às 17h de Nova York."
+        "pt": "O Fetha data o candle diário de forex pela convenção do dia forex, fechando às 17h de Nova York."
       }
     },
     {
