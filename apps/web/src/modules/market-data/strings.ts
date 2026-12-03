@@ -155,6 +155,10 @@ const en = {
     factorColumn: "Factor",
     recordedAtColumn: "Recorded at",
   },
+  companyStatements: {
+    attribution:
+      "Financial statements (DFP and ITR) filed with the CVM. Source: CVM open data (ODbL).",
+  },
   companyFilings: {
     title: "Recent events",
     subtitle:
@@ -345,6 +349,10 @@ const ptBR = {
       `${String(sharesBefore)} para ${String(sharesAfter)}`,
     factorColumn: "Fator",
     recordedAtColumn: "Registrado em",
+  },
+  companyStatements: {
+    attribution:
+      "Demonstrações financeiras (DFP e ITR) entregues à CVM. Fonte: dados abertos da CVM (ODbL).",
   },
   companyFilings: {
     title: "Eventos recentes",

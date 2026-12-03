@@ -36,6 +36,32 @@ and reached from an instrument through the company's CNPJ (ADR-0060). Shown as "
 recentes" on the asset page; that title is UI copy, not the domain term.
 _Avoid_: news, event, announcement
 
+**Company statement**:
+The curated lines of one financial statement a listed company delivered to the CVM: a quarterly
+ITR or an annual DFP (its form), for one period end and one version (ADR-0083). Consolidated when the company
+files one, else individual; its chart is standard, or financial for banks and insurers, which carry
+no EBIT or working-capital lines. Amounts are exact reais.
+_Avoid_: balance sheet (one part of it), report, filing (that is a company filing)
+
+**Delivery date**:
+The day the CVM received one version of a company statement (`DT_RECEB`). The version is visible
+to every point-in-time read from that day on, never before; a restatement is a new version with
+its own delivery date, and the version it replaces stays visible until then (ADR-0083).
+_Avoid_: publication date, reference date (that is the period end)
+
+**Trailing twelve months**:
+A company's income over the four quarters ending at its newest visible statement, or the year of
+an annual statement when that is the newest; a fiscal year's fourth quarter is its annual
+statement minus the nine months of its third quarterly one (ADR-0083). Balance-sheet lines come
+from the newest statement.
+_Avoid_: LTM, annualized, last year
+
+**Shares outstanding**:
+A company's ON or PN shares minus those it holds in treasury, from its statement's capital table,
+in units. Companies file the table in units or in thousands with no marker, so the unit is checked
+against earnings per share and left unknown when the check does not settle it (ADR-0083).
+_Avoid_: float, free float, shares issued
+
 **Filing label**:
 What the AI says one company filing is about, from closed lists: a topic, a tone for a
 shareholder (positive, neutral, negative) and one pt-BR sentence with no figure (ADR-0065). A

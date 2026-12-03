@@ -13,6 +13,7 @@ import {
   exchangeRates,
   companyFilings,
   companyTickers,
+  cvmStatementFiles,
   ingestionRuns,
   macroPoints,
   optionDailyPrices,
@@ -143,7 +144,12 @@ const CVM_FIXTURE_CNPJS = ["33000167000101", "33592510000154", "00070698000111",
 const CVM_FIXTURE_TICKERS = ["PETR3", "PETR4", "VALE3", "TGMA3", "ENGI11"];
 
 // The recorded CVM samples, served under whichever year's name was asked.
+// The statements files (cvm_fundamentals) answer as not generated yet; their
+// own source has its own integration test.
 function cvmFixtureResponse(input: string): Response {
+  if (input.includes("/ITR/") || input.includes("/DFP/")) {
+    return new Response("not found", { status: 404 });
+  }
   const year = /_(\d{4})\.zip$/.exec(input)?.[1] ?? "";
   const [entry, fixture] = input.includes("/IPE/")
     ? [`ipe_cia_aberta_${year}.csv`, "ipe-sample.csv"]
@@ -242,6 +248,7 @@ async function cleanup(): Promise<void> {
   await db.delete(exchangeRates).where(lte(exchangeRates.date, TEST_SESSION));
   await db.delete(companyFilings).where(inArray(companyFilings.cnpj, CVM_FIXTURE_CNPJS));
   await db.delete(companyTickers).where(inArray(companyTickers.ticker, CVM_FIXTURE_TICKERS));
+  await db.delete(cvmStatementFiles);
   // `indexes` floors its first-ever backfill at SGS_DEFAULT_SINCE (2024-01-01), well outside
   // WINDOW_FLOOR/TEST_SESSION, and must never leak a succeeded run into another test's own
   // backfill decision.
@@ -361,6 +368,7 @@ describe("ingest", () => {
         "calendar",
         "cotahist",
         "cvm_filings",
+        "cvm_fundamentals",
         "indexes",
         "instruments",
         "iv_index",
@@ -741,7 +749,7 @@ describe("ingest", () => {
       .select()
       .from(ingestionRuns)
       .where(and(eq(ingestionRuns.session, TEST_SESSION), eq(ingestionRuns.status, "succeeded")));
-    expect(runs).toHaveLength(7);
+    expect(runs).toHaveLength(8);
   });
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {
@@ -826,7 +834,7 @@ describe("ingest", () => {
     expect(secondRun.session).toBe(TEST_SESSION);
   }, 120_000);
 
-  it("downloads the CVM files once for every drained gap and keeps a CVM failure out of ok", async () => {
+  it("downloads the CVM files once for every drained gap and keeps a CVM outage out of ok", async () => {
     const db = getDb();
     const urls: string[] = [];
     const base = fakeFetchAnySession();
@@ -845,7 +853,9 @@ describe("ingest", () => {
     ).toEqual(["https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_2026.zip"]);
     expect(result.sources.find((s) => s.source === "cvm_filings")?.error).toBeUndefined();
 
-    await db.delete(ingestionRuns).where(eq(ingestionRuns.source, "cvm_filings"));
+    await db
+      .delete(ingestionRuns)
+      .where(inArray(ingestionRuns.source, ["cvm_filings", "cvm_fundamentals"]));
     const failing = ((input: string, init?: RequestInit) =>
       input.includes("dados.cvm.gov.br")
         ? Promise.resolve(new Response("down", { status: 503 }))
@@ -860,7 +870,72 @@ describe("ingest", () => {
     expect(failed.sources.find((s) => s.source === "cvm_filings")?.error).toMatch(
       /CVM fetch failed/,
     );
+    expect(failed.sources.find((s) => s.source === "cvm_fundamentals")?.error).toMatch(
+      /CVM fetch failed/,
+    );
   }, 120_000);
+
+  it("backfills one past year of CVM statements only when the owner's trigger asks (#408)", async () => {
+    const db = getDb();
+    const urls: string[] = [];
+    const base = fakeFetch(TEST_SESSION);
+    const counting = ((input: string, init?: RequestInit) => {
+      urls.push(input);
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    const backfillUrls = () =>
+      urls.filter(
+        (url) => /_(2019|2020|2021|2022|2023|2024)\.zip$/.test(url) && /\/(ITR|DFP)\//.test(url),
+      );
+
+    await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: counting,
+    });
+    expect(backfillUrls()).toEqual([]);
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T23:00:00.000Z`),
+      fetchImpl: counting,
+      backfillCvmFundamentals: true,
+    });
+    expect(backfillUrls()).toEqual([
+      "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/itr_cia_aberta_2024.zip",
+      "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip",
+    ]);
+    expect(result.sources.find((s) => s.source === "cvm_fundamentals")?.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+  }, 120_000);
+
+  it("defers the CVM statements, without downloading them, once their start budget has elapsed", async () => {
+    const db = getDb();
+    const urls: string[] = [];
+    const base = fakeFetch(TEST_SESSION);
+    const counting = ((input: string, init?: RequestInit) => {
+      urls.push(input);
+      return base(input, init);
+    }) as unknown as typeof fetch;
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: counting,
+      cvmFundamentalsBudgetMs: 0,
+      backfillCvmFundamentals: true,
+    });
+
+    expect(urls.some((url) => /\/(ITR|DFP)\//.test(url))).toBe(false);
+    expect(result.sources.find((s) => s.source === "cvm_fundamentals")).toEqual({
+      source: "cvm_fundamentals",
+      skipped: false,
+      rowCount: 0,
+      pending: true,
+      deferred: 1,
+    });
+    expect(result.ok).toBe(true);
+  });
 
   it("defers the CVM filings, without downloading them, once their start budget has elapsed", async () => {
     const db = getDb();
@@ -878,7 +953,7 @@ describe("ingest", () => {
       cvmBudgetMs: 0,
     });
 
-    expect(urls.some((url) => url.includes("dados.cvm.gov.br"))).toBe(false);
+    expect(urls.some((url) => /dados\.cvm\.gov\.br.*\/(IPE|FCA)\//.test(url))).toBe(false);
     expect(result.sources.find((s) => s.source === "cvm_filings")).toEqual({
       source: "cvm_filings",
       skipped: false,
