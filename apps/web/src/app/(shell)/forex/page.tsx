@@ -7,7 +7,6 @@ import { requireUser } from "@/modules/auth";
 import {
   formatForexMoney,
   ForexDeskStates,
-  ForexIdeas,
   ForexIdeaRecord,
   ForexIdeasSlot,
   ForexKeyStatusPanel,
@@ -117,9 +116,7 @@ export default async function ForexPage() {
                 <Panel title={t.pairList.title} className="min-w-0">
                   <ForexPairList pairs={pairs} />
                 </Panel>
-                <ForexIdeasSlot>
-                  {(ideas) => <ForexIdeas openIdeas={openIdeas} ideas={ideas} />}
-                </ForexIdeasSlot>
+                <ForexIdeasSlot openIdeas={openIdeas} />
                 <ForexIdeaRecord record={record} />
               </div>
               <div className="flex min-w-0 flex-col gap-[14px]">

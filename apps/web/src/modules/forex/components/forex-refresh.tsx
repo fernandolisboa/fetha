@@ -17,10 +17,12 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
+import type { ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
 import { recommendationsFlow, type RecommendationsFlowState } from "../recommendations-flow";
 import { forexScreenState, type ForexRefreshState, type ForexScreenInput } from "../screen-state";
 import { t } from "../strings";
+import { ForexIdeas } from "./forex-ideas";
 import { ForexStateNotices } from "./forex-state-notices";
 
 interface RecommendationsContextValue {
@@ -236,13 +238,11 @@ export function ForexDeskStates({ input }: { input: Omit<ForexScreenInput, "refr
   return <ForexStateNotices states={forexScreenState({ ...input, refresh })} />;
 }
 
-// The ideas the latest click found, for the cards slot the next slice fills in; this slice shows
-// nothing for them, besides refreshing the page's own server data once they land.
-export function ForexIdeasSlot({
-  children,
-}: {
-  children: (ideas: ForexIdeasActionView | null) => ReactNode;
-}) {
+// The ideas the latest click found, beside the server's own `openIdeas` (docs/adr/0090 section
+// 8): a plain prop, not a render prop, since a Server Component may not pass a function as
+// children into this Client one (React rejects it: functions are not serializable across that
+// boundary).
+export function ForexIdeasSlot({ openIdeas }: { openIdeas: readonly ForexOpenIdeaEntry[] }) {
   const { ideas } = useRecommendations();
-  return <>{children(ideas)}</>;
+  return <ForexIdeas openIdeas={openIdeas} ideas={ideas} />;
 }
