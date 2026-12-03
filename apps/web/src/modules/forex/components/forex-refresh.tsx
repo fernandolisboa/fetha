@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
 import type { ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
+import { scheduleQuotaRetry } from "../quota-retry";
 import { recommendationsFlow, type RecommendationsFlowState } from "../recommendations-flow";
 import { forexScreenState, type ForexRefreshState, type ForexScreenInput } from "../screen-state";
 import { t } from "../strings";
@@ -88,6 +89,8 @@ export function ForexRefreshProvider({
   const [lastSync, setLastSync] = useState<RefreshForexActionResult | null>(null);
   const [ideas, setIdeas] = useState<ForexIdeasActionView | null>(null);
   const opened = useRef(false);
+  const syncRequestedFor = useRef<RecommendationsFlowState | null>(null);
+  const ideasRequestedFor = useRef<RecommendationsFlowState | null>(null);
 
   const start = useCallback(() => {
     dispatch({ type: "start", now: Date.now() });
@@ -99,11 +102,16 @@ export function ForexRefreshProvider({
   useEffect(() => {
     if (!refreshOnOpen || opened.current) return;
     opened.current = true;
-    start();
-  }, [refreshOnOpen, start]);
+    dispatch({ type: "open", now: Date.now() });
+  }, [refreshOnOpen]);
 
   useEffect(() => {
     if (flow.kind !== "syncing") return;
+    // Guards against React Strict Mode's double effect invocation in dev (same `flow` reference
+    // both times): a genuinely new sync, from a click or a resumed loop, is a new state object
+    // even when its fields match, so it is never mistaken for this one.
+    if (syncRequestedFor.current === flow) return;
+    syncRequestedFor.current = flow;
     let cancelled = false;
     startTransition(() => {
       syncForexAction()
@@ -128,10 +136,12 @@ export function ForexRefreshProvider({
     return () => {
       cancelled = true;
     };
-  }, [flow.kind]);
+  }, [flow]);
 
   useEffect(() => {
     if (flow.kind !== "finding_ideas") return;
+    if (ideasRequestedFor.current === flow) return;
+    ideasRequestedFor.current = flow;
     let cancelled = false;
     startTransition(() => {
       findForexIdeasAction()
@@ -157,17 +167,13 @@ export function ForexRefreshProvider({
     return () => {
       cancelled = true;
     };
-  }, [flow.kind, router]);
+  }, [flow, router]);
 
   useEffect(() => {
     if (flow.kind !== "stopped" || flow.reason.kind !== "quota") return;
-    const delay = Math.max(0, flow.reason.retryAt - Date.now());
-    const id = setTimeout(() => {
+    return scheduleQuotaRetry(flow.reason.retryAt, () => {
       dispatch({ type: "tick", now: Date.now() });
-    }, delay);
-    return () => {
-      clearTimeout(id);
-    };
+    });
   }, [flow]);
 
   const refresh = useMemo(() => legacyRefreshState(flow, lastSync), [flow, lastSync]);

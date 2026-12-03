@@ -1,4 +1,4 @@
-import type { ForexAccountCurrency } from "@fetha/contracts";
+import { forexAccountCurrencySchema } from "@fetha/contracts";
 
 import { formatForexMoney } from "./format";
 import type { ForexIdeaRecordRow } from "./forex-ideas-repository";
@@ -22,31 +22,36 @@ const REASON_ORDER = ["target", "stop", "condition", "time", "stop_out"] as cons
 // docs/adr/0090 section 9's "the record": display rows only, built from the repository's own SQL
 // aggregates (counts and summed/averaged minor units), never recomputed here. `strategyId`
 // restricts it to one strategy's rows, for reuse on the strategy page (section 9's last
-// paragraph). `row.currency` is read as `ForexAccountCurrency`: the repository derives it from a
-// score row's own currency or a stored idea's account snapshot, both written only as that type.
+// paragraph). `row.currency` is parsed rather than cast: the repository derives it from a score
+// row's own currency or a stored idea's account snapshot, both written only as that type, but a
+// row whose currency the catalog no longer recognizes is skipped rather than mis-formatted.
 export function forexRecordRows(
   rows: readonly ForexIdeaRecordRow[],
   strategyId?: string,
 ): ForexRecordRowModel[] {
   return rows
     .filter((row) => strategyId === undefined || row.strategyId === strategyId)
-    .map((row) => {
+    .flatMap((row) => {
+      const parsed = forexAccountCurrencySchema.safeParse(row.currency);
+      if (!parsed.success) return [];
+      const currency = parsed.data;
       const entry = forexStrategyById(row.strategyId);
-      const currency = row.currency as ForexAccountCurrency;
-      return {
-        strategyId: row.strategyId,
-        strategyName: entry?.definition.name ?? row.strategyId,
-        currency: row.currency,
-        scored: row.scored,
-        notFilled: row.notFilled,
-        unscorable: row.unscorable,
-        byReason: REASON_ORDER.map((reason) => ({
-          label: t.record.reason[reason],
-          count: row.closedByReason[reason] ?? 0,
-        })),
-        pnlSum: formatForexMoney(row.pnlMinorSum, currency),
-        pnlAverage:
-          row.pnlMinorAverage === null ? null : formatForexMoney(row.pnlMinorAverage, currency),
-      };
+      return [
+        {
+          strategyId: row.strategyId,
+          strategyName: entry?.definition.name ?? row.strategyId,
+          currency: row.currency,
+          scored: row.scored,
+          notFilled: row.notFilled,
+          unscorable: row.unscorable,
+          byReason: REASON_ORDER.map((reason) => ({
+            label: t.record.reason[reason],
+            count: row.closedByReason[reason] ?? 0,
+          })),
+          pnlSum: formatForexMoney(row.pnlMinorSum, currency),
+          pnlAverage:
+            row.pnlMinorAverage === null ? null : formatForexMoney(row.pnlMinorAverage, currency),
+        },
+      ];
     });
 }

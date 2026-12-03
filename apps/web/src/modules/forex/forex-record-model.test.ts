@@ -54,4 +54,9 @@ describe("forexRecordRows", () => {
     const rows = [row(), row({ strategyId: "fx-donchian-20-10" })];
     expect(forexRecordRows(rows)).toHaveLength(2);
   });
+
+  it("skips a row whose currency the schema no longer accepts instead of casting it", () => {
+    const rows = [row(), row({ currency: "not-a-currency" })];
+    expect(forexRecordRows(rows)).toHaveLength(1);
+  });
 });

@@ -131,9 +131,8 @@ describe("forexIdeaCardModel", () => {
     if (model.brl.status !== "ok") return;
     // PTAX shown at four decimals (docs/adr/0090 section 7's "PTAX 5,4300"), never the engine's
     // own wider scale verbatim.
+    expect(model.brl.amount).toBe("R$ 271,50");
     expect(model.brl.ptax).toEqual({ rate: "5,4300", date: "02/12/2026" });
-    expect(model.brl.text).toContain("5,4300");
-    expect(model.brl.text).toContain("02/12/2026");
   });
 
   it("shows the BRL amount alone, with no PTAX clause, when the pair is quoted in BRL already", async () => {
@@ -146,7 +145,8 @@ describe("forexIdeaCardModel", () => {
 
     expect(model.brl).toMatchObject({ status: "ok", stale: false });
     if (model.brl.status !== "ok") return;
-    expect(model.brl.text).not.toContain("PTAX");
+    expect(model.brl.amount).toBe("R$ 271,50");
+    expect(model.brl.ptax).toBeNull();
   });
 
   it("flags a stale BRL conversion and shows 'no PTAX' when missing", async () => {
@@ -160,7 +160,7 @@ describe("forexIdeaCardModel", () => {
     });
     expect(stale.brl).toMatchObject({ status: "ok", stale: true });
     if (stale.brl.status !== "ok") return;
-    expect(stale.brl.text).toContain("desatualizada");
+    expect(stale.brl.amount).toBe("R$ 271,50");
 
     const missing = forexIdeaCardModel(idea, "documented", "x", { status: "missing" });
     expect(missing.brl).toEqual({ status: "missing", text: "R$ —, sem PTAX" });

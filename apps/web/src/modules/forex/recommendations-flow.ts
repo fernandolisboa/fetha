@@ -4,7 +4,9 @@ import type { FindForexIdeasActionResult, RefreshForexActionResult } from "./act
 
 // "Buscar recomendações": sync (refresh + score due ideas), then ideas, looping back to sync
 // while the minute quota deferred something and the screen stays open (docs/adr/0090 section 4,
-// "While the screen is open after a click…", and section 5, "When it stops early").
+// "While the screen is open after a click…", and section 5, "When it stops early"). Opening the
+// screen (the `open` event) runs that same sync alone, once, with no ideas step and no retry
+// loop (docs/adr/0090 section 5, step 1): its `ok` outcome goes straight to `done`.
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 export interface DeferredPair {
@@ -26,7 +28,7 @@ export type RecommendationsStopReason =
 
 export type RecommendationsFlowState =
   | { kind: "idle" }
-  | { kind: "syncing"; startedAt: number }
+  | { kind: "syncing"; startedAt: number; openOnly: boolean }
   | { kind: "finding_ideas"; startedAt: number; pending: PendingRetry | null }
   | { kind: "stopped"; reason: RecommendationsStopReason }
   | { kind: "done" }
@@ -34,6 +36,7 @@ export type RecommendationsFlowState =
 
 export type RecommendationsFlowEvent =
   | { type: "start"; now: number }
+  | { type: "open"; now: number }
   | { type: "sync_result"; result: RefreshForexActionResult; now: number }
   | { type: "ideas_result"; result: FindForexIdeasActionResult; now: number }
   | { type: "rate_limited" }
@@ -66,6 +69,7 @@ function isRunning(state: RecommendationsFlowState): boolean {
 
 function syncOutcome(
   startedAt: number,
+  openOnly: boolean,
   result: RefreshForexActionResult,
 ): RecommendationsFlowState {
   switch (result.status) {
@@ -77,6 +81,7 @@ function syncOutcome(
         ? { kind: "stopped", reason: { kind: "rate_limited" } }
         : { kind: "error" };
     case "ok":
+      if (openOnly) return { kind: "done" };
       return { kind: "finding_ideas", startedAt, pending: pendingRetryFrom(result) };
   }
 }
@@ -119,7 +124,10 @@ export function recommendationsFlow(
       : state;
   }
   if (event.type === "start") {
-    return isRunning(state) ? state : { kind: "syncing", startedAt: event.now };
+    return isRunning(state) ? state : { kind: "syncing", startedAt: event.now, openOnly: false };
+  }
+  if (event.type === "open") {
+    return isRunning(state) ? state : { kind: "syncing", startedAt: event.now, openOnly: true };
   }
 
   switch (state.kind) {
@@ -128,7 +136,9 @@ export function recommendationsFlow(
     case "error":
       return state;
     case "syncing":
-      return event.type === "sync_result" ? syncOutcome(state.startedAt, event.result) : state;
+      return event.type === "sync_result"
+        ? syncOutcome(state.startedAt, state.openOnly, event.result)
+        : state;
     case "finding_ideas":
       return event.type === "ideas_result"
         ? ideasOutcome(state.startedAt, state.pending, event.now, event.result)
@@ -139,6 +149,6 @@ export function recommendationsFlow(
       if (event.now - state.reason.startedAt >= TEN_MINUTES_MS) {
         return { kind: "stopped", reason: { kind: "time_cap" } };
       }
-      return { kind: "syncing", startedAt: state.reason.startedAt };
+      return { kind: "syncing", startedAt: state.reason.startedAt, openOnly: false };
   }
 }

@@ -99,7 +99,6 @@ export type ForexIdeaCardModel = {
         amount: string;
         ptax: { rate: string; date: string } | null;
         stale: boolean;
-        text: string;
       }
     | { status: "missing"; text: string }
     | { status: "not_needed" };
@@ -144,8 +143,8 @@ function sentenceOf(
 const PTAX_DISPLAY_DECIMALS = 4;
 
 // docs/adr/0090 section 7: the sentence carries only the BRL amount in its parenthesis; the PTAX
-// rate, date and staleness stay on the card's own BRL line (`text`), never nested inside another
-// parenthesis.
+// rate, date and staleness are rendered separately on the card's own BRL line
+// (`ForexIdeaBrlLine`), never nested inside another parenthesis.
 function brlModel(brl: ForexBrlRisk): ForexIdeaCardModel["brl"] {
   switch (brl.status) {
     case "not_needed":
@@ -161,14 +160,7 @@ function brlModel(brl: ForexBrlRisk): ForexIdeaCardModel["brl"] {
               rate: formatDecimal(brl.rate, PTAX_DISPLAY_DECIMALS),
               date: formatSessionDate(brl.asOf),
             };
-      const text = [
-        amount,
-        ptax === null ? null : c.brl.ptax(ptax.rate, ptax.date),
-        brl.stale ? c.brl.stale : null,
-      ]
-        .filter((part): part is string => part !== null)
-        .join(" · ");
-      return { status: "ok", amount, ptax, stale: brl.stale, text };
+      return { status: "ok", amount, ptax, stale: brl.stale };
     }
   }
 }

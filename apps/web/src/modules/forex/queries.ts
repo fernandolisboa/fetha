@@ -193,3 +193,13 @@ export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
   }
   return { openIdeas, record };
 }
+
+// The strategy page's own read (`/forex/estrategias/[id]`): "Como as ideias envelheceram" has no
+// use there for the user's open ideas elsewhere on the desk, so this skips `openIdeas()`
+// entirely rather than reading it only to discard it. Still writes `forex_read` once, the same
+// read-model pattern as `getMyForexIdeasAndRecord`.
+export async function getMyForexRecord(): Promise<ForexIdeaRecordRow[]> {
+  await recordAccess("forex_read");
+  const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
+  return repository.record();
+}

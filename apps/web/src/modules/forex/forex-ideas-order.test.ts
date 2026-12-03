@@ -52,7 +52,6 @@ function cardsView(
       continuesAt: card.continuesAt ?? null,
       model: fixtureModel(card.ideaId),
     })),
-    openIdeas: [],
     outcomes: [],
   };
 }

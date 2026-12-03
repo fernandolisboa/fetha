@@ -27,7 +27,6 @@ export type ForexIdeasActionView = {
     continuesAt: string | null;
     model: ForexIdeaCardModel;
   }[];
-  openIdeas: { ideaId: string; barsOpen: number; model: ForexIdeaCardModel }[];
   outcomes: ForexIdeaOutcomeCopy[];
 };
 

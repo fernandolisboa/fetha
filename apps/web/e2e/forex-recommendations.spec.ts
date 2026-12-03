@@ -64,10 +64,10 @@ test("a stopped-out idea scores the loss the card itself warned about", async ({
   }
   await expect(page.getByRole("button", { name: "Remover EUR/USD" })).toBeVisible();
 
-  // Pin the clock to T1 before /forex is ever opened: the study account has no spread yet
-  // (set below), so the mount's own first sync (docs/adr/0090's "Opening /forex spends
-  // quota") finds every strategy `spread_missing` and stores no idea, instead of one dated
-  // today that would otherwise sit in the record beside the one this spec scores.
+  // Pin the clock to T1 before /forex is ever opened: the mount's own sync (docs/adr/0090
+  // section 5, step 1) never looks for ideas, only refreshes and scores what is already due, so
+  // opening the page stores nothing that would otherwise sit in the record beside the one idea
+  // this spec's own click finds and scores.
   await setClock(page, baseURL, T1);
   await page.goto("/forex");
 
@@ -90,8 +90,8 @@ test("a stopped-out idea scores the loss the card itself warned about", async ({
     page.getByRole("switch", { name: "Usar Tendência: cruzamento de médias 50/200" }),
   ).toHaveJSProperty("ariaChecked", "true");
 
-  // The mount's own run above already finished (no spread yet, so nothing to find); only the
-  // explicit click, with the study account and the strategies now in place, searches again.
+  // The mount's own sync never searches for ideas; only this explicit click, with the study
+  // account and the strategies now in place, does.
   await page.getByRole("button", { name: "Buscar recomendações" }).click();
 
   const card = page.getByTestId("forex-idea-card").filter({ hasText: "Compra EUR/USD" });
@@ -111,6 +111,9 @@ test("a stopped-out idea scores the loss the card itself warned about", async ({
   await expect(recordHeading).toBeVisible({ timeout: 120_000 });
 
   const record = page.locator("section").filter({ has: recordHeading });
-  await expect(record.getByText("Stop", { exact: true })).toBeVisible();
+  const stopValue = record
+    .getByText("Stop", { exact: true })
+    .locator("xpath=following-sibling::dd[1]");
+  await expect(stopValue).toHaveText("1");
   await expect(record).toContainText(risk);
 });

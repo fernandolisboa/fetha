@@ -19,7 +19,7 @@ function okRefresh(pairs: PairOutcome[]): RefreshResult {
   };
 }
 
-const emptyIdeas: ForexIdeasActionView = { cards: [], openIdeas: [], outcomes: [] };
+const emptyIdeas: ForexIdeasActionView = { cards: [], outcomes: [] };
 const okIdeas = { status: "ok" as const, view: emptyIdeas };
 
 function started(now = T0): RecommendationsFlowState {
@@ -29,7 +29,7 @@ function started(now = T0): RecommendationsFlowState {
 describe("recommendationsFlow", () => {
   it("runs sync then ideas on a click", () => {
     const syncing = started();
-    expect(syncing).toEqual({ kind: "syncing", startedAt: T0 });
+    expect(syncing).toEqual({ kind: "syncing", startedAt: T0, openOnly: false });
 
     const finding = recommendationsFlow(syncing, {
       type: "sync_result",
@@ -117,7 +117,7 @@ describe("recommendationsFlow", () => {
       expect(tooSoon).toBe(stopped);
 
       const resumed = recommendationsFlow(stopped, { type: "tick", now: T0 + 500 + 60_000 });
-      expect(resumed).toEqual({ kind: "syncing", startedAt: T0 });
+      expect(resumed).toEqual({ kind: "syncing", startedAt: T0, openOnly: false });
     });
 
     it("stops for good once nothing is deferred", () => {
@@ -269,13 +269,54 @@ describe("recommendationsFlow", () => {
     expect(recommendationsFlow({ kind: "done" }, { type: "start", now: T0 })).toEqual({
       kind: "syncing",
       startedAt: T0,
+      openOnly: false,
     });
     expect(
       recommendationsFlow(
         { kind: "stopped", reason: { kind: "user" } },
         { type: "start", now: T0 },
       ),
-    ).toEqual({ kind: "syncing", startedAt: T0 });
+    ).toEqual({ kind: "syncing", startedAt: T0, openOnly: false });
+  });
+
+  describe("opening the screen", () => {
+    it("runs sync only, going straight to done on success, skipping the ideas step", () => {
+      const opening = recommendationsFlow({ kind: "idle" }, { type: "open", now: T0 });
+      expect(opening).toEqual({ kind: "syncing", startedAt: T0, openOnly: true });
+
+      const done = recommendationsFlow(opening, {
+        type: "sync_result",
+        result: okRefresh([
+          { pair: "EURUSD", history: short, deferred: "quota_minute", outcome: "deferred" },
+        ]),
+        now: T0 + 1000,
+      });
+      expect(done).toEqual({ kind: "done" });
+    });
+
+    it("still stops on a rate limit or a real error, same as a click's sync", () => {
+      const opening = recommendationsFlow({ kind: "idle" }, { type: "open", now: T0 });
+      expect(
+        recommendationsFlow(opening, {
+          type: "sync_result",
+          result: { status: "error", error: "rate_limited" },
+          now: T0,
+        }),
+      ).toEqual({ kind: "stopped", reason: { kind: "rate_limited" } });
+      expect(
+        recommendationsFlow(opening, {
+          type: "sync_result",
+          result: { status: "error", error: "unavailable" },
+          now: T0,
+        }),
+      ).toEqual({ kind: "error" });
+    });
+
+    it("does not restart an open sync, or a click, while one is already running", () => {
+      const opening = recommendationsFlow({ kind: "idle" }, { type: "open", now: T0 });
+      expect(recommendationsFlow(opening, { type: "open", now: T0 + 1 })).toBe(opening);
+      expect(recommendationsFlow(opening, { type: "start", now: T0 + 1 })).toBe(opening);
+    });
   });
 
   it("does not restart from a running or quota-paused state", () => {

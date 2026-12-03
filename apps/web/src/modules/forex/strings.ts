@@ -324,7 +324,6 @@ const en = {
       timeLimitLabel: "Time limit: closes by",
     },
     brl: {
-      ptax: (rate: string, date: string) => `PTAX ${rate} of ${date}`,
       ptaxLabel: "PTAX",
       ptaxOf: "of",
       stale: "outdated",
@@ -400,7 +399,7 @@ const en = {
     notFilled: "Not executed",
     unscorable: "No data",
     pnlSum: "Summed result",
-    pnlAverage: "Average per idea",
+    pnlAverage: "Average per closed idea",
     reason: {
       target: "Target",
       stop: "Stop",
@@ -739,7 +738,6 @@ const ptBR: typeof en = {
       timeLimitLabel: "Limite de tempo: encerra até",
     },
     brl: {
-      ptax: (rate: string, date: string) => `PTAX ${rate} de ${date}`,
       ptaxLabel: "PTAX",
       ptaxOf: "de",
       stale: "desatualizada",
@@ -815,7 +813,7 @@ const ptBR: typeof en = {
     notFilled: "Não executadas",
     unscorable: "Sem dados",
     pnlSum: "Resultado somado",
-    pnlAverage: "Média por ideia",
+    pnlAverage: "Média por ideia encerrada",
     reason: {
       target: "Alvo",
       stop: "Stop",

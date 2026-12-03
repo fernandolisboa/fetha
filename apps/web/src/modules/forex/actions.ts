@@ -18,7 +18,6 @@ import type { ForexDataProvider } from "./forex-data-provider";
 import { findMyForexIdeas } from "./find-my-forex-ideas";
 import { ForexIdeasRepository } from "./forex-ideas-repository";
 import {
-  barsOpenSince,
   brlFromSnapshot,
   cardModelFor,
   forexIdeaOutcomeCopy,
@@ -235,9 +234,10 @@ export type FindForexIdeasActionResult =
   | { status: "error"; error: "rate_limited" | "unavailable" };
 
 // docs/adr/0090 section 5, step 2: one signal run per enabled strategy × pair, stored under the
-// open-idea rule (section 8), returned as a client-safe view model — card models, the user's
-// currently open ideas with how many bars they have been open, and fixed copy for every
-// strategy × pair with no idea (section 11: never an engine message).
+// open-idea rule (section 8), returned as a client-safe view model — card models for what this
+// click found, and fixed copy for every strategy × pair with no idea (section 11: never an
+// engine message). The user's currently open ideas are the page's own read
+// (`getMyForexIdeasAndRecord`), not this click's.
 export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult> {
   return rateLimited("forex/ideas", IDEAS_RATE_LIMIT, async () => {
     const user = await requireUser();
@@ -280,20 +280,6 @@ export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult
       });
     }
 
-    const storedIds = new Set(cards.map((card) => card.ideaId));
-    const open = await ideasRepository.openIdeas();
-    const openIdeas: ForexIdeasActionView["openIdeas"] = [];
-    for (const idea of open) {
-      if (storedIds.has(idea.id)) continue;
-      const model = cardModelFor(storedIdeaToFound(idea), brlFromSnapshot(idea));
-      if (model === null) continue;
-      openIdeas.push({
-        ideaId: idea.id,
-        barsOpen: barsOpenSince(idea.signalAt, idea.timeframe, now),
-        model,
-      });
-    }
-
-    return { status: "ok", view: { cards, openIdeas, outcomes } };
+    return { status: "ok", view: { cards, outcomes } };
   });
 }

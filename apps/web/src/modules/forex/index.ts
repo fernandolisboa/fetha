@@ -30,6 +30,7 @@ export {
   getMyForexIdeasAndRecord,
   getMyForexInstrumentSpecs,
   getMyForexPlacement,
+  getMyForexRecord,
   getMyForexSettings,
   isForexEnabled,
   type ForexIdeasAndRecord,

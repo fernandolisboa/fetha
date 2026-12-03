@@ -9,7 +9,7 @@ import {
   ForexStrategyEvidence,
   ForexStrategyView,
   forexCatalogEntry,
-  getMyForexIdeasAndRecord,
+  getMyForexRecord,
   t,
 } from "@/modules/forex";
 import { PageHeader } from "@/modules/shell";
@@ -32,7 +32,7 @@ export default async function ForexStrategyPage({ params }: { params: Promise<{ 
     notFound();
   }
   const { entry } = found;
-  const { record } = await getMyForexIdeasAndRecord();
+  const record = await getMyForexRecord();
 
   return (
     <div className="flex min-w-0 flex-col gap-[14px] px-5 py-4">
