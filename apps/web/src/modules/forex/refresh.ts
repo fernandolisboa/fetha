@@ -6,18 +6,37 @@ import { createTwelveDataProvider } from "./adapters/twelve-data/provider";
 import type { ForexDataProvider, ProviderFailure } from "./forex-data-provider";
 import { activeSource, ForexRepository } from "./forex-repository";
 import type { ForexPair, ForexSource } from "./forex-types";
-import { planRefresh, type PairState, type RefreshPlan } from "./refresh-plan";
+import {
+  historyStart,
+  pairHistory,
+  planRefresh,
+  type PairHistory,
+  type PairState,
+  type PlannedRequest,
+  type QuotaReason,
+  type RefreshPlan,
+} from "./refresh-plan";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Hourly bars older than this leave the cache; a first fetch brings about ten months.
-const RETENTION_DAYS = 730;
 const SPECS_MAX_AGE_MS = DAY_MS;
+// The minute quota is counted over the last 60 seconds of bookings, so a minute from now every
+// credit booked so far has left the window.
+const MINUTE_QUOTA_RETRY_SECONDS = 60;
 
-export type PairOutcome =
-  | { pair: ForexPair; outcome: "updated"; newBars: number }
-  | { pair: ForexPair; outcome: "fresh" }
-  | { pair: ForexPair; outcome: "deferred" }
-  | { pair: ForexPair; outcome: "failed"; reason: ProviderFailure };
+export type DeferredReason = QuotaReason | "provider_rate_limited";
+
+// `deferred` names why some request of the pair was left for a later sync (its forward request or
+// its backfill page); `outcome` is what happened to its data now.
+export type PairOutcome = {
+  pair: ForexPair;
+  history: PairHistory;
+  deferred: DeferredReason | null;
+} & (
+  | { outcome: "updated"; newBars: number }
+  | { outcome: "fresh" }
+  | { outcome: "deferred" }
+  | { outcome: "failed"; reason: ProviderFailure }
+);
 
 export type RefreshResult =
   | { status: "disabled" }
@@ -27,6 +46,7 @@ export type RefreshResult =
       source: ForexSource;
       pairs: PairOutcome[];
       specs: "updated" | "fresh" | "failed" | "not_offered";
+      retryAfterSeconds: number | null;
     };
 
 export interface RefreshDeps {
@@ -34,6 +54,13 @@ export interface RefreshDeps {
   now?: Date;
   secret: string;
 }
+
+type RequestOutcome = PlannedRequest &
+  (
+    | { result: "stored"; newBars: number }
+    | { result: "rate_limited" }
+    | { result: "failed"; reason: ProviderFailure }
+  );
 
 async function planFor(
   repository: ForexRepository,
@@ -70,8 +97,67 @@ async function refreshSpecs(
   return "updated";
 }
 
+async function runRequest(
+  repository: ForexRepository,
+  provider: ForexDataProvider,
+  planned: PlannedRequest,
+  before: PairState | undefined,
+  now: Date,
+): Promise<RequestOutcome> {
+  const result = await provider.hourlyBars(planned.pair, planned.request, now);
+  switch (result.kind) {
+    case "rate_limited":
+      return { ...planned, result: "rate_limited" };
+    case "failed":
+      return { ...planned, result: "failed", reason: result.reason };
+    case "ok": {
+      // Only a backfill page that comes back empty says the provider holds nothing older.
+      if (result.value.length === 0) {
+        if (planned.purpose === "backfill" && planned.request.kind === "range") {
+          await repository.markExhausted(provider.source, planned.pair, planned.request.to, now);
+        }
+        return { ...planned, result: "stored", newBars: 0 };
+      }
+      await repository.upsertHourlyBars(provider.source, planned.pair, result.value);
+      const latest = before?.latestBar?.getTime() ?? -Infinity;
+      const oldest = before?.oldestBar?.getTime() ?? Infinity;
+      const newBars = result.value.filter((bar) => {
+        const time = Date.parse(bar.time);
+        return time > latest || time < oldest;
+      }).length;
+      return { ...planned, result: "stored", newBars };
+    }
+  }
+}
+
+function pairOutcome(
+  pair: ForexPair,
+  history: PairHistory,
+  plan: RefreshPlan,
+  done: readonly RequestOutcome[],
+): PairOutcome {
+  const forward = done.find((entry) => entry.pair === pair && entry.purpose === "forward");
+  const backfill = done.find((entry) => entry.pair === pair && entry.purpose === "backfill");
+  const planDeferred = (purpose: PlannedRequest["purpose"]) =>
+    plan.deferred.find((entry) => entry.pair === pair && entry.purpose === purpose)?.reason;
+  const rateLimited = (entry: RequestOutcome | undefined) =>
+    entry?.result === "rate_limited" ? ("provider_rate_limited" as const) : undefined;
+  const forwardDeferred = planDeferred("forward") ?? rateLimited(forward);
+  const deferred = forwardDeferred ?? planDeferred("backfill") ?? rateLimited(backfill) ?? null;
+  const base = { pair, history, deferred };
+
+  const failed = [forward, backfill].find((entry) => entry?.result === "failed");
+  if (failed?.result === "failed") return { ...base, outcome: "failed", reason: failed.reason };
+  if (forwardDeferred !== undefined) return { ...base, outcome: "deferred" };
+  const stored = [forward, backfill].filter((entry) => entry?.result === "stored");
+  if (stored.length === 0) return { ...base, outcome: "fresh" };
+  const newBars = stored.reduce((total, entry) => total + entry.newBars, 0);
+  return { ...base, outcome: "updated", newBars };
+}
+
 // On demand only (no cron, docs/adr/0084): brings the user's pairs up to the newest closed hourly
-// bar with the user's own key, within the provider's quota, into the user's own cache.
+// bar and back toward the 730-day history with the user's own key, within the provider's quota,
+// into the user's own cache (docs/adr/0090 section 4).
 export async function refreshForexData(
   db: Database,
   user: ScopedUser,
@@ -91,40 +177,30 @@ export async function refreshForexData(
 
   const states = await repository.pairStates(source, settings.pairs);
   const plan = await planFor(repository, provider, states, now);
-  const latest = new Map(states.map((state) => [state.pair, state.latestBar]));
-  const fetched = await Promise.all(
-    plan.fetch.map(async ({ pair, bars }): Promise<PairOutcome> => {
-      const result = await provider.hourlyBars(pair, bars, now);
-      switch (result.kind) {
-        case "rate_limited":
-          return { pair, outcome: "deferred" };
-        case "failed":
-          return { pair, outcome: "failed", reason: result.reason };
-        case "ok": {
-          await repository.upsertHourlyBars(source, pair, result.value);
-          const before = latest.get(pair)?.getTime() ?? -Infinity;
-          const newBars = result.value.filter((bar) => new Date(bar.time).getTime() > before);
-          return { pair, outcome: "updated", newBars: newBars.length };
-        }
-      }
-    }),
+  const before = new Map(states.map((state) => [state.pair, state]));
+  const done = await Promise.all(
+    plan.requests.map((planned) =>
+      runRequest(repository, provider, planned, before.get(planned.pair), now),
+    ),
   );
 
   const specs = await refreshSpecs(repository, provider, settings.pairs, now);
-  await repository.prune(now, new Date(now.getTime() - RETENTION_DAYS * DAY_MS));
+  await repository.prune(now, historyStart(now));
 
-  const byPair = new Map<ForexPair, PairOutcome>([
-    ...plan.fresh.map((pair): [ForexPair, PairOutcome] => [pair, { pair, outcome: "fresh" }]),
-    ...plan.deferred.map((pair): [ForexPair, PairOutcome] => [pair, { pair, outcome: "deferred" }]),
-    ...fetched.map((outcome): [ForexPair, PairOutcome] => [outcome.pair, outcome]),
-  ]);
+  const after = new Map(
+    (await repository.pairStates(source, settings.pairs)).map((state) => [state.pair, state]),
+  );
+  const pairs = settings.pairs.map((pair) => {
+    const state = after.get(pair) ?? { pair, latestBar: null, oldestBar: null, exhausted: false };
+    return pairOutcome(pair, pairHistory(state, now), plan, done);
+  });
   return {
     status: "ok",
     source,
-    pairs: settings.pairs.flatMap((pair) => {
-      const outcome = byPair.get(pair);
-      return outcome === undefined ? [] : [outcome];
-    }),
+    pairs,
     specs,
+    retryAfterSeconds: plan.deferred.some((entry) => entry.reason === "quota_minute")
+      ? MINUTE_QUOTA_RETRY_SECONDS
+      : null,
   };
 }

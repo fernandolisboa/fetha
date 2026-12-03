@@ -17,7 +17,13 @@ import {
   type OandaEnvironment,
 } from "./forex-types";
 import type { PairState, QuotaUsage, RefreshPlan } from "./refresh-plan";
-import { forexCandles, forexInstrumentSpecs, forexProviderCalls, forexSettings } from "./schema";
+import {
+  forexBackfillState,
+  forexCandles,
+  forexInstrumentSpecs,
+  forexProviderCalls,
+  forexSettings,
+} from "./schema";
 import {
   applyStudySettingsPatch,
   forexStudySettingsPatchSchema,
@@ -163,6 +169,12 @@ export class ForexRepository extends UserScopedRepository {
     await this.db.transaction(async (tx) => {
       // A token for another OANDA environment sees other prices: what the old one fetched goes.
       if (source === "oanda") await this.purgeSource(tx, "oanda");
+      // Another key may reach further back: a pair is "exhausted" only for the key that said so.
+      await tx
+        .delete(forexBackfillState)
+        .where(
+          and(eq(forexBackfillState.userId, this.userId), eq(forexBackfillState.source, source)),
+        );
       await tx
         .insert(forexSettings)
         .values({ userId: this.userId, ...values })
@@ -195,6 +207,11 @@ export class ForexRepository extends UserScopedRepository {
     await tx
       .delete(forexCandles)
       .where(and(eq(forexCandles.userId, this.userId), eq(forexCandles.source, source)));
+    await tx
+      .delete(forexBackfillState)
+      .where(
+        and(eq(forexBackfillState.userId, this.userId), eq(forexBackfillState.source, source)),
+      );
     await tx
       .delete(forexProviderCalls)
       .where(
@@ -266,6 +283,14 @@ export class ForexRepository extends UserScopedRepository {
         .delete(forexCandles)
         .where(and(eq(forexCandles.userId, this.userId), notInArray(forexCandles.pair, value)));
       await tx
+        .delete(forexBackfillState)
+        .where(
+          and(
+            eq(forexBackfillState.userId, this.userId),
+            notInArray(forexBackfillState.pair, value),
+          ),
+        );
+      await tx
         .delete(forexInstrumentSpecs)
         .where(
           and(
@@ -279,7 +304,11 @@ export class ForexRepository extends UserScopedRepository {
   async pairStates(source: ForexSource, pairs: readonly ForexPair[]): Promise<PairState[]> {
     if (pairs.length === 0) return [];
     const rows = await this.db
-      .select({ pair: forexCandles.pair, latest: max(forexCandles.time) })
+      .select({
+        pair: forexCandles.pair,
+        latest: max(forexCandles.time),
+        oldest: min(forexCandles.time),
+      })
       .from(forexCandles)
       .where(
         and(
@@ -289,8 +318,39 @@ export class ForexRepository extends UserScopedRepository {
         ),
       )
       .groupBy(forexCandles.pair);
-    const latest = new Map(rows.map((row) => [row.pair, row.latest]));
-    return pairs.map((pair) => ({ pair, latestBar: latest.get(pair) ?? null }));
+    const exhausted = await this.db
+      .select({ pair: forexBackfillState.pair })
+      .from(forexBackfillState)
+      .where(
+        and(
+          eq(forexBackfillState.userId, this.userId),
+          eq(forexBackfillState.source, source),
+          inArray(forexBackfillState.pair, [...pairs]),
+        ),
+      );
+    const spans = new Map(rows.map((row) => [row.pair, row]));
+    const exhaustedPairs = new Set(exhausted.map((row) => row.pair));
+    return pairs.map((pair) => ({
+      pair,
+      latestBar: spans.get(pair)?.latest ?? null,
+      oldestBar: spans.get(pair)?.oldest ?? null,
+      exhausted: exhaustedPairs.has(pair),
+    }));
+  }
+
+  async markExhausted(
+    source: ForexSource,
+    pair: ForexPair,
+    exhaustedBefore: Date,
+    checkedAt: Date,
+  ): Promise<void> {
+    await this.db
+      .insert(forexBackfillState)
+      .values({ userId: this.userId, source, pair, exhaustedBefore, checkedAt })
+      .onConflictDoUpdate({
+        target: [forexBackfillState.userId, forexBackfillState.source, forexBackfillState.pair],
+        set: { exhaustedBefore, checkedAt },
+      });
   }
 
   // Reads the credits spent in the last minute and since midnight UTC (Twelve Data's daily reset),
@@ -322,11 +382,11 @@ export class ForexRepository extends UserScopedRepository {
           ),
         );
       const result = plan({ lastMinute: usage?.lastMinute ?? 0, today: usage?.today ?? 0 });
-      if (result.fetch.length > 0) {
+      if (result.requests.length > 0) {
         await tx.insert(forexProviderCalls).values({
           userId: this.userId,
           source,
-          credits: result.fetch.length,
+          credits: result.requests.length,
           calledAt: now,
         });
       }

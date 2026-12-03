@@ -151,6 +151,23 @@ describe("account data export", () => {
         oandaToken: { configured: false, last4: null, updatedAt: null },
       }),
     ]);
+    expect(document.tables.forex_candles).toEqual([
+      expect.objectContaining({ source: "twelve_data", pair: "EURUSD", hourlyBars: 1 }),
+    ]);
+  });
+
+  it("exports the forex backfill state", async () => {
+    const { userA } = await twoSeededUsers("forex-backfill");
+
+    const { document } = await readExport(userA);
+
+    expect(document.tables.forex_backfill_state).toEqual([
+      expect.objectContaining({
+        source: "twelve_data",
+        pair: "EURUSD",
+        exhaustedBefore: "2026-12-01T22:00:00.000Z",
+      }),
+    ]);
   });
 
   it("exports the forex study account's values", async () => {
@@ -169,9 +186,6 @@ describe("account data export", () => {
         pairOverrides: { EURUSD: { spreadPips: "0.9" } },
         enabledStrategies: ["fx-trend-sma-50-200"],
       }),
-    ]);
-    expect(document.tables.forex_candles).toEqual([
-      expect.objectContaining({ source: "twelve_data", pair: "EURUSD", hourlyBars: 1 }),
     ]);
   });
 

@@ -151,3 +151,22 @@ export const forexProviderCalls = pgTable(
     check("forex_provider_calls_credits", sql`${table.credits} > 0`),
   ],
 );
+
+// A pair whose backfill page came back with no bar: the provider has nothing older than
+// `exhausted_before` for this key, so the pair is not asked again until the key or the pair goes.
+export const forexBackfillState = pgTable(
+  "forex_backfill_state",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    source: text("source").notNull(),
+    pair: text("pair").notNull(),
+    exhaustedBefore: timestamp("exhausted_before", { withTimezone: true }).notNull(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.source, table.pair] }),
+    check("forex_backfill_state_source", sql`${table.source} in ('twelve_data', 'oanda')`),
+  ],
+);

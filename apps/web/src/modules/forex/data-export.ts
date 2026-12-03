@@ -3,7 +3,13 @@ import { asc, count, eq, max, min } from "drizzle-orm";
 import type { DataExportTables } from "@/lib/data-export";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
-import { forexCandles, forexInstrumentSpecs, forexProviderCalls, forexSettings } from "./schema";
+import {
+  forexBackfillState,
+  forexCandles,
+  forexInstrumentSpecs,
+  forexProviderCalls,
+  forexSettings,
+} from "./schema";
 
 function keyStatus(ciphertext: string | null, last4: string | null, updatedAt: Date | null) {
   return { configured: ciphertext !== null, last4, updatedAt };
@@ -52,6 +58,16 @@ export class ForexDataExport extends UserScopedRepository {
       .from(forexProviderCalls)
       .where(eq(forexProviderCalls.userId, this.userId))
       .orderBy(asc(forexProviderCalls.calledAt));
+    const backfill = await this.db
+      .select({
+        source: forexBackfillState.source,
+        pair: forexBackfillState.pair,
+        exhaustedBefore: forexBackfillState.exhaustedBefore,
+        checkedAt: forexBackfillState.checkedAt,
+      })
+      .from(forexBackfillState)
+      .where(eq(forexBackfillState.userId, this.userId))
+      .orderBy(asc(forexBackfillState.source), asc(forexBackfillState.pair));
 
     return {
       forex_settings:
@@ -84,6 +100,7 @@ export class ForexDataExport extends UserScopedRepository {
       forex_candles: cached,
       forex_instrument_specs: specs,
       forex_provider_calls: calls,
+      forex_backfill_state: backfill,
     };
   }
 }

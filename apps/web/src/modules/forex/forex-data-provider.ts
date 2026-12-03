@@ -4,6 +4,10 @@ import type { ForexHourlyBar, ForexInstrumentSpec, ForexPair, ForexSource } from
 // about ten months of forex hours.
 export const MAX_BARS_PER_REQUEST = 5000;
 
+// `newest`: at most `count` of the newest bars. `range`: the bars opening from `from` up to `to`.
+export type HourlyBarsRequest =
+  { kind: "newest"; count: number } | { kind: "range"; from: Date; to: Date };
+
 export interface QuotaLimits {
   perMinute: number;
   perDay: number;
@@ -27,8 +31,13 @@ export interface ForexDataProvider {
   // Credits a `checkKey` call spends against `limits`.
   checkKeyCredits: number;
   checkKey(): Promise<KeyCheck>;
-  // Closed hourly bars only, oldest first, at most `count` of the newest.
-  hourlyBars(pair: ForexPair, count: number, now: Date): Promise<ProviderResult<ForexHourlyBar[]>>;
+  // Closed hourly bars only, oldest first. An empty list is the provider saying it has no bar
+  // for the request, the one answer that may mark a pair's history exhausted.
+  hourlyBars(
+    pair: ForexPair,
+    request: HourlyBarsRequest,
+    now: Date,
+  ): Promise<ProviderResult<ForexHourlyBar[]>>;
   // Per-instrument rules, from a provider that publishes them; null otherwise.
   instrumentSpecs:
     ((pairs: readonly ForexPair[]) => Promise<ProviderResult<ForexInstrumentSpec[]>>) | null;

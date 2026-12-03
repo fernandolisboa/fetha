@@ -16,7 +16,7 @@ const now = new Date("2026-12-02T22:56:00Z");
 
 describe("twelveDataTimeSeriesUrl", () => {
   it("asks for UTC hourly bars, oldest first, with no key in the address", () => {
-    const url = new URL(twelveDataTimeSeriesUrl("EURUSD", 6));
+    const url = new URL(twelveDataTimeSeriesUrl("EURUSD", { kind: "newest", count: 6 }));
     expect(url.origin + url.pathname).toBe("https://api.twelvedata.com/time_series");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       symbol: "EUR/USD",
@@ -24,6 +24,24 @@ describe("twelveDataTimeSeriesUrl", () => {
       outputsize: "6",
       timezone: "UTC",
       order: "asc",
+    });
+  });
+
+  it("asks a range with start_date and end_date in UTC, and no outputsize", () => {
+    const url = new URL(
+      twelveDataTimeSeriesUrl("USDJPY", {
+        kind: "range",
+        from: new Date("2026-02-15T22:00:00Z"),
+        to: new Date("2026-12-02T09:00:00.000Z"),
+      }),
+    );
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      symbol: "USD/JPY",
+      interval: "1h",
+      timezone: "UTC",
+      order: "asc",
+      start_date: "2026-02-15T22:00:00",
+      end_date: "2026-12-02T09:00:00",
     });
   });
 });
@@ -70,6 +88,31 @@ describe("parseTwelveDataTimeSeries", () => {
     });
   });
 
+  it("reads Twelve Data's no-data answer as no bar, apart from every failure", () => {
+    const noData = {
+      code: 400,
+      message:
+        "No data is available on the specified dates. Try setting different start/end dates.",
+      status: "error",
+    };
+    expect(parseTwelveDataTimeSeries(400, noData, now)).toEqual({ kind: "ok", value: [] });
+    expect(parseTwelveDataTimeSeries(200, noData, now)).toEqual({ kind: "ok", value: [] });
+    expect(
+      parseTwelveDataTimeSeries(
+        400,
+        { code: 400, message: "**start_date** parameter is invalid.", status: "error" },
+        now,
+      ),
+    ).toEqual({ kind: "failed", reason: "not_found" });
+    expect(
+      parseTwelveDataTimeSeries(
+        200,
+        { meta: { symbol: "EUR/USD", interval: "1h" }, values: [], status: "ok" },
+        now,
+      ),
+    ).toEqual({ kind: "ok", value: [] });
+  });
+
   it("drops a bar dated outside the engine's calendar instead of throwing", () => {
     const series = fixture("time-series-eurusd-1h.json") as { values: { datetime: string }[] };
     const [first, second] = series.values;
@@ -102,7 +145,7 @@ describe("createTwelveDataProvider", () => {
       Promise.resolve(Response.json(fixture("time-series-eurusd-1h.json"))),
     );
     const provider = createTwelveDataProvider("td-secret-key-0001", fetchImpl);
-    await provider.hourlyBars("EURUSD", 6, now);
+    await provider.hourlyBars("EURUSD", { kind: "newest", count: 6 }, now);
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).not.toContain("td-secret-key-0001");
     expect(init?.headers).toEqual({ Authorization: "apikey td-secret-key-0001" });
@@ -125,7 +168,7 @@ describe("createTwelveDataProvider", () => {
     const provider = createTwelveDataProvider("k", () =>
       Promise.resolve(new Response("<html>", { status: 200 })),
     );
-    expect(await provider.hourlyBars("EURUSD", 2, now)).toEqual({
+    expect(await provider.hourlyBars("EURUSD", { kind: "newest", count: 2 }, now)).toEqual({
       kind: "failed",
       reason: "unexpected_shape",
     });

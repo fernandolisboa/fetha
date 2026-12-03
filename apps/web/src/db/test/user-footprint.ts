@@ -27,6 +27,7 @@ import {
 } from "@/modules/portfolio/schema";
 import { sealProviderKey } from "@/modules/forex/key-box";
 import {
+  forexBackfillState,
   forexCandles,
   forexInstrumentSpecs,
   forexProviderCalls,
@@ -180,6 +181,13 @@ export async function seedUserFootprint(
     source: "twelve_data",
     credits: 1,
     calledAt: at,
+  });
+  await db.insert(forexBackfillState).values({
+    userId,
+    source: "twelve_data",
+    pair: "EURUSD",
+    exhaustedBefore: new Date("2026-12-01T22:00:00Z"),
+    checkedAt: at,
   });
 
   const strategy = only(

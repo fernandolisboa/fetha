@@ -8,12 +8,13 @@ import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
 import { TWELVE_DATA_BASIC_LIMITS } from "./adapters/twelve-data/provider";
+import { forexCandleSlots } from "./forex-calendar";
 import { ForexRepository } from "./forex-repository";
-import { type ForexHourlyBar, forexInstrumentSpecSchema } from "./forex-types";
+import { type ForexHourlyBar, type ForexPair, forexInstrumentSpecSchema } from "./forex-types";
 import { planRefresh } from "./refresh-plan";
 import { refreshForexData } from "./refresh";
 import { DEFAULT_STUDY_SETTINGS } from "./study-settings";
-import { forexCandles, forexProviderCalls, forexSettings } from "./schema";
+import { forexBackfillState, forexCandles, forexProviderCalls, forexSettings } from "./schema";
 
 const SECRET = "secret-for-forex-tests-0123456789-abcdefghijkl";
 const KEY_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaa1111";
@@ -62,6 +63,11 @@ function twelveDataFetch() {
   return vi.fn<typeof fetch>(() =>
     Promise.resolve(Response.json(fixture("twelve-data/fixtures/time-series-eurusd-1h.json"))),
   );
+}
+
+function requestUrl(input: RequestInfo | URL | undefined): URL {
+  if (input === undefined) throw new Error("no request");
+  return new URL(input instanceof Request ? input.url : input.toString());
 }
 
 function authorizationsOf(fetchImpl: ReturnType<typeof twelveDataFetch>): string[] {
@@ -120,7 +126,7 @@ describe("forex isolation", () => {
     expect(await repoA.hourlyBars("twelve_data", "EURUSD")).toEqual([]);
     expect(await repoA.coverage("twelve_data")).toEqual([]);
     expect(await repoA.pairStates("twelve_data", ["EURUSD"])).toEqual([
-      { pair: "EURUSD", latestBar: null },
+      { pair: "EURUSD", latestBar: null, oldestBar: null, exhausted: false },
     ]);
     await repoA.removeKey("twelve_data");
     await repoA.prune(NOW, new Date("2030-01-01T00:00:00Z"));
@@ -149,7 +155,9 @@ describe("forex isolation", () => {
       NOW,
     );
     await repoB.recordCredits("twelve_data", 5, NOW);
-    const states = [{ pair: "EURUSD" as const, latestBar: null }];
+    const states = [
+      { pair: "EURUSD" as const, latestBar: null, oldestBar: null, exhausted: false },
+    ];
 
     const repoA = new ForexRepository(db, userA);
     expect(await repoA.specs()).toEqual([]);
@@ -159,7 +167,7 @@ describe("forex isolation", () => {
       expect(usage).toEqual({ lastMinute: 0, today: 0 });
       return planRefresh(states, NOW, usage, TWELVE_DATA_BASIC_LIMITS);
     });
-    expect(reserved.fetch).toHaveLength(1);
+    expect(reserved.requests).toHaveLength(1);
     await repoA.replaceSpecs([], NOW);
 
     expect(await repoB.specs()).toEqual([expect.objectContaining({ pair: "EURUSD" })]);
@@ -236,7 +244,7 @@ describe("refreshForexData", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it("stores closed bars, books one credit per pair and skips a pair already current", async () => {
+  it("stores closed bars, books one credit per request and asks a current pair only for older history", async () => {
     const db = getDb();
     const owner = await newUser("twelve");
     const repository = new ForexRepository(db, owner);
@@ -248,14 +256,26 @@ describe("refreshForexData", () => {
     expect(first).toEqual({
       status: "ok",
       source: "twelve_data",
-      pairs: [{ pair: "EURUSD", outcome: "updated", newBars: 5 }],
+      pairs: [
+        {
+          pair: "EURUSD",
+          outcome: "updated",
+          newBars: 5,
+          deferred: null,
+          history: { months: 0, complete: false },
+        },
+      ],
       specs: "not_offered",
+      retryAfterSeconds: null,
     });
     expect(await repository.creditsUsedToday("twelve_data", NOW)).toBe(1);
 
-    const second = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
-    expect(second).toMatchObject({ pairs: [{ pair: "EURUSD", outcome: "fresh" }] });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const second = requestUrl(fetchImpl.mock.calls[1]?.[0]);
+    expect(second.searchParams.get("end_date")).toBe("2026-12-02T17:00:00");
+    expect(second.searchParams.has("outputsize")).toBe(false);
+    expect(await repository.creditsUsedToday("twelve_data", NOW)).toBe(2);
   });
 
   it("defers pairs past the minute's credits instead of asking the provider", async () => {
@@ -442,7 +462,12 @@ describe("reserveCredits", () => {
     const db = getDb();
     const owner = await newUser("race");
     const pairs = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCAD", "USDCHF"] as const;
-    const states = pairs.map((pair) => ({ pair, latestBar: null }));
+    const states = pairs.map((pair) => ({
+      pair,
+      latestBar: null,
+      oldestBar: null,
+      exhausted: false,
+    }));
 
     const plans = await Promise.all(
       [0, 1, 2].map(() =>
@@ -452,10 +477,254 @@ describe("reserveCredits", () => {
       ),
     );
 
-    const planned = plans.reduce((total, plan) => total + plan.fetch.length, 0);
+    const planned = plans.reduce((total, plan) => total + plan.requests.length, 0);
     expect(planned).toBe(TWELVE_DATA_BASIC_LIMITS.perMinute);
     expect(await new ForexRepository(db, owner).creditsUsedToday("twelve_data", NOW)).toBe(
       TWELVE_DATA_BASIC_LIMITS.perMinute,
     );
+  });
+});
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+function pipettePrice(pipettes: number): string {
+  return `${String(Math.trunc(pipettes / 100_000))}.${String(pipettes % 100_000).padStart(5, "0")}`;
+}
+
+// A deterministic price per hour, so a test can tell which fetch wrote a cached hour.
+function hourPrice(at: Date): string {
+  return pipettePrice(100_000 + ((at.getTime() / HOUR_MS) % 997));
+}
+
+function tradingHours(from: Date, to: Date): Date[] {
+  return forexCandleSlots(from, to, "60m")
+    .map((slot) => new Date(Date.parse(slot.open)))
+    .filter((open) => open.getTime() >= from.getTime() && open.getTime() <= to.getTime());
+}
+
+// Twelve Data as its documentation and support article describe it, generated in code: closed
+// hours from `earliest` on, `outputsize` newest or a `start_date`..`end_date` window read in UTC,
+// and the 400 "No data is available" body for a window without a bar.
+function fakeTwelveData(serverNow: Date, earliest: Date, price: (at: Date) => string = hourPrice) {
+  const closed = (open: Date) => open.getTime() + HOUR_MS <= serverNow.getTime();
+  return vi.fn<typeof fetch>((input) => {
+    const url = requestUrl(input);
+    const start = url.searchParams.get("start_date");
+    const end = url.searchParams.get("end_date");
+    let hours: Date[];
+    if (start !== null && end !== null) {
+      hours = tradingHours(new Date(`${start}Z`), new Date(`${end}Z`));
+    } else {
+      const count = Number(url.searchParams.get("outputsize"));
+      hours = tradingHours(new Date(serverNow.getTime() - 300 * DAY_MS), serverNow)
+        .filter(closed)
+        .slice(-count);
+    }
+    const values = hours
+      .filter((open) => open.getTime() >= earliest.getTime() && closed(open))
+      .map((open) => {
+        const close = price(open);
+        return {
+          datetime: open.toISOString().slice(0, 19).replace("T", " "),
+          open: close,
+          high: close,
+          low: close,
+          close,
+        };
+      });
+    if (values.length === 0) {
+      return Promise.resolve(
+        Response.json(
+          {
+            code: 400,
+            message:
+              "No data is available on the specified dates. Try setting different start/end dates.",
+            status: "error",
+          },
+          { status: 400 },
+        ),
+      );
+    }
+    return Promise.resolve(
+      Response.json({
+        meta: { symbol: url.searchParams.get("symbol"), interval: "1h" },
+        values,
+        status: "ok",
+      }),
+    );
+  });
+}
+
+function hourlyRows(pair: ForexPair, hours: readonly Date[], price: (at: Date) => string) {
+  return hours.map((open) => bar(open.toISOString(), price(open)));
+}
+
+async function twelveDataUser(label: string, pairs: ForexPair[]) {
+  const db = getDb();
+  const owner = await newUser(label);
+  const repository = new ForexRepository(db, owner);
+  await repository.saveKey("twelve_data", KEY_A, SECRET);
+  await repository.setPairs(pairs);
+  return { db, owner, repository };
+}
+
+describe("forex backfill and quota", () => {
+  it("a sync of 10 stale pairs on Twelve Data sends 8 requests and reports 2 deferred by the minute quota", async () => {
+    const pairs: ForexPair[] = [
+      "EURUSD",
+      "GBPUSD",
+      "USDJPY",
+      "AUDUSD",
+      "USDCAD",
+      "USDCHF",
+      "EURJPY",
+      "USDBRL",
+      "NZDUSD",
+      "EURGBP",
+    ];
+    const { db, owner, repository } = await twelveDataUser("ten-pairs", pairs);
+    const stale = new Date("2026-12-02T19:00:00Z");
+    for (const pair of pairs) {
+      await repository.upsertHourlyBars("twelve_data", pair, hourlyRows(pair, [stale], hourPrice));
+    }
+    const fetchImpl = fakeTwelveData(NOW, new Date("2020-01-01T00:00:00Z"));
+
+    const result = await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    expect(await repository.creditsUsedToday("twelve_data", NOW)).toBe(8);
+    if (result.status !== "ok") throw new Error("expected a refresh");
+    const deferred = result.pairs.filter((entry) => entry.outcome === "deferred");
+    expect(deferred.map((entry) => [entry.pair, entry.deferred])).toEqual([
+      ["NZDUSD", "quota_minute"],
+      ["EURGBP", "quota_minute"],
+    ]);
+    expect(result.pairs.filter((entry) => entry.outcome === "updated")).toHaveLength(8);
+    expect(result.retryAfterSeconds).toBe(60);
+  });
+
+  it("a backfill completes in 3 requests per pair", async () => {
+    const { db, owner, repository } = await twelveDataUser("backfill", ["EURUSD"]);
+    const fetchImpl = fakeTwelveData(NOW, new Date("2020-01-01T00:00:00Z"));
+
+    const results = [];
+    for (let run = 0; run < 4; run += 1) {
+      results.push(await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET }));
+    }
+
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const asked = fetchImpl.mock.calls.map(([input]) => requestUrl(input).searchParams);
+    expect(asked.map((params) => params.has("start_date"))).toEqual([false, true, true]);
+    expect(
+      results.map((result) => (result.status === "ok" ? result.pairs[0]?.history : null)),
+    ).toEqual([
+      { months: 9, complete: false },
+      { months: 19, complete: false },
+      { months: 24, complete: true },
+      { months: 24, complete: true },
+    ]);
+    const [coverage] = await repository.coverage("twelve_data");
+    expect(coverage?.first).toEqual(new Date("2024-12-02T23:00:00Z"));
+    const expected = tradingHours(
+      new Date("2024-12-02T23:00:00Z"),
+      new Date("2026-12-02T21:00:00Z"),
+    );
+    expect(coverage?.bars).toBe(expected.length);
+  });
+
+  it("a pair 400 days behind is caught up with no hole and no cached hour deleted", async () => {
+    const { db, owner, repository } = await twelveDataUser("catch-up", ["EURUSD"]);
+    const seeded = tradingHours(
+      new Date(NOW.getTime() - 405 * DAY_MS),
+      new Date(NOW.getTime() - 400 * DAY_MS),
+    );
+    const seededPrice = () => "1.50000";
+    await repository.upsertHourlyBars(
+      "twelve_data",
+      "EURUSD",
+      hourlyRows("EURUSD", seeded, seededPrice),
+    );
+    // The provider holds nothing before the cache's oldest hour: the backfill page finds no bar.
+    const fetchImpl = fakeTwelveData(NOW, new Date(NOW.getTime() - 403 * DAY_MS));
+
+    for (let run = 0; run < 3; run += 1) {
+      await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+    }
+
+    const first = seeded[0];
+    if (!first) throw new Error("test setup: no seeded hour");
+    const cached = await repository.hourlyBars("twelve_data", "EURUSD");
+    const expected = tradingHours(first, new Date("2026-12-02T21:00:00Z"));
+    expect(cached.map((row) => row.time)).toEqual(expected.map((open) => open.toISOString()));
+    const byTime = new Map(cached.map((row) => [row.time, row.mid.close]));
+    for (const open of seeded.slice(0, -1)) expect(byTime.get(open.toISOString())).toBe("1.50000");
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(await repository.pairStates("twelve_data", ["EURUSD"])).toEqual([
+      expect.objectContaining({ exhausted: true }),
+    ]);
+  });
+
+  it("an overlapping fetch rewrites the newest cached hour", async () => {
+    const { db, owner, repository } = await twelveDataUser("overlap", ["EURUSD"]);
+    const newest = new Date("2026-12-02T19:00:00Z");
+    await repository.upsertHourlyBars("twelve_data", "EURUSD", [
+      bar(newest.toISOString(), "1.50000"),
+    ]);
+    const fetchImpl = fakeTwelveData(NOW, new Date("2026-12-02T12:00:00Z"));
+
+    await refreshForexData(db, owner, { fetchImpl, now: NOW, secret: SECRET });
+
+    const cached = await repository.hourlyBars("twelve_data", "EURUSD");
+    const rewritten = cached.find((row) => row.time === newest.toISOString());
+    expect(rewritten?.mid.close).toBe(hourPrice(newest));
+    expect(rewritten?.mid.close).not.toBe("1.50000");
+  });
+
+  it("user A never reads, marks or purges user B's backfill state", async () => {
+    const db = getDb();
+    const userA = await newUser("backfill-a");
+    const userB = await newUser("backfill-b");
+    const repoB = new ForexRepository(db, userB);
+    await repoB.upsertHourlyBars("twelve_data", "EURUSD", [
+      bar("2026-12-01T20:00:00.000Z", "1.08"),
+    ]);
+    await repoB.markExhausted("twelve_data", "EURUSD", new Date("2026-12-01T20:00:00Z"), NOW);
+
+    const repoA = new ForexRepository(db, userA);
+    expect(await repoA.pairStates("twelve_data", ["EURUSD"])).toEqual([
+      { pair: "EURUSD", latestBar: null, oldestBar: null, exhausted: false },
+    ]);
+    await repoA.markExhausted("twelve_data", "GBPUSD", NOW, NOW);
+    await repoA.setPairs(["GBPUSD"]);
+    await repoA.removeKey("twelve_data");
+
+    expect(await repoB.pairStates("twelve_data", ["EURUSD"])).toEqual([
+      expect.objectContaining({ pair: "EURUSD", exhausted: true }),
+    ]);
+    expect(
+      await db.select().from(forexBackfillState).where(eq(forexBackfillState.userId, userB.id)),
+    ).toHaveLength(1);
+  });
+
+  it("the backfill state goes with the key and with the pair", async () => {
+    const { db, owner, repository } = await twelveDataUser("backfill-purge", ["EURUSD", "GBPUSD"]);
+    await repository.markExhausted("twelve_data", "EURUSD", NOW, NOW);
+    await repository.markExhausted("twelve_data", "GBPUSD", NOW, NOW);
+    const states = () =>
+      db
+        .select({ pair: forexBackfillState.pair })
+        .from(forexBackfillState)
+        .where(eq(forexBackfillState.userId, owner.id));
+
+    await repository.setPairs(["EURUSD"]);
+    expect(await states()).toEqual([{ pair: "EURUSD" }]);
+
+    await repository.saveKey("twelve_data", KEY_B, SECRET);
+    expect(await states()).toEqual([]);
+
+    await repository.markExhausted("twelve_data", "EURUSD", NOW, NOW);
+    await repository.removeKey("twelve_data");
+    expect(await states()).toEqual([]);
   });
 });
