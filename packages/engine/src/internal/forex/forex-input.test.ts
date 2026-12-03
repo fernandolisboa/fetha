@@ -150,4 +150,23 @@ describe("forex input checks (ADR-0088, whole-call errors)", () => {
       ),
     ).toBeNull();
   });
+
+  it("never echoes the caller's string, whatever its length", () => {
+    const long = "X".repeat(10_000);
+    expect(instrumentError(instrument(long), "instrument")).toEqual({
+      code: "invalid_input",
+      path: "instrument.pair",
+      message: "not a forex pair",
+    });
+    expect(accountError({ currency: long as never })).toEqual({
+      code: "invalid_input",
+      path: "account.currency",
+      message: "not a supported account currency",
+    });
+    expect(instantError(long, "at")).toEqual({
+      code: "invalid_input",
+      path: "at",
+      message: "not a valid instant",
+    });
+  });
 });

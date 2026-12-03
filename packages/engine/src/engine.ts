@@ -10,6 +10,7 @@ import type {
   Evaluation,
   ForexAccountValuation,
   ForexCalendar,
+  ForexBacktestRun,
   ForexCalendarInput,
   ForexOperationPricing,
   ImpliedVolatilityIndex,
@@ -27,6 +28,7 @@ import type {
   Provenance,
   Result,
   RunBacktestInput,
+  RunForexBacktestInput,
   Score,
   ScoreInput,
   SettlementProposal,
@@ -36,6 +38,7 @@ import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
 import { markForexAccount as computeMarkForexAccount } from "./internal/forex/mark-forex-account";
 import { priceForexOperation as computePriceForexOperation } from "./internal/forex/price-forex-operation";
@@ -129,5 +132,9 @@ export const engine: Engine = {
 
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>> {
     return Promise.resolve(computeMarkForexAccount(input, provenanceBaseFor(input.view)));
+  },
+
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>> {
+    return Promise.resolve(computeForexBacktestRun(input, provenanceBaseFor(input.view)));
   },
 };

@@ -18,8 +18,8 @@ tickets.
 
 ## Decision
 
-The engine exposes one `Engine` interface with exactly ten methods (fourteen since the `assetReading`
-and ADR-0088 addenda below), one constant
+The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
+ADR-0088 and ADR-0089 addenda below), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -69,6 +69,7 @@ import type {
   ForexInstrument,
   ForexPair,
   ForexSize,
+  ForexStrategyDefinition,
   ForexTimeframe,
   ForexUnits,
   IndicatorSpec,
@@ -169,7 +170,11 @@ export type NoteCode =
   | "roll_no_series_match"
   | "roll_refused_limit_breach"
   | "spread_not_modeled"
-  | "swap_not_modeled";
+  | "swap_not_modeled"
+  | "forex_costs_simplified"
+  | "intrabar_stop_assumed"
+  | "swap_rounded_to_zero"
+  | "missing_bars";
 export const noteCodes = [
   "european_pricing",
   "dividend_yield_defaulted",
@@ -204,6 +209,10 @@ export const noteCodes = [
   "roll_refused_limit_breach",
   "spread_not_modeled",
   "swap_not_modeled",
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
 ] as const satisfies readonly NoteCode[];
 
 export type Note = { code: NoteCode; message: string };
@@ -1038,6 +1047,8 @@ export const forexDefaults = {
   stopOutLevel: "0.5",
   rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
   swapDayCount: 365,
+  slippagePips: "0.5",
+  sessionsPerYear: 260,
 } as const;
 
 export type ForexOperationPricing = {
@@ -1117,6 +1128,120 @@ export type ForexAccountValuation = {
   notes: Note[];
   provenance: Provenance;
 };
+
+export type ForexStrategyVersion = { id: string; definition: ForexStrategyDefinition };
+export type ForexBacktestConfig = {
+  strategy: ForexStrategyVersion;
+  instrument: ForexInstrument;
+  account: ForexAccount;
+  period: { from: SessionDate; to: SessionDate };
+  initialCapital: MinorUnits;
+  slippagePips: DecimalString;
+  walkForward: { windowSessions: number } | null;
+};
+export type RunForexBacktestInput = { view: MarketView; config: ForexBacktestConfig };
+
+export type ForexCloseReason =
+  "stop" | "target" | "condition" | "opposite_signal" | "time" | "stop_out" | "period_end";
+export const forexCloseReasons = [
+  "stop",
+  "target",
+  "condition",
+  "opposite_signal",
+  "time",
+  "stop_out",
+  "period_end",
+] as const satisfies readonly ForexCloseReason[];
+
+export type ForexMissedEntryReason = "conflicting_sides" | "levels_crossed" | "unsizeable";
+export const forexMissedEntryReasons = [
+  "conflicting_sides",
+  "levels_crossed",
+  "unsizeable",
+] as const satisfies readonly ForexMissedEntryReason[];
+export type ForexMissedEntry = {
+  signalAt: Instant;
+  side: Side | null;
+  reason: ForexMissedEntryReason;
+};
+
+export type ForexSimulatedOperation = {
+  id: string;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  signalAt: Instant;
+  openedAt: Instant;
+  entryReference: DecimalString;
+  entry: DecimalString;
+  stop: DecimalString;
+  target: DecimalString | null;
+  risk: AccountMoney;
+  limitedBy: ForexSizeLimit;
+  closedAt: Instant;
+  exitReference: DecimalString;
+  exit: DecimalString;
+  closeReason: ForexCloseReason;
+  pricePnl: AccountMoney;
+  swap: ForexSwapAccrual | null;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  pnl: AccountMoney;
+};
+export type ForexEquityPoint = {
+  session: SessionDate;
+  at: Instant;
+  equity: AccountMoney;
+  cash: AccountMoney;
+  drawdown: DecimalString;
+};
+export type ForexBacktestMetrics = {
+  sessions: number;
+  operations: number;
+  totalReturn: DecimalString;
+  cagr: DecimalString | null;
+  maxDrawdown: DecimalString;
+  sharpe: DecimalString | null;
+  winRate: DecimalString | null;
+  profitFactor: DecimalString | null;
+  exposure: DecimalString;
+  stopOuts: number;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  swap: AccountMoney;
+};
+export type ForexWalkForwardWindow = {
+  from: SessionDate;
+  to: SessionDate;
+  metrics: ForexBacktestMetrics;
+};
+export type ForexSignalLevelKind = "distance" | "level";
+export const forexSignalLevelKinds = [
+  "distance",
+  "level",
+] as const satisfies readonly ForexSignalLevelKind[];
+export type ForexSignalLevel =
+  { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
+export type ForexEntrySignal = {
+  side: Side;
+  at: Instant;
+  session: SessionDate;
+  stop: ForexSignalLevel;
+  target: ForexSignalLevel | null;
+  indicators: IndicatorReading[];
+};
+export type ForexBacktestRun = {
+  config: ForexBacktestConfig;
+  operations: ForexSimulatedOperation[];
+  missedEntries: ForexMissedEntry[];
+  equityCurve: ForexEquityPoint[];
+  metrics: ForexBacktestMetrics;
+  walkForward: ForexWalkForwardWindow[] | null;
+  signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+export const MAX_FOREX_BACKTEST_BARS = 20000;
 
 export type DataWindowInput = {
   strategy: StrategyVersion;
@@ -1226,6 +1351,7 @@ export interface Engine {
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
 }
 ```
 
@@ -3792,3 +3918,51 @@ ADR-0088's candle rule through `forexViewError` at the input's `at`, `iv_rank` i
 pipette scale instead of `PRICE_SCALE`; `rsi` and `adx` keep `RATIO_SCALE`. Without it nothing
 changes, byte for byte. The method count and `ENGINE_VERSION` are unchanged, and the forex half of
 I5 is asserted for `indicators` in `forex-view-invariants.property.test.ts`.
+
+## Addendum: the forex backtest: `runForexBacktest` (2026-12-03, #414, see ADR-0089)
+
+A fifteenth method joins `Engine`:
+`runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>`, one call
+over one `MarketView` that walks a pair's bars at a forex strategy's timeframe (section 5 of
+ADR-0089) and returns the whole run. It has no checkpoint and no `seed`: a run is bounded by an
+indicator work budget, a period bound and `MAX_FOREX_BACKTEST_BARS` (all engine-enforced, ADR-0089
+section 5) instead of chunked, since chunking would add resume state to this interface for a run
+the budget keeps under the route's `maxDuration`; and the loop draws no random number. ADR-0089 holds
+the rules, their references and the reasons behind them.
+
+New types, spelled as ADR-0089 section 4 gives them: `ForexStrategyVersion`,
+`ForexBacktestConfig`, `RunForexBacktestInput`, `ForexMissedEntry`, `ForexSimulatedOperation`,
+`ForexEquityPoint`, `ForexBacktestMetrics`, `ForexWalkForwardWindow`, `ForexSignalLevel`,
+`ForexEntrySignal` and `ForexBacktestRun`, plus three closed vocabularies with their `as const`
+arrays: `ForexCloseReason`/`forexCloseReasons`, `ForexMissedEntryReason`/`forexMissedEntryReasons`
+and `ForexSignalLevelKind`/`forexSignalLevelKinds`. The strategy document itself (`ForexStrategyDefinition`)
+is Zod in `packages/contracts/src/forex-strategy.ts`, and `api.ts` imports its type only; the
+engine mirrors its coherence rules and the schema bounds it cannot trust, refusing them as
+`invalid_input` at the path the schema reports. `NoteCode` gains `forex_costs_simplified`,
+`intrabar_stop_assumed`, `swap_rounded_to_zero` and `missing_bars`, appended at the end of
+`noteCodes` and mirrored in contracts' `noteCodeSchema` and the web's note strings.
+`forexDefaults` gains `slippagePips: "0.5"` and `sessionsPerYear: 260`; the latter is public
+because #415's report states the annualization basis beside the annualized return and Sharpe. `Capabilities` gains
+nothing beyond the indicator kinds and `240m` ADR-0089 already added.
+
+`MAX_FOREX_BACKTEST_BARS` (20,000) is the first numeric bound the frozen interface exports. Every
+earlier bound stays internal because only the engine enforces it; this one the web also needs,
+since it caps a request before fetching bars, and the one copy lives where it is enforced. A run
+handed more bars than that is `invalid_input`. The bound caps the bars a call is handed, not its
+cost; the work budget and the period bound (`READING_WORK_BUDGET` and the slot limit) stay
+engine-internal, since only the engine knows each indicator's warm-up window. The budget counts
+the bars a run walks, from the period's first bar to its end, times each reading's window weighted
+by kind (`bollinger_*` 12); warm-up bars are read, not walked. Measured on one core of the
+development machine, the slowest admitted run is `rsi(1..21)` over 20,000 walked `60m` bars, 85 s,
+and the three reference strategies at 20,000 walked bars take 8.8 s, 7.9 s and 66.1 s (ADR-0089
+section 5).
+
+The method follows the frozen view-reading shape: the `row.asOf <= at` visibility rule with the
+run's end instant as `at`, `Provenance` on the artifact whose `truncated` reports the view's
+candles and quotes against the pair and its conversion candidates (ADR-0088 section 5), and no
+read of `view.calendar`. I1 (with only `provenance.truncated` changing), I3, I4, I5 and I7 (prefix
+consistency up to a session `D`) are asserted for it in
+`forex-backtest-invariants.property.test.ts`.
+
+`ENGINE_VERSION` stays `0.21.0` (ADR-0089 section 13): the run is not persisted by #414, nothing
+checkpointed changes shape, and no B3 path reads anything new, so the B3 goldens are untouched.

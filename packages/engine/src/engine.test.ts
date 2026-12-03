@@ -12,6 +12,7 @@ import type {
   PriceForexOperationInput,
   ProposeSettlementInput,
   RunBacktestInput,
+  RunForexBacktestInput,
   ScoreInput,
   StrategyVersion,
 } from "./api";
@@ -572,5 +573,64 @@ describe("engine", () => {
       minorUnits: 100000,
     });
     expect(result.ok && result.value.provenance.engineVersion).toBe(ENGINE_VERSION);
+  });
+
+  it("runs a forex backtest end to end through the Engine interface, provenance stamped (ADR-0089)", async () => {
+    const candle = (session: string, close: string) => ({
+      ticker: "EURUSD",
+      timeframe: "D1" as const,
+      session,
+      asOf: `${session}T21:00:00.000Z`,
+      open: decimalString(close),
+      high: decimalString(close),
+      low: decimalString(close),
+      close: decimalString(close),
+      tradedQuantity: 0,
+    });
+    const result = await engine.runForexBacktest({
+      view: {
+        ...emptyView,
+        candles: [candle("2024-07-01", "1.1000"), candle("2024-07-02", "1.1010")],
+        dataVersion: "fx-1",
+        datasetNotes: ["fx"],
+      },
+      config: {
+        strategy: {
+          id: "fx",
+          definition: {
+            instrument: "fx_pair",
+            name: "never",
+            timeframe: "D1",
+            long: {
+              entry: {
+                kind: "compare",
+                left: { kind: "price", field: "close" },
+                comparator: ">",
+                right: { kind: "constant", value: decimalString("2") },
+              },
+              exit: [{ kind: "stop", level: { kind: "pips", pips: decimalString("50") } }],
+            },
+            sizing: { kind: "fixed_risk", fraction: decimalString("0.01") },
+          },
+        },
+        instrument: { pair: "EURUSD", spreadPips: decimalString("1") },
+        account: { currency: "USD" },
+        period: { from: "2024-07-01", to: "2024-07-02" },
+        initialCapital: 100000 as MinorUnits,
+        slippagePips: decimalString("0.5"),
+        walkForward: null,
+      },
+    } satisfies RunForexBacktestInput);
+    expect(result.ok && result.value.equityCurve.map((point) => point.equity)).toEqual([
+      { currency: "USD", minorUnits: 100000 },
+      { currency: "USD", minorUnits: 100000 },
+    ]);
+    expect(result.ok && result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "fx-1",
+      datasetNotes: ["fx"],
+    });
   });
 });

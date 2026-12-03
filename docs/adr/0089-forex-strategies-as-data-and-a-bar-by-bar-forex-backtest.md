@@ -84,8 +84,23 @@ the array as written, and nothing that stores, copies or edits a definition sort
 `stop` and `target` in the array means nothing: they rest inside the bar (section 7).
 
 **Coherence** (a `superRefine` on the schema, mirrored by the engine, which receives types and
-returns `invalid_input` with the same path; a web conformance test runs both over one fixture
-matrix, as `coherence-conformance.test.ts` does for B3):
+returns `invalid_input`; `forex-coherence-conformance.test.ts` in `apps/web` runs both over one
+fixture matrix, as `coherence-conformance.test.ts` does for B3, and holds both layers). The engine
+checks the definition at the input edge, before it reads the view, bounds before coherence, and
+returns the first issue as `invalid_input` under `config.strategy.definition`. Besides the
+coherence rules it mirrors what the schema bounds, because a run must never throw on it: an
+`instrument` other than `fx_pair`, a `name` of 0 or more than 120 Unicode code points (the unit
+`z.string().max()` counts in, so both sides admit and refuse the same names), `sizing.fraction`
+(checked in the schema's order, before coherence), the indicator minimums (a length of at least 1,
+a Bollinger length of at least 2 with positive `deviations`), a malformed condition constant, a
+condition deeper than 6 (contracts' `MAX_CONDITION_DEPTH`), a definition holding more than 200
+condition nodes (`MAX_FOREX_CONDITION_NODES`, counted across both sides' entry conditions and
+`condition` exits) and, outside the definition, a `config.strategy.id` outside 1 to 128 characters (at
+`config.strategy.id`, since every operation's id repeats it). The ADR-0049 maxima stay
+a write-edge rule. For a coherence issue the engine's path and message equal the contracts ones.
+For a bound the two refuse the same definition with one path a prefix of the other: the engine
+reports a level's or exit's own path with its own wording, and for a bound inside a condition the
+condition's path, while contracts' decimal-length refine reports at the root. The rules:
 
 - at least one of `long` and `short`;
 - each side has exactly one `stop` (`fixed_risk` sizes from it, ADR-0088 section 6) and at most
@@ -96,14 +111,18 @@ matrix, as `coherence-conformance.test.ts` does for B3):
 - no `iv_rank` anywhere.
 
 `forexStrategyDefinitionInputSchema` adds the indicator bounds of ADR-0049 (including an `atr`
-level's `length`) at the write edge; stored definitions keep parsing with the plain schema.
+level's `length`), the 32-character cap on decimal strings and the 200-node cap at the write edge;
+stored definitions keep parsing with the plain schema. The engine refuses an over-long decimal and
+an over-wide definition on every run, stored or not, and counts nodes before it checks depth, so a
+tree that breaks both bounds is refused for its node count at `config.strategy.definition`.
 
 **Refusal in both directions.** Both documents are strict objects. A forex definition carrying
 an option-leg field (`structureId`, `strikes`, `expiry`, `adjustments`) or a B3 exit kind fails
 `forexStrategyDefinitionSchema` at that path; a B3 definition carrying `instrument`, `long`,
 `short`, a forex exit kind or `240m` fails `strategyDefinitionSchema`. These are the
 "strategy-coherence" acceptance tests: `forex-strategy.test.ts` ("refuses an option leg on an
-fx_pair") and `strategy-definition.test.ts` ("refuses fx_pair fields on a B3 definition").
+fx_pair") and `strategy-definition.test.ts` ("refuses instrument: fx_pair on a B3 definition", with separate
+tests for `long`, `short`, a forex exit kind and `240m`).
 `instrument: "fx_pair"` is the new instrument kind the acceptance criterion names. Its readers in
 #414 are the two schemas: the forex schema requires the literal, so a B3 definition handed to it
 fails at `instrument` rather than at some later field, and the strict B3 schema refuses the key,
@@ -163,8 +182,8 @@ over `DX`), so each stage gets ADR-0048's `6N`. At `6N` the truncation shows: me
 committed `adx` at length 14, a reading over its 84-bar window differs from the same reading over
 400 bars by 0.52 ADX points when a regime change sits about 84 bars back, against 0.0007 at
 `12N`. Half a point is enough to flip the mean-reversion gate `adx(14) < 20` against a chart the
-user compares with. ADR-0049's write-edge bound still caps the cost: at most `12 × 500` = 6,000
-bars per reading. In B3 paths the windowed kinds (`donchian_*`,
+user compares with. ADR-0049's write-edge bound caps one reading at `12 × 500` = 6,000 bars; what
+bounds the cost of a whole run is section 5 ("What bounds a run"). In B3 paths the windowed kinds (`donchian_*`,
 `bollinger_*`) follow ADR-0050's strict session window as `sma` does, and `adx` follows ADR-0048's
 fixed trailing window as `atr` does (`reading-at.ts`, `lastRecursiveValue`); no existing kind's
 reading changes. Forex readings are section 5's.
@@ -195,7 +214,8 @@ creates a type; the two timeframe columns, `candles.timeframe` (`market-data/sch
 **Files the change forces**, from a search for `Record<Timeframe`, `timeframes` and switches on a
 timeframe: in `apps/web`, only `modules/strategies/editor/strategy-editor-form.tsx`, which imports
 `timeframes` for its select and must take `strategyTimeframes` (the forex module's own
-`forex-calendar.ts` switches on its local `ForexTimeframe` stub and is untouched); in the engine,
+`forex-calendar.ts` takes its `ForexTimeframe` from `forex-types.ts`, which has re-exported the
+contracts type since #425 replaced its local stub, so `240m` reaches it with no change there); in the engine,
 `internal/data-window.ts`, `internal/forex/forex-view.ts`, `internal/vocabularies.ts` and the
 test `invariants/data-window-sufficiency.property.test.ts`; in contracts, `timeframe.ts` and
 `strategy-definition.ts`.
@@ -305,7 +325,7 @@ type ForexBacktestMetrics = {
   swap: AccountMoney; // net, signed
 };
 type ForexWalkForwardWindow = { from: SessionDate; to: SessionDate; metrics: ForexBacktestMetrics };
-type ForexLevelKind = "distance" | "level";
+type ForexSignalLevelKind = "distance" | "level";
 type ForexSignalLevel =
   | { kind: "distance"; distance: DecimalString } // price units, from an atr or pips level
   | { kind: "level"; price: DecimalString }; // from an indicator level, read at the signal bar
@@ -331,11 +351,17 @@ type ForexBacktestRun = {
 const MAX_FOREX_BACKTEST_BARS = 20000;
 ```
 
+`ForexEntrySignal.indicators` holds the readings at the last bar of the side's entry-condition
+specs, then its stop level's spec, then its target level's spec, deduplicated; an `atr` level
+contributes its `atr(length)` spec, a `pips` level none.
+
 The closed unions get their `as const` arrays (`forexCloseReasons`, `forexMissedEntryReasons`,
-`forexLevelKinds`), asserted by `api.test.ts`. `MAX_FOREX_BACKTEST_BARS` bounds one call (section 5,
-Inputs): #412's cache holds at most 730 days, about 518 sessions or 12,400 hourly bars, the largest
-series a run can be handed, and 20,000 leaves room for warm-up and a longer retention without
-letting a crafted view run unbounded. The ceiling bounds one call, not how often a user calls:
+`forexSignalLevelKinds`), asserted by `api.test.ts`. `MAX_FOREX_BACKTEST_BARS` bounds the bars one
+call is handed (section 5, Inputs): #412's cache holds at most 730 days, about 518 sessions or
+12,400 hourly bars, the largest series a run can be handed, and 20,000 leaves room for warm-up and
+a longer retention. It is public because the web caps a request before fetching bars and the one
+copy lives where it is enforced. It does not bound a run's cost: the indicator work budget does
+(section 5, "What bounds a run"). The bound is on one call, not on how often a user calls:
 #415's route that runs it must be authenticated, scoped to the session's user and rate-limited, as
 every route that runs engine work for a user is. `forexDefaults` gains `slippagePips: "0.5"` and
 `sessionsPerYear: 260` (sections 6 and 9). `IndicatorsInput` gains `instrument?` (section 2).
@@ -348,9 +374,46 @@ forex loop draws no random number (YAGNI; ADR-0013's `seed` exists for a future 
 **Inputs.** `invalid_input` for anything the contracts schemas would refuse, for coherence
 (section 1), for `period.from > period.to` or a period outside 1987-01-01..2099-12-31, a
 non-positive `initialCapital`, a negative `slippagePips`, a non-positive `windowSessions`,
-**an instrument without `spreadPips`** (section 6), and more than `MAX_FOREX_BACKTEST_BARS`
-bars in `B` (below; section 4). The run's end instant `end` is the close of
-the last forex session at or before `period.to`.
+**an instrument without `spreadPips`** (section 6), a period holding more slots than the
+period bound allows, more than `MAX_FOREX_BACKTEST_BARS` bars in `B` (below; section 4), and an
+indicator work estimate above the budget, all three under "What bounds a run". The run's end
+instant `end` is the close of the last forex session at or before `period.to`.
+
+**What bounds a run.** Three bounds, each refused as `invalid_input` before the loop's first
+reading.
+
+- **Indicator work budget** (`internal/forex/forex-reading-work.ts`). The loop recomputes each
+  distinct reading from its whole trailing window at every bar it walks (ADR-0048: a recursive
+  reading must not depend on history before its window), and a reading costs its own window
+  whatever history precedes it, so a run costs the bars walked times the sum of the windows. The
+  engine estimates `work = bars walked × Σ over distinct specs of (warmUpCandleCount × weight)`,
+  the bars walked running from the period's first bar to its end (the warm-up bars before it are
+  read, never walked), and refuses above `READING_WORK_BUDGET` (120,000,000), at
+  `config.strategy.definition`, before any reading is computed. The weights per window candle are
+  `donchian_*` 1, `ema` 2, `sma`, `atr` and `rsi` 4, `bollinger_*` 12 and `adx` 24. Measured on
+  2026-12-03 on one core of the development machine (a reference machine: a Vercel function may
+  be slower), a unit costs at most about a microsecond. Alone, the worst cost of a unit over
+  lengths 1 to 500 is `ema` 1.03 µs (at length 2), `rsi` 0.91, `atr` 0.91, `adx` 0.80,
+  `donchian_*` 0.79, `bollinger_*` 0.68 and `sma` 0.50, mostly the fixed cost of one reading on
+  short windows; inside a run a unit costs 0.5 to 0.8 µs. The slowest admitted run measured is
+  `rsi(1..21)` over 20,000 walked `60m` bars (110.9M units): 85 s. At the budget, 398
+  `bollinger_*(3)` specs that differ only in `deviations` (8,375 walked bars) take 63 s and
+  `ema(1..44)` over 20,000 walked bars 59 s. At 20,000 walked bars the reference strategies cost:
+  trend 29.6M units (8.8 s), Donchian 10.9M (7.9 s), mean reversion 108.16M (66.1 s); `adx(500)`
+  over 20,000 walked bars is refused (about 98 ms per bar, about 1,400 s). The constants are
+  engine-internal and not in the frozen block: only the engine knows `warmUpCandleCount`, so the
+  web cannot compute the estimate. A budget and not a checkpoint, because chunking would add
+  resume state to the frozen interface for a run the budget keeps under the route's
+  `maxDuration`.
+- **Period bound.** A period whose sessions hold more than `2 × MAX_FOREX_BACKTEST_BARS` slots of
+  the strategy's timeframe is refused at `config.period`: the curve, the walk-forward windows and
+  the `missing_bars` count scale with the period, not with the bars. `D1` never binds (1987 to
+  2099 holds 29,319 sessions), `240m` binds past 6,666 sessions and `60m` past 1,666.
+- **Bars.** More than `MAX_FOREX_BACKTEST_BARS` bars in `B` (section 4).
+
+Forex decimal inputs are at most 32 characters, in a forex definition (condition constants,
+`deviations`, `pips`, `multiple`, `sizing.fraction`) and in every forex decimal input, since the
+cap sits in `parseDecimalInput`, which #413's methods share.
 
 **The candle guard (question 10).** `runForexBacktest` never reads `view.calendar`, like the two
 #413 methods: sessions, slots and rollovers come from the rule, so ADR-0088's demand that a
@@ -394,8 +457,8 @@ not for forex readings, and `CONTEXT.md`'s invariant says so (Delivery, part 2).
    follow section 6. An operation's `openedAt` and a market exit's `closedAt` are `o_t`.
 2. **Intrabar exits on bar `t`**, for an operation whose `openedAt <= o_t` (so the bar it was
    filled in counts: it opened at that bar's first price, and ADR-0088 exposes an operation to
-   "candles that open at or after its fill"): the stop and target of section 7, then the
-   stop-out of section 8. `closedAt` is `c_t`; the exit's own instant inside the bar is unknown.
+   "candles that open at or after its fill"): the stop and target of section 7 and the
+   stop-out of section 8, in the order section 8 gives. `closedAt` is `c_t`; the exit's own instant inside the bar is unknown.
 3. **Swap.** An operation is booked every rollover `r` with `openedAt < r <= o_x`, where `o_x` is
    the open of the bar it exits in (market or intrabar alike), or up to the last bar's close when
    it is still held at the end. Rollovers fall on slot boundaries (every slot starts at 17:00 New
@@ -415,12 +478,16 @@ not for forex readings, and `CONTEXT.md`'s invariant says so (Delivery, part 2).
      readings at `t` (an `atr` or `pips` level is a distance, applied at the fill to the fill
      bar's `entryReference`, its open mid, never to the fill price `entry`; an `indicator` level
      is a price), and the equity of step 4 as the sizing capital. A level whose reading is
-     `null` leaves the entry untaken and unrecorded, as an `unknown` condition is.
+     `null` leaves the entry untaken and unrecorded, as an `unknown` condition is. No entry is
+     queued at a bar before the first tradable bar (section 9), even when one side's own readings
+     are already known: such a signal is neither taken nor recorded as missed, which keeps the
+     warm-up sessions flat at `initialCapital`.
 6. **Last bar of `P`.** No order is queued. An open operation is closed at `c_t` at the close mid
    with reason `period_end`: a valuation, not a trade, so no spread or slippage on that side, its
    swap booked through `c_t` (B3's `period_end` rule, ADR-0013 "Simulated operations"). The
    entries the bar signals, read as if flat, are reported as `signalAtEnd` (both true, or a level
-   `null`: `null`). A signal at the end has no fill, so an `atr` or `pips` level has no price
+   `null`: `null`; `null` as well while the last bar is before the first tradable bar). A signal
+   at the end has no fill, so an `atr` or `pips` level has no price
    yet: it is reported as `{ kind: "distance" }`, in price units at the pipette scale, and #415
    applies it to the price it quotes the idea at, by the same rule as the run's fills (a
    distance from the entry reference). An `indicator` level is `{ kind: "level" }`, the price
@@ -464,28 +531,35 @@ level `± s ÷ 2` with no slippage. A `period_end` mark pays neither on its exit
   not a sourced figure: zero would be the "ideal" run ADR-0004 forbids, and a D1 strategy fills
   at the session's open, which is the 17:00 New York roll, the thinnest hour of the day. #415
   shows the value and lets the user change it.
-- **Swap.** Booked per rollover by #413's own booking: `bookSwap` in `mark-forex-account.ts` is
-  split into a one-rollover booking that both `markForexAccount` and the loop call, with
-  `markForexAccount`'s tests unchanged as the guard. No swap rates on the instrument: nothing is
+- **Swap.** Booked per rollover by #413's own booking: `bookSwap` in `mark-forex-account.ts` now
+  sums a one-rollover booking, `bookRollover` in `swap-booking.ts`, that both `markForexAccount`
+  and the loop call, with `markForexAccount`'s tests unchanged as the guard. No swap rates on the instrument: nothing is
   charged, `swap` is `null` on every operation and the run carries `swap_not_modeled`. A booking
   that needs a price and has none visible at its rollover makes the run `insufficient_data`
   (`needed` names the pair and its conversion candidates): a run cannot carry unknown cash.
   Any booking that rounded to zero adds `swap_rounded_to_zero` (ADR-0088's demand).
-- **Conversion.** ADR-0088 section 5 at the fill's instant: the own-pair step at the fill's
+- **Conversion.** ADR-0088 section 5 at the instant of the fill: the own-pair step at the fill's
   reference mid, other pairs at their latest reading visible at that instant (a stale one used
-  and flagged `stale_price`); no route at all is `insufficient_data`.
+  and flagged `stale_price`); no route at all is `insufficient_data`. An entry and a market exit
+  at an open read at `o_t`, the fill's own instant. A close inside a bar (stop, target, stop-out)
+  reads swap bookings and other pairs' prices at the bar's open `o_t`, and the own-pair step at
+  the exit reference; reading at `c_t` would let prices from later in the bar into the exit. The
+  `period_end` valuation reads at `c_t`, where it is marked.
 - **Figures.** With `c` the conversion at exit, each rounded once (ADR-0088 section 3):
 
   ```
   pricePnl = (exit − entry) × units × c         (buy)
   pricePnl = (entry − exit) × units × c         (sell)
   pnl = pricePnl + Σ swap bookings
-  spread = spreadPips × pipSize × units × c
-  slippage = slippagePips × pipSize × units × c × (market fills of the operation)
+  spread = (s ÷ 2) × units × c × (fills of the operation that pay half a spread)
+  slippage = g × units × c × (market fills of the operation)
   ```
 
-  Spread and slippage are already inside `entry` and `exit`; their lines say how much, as B3's
-  `slippage` metric does. Cash changes only when an operation closes, by `pnl`.
+  An operation's `spread` charges half a spread per fill that pays one: a market entry and a
+  market exit a full spread together, a target's limit fill half, a `period_end` valuation none on
+  its side. Its `slippage` counts one slippage per market fill. Spread and slippage are already
+  inside `entry` and `exit`; their lines say how much, as B3's `slippage` metric does. Cash
+  changes only when an operation closes, by `pnl`.
 
 - **Sizing.** `fixed_risk` by ADR-0088 section 6's `unitsByRisk`, with `capital` the equity at
   the signal bar's close (never a declared capital), `budget = capital × fraction`, the entry at
@@ -496,11 +570,18 @@ level `± s ÷ 2` with no slippage. A `period_end` mark pays neither on its exit
   risk = (|entryReference − stop| + s + 2g) × units × c_entry
   ```
 
-  Zero units, or a capital at or below zero, is a missed entry `unsizeable`. A stop not strictly
-  on the losing side of the fill's mid, or a target not strictly on the winning side, is
-  `levels_crossed` (an `atr` reading of zero gives a zero distance and lands here). One
-  operation at a time: no pyramiding, and an entry signal while holding is ignored unless it is
-  a reversal.
+  `c_entry` is the conversion at the entry instant with the own-pair step read at the stop, as
+  ADR-0088 and `priceForexOperation` read it for `risk`. Only this reading makes a stop on a
+  non-gap bar with zero slippage realize exactly `−risk` for a pair such as USDJPY in a USD
+  account.
+
+  At the fill, an entry is checked in this order. `levels_crossed`: the stop not strictly on the
+  losing side of the fill's mid, or the target not strictly on the winning side (an `atr` reading
+  of zero gives a zero distance and lands here). `unsizeable`: the sizing capital at or below
+  zero. `insufficient_data`: no conversion route exists at the fill. `unsizeable`: the size
+  rounds to zero units. An operation sized beyond 100,000,000 units is `invalid_input` at
+  `config.initialCapital`, mirroring ADR-0088's bound on `priceForexOperation`. One operation at
+  a time: no pyramiding, and an entry signal while holding is ignored unless it is a reversal.
 
 - **Commission and tax (question 8).** Neither is modeled. The run assumes a spread-only account
   (the cost is in the spread; no per-trade commission), and Brazilian tax on gains made in a
@@ -533,20 +614,34 @@ it is left out until a run shows the note often enough to matter.
 ADR-0088 section 6's rule, with one pair per run: at each bar, the open operation is marked at
 the bar's adverse extreme (the low for a long, the high for a short), its used margin at that
 same price, the conversion's own-pair step at that price and any other pair at its reading
-visible at `o_t`; if `equity <= stopOutLevel × usedMargin`, the operation closes at that extreme
-(less half the spread and the slippage, as any market fill) with reason `stop_out`. The operation
-is exposed to the bar it was filled in (step 2 of section 5).
+visible at `o_t` (a close inside a bar reads there, section 6); if `equity <= stopOutLevel × usedMargin`, the operation closes at that extreme
+(less half the spread and the slippage, as any market fill) with reason `stop_out`. A used margin
+that rounds to zero minor units has no margin level and is never stopped out, the guard
+`markForexAccount` has (ADR-0088 section 6). The operation is exposed to the bar it was filled in
+(step 2 of section 5).
 
 **The stop comes first unless the account is already out at it.** The operation's stop is a
 resting order the price crosses on its way to any extreme beyond it. So when the bar reaches the
 stop (`low <= S` for a long), the account test is first made with the operation marked at the
 stop's own fill reference (`S`, or the open on a gap, section 7): if the account is already
 stopped out there, the stop-out level lies between the open and that price, and the stop-out
-wins, at the extreme; otherwise the stop fills and the stop-out is not tested on that bar. When
-the bar does not reach the stop, the test is made at the extreme as above. A target touched in a
-bar whose extreme stops the account out loses to the stop-out (section 7, rule 3).
+wins, at the extreme (a bar that opened at or through the stop, section 7, rule 1, is the
+exception: it was out at its first price, so the stop-out fills at the open as a market fill, half
+the spread plus the slippage, with reason `stop_out`; the stop itself would have filled there);
+otherwise the stop fills and the stop-out is not tested on that bar. When
+the bar does not reach the stop, the test is made at the extreme as above.
+
+**A target the bar opened through is not tested.** Section 7, rule 2 fills it at the bar's first
+price, before any extreme, so no stop-out test is made on that bar. A target touched later in the
+bar (rule 4) loses to a stop-out its extreme reaches. A bar on which the stop was assumed first
+(rule 3) counts for `intrabar_stop_assumed` even when the stop-out then closes it.
+
 After a stop-out the run continues on the remaining cash; an entry with no positive equity is
-`unsizeable`. A gap can leave cash negative, which adds `negative_cash`.
+`unsizeable`. `negative_cash` is recorded whenever an exit inside the run leaves cash below zero, a gap or not;
+the `period_end` valuation is not a trade and does not raise it. The state it leaves shows in the
+curve's last point in every run, and `non_positive_equity` reports it on a run long enough to be
+annualized (126 observed sessions or more; below that, section 9's metrics add
+`short_window_not_annualized` alone).
 
 ### 9. Equity, metrics and walk-forward (question 16)
 
@@ -555,13 +650,22 @@ the money type and the absent CDI and tax differ.
 
 **The curve.** One `ForexEquityPoint` for every rule session from the first session of the
 period to the last, as B3's curve has one point per period session. A session holding at least
-one bar of `P` gets its point at its last bar's close (`at`), the equity of section 5, step 4.
-A session with no bar is carried: the previous point's equity, cash and drawdown, `at` the
-session's close by the rule, nothing marked (there is no price) and nothing booked; its
+one bar of `P` gets its point at its last bar's close (`at`), the equity of section 5, step 4:
+the mark taken before the `period_end` valuation on the last bar, whose equity is the same either
+way but whose cash excludes that close.
+A session with no bar is carried: the previous point's equity and cash, `at` the session's close
+by the rule, nothing marked (there is no price) and nothing booked; its
 rollovers are booked when the next bar opens (section 5, step 3). As in B3 the point carries no
 flag; `missing_bars` counts the gaps. The first tradable bar is the first bar of `P` at which
 every reading the definition uses is non-`null`; sessions before its session are warm-up, flat at
-`initialCapital`, and excluded with `warm_up_sessions_excluded`.
+`initialCapital`, and excluded with `warm_up_sessions_excluded`. Nothing is queued before that
+bar (section 5, step 5), so no operation, missed entry or `signalAtEnd` falls in them.
+
+**Marks are at the close mid.** Marks, the stop-out equity, the sizing capital of a reversal and
+the `period_end` valuation are all at the close mid (ADR-0088 section 6), so the half spread and
+the slippage that liquidating the open position would pay are not in a mark. `exposure` reads the
+held flag at each session's last bar, so an operation opened and closed inside one session on an
+intraday timeframe does not count as exposure.
 
 **Two domains** (ADR-0041):
 
@@ -596,8 +700,8 @@ throw from a non-finite decimal:
 
 - `cagr` and `sharpe` are `null` when `n < 126` (`short_window_not_annualized`).
 - `sharpe` is `null` with fewer than two returns, when `sampleStdev` is zero, and when any
-  observed equity, `E_0` included, is at or below zero; a previous equity of zero gives a zero
-  return rather than a division.
+  observed equity, `E_0` included, is at or below zero, so no return is ever computed on a
+  non-positive previous equity.
 - `cagr` is `null` when `equity_last <= 0`; either case adds `non_positive_equity`, naming the
   figures it nulled. A window whose own starting equity is at or below zero has a `totalReturn`
   of zero and no annualised figure.
@@ -636,6 +740,11 @@ the web's note strings (`backtests/strings.ts`): `forex_costs_simplified` (every
 `intrabar_stop_assumed`, `swap_rounded_to_zero`, `missing_bars`. Reused with their meaning:
 `swap_not_modeled`, `stale_price`, `warm_up_sessions_excluded`, `short_window_not_annualized`,
 `non_positive_equity`, `risk_free_rate_defaulted`, `negative_cash`.
+
+`missing_bars` counts the slots between the period's first and last bar that hold no bar; period
+sessions before the first bar or after the last are carried in the curve and not counted as
+missing. `forex_costs_simplified` and `risk_free_rate_defaulted` are on every run. Notes come out
+in `noteCodes` order. A walk-forward window's own notes are not reported, as in B3's walk-forward.
 
 `provenance` is the frozen one: `truncated` reports the view's candles and quotes against the
 referenced instruments at `end`, and `dataVersion` and `datasetNotes` come from the view (a pair
@@ -696,7 +805,8 @@ The short side mirrors each (`<` for `>`, `donchian_high(10)` for the exit, `hig
   (mirrored for the short). A bar that closes outside the band never enters, so the reference
   fades no close rule 8 calls a continuation; rule 6 says a tag is not a signal on its own, and
   here it is confirmed by Wilder's RSI(14) below 30 and Wilder's ADX(14) below 20, "no trend" in
-  Wilder's reading (both via ChartSchool). The issue's close-outside rule was not kept: it is the
+  Wilder's reading (both via ChartSchool); rules 2 to 4 are the license to confirm a tag with other
+  indicators, and rule 21 says the bands work on bars of any length that hold enough activity. The issue's close-outside rule was not kept: it is the
   one rule 8 contradicts. The target is the middle band **as read at the signal bar**, a resting
   level, so the idea has a target and a reward-to-risk (#415). Evidence is weak and the page says
   so.
@@ -719,11 +829,13 @@ own backtest on their own pair shows.
 `packages/contracts/src/forex-strategy.ts`: an `id`, a `definition`
 (`forexStrategyDefinitionInputSchema`), `evidence` (`documented` | `weak`), `references` (each a
 title, a URL when public, the section or rule used, and the date it was read) and `notes`. A
-reference URL must be absolute `https:` (any other scheme, `javascript:` and `http:` included,
-fails the schema), since #415 renders it as a link. It is
-shared and read-only like the recipe book (ADR-0064): a file the app reads, nothing in the
+reference URL needs the literal lowercase `https://` prefix, a host and no userinfo (any other
+scheme, `javascript:` and `http:` included, fails the schema), since #415 renders it as a link. It
+is shared and read-only like the recipe book (ADR-0064): a file the app reads, nothing in the
 database, no migration. The `forex` module parses it once (`strategy-catalog.ts`), as
-`recipes.ts` does, and exports it from its entry point for #415. Where a user's copy of a forex
+`recipes.ts` does, deep-freezes it at load (it is read-only data served from one module instance
+to every user), and exports `forexStrategyCatalog` and `forexStrategyById` from its entry point
+for #415. Where a user's copy of a forex
 strategy is stored is #415's decision.
 
 **Web changes in this ticket are what the types force**: the indicator-kind strings in
@@ -767,16 +879,20 @@ labels the rate's date. Both ADRs say the same thing.
   need. Today `hourlyBars` asks only for the newest `count` bars, so a backfill needs the
   adapters to page backwards.
 - **Cost.** Recursive readings over trailing windows cost about `warmUpCandleCount` steps per
-  bar (`12N` for `adx`). A `bench` case (`packages/engine/src/bench`) runs the heaviest reference
-  over 3,100 `240m` bars; if a run outgrows a request, memoise readings per bar before
-  considering a checkpoint.
+  bar (`12N` for `adx`), and a run costs the bars it walks, from the period's first bar to its
+  end, times the sum of its readings' windows; warm-up bars are read, not walked. The work budget
+  of section 5 keeps the slowest admitted run measured, `rsi(1..21)` over 20,000 walked `60m`
+  bars, at 85 s on one core of the development machine; the three reference strategies at 20,000
+  walked bars take 8.8 s, 7.9 s and 66.1 s there. If a run outgrows a request, memoise
+  readings per bar before considering a checkpoint.
 - **D1 fills land on the 17:00 roll**, where retail spreads widen; the spread the user sets
   should be the one their broker shows at that hour. The strategy page says so.
-- `CONTEXT.md` and `UBIQUITOUS_LANGUAGE.md` gain **Forex strategy** (a forex definition: per-side
-  entries and exits, `fixed_risk` on equity, no pair), **Reference strategy (forex)**,
-  **Slippage (forex)** and the five indicators; **Sizing by risk (forex)** notes that a backtest's
-  capital is its current equity (all in part 2 of the delivery, with the ADR-0004, ADR-0008 and
-  `CONTEXT.md` invariant edits listed there).
+- `UBIQUITOUS_LANGUAGE.md` gains **Forex strategy** (a forex definition: per-side entries and
+  exits, `fixed_risk` on equity, no pair), **Reference strategy (forex)** and **Slippage
+  (forex)**, and a note on **Sizing by risk (forex)** that a backtest's capital is its current
+  equity (the five indicators came in part 1). `CONTEXT.md` gains the forex-readings invariant,
+  the engine row's `runForexBacktest` and the `forex` module row's catalog. ADR-0004, ADR-0008 and
+  ADR-0050 gain dated notes (all in part 2 of the delivery).
 - **Left to #415**: storing a user's copies of forex strategies; the module screen and the
   strategy pages (sources, evidence, the departures listed in section 11); calling
   `runForexBacktest` with the views it loads (pair candles with warm-up, conversion pairs) and
@@ -784,7 +900,26 @@ labels the rate's date. Both ADRs say the same thing.
   them with `priceForexOperation`; the BRL equivalent (section 14); the walk-forward display;
   forex wording for `stale_price`, `no_market_price` and the new notes on screen; persisting runs
   if it wants them (with a contracts envelope, as ADR-0013's persisted-artifacts addendum did).
-  Also:
+  Also, from the review of part 2:
+  - **Clamp before calling.** The route clamps the period to the cached data before calling (the
+    period bound, section 5), and applies `MAX_FOREX_BACKTEST_BARS` to the bar query, warm-up
+    included, before fetching. A `D1` period is never refused by the slot bound, so the clamp is
+    what keeps it small: without it two bars a century apart yield about 29,000 curve points.
+  - **Size the route to the worst run.** The per-user rate limit on the run route is sized to a
+    run that can cost about 100 s of CPU, and the worst admitted definition (section 5) is
+    benchmarked on a real Vercel function before the route's `maxDuration` is fixed.
+  - **Parse at the edge.** The request is parsed with the contracts input schemas, its body size
+    capped, and parse exceptions caught: a `not` chain thousands deep overflows the stack inside
+    Zod before the depth refine runs (existing `condition.ts` behaviour). A stored copy is
+    re-validated with the input schema before a run; the engine also refuses on its own.
+  - **No engine message to the client.** An engine `message` is never forwarded: `invalid_input`
+    is mapped by `path` to fixed pt-BR copy, the work-budget and period refusals included.
+  - **Copies and tenancy.** A user's copy of a catalog strategy is a clone (the catalog is
+    frozen). The copies table carries `user_id`, goes through a user-scoped repository, ships an
+    isolation test and joins the LGPD export and account deletion. Runs are rate-limited per user,
+    and a run never accepts another user's strategy.
+  - **The report states its basis.** It says marks are at the mid and shows the annualization
+    basis (`sessionsPerYear`) beside the annualized return and Sharpe.
   - **Backfill before a first backtest.** #415 loads the views, so the module fills a pair's
     cache to its 730-day cap (paging the adapters backwards, within the quota planner) before it
     runs a pair's first backtest; the reference defaults stay as sourced.
@@ -834,7 +969,10 @@ touched.
    exactly while fewer than `warmUpCandleCount` bars end at `t` (no fallback).
 3. Loop without costs: fills at the next open, exits in the order listed, reversal,
    `period_end`, `signalAtEnd` with both level kinds, `MAX_FOREX_BACKTEST_BARS`
-   (`forex/run-forex-backtest.test.ts`); `forex-no-look-ahead.property.test.ts`.
+   (`forex/forex-bar-loop.test.ts`, the file exporting the loop `walkForexBars`; the method itself is
+   `forex-backtest-run.ts`); `forex-no-look-ahead.property.test.ts`; the work budget and period
+   bound of section 5 (`forex/forex-reading-work.ts` and its test, and
+   `strategy-catalog-work.test.ts` in `apps/web/src/modules/forex`).
 4. Costs: spread, slippage, the split swap booking (`mark-forex-account.test.ts` unchanged and
    green), conversion, sizing, missed entries; a fixture where a stop on a non-gap bar with zero
    slippage realizes exactly `−risk` as `priceForexOperation` reports it.
@@ -847,11 +985,17 @@ touched.
    with every B3 test and golden unchanged; the public method, the ADR-0013 addendum
    and frozen block (`scripts/check-adr-0013-frozen-block.sh`), `api.test.ts` arrays, note
    mirrors; `forex-backtest-invariants.property.test.ts` (I1 with only `truncated` changing, I3,
-   I4, I5, and I7 prefix consistency up to a session `D`).
-7. The catalog file and `strategy-catalog.test.ts` in `apps/web/src/modules/forex`, with
-   `forex-types.ts`'s local `ForexPair` and `ForexTimeframe` stubs swapped for the contracts exports
-   (the import change its own comment anticipates): every entry parses, every reference has a
-   source, and each reference strategy runs through `runForexBacktest` on a committed scenario
+   I4, I5, and I7 prefix consistency up to a session `D`). I7 runs the same view to `D` and to
+   the end of the span and requires, for the run to `D`: the equity curve equal to the longer
+   run's points through `D`; the missed entries equal to those the longer run signalled before
+   `D`'s last bar closed; and the operations signalled before then the same, an operation the
+   longer run settled by `D` equal in full, and one it still held closed `period_end` at that last
+   bar's close with the same opening fields (id, side, units, lots, `signalAt`, `openedAt`,
+   `entryReference`, `entry`, stop, target, `risk`, `limitedBy`).
+7. The catalog file and `strategy-catalog.test.ts` in `apps/web/src/modules/forex`
+   (`forex-types.ts` already takes `ForexPair` and `ForexTimeframe` from the contracts exports:
+   #425 swapped its local stubs before part 2, so this slice has none to replace): every entry
+   parses, every reference has a source, and each reference strategy runs through `runForexBacktest` on a committed scenario
    series built so its expected operations (entry and exit instants, prices, pnl, spread and swap to
    the minor unit, a Wednesday triple rollover crossed) are derived by hand in the test, not
    snapshotted.
@@ -869,6 +1013,45 @@ provider candles are licensed to the user's own key (ADR-0084), so committing th
 redistribute them; and an expectation derived by hand from the rules is a stronger test than a
 snapshot of whatever the implementation produced. Recorded candles, if ever wanted, are a later
 ticket.
+
+**Clarified during implementation (2026-12-03).** Part 2's implementation fixed these rules
+inside the sections they belong to; the sections of part 1's text that changed are:
+
+- Section 3: `forex-calendar.ts` takes its timeframe type from the contracts export, not a stub.
+- Section 4: what `ForexEntrySignal.indicators` holds and in which order.
+- Section 6, Conversion: where a close inside a bar reads swap and other pairs' prices.
+- Section 6, Figures: the `spread` and `slippage` of an operation count fills.
+- Section 6, Sizing: `c_entry` and the order of the entry checks, including the 100,000,000-unit
+  bound.
+- Section 8: the stop-out test at the stop's reference, the target the bar opened through,
+  `intrabar_stop_assumed` and `negative_cash`; a stop-out at an open that gapped through the
+  stop fills at the open, for a long and a short alike; a zero used margin is never stopped out;
+  the `period_end` valuation does not raise `negative_cash`, and `non_positive_equity` reports
+  the state it leaves only on a run long enough to be annualized.
+- Delivery, part 2, item 7: the stub swap was already done.
+- Section 1, Coherence: how the engine's mirror checks the definition (bounds, then coherence).
+- Section 5, step 5 and step 6: no entry or `signalAtEnd` before the first tradable bar.
+- Section 9, the curve: the session point is the mark before the `period_end` valuation.
+- Section 9, guards: `sharpe` is `null` on any non-positive observed equity, so no return is
+  computed on one.
+- Section 10: what `missing_bars` counts, the notes on every run, their order, and walk-forward
+  notes.
+- Delivery, part 2, item 6: what I7 asserts.
+- Section 5, "What bounds a run" (and sections 2 and 4): the indicator work budget, the period
+  bound and the 32-character decimal cap bound a run, not `MAX_FOREX_BACKTEST_BARS` alone. The
+  budget counts the bars walked, from the period's first bar to its end, not the warm-up;
+  `bollinger_*` weighs 12; the costs are re-measured, the slowest admitted run being
+  `rsi(1..21)` over 20,000 walked `60m` bars (85 s).
+- Section 1, Coherence: the engine mirror also refuses a bad `instrument`, `name`, condition
+  constant, depth, node count and strategy `id`; contracts no longer exports kind arrays. The
+  `name` bound is 1 to 120 Unicode code points on both sides.
+- Consequences, "Left to #415": the run route's rate limit and `maxDuration` are sized to the
+  worst admitted run, and the period clamp is what bounds a `D1` curve.
+- Section 9: marks are at the close mid, and `exposure` reads the held flag at a session's last
+  bar.
+- Section 12: the reference URL rule and the deep-frozen catalog.
+- Section 11 and References: Bollinger rules 2 to 4 and 21 replace the misattributed rule 11.
+- Section 4: `ForexSignalLevelKind` and `forexSignalLevelKinds` name the kinds of a signal level.
 
 ## Considered options
 
@@ -916,7 +1099,7 @@ ticket.
   breakout), chapter 5 (stops at 2N, at most 2% risk), the exits chapter (System 1: 10-day
   opposite breakout).
   <https://www.tradingblox.com/originalturtles/originalturtlerules.pdf>
-- John Bollinger, "Bollinger Band Rules", rules 6, 8, 9 and 11:
+- John Bollinger, "Bollinger Band Rules", rules 2 to 4, 6, 8, 9 and 21:
   <https://www.bollingerbands.com/bollinger-band-rules>; and "Bollinger Bands" ("We use the
   population calculation for standard deviation"): <https://www.bollingerbands.com/bollinger-bands>
 - StockCharts ChartSchool (charting platform documentation), each citing Wilder, _New Concepts in
