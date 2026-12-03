@@ -48,7 +48,7 @@ requests, so batching saves no credit.
    forex day (sessions end at 17:00 New York, 240m bars open at 17, 21, 01, 05, 09 and 13), with
    neither end of the series a partial bar. This one rule sidesteps both providers' own daily
    cuts. Each bar carries its session date and close instant, the fields the engine's `Candle`
-   takes. Until the engine's `forexCalendar` (#413, ADR-0083) is on `main`, the rule lives in one
+   takes. Until the engine's `forexCalendar` (#413, ADR-0088) is on `main`, the rule lives in one
    stub file, `forex/forex-calendar.ts`, to be swapped for it, and the pair, timeframe and spec
    types live in `forex/forex-types.ts`, to be replaced by `@fetha/contracts`' own. A bar is kept
    only when its opening and closing hours are both cached, so a gap never yields a bar with a

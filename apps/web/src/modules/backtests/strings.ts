@@ -182,6 +182,9 @@ const en = {
       "This run predates roll execution: its roll rule was not applied, and the result reflects the operation held without rolling.",
     roll_refused_limit_breach:
       "This strategy's roll rule fired, but its successor would have breached a risk-profile limit; the operation was held without rolling.",
+    spread_not_modeled:
+      "Spread left out: the data has no bid and ask, and the pair has no spread set.",
+    swap_not_modeled: "Swap left out: the pair has no financing rates set.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Invalid input.",
@@ -425,6 +428,9 @@ const ptBR = {
       "Este backtest é anterior à execução de rolagens: a regra de rolagem não foi aplicada, e o resultado considera a operação mantida sem rolar.",
     roll_refused_limit_breach:
       "A regra de rolagem desta estratégia foi acionada, mas a nova operação violaria um limite do perfil de risco; a operação foi mantida sem rolar.",
+    spread_not_modeled:
+      "Spread fora da conta: os dados não trazem compra e venda, e o par não tem spread configurado.",
+    swap_not_modeled: "Swap fora da conta: o par não tem taxas de financiamento configuradas.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Entrada inválida.",
