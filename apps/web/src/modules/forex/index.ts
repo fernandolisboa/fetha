@@ -3,6 +3,8 @@ export { ForexKeyStatusPanel, ForexRiskNotice } from "./components/forex-desk-pa
 export { ForexPairList } from "./components/forex-pair-list";
 export {
   ForexDeskStates,
+  ForexIdeasSlot,
+  ForexRecommendationsStatus,
   ForexRefreshButton,
   ForexRefreshProvider,
 } from "./components/forex-refresh";
@@ -30,5 +32,7 @@ export {
   isForexEnabled,
   type ForexIdeasAndRecord,
 } from "./queries";
+export { setupIncompleteLine } from "./refresh-copy";
+export { forexSetupIncomplete } from "./screen-state";
 export { t } from "./strings";
 export { forexCatalogEntry, forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";

@@ -7,6 +7,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
@@ -15,27 +16,62 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 
-import { syncForexAction } from "../actions";
+import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
+import type { ForexIdeasActionView } from "../forex-ideas-view";
+import { recommendationsFlow, type RecommendationsFlowState } from "../recommendations-flow";
 import { forexScreenState, type ForexRefreshState, type ForexScreenInput } from "../screen-state";
 import { t } from "../strings";
 import { ForexStateNotices } from "./forex-state-notices";
 
-interface RefreshContextValue {
-  state: ForexRefreshState;
-  run: () => void;
+interface RecommendationsContextValue {
+  flow: RecommendationsFlowState;
+  refresh: ForexRefreshState;
+  ideas: ForexIdeasActionView | null;
+  start: () => void;
+  stop: () => void;
 }
 
-const RefreshContext = createContext<RefreshContextValue | null>(null);
+const RecommendationsContext = createContext<RecommendationsContextValue | null>(null);
 
-function useRefresh(): RefreshContextValue {
-  const value = useContext(RefreshContext);
+function useRecommendations(): RecommendationsContextValue {
+  const value = useContext(RecommendationsContext);
   if (value === null) throw new Error("ForexRefreshProvider is missing");
   return value;
 }
 
-// The desk syncs (refresh, then score due ideas) once when it opens and again on "Buscar
-// recomendações": one request for every pair, no polling (docs/adr/0090 sections 2 and 5).
-// Without a usable key nothing goes out.
+function running(flow: RecommendationsFlowState): boolean {
+  return (
+    flow.kind === "syncing" ||
+    flow.kind === "finding_ideas" ||
+    (flow.kind === "stopped" && flow.reason.kind === "quota")
+  );
+}
+
+// The legacy shape `ForexDeskStates` and `forexScreenState` read (docs/adr/0090 part 1): rebuilt
+// from the flow so a sync's own result keeps driving the pair list's notices (setup, first fetch,
+// first backfill, stopped early, error) exactly as before, whatever the loop does afterwards.
+function legacyRefreshState(
+  flow: RecommendationsFlowState,
+  lastSync: RefreshForexActionResult | null,
+): ForexRefreshState {
+  switch (flow.kind) {
+    case "idle":
+      return { kind: "idle" };
+    case "syncing":
+    case "finding_ideas":
+      return { kind: "running" };
+    case "error":
+      return { kind: "failed" };
+    case "done":
+    case "stopped":
+      return lastSync === null ? { kind: "idle" } : { kind: "done", result: lastSync };
+  }
+}
+
+// One click runs sync (refresh, then score due ideas), then ideas, looping back to sync while the
+// minute quota deferred something and the screen stays open, until nothing is deferred, the
+// history is complete, 10 minutes have passed or "Parar" (docs/adr/0090 sections 4 and 5). The
+// mount runs one sync on its own (scoring on open), same as part 1's desk.
 export function ForexRefreshProvider({
   refreshOnOpen,
   children,
@@ -44,49 +80,169 @@ export function ForexRefreshProvider({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [state, setState] = useState<ForexRefreshState>({ kind: "idle" });
+  const [flow, dispatch] = useReducer(recommendationsFlow, {
+    kind: "idle",
+  } as RecommendationsFlowState);
+  const [lastSync, setLastSync] = useState<RefreshForexActionResult | null>(null);
+  const [ideas, setIdeas] = useState<ForexIdeasActionView | null>(null);
   const opened = useRef(false);
 
-  const run = useCallback(() => {
-    setState({ kind: "running" });
-    startTransition(() => {
-      syncForexAction()
-        .then((result) => {
-          setState({ kind: "done", result });
-          router.refresh();
-        })
-        .catch(() => {
-          setState({ kind: "failed" });
-        });
-    });
-  }, [router]);
+  const start = useCallback(() => {
+    dispatch({ type: "start", now: Date.now() });
+  }, []);
+  const stop = useCallback(() => {
+    dispatch({ type: "stop" });
+  }, []);
 
   useEffect(() => {
     if (!refreshOnOpen || opened.current) return;
     opened.current = true;
-    run();
-  }, [refreshOnOpen, run]);
+    start();
+  }, [refreshOnOpen, start]);
 
-  const value = useMemo(() => ({ state, run }), [state, run]);
-  return <RefreshContext.Provider value={value}>{children}</RefreshContext.Provider>;
-}
+  useEffect(() => {
+    if (flow.kind !== "syncing") return;
+    let cancelled = false;
+    startTransition(() => {
+      syncForexAction()
+        .then((result) => {
+          if (cancelled) return;
+          setLastSync(result);
+          if (result.status === "error" && result.error === "rate_limited") {
+            dispatch({ type: "rate_limited" });
+            return;
+          }
+          dispatch({ type: "sync_result", result, now: Date.now() });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          dispatch({
+            type: "sync_result",
+            result: { status: "error", error: "unavailable" },
+            now: Date.now(),
+          });
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [flow.kind]);
 
-export function ForexRefreshButton() {
-  const { state, run } = useRefresh();
-  const running = state.kind === "running";
+  useEffect(() => {
+    if (flow.kind !== "finding_ideas") return;
+    let cancelled = false;
+    startTransition(() => {
+      findForexIdeasAction()
+        .then((result) => {
+          if (cancelled) return;
+          if (result.status === "ok") setIdeas(result.view);
+          if (result.status === "error" && result.error === "rate_limited") {
+            dispatch({ type: "rate_limited" });
+          } else {
+            dispatch({ type: "ideas_result", result, now: Date.now() });
+          }
+          router.refresh();
+        })
+        .catch(() => {
+          if (cancelled) return;
+          dispatch({
+            type: "ideas_result",
+            result: { status: "error", error: "unavailable" },
+            now: Date.now(),
+          });
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [flow.kind, router]);
+
+  useEffect(() => {
+    if (flow.kind !== "stopped" || flow.reason.kind !== "quota") return;
+    const delay = Math.max(0, flow.reason.retryAt - Date.now());
+    const id = setTimeout(() => {
+      dispatch({ type: "tick", now: Date.now() });
+    }, delay);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [flow]);
+
+  const refresh = useMemo(() => legacyRefreshState(flow, lastSync), [flow, lastSync]);
+  const value = useMemo(
+    () => ({ flow, refresh, ideas, start, stop }),
+    [flow, refresh, ideas, start, stop],
+  );
   return (
-    <>
-      <Button type="button" onClick={run} disabled={running} className="max-md:min-h-11">
-        {running ? t.screen.refreshing : t.screen.refresh}
-      </Button>
-      <span role="status" className="sr-only">
-        {running ? t.screen.running : ""}
-      </span>
-    </>
+    <RecommendationsContext.Provider value={value}>{children}</RecommendationsContext.Provider>
   );
 }
 
+export function ForexRefreshButton({ setupIncomplete }: { setupIncomplete: string | null }) {
+  const { flow, start, stop } = useRecommendations();
+  const isRunning = running(flow);
+  if (isRunning) {
+    return (
+      <>
+        <Button type="button" variant="outline" onClick={stop} className="max-md:min-h-11">
+          {t.recommendations.stop}
+        </Button>
+        <span role="status" className="sr-only">
+          {flow.kind === "finding_ideas" ? t.recommendations.findingIdeas : t.screen.running}
+        </span>
+      </>
+    );
+  }
+  return (
+    <Button
+      type="button"
+      onClick={start}
+      disabled={setupIncomplete !== null}
+      title={setupIncomplete ?? undefined}
+      className="max-md:min-h-11"
+    >
+      {t.recommendations.start}
+    </Button>
+  );
+}
+
+// The loop's own progress and stop copy (docs/adr/0090 section 2) beside the usual notices: the
+// quota's "stopped early" line already comes from `ForexDeskStates` (the last sync's own
+// result); this only covers what that state cannot say (reading signals, "Parar", the rate limit
+// and the 10-minute cap).
+export function ForexRecommendationsStatus() {
+  const { flow } = useRecommendations();
+  if (flow.kind === "finding_ideas") {
+    return <p className="text-muted-foreground text-[13px]">{t.recommendations.findingIdeas}</p>;
+  }
+  if (flow.kind === "error") {
+    return <p className="text-muted-foreground text-[13px]">{t.recommendations.error}</p>;
+  }
+  if (flow.kind !== "stopped") return null;
+  switch (flow.reason.kind) {
+    case "user":
+      return <p className="text-muted-foreground text-[13px]">{t.recommendations.stoppedByUser}</p>;
+    case "rate_limited":
+      return <p className="text-muted-foreground text-[13px]">{t.recommendations.rateLimited}</p>;
+    case "time_cap":
+      return <p className="text-muted-foreground text-[13px]">{t.recommendations.timeCap}</p>;
+    case "quota":
+      return null;
+  }
+}
+
 export function ForexDeskStates({ input }: { input: Omit<ForexScreenInput, "refresh"> }) {
-  const { state } = useRefresh();
-  return <ForexStateNotices states={forexScreenState({ ...input, refresh: state })} />;
+  const { refresh } = useRecommendations();
+  return <ForexStateNotices states={forexScreenState({ ...input, refresh })} />;
+}
+
+// The ideas the latest click found, for the cards slot the next slice fills in; this slice shows
+// nothing for them, besides refreshing the page's own server data once they land.
+export function ForexIdeasSlot({
+  children,
+}: {
+  children: (ideas: ForexIdeasActionView | null) => ReactNode;
+}) {
+  const { ideas } = useRecommendations();
+  return <>{children(ideas)}</>;
 }

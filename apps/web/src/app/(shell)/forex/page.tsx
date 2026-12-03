@@ -7,15 +7,19 @@ import { requireUser } from "@/modules/auth";
 import {
   formatForexMoney,
   ForexDeskStates,
+  ForexIdeasSlot,
   ForexKeyStatusPanel,
   ForexPairList,
+  ForexRecommendationsStatus,
   ForexRefreshButton,
   ForexRefreshProvider,
   ForexRiskNotice,
   ForexStrategySwitches,
   ForexStudyAccountPanel,
+  forexSetupIncomplete,
   forexStrategyCatalog,
   getMyForexDesk,
+  setupIncompleteLine,
   t,
 } from "@/modules/forex";
 import { PageHeader, Panel } from "@/modules/shell";
@@ -42,6 +46,12 @@ export default async function ForexPage() {
   const hints = Object.fromEntries(
     pairs.flatMap((row) => (row.spreadHint ? [[row.pair, row.spreadHint]] : [])),
   );
+  const setup = forexSetupIncomplete(
+    study,
+    pairs.map(({ pair, hasBars, history }) => ({ pair, hasBars, history })),
+  );
+  const setupIncomplete =
+    usable && setup !== null ? t.screen.setupIncomplete(setupIncompleteLine(setup)) : null;
 
   return (
     <ForexRefreshProvider refreshOnOpen={usable}>
@@ -51,7 +61,7 @@ export default async function ForexPage() {
           headline={t.screen.headline}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {usable ? <ForexRefreshButton /> : null}
+              {usable ? <ForexRefreshButton setupIncomplete={setupIncomplete} /> : null}
               <Link
                 href="/configuracoes/forex"
                 className={buttonVariants({ variant: "outline", className: "max-md:min-h-11" })}
@@ -83,6 +93,7 @@ export default async function ForexPage() {
           </ul>
         ) : null}
         <ForexRiskNotice />
+        <ForexRecommendationsStatus />
         <ForexDeskStates
           input={{
             source,
@@ -91,6 +102,7 @@ export default async function ForexPage() {
             pairs: pairs.map(({ pair, hasBars, history }) => ({ pair, hasBars, history })),
           }}
         />
+        <ForexIdeasSlot>{() => null}</ForexIdeasSlot>
         {usable ? (
           <div className="@container">
             <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">

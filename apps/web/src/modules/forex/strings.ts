@@ -142,6 +142,15 @@ const en = {
     failedPair: (pair: string, reason: string) => `${pair} was not updated: ${reason}.`,
     and: "and",
   },
+  recommendations: {
+    start: "Find recommendations",
+    stop: "Stop",
+    findingIdeas: "Reading signals…",
+    stoppedByUser: "Stopped.",
+    rateLimited: "Too many requests recently. Try again in a moment.",
+    timeCap: "Stopped after 10 minutes of retries.",
+    error: "Couldn't do that right now. Try again in a moment.",
+  },
   pairList: {
     title: "Pairs",
     empty: "No bar for this pair yet.",
@@ -514,6 +523,15 @@ const ptBR: typeof en = {
     },
     failedPair: (pair: string, reason: string) => `${pair} não foi atualizado: ${reason}.`,
     and: "e",
+  },
+  recommendations: {
+    start: "Buscar recomendações",
+    stop: "Parar",
+    findingIdeas: "Lendo sinais…",
+    stoppedByUser: "Busca interrompida.",
+    rateLimited: "Muitas tentativas em pouco tempo. Tente de novo em instantes.",
+    timeCap: "Parou depois de 10 minutos de tentativas.",
+    error: "Não deu para fazer isso agora. Tente de novo em instantes.",
   },
   pairList: {
     title: "Pares",

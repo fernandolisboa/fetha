@@ -1,6 +1,7 @@
 import type { ProviderFailure } from "./forex-data-provider";
 import { forexPairLabel, type ForexPair } from "./forex-types";
 import type { DeferredReason } from "./refresh";
+import type { ForexSetupIncomplete } from "./screen-state";
 import { t } from "./strings";
 
 const REASONS: readonly DeferredReason[] = [
@@ -43,6 +44,18 @@ export function stoppedEarlyLines(
         return [t.screen.stopped.history_restarted(list, pairs.length)];
     }
   });
+}
+
+// What the study account lacks for a run (docs/adr/0090 section 2, "setup incomplete"), shared by
+// the notice and the "Buscar recomendações" button's own disabled reason.
+export function setupIncompleteLine(state: ForexSetupIncomplete): string {
+  const parts = [
+    state.capitalMissing ? t.screen.missingCapital : null,
+    state.pairsWithoutSpread.length > 0
+      ? t.screen.missingSpread(state.pairsWithoutSpread.map(forexPairLabel).join(", "))
+      : null,
+  ];
+  return parts.filter((part) => part !== null).join("; ");
 }
 
 export function failedPairLines(
