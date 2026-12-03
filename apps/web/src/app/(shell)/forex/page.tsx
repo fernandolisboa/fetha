@@ -7,6 +7,8 @@ import { requireUser } from "@/modules/auth";
 import {
   formatForexMoney,
   ForexDeskStates,
+  ForexIdeas,
+  ForexIdeaRecord,
   ForexIdeasSlot,
   ForexKeyStatusPanel,
   ForexPairList,
@@ -19,6 +21,7 @@ import {
   forexSetupIncomplete,
   forexStrategyCatalog,
   getMyForexDesk,
+  getMyForexIdeasAndRecord,
   setupIncompleteLine,
   t,
 } from "@/modules/forex";
@@ -31,7 +34,10 @@ export const maxDuration = 300;
 
 export default async function ForexPage() {
   await requireUser();
-  const { settings, pairs } = await getMyForexDesk();
+  const [{ settings, pairs }, { openIdeas, record }] = await Promise.all([
+    getMyForexDesk(),
+    getMyForexIdeasAndRecord(),
+  ]);
   const { source, study } = settings;
   const keyReadable =
     source === null ||
@@ -100,15 +106,22 @@ export default async function ForexPage() {
             keyReadable,
             study,
             pairs: pairs.map(({ pair, hasBars, history }) => ({ pair, hasBars, history })),
+            ideas: { open: openIdeas.length, new: 0 },
+            record: { scored: record.reduce((sum, row) => sum + row.scored, 0) },
           }}
         />
-        <ForexIdeasSlot>{() => null}</ForexIdeasSlot>
         {usable ? (
           <div className="@container">
             <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
-              <Panel title={t.pairList.title} className="min-w-0">
-                <ForexPairList pairs={pairs} />
-              </Panel>
+              <div className="flex min-w-0 flex-col gap-[14px]">
+                <Panel title={t.pairList.title} className="min-w-0">
+                  <ForexPairList pairs={pairs} />
+                </Panel>
+                <ForexIdeasSlot>
+                  {(ideas) => <ForexIdeas openIdeas={openIdeas} ideas={ideas} />}
+                </ForexIdeasSlot>
+                <ForexIdeaRecord record={record} />
+              </div>
               <div className="flex min-w-0 flex-col gap-[14px]">
                 <ForexStudyAccountPanel
                   study={study}

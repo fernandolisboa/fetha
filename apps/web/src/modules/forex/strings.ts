@@ -302,6 +302,7 @@ const en = {
       rewardToRisk: "Gain ÷ risk",
     },
     levels: {
+      entryLabel: "Entry",
       entry: (date: string) => `Close of ${date}; the strategy enters at the next open`,
       stop: "Stop",
       target: "Target",
@@ -380,6 +381,29 @@ const en = {
     no_room: "No room: the target is already behind the entry.",
     insufficientData: (pairs: string[]) =>
       `To convert into the account currency, add ${pairs.join(", ")} to the pair list.`,
+  },
+  ideas: {
+    openTitle: "Open ideas",
+    newTitle: "New ideas",
+    outcomesTitle: "No idea this time",
+    openBadge: (bars: number) =>
+      `Signal continues (${String(bars)} ${bars === 1 ? "bar" : "bars"} open)`,
+    newBadge: "New",
+  },
+  record: {
+    title: "How the ideas aged",
+    scored: "Scored",
+    notFilled: "Not filled",
+    unscorable: "No data",
+    pnlSum: "Summed result",
+    pnlAverage: "Average per idea",
+    reason: {
+      target: "Target",
+      stop: "Stop",
+      condition: "Exit rule",
+      time: "Time",
+      stop_out: "Stop-out",
+    },
   },
 };
 
@@ -685,6 +709,7 @@ const ptBR: typeof en = {
       rewardToRisk: "Ganho ÷ risco",
     },
     levels: {
+      entryLabel: "Entrada",
       entry: (date: string) => `Fechamento de ${date}; a estratégia entra na abertura seguinte`,
       stop: "Stop",
       target: "Alvo",
@@ -765,6 +790,29 @@ const ptBR: typeof en = {
     no_room: "Sem espaço: o alvo já está atrás da entrada.",
     insufficientData: (pairs: string[]) =>
       `Para converter para a moeda da conta, adicione ${pairs.join(", ")} à lista de pares.`,
+  },
+  ideas: {
+    openTitle: "Ideias em aberto",
+    newTitle: "Novas ideias",
+    outcomesTitle: "Sem ideia desta vez",
+    openBadge: (bars: number) =>
+      `Sinal continua (${String(bars)} ${bars === 1 ? "barra" : "barras"} aberta${bars === 1 ? "" : "s"})`,
+    newBadge: "Nova",
+  },
+  record: {
+    title: "Como as ideias envelheceram",
+    scored: "Avaliadas",
+    notFilled: "Não preenchidas",
+    unscorable: "Sem dados",
+    pnlSum: "Resultado somado",
+    pnlAverage: "Média por ideia",
+    reason: {
+      target: "Alvo",
+      stop: "Stop",
+      condition: "Regra de saída",
+      time: "Tempo",
+      stop_out: "Stop-out",
+    },
   },
 };
 

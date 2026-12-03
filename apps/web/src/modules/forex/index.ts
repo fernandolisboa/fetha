@@ -1,5 +1,7 @@
 export { ForexDataPanel, ForexKeysPanel, ForexPairsPanel } from "./components/forex-settings";
 export { ForexKeyStatusPanel, ForexRiskNotice } from "./components/forex-desk-parts";
+export { ForexIdeaRecord } from "./components/forex-idea-record";
+export { ForexIdeas } from "./components/forex-ideas";
 export { ForexPairList } from "./components/forex-pair-list";
 export {
   ForexDeskStates,
