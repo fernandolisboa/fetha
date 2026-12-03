@@ -848,6 +848,30 @@ current equity at the close of the signal candle, never a declared amount, and t
 is the round trip, the spread plus two slippages (ADR-0089).
 _Avoid_: lot calculator, position sizing, declared capital (for the forex amount)
 
+**Study account (forex)**:
+The user's own settings that every forex figure is computed for: an account currency, a capital
+in that currency's minor unit, a risk fraction per operation (0.1% to 5%), a leverage (1 to 50),
+a slippage, a spread for every pair and per-pair overrides of the spread and swap, and the
+enabled reference strategies. One per user, on `forex_settings`. Fictitious money for a study:
+no broker holds it and no order uses it (ADR-0090). Without a capital, or a spread for a pair,
+nothing is sized for that pair. UI word "conta de estudo".
+_Avoid_: forex account, broker account, wallet, declared capital (that is the B3 amount)
+
+**Backfill (forex)**:
+Fetching a pair's older hourly bars, one window of at most 290 days per pair per refresh, until
+its cache reaches the 730-day cap or the provider has nothing older. A pair whose page brings no
+bar older than the window's end is **exhausted** for that key: not asked again until a key for
+that source is saved again (ADR-0090). Its history is **complete** once it reaches the cap or is
+exhausted.
+_Avoid_: catch-up (that is forward), history sync, preload
+
+**History restart (forex)**:
+What a refresh does when a pair's forward catch-up window cannot join the cached hours to the
+present (no hour within 96 hours of the newest cached one): the pair's older hours and backfill
+state are dropped and its history starts again from what the provider holds, reported as
+`history_restarted` (ADR-0090).
+_Avoid_: reset, purge (that is removing a key or pair), resync
+
 **Forex strategy**:
 A declarative, versioned decision rule for a currency pair, a second document over the same
 condition language as a B3 strategy: a timeframe (`60m`, `240m` or `D1`), for each side it

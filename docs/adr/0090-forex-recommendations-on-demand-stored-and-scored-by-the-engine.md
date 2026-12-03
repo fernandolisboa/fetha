@@ -1,9 +1,14 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-03
 ---
 
 # The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)
+
+**Status note (2026-12-03).** Accepted with part 1 (the forex desk) delivered on
+`claude/project-thread-9t6blp-415`; parts 2 (recommendations) and 3 (the AI verdict) are still to
+be delivered (Delivery). Where part 1's code settled a detail differently from the first draft,
+the sections below say what shipped; where the code and this text differ, the code is the fact.
 
 ## Context
 
@@ -52,14 +57,16 @@ and 3.3 ms. A full cache (730 days) holds about 518 sessions: 520 `D1` bars, 3,1
 
 ## Decision
 
-### 1. Placement (open decision 1): `/forex`, a conditional entry on desktop, search and Aprender
+### 1. Placement (decided by the owner on 2026-12-03): `/forex`, a conditional entry on desktop, search and Aprender
 
 The module is a vertical slice at **`/forex`** (ADR-0019), with strategy pages at
 `/forex/estrategias/[id]`. It is reachable three ways:
 
-- **Command search.** A local, pure match like the exchange rates' (#305): the query matching
-  `forex`, `fx`, `câmbio`, `moedas` or a six-letter pair in the user's list offers "Forex" in a
-  "Módulos" group, linking to `/forex`. Shown with or without a key (the page explains the setup).
+- **Command search.** A local, pure match like the exchange rates' (#305), `matchForexModule` in
+  `shell/search.ts`: a query of two or more characters, accents folded, that starts one of
+  `forex`, `fx`, `cambio` or `moedas`, or that names a pair in the user's list (`EURUSD` or
+  `EUR/USD`), offers "Forex" in a "Módulos" group, linking to `/forex`. Shown with or without a key
+  (the page explains the setup).
 - **Aprender.** The forex topic's section and the lessons `what-is-forex` and
   `forex-strategy-evidence` link "Abrir o módulo Forex".
 - **A navigation entry only for a user with a saved key** (`configured`, not `readable`: an
@@ -68,25 +75,28 @@ The module is a vertical slice at **`/forex`** (ADR-0019), with strategy pages a
   `navigationDestinations({ forex })` returns the seven, plus `{ href: "/forex", label: "Forex" }`
   after "Estratégias" when `forex` is true; the rail, the Studio header tabs (`top-nav.tsx`) and
   the Dock's floating menu (`dock.tsx`) render it. `app/(shell)/layout.tsx` reads
-  `hasForexKeySaved()` from the forex entry point (one indexed read, memoized per request) and
-  passes a boolean into `AppShell`, as it already injects the search sources
-  (`ARCHITECTURE.md`): `shell` never imports `forex`. `isActiveDestination` lights the entry on
-  `/forex` and below.
+  `getMyForexPlacement()` from the forex entry point: one indexed read of the user's
+  `forex_settings` row, memoized per request with React `cache`, selecting no ciphertext, that
+  answers `{ keySaved, pairs }` (the search needs the pair list with or without a key, so a
+  boolean `hasForexKeySaved()` would have meant a second read). The layout passes
+  `forex={{ entry: keySaved, pairs }}` into `AppShell`, as it already injects the search sources
+  (`ARCHITECTURE.md`): `shell` never imports `forex`. The read is fail-soft like the market bar's:
+  a failure hides the entry and leaves the search on the module's names, never the shell.
+  `isActiveDestination` lights the entry on `/forex` and below.
 - **Phones keep seven.** The phone tab bar (Workspace and Studio under 768px, Dock's floating tab
   bar) does not grow: eight cells at a 320px viewport are 40px, under the 44px the shell asserts.
   On a phone the module is reached from the search and Aprender. The owner works from a desktop
   PWA (CLAUDE.md), so the asymmetry costs little.
 
-The whole choice is one slice (Delivery, part 1, slice 6); the route, the screen and everything
-else do not depend on it.
+The owner chose this placement on 2026-12-03 from three written out; it shipped as part 1, slice 6. The two not taken stay as considered options:
 
-**If the owner picks a fixed eighth destination**: `destinations()` gains `/forex` for every user,
-`guideSections` gains a forex entry, the rail and header show it without a key (the page then
-shows only the setup), and the phone tab bar needs its own answer at 320px (an icon row that
-scrolls, or a "Mais" cell), with `shell.spec.ts` counting eight. **If the owner picks a tab under
-Estratégias**: the routes move to `/estrategias/forex` and `/estrategias/forex/[id]`, the strategies
-page gains shadcn `Tabs` ("Opções e ações" | "Forex"), no shell file changes, "Estratégias" stays
-lit, and the search and Aprender links point there.
+- **A fixed eighth destination**: `destinations()` gains `/forex` for every user, `guideSections`
+  gains a forex entry, the rail and header show it without a key (the page then shows only the
+  setup), and the phone tab bar needs its own answer at 320px (an icon row that scrolls, or a
+  "Mais" cell), with `shell.spec.ts` counting eight.
+- **A tab under Estratégias**: the routes move to `/estrategias/forex` and
+  `/estrategias/forex/[id]`, the strategies page gains shadcn `Tabs` ("Opções e ações" | "Forex"),
+  no shell file changes, "Estratégias" stays lit, and the search and Aprender links point there.
 
 ### 2. The screen
 
@@ -97,6 +107,9 @@ pt-BR shipped, through `/better-portuguese`.
 **Header.** Overline "Estudo", headline "Forex", chips for the source ("Twelve Data · só
 cálculos" or "OANDA · practice|live") and the account ("Conta em USD · US$ 10.000,00"), actions
 "Buscar recomendações" (the primary action) and "Chaves e pares" (link to `/configuracoes/forex`).
+Part 1 ships no "Buscar recomendações": its primary action is "Atualizar dados", the existing
+refresh (`refreshForexDataAction`), which the desk also runs once when it opens with a usable
+key; part 2 replaces that button with "Buscar recomendações" (section 5).
 
 **Risk notice**, always visible under the header, compact, with a link to the lesson
 `forex-regulation-in-brazil`:
@@ -104,10 +117,10 @@ cálculos" or "OANDA · practice|live") and the account ("Conta em USD · US$ 10
 - en: "Leveraged forex loses money for most retail traders: ESMA found 74% to 89% of retail CFD
   accounts lose money (2018). No forex or CFD offer is registered with the CVM, so no broker may
   offer it to retail investors in Brazil. Fetha sends no order: this is a study."
-- pt-BR: "Forex alavancado faz a maioria dos investidores de varejo perder dinheiro: a ESMA
-  apurou que de 74% a 89% das contas de varejo em CFDs perdem (2018). Nenhuma oferta de forex ou
-  CFD é registrada na CVM, então nenhuma corretora pode oferecê-lo ao varejo no Brasil. O Fetha
-  não envia ordens: isto é estudo."
+- pt-BR, as shipped after the `/better-portuguese` pass: "O forex alavancado faz a maioria dos
+  investidores de varejo perder dinheiro: segundo a ESMA (2018), de 74% a 89% das contas de varejo
+  em CFDs têm prejuízo. Nenhuma oferta de forex ou CFD está registrada na CVM, então nenhuma
+  corretora pode oferecê-lo ao varejo no Brasil. O Fetha não envia ordens: isto é estudo."
 
 Sources: ESMA press release of 27 March 2018 ("74-89% of retail accounts typically lose money
 on their investments"); the CVM alert "CFD e Forex" (2024) the lesson already cites.
@@ -128,13 +141,36 @@ on their investments"); the CVM alert "CFD e Forex" (2024) the lesson already ci
 | record           | at least one idea was scored                    | "Como as ideias envelheceram" (section 9)                                                                                              |
 
 "No pairs" is not a state: the code cannot reach it (Context). Several states hold at once (an
-error on one pair beside ideas on others); the function returns the set.
+error on one pair beside ideas on others); the function returns the set, except "no key" and "key
+unreadable", which leave nothing else to show and are returned alone.
+
+**Part 1 as shipped** (`screen-state.ts`, `strings.ts`). The states are no key, key unreadable,
+setup incomplete, first fetch, first backfill, running, stopped early and error; ideas and record
+arrive with part 2. Setup incomplete is a notice naming the missing items, nothing disabled (there
+is no run to disable yet): "Falta na conta de estudo: o capital e o spread de GBP/USD. O tamanho e
+o risco das operações dependem disso." Running reads "Atualizando dados…". Stopped early names the
+pairs per reason: `quota_minute` "Parei no limite da Twelve Data (8 por minuto): GBP/USD e AUD/USD
+ficam para a próxima atualização, daqui a 1 min."; `quota_day` "O limite diário da Twelve Data
+(800) acabou: … ficam para amanhã."; `provider_rate_limited` "O provedor pediu para ir mais
+devagar: … ficam para a próxima atualização."; `history_restarted` (section 4) "O provedor não tem
+mais as horas entre o histórico guardado e hoje: o histórico de … recomeça a partir do que o
+provedor tem." First fetch: "Nada buscado ainda: a primeira atualização traz uns dez meses de
+candles de uma hora por par."; first backfill: "Montando o histórico: cada atualização também traz
+candles mais antigos, até 24 meses por par." The desk does not repeat the refresh by itself when
+`retryAfterSeconds` elapses; that loop belongs to part 2's click orchestrator.
 
 **Main column.** The pair list, one hairline row per pair: pair, latest close (the newest cached
 hourly close, at the pipette scale), daily change against the previous `D1` close, the reading
 (below), the data's age ("dados de 02/12 14:00"), per enabled strategy its state at the last
 closed bar ("Tendência: compra · Donchian: sem sinal"), and the backfill progress while short.
-Then the ideas, then the record.
+Then the ideas, then the record. Part 1's pair list has the columns Par, Fechamento, Dia,
+Tendência, RSI, ATR (14) and Dados, plus "Histórico: 10 de 24 meses" while short; the
+per-strategy signal state needs signal runs and arrives with part 2. The daily change
+(`forexPairQuote`) compares the newest cached hourly close with the close of the last whole `D1`
+bar that closed before it. **Known limit**: a `D1` bar is built only when its opening and closing
+hours are both cached (ADR-0084 item 4), so if the provider never served the opening or closing
+hour of the previous session that session has no bar and the change silently spans two
+sessions. Same root as the provider's own missing hour (section 4); revisited in part 2.
 
 **The reading** of a pair is `indicators` on its `D1` bars with `instrument` (pipette scale):
 `sma(50)`, `sma(200)`, `rsi(14)`, `atr(14)`, the lengths read from the engine's exported
@@ -159,7 +195,8 @@ abre: use o spread que sua corretora mostra nessa hora"), and the user's backtes
 each pair (section 10) with the walk-forward windows and "Testar em <par>" for a pair without
 one. The prose (summary, departures, roll warning) lives in the module's `strings.ts`, keyed by
 catalog id with an exhaustive record, so pt-BR ships; the catalog keeps the English data
-`ForexStrategyCatalogEntry` already has.
+`ForexStrategyCatalogEntry` already has. Part 1's strategy pages carry everything above except the
+backtest summaries and "Testar em <par>", which arrive with part 2 (section 10).
 
 **Formats.** Account money in its own currency by `Intl.NumberFormat("pt-BR", { currency })`
 with `−` (U+2212) for negatives: `US$ 1.234,56`, `−US$ 50,00`, `€ 1.234,56`, `JP¥ 1.235`; BRL
@@ -181,18 +218,37 @@ module-local Zod schema at write and on read:
 | `leverage`           | `numeric` | `1 ≤ x ≤ 50`                                                   | OANDA's margin rate, else the ESMA default |
 | `slippage_pips`      | `numeric` | `0 ≤ g ≤ 10`                                                   | `forexDefaults.slippagePips` (0.5)         |
 | `spread_pips`        | `numeric` | `0 < s ≤ 100`, for every pair without its own                  | not set: no run for such a pair            |
-| `pair_overrides`     | `jsonb`   | per pair `{ spreadPips?, swapPipsPerNight?: { long, short } }` | none                                       |
+| `pair_overrides`     | `jsonb`   | per pair `{ spreadPips?, swapPipsPerNight?: { long, short } }` | (`not null default {}`; empty means none)  |
 | `enabled_strategies` | `jsonb`   | catalog ids, no duplicates                                     | all three                                  |
 
-Changing `account_currency` clears `capital_minor` in the same write (minor units of another
-currency mean nothing). `setPairs` drops the overrides of a pair that leaves the list, as it
-already drops its bars. The instrument handed to the engine for a pair is built in one place,
-`forexInstrumentFor`: `pipSize` and `minimumTradeSize` from OANDA's spec when present (else the
-engine defaults), `margin` from the user's `leverage` (`{ kind: "leverage" }`), else OANDA's
-`marginRate` (`{ kind: "rate" }`), else omitted (ESMA default); `spreadPips` from the pair's
-override, else `spread_pips`; `swap` from the pair's override (`pips_per_night`), else OANDA's
-financing (`annual_rate`), else omitted (`swap_not_modeled`); `rolloverNights` from OANDA's
-days charged, else the default.
+**As shipped** (`study-settings.ts`, `forex-repository.ts`, migration
+`0058_forex_study_account_and_backfill_state.sql`). `setForexStudySettingsAction` (rate limit
+`forex/study-settings`, 20 per 60 s) takes a **patch**: a field left out keeps its value. Writes
+run under the advisory lock `forex-settings` of the user. `pairOverrides` in a patch is merged per
+pair: an entry replaces that pair's override, an explicit `null` clears it, a pair not named keeps
+its own, so two writers on different pairs both land. An override naming a pair outside the
+user's list is refused with `unknown_pair` (clearing one is always allowed). A new
+`account_currency` clears `capital_minor` in the same write unless that write states a capital
+(minor units of another currency mean nothing). `capital_minor` reuses the contracts'
+`minorUnitsSchema` (positive), and the database check bounds it to `0 < c ≤ 9007199254740991` so
+the column never holds a value the read path cannot represent; the `account_currency` check is
+built from `forexAccountCurrencies` with `sql.raw`. The schema's range checks run only on a string
+that already passed the decimal schema, so no input makes the parse throw. On read, a stored field
+that no longer parses (a retired catalog id, a narrowed bound) reads as its default rather than
+reaching a run. `setPairs` drops the overrides of a pair that leaves the list, as it already drops
+its bars.
+
+The instrument handed to the engine for a pair is built in one place, `forexInstrumentFor`: the
+user's setting first, then OANDA's spec, else left out for the engine's default. `pipSize` from
+OANDA's spec when present; `minimumTradeSize` from OANDA's spec **rounded up to a whole unit, with
+a minimum of 1** (the engine sizes in whole units); `margin` from the user's `leverage`
+(`{ kind: "leverage" }`), else OANDA's `marginRate` (`{ kind: "rate" }`), else omitted (ESMA
+default); `spreadPips` from the pair's override, else `spread_pips`; `swap` from the pair's
+override (`pips_per_night`), else OANDA's financing (`annual_rate`), else omitted
+(`swap_not_modeled`); `rolloverNights` from OANDA's days charged, else the default. Each figure is
+checked against the engine's own bound (`forexInstrumentSchema`'s field) on its own: **a provider
+figure outside it (a `marginRate` above 1, an oversized minimum trade size) is dropped and the
+engine default applies**, so nothing there throws on provider data.
 
 **A spread before any run** (ADR-0089, "Left to #415"). No signal or summary run starts for a
 pair without a spread (a score runs on the spread stored with its idea); the run route refuses
@@ -212,25 +268,44 @@ par"). The labelled default ADR-0089 hoped for is not given (the owner may revis
   `start_date` and `end_date` (UTC), the pair its docs describe ("Returns all records starting
   from ... up to ..."); it does not document which bars `end_date` with `outputsize` alone
   returns, so that form is not used. OANDA sends `from` and `to`. (2) More than one request per
-  pair: the plan lists requests, not pairs. (3) Completeness state: a backfill page that returns
-  no bar marks the pair exhausted in `forex_backfill_state` and the pair is not asked again
-  while that key is saved. (4) Catching up: today a pair whose newest bar is more than one page
+  pair: the plan lists requests, not pairs. (3) Completeness state: a backfill page that brings
+  back **no bar strictly older than its window's `to`** (an empty answer, or one holding only the
+  cached hour at `to`) marks the pair exhausted in `forex_backfill_state`, with
+  `exhausted_before` set to the window's `from` (the oldest instant probed); the rule holds
+  whether the provider's end bound is inclusive or exclusive. An exhausted pair is not asked again
+  while that key is saved: **any save of a key for a source, even the same value, clears that
+  source's backfill state** (another key may reach further back), as do the removal of the key or
+  of the pair and a history restart (below). `checked_at` records when; nothing re-probes on a
+  timer. (4) Catching up: today a pair whose newest bar is more than one page
   behind asks for the newest 5,000 hours (`barsToAsk` caps at `MAX_BARS_PER_REQUEST`) and leaves
   a hole between its old and new bars that nothing ever fills. Instead, such a pair is caught up
   **forward** in range windows starting at its newest cached hour, oldest window first, so the
   cache never holds a hole and no cached bar is dropped to avoid one. Until it reaches the newest
   closed slot the pair gives no idea (section 6's freshness rule) and its open ideas wait (section
   9). A pair whose newest cached hour is older than the 730-day cap is treated as never fetched:
-  the prune would remove all of it anyway. So **no bar leaves the cache except by the 730-day
-  prune, the removal of the key or of the pair** (`prune`, `purgeSource` and `setPairs` in
-  `forex-repository.ts`, as today).
+  the prune would remove all of it anyway. **A forward window must join the cache**: when its
+  answer holds no hour opening within 96 hours after the window's `from` (a weekend plus a
+  holiday; an empty answer included), this key cannot bridge the cached hours to the present, so
+  the refresh restarts the pair's history (`restartHistory`, one transaction, after every request
+  of the sync has landed): it deletes the pair's cached hours older than the answer's first hour
+  (all of them for an empty answer) and its backfill state, stores the answer, and reports the
+  pair `deferred` with reason `history_restarted`, never as a plain `updated`. The next sync
+  continues from what is stored, or fetches the pair as new. This closes both a window asked
+  forever (an empty answer, one credit per sync) and a silent hole of months (a provider whose
+  history starts mid-window). A `newest` request, and a range window whose answer joins, delete
+  nothing. So **no bar leaves the cache except by the 730-day prune, the removal of the key or of
+  the pair, or a history restart** (`prune`, `purgeSource`, `setPairs` and `restartHistory` in
+  `forex-repository.ts`).
 - **Order.** Forward requests first (each stale pair's missing hours, stalest first, exactly as
-  today; a catching-up pair's next window counts as its forward request), then backfill pages
-  with the credits left, the pair with the least history first. A
+  today; a catching-up pair's next window counts as its forward request), then **at most one
+  backfill page per pair per sync**, with the credits left, the pair with the least history first.
+  The one-page rule holds for a provider with no planned quota too (OANDA). A pair never fetched
+  gets only its first page in that sync; its backfill starts at the next one. A
   backfill page is a window of at most 290 calendar days ending at the pair's oldest cached hour,
   clamped to the 730-day cap: 290 days hold at most 290 ÷ 7 × 120 = 4,971 forex hours, under the
   5,000-bar cap of both providers. A first page covers about 292 calendar days, so **a pair is
-  complete after 3 requests** (1 forward, 2 backfill), as ADR-0089 counted.
+  complete after 3 requests** (1 forward, 2 backfill), as ADR-0089 counted, over 3 syncs on
+  either provider.
 - **A cached hour can be rewritten, and that is kept.** What the code does today: an hour still
   forming is never stored (Twelve Data keeps a bar only when `time + 1h <= now`,
   `adapters/twelve-data/provider.ts:72`; OANDA also requires `complete`,
@@ -246,10 +321,30 @@ par"). The labelled default ADR-0089 hoped for is not given (the owner may revis
 - **Booking.** Unchanged: every planned request is booked under the per-user lock before it goes
   out, one credit per request on Twelve Data; OANDA has no planned quota (`limits: null`). A 429
   reads as deferred.
-- **The report** (`RefreshResult`) gains, per pair, `deferred` with a reason (`quota_minute`,
-  `quota_day`, `provider_rate_limited`) and `history: { months, complete }`, and the result gains
-  `retryAfterSeconds` when anything was deferred by the minute quota. This is the acceptance
-  criterion's "reports when it had to stop early".
+- **Twelve Data's empty window.** Twelve Data answers a range with no bar with an error body,
+  code 400, "No data is available on the specified dates", rather than an empty list; the adapter
+  reads that one message as no bar and every other 400 as `not_found`. Read from the provider's
+  behaviour as documented and reported, **not verified live** (no key was available to agents).
+- **The report** (`RefreshResult`, as shipped in `refresh.ts`). Per pair: `outcome` (`updated`
+  with `newBars`, `fresh`, `deferred`, or `failed` with its `ProviderFailure`), `deferred` (`null`
+  or the reason some request of the pair was left for a later sync: `quota_minute`, `quota_day`,
+  `provider_rate_limited`, `history_restarted`), and `history: { months, complete }`. `months` is
+  `floor((now − oldest cached hour) × 24 ÷ 730 days)`, at most 24, and 0 for a pair with no bar
+  or whose newest hour is past the cap; `complete` is true when the oldest cached hour reaches the
+  first forex hour at or after the cap's start (then `months` is 24) or when the pair is exhausted.
+  The result's `retryAfterSeconds` is 60 when anything was deferred by the minute quota **or by a
+  provider 429** (the minute quota counts the last 60 s of bookings; a provider's own 429 is read
+  as the same minute), else `null`. This is the acceptance criterion's "reports when it had to stop
+  early". **Freshness is read from the cache, never from the report**: `updated` does not say
+  whether a catching-up pair reached the newest closed slot, and section 6's freshness rule reads
+  the pair's newest cached hour.
+- **Known limits.** (1) A provider's own missing hour is invisible downstream: the plan keeps the
+  cache free of holes it would create, but nothing compares the cached hours with the calendar's
+  slots, and a `240m` or `D1` bar whose opening or closing hour the provider never served is
+  dropped silently (ADR-0084 item 4); revisited in part 2, where ideas are computed. (2) The
+  history restart trusts an empty answer: since Twelve Data's "no data" 400 is read as no bar, a
+  provider hiccup on a valid forward window would wipe that pair's cache. Recoverable in 3
+  requests, and possible only for a pair already more than a page (about 208 days) stale.
 - **Backfill before a first backtest** (ADR-0089). A summary (section 10) runs only for a pair
   whose history is complete (cap reached or exhausted). Signals do not wait: a forex reading does
   not depend on view depth past its window (ADR-0089 section 5), and the first page already
@@ -261,17 +356,20 @@ minute's quota). A first fill of all eight caches is 24 requests over 3 minutes 
 800); after that a click asks one request per stale pair (8 at most, about 192 credits a day if
 the user clicked every hour around the clock). At `MAX_FOREX_PAIRS` (20) a first fill is 60
 requests over 8 minutes. OANDA: 24 candle requests plus 2 spec calls (account lookup and
-instruments) for eight pairs, no planned quota. While the screen is open after a click, the client
-calls the sync again when `retryAfterSeconds` elapses, until nothing is deferred, the history is
-complete, 10 minutes have passed or the user presses "Parar"; nothing runs while the screen is
-closed.
+instruments) for eight pairs, no planned quota, also over 3 syncs (one backfill page per pair per
+sync). While the screen is open after a click, the client calls the sync again when
+`retryAfterSeconds` elapses, until nothing is deferred, the history is complete, 10 minutes have
+passed or the user presses "Parar"; nothing runs while the screen is closed. That loop is part 2's;
+part 1's desk refreshes once on open and on each "Atualizar dados", and shows the wait.
 
 ### 5. What one click runs (question a)
 
 "Buscar recomendações" is three steps, each its own request, driven by the client:
 
 1. **Sync** (`syncForexAction`, Server Action on `/forex`): the refresh of section 4, then the
-   scoring of due ideas (section 9). Also runs when the screen opens.
+   scoring of due ideas (section 9). Also runs when the screen opens. Part 1 has no ideas to
+   score, so its desk calls the existing `refreshForexDataAction` instead, on open and on
+   "Atualizar dados"; part 2 introduces `syncForexAction` in its place.
 2. **Ideas** (`findForexIdeasAction`): for every enabled strategy × pair with a spread and with
    data through the newest closed slot of the strategy's timeframe (by `forexCalendar`), one
    **signal run**: `runForexBacktest` with the whole cached series as the view and a period of the
@@ -317,7 +415,7 @@ pairs once (about 100,000 rows for eight full caches) and aggregates them.
   sizing to a run of about 100 s of CPU applies when user-written definitions are admitted; the
   copies ticket owns it (section 12).
 - `/forex` keeps the refresh page's existing `maxDuration = 300` for its actions (the sync is the
-  same work as today's "Atualizar agora").
+  same work as today's "Atualizar agora"); part 1's page sets it.
 - `/api/forex/summaries` starts at `maxDuration = 300` and is fixed by the benchmark.
 
 **The benchmark** (ADR-0089: "benchmarked on a real Vercel function before the route's
@@ -384,6 +482,9 @@ next open". The pricing is then reproducible: two clicks on the same bar price t
   estimated entry) is shown as "sem espaço: o alvo já está atrás da entrada" and not stored.
 - `insufficient_data` (no route to the account currency) shows "Para converter JPY em USD,
   adicione USD/JPY à lista", built from `needed.instruments` (data, never the engine message).
+  The engine's `needed.instruments` lists the conversion route only: it omits the priced pair
+  itself unless that pair is also one of its conversion candidates, so the copy names the
+  candidates, never the idea's own pair as missing.
 
 **The card**, in this order:
 
@@ -613,27 +714,38 @@ structure: ideas and sync take no input; the settings action takes the section 3
   `unsizeable` says "O capital e o risco não compram o lote mínimo". A test feeds every mapped
   path and an unknown one and asserts no engine `message` reaches the response.
 - **A spread before any run**: `spread_missing` before any read (section 3).
-- **Views** are built in one place, `forexViewFor(pair, timeframe, until)`: the pair's candles at
-  the strategy timeframe and its conversion candidates' hourly candles (ADR-0088 section 5's
-  referenced instruments), all from the user's own cache, cut at `until`, no quotes (the spread is
-  the setting, ADR-0089 section 6); `calendar` empty (no forex method reads it). `datasetNotes`
-  carries the provider's own description of its candles (ADR-0089 section 10).
+- **Views** are built in one place, the pure `buildForexView` (`forex-view.ts`, part 1): the
+  pair's candles at the strategy timeframe and its conversion candidates' hourly candles (ADR-0088
+  section 5's referenced instruments, in the engine's order, `conversionCandidates`), all cut at
+  `until` with no half-built bucket, no quotes (the spread is the setting, ADR-0089 section 6);
+  `calendar` empty (no forex method reads it). `datasetNotes` carries the provider's own
+  description of its candles (ADR-0089 section 10). Part 1's desk calls it over the user's own
+  cache for the pair readings. The loader the runs need, reading the account currency from the
+  study settings and loading only the candidates in the user's list from the user's own cache,
+  arrives with part 2, its first caller, with its integration test; a candidate outside the list
+  surfaces as the engine's `insufficient_data` (section 6). `conversionCandidates` and
+  `defaultPipSize` copy engine rules by value, so `forex-engine-conformance.test.ts` pins them
+  against the engine: for six pairs and account currencies, a view without conversion candles
+  makes `priceForexOperation` answer `insufficient_data` whose instruments, the pair aside, equal
+  `conversionCandidates` in order; and the default pip of a five-decimal and a yen pair matches.
 
 ### 12. Storage and tenancy (question e)
 
 All in the `forex` module (ADR-0019), every table with `user_id` referencing `user` with
 `on delete cascade`, read and written only through `UserScopedRepository` subclasses that take the
 user from the session, each with an isolation test (user A cannot read, write, score or purge
-user B's rows), in `ForexDataExport` and gone with the account. Migrations take the next
+user B's rows), in `ForexDataExport` and gone with the account. Part 1's migration is
+`0058_forex_study_account_and_backfill_state.sql` (the `forex_settings` columns and
+`forex_backfill_state`). Migrations take the next
 consecutive numbers when the branch pulls `main` before merging.
 
-| table                      | key                                                                                                                           | holds                                                                                                                                                                                                                                                                                                                                                                                                                               | written                                        |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `forex_settings` (columns) | `user_id` unique (exists)                                                                                                     | section 3                                                                                                                                                                                                                                                                                                                                                                                                                           | settings action                                |
-| `forex_backfill_state`     | `(user_id, source, pair)`                                                                                                     | `exhausted_before timestamptz`, `checked_at`                                                                                                                                                                                                                                                                                                                                                                                        | sync; purged with the key or the pair          |
-| `forex_ideas`              | `id` uuid; unique `(id, user_id)`; unique `(user_id, strategy_id, pair, side, signal_at)`; index `(user_id, created_at desc)` | strategy id, definition snapshot and digest, pair, timeframe, side, `signal_at`, `signal_session`, the signal bar's OHLC as issued (a record: scoring reads the cache, section 9), source, settings snapshot (account, capital, fraction, slippage, instrument), `signal` (`ForexEntrySignal`), `pricing` and `pricing_brl` (the card's `ForexOperationPricing` subsets), PTAX row used, time limit, `engine_version`, `created_at` | ideas action; append-only                      |
-| `forex_idea_scores`        | `idea_id` primary; foreign key `(idea_id, user_id)` → `forex_ideas (id, user_id)` cascade                                     | `outcome` (`closed` \| `not_filled` \| `unscorable`), `close_reason`, `missed_reason`, `unscorable_reason` (`pair_removed` \| `source_changed` \| `expired` \| `signal_bar_missing` \| `pin_collision` \| `invalid_stored_idea` \| `insufficient_data`), `operation` (`ForexSimulatedOperation`), `pnl_minor`, `risk_minor`, `currency`, `engine_version`, `scored_at`; checks keep the outcome's fields exclusive                  | scoring; append-only                           |
-| `forex_backtest_summaries` | `(user_id, strategy_id, pair)`                                                                                                | section 10's digests, period, `data_through`, source, `summary` jsonb, `engine_version`, `computed_at`                                                                                                                                                                                                                                                                                                                              | summary route; purged with the key or the pair |
+| table                      | key                                                                                                                           | holds                                                                                                                                                                                                                                                                                                                                                                                                                               | written                                                                                               |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `forex_settings` (columns) | `user_id` unique (exists)                                                                                                     | section 3                                                                                                                                                                                                                                                                                                                                                                                                                           | settings action                                                                                       |
+| `forex_backfill_state`     | `(user_id, source, pair)`                                                                                                     | `exhausted_before timestamptz`, `checked_at`                                                                                                                                                                                                                                                                                                                                                                                        | sync; purged with the key, the pair, any save of that source's key, and a history restart (section 4) |
+| `forex_ideas`              | `id` uuid; unique `(id, user_id)`; unique `(user_id, strategy_id, pair, side, signal_at)`; index `(user_id, created_at desc)` | strategy id, definition snapshot and digest, pair, timeframe, side, `signal_at`, `signal_session`, the signal bar's OHLC as issued (a record: scoring reads the cache, section 9), source, settings snapshot (account, capital, fraction, slippage, instrument), `signal` (`ForexEntrySignal`), `pricing` and `pricing_brl` (the card's `ForexOperationPricing` subsets), PTAX row used, time limit, `engine_version`, `created_at` | ideas action; append-only                                                                             |
+| `forex_idea_scores`        | `idea_id` primary; foreign key `(idea_id, user_id)` → `forex_ideas (id, user_id)` cascade                                     | `outcome` (`closed` \| `not_filled` \| `unscorable`), `close_reason`, `missed_reason`, `unscorable_reason` (`pair_removed` \| `source_changed` \| `expired` \| `signal_bar_missing` \| `pin_collision` \| `invalid_stored_idea` \| `insufficient_data`), `operation` (`ForexSimulatedOperation`), `pnl_minor`, `risk_minor`, `currency`, `engine_version`, `scored_at`; checks keep the outcome's fields exclusive                  | scoring; append-only                                                                                  |
+| `forex_backtest_summaries` | `(user_id, strategy_id, pair)`                                                                                                | section 10's digests, period, `data_through`, source, `summary` jsonb, `engine_version`, `computed_at`                                                                                                                                                                                                                                                                                                                              | summary route; purged with the key or the pair                                                        |
 
 - **Append-only** like ADR-0076's tables: a trigger raises on `UPDATE` of `forex_ideas` and
   `forex_idea_scores`; `DELETE` stays allowed for the cascade.
@@ -651,6 +763,8 @@ consecutive numbers when the branch pulls `main` before merging.
   are decision data in ADR-0027's sense.
 - **Export.** `ForexDataExport` adds the study-account settings (values, never a key), the
   backfill state, every idea with its snapshots, every score, and every summary.
+  Part 1 ships the first two: the study-account columns on the export's `forex_settings` row and
+  a `forex_backfill_state` list; the rest arrive with their tables.
 - **The user's strategy selection** is `enabled_strategies` (section 3). **Copies** of catalog
   strategies are not built here (a follow-up ticket, Consequences): the ticket asks for no
   editor, a copy that cannot be edited is the catalog entry again, and the risk setting already
@@ -716,25 +830,35 @@ without it.
 
 ### 15. E2E on replayed provider data (question j)
 
-- **Replay switch.** `E2E_FOREX_REPLAY=1`, read by `readE2EForexReplay()` beside
-  `readE2EInstrumentsRecordingsDirectory` and with the same guards (undefined on a production
-  deployment or against the production database). CI's e2e job sets it.
+- **Replay switch.** `E2E_FOREX_REPLAY=1`, read by `readE2EForexReplay()` (`auth/env.ts`)
+  beside `readE2EInstrumentsRecordingsDirectory` and with the same guards; it returns a boolean,
+  `false` on a production deployment or against the production database. CI's e2e job sets it.
 - **Replay provider.** With the switch on, the forex module builds `createReplayForexProvider`
   for either source: `checkKey` accepts any key that passes the shape schema and spends its usual
   credit, `hourlyBars` serves a deterministic synthetic series from `e2e-forex-replay.ts`
   (generated in code: no provider data is committed, ADR-0089's fixture rule) holding only closed
   hours at or before the replay clock, Twelve Data's real limits apply (so the quota path runs),
-  and the OANDA side serves one synthetic spec.
+  and the OANDA side serves one synthetic spec per pair (minimum trade size 1, margin rate
+  0.0333, no financing) and bid and ask 5 pipettes either side of the mid.
+- **The series, as shipped.** From 2020-01-01, each hour opening at the previous close: a rise of
+  one pipette an hour plus a triangle wave of ten days (five up at three pipettes an hour, five
+  down), so daily closes both rise and fall, RSI(14) on `D1` stays strictly between 0 and 100 and
+  `sma(50) > sma(200)` holds on `D1` through the instants the tests use; and **one documented fall**, exported as constants
+  (`REPLAY_FALL_START` = 2027-01-19T10:00Z, `REPLAY_FALL_HOURS` = 8): eight consecutive hours
+  inside the `D1` session of Tuesday 2027-01-19, each opening at the previous close, 800 pipettes
+  in all (at least 3 × ATR(20) on `D1`), after which the rise resumes from the lower level.
+  `e2e-forex-replay.test.ts` pins these properties. Specs that read a label set the clock cookie
+  to a fixed instant.
 - **Replay clock.** `forexNow()` is `new Date()`, except with the switch on, where a
   `fetha-e2e-forex-now` cookie (an ISO instant) overrides it. Every forex action and the refresh
   take `now` from it.
 - **The spec** (`forex-recommendations.spec.ts`): register, save a fake 32-character Twelve Data
   key, set the pairs to `EURUSD`, the account to USD with capital, spread 1 pip and slippage 0,
   enable only the trend reference; set the clock to `T1` (two hours after the signal bar's close
-  in the synthetic series: a steady rise, so `sma(50) > sma(200)`); click "Buscar
+  in the synthetic series, before `REPLAY_FALL_START`, so `sma(50) > sma(200)`); click "Buscar
   recomendações"; see the "Compra EUR/USD" card and read its "Arrisca" amount. Set the clock to
-  `T2` (after the bar in which the series falls through the stop without a gap, and the next
-  hour); reopen `/forex`; the mount sync fetches the new hours and scores; the record shows one
+  `T2` (after the documented fall, which crosses the stop without a gap, and the next hour);
+  reopen `/forex`; the mount sync fetches the new hours and scores; the record shows one
   idea closed by the stop with a loss equal to the card's "Arrisca" (Twelve Data has no swap
   rates, so no swap; slippage 0).
 
@@ -775,8 +899,9 @@ sparkline already prints one (`watchlist/sparkline.ts`).
   backfill) and about 85 s of summaries on the development machine; later clicks cost a few
   seconds.
 - ADR-0084 gains backward paging, forward catch-up in windows (no more hole after a long
-  absence), a backfill state table and the deferred reasons; its consequence "a backfill for long
-  backtests (#414) is a later decision" is closed here.
+  absence), the history restart, a backfill state table and the deferred reasons; its consequence
+  "a backfill for long backtests (#414) is a later decision" is closed here. ADR-0084 carries a
+  dated note.
 - **Follow-up tickets**, not built here: user copies of the reference strategies with an editor
   (ADR-0089's "55/20 is the user's copy to make"), inheriting section 12's list; and decisions on
   forex ideas ("Entrar" / "Não entrar" into the journal, as suggestions and research ideas take),
@@ -797,7 +922,7 @@ sparkline already prints one (`watchlist/sparkline.ts`).
   and scored; UI word "recomendação"; _avoid_ signal, suggestion), **Idea score (forex)**,
   **Study account (forex)** and **Time limit (forex idea)**. `CONTEXT.md`'s `forex` row gains the
   screen, the ideas and their scoring, the summaries and the backfill; its entry points gain
-  `hasForexKeySaved`.
+  `getMyForexPlacement` (part 1) and `getMyForexDesk`.
 
 ## Considered options
 
@@ -858,10 +983,13 @@ orchestrator, a Route Handler, a benchmark, the screen, the navigation and an AI
 diff; the review pipeline reads diffs, and the owner relies on it. The cut follows what can ship
 alone with no dead screen:
 
-- **Part 1, the forex desk** (`Refs #415`): settings, backfill, the replay provider, the pair
-  reading, the screen without recommendations, the strategy pages, the placement. Shippable: the
-  module has a home with live pairs, readings, settings and sourced strategy pages; "Buscar
-  recomendações" is not rendered yet (no disabled button).
+- **Part 1, the forex desk** (`Refs #415`, delivered 2026-12-03): settings, backfill, the replay
+  provider, the pair reading, the screen without recommendations, the strategy pages, the
+  placement. Shippable: the module has a home with live pairs, readings, settings and sourced
+  strategy pages; "Buscar recomendações" is not rendered yet (no disabled button). The cut, as
+  decided by the orchestrator: the desk refreshes when it opens and has one action, "Atualizar
+  dados" (the existing refresh), which part 2 replaces; no ideas, record, summaries or
+  per-strategy signal state; setup incomplete is a notice naming the missing items.
 - **Part 2, recommendations** (`Refs #415`, cut from `main` after part 1 merges): ideas, cards,
   storage, scoring, summaries, the benchmark, the record, the e2e. Shippable: the ticket's whole
   scope but the AI verdict. If its diff is still too large, slice 6 (summaries) moves into its own
@@ -893,8 +1021,9 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
 3. Replay and clock: `e2e-forex-replay.ts` (`e2e-forex-replay.test.ts`: deterministic, closed
    hours only, none after the clock), `readE2EForexReplay` (`env.test.ts`: off on a production
    deployment and database), `forexNow`.
-4. Views and reading: `forexViewFor` (`forex-view.test.ts`: a view `runForexBacktest` and
-   `priceForexOperation` accept, cut at `until`, conversion candidates included),
+4. Views and reading: `buildForexView` (`forex-view.test.ts`: a view `runForexBacktest` and
+   `priceForexOperation` accept, cut at `until`, conversion candidates included; the loader comes
+   with part 2, section 11), `forex-engine-conformance.test.ts` (section 11),
    `forexInstrumentFor` (`forex-instrument.test.ts`: the precedence of section 3),
    `forexPairReading` (`pair-reading.test.ts`: labels at the thresholds' edges, ATR pips).
 5. Screen: `/forex` with the part-1 states and sections, `/forex/estrategias/[id]`, the risk
@@ -904,15 +1033,14 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
    tabs and Dock, the search's local match (`search.test.ts`), the Aprender links; e2e
    `forex.spec.ts` gains "a fake key shows the pair list with its reading and a Forex entry in the
    rail", and `shell.spec.ts` stays at seven on the phone.
-7. Docs: `CONTEXT.md` forex row; glossary **Study account (forex)**; ADR-0084 dated note;
-   `PRODUCT.md` gains the forex study module (it has none yet: deferred since #412), its scope
-   and what it is not (no order, no broker, a study); `ARCHITECTURE.md`'s `forex` row (new tables,
-   entry points including `hasForexKeySaved`, the new dependency on `market-data` for PTAX) and
-   the layout's injection of the forex flag into `AppShell`; once the owner confirms placement,
-   `DESIGN.md`'s structure paragraph ("seven destinations", the rail, Studio and Dock) gains the
-   conditional eighth entry on desktop and the seven-cell phone bar, and the orchestrator asks
-   the owner to approve the same change to the design-token summary in `CLAUDE.md` (agents do not
-   edit it on their own).
+7. Docs (done 2026-12-03): `CONTEXT.md` forex row; glossary **Study account (forex)**, **Backfill
+   (forex)** (with exhausted and complete) and **History restart (forex)**; ADR-0084 dated note; `PRODUCT.md` gains
+   the forex study module, its scope and what it is not (no order, no broker, a study);
+   `ARCHITECTURE.md`'s `forex` row (new table, entry points including `getMyForexPlacement`) and
+   the layout's injection of the forex placement into `AppShell` (the dependency on `market-data`
+   for PTAX arrives with part 2); `DESIGN.md`'s structure paragraph gains the conditional entry on
+   desktop and the seven-cell phone bar, and the owner approved the same change to the
+   design-token summary in `CLAUDE.md`.
 
 **Part 2**
 
@@ -978,8 +1106,9 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
 
 ## Decided here; the owner may revisit
 
-- **Placement** is with the owner now (section 1); the design and part 1, slice 6 follow the
-  answer, and the other two choices are written out there.
+- **Placement** was decided by the owner on 2026-12-03 (section 1): search and Aprender links
+  for everyone, a navigation entry on desktop only for a user with a saved forex key, phones keep
+  seven cells. The other two choices stay written out there.
 - **Exits of a scored idea**: the strategy's own exits plus the time limit. With stop, target and
   time only, the record and the card's backtest summary would measure different trades.
 - **Time limit**: 20 bars of the strategy's timeframe when it has no time exit, the ticket's own
