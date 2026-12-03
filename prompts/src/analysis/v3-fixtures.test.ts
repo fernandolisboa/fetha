@@ -23,7 +23,8 @@ function read(path: string): unknown {
 
 function inputsOf(name: string): AnalysisInputs & { subject: AnalysisObjectKind } {
   const inputs = analysisInputsSchema.parse(read(`${name}/inputs.json`));
-  if (inputs.subject === "research") throw new Error(`${name}: not an object subject`);
+  if (inputs.subject === "research" || inputs.subject === "forex_research")
+    throw new Error(`${name}: not an object subject`);
   return { ...inputs, subject: inputs.subject };
 }
 

@@ -115,6 +115,7 @@ const en = {
       originSuggestion: (structure: string, underlying: string) =>
         `Suggestion · ${structure} · ${underlying}`,
       originResearch: "Fetha's research",
+      originForexResearch: "Fetha's forex opinion",
       verdictLabel: "Verdict",
     },
   },
@@ -456,6 +457,7 @@ const ptBR = {
       originSuggestion: (structure: string, underlying: string) =>
         `Sugestão · ${structure} · ${underlying}`,
       originResearch: "Pesquisa do Fetha",
+      originForexResearch: "Opinião do Fetha sobre forex",
       verdictLabel: "Veredito",
     },
   },
