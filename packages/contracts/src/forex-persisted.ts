@@ -136,6 +136,53 @@ export const forexOperationPricingSchema = z.object({
 });
 export type ForexOperationPricing = z.infer<typeof forexOperationPricingSchema>;
 
+// docs/adr/0090 section 10, the persisted envelope for a backtest summary's
+// `ForexBacktestMetrics`, reused for the run's own totals and for each walk-forward window.
+const forexBacktestMetricsSchema = z.object({
+  sessions: z.int().nonnegative(),
+  operations: z.int().nonnegative(),
+  totalReturn: decimalStringSchema,
+  cagr: decimalStringSchema.nullable(),
+  maxDrawdown: decimalStringSchema,
+  sharpe: decimalStringSchema.nullable(),
+  winRate: decimalStringSchema.nullable(),
+  profitFactor: decimalStringSchema.nullable(),
+  exposure: decimalStringSchema,
+  stopOuts: z.int().nonnegative(),
+  spread: accountMoneySchema,
+  slippage: accountMoneySchema,
+  swap: accountMoneySchema,
+});
+
+const forexWalkForwardWindowSchema = z.object({
+  from: sessionDateSchema,
+  to: sessionDateSchema,
+  metrics: forexBacktestMetricsSchema,
+});
+
+// docs/adr/0090 section 10, "what is stored": a full-cache run's result reduced to the figures
+// the strategy page shows. Never the operations or the equity curve, and never a note's
+// `message` (only its `code`): a note mapped by `engine-error-copy.ts`-style fixed copy, not the
+// engine's own text, reaches a page.
+export const forexBacktestSummarySchema = z.object({
+  period: z.object({ from: sessionDateSchema, to: sessionDateSchema }),
+  dataThrough: instantSchema,
+  config: z.object({
+    capitalMinor: minorUnitsSchema,
+    currency: forexAccountCurrencySchema,
+    fraction: decimalStringSchema,
+    spreadPips: decimalStringSchema,
+    slippagePips: decimalStringSchema,
+    swapRatesGiven: z.boolean(),
+  }),
+  metrics: forexBacktestMetricsSchema,
+  walkForward: z.array(forexWalkForwardWindowSchema),
+  operations: z.int().nonnegative(),
+  missedEntries: z.int().nonnegative(),
+  notes: z.array(z.string()),
+});
+export type ForexBacktestSummary = z.infer<typeof forexBacktestSummarySchema>;
+
 export const forexSimulatedOperationSchema = z.object({
   id: z.string().min(1),
   side: forexSideSchema,
