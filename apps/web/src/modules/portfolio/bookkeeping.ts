@@ -109,6 +109,12 @@ export function cashCentavos(declaredCapital: number, fills: readonly LedgerFill
   return cash as Centavos;
 }
 
+// docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited amount
+// (already in centavos — the B3 export's `Valor da Operação` column, exact).
+export function cashEntriesCentavos(entries: readonly { amountCentavos: number }[]): number {
+  return entries.reduce((total, entry) => total + entry.amountCentavos, 0);
+}
+
 export type RightOf = (holding: Holding) => OptionRight | null;
 
 // An operation's legs are its own fills' net holdings (ADR-0021 item 4).

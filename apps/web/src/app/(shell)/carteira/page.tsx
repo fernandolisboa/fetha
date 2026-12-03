@@ -36,7 +36,11 @@ import {
   RollAgendaPanel,
   t,
 } from "@/modules/portfolio";
-import { ImportFillsDialog, RecordFillDialog } from "@/modules/portfolio/client";
+import {
+  ImportCashEntriesDialog,
+  ImportFillsDialog,
+  RecordFillDialog,
+} from "@/modules/portfolio/client";
 import { ExecutePlanDialog, getMyPlanRulesByOperation, t as plansT } from "@/modules/plans";
 import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
 import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
@@ -145,6 +149,7 @@ export default async function PortfolioPage() {
             </Link>
             <RecordFillDialog today={today} />
             <ImportFillsDialog />
+            <ImportCashEntriesDialog />
           </div>
         }
       />

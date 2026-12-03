@@ -5,6 +5,7 @@ import {
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
+  type Centavos,
   type Instant,
   type RiskProfile,
   type SessionDate,
@@ -37,11 +38,13 @@ import {
 
 import {
   cashCentavos,
+  cashEntriesCentavos,
   holdingKey,
   holdingsFromFills,
   type Holding,
   type LedgerFill,
 } from "./bookkeeping";
+import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 import {
   heldExpiry,
@@ -284,10 +287,11 @@ export async function loadPortfolio(
   at: Instant,
 ): Promise<PortfolioReadModel> {
   const repository = new PortfolioRepository(db, user);
-  const [fills, operations, riskProfile] = await Promise.all([
+  const [fills, operations, riskProfile, cashEntries] = await Promise.all([
     repository.listFills(),
     repository.listOperations(),
     new RiskProfileRepository(db, user).current(),
+    new CashEntriesRepository(db, user).list(),
   ]);
   const series = await seriesByHolding(db, fills);
   const underlyingOfFill = (fill: LedgerFill): string | null =>
@@ -400,7 +404,10 @@ export async function loadPortfolio(
     }
   }
 
-  const cash = cashCentavos(riskProfile?.declaredCapital ?? 0, fills);
+  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's amount — the
+  // record of proventos actually credited, never reference data.
+  const cash = (cashCentavos(riskProfile?.declaredCapital ?? 0, fills) +
+    cashEntriesCentavos(cashEntries)) as Centavos;
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
