@@ -205,6 +205,18 @@ describe("runNightlyJob", () => {
     );
   });
 
+  it("degrades the cash distribution universe to empty, instead of failing the run, when gathering it throws", async () => {
+    watchedTickersOfAnyUserMock.mockRejectedValueOnce(new Error("watchlist query failed"));
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(outcome.ok).toBe(true);
+    const [, options] = ingestMock.mock.calls[0] as [
+      unknown,
+      { cashDistributionCandidateTickers: string[] },
+    ];
+    expect(options.cashDistributionCandidateTickers).toEqual([]);
+  });
+
   it("runs every retention purge before ingestion", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     const callOrder: string[] = [];

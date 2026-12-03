@@ -78,13 +78,20 @@ function cotahistSucceeded(result: IngestOutcome): boolean {
 }
 
 // docs/adr/0091: market-data never depends on watchlist or portfolio itself, so the nightly job
-// is the one that gathers who follows or holds what and hands ingest() the plain ticker list.
+// is the one that gathers who follows or holds what and hands ingest() the plain ticker list. A
+// failure here degrades to an empty universe rather than failing the whole run: `ingest()`'s own
+// `proventos` step then simply has nothing to fetch this invocation, not a 500.
 async function cashDistributionCandidateTickers(db: Database): Promise<string[]> {
-  const [watched, held] = await Promise.all([
-    watchedTickersOfAnyUser(db),
-    heldTickersOfAnyUser(db),
-  ]);
-  return [...new Set([...watched, ...held])];
+  try {
+    const [watched, held] = await Promise.all([
+      watchedTickersOfAnyUser(db),
+      heldTickersOfAnyUser(db),
+    ]);
+    return [...new Set([...watched, ...held])];
+  } catch (error) {
+    console.error("cashDistributionCandidateTickers failed, degrading to an empty universe", error);
+    return [];
+  }
 }
 
 async function ingestOptions(db: Database, options: NightlyJobOptions): Promise<IngestOptions> {

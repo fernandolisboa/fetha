@@ -528,5 +528,11 @@ export async function heldTickersOfAnyUser(db: Database): Promise<Ticker[]> {
     .from(fills)
     .where(eq(fills.assetClass, "stock"))
     .orderBy(fills.ticker);
-  return rows.map((row) => tickerSchema.parse(row.ticker));
+  // A single row that somehow fails the schema (never expected; `fills.ticker` is written only
+  // through `tickerSchema`-validated input) must not throw away every other user's ticker, so
+  // this filters rather than parses (docs/adr/0091).
+  return rows.flatMap((row) => {
+    const parsed = tickerSchema.safeParse(row.ticker);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

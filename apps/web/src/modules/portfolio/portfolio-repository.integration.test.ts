@@ -13,6 +13,7 @@ import { user } from "@/modules/auth/schema";
 
 import {
   PortfolioRepository,
+  heldTickersOfAnyUser,
   type FillRecord,
   type NewFill,
   type OperationWrite,
@@ -235,5 +236,28 @@ describe("PortfolioRepository isolation", () => {
       db.insert(fills).values({ ...stockFill(), userId: b.id, operationId: grouped.operationId }),
     ).rejects.toThrow();
     expect(await db.select().from(fills).where(eq(fills.userId, b.id))).toEqual([]);
+  });
+});
+
+describe("heldTickersOfAnyUser", () => {
+  it("returns distinct stock tickers across users, excludes options, and skips a malformed row", async () => {
+    const db = getDb();
+    const owner = await insertUser("held-tickers");
+    const repository = new PortfolioRepository(db, owner);
+    await repository.insertFills([
+      stockFill({ ticker: tickerSchema.parse("HGLG11") }),
+      stockFill({ ticker: tickerSchema.parse("HGLG11") }),
+      stockFill({ assetClass: "option", ticker: tickerSchema.parse("PETRJ100") }),
+    ]);
+    await db.insert(fills).values({
+      ...stockFill(),
+      userId: owner.id,
+      ticker: "not-a-ticker",
+    });
+
+    const held = await heldTickersOfAnyUser(db);
+    expect(held).toContain("HGLG11");
+    expect(held).not.toContain("not-a-ticker");
+    expect(held).not.toContain("PETRJ100");
   });
 });
