@@ -39,15 +39,15 @@ What the data showed:
 **Definitions.** All from the newest visible statement and the trailing twelve months ending at it
 (ADR-0083's chain), standard chart, consolidated when the company files one.
 
-| figure           | definition                                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------------------- |
-| EBIT             | `3.05` − `3.04.06`, trailing twelve months: operating profit without the equity-method result            |
-| market cap       | per share class, shares outstanding × class price, summed (below)                                        |
-| enterprise value | market cap + `2.01.04` + `2.02.01` + `2.03.09` − `1.01.01` − `1.01.02`                                   |
-| capital employed | (`1.01` − `1.01.01` − `1.01.02`) − (`2.01` − `2.01.04`) + `1.02.01.04` + `1.02.01.05` + `1.02.01.06` + `1.02.02.02` + `1.02.03` + (`1.02.04` − `1.02.04.02`) |
-| earnings yield   | EBIT / enterprise value, when enterprise value is positive                                               |
-| return on capital | EBIT / capital employed, when capital employed is positive                                              |
-| EV/EBIT          | enterprise value / EBIT, when both are positive                                                          |
+| figure            | definition                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| EBIT              | `3.05` − `3.04.06`, trailing twelve months: operating profit without the equity-method result                                                                |
+| market cap        | per share class, shares outstanding × class price, summed (below)                                                                                            |
+| enterprise value  | market cap + `2.01.04` + `2.02.01` + `2.03.09` − `1.01.01` − `1.01.02`                                                                                       |
+| capital employed  | (`1.01` − `1.01.01` − `1.01.02`) − (`2.01` − `2.01.04`) + `1.02.01.04` + `1.02.01.05` + `1.02.01.06` + `1.02.02.02` + `1.02.03` + (`1.02.04` − `1.02.04.02`) |
+| earnings yield    | EBIT / enterprise value, when enterprise value is positive                                                                                                   |
+| return on capital | EBIT / capital employed, when capital employed is positive                                                                                                   |
+| EV/EBIT           | enterprise value / EBIT, when both are positive                                                                                                              |
 
 `2.03.09` (non-controlling interests) exists only on a consolidated statement and counts as zero on
 an individual one. Capital employed is Greenblatt's net working capital (current assets without
