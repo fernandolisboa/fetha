@@ -899,7 +899,7 @@ export const lotRules = [
 export type OrderMarket = "round_lot" | "fractional";
 export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
 
-export type RebalanceOrder = {
+export type RebalanceTrade = {
   ticker: Ticker;
   side: Side;
   market: OrderMarket;
@@ -920,19 +920,19 @@ export type AllocationDrift = {
 
 export type RebalanceLine = AllocationDrift & {
   ticker: Ticker;
+  // Integer share counts, not money; zero is allowed, so not a Quantity.
   heldBefore: number;
   heldAfter: number;
 };
 
 export type RebalanceProposal = {
   outsideBand: boolean;
-  orders: RebalanceOrder[];
+  trades: RebalanceTrade[];
   assets: RebalanceLine[];
   cash: AllocationDrift & { before: Centavos; after: Centavos };
   valueBefore: Centavos;
   valueAfter: Centavos;
   costs: Centavos;
-  stockSales: Centavos;
   provenance: Provenance;
 };
 
@@ -1034,6 +1034,7 @@ export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant 
 
 export type RebalanceAsset = {
   ticker: Ticker;
+  // An integer share count, not money; zero is allowed, so not a Quantity.
   held: number;
   price: DecimalString;
   roundLot: Quantity;
@@ -1050,7 +1051,6 @@ export type RebalancePolicy = {
 export type ProposeRebalanceInput = {
   assets: RebalanceAsset[];
   cash: Centavos;
-  contribution?: Centavos;
   cashWeight: DecimalString;
   policy: RebalancePolicy;
   costModel: CostModel;

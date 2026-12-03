@@ -488,7 +488,7 @@ describe("engine", () => {
     } satisfies ProposeRebalanceInput);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.orders.map((o) => [o.ticker, o.side, o.quantity])).toEqual([
+    expect(result.value.trades.map((t) => [t.ticker, t.side, t.quantity])).toEqual([
       ["BOVA11", "sell", 10],
       ["IVVB11", "buy", 10],
     ]);

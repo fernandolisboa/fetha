@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CostModel } from "@fetha/contracts";
 import type { ProposeRebalanceInput, RebalanceAsset, RebalanceProposal, Result } from "../api";
 import { centavos, decimalString, quantity } from "../test/support";
-import { proposeRebalance } from "./propose-rebalance";
+import { codeUnitCompare, proposeRebalance } from "./propose-rebalance";
 
 const provenanceBase = {
   engineVersion: "0.1.0",
@@ -86,7 +86,7 @@ describe("proposeRebalance reference fixture (ADR-0086 worked example)", () => {
   const proposal = run(referenceInput);
 
   it("sells PETR4's excess in a round lot plus the fractional remainder, then buys by largest underweight", () => {
-    expect(proposal.orders).toEqual([
+    expect(proposal.trades).toEqual([
       {
         ticker: "PETR4",
         side: "sell",
@@ -135,14 +135,13 @@ describe("proposeRebalance reference fixture (ADR-0086 worked example)", () => {
     ]);
   });
 
-  it("reports totals, the cash left and the stock sale value", () => {
+  it("reports totals and the cash left", () => {
     expect(proposal.outsideBand).toBe(true);
     expect(proposal.valueBefore).toBe(3_875_000);
     expect(proposal.valueAfter).toBe(3_873_183);
     expect(proposal.costs).toBe(1_817);
-    expect(proposal.stockSales).toBe(543_400);
     expect(proposal.cash).toEqual({
-      targetWeight: "0.05",
+      targetWeight: "0.050000",
       before: 1_000_000,
       after: 194_493,
       weightBefore: "0.258065",
@@ -157,7 +156,7 @@ describe("proposeRebalance reference fixture (ADR-0086 worked example)", () => {
     expect(proposal.assets).toEqual([
       {
         ticker: "ITUB4",
-        targetWeight: "0.30",
+        targetWeight: "0.300000",
         heldBefore: 300,
         heldAfter: 357,
         weightBefore: "0.251613",
@@ -168,7 +167,7 @@ describe("proposeRebalance reference fixture (ADR-0086 worked example)", () => {
       },
       {
         ticker: "PETR4",
-        targetWeight: "0.35",
+        targetWeight: "0.350000",
         heldBefore: 500,
         heldAfter: 357,
         weightBefore: "0.490323",
@@ -179,7 +178,7 @@ describe("proposeRebalance reference fixture (ADR-0086 worked example)", () => {
       },
       {
         ticker: "WEGE3",
-        targetWeight: "0.30",
+        targetWeight: "0.300000",
         heldBefore: 0,
         heldAfter: 282,
         weightBefore: "0.000000",
@@ -200,7 +199,7 @@ describe("proposeRebalance band", () => {
   it("proposes nothing when every asset and cash are within the band", () => {
     const proposal = run(withPolicy(referenceInput, { band: decimalString("0.30") }));
     expect(proposal.outsideBand).toBe(false);
-    expect(proposal.orders).toEqual([]);
+    expect(proposal.trades).toEqual([]);
     expect(proposal.costs).toBe(0);
     expect(proposal.cash.after).toBe(proposal.cash.before);
     expect(proposal.assets.map((line) => line.heldAfter)).toEqual([300, 500, 0]);
@@ -219,14 +218,27 @@ describe("proposeRebalance band", () => {
     });
     expect(proposal.assets[0]?.driftBefore).toBe("0.100000");
     expect(proposal.outsideBand).toBe(false);
-    expect(proposal.orders).toEqual([]);
+    expect(proposal.trades).toEqual([]);
   });
 
-  it("is triggered by cash alone, e.g. a contribution, and invests it", () => {
+  it("compares the drift as published, so a drift reported equal to the band is inside it", () => {
+    const proposal = run({
+      assets: [asset("BOVA11", 1_250_000, "1.00", "0", 1)],
+      cash: centavos(2_374_999_900),
+      cashWeight: decimalString("1"),
+      policy: { ...referenceInput.policy, band: decimalString("0.05") },
+      costModel: freeCostModel,
+    });
+    expect(proposal.assets[0]?.driftBefore).toBe("0.050000");
+    expect(proposal.assets[0]?.outsideBand).toBe(false);
+    expect(proposal.outsideBand).toBe(false);
+    expect(proposal.trades).toEqual([]);
+  });
+
+  it("is triggered by cash alone, e.g. after a contribution, and invests it", () => {
     const proposal = run({
       assets: [asset("BOVA11", 50, "100.00", "0.50", 1), asset("IVVB11", 50, "100.00", "0.50", 1)],
-      cash: centavos(0),
-      contribution: centavos(200_000),
+      cash: centavos(200_000),
       cashWeight: decimalString("0"),
       policy: { ...referenceInput.policy, band: decimalString("0.10"), mode: "buy_only" },
       costModel: freeCostModel,
@@ -235,7 +247,7 @@ describe("proposeRebalance band", () => {
     expect(proposal.cash.before).toBe(200_000);
     expect(proposal.cash.outsideBand).toBe(true);
     expect(proposal.outsideBand).toBe(true);
-    expect(proposal.orders.map((o) => [o.ticker, o.side, o.market, o.quantity])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.market, t.quantity])).toEqual([
       ["BOVA11", "buy", "round_lot", 10],
       ["IVVB11", "buy", "round_lot", 10],
     ]);
@@ -250,7 +262,7 @@ describe("proposeRebalance band", () => {
       policy: { ...referenceInput.policy, band: decimalString("0"), minimumTrade: centavos(0) },
       costModel: freeCostModel,
     });
-    expect(proposal.orders.map((o) => [o.ticker, o.side, o.quantity])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.quantity])).toEqual([
       ["BOVA11", "sell", 1],
       ["IVVB11", "buy", 1],
     ]);
@@ -261,10 +273,9 @@ describe("proposeRebalance band", () => {
 describe("proposeRebalance modes and lots", () => {
   it("never sells in buy_only and spends only the cash above its own target", () => {
     const proposal = run(withPolicy(referenceInput, { mode: "buy_only" }));
-    expect(proposal.orders.every((order) => order.side === "buy")).toBe(true);
-    expect(proposal.stockSales).toBe(0);
+    expect(proposal.trades.every((trade) => trade.side === "buy")).toBe(true);
     expect(proposal.cash.after).toBeGreaterThanOrEqual(193_750);
-    expect(proposal.orders.map((o) => [o.ticker, o.market, o.quantity])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.market, t.quantity])).toEqual([
       ["WEGE3", "round_lot", 100],
       ["WEGE3", "fractional", 95],
     ]);
@@ -273,14 +284,14 @@ describe("proposeRebalance modes and lots", () => {
 
   it("trades whole round lots only under round_lot_only", () => {
     const proposal = run(withPolicy(referenceInput, { lots: "round_lot_only" }));
-    expect(proposal.orders.every((order) => order.market === "round_lot")).toBe(true);
-    expect(proposal.orders.map((o) => [o.ticker, o.side, o.quantity])).toEqual([
+    expect(proposal.trades.every((trade) => trade.market === "round_lot")).toBe(true);
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.quantity])).toEqual([
       ["PETR4", "sell", 100],
       ["WEGE3", "buy", 200],
     ]);
   });
 
-  it("places a single regular order for an instrument whose round lot is one unit", () => {
+  it("places a single round-lot trade for an instrument whose round lot is one unit", () => {
     const proposal = run({
       assets: [asset("HGLG11", 0, "160.00", "0.90", 1)],
       cash: centavos(1_000_000),
@@ -288,7 +299,7 @@ describe("proposeRebalance modes and lots", () => {
       policy: referenceInput.policy,
       costModel: freeCostModel,
     });
-    expect(proposal.orders).toEqual([
+    expect(proposal.trades).toEqual([
       {
         ticker: "HGLG11",
         side: "buy",
@@ -309,7 +320,7 @@ describe("proposeRebalance modes and lots", () => {
       policy: { ...referenceInput.policy, minimumTrade: centavos(0) },
       costModel: freeCostModel,
     });
-    expect(proposal.orders.map((o) => [o.ticker, o.side, o.market, o.quantity])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.market, t.quantity])).toEqual([
       ["ABEV3", "sell", "round_lot", 100],
       ["ABEV3", "sell", "fractional", 50],
       ["ITUB4", "buy", "fractional", 54],
@@ -331,16 +342,44 @@ describe("proposeRebalance cash, costs and minimum trade", () => {
       policy: { ...referenceInput.policy, minimumTrade: centavos(0), mode: "buy_only" },
       costModel,
     });
-    expect(proposal.orders.map((o) => [o.ticker, o.market, o.quantity, o.costs])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.market, t.quantity, t.costs])).toEqual([
       ["VALE3", "fractional", 79, 392],
       ["BBAS3", "fractional", 2, 252],
     ]);
     expect(proposal.cash.after).toBe(20_356);
   });
 
-  it("drops an order whose value is below the minimum trade", () => {
+  it("strands sale proceeds in cash when the lot rule blocks reinvestment, a steady state that a re-run leaves alone", () => {
+    const stranded: ProposeRebalanceInput = {
+      assets: [asset("ITUB4", 300, "60.00", "0.40"), asset("PETR4", 600, "38.00", "0.30")],
+      cash: centavos(1_748_571),
+      cashWeight: decimalString("0.30"),
+      policy: { ...referenceInput.policy, lots: "round_lot_only" },
+      costModel,
+    };
+    const proposal = run(stranded);
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.market, t.quantity])).toEqual([
+      ["PETR4", "sell", "round_lot", 100],
+    ]);
+    expect(proposal.cash.after).toBe(2_128_207);
+    expect(proposal.cash.driftBefore).toBe("0.000000");
+    expect(proposal.cash.driftAfter).toBe("0.065156");
+
+    const rerun = run({
+      ...stranded,
+      assets: stranded.assets.map((a) => ({
+        ...a,
+        held: proposal.assets.find((line) => line.ticker === a.ticker)?.heldAfter ?? a.held,
+      })),
+      cash: proposal.cash.after,
+    });
+    expect(rerun.outsideBand).toBe(true);
+    expect(rerun.trades).toEqual([]);
+  });
+
+  it("drops a trade whose value is below the minimum trade", () => {
     const proposal = run(withPolicy(referenceInput, { minimumTrade: centavos(200_000) }));
-    expect(proposal.orders.map((o) => [o.ticker, o.side, o.market, o.quantity])).toEqual([
+    expect(proposal.trades.map((t) => [t.ticker, t.side, t.market, t.quantity])).toEqual([
       ["PETR4", "sell", "round_lot", 100],
       ["WEGE3", "buy", "round_lot", 200],
       ["WEGE3", "buy", "fractional", 82],
@@ -356,7 +395,7 @@ describe("proposeRebalance cash, costs and minimum trade", () => {
       costModel,
     });
     expect(proposal.outsideBand).toBe(true);
-    expect(proposal.orders).toEqual([]);
+    expect(proposal.trades).toEqual([]);
   });
 
   it("keeps the order of the inputs out of the result", () => {
@@ -372,8 +411,17 @@ describe("proposeRebalance cash, costs and minimum trade", () => {
       policy: referenceInput.policy,
       costModel,
     });
-    expect(proposal.orders).toEqual([]);
+    expect(proposal.trades).toEqual([]);
     expect(proposal.cash.weightBefore).toBe("1.000000");
+  });
+});
+
+describe("codeUnitCompare", () => {
+  it("orders tickers by UTF-16 code unit, independent of locale", () => {
+    expect(codeUnitCompare("ITUB4", "PETR4")).toBe(-1);
+    expect(codeUnitCompare("PETR4", "ITUB4")).toBe(1);
+    expect(codeUnitCompare("PETR4", "PETR4")).toBe(0);
+    expect(["b", "B", "a"].sort(codeUnitCompare)).toEqual(["B", "a", "b"]);
   });
 });
 
@@ -383,6 +431,28 @@ describe("proposeRebalance validation", () => {
       "weights that do not sum to one",
       { ...referenceInput, cashWeight: decimalString("0.06") },
       "assets",
+    ],
+    [
+      "a cash weight finer than six places, which would break the exact sum at 20 digits",
+      {
+        ...referenceInput,
+        assets: [asset("ITUB4", 0, "10.00", "1")],
+        cashWeight: decimalString("0.00000000000000000000001"),
+      },
+      "cashWeight",
+    ],
+    [
+      "a target weight finer than six places",
+      {
+        ...referenceInput,
+        assets: [asset("ITUB4", 0, "10.00", "0.9499995"), asset("PETR4", 0, "10.00", "0.0000005")],
+      },
+      "assets[0].targetWeight",
+    ],
+    [
+      "a band finer than six places",
+      withPolicy(referenceInput, { band: decimalString("0.0500001") }),
+      "policy.band",
     ],
     [
       "a negative target weight",
@@ -432,7 +502,6 @@ describe("proposeRebalance validation", () => {
     ],
     ["negative cash", { ...referenceInput, cash: centavos(-1) }, "cash"],
     ["fractional cash", { ...referenceInput, cash: centavos(0.5) }, "cash"],
-    ["a negative contribution", { ...referenceInput, contribution: centavos(-1) }, "contribution"],
     [
       "a band above one",
       withPolicy(referenceInput, { band: decimalString("1.01") }),

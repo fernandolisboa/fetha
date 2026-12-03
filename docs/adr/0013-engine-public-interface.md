@@ -957,7 +957,7 @@ export const lotRules = [
 export type OrderMarket = "round_lot" | "fractional";
 export const orderMarkets = ["round_lot", "fractional"] as const satisfies readonly OrderMarket[];
 
-export type RebalanceOrder = {
+export type RebalanceTrade = {
   ticker: Ticker;
   side: Side;
   market: OrderMarket;
@@ -978,19 +978,19 @@ export type AllocationDrift = {
 
 export type RebalanceLine = AllocationDrift & {
   ticker: Ticker;
+  // Integer share counts, not money; zero is allowed, so not a Quantity.
   heldBefore: number;
   heldAfter: number;
 };
 
 export type RebalanceProposal = {
   outsideBand: boolean;
-  orders: RebalanceOrder[];
+  trades: RebalanceTrade[];
   assets: RebalanceLine[];
   cash: AllocationDrift & { before: Centavos; after: Centavos };
   valueBefore: Centavos;
   valueAfter: Centavos;
   costs: Centavos;
-  stockSales: Centavos;
   provenance: Provenance;
 };
 
@@ -1092,6 +1092,7 @@ export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant 
 
 export type RebalanceAsset = {
   ticker: Ticker;
+  // An integer share count, not money; zero is allowed, so not a Quantity.
   held: number;
   price: DecimalString;
   roundLot: Quantity;
@@ -1108,7 +1109,6 @@ export type RebalancePolicy = {
 export type ProposeRebalanceInput = {
   assets: RebalanceAsset[];
   cash: Centavos;
-  contribution?: Centavos;
   cashWeight: DecimalString;
   policy: RebalancePolicy;
   costModel: CostModel;
@@ -3645,17 +3645,19 @@ moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by th
 ## Addendum: `proposeRebalance` (2026-12-03, #407, see ADR-0086)
 
 One more method, `proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>`,
-turns a portfolio's holdings, cash and target allocation into the orders that bring it back to
+turns a portfolio's holdings, cash and target allocation into the trades that bring it back to
 target under a policy (tolerance band, minimum trade, `sell_and_buy` or `buy_only`, round lots
-with or without the fractional market) and a `CostModel`, costed per order exactly as
-`runBacktest` costs a stock fill (`fillCosts`, ADR-0040). It is the only method that takes no
-`MarketView`: the edge hands it one price per ticker (the session close it marks the portfolio
-at), so there is no visibility rule to apply and its provenance carries `dataVersion: null`,
-no dataset notes and no truncation. New types: `ProposeRebalanceInput`, `RebalanceAsset`,
-`RebalancePolicy`, `RebalanceProposal`, `RebalanceOrder`, `RebalanceLine`, `AllocationDrift`, and
-three vocabularies with their `as const` arrays — `RebalanceMode`/`rebalanceModes`,
-`LotRule`/`lotRules`, `OrderMarket`/`orderMarkets`. Every input is validated whole and refused
-as `invalid_input` (weights that do not sum to exactly 1, a price finer than a centavo, negative
+with or without the fractional market) and a `CostModel`, costed per trade exactly as
+`runBacktest` costs a stock fill (`fillCosts`, ADR-0040). Unlike every other method that
+returns a `Promise<Result<...>>`, it takes no `MarketView`: the edge hands it one price per
+ticker (the session close it marks the portfolio at), so there is no visibility rule to apply
+and its provenance carries `dataVersion: null`, no dataset notes and no truncation. New types:
+`ProposeRebalanceInput`, `RebalanceAsset`, `RebalancePolicy`, `RebalanceProposal`,
+`RebalanceTrade`, `RebalanceLine`, `AllocationDrift`, and three vocabularies with their
+`as const` arrays — `RebalanceMode`/`rebalanceModes`, `LotRule`/`lotRules`,
+`OrderMarket`/`orderMarkets`. A proposal's `trades` are trades Fetha proposes, never orders it
+sends (ADR-0003). Every input is validated whole and refused as `invalid_input` (weights or a
+band finer than six places or not summing to exactly 1, a price finer than a centavo, negative
 cash, a duplicated ticker, an unsafe total, ...); nothing is defaulted, so the artifact carries
 no `notes`. ADR-0086 has the algorithm, its invariants and a worked example.
 

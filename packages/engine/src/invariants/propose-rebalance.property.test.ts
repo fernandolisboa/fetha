@@ -54,7 +54,6 @@ function inputArbitrary(free = false): fc.Arbitrary<ProposeRebalanceInput> {
           { minLength: tickers.length, maxLength: tickers.length },
         ),
         cash: fc.integer({ min: 1, max: 20_000_000 }),
-        contribution: fc.option(fc.integer({ min: 0, max: 5_000_000 }), { nil: undefined }),
         band: fc.integer({ min: 0, max: 2_000 }),
         minimumTrade: fc.integer({ min: 0, max: 50_000 }),
         mode: fc.constantFrom("sell_and_buy" as const, "buy_only" as const),
@@ -77,7 +76,6 @@ function inputArbitrary(free = false): fc.Arbitrary<ProposeRebalanceInput> {
           };
         }),
         cash: centavos(g.cash),
-        ...(g.contribution === undefined ? {} : { contribution: centavos(g.contribution) }),
         cashWeight: decimalString(weightString(units[g.tickers.length] ?? 0)),
         policy: {
           band: decimalString(weightString(g.band)),
@@ -96,19 +94,25 @@ function run(input: ProposeRebalanceInput): RebalanceProposal {
   return result.value;
 }
 
-function available(input: ProposeRebalanceInput): number {
-  return input.cash + (input.contribution ?? 0);
+function afterSales(proposal: RebalanceProposal, input: ProposeRebalanceInput): number {
+  return proposal.trades
+    .filter((t) => t.side === "sell")
+    .reduce<number>((cash, t) => cash + t.value - t.costs, input.cash);
+}
+
+function reserve(proposal: RebalanceProposal, input: ProposeRebalanceInput): number {
+  return new Decimal(input.cashWeight).mul(proposal.valueBefore).ceil().toNumber();
 }
 
 describe("proposeRebalance invariants", () => {
-  it("never sells more than is held, and every held quantity after is the one before plus its orders", () => {
+  it("never sells more than is held, and every held quantity after is the one before plus its trades", () => {
     fc.assert(
       fc.property(inputArbitrary(), (input) => {
         const proposal = run(input);
         for (const line of proposal.assets) {
-          const own = proposal.orders.filter((o) => o.ticker === line.ticker);
-          const sold = own.filter((o) => o.side === "sell").reduce((s, o) => s + o.quantity, 0);
-          const bought = own.filter((o) => o.side === "buy").reduce((s, o) => s + o.quantity, 0);
+          const own = proposal.trades.filter((t) => t.ticker === line.ticker);
+          const sold = own.filter((t) => t.side === "sell").reduce((s, t) => s + t.quantity, 0);
+          const bought = own.filter((t) => t.side === "buy").reduce((s, t) => s + t.quantity, 0);
           expect(sold).toBeLessThanOrEqual(line.heldBefore);
           expect(line.heldAfter).toBe(line.heldBefore - sold + bought);
           expect(line.heldAfter).toBeGreaterThanOrEqual(0);
@@ -121,13 +125,11 @@ describe("proposeRebalance invariants", () => {
     fc.assert(
       fc.property(inputArbitrary(), (input) => {
         const proposal = run(input);
-        const sales = proposal.orders.filter((o) => o.side === "sell");
-        const buys = proposal.orders.filter((o) => o.side === "buy");
-        const afterSales = sales.reduce((cash, o) => cash + o.value - o.costs, available(input));
-        const spent = buys.reduce((sum, o) => sum + o.value + o.costs, 0);
-        const reserve = new Decimal(input.cashWeight).mul(proposal.valueBefore).ceil().toNumber();
-        expect(spent).toBeLessThanOrEqual(Math.max(0, afterSales - reserve));
-        expect(proposal.cash.after).toBe(afterSales - spent);
+        const buys = proposal.trades.filter((t) => t.side === "buy");
+        const cashAfterSales = afterSales(proposal, input);
+        const spent = buys.reduce((sum, t) => sum + t.value + t.costs, 0);
+        expect(spent).toBeLessThanOrEqual(Math.max(0, cashAfterSales - reserve(proposal, input)));
+        expect(proposal.cash.after).toBe(cashAfterSales - spent);
         expect(proposal.cash.after).toBeGreaterThanOrEqual(0);
         expect(proposal.valueAfter).toBe(proposal.valueBefore - proposal.costs);
       }),
@@ -138,15 +140,15 @@ describe("proposeRebalance invariants", () => {
     fc.assert(
       fc.property(inputArbitrary(), (input) => {
         const proposal = run(input);
-        for (const o of proposal.orders) {
-          const lot = input.assets.find((a) => a.ticker === o.ticker)?.roundLot ?? 0;
-          expect(Number.isSafeInteger(o.quantity) && o.quantity > 0).toBe(true);
-          if (o.market === "round_lot") expect(o.quantity % lot).toBe(0);
+        for (const t of proposal.trades) {
+          const lot = input.assets.find((a) => a.ticker === t.ticker)?.roundLot ?? 0;
+          expect(Number.isSafeInteger(t.quantity) && t.quantity > 0).toBe(true);
+          if (t.market === "round_lot") expect(t.quantity % lot).toBe(0);
           else {
             expect(input.policy.lots).toBe("round_lot_and_fractional");
-            expect(o.quantity).toBeLessThan(lot);
+            expect(t.quantity).toBeLessThan(lot);
           }
-          expect(o.value).toBeGreaterThanOrEqual(input.policy.minimumTrade);
+          expect(t.value).toBeGreaterThanOrEqual(input.policy.minimumTrade);
         }
       }),
     );
@@ -155,23 +157,18 @@ describe("proposeRebalance invariants", () => {
   it("proposes nothing for a portfolio within its band", () => {
     fc.assert(
       fc.property(inputArbitrary(), (input) => {
-        const total = input.assets.reduce(
-          (sum, a) => sum.add(new Decimal(a.price).mul(100).mul(a.held)),
-          new Decimal(available(input)),
-        );
-        const drifts = [
-          ...input.assets.map((a) =>
-            new Decimal(a.price).mul(100).mul(a.held).div(total).sub(a.targetWeight).abs(),
+        const published = run({ ...input, policy: { ...input.policy, band: decimalString("1") } });
+        const widest = Decimal.max(
+          ...[...published.assets, published.cash].map((line) =>
+            new Decimal(line.driftBefore).abs(),
           ),
-          new Decimal(available(input)).div(total).sub(input.cashWeight).abs(),
-        ];
-        const widest = Decimal.max(...drifts);
+        );
         const proposal = run({
           ...input,
           policy: { ...input.policy, band: decimalString(widest.toString()) },
         });
         expect(proposal.outsideBand).toBe(false);
-        expect(proposal.orders).toEqual([]);
+        expect(proposal.trades).toEqual([]);
         expect(proposal.cash.after).toBe(proposal.cash.before);
       }),
     );
@@ -204,12 +201,55 @@ describe("proposeRebalance invariants", () => {
     );
   });
 
+  it("never takes cash below its target to buy: cash after is at least the lesser of the cash after sales and the reserve", () => {
+    fc.assert(
+      fc.property(inputArbitrary(), (input) => {
+        const proposal = run(input);
+        expect(proposal.cash.after).toBeGreaterThanOrEqual(
+          Math.min(afterSales(proposal, input), reserve(proposal, input)),
+        );
+      }),
+    );
+  });
+
+  // ADR-0086 "Stranded proceeds": with costs, a minimum trade, round lots only or buy_only, sale
+  // proceeds can stay in cash with no clean upper bound. Without them, every underweight asset is
+  // either bought up to floor(gap / price), leaving under one unit of its price unspent, or runs
+  // out of budget with less than one unit of its price left; summed, cash after stays below the
+  // reserve plus one unit of each underweight asset.
+  it("leaves at most one unit of each underweight asset above the cash target when trading is frictionless", () => {
+    fc.assert(
+      fc.property(inputArbitrary(true), (generated) => {
+        const input: ProposeRebalanceInput = {
+          ...generated,
+          policy: {
+            ...generated.policy,
+            minimumTrade: centavos(0),
+            mode: "sell_and_buy",
+            lots: "round_lot_and_fractional",
+          },
+        };
+        const proposal = run(input);
+        if (!proposal.outsideBand) return;
+        const unitsOfUnderweight = input.assets
+          .filter((a) =>
+            new Decimal(a.targetWeight)
+              .mul(proposal.valueBefore)
+              .gt(new Decimal(a.price).mul(100).mul(a.held)),
+          )
+          .reduce((sum, a) => sum + new Decimal(a.price).mul(100).toNumber(), 0);
+        expect(proposal.cash.after).toBeLessThanOrEqual(
+          reserve(proposal, input) + unitsOfUnderweight,
+        );
+      }),
+    );
+  });
+
   it("never sells in buy_only", () => {
     fc.assert(
       fc.property(inputArbitrary(), (input) => {
         const proposal = run({ ...input, policy: { ...input.policy, mode: "buy_only" } });
-        expect(proposal.orders.every((o) => o.side === "buy")).toBe(true);
-        expect(proposal.stockSales).toBe(0);
+        expect(proposal.trades.every((t) => t.side === "buy")).toBe(true);
       }),
     );
   });
