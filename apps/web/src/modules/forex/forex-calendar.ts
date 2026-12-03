@@ -57,3 +57,13 @@ export function latestClosedHourlyBar(now: Date): Date {
   if (!latest) throw new Error(`forex calendar: no closed hour before ${now.toISOString()}`);
   return new Date(Date.parse(latest.open));
 }
+
+// The newest slot of any timeframe already closed at `now` (docs/adr/0090 section 5's "newest
+// closed slot"), or null when the calendar holds none within the lookback (outside its range).
+export function latestClosedForexSlot(
+  now: Date,
+  timeframe: ForexTimeframe,
+): ForexCandleSlot | null {
+  const slots = forexCandleSlots(new Date(now.getTime() - 7 * DAY_MS), now, timeframe);
+  return slots.filter((slot) => Date.parse(slot.close) <= now.getTime()).at(-1) ?? null;
+}

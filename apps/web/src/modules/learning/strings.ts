@@ -2,6 +2,7 @@ const en = {
   overline: "Learn",
   headline: "Learn",
   learnStructureLink: (name: string) => `Learn: ${name}`,
+  openForexModule: "Open the Forex module",
   viewBy: {
     label: "View by",
     jornada: "Journey",
@@ -43,6 +44,7 @@ const ptBR = {
   overline: "Aprender",
   headline: "Aprender",
   learnStructureLink: (name: string) => `Aprender: ${name}`,
+  openForexModule: "Abrir o módulo Forex",
   viewBy: {
     label: "Ver por",
     jornada: "Jornada",

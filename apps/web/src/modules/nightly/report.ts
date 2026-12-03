@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { safeDbErrorMessage } from "@/db/pg-error";
+import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
@@ -85,6 +86,13 @@ const sentimentReportSchema = z.object({
   }),
 });
 
+const fundamentalsReportSchema = z.object({
+  status: z.enum(["ok", "deadline", "superseded", "failed"]),
+  companies: z.number().int().nonnegative(),
+  computed: z.number().int().nonnegative(),
+  error: z.enum(fundamentalsSnapshotErrors).nullable(),
+});
+
 const radarReportSchema = z.object({
   status: z.enum(["ok", "pending", "failed"]),
   universe: z.number().int().nonnegative(),
@@ -118,6 +126,8 @@ const completedReportSchema = z.object({
   planSignalScoring: planSignalScoringReportSchema.optional(),
   // Absent from runs recorded before #310.
   sentiment: sentimentReportSchema.optional(),
+  // Absent from runs recorded before #409.
+  fundamentals: fundamentalsReportSchema.nullable().optional(),
   radar: radarReportSchema.nullable(),
 });
 
@@ -204,6 +214,14 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
       newsTone: { ...outcome.sentiment.newsTone },
       provider: { ...outcome.sentiment.provider },
     },
+    fundamentals: outcome.fundamentals
+      ? {
+          status: outcome.fundamentals.status,
+          companies: outcome.fundamentals.companies,
+          computed: outcome.fundamentals.computed,
+          error: outcome.fundamentals.error,
+        }
+      : null,
     radar: outcome.radar
       ? {
           status: outcome.radar.status,

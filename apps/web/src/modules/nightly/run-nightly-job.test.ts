@@ -13,6 +13,7 @@ const scanRadarMock = vi.hoisted(() => vi.fn());
 const scoreDueSuggestionsMock = vi.hoisted(() => vi.fn());
 const scoreDueResearchMock = vi.hoisted(() => vi.fn());
 const evaluatePlanSignalsMock = vi.hoisted(() => vi.fn());
+const computeFundamentalsSnapshotMock = vi.hoisted(() => vi.fn());
 const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
@@ -24,6 +25,9 @@ vi.mock("@/modules/decisions", () => ({
 }));
 vi.mock("@/modules/sentiment", () => ({ runSentimentJob: runSentimentJobMock }));
 vi.mock("@/modules/plans", () => ({ evaluatePlanSignals: evaluatePlanSignalsMock }));
+vi.mock("@/modules/fundamentals", () => ({
+  computeFundamentalsSnapshot: computeFundamentalsSnapshotMock,
+}));
 vi.mock("@/modules/radar", () => ({
   scanRadar: scanRadarMock,
   scoreDueSuggestions: scoreDueSuggestionsMock,
@@ -72,6 +76,17 @@ describe("runNightlyJob", () => {
         errors: 0,
       }),
     );
+    computeFundamentalsSnapshotMock
+      .mockReset()
+      .mockImplementation((_db: unknown, input: { session: string }) =>
+        Promise.resolve({
+          session: input.session,
+          status: "ok",
+          companies: 3,
+          computed: 2,
+          error: null,
+        }),
+      );
     scoreDueSuggestionsMock
       .mockReset()
       .mockImplementation((_db: unknown, asOfSession: string) =>
@@ -547,5 +562,65 @@ describe("runNightlyJob", () => {
 
     expect(scanRadarMock).not.toHaveBeenCalled();
     expect(outcome.radar).toBeNull();
+  });
+
+  it("snapshots fundamentals on the newest session after plan signals and before the radar", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: ["2026-09-08", "2026-09-09"],
+      ok: true,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 10 }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    const evaluationDeadline: number = (
+      evaluateSignalsMock.mock.calls[0]?.[2] as { deadlineAt: number }
+    ).deadlineAt;
+    expect(computeFundamentalsSnapshotMock).toHaveBeenCalledWith(fakeDb, {
+      session: "2026-09-09",
+      deadlineAt: evaluationDeadline,
+    });
+    const order = computeFundamentalsSnapshotMock.mock.invocationCallOrder[0] ?? 0;
+    expect(order).toBeGreaterThan(evaluatePlanSignalsMock.mock.invocationCallOrder[0] ?? 0);
+    expect(order).toBeLessThan(scanRadarMock.mock.invocationCallOrder[0] ?? 0);
+    expect(outcome.fundamentals).toEqual({
+      session: "2026-09-09",
+      status: "ok",
+      companies: 3,
+      computed: 2,
+      error: null,
+    });
+  });
+
+  it("skips the fundamentals snapshot when cotahist failed", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: [],
+      ok: false,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 0, error: "boom" }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    expect(computeFundamentalsSnapshotMock).not.toHaveBeenCalled();
+    expect(outcome.fundamentals).toBeNull();
+  });
+
+  it("skips the fundamentals snapshot when the run has no session", async () => {
+    ingestMock.mockResolvedValue({
+      session: null,
+      okSessions: [],
+      ok: true,
+      sources: [{ source: "cotahist", skipped: true, rowCount: 0 }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    expect(computeFundamentalsSnapshotMock).not.toHaveBeenCalled();
+    expect(outcome.fundamentals).toBeNull();
   });
 });

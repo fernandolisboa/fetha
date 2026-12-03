@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { DecimalString } from "@fetha/contracts";
 
+import { matchExchangeRates } from "@/modules/market-data/client";
+
 import {
   instrumentHref,
+  matchForexModule,
   mergeSearchOutcomes,
   optionSeriesHref,
   optionSeriesSummary,
@@ -151,5 +154,35 @@ describe("optionSeriesSummary", () => {
     expect(optionSeriesSummary({ ...series, right: "put", strike: "38.47" as DecimalString })).toBe(
       "PETR4 · Put · 38,47 · 16/10/2026",
     );
+  });
+});
+
+describe("matchForexModule", () => {
+  const pairs = ["EURUSD", "USDBRL"];
+
+  it("offers Forex for its names, accent- and case-insensitively, by prefix", () => {
+    for (const query of ["forex", "FX", "câmbio", "cambio", "Moedas", "for", "camb"]) {
+      expect(matchForexModule(query, pairs)).toEqual([{ href: "/forex" }]);
+    }
+  });
+
+  it("offers Forex for a six-letter pair in the user's list, with or without the slash", () => {
+    expect(matchForexModule("eurusd", pairs)).toEqual([{ href: "/forex" }]);
+    expect(matchForexModule("EUR/USD", pairs)).toEqual([{ href: "/forex" }]);
+    expect(matchForexModule("gbpusd", pairs)).toEqual([]);
+  });
+
+  it("offers nothing for an unrelated, one-letter or blank query", () => {
+    expect(matchForexModule("PETR4", pairs)).toEqual([]);
+    expect(matchForexModule("f", pairs)).toEqual([]);
+    expect(matchForexModule("  ", pairs)).toEqual([]);
+  });
+
+  it("shows beside the exchange rates' own match: both for USDBRL, only Câmbio for 'dólar'", () => {
+    expect(matchExchangeRates("usdbrl")).toEqual([{ pair: "USDBRL" }]);
+    expect(matchForexModule("usdbrl", pairs)).toEqual([{ href: "/forex" }]);
+    expect(matchExchangeRates("dólar")).toEqual([{ pair: "USDBRL" }]);
+    expect(matchForexModule("dólar", pairs)).toEqual([]);
+    expect(matchExchangeRates("câmbio")).toEqual([]);
   });
 });

@@ -114,4 +114,17 @@ describe("computeForexCalendar", () => {
     expect(result.value.sessions).toEqual([]);
     expect(result.value.slots).toEqual([]);
   });
+
+  it("never echoes the caller's string, whatever its length", () => {
+    const long = "X".repeat(10_000);
+    const messageOf = (input: Parameters<typeof computeForexCalendar>[0]) => {
+      const result = computeForexCalendar(input);
+      return result.ok ? null : result.error.code === "invalid_input" && result.error.message;
+    };
+    expect(messageOf({ from: long, to: "2024-07-05", timeframe: "D1" })).toBe("not a valid date");
+    expect(messageOf({ from: "2024-07-01", to: long, timeframe: "D1" })).toBe("not a valid date");
+    expect(messageOf({ from: "2024-07-01", to: "2024-07-05", timeframe: long as never })).toBe(
+      "not a valid forex timeframe",
+    );
+  });
 });

@@ -57,10 +57,71 @@ from the newest statement.
 _Avoid_: LTM, annualized, last year
 
 **Shares outstanding**:
-A company's ON or PN shares minus those it holds in treasury, from its statement's capital table,
-in units. Companies file the table in units or in thousands with no marker, so the unit is checked
-against earnings per share and left unknown when the check does not settle it (ADR-0083).
+A company's ON or PN shares issued minus those it holds in treasury. For market capitalization the
+issued count is the class's listed shares, reduced by the treasury share of the newest company
+statement's capital table (ADR-0087). The capital table alone has no unit marker (units or
+thousands); the counts inferred from it against earnings per share (ADR-0083) stay stored and are
+not what a ranking reads.
 _Avoid_: float, free float, shares issued
+
+**Listed shares**:
+The number of shares issued for one share class (ON or PN) as B3's instruments registry reports it
+on a ticker, in units. Every PN-class ticker of a company carries the same PN total, so classes are
+never summed across tickers; a unit's count is a number of units and is never priced as shares
+(ADR-0087).
+_Avoid_: free float, shares in circulation
+
+**Company sector**:
+`financial`, `utility` or `other`, classified from the activity label the company files with the
+CVM (ADR-0087). A company whose newest statement uses the financial chart is financial whatever
+the label says.
+_Avoid_: industry, segment (B3's listing segment is another thing)
+
+**Operating profit (EBIT)**:
+A company's trailing-twelve-month result before financial result and taxes, without the
+equity-method result: profit of the operations its balance sheet consolidates (ADR-0087).
+_Avoid_: EBITDA, operating income as filed (account `3.05` includes the equity-method result)
+
+**Market capitalization** (pt-BR: _valor de mercado_):
+Shares outstanding times the class price, summed over a company's ON and PN classes (ADR-0087).
+_Avoid_: market value of one ticker, size
+
+**Enterprise value** (pt-BR: _valor da firma_, EV):
+Market capitalization plus loans and financing plus non-controlling interests, minus cash and
+short-term investments (ADR-0087).
+_Avoid_: firm price, total value
+
+**Capital employed** (pt-BR: _capital empregado_):
+Net working capital (current assets without cash, minus current liabilities without debt) plus the
+operating long-lived assets: PP&E, investment property, intangibles without goodwill and the
+long-term part of the operating cycle (ADR-0087).
+_Avoid_: invested capital, tangible capital (it includes concession intangibles), equity
+
+**Earnings yield** (pt-BR: _EBIT/EV_):
+Operating profit over enterprise value: how much operating profit a real of the whole company
+buys. Empty when enterprise value is not positive (ADR-0087).
+_Avoid_: dividend yield, P/E (and its inverse)
+
+**Return on capital** (pt-BR: _retorno sobre o capital_, ROC):
+Operating profit over capital employed. Empty when capital employed is not positive (ADR-0087).
+_Avoid_: ROE, ROIC (a tax-adjusted measure Fetha does not compute)
+
+**Average daily traded value** (pt-BR: _liquidez_):
+The average, over the last 42 sessions, of close times traded quantity of a company's most liquid
+ticker; a session without a trade counts zero (ADR-0087).
+_Avoid_: volume (a quantity), turnover
+
+**Magic Formula** (pt-BR: _Magic Formula_):
+Greenblatt's ranking: companies ordered by the sum of their earnings yield rank and their return
+on capital rank, financial companies out (ADR-0087). "Valor" and "Qualidade" are the same
+companies ordered by one of the two ranks.
+_Avoid_: recommendation, score, top picks
+
+**Fundamentals snapshot**:
+The nightly reading of every listed company's fundamentals at the newest session's close, the only
+thing the ranking screen and the asset page's fundamentals panel read (ADR-0087). Each company has
+one status: computed, or the first reason it could not be.
+_Avoid_: cache, live fundamentals
 
 **Filing label**:
 What the AI says one company filing is about, from closed lists: a topic, a tone for a
@@ -283,7 +344,8 @@ A complete, shared, read-only strategy definition (entry, structure, strikes, ex
 exits) chosen by the expected move it serves and the IV regime it enters on (ADR-0064). A user
 copies one into their own strategies in one click from the asset page; the copy is an ordinary
 strategy. The radar and suggestions match recipes, not copies. Shown as "receita".
-_Avoid_: template, preset, reference strategy (that is a catalog entry's default selection)
+_Avoid_: template, preset, reference strategy (in B3 that is a catalog entry's default selection;
+in forex, see Reference strategy (forex))
 
 **Radar** (pt-BR: _Radar_):
 The nightly, shared read of every liquid optionable underlying against the recipes (ADR-0066):
@@ -781,8 +843,67 @@ Choosing a forex operation's size from a stop: the largest whole multiple of the
 trade size whose loss at the stop, spread included, stays within a stated fraction of a stated
 capital, and whose margin that capital covers. It shares the kind name `fixed_risk` with the
 sizing rule of a B3 strategy, but its capital is the amount given with the request, in the
-account currency, never the user's declared capital (ADR-0088).
+account currency, never the user's declared capital (ADR-0088). In a backtest the capital is the
+current equity at the close of the signal candle, never a declared amount, and the cost it covers
+is the round trip, the spread plus two slippages (ADR-0089).
 _Avoid_: lot calculator, position sizing, declared capital (for the forex amount)
+
+**Study account (forex)**:
+The user's own settings that every forex figure is computed for: an account currency, a capital
+in that currency's minor unit, a risk fraction per operation (0.1% to 5%), a leverage (1 to 50),
+a slippage, a spread for every pair and per-pair overrides of the spread and swap, and the
+enabled reference strategies. One per user, on `forex_settings`. Fictitious money for a study:
+no broker holds it and no order uses it (ADR-0090). Without a capital, or a spread for a pair,
+nothing is sized for that pair. UI word "conta de estudo".
+_Avoid_: forex account, broker account, wallet, declared capital (that is the B3 amount)
+
+**Backfill (forex)**:
+Fetching a pair's older hourly bars, one window of at most 290 days per pair per refresh, until
+its cache reaches the 730-day cap or the provider has nothing older. A pair whose page brings no
+bar older than the window's end is **exhausted** for that key: not asked again until a key for
+that source is saved again (ADR-0090). Its history is **complete** once it reaches the cap or is
+exhausted.
+_Avoid_: catch-up (that is forward), history sync, preload
+
+**History restart (forex)**:
+What a refresh does when a pair's forward catch-up window cannot join the cached hours to the
+present (no hour within 96 hours of the newest cached one): the pair's older hours and backfill
+state are dropped and its history starts again from what the provider holds, reported as
+`history_restarted` (ADR-0090).
+_Avoid_: reset, purge (that is removing a key or pair), resync
+
+**Forex strategy**:
+A declarative, versioned decision rule for a currency pair, a second document over the same
+condition language as a B3 strategy: a timeframe (`60m`, `240m` or `D1`), for each side it
+defines (long, short) an entry condition and a list of exits (a stop, an optional target, an
+opposite signal, a time limit, a condition), and sizing by risk on the account's equity. It names
+no pair: the pair is chosen per run. Backtestable by `runForexBacktest`, never code (ADR-0089).
+_Avoid_: system, bot, algorithm, fx strategy (in copy)
+
+**Reference strategy (forex)**:
+A forex strategy shipped in the forex module's catalog file, shared and read-only, with the
+evidence behind it (`documented` or `weak`) and the sources it comes from. Its definition is an
+ordinary forex strategy definition (ADR-0089). Not the B3 recipe, which is chosen by the expected
+move and the IV regime it serves.
+_Avoid_: template, preset, recipe (that is the B3 book)
+
+**Forex idea**:
+The `signalAtEnd` of a signal run for one enabled reference strategy on one currency pair, when
+its signal bar is the newest closed candle slot of the strategy's timeframe at the click. Each idea
+is priced at the signal bar's close for the user's study account, stored, and scored by the engine
+at its own exit (ADR-0090). UI word "recomendação".
+_Avoid_: signal, suggestion
+
+**Idea score (forex)**:
+The result of running a forex strategy's exits on an idea from its signal bar forward: the entry at
+the real open after the signal, its size re-computed with spread and slippage, the exit by the first
+of the strategy's own exits or the time limit, and the pnl, realized at that exit (ADR-0090).
+_Avoid_: outcome, result (in the scoring sense)
+
+**Time limit (forex idea)**:
+The time exit added to a forex idea's scoring when its strategy has none of its own: 20 bars of the
+strategy's timeframe (ADR-0090 section 9), so every idea is scored within a bounded horizon.
+_Avoid_: bar limit, expiration, time stop
 
 **Stop-out**:
 The forced closing of every open forex operation when the account's margin level falls to the
@@ -793,8 +914,16 @@ _Avoid_: margin call (the warning that comes before it), liquidation, close-out
 **Spread (forex)**:
 The distance between a pair's ask and its bid, in pips: read from the pair's latest two-sided
 quote, else from the pair's settings, else left out and said so. A round trip pays it whole
-(ADR-0088).
+(ADR-0088). In a backtest each fill that pays it pays half: a market fill, and a target's
+limit fill; the closing valuation at the end of the period pays none (ADR-0089).
 _Avoid_: slippage (a separate cost), commission
+
+**Slippage (forex)**:
+The adverse distance, in pips, between a market fill's reference mid and the price it fills at,
+beyond the spread. A backtest charges it on every market fill (entries, exits at an open, stop and
+stop-out fills) and never on a target's limit fill or the closing valuation. Its default is 0.5
+pip, a project default with no published source; each run takes its own value (ADR-0089).
+_Avoid_: spread (a separate cost), commission
 
 **Rollover**:
 The 17:00 New York instant, Monday to Friday, at which an open forex operation is carried to

@@ -26,6 +26,7 @@ export function AppShell({
   unreadSignalCount,
   declaredCapital,
   search,
+  forex,
   usdBrl,
   ibov,
   children,
@@ -35,6 +36,7 @@ export function AppShell({
   unreadSignalCount: number;
   declaredCapital: Centavos | null;
   search: SearchSources;
+  forex: { entry: boolean; pairs: readonly string[] };
   usdBrl: UsdBrlMarketBarQuote | null;
   ibov: IbovMarketBarQuote | null;
   children: ReactNode;
@@ -54,9 +56,14 @@ export function AppShell({
         <Header
           email={user.email}
           search={search}
+          forexPairs={forex.pairs}
           usdBrl={usdBrl}
           ibov={ibov}
-          navigation={studio ? <TopNav unreadSignalCount={unreadSignalCount} /> : undefined}
+          navigation={
+            studio ? (
+              <TopNav unreadSignalCount={unreadSignalCount} forexEntry={forex.entry} />
+            ) : undefined
+          }
         />
         <div className="flex min-h-0 flex-1">
           {studio || dock ? null : (
@@ -64,10 +71,15 @@ export function AppShell({
               initialCollapsed={preferences.railCollapsed}
               unreadSignalCount={unreadSignalCount}
               declaredCapital={declaredCapital}
+              forexEntry={forex.entry}
             />
           )}
           {dock ? (
-            <Dock unreadSignalCount={unreadSignalCount} declaredCapital={declaredCapital} />
+            <Dock
+              unreadSignalCount={unreadSignalCount}
+              declaredCapital={declaredCapital}
+              forexEntry={forex.entry}
+            />
           ) : null}
           <main
             className={cn(

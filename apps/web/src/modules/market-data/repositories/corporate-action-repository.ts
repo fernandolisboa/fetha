@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   decimalStringSchema,
   sessionDateSchema,
@@ -41,6 +41,21 @@ export async function corporateActionsForTicker(
     .from(corporateActionFactors)
     .where(eq(corporateActionFactors.ticker, ticker))
     .orderBy(asc(corporateActionFactors.exDate));
+  return rows.map(toRow);
+}
+
+export async function corporateActionsForTickers(
+  db: Database,
+  tickers: readonly string[],
+): Promise<CorporateActionFactorRow[]> {
+  if (tickers.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select()
+    .from(corporateActionFactors)
+    .where(inArray(corporateActionFactors.ticker, [...tickers]))
+    .orderBy(asc(corporateActionFactors.ticker), asc(corporateActionFactors.exDate));
   return rows.map(toRow);
 }
 

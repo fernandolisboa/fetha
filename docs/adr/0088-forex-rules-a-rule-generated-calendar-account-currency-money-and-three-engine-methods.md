@@ -497,7 +497,8 @@ is not stated for earlier years, and the upper bound keeps every walk finite), a
 that breaks the rule of section 1, a duplicated candle or quote, a visible price of a referenced
 pair that is not strictly positive, a visible quote of a referenced pair whose ask is below its
 bid, a money figure beyond a safe integer of minor units (returned, never thrown, as the #344
-addendum of ADR-0013 did for centavos).
+addendum of ADR-0013 did for centavos). (2026-12-03, #414: every forex decimal input is capped at
+32 characters, in `parseDecimalInput`, which the forex methods share.)
 `insufficient_data` when `priceForexOperation` has no visible price for the pair and no `entry`, or
 no way to convert to the account currency; `needed` is
 `{ from: at, to: at, instruments, timeframes: [], collections: ["candles", "quotes"] }`, with
@@ -560,6 +561,8 @@ no way to convert to the account currency; `needed` is
   section 2 describes and the reading's `asOf` beside `stale`, and gives `stale_price` and
   `no_market_price` forex wording on screen (the shared strings speak of a leg and a series);
   **#416** prices its examples with the same calls and reads its defaults from `forexDefaults`.
+  **Dated 2026-12-03**: the BRL equivalent is delivered as a second pricing over PTAX rows in the
+  view, not as a nullable field on `AccountMoney` (ADR-0090 section 7).
 - There is no forex `dataWindow`: a caller loads the referenced instruments of section 5, from
   the oldest `openedAt` when it marks held operations. A mark needs some price visible at or
   before every rollover since then, or that operation's swap, and with it equity, is `null`.

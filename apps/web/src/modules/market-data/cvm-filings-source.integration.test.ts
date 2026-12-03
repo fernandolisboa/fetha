@@ -6,10 +6,12 @@ import { inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDb } from "@/db/client";
-import { companyFilings, companyTickers } from "./schema";
+import { companyFilings, companySectors, companyTickers } from "./schema";
 
 import { ingestCvmFilings } from "./cvm-filings-source";
 import {
+  allCompanySectors,
+  allCompanyTickers,
   latestFilingDeliveredOn,
   recentCompanyFilings,
 } from "./repositories/company-filing-repository";
@@ -40,6 +42,18 @@ const ipeFixture = readFileSync(path.join(FIXTURES, "ipe-sample.csv"), { encodin
 const fcaFixture = readFileSync(path.join(FIXTURES, "fca-valor-mobiliario-sample.csv"), {
   encoding: "latin1",
 });
+const fcaGeneralFixture = readFileSync(path.join(FIXTURES, "fca-geral-sample.csv"), {
+  encoding: "latin1",
+});
+const SECTOR_CNPJS = [
+  "00000000000191",
+  "00001180000126",
+  "00070698000111",
+  "00864214000106",
+  "15073274000188",
+  "33000167000101",
+  "33592510000154",
+];
 
 const FIXTURE_CNPJS = [
   "33000167000101",
@@ -58,6 +72,8 @@ function latin1(content: string): Uint8Array {
 interface CvmFiles {
   ipe?: Record<number, string>;
   fca?: Record<number, string>;
+  // The FCA's general table per year; the recorded sample when absent.
+  general?: Record<number, string>;
 }
 
 function cvmFetch(files: CvmFiles): { fetchImpl: typeof fetch; urls: string[] } {
@@ -71,10 +87,15 @@ function cvmFetch(files: CvmFiles): { fetchImpl: typeof fetch; urls: string[] } 
     if (content === undefined) {
       return Promise.resolve(new Response("not found", { status: 404 }));
     }
-    const entry = ipe
-      ? `ipe_cia_aberta_${String(year)}.csv`
-      : `fca_cia_aberta_valor_mobiliario_${String(year)}.csv`;
-    return Promise.resolve(new Response(zipSync({ [entry]: latin1(content) }), { status: 200 }));
+    const entries = ipe
+      ? { [`ipe_cia_aberta_${String(year)}.csv`]: latin1(content) }
+      : {
+          [`fca_cia_aberta_valor_mobiliario_${String(year)}.csv`]: latin1(content),
+          [`fca_cia_aberta_geral_${String(year)}.csv`]: latin1(
+            files.general?.[year] ?? fcaGeneralFixture,
+          ),
+        };
+    return Promise.resolve(new Response(zipSync(entries), { status: 200 }));
   }) as unknown as typeof fetch;
   return { fetchImpl, urls };
 }
@@ -106,6 +127,7 @@ async function cleanup(): Promise<void> {
   const db = getDb();
   await db.delete(companyFilings).where(inArray(companyFilings.cnpj, FIXTURE_CNPJS));
   await db.delete(companyTickers).where(inArray(companyTickers.ticker, FIXTURE_TICKERS));
+  await db.delete(companySectors).where(inArray(companySectors.cnpj, SECTOR_CNPJS));
 }
 
 beforeEach(cleanup);
@@ -121,7 +143,7 @@ describe("ingestCvmFilings", () => {
 
     const result = await ingestCvmFilings(db, OCTOBER_NIGHT, fetchImpl);
 
-    expect(result).toBe(14);
+    expect(result).toBe(21);
     expect(urls.filter((url) => url.includes("/IPE/"))).toHaveLength(1);
     const recent = await recentCompanyFilings(db, "PETR4");
     expect(recent.mapped).toBe(true);
@@ -229,7 +251,7 @@ describe("ingestCvmFilings", () => {
 
     const result = await ingestCvmFilings(db, OCTOBER_NIGHT, fetchImpl);
 
-    expect(result).toEqual({ rowCount: 5, pending: true });
+    expect(result).toEqual({ rowCount: 12, pending: true });
   });
 
   it("fails when neither this nor last year's FCA exists", async () => {
@@ -248,7 +270,7 @@ describe("ingestCvmFilings", () => {
     expect(await latestFilingDeliveredOn(db)).toBeUndefined();
 
     cutShort.afterRows = undefined;
-    expect(await ingestCvmFilings(db, OCTOBER_NIGHT, fetchImpl)).toBe(14);
+    expect(await ingestCvmFilings(db, OCTOBER_NIGHT, fetchImpl)).toBe(21);
   });
 
   it("drops a delivery date past today and counts it, so the cutoff stays put", async () => {
@@ -262,7 +284,7 @@ describe("ingestCvmFilings", () => {
       cvmFetch({ ipe: { 2026: content }, fca: { 2026: fcaFixture } }).fetchImpl,
     );
 
-    expect(result).toEqual({ rowCount: 14, skippedRows: 1 });
+    expect(result).toEqual({ rowCount: 21, skippedRows: 1 });
     expect(await latestFilingDeliveredOn(db)).toBe("2026-08-27");
   });
 
@@ -288,6 +310,69 @@ describe("ingestCvmFilings", () => {
       .from(companyTickers)
       .where(inArray(companyTickers.ticker, ["VALE3"]));
     expect(vale).toMatchObject({ cnpj: "33592510000154", referenceDate: "2026-01-01" });
+  });
+
+  it("stores each company's activity and sector from the FCA's general table", async () => {
+    const db = getDb();
+
+    await ingestCvmFilings(
+      db,
+      OCTOBER_NIGHT,
+      cvmFetch({ ipe: { 2026: ipeFixture }, fca: { 2026: fcaFixture } }).fetchImpl,
+    );
+
+    const sectors = (await allCompanySectors(db)).filter((row) => SECTOR_CNPJS.includes(row.cnpj));
+    expect(sectors.map((row) => [row.cnpj, row.activity, row.sector])).toEqual([
+      ["00000000000191", "Bancos", "financial"],
+      ["00001180000126", "Emp. Adm. Part. - Energia Elétrica", "utility"],
+      ["00070698000111", "Energia Elétrica", "utility"],
+      ["00864214000106", "Emp. Adm. Part. - Energia Elétrica", "utility"],
+      ["15073274000188", "Emp. Adm. Part. - Sem Setor Principal", "other"],
+      ["33000167000101", "Petróleo e Gás", "other"],
+      ["33592510000154", "Extração Mineral", "other"],
+    ]);
+    const tickers = (await allCompanyTickers(db)).filter((row) =>
+      FIXTURE_TICKERS.includes(row.ticker),
+    );
+    expect(tickers).toEqual([
+      { ticker: "ENGI11", cnpj: "00864214000106" },
+      { ticker: "PETR3", cnpj: "33000167000101" },
+      { ticker: "PETR4", cnpj: "33000167000101" },
+      { ticker: "TGMA3", cnpj: "02351144000118" },
+      { ticker: "VALE3", cnpj: "33592510000154" },
+    ]);
+  });
+
+  it("takes the newer FCA's activity, and never lets an older one roll it back", async () => {
+    const db = getDb();
+    const bankIn2025 = fcaGeneralFixture
+      .replaceAll("2026-01-01", "2025-01-01")
+      .replace(/(33\.592\.510\/0001-54;[^\r\n]*?;)Extração Mineral;/, "$1Bancos;");
+    const vale = async () =>
+      (await allCompanySectors(db)).find((row) => row.cnpj === "33592510000154");
+    expect(bankIn2025.match(/;Bancos;/g)).toHaveLength(2);
+
+    await ingestCvmFilings(
+      db,
+      new Date("2026-02-10T23:00:00.000Z"),
+      cvmFetch({
+        ipe: { 2026: ipeFixture },
+        fca: { 2025: fcaFixture.replaceAll("2026-01-01", "2025-01-01"), 2026: fcaFixture },
+        general: { 2025: bankIn2025 },
+      }).fetchImpl,
+    );
+    expect(await vale()).toMatchObject({ sector: "other", referenceDate: "2026-01-01" });
+
+    await ingestCvmFilings(
+      db,
+      OCTOBER_NIGHT,
+      cvmFetch({
+        ipe: { 2026: ipeFixture },
+        fca: { 2025: fcaFixture.replaceAll("2026-01-01", "2025-01-01") },
+        general: { 2025: bankIn2025 },
+      }).fetchImpl,
+    );
+    expect(await vale()).toMatchObject({ sector: "other", activity: "Extração Mineral" });
   });
 
   it("says a ticker with no company behind it is unmapped", async () => {

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "fx-trend-sma-50-200",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Tendência: cruzamento de médias 50/200",
+      "timeframe": "D1",
+      "long": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "indicator", "indicator": { "kind": "sma", "length": 50 } },
+          "comparator": ">",
+          "right": { "kind": "indicator", "indicator": { "kind": "sma", "length": 200 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "indicator", "indicator": { "kind": "sma", "length": 50 } },
+          "comparator": "<",
+          "right": { "kind": "indicator", "indicator": { "kind": "sma", "length": 200 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "documented",
+    "references": [
+      {
+        "title": "Moskowitz, Ooi and Pedersen, \"Time series momentum\", Journal of Financial Economics 104 (2012) 228–250",
+        "url": "https://w4.stern.nyu.edu/facdir/lpederse/papers/TimeSeriesMomentum.pdf",
+        "section": "sections 2.4 and 4 (12-month look-back, currency forwards); evidence for trend in currencies, not for the 50/200 parameters",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Moving Averages - Simple and Exponential\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "50-day and 200-day crossover for a medium- to long-term trend; crossovers produce many whipsaws without a trend",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Long while the 50-bar SMA is above the 200-bar SMA on daily bars, short while it is below; always positioned: after a stop it re-enters at the next open if the averages still agree. Moskowitz, Ooi and Pedersen (2012) is evidence for trend in currencies, not for these parameters: their rule (the sign of the past 12-month excess return) cannot be written without a lagged-price operand, and 50/200 is the pair ChartSchool uses for a medium- to long-term crossover. ChartSchool warns that crossovers produce many whipsaws without a trend. The 2 × ATR(20) stop and the 2% fixed risk per operation are the Turtle rules', until the user picks another fraction."
+  },
+  {
+    "id": "fx-donchian-20-10",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Rompimento de canal de Donchian 20/10",
+      "timeframe": "D1",
+      "long": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "price", "field": "close" },
+          "comparator": ">",
+          "right": { "kind": "indicator", "indicator": { "kind": "donchian_high", "length": 20 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          {
+            "kind": "condition",
+            "condition": {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": "<",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "donchian_low", "length": 10 }
+              }
+            }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "compare",
+          "left": { "kind": "price", "field": "close" },
+          "comparator": "<",
+          "right": { "kind": "indicator", "indicator": { "kind": "donchian_low", "length": 20 } }
+        },
+        "exit": [
+          { "kind": "opposite_signal" },
+          {
+            "kind": "condition",
+            "condition": {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": ">",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "donchian_high", "length": 10 }
+              }
+            }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "documented",
+    "references": [
+      {
+        "title": "The Original Turtle Trading Rules",
+        "url": "https://www.tradingblox.com/originalturtles/originalturtlerules.pdf",
+        "section": "chapter 4 (System 1: 20-day breakout), the exits chapter (System 1: 10-day opposite breakout), chapter 5 (stops at 2N, at most 2% risk)",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Price Channels\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "price channels (Donchian channels) exclude the most recent period; developed by Richard Donchian",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Turtle System 1 on daily bars: enters on a close beyond the 20-bar Donchian channel, exits on the opposite 10-bar breakout, stops at 2 × ATR(20), risks 2% per operation until the user picks another fraction. Departures from the published rules: entries and exits are on a close beyond the channel and fill at the next open, where the Turtles bought the moment price exceeded the channel; no skip-after-a-winner filter, no 55-day failsafe, no adding units at ½N. 55/20 (System 2) is the user's copy to make. opposite_signal is listed before the 10-bar exit on purpose: a close beyond the opposite 20-bar channel is also beyond the 10-bar one, and listed first it reverses into the new 20-bar breakout instead of only closing."
+  },
+  {
+    "id": "fx-bollinger-rsi-revert",
+    "definition": {
+      "instrument": "fx_pair",
+      "name": "Reversão à média: Bollinger + RSI",
+      "timeframe": "240m",
+      "long": {
+        "entry": {
+          "kind": "and",
+          "conditions": [
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "low" },
+              "comparator": "<=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_lower", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": ">=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_lower", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "rsi", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "30" }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "adx", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "20" }
+            }
+          ]
+        },
+        "exit": [
+          {
+            "kind": "target",
+            "level": { "kind": "indicator", "indicator": { "kind": "sma", "length": 20 } }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "short": {
+        "entry": {
+          "kind": "and",
+          "conditions": [
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "high" },
+              "comparator": ">=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_upper", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "price", "field": "close" },
+              "comparator": "<=",
+              "right": {
+                "kind": "indicator",
+                "indicator": { "kind": "bollinger_upper", "length": 20, "deviations": "2" }
+              }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "rsi", "length": 14 } },
+              "comparator": ">",
+              "right": { "kind": "constant", "value": "70" }
+            },
+            {
+              "kind": "compare",
+              "left": { "kind": "indicator", "indicator": { "kind": "adx", "length": 14 } },
+              "comparator": "<",
+              "right": { "kind": "constant", "value": "20" }
+            }
+          ]
+        },
+        "exit": [
+          {
+            "kind": "target",
+            "level": { "kind": "indicator", "indicator": { "kind": "sma", "length": 20 } }
+          },
+          { "kind": "stop", "level": { "kind": "atr", "length": 20, "multiple": "2" } }
+        ]
+      },
+      "sizing": { "kind": "fixed_risk", "fraction": "0.02" }
+    },
+    "evidence": "weak",
+    "references": [
+      {
+        "title": "John Bollinger, \"Bollinger Band Rules\"",
+        "url": "https://www.bollingerbands.com/bollinger-band-rules",
+        "section": "rules 2 to 4 (price action is compared with indicator action; indicators can come from momentum and other kinds, and more than one should not be directly related), 6 and 8 (a tag is not a signal on its own; a close outside the bands is initially a continuation signal, not a reversal one), 9 (20 periods and 2 standard deviations are defaults) and 21 (bands work on bars of any length that hold enough activity)",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "John Bollinger, \"Bollinger Bands\"",
+        "url": "https://www.bollingerbands.com/bollinger-bands",
+        "section": "20 periods, 2 standard deviations default; population calculation for standard deviation",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Relative Strength Index (RSI)\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "14 periods; 70 and 30 thresholds",
+        "readOn": "2026-12-03"
+      },
+      {
+        "title": "StockCharts ChartSchool, \"Average Directional Index (ADX)\"",
+        "url": "https://chartschool.stockcharts.com/",
+        "section": "no trend is present when ADX is below 20",
+        "readOn": "2026-12-03"
+      }
+    ],
+    "notes": "Mean reversion on 240m bars: enters when the bar's low tags the lower Bollinger band (20 periods, 2 population standard deviations) and its close is back at or above it, confirmed by RSI(14) below 30 and ADX(14) below 20 (no trend, in Wilder's reading); mirrored for the short. Target at the middle band (the 20-period SMA) as read at the signal bar; stop at 2 × ATR(20); 2% fixed risk per operation until the user picks another fraction. A close outside the band never enters: Bollinger's rule 8 calls it a continuation signal, not a reversal. Evidence is weak: four conditions at once are rare, and the 2 × ATR(20) stop is the Turtles' daily rule applied to four-hour bars, an extrapolation."
+  }
+]

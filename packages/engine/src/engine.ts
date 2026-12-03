@@ -3,6 +3,9 @@ import type {
   AssetReadingInput,
   BacktestProgress,
   Capabilities,
+  CompanyFundamentalsInput,
+  CompanyFundamentalsReading,
+  CompanyRanking,
   DataWindow,
   DataWindowInput,
   Engine,
@@ -10,6 +13,7 @@ import type {
   Evaluation,
   ForexAccountValuation,
   ForexCalendar,
+  ForexBacktestRun,
   ForexCalendarInput,
   ForexOperationPricing,
   ImpliedVolatilityIndex,
@@ -24,9 +28,11 @@ import type {
   PriceForexOperationInput,
   PriceOperationInput,
   ProposeSettlementInput,
+  RankCompaniesInput,
   Provenance,
   Result,
   RunBacktestInput,
+  RunForexBacktestInput,
   Score,
   ScoreInput,
   SettlementProposal,
@@ -34,8 +40,10 @@ import type {
 import { ENGINE_VERSION, pricingModels } from "./api";
 import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
+import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
 import { markForexAccount as computeMarkForexAccount } from "./internal/forex/mark-forex-account";
 import { priceForexOperation as computePriceForexOperation } from "./internal/forex/price-forex-operation";
@@ -44,6 +52,7 @@ import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
 import { priceOperation as computePriceOperation } from "./internal/price-operation";
 import { proposeSettlement as computeProposeSettlement } from "./internal/propose-settlement";
+import { rankCompanies as computeRankCompanies } from "./internal/rank-companies";
 import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
 
@@ -129,5 +138,19 @@ export const engine: Engine = {
 
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>> {
     return Promise.resolve(computeMarkForexAccount(input, provenanceBaseFor(input.view)));
+  },
+
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>> {
+    return Promise.resolve(computeForexBacktestRun(input, provenanceBaseFor(input.view)));
+  },
+
+  companyFundamentals(
+    input: CompanyFundamentalsInput,
+  ): Promise<Result<CompanyFundamentalsReading>> {
+    return Promise.resolve(computeCompanyFundamentals(input, provenanceBaseFor(input.view)));
+  },
+
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
+    return Promise.resolve(computeRankCompanies(input));
   },
 };

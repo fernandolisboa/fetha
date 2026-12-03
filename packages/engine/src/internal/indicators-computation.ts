@@ -183,11 +183,14 @@ function recursiveSeries(
 
 // The reading of a recursive indicator at the last bar of `bars`, computed over those bars only:
 // the caller passes the fixed trailing window, so the seed never depends on how much history
-// precedes it (#239).
+// precedes it (#239). `priceScale` defaults to B3's `PRICE_SCALE`; a forex caller passes the
+// pair's pipette scale instead (ADR-0089 section 2), ignored for `rsi` and `adx`, which stay at
+// `RATIO_SCALE` either way.
 export function lastRecursiveValue(
   kind: RecursiveKind,
   length: number,
   bars: readonly PriceBar[],
+  priceScale: number = PRICE_SCALE,
 ): DecimalString | null {
   if (kind === "rsi") {
     const last = lastRsi(
@@ -196,7 +199,7 @@ export function lastRecursiveValue(
     );
     return last ? toDecimalString(last, RATIO_SCALE) : null;
   }
-  const { values, scale } = recursiveSeries(kind, length, bars);
+  const { values, scale } = recursiveSeries(kind, length, bars, priceScale);
   const last = values.at(-1);
   return last ? toDecimalString(last, scale) : null;
 }

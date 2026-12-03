@@ -3,7 +3,7 @@ status: accepted
 date: 2026-09-09
 ---
 
-# The engine public interface: eleven methods over one market view, frozen
+# The engine public interface: seventeen methods over one market view, frozen
 
 ## Context
 
@@ -18,8 +18,9 @@ tickets.
 
 ## Decision
 
-The engine exposes one `Engine` interface with exactly ten methods (fourteen since the `assetReading`
-and ADR-0088 addenda below), one constant
+The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
+ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
+addendum), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -69,6 +70,7 @@ import type {
   ForexInstrument,
   ForexPair,
   ForexSize,
+  ForexStrategyDefinition,
   ForexTimeframe,
   ForexUnits,
   IndicatorSpec,
@@ -169,7 +171,11 @@ export type NoteCode =
   | "roll_no_series_match"
   | "roll_refused_limit_breach"
   | "spread_not_modeled"
-  | "swap_not_modeled";
+  | "swap_not_modeled"
+  | "forex_costs_simplified"
+  | "intrabar_stop_assumed"
+  | "swap_rounded_to_zero"
+  | "missing_bars";
 export const noteCodes = [
   "european_pricing",
   "dividend_yield_defaulted",
@@ -204,6 +210,10 @@ export const noteCodes = [
   "roll_refused_limit_breach",
   "spread_not_modeled",
   "swap_not_modeled",
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
 ] as const satisfies readonly NoteCode[];
 
 export type Note = { code: NoteCode; message: string };
@@ -954,6 +964,193 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type CompanySector = "financial" | "utility" | "other";
+export const companySectors = [
+  "financial",
+  "utility",
+  "other",
+] as const satisfies readonly CompanySector[];
+
+export type ShareClass = "on" | "pn" | "unit";
+export const shareClasses = ["on", "pn", "unit"] as const satisfies readonly ShareClass[];
+
+export type StatementForm = "quarterly" | "annual";
+export const statementForms = ["quarterly", "annual"] as const satisfies readonly StatementForm[];
+
+export type StatementBasis = "consolidated" | "individual";
+export const statementBases = [
+  "consolidated",
+  "individual",
+] as const satisfies readonly StatementBasis[];
+
+export type StatementChart = "standard" | "financial";
+export const statementCharts = [
+  "standard",
+  "financial",
+] as const satisfies readonly StatementChart[];
+
+export type CompanyListing = {
+  company: string;
+  sector: CompanySector;
+  tickers: { ticker: Ticker; shareClass: ShareClass }[];
+};
+
+export type StatementIncome = {
+  ebit: DecimalString | null;
+  equityMethodIncome: DecimalString | null;
+};
+
+export type StatementBalance = {
+  totalAssets: DecimalString | null;
+  currentAssets: DecimalString | null;
+  cash: DecimalString | null;
+  shortTermInvestments: DecimalString | null;
+  longTermReceivables: DecimalString | null;
+  longTermInventories: DecimalString | null;
+  longTermBiologicalAssets: DecimalString | null;
+  investmentProperty: DecimalString | null;
+  propertyPlantEquipment: DecimalString | null;
+  intangibles: DecimalString | null;
+  goodwill: DecimalString | null;
+  currentLiabilities: DecimalString | null;
+  shortTermDebt: DecimalString | null;
+  longTermDebt: DecimalString | null;
+  nonControllingInterest: DecimalString | null;
+};
+
+// ADR-0087: counts as filed in the CVM capital table, whose unit (shares or thousands) is not
+// known; only ratios between them are ever read, so the unit cancels.
+export type FiledShareCapital = { capital: number; treasury: number };
+
+export type CompanyStatement = {
+  company: string;
+  form: StatementForm;
+  periodEnd: SessionDate;
+  version: number;
+  asOf: Instant;
+  basis: StatementBasis;
+  chart: StatementChart;
+  fiscalYearStart: SessionDate;
+  quarterStart: SessionDate | null;
+  quarter: StatementIncome | null;
+  yearToDate: StatementIncome;
+  balance: StatementBalance;
+  filedCapital: { on: FiledShareCapital; pn: FiledShareCapital } | null;
+};
+
+export type ListedShareCount = {
+  ticker: Ticker;
+  shares: number;
+  session: SessionDate;
+  asOf: Instant;
+};
+
+export type CompanyFundamentalsStatus =
+  | "computed"
+  | "financial"
+  | "no_statement"
+  | "stale_statement"
+  | "incomplete_statement"
+  | "no_price"
+  | "no_share_count";
+export const companyFundamentalsStatuses = [
+  "computed",
+  "financial",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+] as const satisfies readonly CompanyFundamentalsStatus[];
+
+export type CompanyFundamentalsFlag =
+  "priced_at_other_class" | "unlisted_class_estimated" | "share_count_unconfirmed";
+export const companyFundamentalsFlags = [
+  "priced_at_other_class",
+  "unlisted_class_estimated",
+  "share_count_unconfirmed",
+] as const satisfies readonly CompanyFundamentalsFlag[];
+
+export const companyFundamentalsThresholds = {
+  maxStatementAgeDays: 200,
+  maxShareCountAgeDays: 100,
+  liquidityWindowSessions: 42,
+  shareCountAgreementLow: "0.8",
+  shareCountAgreementHigh: "1.25",
+  ratioDecimalPlaces: 6,
+} as const;
+
+export type CompanyFundamentalsThresholds = typeof companyFundamentalsThresholds;
+
+export type CompanyFundamentals = {
+  company: string;
+  sector: CompanySector;
+  status: CompanyFundamentalsStatus;
+  ticker: Ticker | null;
+  statement: {
+    form: StatementForm;
+    periodEnd: SessionDate;
+    version: number;
+    basis: StatementBasis;
+    asOf: Instant;
+  } | null;
+  ebit: Centavos | null;
+  marketCap: Centavos | null;
+  enterpriseValue: Centavos | null;
+  capitalEmployed: Centavos | null;
+  earningsYield: DecimalString | null;
+  returnOnCapital: DecimalString | null;
+  evToEbit: DecimalString | null;
+  averageDailyTradedValue: Centavos;
+  flags: CompanyFundamentalsFlag[];
+};
+
+export type CompanyFundamentalsReading = {
+  session: SessionDate;
+  companies: CompanyFundamentals[];
+  thresholds: CompanyFundamentalsThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type CompanyRankingSpec = {
+  minAverageDailyTradedValue: Centavos;
+  excludeUtilities: boolean;
+};
+
+export type CompanyRankingExclusion =
+  | Exclude<CompanyFundamentalsStatus, "computed">
+  | "utility"
+  | "non_positive_ebit"
+  | "non_positive_enterprise_value"
+  | "non_positive_capital"
+  | "below_liquidity";
+export const companyRankingExclusions = [
+  "financial",
+  "utility",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+  "non_positive_ebit",
+  "non_positive_enterprise_value",
+  "non_positive_capital",
+  "below_liquidity",
+] as const satisfies readonly CompanyRankingExclusion[];
+
+export type RankedCompany = {
+  company: string;
+  rank: number;
+  earningsYieldRank: number;
+  returnOnCapitalRank: number;
+};
+
+export type CompanyRanking = {
+  ranked: RankedCompany[];
+  excluded: { company: string; reason: CompanyRankingExclusion }[];
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -1038,6 +1235,8 @@ export const forexDefaults = {
   stopOutLevel: "0.5",
   rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
   swapDayCount: 365,
+  slippagePips: "0.5",
+  sessionsPerYear: 260,
 } as const;
 
 export type ForexOperationPricing = {
@@ -1118,6 +1317,120 @@ export type ForexAccountValuation = {
   provenance: Provenance;
 };
 
+export type ForexStrategyVersion = { id: string; definition: ForexStrategyDefinition };
+export type ForexBacktestConfig = {
+  strategy: ForexStrategyVersion;
+  instrument: ForexInstrument;
+  account: ForexAccount;
+  period: { from: SessionDate; to: SessionDate };
+  initialCapital: MinorUnits;
+  slippagePips: DecimalString;
+  walkForward: { windowSessions: number } | null;
+};
+export type RunForexBacktestInput = { view: MarketView; config: ForexBacktestConfig };
+
+export type ForexCloseReason =
+  "stop" | "target" | "condition" | "opposite_signal" | "time" | "stop_out" | "period_end";
+export const forexCloseReasons = [
+  "stop",
+  "target",
+  "condition",
+  "opposite_signal",
+  "time",
+  "stop_out",
+  "period_end",
+] as const satisfies readonly ForexCloseReason[];
+
+export type ForexMissedEntryReason = "conflicting_sides" | "levels_crossed" | "unsizeable";
+export const forexMissedEntryReasons = [
+  "conflicting_sides",
+  "levels_crossed",
+  "unsizeable",
+] as const satisfies readonly ForexMissedEntryReason[];
+export type ForexMissedEntry = {
+  signalAt: Instant;
+  side: Side | null;
+  reason: ForexMissedEntryReason;
+};
+
+export type ForexSimulatedOperation = {
+  id: string;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  signalAt: Instant;
+  openedAt: Instant;
+  entryReference: DecimalString;
+  entry: DecimalString;
+  stop: DecimalString;
+  target: DecimalString | null;
+  risk: AccountMoney;
+  limitedBy: ForexSizeLimit;
+  closedAt: Instant;
+  exitReference: DecimalString;
+  exit: DecimalString;
+  closeReason: ForexCloseReason;
+  pricePnl: AccountMoney;
+  swap: ForexSwapAccrual | null;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  pnl: AccountMoney;
+};
+export type ForexEquityPoint = {
+  session: SessionDate;
+  at: Instant;
+  equity: AccountMoney;
+  cash: AccountMoney;
+  drawdown: DecimalString;
+};
+export type ForexBacktestMetrics = {
+  sessions: number;
+  operations: number;
+  totalReturn: DecimalString;
+  cagr: DecimalString | null;
+  maxDrawdown: DecimalString;
+  sharpe: DecimalString | null;
+  winRate: DecimalString | null;
+  profitFactor: DecimalString | null;
+  exposure: DecimalString;
+  stopOuts: number;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  swap: AccountMoney;
+};
+export type ForexWalkForwardWindow = {
+  from: SessionDate;
+  to: SessionDate;
+  metrics: ForexBacktestMetrics;
+};
+export type ForexSignalLevelKind = "distance" | "level";
+export const forexSignalLevelKinds = [
+  "distance",
+  "level",
+] as const satisfies readonly ForexSignalLevelKind[];
+export type ForexSignalLevel =
+  { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
+export type ForexEntrySignal = {
+  side: Side;
+  at: Instant;
+  session: SessionDate;
+  stop: ForexSignalLevel;
+  target: ForexSignalLevel | null;
+  indicators: IndicatorReading[];
+};
+export type ForexBacktestRun = {
+  config: ForexBacktestConfig;
+  operations: ForexSimulatedOperation[];
+  missedEntries: ForexMissedEntry[];
+  equityCurve: ForexEquityPoint[];
+  metrics: ForexBacktestMetrics;
+  walkForward: ForexWalkForwardWindow[] | null;
+  signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+export const MAX_FOREX_BACKTEST_BARS = 20000;
+
 export type DataWindowInput = {
   strategy: StrategyVersion;
   instruments: Ticker[];
@@ -1189,6 +1502,16 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type CompanyFundamentalsInput = {
+  view: MarketView;
+  companies: CompanyListing[];
+  statements: CompanyStatement[];
+  shareCounts: ListedShareCount[];
+  at: Instant;
+};
+
+export type RankCompaniesInput = { companies: CompanyFundamentals[]; spec: CompanyRankingSpec };
+
 export type PriceForexOperationInput = {
   view: MarketView;
   at: Instant;
@@ -1226,6 +1549,9 @@ export interface Engine {
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
+  companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
 }
 ```
 
@@ -3792,3 +4118,93 @@ ADR-0088's candle rule through `forexViewError` at the input's `at`, `iv_rank` i
 pipette scale instead of `PRICE_SCALE`; `rsi` and `adx` keep `RATIO_SCALE`. Without it nothing
 changes, byte for byte. The method count and `ENGINE_VERSION` are unchanged, and the forex half of
 I5 is asserted for `indicators` in `forex-view-invariants.property.test.ts`.
+
+## Addendum: the forex backtest: `runForexBacktest` (2026-12-03, #414, see ADR-0089)
+
+A fifteenth method joins `Engine`:
+`runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>`, one call
+over one `MarketView` that walks a pair's bars at a forex strategy's timeframe (section 5 of
+ADR-0089) and returns the whole run. It has no checkpoint and no `seed`: a run is bounded by an
+indicator work budget, a period bound and `MAX_FOREX_BACKTEST_BARS` (all engine-enforced, ADR-0089
+section 5) instead of chunked, since chunking would add resume state to this interface for a run
+the budget keeps under the route's `maxDuration`; and the loop draws no random number. ADR-0089 holds
+the rules, their references and the reasons behind them.
+
+New types, spelled as ADR-0089 section 4 gives them: `ForexStrategyVersion`,
+`ForexBacktestConfig`, `RunForexBacktestInput`, `ForexMissedEntry`, `ForexSimulatedOperation`,
+`ForexEquityPoint`, `ForexBacktestMetrics`, `ForexWalkForwardWindow`, `ForexSignalLevel`,
+`ForexEntrySignal` and `ForexBacktestRun`, plus three closed vocabularies with their `as const`
+arrays: `ForexCloseReason`/`forexCloseReasons`, `ForexMissedEntryReason`/`forexMissedEntryReasons`
+and `ForexSignalLevelKind`/`forexSignalLevelKinds`. The strategy document itself (`ForexStrategyDefinition`)
+is Zod in `packages/contracts/src/forex-strategy.ts`, and `api.ts` imports its type only; the
+engine mirrors its coherence rules and the schema bounds it cannot trust, refusing them as
+`invalid_input` at the path the schema reports. `NoteCode` gains `forex_costs_simplified`,
+`intrabar_stop_assumed`, `swap_rounded_to_zero` and `missing_bars`, appended at the end of
+`noteCodes` and mirrored in contracts' `noteCodeSchema` and the web's note strings.
+`forexDefaults` gains `slippagePips: "0.5"` and `sessionsPerYear: 260`; the latter is public
+because #415's report states the annualization basis beside the annualized return and Sharpe. `Capabilities` gains
+nothing beyond the indicator kinds and `240m` ADR-0089 already added.
+
+`MAX_FOREX_BACKTEST_BARS` (20,000) is the first numeric bound the frozen interface exports. Every
+earlier bound stays internal because only the engine enforces it; this one the web also needs,
+since it caps a request before fetching bars, and the one copy lives where it is enforced. A run
+handed more bars than that is `invalid_input`. The bound caps the bars a call is handed, not its
+cost; the work budget and the period bound (`READING_WORK_BUDGET` and the slot limit) stay
+engine-internal, since only the engine knows each indicator's warm-up window. The budget counts
+the bars a run walks, from the period's first bar to its end, times each reading's window weighted
+by kind (`bollinger_*` 12); warm-up bars are read, not walked. Measured on one core of the
+development machine, the slowest admitted run is `rsi(1..21)` over 20,000 walked `60m` bars, 85 s,
+and the three reference strategies at 20,000 walked bars take 8.8 s, 7.9 s and 66.1 s (ADR-0089
+section 5).
+
+The method follows the frozen view-reading shape: the `row.asOf <= at` visibility rule with the
+run's end instant as `at`, `Provenance` on the artifact whose `truncated` reports the view's
+candles and quotes against the pair and its conversion candidates (ADR-0088 section 5), and no
+read of `view.calendar`. I1 (with only `provenance.truncated` changing), I3, I4, I5 and I7 (prefix
+consistency up to a session `D`) are asserted for it in
+`forex-backtest-invariants.property.test.ts`.
+
+`ENGINE_VERSION` stays `0.21.0` (ADR-0089 section 13): the run is not persisted by #414, nothing
+checkpointed changes shape, and no B3 path reads anything new, so the B3 goldens are untouched.
+
+## Addendum: `companyFundamentals` and `rankCompanies` (2026-12-03, #409, see ADR-0087)
+
+Two more methods, so the fifteen become seventeen, read Greenblatt's Magic Formula off CVM
+statements, B3's registry share counts and the view's daily candles (ADR-0087 has every definition,
+threshold and precedence):
+
+- `companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>`
+  reads one `CompanyFundamentals` per listed company at the newest calendar session whose close is
+  at or before `at`: status, representative ticker, the statement used, trailing-twelve-month
+  EBIT, market cap, enterprise value, capital employed and average daily traded value in centavos,
+  earnings yield, return on capital and EV/EBIT as decimal strings (half-even, six places), and
+  flags. It does the point-in-time selection (each period's newest version among the statements
+  visible at `at`) and the trailing twelve months that `apps/web`'s `fundamentalsAsOf` and
+  `trailingTwelveMonths` did (ADR-0083); statements, share counts, candles and corporate actions
+  all follow the `asOf <= at` rule.
+- `rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>`, pure over the
+  first method's output, ranks the eligible companies by earnings yield, return on capital and
+  their rank sum, and gives every other company exactly one exclusion reason.
+
+New types: `CompanyFundamentalsInput`, `CompanyListing`, `CompanyStatement`, `StatementIncome`,
+`StatementBalance`, `FiledShareCapital`, `ListedShareCount`, `CompanyFundamentals`,
+`CompanyFundamentalsReading`, `CompanyFundamentalsThresholds` with the
+`companyFundamentalsThresholds` const, `RankCompaniesInput`, `CompanyRankingSpec`,
+`RankedCompany` and `CompanyRanking`. New vocabularies with their `as const` arrays:
+`CompanySector`/`companySectors`, `ShareClass`/`shareClasses`, `StatementForm`/`statementForms`,
+`StatementBasis`/`statementBases`, `StatementChart`/`statementCharts`,
+`CompanyFundamentalsStatus`/`companyFundamentalsStatuses`,
+`CompanyFundamentalsFlag`/`companyFundamentalsFlags` and
+`CompanyRankingExclusion`/`companyRankingExclusions`. Nothing is thrown past a safe integer of
+centavos (the #344 addendum), and one company's bad source data never costs the others their
+reading: an EBIT, capital employed or enterprise value out of range reads that company
+`incomplete_statement`, a market cap out of range reads it `no_share_count`, each unless an earlier
+status applies. Only an average daily traded value out of range, read from the shared candles, is
+`invalid_input` (`companies[i]`) for the whole reading.
+
+`apps/web` persists each `CompanyFundamentals` as `jsonb` behind `companyFundamentalsSchema`, a
+contracts-side mirror under the "persisted engine artifacts" addendum above; the sector, form,
+basis, status and flag vocabularies are mirrored by value and
+`company-fundamentals.contracts.test.ts` pins the two shapes both ways at compile time. The
+artifact is new and nothing checkpointed reads it, so no stored shape changes and
+`ENGINE_VERSION` does not move.

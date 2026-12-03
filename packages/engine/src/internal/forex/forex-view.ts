@@ -34,14 +34,11 @@ function candleRuleError(candle: Candle, path: string): EngineError | null {
       ? forexSessionForDate(candle.session)
       : null;
   if (!session) {
-    return invalidInput(`${path}.session`, `not a forex session: ${candle.session}`);
+    return invalidInput(`${path}.session`, "not a forex session");
   }
   const earliest = earliestCloseMs(candle.timeframe, session);
   if (earliest === null) {
-    return invalidInput(
-      `${path}.timeframe`,
-      `not a timeframe with a known length: ${candle.timeframe}`,
-    );
+    return invalidInput(`${path}.timeframe`, "not a timeframe with a known length");
   }
   if (instantMs(candle.asOf) < earliest) {
     return invalidInput(`${path}.asOf`, "a forex candle cannot close before its slot ends");

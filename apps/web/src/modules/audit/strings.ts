@@ -18,6 +18,7 @@ const en = {
       data_export: "Data exported",
       nightly_triggered: "Manual ingestion triggered",
       corporate_action_recorded: "Corporate-action factor recorded",
+      forex_read: "Forex ideas read",
     } satisfies Record<AccessEvent, string>,
     dialog: {
       title: "Full access log",
@@ -59,6 +60,7 @@ const ptBR = {
       data_export: "Exportação dos dados",
       nightly_triggered: "Disparo manual da ingestão",
       corporate_action_recorded: "Fator de evento corporativo registrado",
+      forex_read: "Leitura das ideias de forex",
     },
     dialog: {
       title: "Registro de acesso completo",

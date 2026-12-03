@@ -5,8 +5,10 @@ import { fetchCompanyStatements, statementsFileName } from "./adapters/cvm/state
 import type { RunResult } from "./ingest";
 import {
   insertCompanyStatements,
+  isReadAtCurrentLines,
   readCvmStatementFiles,
   recordCvmStatementFile,
+  type CvmStatementFileRead,
 } from "./repositories/company-statement-repository";
 import type { StatementForm } from "./schema";
 
@@ -40,8 +42,15 @@ function fileName(file: StatementFile): string {
   return statementsFileName(file.form, file.year);
 }
 
+// A file read under an older lines version is requested unconditionally:
+// its Last-Modified says nothing about the lines it was not read for.
+function lastModifiedToSkip(read: CvmStatementFileRead | undefined): string | null {
+  return isReadAtCurrentLines(read) ? (read?.lastModified ?? null) : null;
+}
+
 // One transaction per file: its statements and the Last-Modified that marks
-// it read land together, so a run cut short reads the file again.
+// it read land together, so a run cut short reads the file again. The row
+// count is statements inserted plus stored ones whose new lines were filled.
 async function readStatementFile(
   db: Database,
   file: StatementFile,
@@ -100,7 +109,7 @@ export async function ingestCvmFundamentals(
     const read = await readStatementFile(
       db,
       file,
-      known.get(fileName(file)) ?? null,
+      lastModifiedToSkip(known.get(fileName(file))),
       today,
       fetchImpl,
     );
@@ -112,8 +121,8 @@ export async function ingestCvmFundamentals(
 
 // The owner's manual trigger backfills one year per invocation (ITR and
 // DFP), newest first, from two years ago down to 2019; a year counts as
-// done once both its files were read, and 0 rows from a run means none is
-// left (docs/adr/0083).
+// done once both its files were read under the current lines version, and
+// 0 rows from a run means none is left (docs/adr/0083, 0087).
 export async function backfillCvmFundamentals(
   db: Database,
   now: Date,
@@ -126,7 +135,7 @@ export async function backfillCvmFundamentals(
     candidates.push({ form: "itr", year }, { form: "dfp", year });
   }
   const read = await readCvmStatementFiles(db, candidates.map(fileName));
-  const missing = candidates.filter((file) => !read.has(fileName(file)));
+  const missing = candidates.filter((file) => !isReadAtCurrentLines(read.get(fileName(file))));
   const year = missing[0]?.year;
   let rowCount = 0;
   let skippedRows = 0;

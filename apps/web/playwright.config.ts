@@ -27,7 +27,10 @@ const extraHTTPHeaders = protectionBypass
 // project forces one worker and sequential specs so all of them share that
 // state, instead of Playwright's default `fullyParallel`, which would run
 // each spec in its own worker process (and therefore its own untracked
-// sign-up clock) from the same machine/IP.
+// sign-up clock) from the same machine/IP. Password sign-ins hit the same
+// rule in their own bucket; `e2e/support.ts`'s `signIn` retries through it
+// rather than being exempted (see its own comment), including the chain
+// that crosses into the parallel "default" project's account.spec.ts.
 const authSpecs = [
   "magic-link.spec.ts",
   "password-reset.spec.ts",
@@ -50,6 +53,10 @@ const ownerSpecs = [
 // owner specs because a suggestion is archived once the radar reads a newer close
 // (docs/adr/0073), and every owner spec's nightly run may read the recent session mid-spec.
 const radarSpecs = ["radar.spec.ts", "suggestions.spec.ts", "plans.spec.ts"];
+
+// Seeds the fundamentals snapshot, which every nightly run replaces whole (docs/adr/0087), so it
+// waits for the owner specs instead of racing their runs.
+const fundamentalsSpecs = ["fundamentals.spec.ts"];
 
 // Signs the owner in once and ingests every session the suite reads
 // (e2e/owner.setup.ts), so no spec depends on another one's ingestion and
@@ -85,9 +92,14 @@ export default defineConfig({
       dependencies: [setup, "owner"],
     },
     {
+      name: "fundamentals",
+      testMatch: fundamentalsSpecs,
+      dependencies: [setup, "owner"],
+    },
+    {
       name: "default",
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs],
+      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs, ...fundamentalsSpecs],
       fullyParallel: true,
       dependencies: [setup],
     },

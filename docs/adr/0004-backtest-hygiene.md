@@ -22,6 +22,13 @@ layer). Corporate-action factors are recorded by the owner, not ingestion #12 (A
 `corporate_action_factors` table exists and the engine reads it (ADR-0013), and #50 (ADR-0052)
 gives the owner an entry form on `/configuracoes` instead of an automatic source.
 
+(Amended by ADR-0089, 2026-12-03, #414, for forex: a forex backtest, `runForexBacktest`, is the
+same hygiene with its own costs. The spread is required: a run whose `instrument.spreadPips` is
+absent is `invalid_input`, since an "ideal" run is what this ADR forbids. Slippage defaults to
+0.5 pip per market fill, a project default with no published source. Commission and tax are not
+modeled, and every run carries the note `forex_costs_simplified` to say so. When one bar reaches
+both the stop and the target, the stop is assumed first.)
+
 ## Considered options
 
 - Fill options at the COTAHIST close: unreliable in illiquid series, systematically optimistic.
