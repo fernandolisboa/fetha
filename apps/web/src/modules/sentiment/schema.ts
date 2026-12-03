@@ -110,6 +110,26 @@ export type SentimentFetchSource = (typeof sentimentFetchSourceValues)[number];
 export const sentimentFetchStatusValues = ["ok", "rate_limited", "failed"] as const;
 export type SentimentFetchStatus = (typeof sentimentFetchStatusValues)[number];
 
+// One row per request sent to a paid news provider, written just before it
+// is sent, so every run counts what the last 24 hours spent against the
+// plan's daily quota whatever hour the provider resets it (docs/adr/0065
+// addendum). Operational, system-written, no `user_id` (docs/adr/0016's
+// `invites`/`mail_outbox` class).
+export const newsProviderRequests = pgTable(
+  "news_provider_requests",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    provider: text("provider").$type<NewsProvider>().notNull(),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("news_provider_requests_provider_requested_at_idx").on(table.provider, table.requestedAt),
+    check("news_provider_requests_provider_check", inList("provider", newsProviderValues)),
+  ],
+);
+
 // When each news source was last asked about each subject (a company's CNPJ
 // for GDELT, a ticker for a paid provider), so every night spreads its
 // requests over the subjects asked about longest ago.
