@@ -31,6 +31,16 @@ describe("oandaCandlesUrl", () => {
 });
 
 describe("parseOandaCandles", () => {
+  it("drops a bar dated outside the engine's calendar instead of throwing", () => {
+    const payload = fixture("candles-eur-usd-h1.json") as { candles: { time: string }[] };
+    const [first] = payload.candles;
+    if (first) first.time = "2100-06-01T10:00:00.000000000Z";
+    const result = parseOandaCandles(200, payload, now);
+    expect(result.kind).toBe("ok");
+    if (result.kind !== "ok") return;
+    expect(result.value.map((bar) => bar.time)).toEqual(["2026-12-02T20:00:00.000Z"]);
+  });
+
   it("keeps complete bars with both sides and tick volume", () => {
     const result = parseOandaCandles(200, fixture("candles-eur-usd-h1.json"), now);
     expect(result).toEqual({

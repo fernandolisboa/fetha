@@ -48,11 +48,11 @@ requests, so batching saves no credit.
    forex day (sessions end at 17:00 New York, 240m bars open at 17, 21, 01, 05, 09 and 13), with
    neither end of the series a partial bar. This one rule sidesteps both providers' own daily
    cuts. Each bar carries its session date and close instant, the fields the engine's `Candle`
-   takes. Until the engine's `forexCalendar` (#413, ADR-0088) is on `main`, the rule lives in one
-   stub file, `forex/forex-calendar.ts`, to be swapped for it, and the pair, timeframe and spec
-   types live in `forex/forex-types.ts`, to be replaced by `@fetha/contracts`' own. A bar is kept
-   only when its opening and closing hours are both cached, so a gap never yields a bar with a
-   wrong open or close.
+   takes. `forex/forex-calendar.ts` answers from the engine's `forexCalendar` (#413, ADR-0088,
+   on `main` since #423); the pair and timeframe types in `forex/forex-types.ts` come from
+   `@fetha/contracts`, which keeps only the provider- and storage-specific shapes app-local. A
+   bar is kept only when its opening and closing hours are both cached, so a gap never yields a
+   bar with a wrong open or close.
 5. **On demand, within the quota.** No cron. A refresh skips pairs already holding the newest
    closed hourly bar (all of them over the weekend), asks the stalest first, a full 5000-bar page
    for a pair never fetched and only the missing hours otherwise, and never plans more Twelve Data
