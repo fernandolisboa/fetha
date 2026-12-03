@@ -3,6 +3,9 @@ import type {
   AssetReadingInput,
   BacktestProgress,
   Capabilities,
+  CompanyFundamentalsInput,
+  CompanyFundamentalsReading,
+  CompanyRanking,
   DataWindow,
   DataWindowInput,
   Engine,
@@ -18,6 +21,7 @@ import type {
   PortfolioValuation,
   PriceOperationInput,
   ProposeSettlementInput,
+  RankCompaniesInput,
   Provenance,
   Result,
   RunBacktestInput,
@@ -28,6 +32,7 @@ import type {
 import { ENGINE_VERSION, pricingModels } from "./api";
 import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
+import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
 import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-index";
@@ -35,6 +40,7 @@ import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
 import { priceOperation as computePriceOperation } from "./internal/price-operation";
 import { proposeSettlement as computeProposeSettlement } from "./internal/propose-settlement";
+import { rankCompanies as computeRankCompanies } from "./internal/rank-companies";
 import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
 
@@ -108,5 +114,15 @@ export const engine: Engine = {
     return Promise.resolve(
       computeAssetReading(input.view, input.ticker, input.at, provenanceBaseFor(input.view)),
     );
+  },
+
+  companyFundamentals(
+    input: CompanyFundamentalsInput,
+  ): Promise<Result<CompanyFundamentalsReading>> {
+    return Promise.resolve(computeCompanyFundamentals(input, provenanceBaseFor(input.view)));
+  },
+
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
+    return Promise.resolve(computeRankCompanies(input));
   },
 };

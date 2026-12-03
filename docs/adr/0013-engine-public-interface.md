@@ -3564,3 +3564,40 @@ account, including the model, the reference values it was tested against and the
 `OperationPricing` as `jsonb`, so this is a shape change to a persisted artifact: `ENGINE_VERSION`
 moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by that version and, in
 `catch-up-evaluation.json`, the new field on each stock-only proposal (`null`).
+
+## Addendum: `companyFundamentals` and `rankCompanies` (2026-12-03, #409, see ADR-0087)
+
+Two more methods read Greenblatt's Magic Formula off CVM statements, B3's registry share counts and
+the view's daily candles (ADR-0087 has every definition, threshold and precedence):
+
+- `companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>`
+  reads one `CompanyFundamentals` per listed company at the newest calendar session whose close is
+  at or before `at`: status, representative ticker, the statement used, trailing-twelve-month
+  EBIT, market cap, enterprise value, capital employed and average daily traded value in centavos,
+  earnings yield, return on capital and EV/EBIT as decimal strings (half-even, six places), and
+  flags. It does the point-in-time selection (each period's newest version among the statements
+  visible at `at`) and the trailing twelve months that `apps/web`'s `fundamentalsAsOf` and
+  `trailingTwelveMonths` did (ADR-0083); statements, share counts, candles and corporate actions
+  all follow the `asOf <= at` rule.
+- `rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>`, pure over the
+  first method's output, ranks the eligible companies by earnings yield, return on capital and
+  their rank sum, and gives every other company exactly one exclusion reason.
+
+New types: `CompanyFundamentalsInput`, `CompanyListing`, `CompanyStatement`, `StatementIncome`,
+`StatementBalance`, `FiledShareCapital`, `ListedShareCount`, `CompanyFundamentals`,
+`CompanyFundamentalsReading`, `CompanyFundamentalsThresholds` with the
+`companyFundamentalsThresholds` const, `RankCompaniesInput`, `CompanyRankingSpec`,
+`RankedCompany` and `CompanyRanking`. New vocabularies with their `as const` arrays:
+`CompanySector`/`companySectors`, `ShareClass`/`shareClasses`, `StatementForm`/`statementForms`,
+`StatementBasis`/`statementBases`, `StatementChart`/`statementCharts`,
+`CompanyFundamentalsStatus`/`companyFundamentalsStatuses`,
+`CompanyFundamentalsFlag`/`companyFundamentalsFlags` and
+`CompanyRankingExclusion`/`companyRankingExclusions`. A figure past a safe integer of centavos is
+`invalid_input` (`companies[i]`), as the #344 addendum requires.
+
+`apps/web` persists each `CompanyFundamentals` as `jsonb` behind `companyFundamentalsSchema`, a
+contracts-side mirror under the "persisted engine artifacts" addendum above; the sector, form,
+basis, status and flag vocabularies are mirrored by value and
+`company-fundamentals.contracts.test.ts` pins the two shapes both ways at compile time. The
+artifact is new and nothing checkpointed reads it, so no stored shape changes and
+`ENGINE_VERSION` does not move.

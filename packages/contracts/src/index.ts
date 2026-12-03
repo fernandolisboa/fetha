@@ -248,3 +248,17 @@ export {
   type FilingTone,
   type FilingTopic,
 } from "./filing-label";
+export {
+  companyFundamentalsFlagSchema,
+  companyFundamentalsSchema,
+  companyFundamentalsStatusSchema,
+  companySectorSchema,
+  statementBasisSchema,
+  statementFormSchema,
+  type CompanyFundamentals,
+  type CompanyFundamentalsFlag,
+  type CompanyFundamentalsStatus,
+  type CompanySector,
+  type StatementBasis,
+  type StatementForm,
+} from "./company-fundamentals";

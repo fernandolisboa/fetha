@@ -884,6 +884,193 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type CompanySector = "financial" | "utility" | "other";
+export const companySectors = [
+  "financial",
+  "utility",
+  "other",
+] as const satisfies readonly CompanySector[];
+
+export type ShareClass = "on" | "pn" | "unit";
+export const shareClasses = ["on", "pn", "unit"] as const satisfies readonly ShareClass[];
+
+export type StatementForm = "quarterly" | "annual";
+export const statementForms = ["quarterly", "annual"] as const satisfies readonly StatementForm[];
+
+export type StatementBasis = "consolidated" | "individual";
+export const statementBases = [
+  "consolidated",
+  "individual",
+] as const satisfies readonly StatementBasis[];
+
+export type StatementChart = "standard" | "financial";
+export const statementCharts = [
+  "standard",
+  "financial",
+] as const satisfies readonly StatementChart[];
+
+export type CompanyListing = {
+  company: string;
+  sector: CompanySector;
+  tickers: { ticker: Ticker; shareClass: ShareClass }[];
+};
+
+export type StatementIncome = {
+  ebit: DecimalString | null;
+  equityMethodIncome: DecimalString | null;
+};
+
+export type StatementBalance = {
+  totalAssets: DecimalString | null;
+  currentAssets: DecimalString | null;
+  cash: DecimalString | null;
+  shortTermInvestments: DecimalString | null;
+  longTermReceivables: DecimalString | null;
+  longTermInventories: DecimalString | null;
+  longTermBiologicalAssets: DecimalString | null;
+  investmentProperty: DecimalString | null;
+  propertyPlantEquipment: DecimalString | null;
+  intangibles: DecimalString | null;
+  goodwill: DecimalString | null;
+  currentLiabilities: DecimalString | null;
+  shortTermDebt: DecimalString | null;
+  longTermDebt: DecimalString | null;
+  nonControllingInterest: DecimalString | null;
+};
+
+// ADR-0087: counts as filed in the CVM capital table, whose unit (shares or thousands) is not
+// known; only ratios between them are ever read, so the unit cancels.
+export type FiledShareCapital = { capital: number; treasury: number };
+
+export type CompanyStatement = {
+  company: string;
+  form: StatementForm;
+  periodEnd: SessionDate;
+  version: number;
+  asOf: Instant;
+  basis: StatementBasis;
+  chart: StatementChart;
+  fiscalYearStart: SessionDate;
+  quarterStart: SessionDate | null;
+  quarter: StatementIncome | null;
+  yearToDate: StatementIncome;
+  balance: StatementBalance;
+  filedCapital: { on: FiledShareCapital; pn: FiledShareCapital } | null;
+};
+
+export type ListedShareCount = {
+  ticker: Ticker;
+  shares: number;
+  session: SessionDate;
+  asOf: Instant;
+};
+
+export type CompanyFundamentalsStatus =
+  | "computed"
+  | "financial"
+  | "no_statement"
+  | "stale_statement"
+  | "incomplete_statement"
+  | "no_price"
+  | "no_share_count";
+export const companyFundamentalsStatuses = [
+  "computed",
+  "financial",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+] as const satisfies readonly CompanyFundamentalsStatus[];
+
+export type CompanyFundamentalsFlag =
+  "priced_at_other_class" | "unlisted_class_estimated" | "share_count_unconfirmed";
+export const companyFundamentalsFlags = [
+  "priced_at_other_class",
+  "unlisted_class_estimated",
+  "share_count_unconfirmed",
+] as const satisfies readonly CompanyFundamentalsFlag[];
+
+export const companyFundamentalsThresholds = {
+  maxStatementAgeDays: 200,
+  maxShareCountAgeDays: 100,
+  liquidityWindowSessions: 42,
+  shareCountAgreementLow: "0.8",
+  shareCountAgreementHigh: "1.25",
+  ratioDecimalPlaces: 6,
+} as const;
+
+export type CompanyFundamentalsThresholds = typeof companyFundamentalsThresholds;
+
+export type CompanyFundamentals = {
+  company: string;
+  sector: CompanySector;
+  status: CompanyFundamentalsStatus;
+  ticker: Ticker | null;
+  statement: {
+    form: StatementForm;
+    periodEnd: SessionDate;
+    version: number;
+    basis: StatementBasis;
+    asOf: Instant;
+  } | null;
+  ebit: Centavos | null;
+  marketCap: Centavos | null;
+  enterpriseValue: Centavos | null;
+  capitalEmployed: Centavos | null;
+  earningsYield: DecimalString | null;
+  returnOnCapital: DecimalString | null;
+  evToEbit: DecimalString | null;
+  averageDailyTradedValue: Centavos;
+  flags: CompanyFundamentalsFlag[];
+};
+
+export type CompanyFundamentalsReading = {
+  session: SessionDate;
+  companies: CompanyFundamentals[];
+  thresholds: CompanyFundamentalsThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type CompanyRankingSpec = {
+  minAverageDailyTradedValue: Centavos;
+  excludeUtilities: boolean;
+};
+
+export type CompanyRankingExclusion =
+  | Exclude<CompanyFundamentalsStatus, "computed">
+  | "utility"
+  | "non_positive_ebit"
+  | "non_positive_enterprise_value"
+  | "non_positive_capital"
+  | "below_liquidity";
+export const companyRankingExclusions = [
+  "financial",
+  "utility",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+  "non_positive_ebit",
+  "non_positive_enterprise_value",
+  "non_positive_capital",
+  "below_liquidity",
+] as const satisfies readonly CompanyRankingExclusion[];
+
+export type RankedCompany = {
+  company: string;
+  rank: number;
+  earningsYieldRank: number;
+  returnOnCapitalRank: number;
+};
+
+export type CompanyRanking = {
+  ranked: RankedCompany[];
+  excluded: { company: string; reason: CompanyRankingExclusion }[];
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -980,6 +1167,16 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type CompanyFundamentalsInput = {
+  view: MarketView;
+  companies: CompanyListing[];
+  statements: CompanyStatement[];
+  shareCounts: ListedShareCount[];
+  at: Instant;
+};
+
+export type RankCompaniesInput = { companies: CompanyFundamentals[]; spec: CompanyRankingSpec };
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -994,4 +1191,6 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
 }
