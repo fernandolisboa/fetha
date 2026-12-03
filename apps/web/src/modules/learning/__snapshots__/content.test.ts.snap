@@ -653,7 +653,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada do usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra. Estratégias de forex de qualquer tipo, inclusive do próprio usuário, chegam numa versão futura do módulo.",
+      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as regras dele com precisão o transforma numa estratégia privada do usuário. Quando as estratégias de forex chegarem, numa versão futura do módulo, ela poderá ser testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
       "tone": "info",
       "type": "callout",
     },
@@ -681,9 +681,9 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "a",
-      "explanation": "Escrever as regras com precisão o transforma na estratégia privada do usuário, testável com a mesma higiene de qualquer outra.",
+      "explanation": "Escrever as regras com precisão o transforma na estratégia do próprio usuário, testável com a mesma higiene de qualquer outra quando as estratégias de forex chegarem.",
       "options": [
-        "Escrever as próprias regras com precisão e testá-lo como estratégia privada própria",
+        "Escrever as regras e testá-lo quando houver estratégias de forex",
         "Pedir que o Fetha compre o curso e copie o conteúdo para o catálogo",
         "Só usá-lo à mão, porque estratégias de usuário não podem ser testadas",
       ],
@@ -1160,7 +1160,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "explanation": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa.",
       "options": [
         "Punir estratégias que operam com frequência demais",
-        "Compensar um feriado no próprio país do par",
+        "Cobrir a taxa de plataforma da corretora",
         "Compensar o fim de semana em que o mercado fica fechado",
       ],
       "prompt": "A noite de swap triplo costuma existir para:",
@@ -1185,11 +1185,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "A CVM (Comissão de Valores Mobiliários), o regulador brasileiro do mercado de capitais, responde isso direto na própria FAQ "Mercado FOREX: qual o posicionamento da CVM a respeito?" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, consultado em 02/12/2026): nenhuma oferta de forex ou CFD de varejo é registrada na CVM, e nenhuma corretora é autorizada pela CVM a intermediá-la.",
+      "text": "A CVM (Comissão de Valores Mobiliários), o regulador do mercado de capitais no Brasil, responde isso na pergunta "Mercado FOREX: qual o posicionamento da CVM a respeito?" das suas perguntas frequentes (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm, consultado em 02/12/2026): contratos de forex são derivativos e, por isso, valores mobiliários; oferta feita por quem não tem registro na CVM é irregular; e um intermediário estrangeiro precisa ter registro ou atuar por uma instituição brasileira registrada.",
       "type": "paragraph",
     },
     {
-      "text": "O próprio alerta da CVM "CFD e Forex" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) afirma que qualquer oferta desse tipo feita no Brasil é irregular, inclusive por uma instituição estrangeira pela internet — uma licença de um regulador estrangeiro não autoriza oferecê-la a residentes no Brasil.",
+      "text": "O alerta da CVM "CFD e Forex" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) acrescenta que não há oferta de CFD ou forex registrada na CVM nem corretora autorizada por ela nesse mercado. Por isso, qualquer oferta desse tipo feita no Brasil é irregular, inclusive a de uma instituição estrangeira pela internet. A licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
       "type": "paragraph",
     },
     {
@@ -1198,7 +1198,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, ambos cotados em reais por dólar e negociados numa bolsa regulada, diferente de uma oferta de forex não registrada.",
+      "text": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, negociados numa bolsa regulada, diferente de uma oferta de forex não registrada.",
       "type": "paragraph",
     },
   ],

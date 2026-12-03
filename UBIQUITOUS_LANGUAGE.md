@@ -839,7 +839,7 @@ _Avoid_: tier, stage, track (reserved for "learning track" below)
 
 **Topic**:
 A lesson's subject on the Temas axis (`options-basics`, `pricing`, `structures`, `risk`,
-`b3-rules`, `using-fetha`). Never called "theme" in code: `theme` already names the per-user
+`b3-rules`, `using-fetha`, `forex`). Never called "theme" in code: `theme` already names the per-user
 visual theme (ADR-0015, ADR-0069). UI copy may still call the Temas view "Temas".
 _Avoid_: theme (in code), category, tag
 

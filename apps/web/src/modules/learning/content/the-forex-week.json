@@ -14,14 +14,14 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "Forex is open 24 horas, 5 dias (24 hours, 5 days): trading runs continuously from Sunday evening to Friday evening, New York time, because as one financial center closes for the day another is just opening somewhere else in the world.",
+        "en": "Forex is open 24 hours a day, 5 days a week: trading runs continuously from Sunday evening to Friday evening, New York time, because as one financial center closes for the day another is just opening somewhere else in the world.",
         "pt": "O forex fica aberto 24 horas, 5 dias: a negociação roda sem parar do domingo à noite até a sexta à noite, horário de Nova York, porque, enquanto um centro financeiro fecha o dia, outro está só começando em algum lugar do mundo."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "Fetha's forex module treats 17h de Nova York as the line between one trading day and the next: a daily candle for a pair closes at that hour and the next one opens right after it, the same way a session boundary works for any other daily candle in the app.",
+        "en": "Fetha's forex module treats 17:00 New York time as the line between one trading day and the next: a daily candle for a pair closes at that hour and the next one opens right after it, the same way a session boundary works for any other daily candle in the app.",
         "pt": "O módulo de forex do Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, igual a qualquer virada de pregão no app."
       }
     },
@@ -83,7 +83,7 @@
       ],
       "correctOptionId": "b",
       "explanation": {
-        "en": "Fetha dates a forex daily candle by the forex-day convention, closing at 17h de Nova York.",
+        "en": "Fetha dates a forex daily candle by the forex-day convention, closing at 17:00 New York time.",
         "pt": "O Fetha data o candle diário de forex pela convenção do dia forex, fechando às 17h de Nova York."
       }
     },

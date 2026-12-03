@@ -36,8 +36,8 @@
       "type": "callout",
       "tone": "info",
       "text": {
-        "en": "A user who believes in a particular method is not locked out of it: writing its rules down, precisely, turns it into that user's own private strategy, which can then be backtested with the very same hygiene — spread, swap and every other cost — as any other strategy. Forex strategies of any kind, including a user's own, arrive in a later version of the module, still to be built.",
-        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as próprias regras dele, com precisão, o transforma numa estratégia privada do usuário, que pode então ser testada com a mesma higiene — spread, swap e todos os outros custos — de qualquer outra. Estratégias de forex de qualquer tipo, inclusive do próprio usuário, chegam numa versão futura do módulo."
+        "en": "A user who believes in a particular method is not locked out of it: writing its rules down precisely turns it into that user's own private strategy. Once forex strategies arrive in a later version of the module, it can be backtested with the same hygiene as any other strategy, spread and swap included.",
+        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as regras dele com precisão o transforma numa estratégia privada do usuário. Quando as estratégias de forex chegarem, numa versão futura do módulo, ela poderá ser testada com a mesma higiene de qualquer outra, spread e swap incluídos."
       }
     }
   ],
@@ -122,8 +122,8 @@
         {
           "id": "a",
           "text": {
-            "en": "Write its rules down precisely and backtest it as their own private strategy",
-            "pt": "Escrever as próprias regras com precisão e testá-lo como estratégia privada própria"
+            "en": "Write its rules down and backtest it once forex strategies exist",
+            "pt": "Escrever as regras e testá-lo quando houver estratégias de forex"
           }
         },
         {
@@ -143,8 +143,8 @@
       ],
       "correctOptionId": "a",
       "explanation": {
-        "en": "Writing a method's rules down precisely turns it into the user's own strategy, testable with the same hygiene as any other.",
-        "pt": "Escrever as regras com precisão o transforma na estratégia privada do usuário, testável com a mesma higiene de qualquer outra."
+        "en": "Writing a method's rules down precisely turns it into the user's own strategy, testable with the same hygiene as any other once forex strategies arrive.",
+        "pt": "Escrever as regras com precisão o transforma na estratégia do próprio usuário, testável com a mesma higiene de qualquer outra quando as estratégias de forex chegarem."
       }
     },
     {

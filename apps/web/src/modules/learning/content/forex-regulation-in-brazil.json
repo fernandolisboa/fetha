@@ -14,15 +14,15 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "The CVM (Comissão de Valores Mobiliários), Brazil's securities regulator, answers this directly in its FAQ \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, checked on 2026-12-02): no retail forex or CFD offer is registered with the CVM, and no broker is authorized by the CVM to intermediate it.",
-        "pt": "A CVM (Comissão de Valores Mobiliários), o regulador brasileiro do mercado de capitais, responde isso direto na própria FAQ \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm/mercado-forex-qual-o-posicionamento, consultado em 02/12/2026): nenhuma oferta de forex ou CFD de varejo é registrada na CVM, e nenhuma corretora é autorizada pela CVM a intermediá-la."
+        "en": "The CVM (Comissão de Valores Mobiliários), Brazil's capital markets regulator, answers this in its FAQ entry \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm, checked on 2026-12-02): forex contracts are derivatives and therefore securities under its rules, an offer by someone not registered with the CVM is irregular, and a foreign intermediary must be registered or work through a registered local institution.",
+        "pt": "A CVM (Comissão de Valores Mobiliários), o regulador do mercado de capitais no Brasil, responde isso na pergunta \"Mercado FOREX: qual o posicionamento da CVM a respeito?\" das suas perguntas frequentes (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm, consultado em 02/12/2026): contratos de forex são derivativos e, por isso, valores mobiliários; oferta feita por quem não tem registro na CVM é irregular; e um intermediário estrangeiro precisa ter registro ou atuar por uma instituição brasileira registrada."
       }
     },
     {
       "type": "paragraph",
       "text": {
-        "en": "The CVM's own alert \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, checked on 2026-12-02) states that any such offer made in Brazil is irregular, including by a foreign institution over the internet — a license from a foreign regulator does not authorize offering it to Brazilian residents.",
-        "pt": "O próprio alerta da CVM \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) afirma que qualquer oferta desse tipo feita no Brasil é irregular, inclusive por uma instituição estrangeira pela internet — uma licença de um regulador estrangeiro não autoriza oferecê-la a residentes no Brasil."
+        "en": "The CVM alert \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, checked on 2026-12-02) adds that no CFD or forex offer is registered with the CVM and no broker is authorized by it for this market, so any such offer made in Brazil is irregular, including by a foreign institution over the internet. A foreign regulator's license does not authorize offering to residents of Brazil.",
+        "pt": "O alerta da CVM \"CFD e Forex\" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) acrescenta que não há oferta de CFD ou forex registrada na CVM nem corretora autorizada por ela nesse mercado. Por isso, qualquer oferta desse tipo feita no Brasil é irregular, inclusive a de uma instituição estrangeira pela internet. A licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil."
       }
     },
     {
@@ -36,8 +36,8 @@
     {
       "type": "paragraph",
       "text": {
-        "en": "A Brazilian resident may still invest abroad, following Receita Federal and Banco Central's own rules on sending money and on taxes. For dollar exposure specifically, the regulated route on Brazilian soil is B3's own dollar futures — the full contract (DOL) and the mini contract (WDO) — both quoted in reais per dollar and traded on a regulated exchange, unlike an unregistered forex offer.",
-        "pt": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, ambos cotados em reais por dólar e negociados numa bolsa regulada, diferente de uma oferta de forex não registrada."
+        "en": "A Brazilian resident may still invest abroad, following Receita Federal and Banco Central's own rules on sending money and on taxes. For dollar exposure specifically, the regulated route on Brazilian soil is B3's own dollar futures — the full contract (DOL) and the mini contract (WDO) — traded on a regulated exchange, unlike an unregistered forex offer.",
+        "pt": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, negociados numa bolsa regulada, diferente de uma oferta de forex não registrada."
       }
     }
   ],
