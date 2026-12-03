@@ -132,8 +132,8 @@ lock.
 The B3 import stays real-only. A paper fill goes through the same form and validation as manual
 entry (amends ADR-0021 item 8), with these differences:
 
-- Its session must be the latest closed session or, once today's session has opened, today.
-  Backdated simulation is #406.
+- Its session is today once today's session has opened, and the latest closed session until
+  then; no other session is accepted (`not_paper_session`). Backdated simulation is #406.
 - **No look-ahead.** The latest close stands for a price only while no newer session has opened.
   Until then a blank price defaults to the reference close: the engine's own price for that leg at
   the latest closed session's close (`priceOperation`). Once today's session has opened, that close
@@ -141,7 +141,7 @@ entry (amends ADR-0021 item 8), with these differences:
   labelled hint, and a blank price is refused (`price_required`).
 - A leg whose reference close is carried forward from an earlier session, or that did not trade on
   the session, has no reference price: the default is refused as `unpriced`, and the user types a
-  price.
+  price. With a typed price, blank costs still come from the cost model at that price.
 - An option's default price is the reference close moved against the side by the cost model's
   `optionSlippageRate`, the same adjustment the backtester applies to its option fills, so a paper
   fill and a backtest fill of the same leg agree. A stock fills at the reference itself. A price the

@@ -39,8 +39,8 @@ function field(data: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-// A paper portfolio's fills may only carry these sessions (docs/adr/0085 "Paper fills"): the
-// latest closed one and, once it has opened, today. Once today has opened the price is the user's.
+// A paper portfolio's fill carries one session (docs/adr/0085 "Paper fills"): today once it has
+// opened, with the price the user types; until then the latest closed one.
 export interface PaperSessions {
   latestClosed: string;
   today: string | null;
@@ -72,9 +72,7 @@ export function RecordFillDialog({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<Side>("buy");
-  const [paperSession, setPaperSession] = useState(
-    paperSessions?.today ?? paperSessions?.latestClosed ?? today,
-  );
+  const paperSession = paperSessions?.today ?? paperSessions?.latestClosed ?? today;
   const [defaults, setDefaults] = useState<PaperDefaults | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -246,35 +244,12 @@ export function RecordFillDialog({
             <div className="flex flex-col gap-1">
               <Label htmlFor="fill-session">{labels.date}</Label>
               {paperSessions ? (
-                <Select
-                  items={[
-                    {
-                      value: paperSessions.latestClosed,
-                      label: sessionLabel(paperSessions.latestClosed),
-                    },
-                    ...(paperSessions.today
-                      ? [{ value: paperSessions.today, label: sessionLabel(paperSessions.today) }]
-                      : []),
-                  ]}
-                  value={paperSession}
-                  onValueChange={(next) => {
-                    if (typeof next === "string") setPaperSession(next);
-                  }}
-                >
-                  <SelectTrigger id="fill-session" aria-label={labels.date} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={paperSessions.latestClosed}>
-                      {sessionLabel(paperSessions.latestClosed)}
-                    </SelectItem>
-                    {paperSessions.today && (
-                      <SelectItem value={paperSessions.today}>
-                        {sessionLabel(paperSessions.today)}
-                      </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                <Input
+                  id="fill-session"
+                  readOnly
+                  value={sessionLabel(paperSession)}
+                  className="font-mono tabular-nums"
+                />
               ) : (
                 <Input
                   id="fill-session"

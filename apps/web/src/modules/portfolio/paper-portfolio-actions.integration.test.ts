@@ -318,7 +318,7 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
     });
     expect(await recordFillAction({ ...fill, session: closed, price: "", costs: "" })).toEqual({
       status: "error",
-      error: "price_required",
+      error: "not_paper_session",
     });
     expect(await paperFillDefaultsAction(fill)).toEqual({
       status: "ok",
@@ -332,6 +332,21 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
     });
     const [booked] = await new PortfolioRepository(getDb(), owner, paper).listFills();
     expect(booked).toMatchObject({ session: today, price: "31.000000", costsCentavos: 93 });
+  });
+
+  it("books only on today: the latest closed session is refused even with the user's own price", async () => {
+    const market = await seedMarket();
+    const closed = market.sessions[2] ?? "";
+    duringSession(market.sessions[3] ?? "");
+    const owner = await signUp("today-only");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: 100 };
+
+    expect(
+      await recordFillAction({ ...fill, session: closed, price: "30,00", costs: "0,90" }),
+    ).toEqual({ status: "error", error: "not_paper_session" });
+    expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
   });
 });
 
@@ -369,6 +384,24 @@ describe("reference prices (docs/adr/0085 'Paper fills')", () => {
         costs: "",
       }),
     ).toEqual({ status: "error", error: "unpriced" });
+
+    // The user's own price needs no reference, so blank costs come from the cost model at it:
+    // R$ 1.200,00 at 0,1340% = R$ 1,61, plus R$ 0,99.
+    expect(
+      await recordFillAction({
+        ...option,
+        side: "buy",
+        session: market.sessions[4],
+        price: "12,00",
+        costs: "",
+      }),
+    ).toEqual({ status: "ok" });
+    const [booked] = await new PortfolioRepository(getDb(), owner, paper).listFills();
+    expect(booked).toMatchObject({
+      session: market.sessions[4],
+      price: "12.000000",
+      costsCentavos: 260,
+    });
   });
 });
 

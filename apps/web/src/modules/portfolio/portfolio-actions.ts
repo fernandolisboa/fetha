@@ -36,6 +36,7 @@ import {
   isPaperEntrySession,
   paperEntryWindow,
   paperFillDefaults,
+  paperInstrument,
   referenceCloseIsCurrent,
   type LastClose,
 } from "./paper-entry";
@@ -280,17 +281,15 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
       if (priceBlank && !referenceCloseIsCurrent(window)) {
         return { status: "error" as const, error: "price_required" as const };
       }
-      if (priceBlank || costsBlank) {
+      if (priceBlank) {
         const defaults = await paperFillDefaults(db, { ticker, side, quantity }, window);
         if (!defaults.ok) {
           return { status: "error" as const, error: defaults.reason };
         }
-        if (priceBlank) {
-          if (defaults.defaults.price === null) {
-            return { status: "error" as const, error: "price_required" as const };
-          }
-          amounts.price = defaults.defaults.price;
+        if (defaults.defaults.price === null) {
+          return { status: "error" as const, error: "price_required" as const };
         }
+        amounts.price = defaults.defaults.price;
         if (costsBlank) {
           amounts.costsCentavos = paperFillCosts(
             defaults.assetClass,
@@ -299,6 +298,19 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
             quantity,
           );
         }
+      } else if (costsBlank) {
+        // The user's own price needs no reference close, so a stale or untraded series still
+        // gets the cost model's charge at that price.
+        const instrument = await paperInstrument(db, ticker, window.latestClosed.date);
+        if (!instrument) {
+          return { status: "error" as const, error: "unknown_instrument" as const };
+        }
+        amounts.costsCentavos = paperFillCosts(
+          instrument.assetClass,
+          side,
+          amounts.price,
+          quantity,
+        );
       }
     }
     const resolved = await resolveFillInstrument(

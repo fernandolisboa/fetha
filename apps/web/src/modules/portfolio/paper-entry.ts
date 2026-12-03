@@ -28,9 +28,9 @@ import type { ResolveFillInstrumentInput } from "./fill-validation";
 import { paperFillAt, paperFillCosts } from "./paper-costs";
 import type { AssetClass, FillSide } from "./schema";
 
-// The sessions a paper fill may carry (docs/adr/0085 "Paper fills"): the latest closed session,
-// whose close is the reference price, or today once today's session has opened. Past sessions
-// belong to backdated simulation (#406).
+// The session a paper fill may carry (docs/adr/0085 "Paper fills"): today once today's session
+// has opened, otherwise the latest closed session, whose close is the reference price. Any earlier
+// session belongs to backdated simulation (#406).
 export interface PaperEntryWindow {
   latestClosed: { date: SessionDate; close: Instant };
   today: SessionDate | null;
@@ -54,7 +54,7 @@ export async function paperEntryWindow(
 }
 
 export function isPaperEntrySession(window: PaperEntryWindow, session: SessionDate): boolean {
-  return session === window.latestClosed.date || session === window.today;
+  return session === paperBookingSession(window);
 }
 
 export interface PaperInstrument {
