@@ -53,6 +53,14 @@ instant, OHLC the mid price, `tradedQuantity` the tick volume or `0`. A latest b
 as a `Quote` row. One view is one market: a view never mixes B3 and forex rows. No existing type
 changes and no B3 path reads anything new.
 
+The engine owns the rule, so it holds a forex candle to it instead of trusting the stamp: a
+visible candle of a referenced pair is `invalid_input` when its `session` is not a session of the
+rule, when it is a `D1` candle whose `asOf` precedes its session's close, or when it is an
+intraday candle whose `asOf` precedes its session's open plus its own length. A daily close
+stamped early would otherwise be read hours before the session ends, which is look-ahead. A
+daily candle still forming is therefore not a candle: the latest price travels as an intraday
+candle or a quote.
+
 The two methods of section 4 that read a view **never read `view.calendar`**: every session,
 slot and rollover they need comes from the rule, so a wrong or empty calendar cannot bend a forex
 figure. `view.calendar` is there for the generic methods (`indicators` today, `evaluateStrategy`
@@ -97,7 +105,12 @@ Half away from zero is symmetric, so a long and a short of equal size report exa
 P&L. A total is the sum of the rounded lines shown, and a ratio shown beside money (margin level,
 reward-to-risk) is computed from the rounded figures, so what the user reads reconciles. A swap
 is rounded per rollover booking (one booking per 17:00, nights × nightly amount), the way a broker
-books it and the way a backtest will charge it candle by candle.
+books it and the way a backtest will charge it candle by candle. A booking under half a minor unit
+rounds to zero, as a broker's cents do.
+
+`pipValue` is a rate (money per pip) shown at the minor unit, so at small sizes it is coarse:
+1,000 units of USD/JPY at 150.000 are worth 6.67 cents a pip and read `7`. It is for display. No
+other figure is derived from the rounded value, and `risk` is never `pipValue × stopPips`.
 
 Decimal scales (extends I5): a forex price is reported at the instrument's pipette scale (the
 decimals of `pipSize` plus one), or at the value's own scale when finer (a mid of bid and ask, so
@@ -130,7 +143,6 @@ engine imports the derived types only and declares the rest:
 
 ```ts
 // contracts
-type CurrencyCode = string; // ^[A-Z]{3}$
 type ForexPair = string; // ^[A-Z]{6}$, base then quote, base != quote; a valid Ticker
 type ForexAccountCurrency = "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "NZD" | "JPY" | "BRL";
 type ForexTimeframe = "60m" | "240m" | "D1";
@@ -332,7 +344,10 @@ session closed and at or before `t`: yesterday's daily close is fresh all throug
 through a weekend, and goes stale when today closes without a newer price. A candle's session is
 its own `session`; a quote's is the forex session of its `asOf`. `stale` names the reading's
 session, and a stale reading always adds a `stale_price` note naming the pair, whether it prices
-the pair itself or a conversion step.
+the pair itself or a conversion step. The rule is keyed on sessions, not on age: a quote taken
+just after 17:00 stays unflagged until the end of the following session, almost 48 hours later,
+while a daily close is flagged after 24. The artifacts do not carry the reading's `asOf` yet; the
+first screen that shows a price's age (#415) adds it.
 
 **Quote currency to account currency** (`c`), in this fixed order: the two are the same (`c = 1`,
 no step); the pair `QUOTE+ACCOUNT` has a price (`c = P`); the pair `ACCOUNT+QUOTE` has one
@@ -347,7 +362,9 @@ entry for notional, margin, pip value and swap per night, the stop for `risk`, t
 `reward`, the mark for a held operation's P&L. This is the broker's own formula
 (`P&L × quote-to-home at the current rate`) evaluated at the hypothetical price, and it is exact
 for every pair with the account currency as its base. `conversion` lists the entry scenario's
-prices.
+prices. The own pair serves a leg whenever it is one of that leg's two candidates, before the
+other candidate is looked at: its reciprocal (`JPYUSD` beside `USDJPY`) is never consulted, so a
+row of the reciprocal in the view cannot change a figure.
 
 **Notional in the account currency is always `units × P × c`**: the quote-currency notional,
 converted the one way everything else is. A broker that converts base to account on the direct
@@ -361,7 +378,8 @@ mid-rates in all UPL and conversion calculations for margin purposes").
 methods read, `candles` and `quotes`, and for what a caller must load): each operation's pair
 plus, when its quote currency is not the account currency, its conversion candidates in the
 order above: `QUOTE+ACCOUNT`, `ACCOUNT+QUOTE`, `QUOTE+USD`, `USD+QUOTE`, `USD+ACCOUNT`,
-`ACCOUNT+USD`, leaving out any that repeats a currency.
+`ACCOUNT+USD`, leaving out any that repeats a currency and the reciprocal of the operation's own
+pair.
 
 ### 6. The rules
 
@@ -394,20 +412,21 @@ order above: `QUOTE+ACCOUNT`, `ACCOUNT+QUOTE`, `QUOTE+USD`, `USD+QUOTE`, `USD+AC
   on the rounded money (`equity <= stopOutLevel × usedMargin`), never on the six-decimal ratio
   shown. With no operation, or a used margin of zero, `marginLevel` is `null` and `stopOut` is
   `false`.
-- **Spread.** In pips: the pair's `ask − bid` when the reading that prices the pair is a quote
-  with both sides (source `quote`), else the instrument's `spreadPips` (source `settings`), else
-  `null` with a `spread_not_modeled` note. Data comes before the setting, as #413 says. Entry,
-  stop and target are levels on the mid chart, and a round trip pays the whole spread (half on
-  each side of the mid), so `spread.cost = spread × units × c` is charged against both outcomes:
+- **Spread.** In pips: the pair's `ask − bid` when the reading that prices the pair is a quote with
+  both sides and `ask > bid` (source `quote`), else the instrument's `spreadPips` (source
+  `settings`), else `null` with a `spread_not_modeled` note. Data comes before the setting, as #413
+  says; a quote whose bid equals its ask is a mid written twice, not a market with no spread, so it
+  prices the pair and leaves the spread to the setting. Entry, stop and target are levels on the mid
+  chart, and a round trip pays the whole spread (half on each side of the mid), so
+  `spread.cost = spread × units × c` is charged against both outcomes:
   `risk = (|entry − stop| + spread) × units × c` and
   `reward = (|target − entry| − spread) × units × c` (zero or negative when the spread eats the
   target, and `rewardToRisk` is then zero or negative too). With no spread known the two reduce
-  to the price distance and the note says so.
-  `rewardToRisk` is `null` when either figure is `null` or the rounded risk is zero. The pair's
-  reading at `at` supplies the spread even when `entry` is given; `stale` describes that reading
-  whenever one is used, for the entry price or for the spread, and is `null` otherwise. A held
-  operation is marked at the mid and pays no spread in its mark: half of it is already in the
-  distance between its entry and the mid.
+  to the price distance and the note says so. `rewardToRisk` is `null` when either figure is `null`
+  or the rounded risk is zero. The pair's reading at `at` supplies the spread even when `entry` is
+  given; `stale` describes that reading whenever one is used, for the entry price or for the spread,
+  and is `null` otherwise. A held operation is marked at the mid and pays no spread in its mark:
+  half of it is already in the distance between its entry and the mid.
 - **Swap.** An operation open across a rollover (`openedAt < r <= at`) is charged or credited at
   it. A positive rate credits the operation, a negative one debits it; long and short have their
   own. `annual_rate`: `units × P_r × rate ÷ 365 × nights × c_r`; `pips_per_night`:
@@ -421,8 +440,10 @@ order above: `QUOTE+ACCOUNT`, `ACCOUNT+QUOTE`, `QUOTE+USD`, `USD+QUOTE`, `USD+AC
     `swap_not_modeled` note says financing was left out, and `unrealizedPnl = pricePnl`. A rate is
     never invented.
   - Rates given: `swap = { nights, amount }`, the sum of the bookings (zero nights and a zero
-    amount when no rollover was crossed). If a booking has no reading at all at its rollover,
-    `amount` is `null` with a `no_market_price` note and `unrealizedPnl` is `null`.
+    amount when no rollover was crossed). A booking needs only the readings its formula uses:
+    `pips_per_night` on a pair quoted in the account currency needs none. If a booking lacks one
+    it needs, with no visible reading at all at its rollover, `amount` is `null` with a
+    `no_market_price` note and `unrealizedPnl` is `null`.
 - **Sizing by risk** (`fixed_risk`): with `m = minimumTradeSize`, the units are
   `m × min(floor(budget ÷ lossPerUnit ÷ m), floor(capital ÷ marginPerUnit ÷ m))`, where
   `budget = capital × fraction`, `lossPerUnit` is `risk` for one unit and `marginPerUnit` the
@@ -431,13 +452,17 @@ order above: `QUOTE+ACCOUNT`, `ACCOUNT+QUOTE`, `QUOTE+USD`, `USD+QUOTE`, `USD+AC
   reported `risk` is that figure rounded. Zero units is `unsizeable: unaffordable_budget`. `stop`
   is mandatory for it. A `units` size is taken as given and is not checked against
   `minimumTradeSize`.
-- **Stop-out in a backtest** (for #414): at each candle the engine marks every open operation at
-  that candle's adverse extreme (the low for a buy, the high for a sell), converting at the same
-  extreme where the conversion step is the operation's own pair and at the conversion pair's
-  latest visible price otherwise; if the margin level at those marks is at or below the stop-out
-  level, every operation is closed at its own adverse extreme of that candle. All extremes are
-  taken as simultaneous and the fill as the worst price: a broker would fill somewhere between
-  the trigger and that extreme, and no intrabar path is assumed.
+- **Stop-out in a backtest** (for #414): at each candle the engine marks the open operations of each
+  pair at that pair's adverse extreme, one price per pair: the candle's low or its high, whichever
+  leaves that pair's operations together with the lower P&L (the low for a net long, the high for a
+  net short; a buy and a sell of the same size on one pair are never marked at two prices at once).
+  The conversion uses the same extreme where the step is the operation's own pair and the conversion
+  pair's latest visible price otherwise. If the margin level at those marks is at or below the
+  stop-out level, every operation is closed at its pair's adverse extreme of that candle. The pairs'
+  extremes are taken as simultaneous and the fill as the worst price: a broker would fill somewhere
+  between the trigger and that extreme, and no intrabar path is assumed. An operation is exposed
+  only to candles that open at or after its fill, never to the extreme of the candle it was opened
+  inside.
 
 **Missing data.** In `markForexAccount`, an operation whose pair has no visible price, or whose
 quote currency cannot be converted, has every derived figure `null` and a `no_market_price` note;
@@ -453,15 +478,17 @@ pip size, leverage below 1, a margin rate or stop-out level outside `(0, 1]`, a 
 rollover nights outside `0..7`, a stop on the profitable side of the entry or equal to it, a target
 on the losing side or equal to it, `fixed_risk` without a stop, with a fraction outside `(0, 1]` or
 a non-positive capital, a sized result beyond 100,000,000 units, an operation opened after `at`, a
-repeated operation `id`, a calendar range with `from > to` or `from` before 1987-01-01, an `at` or
-an `openedAt` before 1987-01-01 (the DST rule of section 1 is not stated for earlier years), a
-duplicated candle or quote, a visible price of a referenced pair that is not strictly positive, a
-visible quote of a referenced pair whose ask is below its bid, a money figure beyond a safe integer
-of minor units (returned, never thrown, as the #344 addendum of ADR-0013 did for centavos).
+repeated operation `id`, a calendar range with `from > to`, `from` before 1987-01-01 or `to` after
+2099-12-31, an `at` or an `openedAt` outside 1987-01-01 to 2099-12-31 (the DST rule of section 1
+is not stated for earlier years, and the upper bound keeps every walk finite), a forex candle
+that breaks the rule of section 1, a duplicated candle or quote, a visible price of a referenced
+pair that is not strictly positive, a visible quote of a referenced pair whose ask is below its
+bid, a money figure beyond a safe integer of minor units (returned, never thrown, as the #344
+addendum of ADR-0013 did for centavos).
 `insufficient_data` when `priceForexOperation` has no visible price for the pair and no `entry`, or
-no way to convert to the account currency; `needed` is `{ from: at, to: at, instruments, timeframes:
-[], collections: ["candles", "quotes"] }`, with `instruments` the pair, or the conversion candidates
-in preference order. `unsizeable` as above.
+no way to convert to the account currency; `needed` is
+`{ from: at, to: at, instruments, timeframes: [], collections: ["candles", "quotes"] }`, with
+`instruments` the pair, or the conversion candidates in preference order. `unsizeable` as above.
 
 ## Considered options
 
@@ -504,16 +531,19 @@ in preference order. `unsizeable` as above.
   its docs do not say where a daily or four-hour candle is cut, so hourly candles aggregated on
   this calendar are the safe input.
 - **#414** decides how `240m` enters `Timeframe`; must make indicator outputs follow the
-  instrument's price scale (they are rounded to two decimals today, useless at 1.08512); must
-  decide what a provider gap inside a session does to ADR-0050's strict windows; must reject a
-  forex view whose calendar is not this rule's; charges swap with the same booking rule and the
-  stop-out rule above; and carries a per-candle spread if the data has one. Not modeled here and
-  to be said in its report: value-date holidays (a holiday moves a rollover's nights to a
-  neighbouring day) and pairs that settle T+1 (USD/CAD, USD/TRY), whose triple day differs and is
-  expressible through `rolloverNights`.
-- **#415** reads an idea's card straight off `ForexOperationPricing`, and adds the BRL equivalent
-  as section 2 describes; **#416** prices its examples with the same calls and reads its defaults
-  from `forexDefaults`.
+  instrument's price scale (they are rounded to two decimals today, useless at 1.08512); must decide
+  what a provider gap inside a session does to ADR-0050's strict windows; must reject a forex view
+  whose calendar is not this rule's; charges swap with the same booking rule and the stop-out rule
+  above; and carries a per-candle spread if the data has one. Not modeled here and to be said in its
+  report: value-date holidays (a holiday moves a rollover's nights to a neighbouring day) and pairs
+  that settle T+1 (USD/CAD, USD/TRY), whose triple day differs and is expressible through
+  `rolloverNights`. The costs fixed here stop at spread and swap: #414 adds slippage and states its
+  position on commission and tax before a forex backtest reports a result (CLAUDE.md principle 3),
+  and its report says when a swap booking rounded to zero.
+- **#415** reads an idea's card straight off `ForexOperationPricing`, adds the BRL equivalent as
+  section 2 describes and the reading's `asOf` beside `stale`, and gives `stale_price` and
+  `no_market_price` forex wording on screen (the shared strings speak of a leg and a series);
+  **#416** prices its examples with the same calls and reads its defaults from `forexDefaults`.
 - There is no forex `dataWindow`: a caller loads the referenced instruments of section 5, from
   the oldest `openedAt` when it marks held operations. A mark needs some price visible at or
   before every rollover since then, or that operation's swap, and with it equity, is `null`.

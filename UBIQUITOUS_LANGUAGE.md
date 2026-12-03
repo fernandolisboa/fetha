@@ -730,6 +730,14 @@ sum over the open operations, marked at the current price; free margin is equity
 margin; the margin level is equity divided by used margin (ADR-0083).
 _Avoid_: collateral, garantia (that is B3 margin), buying power
 
+**Sizing by risk (forex)**:
+Choosing a forex operation's size from a stop: the largest whole multiple of the pair's minimum
+trade size whose loss at the stop, spread included, stays within a stated fraction of a stated
+capital, and whose margin that capital covers. It shares the kind name `fixed_risk` with the
+sizing rule of a B3 strategy, but its capital is the amount given with the request, in the
+account currency, never the user's declared capital (ADR-0083).
+_Avoid_: lot calculator, position sizing, declared capital (for the forex amount)
+
 **Stop-out**:
 The forced closing of every open forex operation when the account's margin level falls to the
 stop-out level (0.5, that is 50%, unless the account sets another). A backtest applies it at
