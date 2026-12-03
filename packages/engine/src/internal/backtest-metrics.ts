@@ -3,9 +3,9 @@ import type { Centavos, DecimalString } from "@fetha/contracts";
 import type { BacktestMetrics, EquityPoint, Note, SimulatedOperation } from "../api";
 import { RATIO_SCALE, toDecimalString } from "./decimal";
 import { assertDefined } from "./invariant";
+import { mean, MIN_ANNUALIZED_SESSIONS, sampleStdev } from "./return-stats";
 import { toCentavos } from "./scalars";
 
-export const MIN_ANNUALIZED_SESSIONS = 126;
 const SESSIONS_PER_YEAR = 252;
 
 export type MetricsInput = {
@@ -31,21 +31,6 @@ export type MetricsInput = {
   taxes: Centavos;
   slippage: Centavos;
 };
-
-// Only called where a length check already guards against division by zero (sampleStdev's own
-// length >= 2 guard, and the sharpe ternary that only evaluates this once stdev is non-null).
-function mean(values: readonly Decimal[]): Decimal {
-  return values.reduce((acc, v) => acc.add(v), new Decimal(0)).div(values.length);
-}
-
-function sampleStdev(values: readonly Decimal[]): Decimal | null {
-  if (values.length < 2) return null;
-  const m = mean(values);
-  const variance = values
-    .reduce((acc, v) => acc.add(v.sub(m).pow(2)), new Decimal(0))
-    .div(values.length - 1);
-  return variance.sqrt();
-}
 
 // The risk-free comparison for an observed session's own return must cover the same span the
 // return itself does: a return computed against the previous *observed* equity point implicitly

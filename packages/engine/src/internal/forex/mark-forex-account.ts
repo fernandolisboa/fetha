@@ -38,12 +38,11 @@ import {
   noPriceNote,
   orderedNotes,
   rolledUpNotes,
-  staleBookingNote,
   stalePriceNote,
   SWAP_NOT_MODELED_NOTE,
 } from "./forex-notes";
 import { forexViewError } from "./forex-view";
-import { accountMoneyAll, accountMoneyOf, roundToMinorUnits, toMajorUnits } from "./money";
+import { accountMoneyAll, accountMoneyOf, toMajorUnits } from "./money";
 import {
   favourablePips,
   marginRequired,
@@ -51,10 +50,9 @@ import {
   pipValueAmount,
   priceMoveAmount,
   resolveMarginBasis,
-  rolloverNightsFor,
-  swapNightAmount,
 } from "./position-math";
 import { forexPriceString, readForexPrice, staleAt } from "./price-reading";
+import { bookRollover } from "./swap-booking";
 import {
   forexMargin,
   forexTruncation,
@@ -101,9 +99,7 @@ function inputError(input: MarkForexAccountInput): EngineError | null {
 
 type SwapBookings = { nights: number; amount: Decimal | null; notes: Note[] };
 
-// ADR-0088 section 6: one booking per rollover `openedAt < r <= at`, each read at `r` itself and
-// rounded on its own, the way a broker books it. A booking reads only what its formula uses: the
-// pair's price for an annual rate or an own-pair conversion step, and the conversion route.
+// ADR-0088 section 6: one booking per rollover `openedAt < r <= at` (`bookRollover`), summed.
 function bookSwap(
   view: MarketView,
   operation: ForexOperation,
@@ -112,33 +108,19 @@ function bookSwap(
   at: Instant,
 ): SwapBookings {
   const { instrument, side } = operation;
-  const pipSize = pipSizeOf(instrument);
-  const units = new Decimal(operation.units);
+  const position = { instrument, side, units: new Decimal(operation.units) };
   const notes: Note[] = [];
   let nights = 0;
   let amount: Decimal | null = new Decimal(0);
   for (const rollover of forexRolloversInRange(operation.openedAt, at)) {
-    const count = rolloverNightsFor(instrument.rolloverNights, rollover.weekday);
-    nights += count;
-    if (count === 0) continue;
-    const route = findConversionRoute(view, instrument.pair, currency, rollover.at);
-    const needsPrice = swap.kind === "annual_rate" || route?.some((step) => step.reading === "own");
-    const reading = needsPrice ? readForexPrice(view, instrument.pair, rollover.at) : null;
-    if (!route || (needsPrice && !reading)) {
+    const booking = bookRollover(view, position, swap, currency, rollover);
+    nights += booking.nights;
+    if (booking.kind === "no_price") {
       amount = null;
       continue;
     }
-    if (reading && staleAt(reading.session, rollover.at)) {
-      notes.push(staleBookingNote(instrument.pair));
-    }
-    // Without a reading the price is never read: only the pips formula on a route with no own
-    // step gets here, and neither the formula nor the route multiplies by it.
-    const price = reading?.price ?? new Decimal(1);
-    for (const step of conversionSteps(route, { price, pipSize, stale: null }, rollover.at)) {
-      if (step.stale) notes.push(staleBookingNote(step.pair));
-    }
-    const night = swapNightAmount(swap, side, units, price, pipSize, conversionRatio(route, price));
-    amount = amount?.add(roundToMinorUnits(night.times(count), currency)) ?? null;
+    notes.push(...booking.notes);
+    amount = amount?.add(booking.amount) ?? null;
   }
   if (amount === null) notes.push(noBookingPriceNote(instrument.pair));
   return { nights, amount, notes };

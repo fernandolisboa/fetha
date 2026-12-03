@@ -15,10 +15,10 @@ export const forexTimeframes = ["60m", "240m", "D1"] as const satisfies readonly
 export function computeForexCalendar(input: ForexCalendarInput): Result<ForexCalendar> {
   const { from, to, timeframe } = input;
 
-  if (!parseSessionDate(from)) return err(invalidInput("from", `not a valid date: ${from}`));
-  if (!parseSessionDate(to)) return err(invalidInput("to", `not a valid date: ${to}`));
+  if (!parseSessionDate(from)) return err(invalidInput("from", "not a valid date"));
+  if (!parseSessionDate(to)) return err(invalidInput("to", "not a valid date"));
   if (!(forexTimeframes as readonly string[]).includes(timeframe)) {
-    return err(invalidInput("timeframe", `not a valid forex timeframe: ${timeframe}`));
+    return err(invalidInput("timeframe", "not a valid forex timeframe"));
   }
   if (from > to) return err(invalidInput("from", "from must not be after to"));
   if (from < MIN_FOREX_SESSION_DATE) {

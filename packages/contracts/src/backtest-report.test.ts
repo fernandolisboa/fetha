@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backtestCheckpointSchema, backtestRunSchema } from "./backtest-report";
+import { backtestCheckpointSchema, backtestRunSchema, noteCodeSchema } from "./backtest-report";
 
 function centavos(value: number) {
   return value;
@@ -196,6 +196,15 @@ describe("backtestRunSchema", () => {
       notes: [{ code: "adjustment_not_applied", message: "x" }],
     };
     expect(backtestRunSchema.parse(withLegacyNote)).toEqual(withLegacyNote);
+  });
+
+  it.each([
+    "forex_costs_simplified",
+    "intrabar_stop_assumed",
+    "swap_rounded_to_zero",
+    "missing_bars",
+  ])("knows the forex backtest note code %s (ADR-0089)", (code) => {
+    expect(noteCodeSchema.parse(code)).toBe(code);
   });
 
   it("rejects an operation with an unknown status", () => {

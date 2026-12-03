@@ -43,6 +43,9 @@ last `length` candles present, as ADR-0048's fallback does.
 - `ENGINE_VERSION` moves from `0.4.0` to `0.5.0` (ADR-0013's change policy, 0.4.0 case), with an
   ADR-0013 addendum.
 
+(2026-12-03, #414: forex readings are outside this rule. `runForexBacktest` counts the bars
+present, not calendar sessions, ADR-0089 section 5.)
+
 ## Consequences
 
 - A session's SMA reading is a function of the calendar, the window's end and the ticker's

@@ -32,6 +32,9 @@ outside this editor (a hand-authored catalog entry, a future API) with such a co
 round-trips through the contracts schema and the engine; it just cannot be edited visually
 until the editor grows a recursive tree builder.
 
+(Amended by ADR-0089, 2026-12-03, #414: the forex definition is a second document over the same
+condition language, `Condition`, `Operand` and `IndicatorSpec` (ADR-0089 section 1).)
+
 ## Considered options
 
 - Strategies as TypeScript functions: maximal expressiveness, but not diffable, not safely

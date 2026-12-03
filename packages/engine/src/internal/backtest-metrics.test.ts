@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Centavos } from "@fetha/contracts";
 import type { EquityPoint } from "../api";
 import { centavos, decimalString } from "../test/support";
-import { computeBacktestMetrics, MIN_ANNUALIZED_SESSIONS, sumCentavos } from "./backtest-metrics";
+import { computeBacktestMetrics, sumCentavos } from "./backtest-metrics";
+import { MIN_ANNUALIZED_SESSIONS } from "./return-stats";
 
 function point(session: string, equity: number, drawdown: string): EquityPoint {
   return {

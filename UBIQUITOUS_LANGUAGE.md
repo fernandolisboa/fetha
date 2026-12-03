@@ -283,7 +283,8 @@ A complete, shared, read-only strategy definition (entry, structure, strikes, ex
 exits) chosen by the expected move it serves and the IV regime it enters on (ADR-0064). A user
 copies one into their own strategies in one click from the asset page; the copy is an ordinary
 strategy. The radar and suggestions match recipes, not copies. Shown as "receita".
-_Avoid_: template, preset, reference strategy (that is a catalog entry's default selection)
+_Avoid_: template, preset, reference strategy (in B3 that is a catalog entry's default selection;
+in forex, see Reference strategy (forex))
 
 **Radar** (pt-BR: _Radar_):
 The nightly, shared read of every liquid optionable underlying against the recipes (ADR-0066):
@@ -781,8 +782,25 @@ Choosing a forex operation's size from a stop: the largest whole multiple of the
 trade size whose loss at the stop, spread included, stays within a stated fraction of a stated
 capital, and whose margin that capital covers. It shares the kind name `fixed_risk` with the
 sizing rule of a B3 strategy, but its capital is the amount given with the request, in the
-account currency, never the user's declared capital (ADR-0088).
+account currency, never the user's declared capital (ADR-0088). In a backtest the capital is the
+current equity at the close of the signal candle, never a declared amount, and the cost it covers
+is the round trip, the spread plus two slippages (ADR-0089).
 _Avoid_: lot calculator, position sizing, declared capital (for the forex amount)
+
+**Forex strategy**:
+A declarative, versioned decision rule for a currency pair, a second document over the same
+condition language as a B3 strategy: a timeframe (`60m`, `240m` or `D1`), for each side it
+defines (long, short) an entry condition and a list of exits (a stop, an optional target, an
+opposite signal, a time limit, a condition), and sizing by risk on the account's equity. It names
+no pair: the pair is chosen per run. Backtestable by `runForexBacktest`, never code (ADR-0089).
+_Avoid_: system, bot, algorithm, fx strategy (in copy)
+
+**Reference strategy (forex)**:
+A forex strategy shipped in the forex module's catalog file, shared and read-only, with the
+evidence behind it (`documented` or `weak`) and the sources it comes from. Its definition is an
+ordinary forex strategy definition (ADR-0089). Not the B3 recipe, which is chosen by the expected
+move and the IV regime it serves.
+_Avoid_: template, preset, recipe (that is the B3 book)
 
 **Stop-out**:
 The forced closing of every open forex operation when the account's margin level falls to the
@@ -793,8 +811,16 @@ _Avoid_: margin call (the warning that comes before it), liquidation, close-out
 **Spread (forex)**:
 The distance between a pair's ask and its bid, in pips: read from the pair's latest two-sided
 quote, else from the pair's settings, else left out and said so. A round trip pays it whole
-(ADR-0088).
+(ADR-0088). In a backtest each fill that pays it pays half: a market fill, and a target's
+limit fill; the closing valuation at the end of the period pays none (ADR-0089).
 _Avoid_: slippage (a separate cost), commission
+
+**Slippage (forex)**:
+The adverse distance, in pips, between a market fill's reference mid and the price it fills at,
+beyond the spread. A backtest charges it on every market fill (entries, exits at an open, stop and
+stop-out fills) and never on a target's limit fill or the closing valuation. Its default is 0.5
+pip, a project default with no published source; each run takes its own value (ADR-0089).
+_Avoid_: spread (a separate cost), commission
 
 **Rollover**:
 The 17:00 New York instant, Monday to Friday, at which an open forex operation is carried to
