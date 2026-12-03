@@ -203,3 +203,14 @@ catalog.json` lists every level, every topic and every lesson's id with its leve
    `grouping.ts` or `LevelSection` ever special-cased "advanced" as the one level allowed to stay
    empty — the "Em breve" branch is `total === 0`, generic over any level — so filling it needed
    no code change, only content and the catalog entries.
+
+## Addendum (PR 4, #416 part 1): the `forex` topic
+
+A seventh topic, `forex`, joins the closed `topicIds` list. Its first six lessons carry no
+numeric example: three at `first-steps` (`what-is-forex`, `the-forex-week`,
+`forex-regulation-in-brazil`) and three at `advanced` (`forex-strategy-evidence`,
+`forex-backtest-costs`, `chart-methods-and-evidence`), each placed at the end of its level in
+`catalog.json` so the Jornada order and "próxima lição" stay by level. Lessons with pip value,
+lots, margin, stop-out, swap or sizing wait for the engine's forex pricing (#413): they extend
+the illustrative market with a pair and add placeholders as in decision 3, never hand-typed
+figures.

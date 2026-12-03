@@ -146,3 +146,9 @@ limited or deferred is routine, since the next run picks it up.
 The report gains an optional `suggestionScoring { scored, skipped, errorCount }` for the step that
 scores Fetha's own suggestions right after decisions and analyses, under the same redaction rules.
 See docs/adr/0067.
+
+## Amendment (2026-12-03, ADR-0065 addendum)
+
+`sentiment.provider.status` gains `budget_spent`: the paid provider's rolling 24-hour budget was
+spent before the step finished. Like `rate_limited`, it is routine, not trouble for the manual
+trigger, since the next run with budget picks the deferred tickers up.
