@@ -290,8 +290,11 @@ describe("probabilityOfProfit (property, ADR-0082)", () => {
           // break-evens"), not a fixed fraction of a basis point — negligible next to this
           // property's own point, but not as tight as "well under one part in ten thousand".
           expect(
-            Math.abs(Number(scaled.probability.probability) - Number(base.probability.probability)),
-          ).toBeLessThanOrEqual(3e-3);
+            new Decimal(scaled.probability.probability)
+              .minus(base.probability.probability)
+              .abs()
+              .lte("0.003"),
+          ).toBe(true);
           expect(scaled.probability.volatility).toBe(base.probability.volatility);
           expect(scaled.probability.volatilityFrom).toEqual(base.probability.volatilityFrom);
         },
