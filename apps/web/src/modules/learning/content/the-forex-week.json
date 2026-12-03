@@ -46,8 +46,8 @@
       "type": "callout",
       "tone": "warning",
       "text": {
-        "en": "The market is closed on weekends: there is no trading from Friday evening to Sunday evening, New York time. News can still happen during that break, so a pair can open on Sunday at a noticeably different price from where it closed on Friday — a gap, with no trading in between to have smoothed it out.",
-        "pt": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo."
+        "en": "The market is closed on weekends: there is no trading from Friday evening to Sunday evening, New York time. News can still happen during that break, so a pair can open on Sunday at a noticeably different price from where it closed on Friday — a gap, with no trading in between to have smoothed it out. Fetha's forex module also treats 25 December and 1 January as closed, so a chart has no bars for those two days.",
+        "pt": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo. O módulo de forex do Fetha também trata 25 de dezembro e 1º de janeiro como dias fechados, então o gráfico não tem barras nessas duas datas."
       }
     }
   ],
@@ -167,7 +167,7 @@
         {
           "id": "a",
           "text": {
-            "en": "Never move at all, by rule",
+            "en": "Stay flat, because the price is frozen",
             "pt": "Ficar parado, porque o preço é congelado"
           }
         },

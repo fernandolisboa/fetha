@@ -36,8 +36,8 @@
       "type": "callout",
       "tone": "info",
       "text": {
-        "en": "A user who believes in a particular method is not locked out of it: writing its rules down precisely turns it into that user's own private strategy. Once forex strategies arrive in a later version of the module, it can be backtested with the same hygiene as any other strategy, spread and swap included.",
-        "pt": "Quem acredita num método específico não fica impedido de usá-lo: escrever as regras dele com precisão o transforma numa estratégia privada do usuário. Quando as estratégias de forex chegarem, numa versão futura do módulo, ela poderá ser testada com a mesma higiene de qualquer outra, spread e swap incluídos."
+        "en": "A user who believes in a particular method is not locked out of it. Once forex strategies arrive in a later version of the module, writing its rules down precisely will turn it into that user's own private strategy, backtested with the same hygiene as any other, spread and swap included.",
+        "pt": "Quem acredita num método específico não fica impedido de usá-lo. Quando as estratégias de forex chegarem, numa versão futura do módulo, escrever as regras dele com precisão vai transformá-lo numa estratégia privada do usuário, testada com a mesma higiene de qualquer outra, spread e swap incluídos."
       }
     }
   ],

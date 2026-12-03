@@ -29,8 +29,8 @@
       "type": "callout",
       "tone": "warning",
       "text": {
-        "en": "That same alert lists the risks: fraud, money that is hard to recover from an offeror based abroad, and none of the protections Brazilian rules give. A separate CVM alert on OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, checked on 2026-12-02) states it is not authorized to intermediate securities in Brazil; Fetha only ever uses OANDA as an optional data source with the user's own token, and never sends an order to it or to anyone else.",
-        "pt": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; o Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar."
+        "en": "That same alert lists the risks: fraud, money that is hard to recover from an offeror based abroad, and none of the protections Brazilian rules give. A separate CVM alert on OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, checked on 2026-12-02) states that this entity is not authorized to intermediate securities in Brazil. Fetha's optional OANDA source is OANDA's pricing API, read with the user's own token: Fetha reads prices only, and never sends an order to OANDA or to anyone else.",
+        "pt": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que essa empresa não é autorizada a intermediar valores mobiliários no Brasil. A fonte opcional da OANDA no Fetha é a API de cotações da OANDA, lida com o token do próprio usuário: o Fetha só lê preços e nunca envia uma ordem à OANDA nem a qualquer outro lugar."
       }
     },
     {
@@ -66,8 +66,8 @@
         {
           "id": "c",
           "text": {
-            "en": "Irregular, whether the offeror is in Brazil or abroad, including over the internet",
-            "pt": "Irregular, esteja o ofertante no Brasil ou no exterior, inclusive pela internet"
+            "en": "Irregular, whether the offeror is in Brazil or abroad, even online",
+            "pt": "Irregular, esteja o ofertante aqui ou no exterior, inclusive pela internet"
           }
         }
       ],
@@ -94,7 +94,7 @@
         {
           "id": "b",
           "text": {
-            "en": "Automatically extends to cover offers made in Brazil as well",
+            "en": "Automatically extends to cover offers made to people in Brazil as well",
             "pt": "Se estende automaticamente para cobrir ofertas feitas também no Brasil"
           }
         },
@@ -129,8 +129,8 @@
         {
           "id": "b",
           "text": {
-            "en": "B3's own dollar futures, the full contract (DOL) and the mini contract (WDO)",
-            "pt": "O próprio futuro de dólar da B3, o contrato cheio (DOL) e o minicontrato (WDO)"
+            "en": "B3's dollar futures, full (DOL) or mini (WDO)",
+            "pt": "O futuro de dólar da B3, cheio (DOL) ou mini (WDO)"
           }
         },
         {
@@ -157,22 +157,22 @@
         {
           "id": "a",
           "text": {
-            "en": "Fetha routes real orders to OANDA on the user's behalf",
-            "pt": "O Fetha envia ordens reais à OANDA em nome do usuário"
+            "en": "Fetha routes real orders to OANDA on the user's behalf, from the user's account",
+            "pt": "O Fetha envia ordens reais à OANDA em nome do usuário, pela conta dele"
           }
         },
         {
           "id": "b",
           "text": {
-            "en": "Fetha is itself registered with the CVM to offer OANDA's forex",
-            "pt": "O Fetha é registrado na CVM para oferecer o forex da OANDA"
+            "en": "Fetha is registered with the CVM, so it may offer OANDA's forex in Brazil",
+            "pt": "O Fetha é registrado na CVM e por isso pode oferecer o forex da OANDA aqui"
           }
         },
         {
           "id": "c",
           "text": {
-            "en": "Fetha only reads market data from OANDA, with the user's own token, and sends no orders",
-            "pt": "O Fetha só lê dados de mercado da OANDA, com o token do usuário, e não envia ordens"
+            "en": "Fetha only reads OANDA prices with the user's own token and sends no orders",
+            "pt": "O Fetha só lê cotações da OANDA com o token do usuário e não envia ordens"
           }
         }
       ],

@@ -653,7 +653,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Quem acredita num método específico não fica impedido de usá-lo: escrever as regras dele com precisão o transforma numa estratégia privada do usuário. Quando as estratégias de forex chegarem, numa versão futura do módulo, ela poderá ser testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
+      "text": "Quem acredita num método específico não fica impedido de usá-lo. Quando as estratégias de forex chegarem, numa versão futura do módulo, escrever as regras dele com precisão vai transformá-lo numa estratégia privada do usuário, testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
       "tone": "info",
       "type": "callout",
     },
@@ -1130,8 +1130,13 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio não consegue cobrá-lo corretamente, mesmo que tente.",
+      "text": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio consegue cobrar apenas um spread suposto, nunca o que foi de fato cotado.",
       "type": "paragraph",
+    },
+    {
+      "text": "O backtester do Fetha ainda não modela spread nem swap de forex, e hoje não roda estratégias de forex: os dois chegam junto com as estratégias de forex, numa versão futura do módulo. Até lá, leia esta lição como o que exigir de qualquer backtest de forex, inclusive o do Fetha.",
+      "tone": "info",
+      "type": "callout",
     },
   ],
   "quiz": [
@@ -1140,7 +1145,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "explanation": "Pular a diferença entre bid e ask, no preço médio, subestima o custo real de cada entrada e saída.",
       "options": [
         "Cobra exatamente o mesmo custo que um trader real pagaria",
-        "Dá à estratégia uma execução melhor do que ela conseguiria de fato, por ignorar o spread",
+        "Uma execução melhor do que a real, por ignorar o spread",
         "Só importa para pares que incluem uma moeda de mercado emergente",
       ],
       "prompt": "Um backtest que executa operações de forex num único preço médio:",
@@ -1149,9 +1154,9 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "correctOptionId": "a",
       "explanation": "O swap se aplica a cada noite mantida além do fechamento do dia forex, e pode ser uma cobrança ou um crédito, dependendo do par e da direção.",
       "options": [
-        "Em toda noite em que a posição é mantida além do próprio fechamento do dia forex",
-        "Só uma vez, no momento em que a posição é aberta",
-        "Só nas posições que terminam perdendo dinheiro",
+        "Em toda noite em que a posição passa do fechamento do dia forex",
+        "Só uma vez, no momento em que a posição é aberta, e nunca mais",
+        "Só nas posições que terminam fechando com prejuízo no fim da operação",
       ],
       "prompt": "O swap (rolagem) em forex é cobrado ou creditado:",
     },
@@ -1159,7 +1164,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "correctOptionId": "c",
       "explanation": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa.",
       "options": [
-        "Punir estratégias que operam com frequência demais",
+        "Punir as estratégias que abrem e fecham posições com frequência demais",
         "Cobrir a taxa de plataforma da corretora",
         "Compensar o fim de semana em que o mercado fica fechado",
       ],
@@ -1167,11 +1172,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "b",
-      "explanation": "Só dados de bid/ask preservam o spread que um backtest precisa cobrar; candles de preço médio o apagam.",
+      "explanation": "Só dados de bid/ask preservam o spread de fato cotado; em candles de preço médio, um backtest só consegue cobrar um spread suposto.",
       "options": [
-        "Eles carregam mais rápido do que candles de preço médio",
-        "Um candle de preço médio esconde o spread por completo, então ele não pode ser cobrado corretamente a partir dele",
-        "Eles são exigidos pelas próprias regras de negociação da B3",
+        "Eles carregam mais rápido e ocupam menos espaço que candles de preço médio",
+        "O candle de preço médio esconde o spread, que só pode ser suposto",
+        "Eles são exigidos pelas próprias regras de negociação da B3 para moedas",
       ],
       "prompt": "Por que candles de bid/ask importam, especificamente, para um backtest de forex?",
     },
@@ -1193,7 +1198,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que ela não é autorizada a intermediar valores mobiliários no Brasil; o Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e nunca envia uma ordem a ela ou a qualquer outro lugar.",
+      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que essa empresa não é autorizada a intermediar valores mobiliários no Brasil. A fonte opcional da OANDA no Fetha é a API de cotações da OANDA, lida com o token do próprio usuário: o Fetha só lê preços e nunca envia uma ordem à OANDA nem a qualquer outro lugar.",
       "tone": "warning",
       "type": "callout",
     },
@@ -1209,7 +1214,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "options": [
         "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro",
         "Irregular só quando o ofertante está baseado no Brasil, não no exterior",
-        "Irregular, esteja o ofertante no Brasil ou no exterior, inclusive pela internet",
+        "Irregular, esteja o ofertante aqui ou no exterior, inclusive pela internet",
       ],
       "prompt": "Segundo a CVM, uma oferta de forex ou CFD de varejo feita a residentes no Brasil é:",
     },
@@ -1228,7 +1233,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "explanation": "DOL e WDO, os futuros de dólar da B3, são a via regulada para exposição ao dólar em solo brasileiro.",
       "options": [
         "Uma corretora de forex no exterior registrada lá fora",
-        "O próprio futuro de dólar da B3, o contrato cheio (DOL) e o minicontrato (WDO)",
+        "O futuro de dólar da B3, cheio (DOL) ou mini (WDO)",
         "Um CFD sobre um par de moedas oferecido por uma plataforma estrangeira",
       ],
       "prompt": "A via regulada para exposição ao dólar em solo brasileiro é:",
@@ -1237,9 +1242,9 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "correctOptionId": "c",
       "explanation": "O Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e não envia ordens à OANDA nem a ninguém.",
       "options": [
-        "O Fetha envia ordens reais à OANDA em nome do usuário",
-        "O Fetha é registrado na CVM para oferecer o forex da OANDA",
-        "O Fetha só lê dados de mercado da OANDA, com o token do usuário, e não envia ordens",
+        "O Fetha envia ordens reais à OANDA em nome do usuário, pela conta dele",
+        "O Fetha é registrado na CVM e por isso pode oferecer o forex da OANDA aqui",
+        "O Fetha só lê cotações da OANDA com o token do usuário e não envia ordens",
       ],
       "prompt": "A relação do Fetha com a OANDA, alvo de um alerta da CVM, é:",
     },
@@ -2702,7 +2707,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "list",
     },
     {
-      "text": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo.",
+      "text": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo. O módulo de forex do Fetha também trata 25 de dezembro e 1º de janeiro como dias fechados, então o gráfico não tem barras nessas duas datas.",
       "tone": "warning",
       "type": "callout",
     },
