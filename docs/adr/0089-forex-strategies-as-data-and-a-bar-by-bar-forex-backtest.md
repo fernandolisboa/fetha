@@ -85,7 +85,13 @@ the array as written, and nothing that stores, copies or edits a definition sort
 
 **Coherence** (a `superRefine` on the schema, mirrored by the engine, which receives types and
 returns `invalid_input` with the same path; a web conformance test runs both over one fixture
-matrix, as `coherence-conformance.test.ts` does for B3):
+matrix, as `coherence-conformance.test.ts` does for B3). The engine checks the definition at the
+input edge, before it reads the view, bounds before coherence, and returns the first issue as
+`invalid_input` under `config.strategy.definition`. Besides the coherence rules it mirrors the
+indicator minimums the schema enforces (a length of at least 1, a Bollinger length of at least 2
+with positive `deviations`), because a run must never throw on them; the ADR-0049 maxima stay a
+write-edge rule. A coherence message equals the contracts one; a bound refusal shares the schema's
+path but uses the engine's own wording:
 
 - at least one of `long` and `short`;
 - each side has exactly one `stop` (`fixed_risk` sizes from it, ADR-0088 section 6) and at most
@@ -420,12 +426,16 @@ not for forex readings, and `CONTEXT.md`'s invariant says so (Delivery, part 2).
      readings at `t` (an `atr` or `pips` level is a distance, applied at the fill to the fill
      bar's `entryReference`, its open mid, never to the fill price `entry`; an `indicator` level
      is a price), and the equity of step 4 as the sizing capital. A level whose reading is
-     `null` leaves the entry untaken and unrecorded, as an `unknown` condition is.
+     `null` leaves the entry untaken and unrecorded, as an `unknown` condition is. No entry is
+     queued at a bar before the first tradable bar (section 9), even when one side's own readings
+     are already known: such a signal is neither taken nor recorded as missed, which keeps the
+     warm-up sessions flat at `initialCapital`.
 6. **Last bar of `P`.** No order is queued. An open operation is closed at `c_t` at the close mid
    with reason `period_end`: a valuation, not a trade, so no spread or slippage on that side, its
    swap booked through `c_t` (B3's `period_end` rule, ADR-0013 "Simulated operations"). The
    entries the bar signals, read as if flat, are reported as `signalAtEnd` (both true, or a level
-   `null`: `null`). A signal at the end has no fill, so an `atr` or `pips` level has no price
+   `null`: `null`; `null` as well while the last bar is before the first tradable bar). A signal
+   at the end has no fill, so an `atr` or `pips` level has no price
    yet: it is reported as `{ kind: "distance" }`, in price units at the pipette scale, and #415
    applies it to the price it quotes the idea at, by the same rule as the run's fills (a
    distance from the entry reference). An `indicator` level is `{ kind: "level" }`, the price
@@ -579,13 +589,16 @@ the money type and the absent CDI and tax differ.
 
 **The curve.** One `ForexEquityPoint` for every rule session from the first session of the
 period to the last, as B3's curve has one point per period session. A session holding at least
-one bar of `P` gets its point at its last bar's close (`at`), the equity of section 5, step 4.
-A session with no bar is carried: the previous point's equity, cash and drawdown, `at` the
-session's close by the rule, nothing marked (there is no price) and nothing booked; its
+one bar of `P` gets its point at its last bar's close (`at`), the equity of section 5, step 4:
+the mark taken before the `period_end` valuation on the last bar, whose equity is the same either
+way but whose cash excludes that close.
+A session with no bar is carried: the previous point's equity and cash, `at` the session's close
+by the rule, nothing marked (there is no price) and nothing booked; its
 rollovers are booked when the next bar opens (section 5, step 3). As in B3 the point carries no
 flag; `missing_bars` counts the gaps. The first tradable bar is the first bar of `P` at which
 every reading the definition uses is non-`null`; sessions before its session are warm-up, flat at
-`initialCapital`, and excluded with `warm_up_sessions_excluded`.
+`initialCapital`, and excluded with `warm_up_sessions_excluded`. Nothing is queued before that
+bar (section 5, step 5), so no operation, missed entry or `signalAtEnd` falls in them.
 
 **Two domains** (ADR-0041):
 
@@ -620,8 +633,8 @@ throw from a non-finite decimal:
 
 - `cagr` and `sharpe` are `null` when `n < 126` (`short_window_not_annualized`).
 - `sharpe` is `null` with fewer than two returns, when `sampleStdev` is zero, and when any
-  observed equity, `E_0` included, is at or below zero; a previous equity of zero gives a zero
-  return rather than a division.
+  observed equity, `E_0` included, is at or below zero, so no return is ever computed on a
+  non-positive previous equity.
 - `cagr` is `null` when `equity_last <= 0`; either case adds `non_positive_equity`, naming the
   figures it nulled. A window whose own starting equity is at or below zero has a `totalReturn`
   of zero and no annualised figure.
@@ -660,6 +673,11 @@ the web's note strings (`backtests/strings.ts`): `forex_costs_simplified` (every
 `intrabar_stop_assumed`, `swap_rounded_to_zero`, `missing_bars`. Reused with their meaning:
 `swap_not_modeled`, `stale_price`, `warm_up_sessions_excluded`, `short_window_not_annualized`,
 `non_positive_equity`, `risk_free_rate_defaulted`, `negative_cash`.
+
+`missing_bars` counts the slots between the period's first and last bar that hold no bar; period
+sessions before the first bar or after the last are carried in the curve and not counted as
+missing. `forex_costs_simplified` and `risk_free_rate_defaulted` are on every run. Notes come out
+in `noteCodes` order. A walk-forward window's own notes are not reported, as in B3's walk-forward.
 
 `provenance` is the frozen one: `truncated` reports the view's candles and quotes against the
 referenced instruments at `end`, and `dataVersion` and `datasetNotes` come from the view (a pair
@@ -871,7 +889,13 @@ touched.
    with every B3 test and golden unchanged; the public method, the ADR-0013 addendum
    and frozen block (`scripts/check-adr-0013-frozen-block.sh`), `api.test.ts` arrays, note
    mirrors; `forex-backtest-invariants.property.test.ts` (I1 with only `truncated` changing, I3,
-   I4, I5, and I7 prefix consistency up to a session `D`).
+   I4, I5, and I7 prefix consistency up to a session `D`). I7 runs the same view to `D` and to
+   the end of the span and requires, for the run to `D`: the equity curve equal to the longer
+   run's points through `D`; the missed entries equal to those the longer run signalled before
+   `D`'s last bar closed; and the operations signalled before then the same, an operation the
+   longer run settled by `D` equal in full, and one it still held closed `period_end` at that last
+   bar's close with the same opening fields (id, side, units, lots, `signalAt`, `openedAt`,
+   `entryReference`, `entry`, stop, target, `risk`, `limitedBy`).
 7. The catalog file and `strategy-catalog.test.ts` in `apps/web/src/modules/forex`
    (`forex-types.ts` already takes `ForexPair` and `ForexTimeframe` from the contracts exports:
    #425 swapped its local stubs before part 2, so this slice has none to replace): every entry
@@ -906,6 +930,14 @@ inside the sections they belong to; the sections of part 1's text that changed a
 - Section 8: the stop-out test at the stop's reference, the target the bar opened through,
   `intrabar_stop_assumed` and `negative_cash`.
 - Delivery, part 2, item 7: the stub swap was already done.
+- Section 1, Coherence: how the engine's mirror checks the definition (bounds, then coherence).
+- Section 5, step 5 and step 6: no entry or `signalAtEnd` before the first tradable bar.
+- Section 9, the curve: the session point is the mark before the `period_end` valuation.
+- Section 9, guards: `sharpe` is `null` on any non-positive observed equity, so no return is
+  computed on one.
+- Section 10: what `missing_bars` counts, the notes on every run, their order, and walk-forward
+  notes.
+- Delivery, part 2, item 6: what I7 asserts.
 
 ## Considered options
 
