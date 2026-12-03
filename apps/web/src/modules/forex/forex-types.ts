@@ -1,22 +1,23 @@
 import { z } from "zod";
-import { instantSchema, positiveDecimalSchema, sessionDateSchema } from "@fetha/contracts";
+import {
+  forexPairSchema,
+  forexTimeframes,
+  forexTimeframeSchema,
+  instantSchema,
+  positiveDecimalSchema,
+  sessionDateSchema,
+  type ForexPair,
+  type ForexTimeframe,
+} from "@fetha/contracts";
 
-// Provider and storage shapes. The engine's own forex vocabulary (currency, pair, timeframe,
-// instrument) lands in `@fetha/contracts` with #413; these follow it ("EURUSD", "60m"/"240m"/"D1")
-// so the swap is an import change.
-export const forexPairSchema = z
-  .string()
-  .regex(/^[A-Z]{6}$/)
-  .refine((pair) => pair.slice(0, 3) !== pair.slice(3), { message: "base and quote must differ" });
-export type ForexPair = z.infer<typeof forexPairSchema>;
+// Provider and storage shapes specific to this app: the engine's own forex vocabulary (pair,
+// timeframe) comes from `@fetha/contracts`.
+export { forexPairSchema, forexTimeframes, forexTimeframeSchema };
+export type { ForexPair, ForexTimeframe };
 
 export function forexPairLabel(pair: ForexPair): string {
   return `${pair.slice(0, 3)}/${pair.slice(3)}`;
 }
-
-export const forexTimeframes = ["60m", "240m", "D1"] as const;
-export const forexTimeframeSchema = z.enum(forexTimeframes);
-export type ForexTimeframe = z.infer<typeof forexTimeframeSchema>;
 
 export const forexSources = ["twelve_data", "oanda"] as const;
 export const forexSourceSchema = z.enum(forexSources);

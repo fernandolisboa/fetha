@@ -8,7 +8,7 @@ import {
   type KeyCheck,
   type ProviderResult,
 } from "../../forex-data-provider";
-import { isForexTradingHour } from "../../forex-calendar";
+import { forexTradingHourSet } from "../../forex-calendar";
 import {
   forexPairSchema,
   type ForexHourlyBar,
@@ -71,13 +71,17 @@ export function parseOandaCandles(
   if (status !== 200) return failureOf(status, body);
   const parsed = oandaCandlesSchema.safeParse(body);
   if (!parsed.success) return { kind: "failed", reason: "unexpected_shape" };
-  const bars = parsed.data.candles
-    .map((candle) => ({ ...candle, at: new Date(candle.time.replace(/\.\d+Z$/, "Z")) }))
+  const candles = parsed.data.candles.map((candle) => ({
+    ...candle,
+    at: new Date(candle.time.replace(/\.\d+Z$/, "Z")),
+  }));
+  const tradingHours = forexTradingHourSet(candles.map((candle) => candle.at));
+  const bars = candles
     .filter(
       (candle) =>
         candle.complete &&
         candle.at.getTime() + 60 * 60 * 1000 <= now.getTime() &&
-        isForexTradingHour(candle.at),
+        tradingHours.has(candle.at.getTime()),
     )
     .sort((a, b) => a.at.getTime() - b.at.getTime())
     .map((candle): ForexHourlyBar => ({
