@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { MarketView } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
@@ -6,6 +7,7 @@ import { forCurrentUser } from "@/modules/auth";
 
 import { barsOf } from "./forex-bars";
 import { forexNow } from "./forex-now";
+import { buildForexView, conversionCandidates } from "./forex-view";
 import {
   activeSource,
   ForexRepository,
@@ -74,4 +76,35 @@ export async function getMyForexChartBars(
 export async function getMyForexInstrumentSpecs(): Promise<ForexInstrumentSpec[]> {
   const repository = await forCurrentUser(getDb(), ForexRepository);
   return repository.specs();
+}
+
+// A view of the user's own cache for one pair (docs/adr/0090 section 11): the pair at `timeframe`
+// and whichever of its conversion candidates are in the user's list, cut at `until`.
+export async function forexViewFor(
+  pair: ForexPair,
+  timeframe: ForexTimeframe,
+  until: Date,
+): Promise<MarketView | null> {
+  const settings = await getMyForexSettings();
+  const source = settings.source;
+  if (source === null) return null;
+  const repository = await forCurrentUser(getDb(), ForexRepository);
+  const wanted = [pair, ...conversionCandidates(pair, settings.study.accountCurrency)].filter(
+    (candidate) => settings.pairs.includes(candidate),
+  );
+  const hourly = new Map(
+    await Promise.all(
+      wanted.map(
+        async (candidate) => [candidate, await repository.hourlyBars(source, candidate)] as const,
+      ),
+    ),
+  );
+  return buildForexView({
+    pair,
+    timeframe,
+    until,
+    source,
+    accountCurrency: settings.study.accountCurrency,
+    hourly,
+  });
 }
