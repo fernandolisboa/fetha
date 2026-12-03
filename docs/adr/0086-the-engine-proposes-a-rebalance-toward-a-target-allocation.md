@@ -210,5 +210,6 @@ carries the version that computed it in `provenance.engineVersion`, and a later 
   round lot, so nothing is bought; cash ends at R$ 21.282,07 and its drift moves from 0,000000 to
   +0,065156. Run again on that result, it proposes no trades.
 - So `outsideBand: true` with `trades: []` is a reachable steady state: stranded proceeds, an
-  unaffordable lot, or `buy_only` with cash under its target. The edge treats it as nothing
+  unaffordable lot, a sale whose costs would eat its value, or `buy_only` with cash under its
+  target. The edge treats it as nothing
   actionable (no signal), not as a failure.

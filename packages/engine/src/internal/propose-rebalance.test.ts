@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CostModel } from "@fetha/contracts";
 import type { ProposeRebalanceInput, RebalanceAsset, RebalanceProposal, Result } from "../api";
 import { centavos, decimalString, quantity } from "../test/support";
-import { codeUnitCompare, proposeRebalance } from "./propose-rebalance";
+import { proposeRebalance } from "./propose-rebalance";
 
 const provenanceBase = {
   engineVersion: "0.1.0",
@@ -413,15 +413,6 @@ describe("proposeRebalance cash, costs and minimum trade", () => {
     });
     expect(proposal.trades).toEqual([]);
     expect(proposal.cash.weightBefore).toBe("1.000000");
-  });
-});
-
-describe("codeUnitCompare", () => {
-  it("orders tickers by UTF-16 code unit, independent of locale", () => {
-    expect(codeUnitCompare("ITUB4", "PETR4")).toBe(-1);
-    expect(codeUnitCompare("PETR4", "ITUB4")).toBe(1);
-    expect(codeUnitCompare("PETR4", "PETR4")).toBe(0);
-    expect(["b", "B", "a"].sort(codeUnitCompare)).toEqual(["B", "a", "b"]);
   });
 });
 

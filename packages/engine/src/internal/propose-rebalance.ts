@@ -21,6 +21,7 @@ import {
 } from "./decimal";
 import { err, invalidInput } from "./errors";
 import { fillCosts } from "./fill-pricing";
+import { codeUnitCompare } from "./order";
 import type { ProvenanceBase } from "./provenance";
 import { toCentavos, toQuantity } from "./scalars";
 
@@ -197,10 +198,6 @@ function buyTrades(
     }
   }
   return trades;
-}
-
-export function codeUnitCompare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function ratio(value: Decimal): DecimalString {
