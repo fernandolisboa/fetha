@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { conditionIndicators, conditionSchema } from "./condition";
+import { conditionIndicators, conditionSchema, type Condition } from "./condition";
 import { forexTimeframeSchema } from "./forex";
 import {
   indicatorSpecSchema,
@@ -13,8 +13,6 @@ import { leftOpenUnitIntervalSchema, positiveDecimalSchema } from "./scalars";
 // over the shared condition language, not a second DSL. It shares
 // `Condition`, `Operand` and `IndicatorSpec` with the B3 `StrategyDefinition`
 // and nothing else, so none of this file redefines them.
-
-export const forexLevelKinds = ["atr", "pips", "indicator"] as const;
 
 const forexAtrLevelSchema = z.strictObject({
   kind: z.literal("atr"),
@@ -48,14 +46,6 @@ const priceUnitIndicatorKinds = new Set<IndicatorSpec["kind"]>([
   "bollinger_upper",
   "bollinger_lower",
 ]);
-
-export const forexExitRuleKinds = [
-  "stop",
-  "target",
-  "opposite_signal",
-  "time",
-  "condition",
-] as const;
 
 export const forexExitRuleSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("stop"), level: forexLevelSchema }),
@@ -99,6 +89,44 @@ function sideAtrLevelLengths(side: ForexSideRules): number[] {
     }
     return [];
   });
+}
+
+function conditionConstants(condition: Condition): string[] {
+  switch (condition.kind) {
+    case "compare":
+      return [condition.left, condition.right].flatMap((operand) =>
+        operand.kind === "constant" ? [operand.value] : [],
+      );
+    case "not":
+      return conditionConstants(condition.condition);
+    case "and":
+    case "or":
+      return condition.conditions.flatMap(conditionConstants);
+  }
+}
+
+function sideDecimals(side: ForexSideRules): string[] {
+  const conditions = [
+    side.entry,
+    ...side.exit.flatMap((rule) => (rule.kind === "condition" ? [rule.condition] : [])),
+  ];
+  const levels = side.exit.flatMap((rule): string[] => {
+    if (rule.kind !== "stop" && rule.kind !== "target") return [];
+    switch (rule.level.kind) {
+      case "pips":
+        return [rule.level.pips];
+      case "atr":
+        return [rule.level.multiple];
+      case "indicator":
+        return [];
+    }
+  });
+  const deviations = sideIndicators(side).flatMap((indicator) =>
+    indicator.kind === "bollinger_upper" || indicator.kind === "bollinger_lower"
+      ? [indicator.deviations]
+      : [],
+  );
+  return [...conditions.flatMap(conditionConstants), ...levels, ...deviations];
 }
 
 function countExitKind(side: ForexSideRules, kind: ForexExitRule["kind"]): number {
@@ -191,20 +219,33 @@ export type ForexStrategyDefinition = z.infer<typeof forexStrategyDefinitionSche
 // docs/adr/0049: the write edge (actions, editor) parses with this schema;
 // stored definitions keep parsing with `forexStrategyDefinitionSchema`, so a
 // bound added later never makes an existing strategy unreadable.
-export const forexStrategyDefinitionInputSchema = forexStrategyDefinitionSchema.refine(
-  (definition) => {
-    const sides = [definition.long, definition.short].filter(
-      (side): side is ForexSideRules => side !== undefined,
-    );
-    const indicators = sides.flatMap(sideIndicators);
-    const atrLevelLengths = sides.flatMap(sideAtrLevelLengths);
-    return (
-      indicators.every(isWithinIndicatorBounds) &&
-      atrLevelLengths.every((length) => length <= MAX_INDICATOR_LENGTH)
-    );
-  },
-  { message: "indicator parameters exceed their bounds" },
-);
+// The engine refuses a longer decimal string anywhere in a forex input (ADR-0089 section 5): it
+// would be re-parsed at every bar of a run.
+export const MAX_FOREX_DECIMAL_LENGTH = 32;
+
+const definedSides = (definition: ForexStrategyDefinition): ForexSideRules[] =>
+  [definition.long, definition.short].filter((side): side is ForexSideRules => side !== undefined);
+
+export const forexStrategyDefinitionInputSchema = forexStrategyDefinitionSchema
+  .refine(
+    (definition) => {
+      const sides = definedSides(definition);
+      const indicators = sides.flatMap(sideIndicators);
+      const atrLevelLengths = sides.flatMap(sideAtrLevelLengths);
+      return (
+        indicators.every(isWithinIndicatorBounds) &&
+        atrLevelLengths.every((length) => length <= MAX_INDICATOR_LENGTH)
+      );
+    },
+    { message: "indicator parameters exceed their bounds" },
+  )
+  .refine(
+    (definition) =>
+      [...definedSides(definition).flatMap(sideDecimals), definition.sizing.fraction].every(
+        (value) => value.length <= MAX_FOREX_DECIMAL_LENGTH,
+      ),
+    { message: `decimal values must be at most ${String(MAX_FOREX_DECIMAL_LENGTH)} characters` },
+  );
 
 export const forexStrategyEvidenceLevels = ["documented", "weak"] as const;
 export const forexStrategyEvidenceSchema = z.enum(forexStrategyEvidenceLevels);
@@ -215,7 +256,12 @@ export type ForexStrategyEvidence = z.infer<typeof forexStrategyEvidenceSchema>;
 // `http:` included, fails here rather than at the point it is rendered.
 export const forexStrategyReferenceSchema = z.strictObject({
   title: z.string().min(1),
-  url: z.url({ protocol: /^https$/ }).optional(),
+  url: z
+    .url({ protocol: /^https$/ })
+    .refine((url) => /^https:\/\/[^/?#@\s]+([/?#]|$)/.test(url), {
+      message: "must start with https:// and a host, with no user info",
+    })
+    .optional(),
   section: z.string().min(1),
   readOn: z.iso.date(),
 });

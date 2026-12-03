@@ -6,8 +6,6 @@ import { assertDefined } from "./invariant";
 import { mean, MIN_ANNUALIZED_SESSIONS, sampleStdev } from "./return-stats";
 import { toCentavos } from "./scalars";
 
-export { MIN_ANNUALIZED_SESSIONS };
-
 const SESSIONS_PER_YEAR = 252;
 
 export type MetricsInput = {

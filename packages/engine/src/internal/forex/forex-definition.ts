@@ -10,11 +10,15 @@ import type { EngineError } from "../../api";
 import { collectSpecsFromCondition } from "../collect-indicator-specs";
 import { invalidInput } from "../errors";
 import { forexTimeframes } from "./forex-calendar";
-import { positiveDecimalError } from "./forex-input";
+import { parseDecimalInput, positiveDecimalError, unitIntervalError } from "./forex-input";
 
 const PATH = "config.strategy.definition";
 const MAX_EXITS_PER_SIDE = 10;
 const MAX_TIME_EXIT_BARS = 500;
+const MAX_NAME_LENGTH = 120;
+// `MAX_CONDITION_DEPTH` in `@fetha/contracts`'s `condition.ts`, by value: every walk over a
+// condition below recurses, so a deeper one must be refused before any of them runs.
+const MAX_CONDITION_DEPTH = 6;
 
 const SIDE_NAMES = ["long", "short"] as const;
 
@@ -60,7 +64,40 @@ function indicatorBoundsError(indicator: IndicatorSpec, path: string): EngineErr
   }
 }
 
+function exceedsDepth(condition: Condition, depth: number): boolean {
+  if (depth > MAX_CONDITION_DEPTH) return true;
+  switch (condition.kind) {
+    case "compare":
+      return false;
+    case "not":
+      return exceedsDepth(condition.condition, depth + 1);
+    case "and":
+    case "or":
+      return condition.conditions.some((child) => exceedsDepth(child, depth + 1));
+  }
+}
+
+function conditionConstants(condition: Condition): string[] {
+  switch (condition.kind) {
+    case "compare":
+      return [condition.left, condition.right].flatMap((operand) =>
+        operand.kind === "constant" ? [operand.value] : [],
+      );
+    case "not":
+      return conditionConstants(condition.condition);
+    case "and":
+    case "or":
+      return condition.conditions.flatMap(conditionConstants);
+  }
+}
+
 function conditionBoundsError(condition: Condition, path: string): EngineError | null {
+  if (exceedsDepth(condition, 1)) {
+    return invalidInput(path, `a condition is at most ${String(MAX_CONDITION_DEPTH)} levels deep`);
+  }
+  if (conditionConstants(condition).some((value) => parseDecimalInput(value) === null)) {
+    return invalidInput(path, "a constant must be a decimal of at most 32 characters");
+  }
   for (const indicator of collectSpecsFromCondition(condition)) {
     const error = indicatorBoundsError(indicator, path);
     if (error) return error;
@@ -103,26 +140,32 @@ function exitBoundsError(rule: ForexExitRule, path: string): EngineError | null 
 
 // The bounds `forexStrategyDefinitionSchema` parses before it refines.
 function boundsError(definition: ForexStrategyDefinition): EngineError | null {
-  if (!(forexTimeframes as readonly string[]).includes(definition.timeframe)) {
-    return invalidInput(`${PATH}.timeframe`, `not a forex timeframe: ${definition.timeframe}`);
+  const instrument: string = definition.instrument;
+  if (instrument !== "fx_pair") return invalidInput(`${PATH}.instrument`, "must be fx_pair");
+  const name: unknown = definition.name;
+  if (typeof name !== "string" || name.length < 1 || name.length > MAX_NAME_LENGTH) {
+    return invalidInput(`${PATH}.name`, `must be from 1 to ${String(MAX_NAME_LENGTH)} characters`);
   }
-  for (const name of SIDE_NAMES) {
-    const side = definition[name];
+  if (!(forexTimeframes as readonly string[]).includes(definition.timeframe)) {
+    return invalidInput(`${PATH}.timeframe`, "not a forex timeframe");
+  }
+  for (const sideName of SIDE_NAMES) {
+    const side = definition[sideName];
     if (!side) continue;
-    const entryError = conditionBoundsError(side.entry, `${PATH}.${name}.entry`);
+    const entryError = conditionBoundsError(side.entry, `${PATH}.${sideName}.entry`);
     if (entryError) return entryError;
     if (side.exit.length > MAX_EXITS_PER_SIDE) {
       return invalidInput(
-        `${PATH}.${name}.exit`,
+        `${PATH}.${sideName}.exit`,
         `at most ${String(MAX_EXITS_PER_SIDE)} exit rules`,
       );
     }
     for (const [index, rule] of side.exit.entries()) {
-      const error = exitBoundsError(rule, `${PATH}.${name}.exit[${String(index)}]`);
+      const error = exitBoundsError(rule, `${PATH}.${sideName}.exit[${String(index)}]`);
       if (error) return error;
     }
   }
-  return null;
+  return unitIntervalError(definition.sizing.fraction, `${PATH}.sizing.fraction`);
 }
 
 function sideCoherenceError(

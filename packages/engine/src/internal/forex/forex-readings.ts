@@ -11,19 +11,12 @@ import { sma } from "../indicators/sma";
 import type { PriceBar } from "../indicators/atr";
 import { invariant } from "../invariant";
 
-const parsedBars = new WeakMap<readonly Candle[], PriceBar[]>();
-
-function priceBarsOf(bars: readonly Candle[]): PriceBar[] {
-  let parsed = parsedBars.get(bars);
-  if (!parsed) {
-    parsed = bars.map((bar) => ({
-      high: parseDecimal(bar.high),
-      low: parseDecimal(bar.low),
-      close: parseDecimal(bar.close),
-    }));
-    parsedBars.set(bars, parsed);
-  }
-  return parsed;
+export function toPriceBars(candles: readonly Candle[]): PriceBar[] {
+  return candles.map((candle) => ({
+    high: parseDecimal(candle.high),
+    low: parseDecimal(candle.low),
+    close: parseDecimal(candle.close),
+  }));
 }
 
 function priceReading(value: Decimal | null, scale: number): DecimalString | null {
@@ -38,14 +31,14 @@ function priceReading(value: Decimal | null, scale: number): DecimalString | nul
 // no forex meaning (section 2): a forex strategy's indicators never include it.
 export function forexReadingAt(
   indicator: IndicatorSpec,
-  bars: readonly Candle[],
+  bars: readonly PriceBar[],
   position: number,
   pipetteScale: number,
 ): DecimalString | null {
   invariant(indicator.kind !== "iv_rank", "forexReadingAt: iv_rank does not exist for forex");
   const needed = warmUpCandleCount(indicator);
   if (position + 1 < needed) return null;
-  const window = priceBarsOf(bars).slice(position + 1 - needed, position + 1);
+  const window = bars.slice(position + 1 - needed, position + 1);
   switch (indicator.kind) {
     case "sma":
       return priceReading(
@@ -91,7 +84,7 @@ export function forexReadingAt(
 // recomputing a reading per occurrence.
 export function forexReadingsAt(
   indicators: readonly IndicatorSpec[],
-  bars: readonly Candle[],
+  bars: readonly PriceBar[],
   position: number,
   pipetteScale: number,
 ): ReadonlyMap<string, DecimalString | null> {

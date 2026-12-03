@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  forexStrategyDefinitionInputSchema,
   forexStrategyDefinitionSchema,
   type Condition,
   type DecimalString,
@@ -255,5 +256,51 @@ describe("forex coherence conformance: contracts vs engine (ADR-0089 section 1)"
       path: prefixed(first?.path ?? []),
       message: first?.message,
     });
+  });
+});
+
+// The schema's own bounds, which the engine does not trust either. Contracts and engine both
+// refuse; the messages are each side's own, and the paths agree up to a prefix: a bound inside a
+// condition is reported at the condition by the engine, and a write-edge refine at the document
+// by the schema.
+const boundFixtures: { name: string; definition: ForexStrategyDefinition }[] = [
+  {
+    name: "an indicator of length 0 inside an entry condition",
+    definition: definition({
+      long: { entry: closeAbove({ kind: "sma", length: 0 }), exit: [STOP] },
+    }),
+  },
+  {
+    name: "a time exit of 0 bars",
+    definition: definition({ long: side(STOP, { kind: "time", bars: 0 }) }),
+  },
+  {
+    name: "an atr multiple of 0",
+    definition: definition({
+      short: side({ kind: "stop", level: { kind: "atr", length: 14, multiple: decimal("0") } }),
+    }),
+  },
+  {
+    name: "a pips level of 33 characters",
+    definition: definition({
+      long: side({ kind: "stop", level: { kind: "pips", pips: decimal(`1.${"0".repeat(31)}`) } }),
+    }),
+  },
+  {
+    name: "an empty name",
+    definition: { ...definition({ long: side(STOP) }), name: "" },
+  },
+];
+
+describe("forex bound conformance: contracts and engine both refuse (ADR-0089 section 1)", () => {
+  it.each(boundFixtures)("$name", async ({ definition: value }) => {
+    const contracts = forexStrategyDefinitionInputSchema.safeParse(value);
+    const { definitionError } = await engineDefinitionError(value);
+
+    expect(contracts.success).toBe(false);
+    expect(definitionError).not.toBeNull();
+    const schemaPath = prefixed(contracts.error?.issues[0]?.path ?? []);
+    const enginePath = definitionError?.path ?? "";
+    expect(schemaPath.startsWith(enginePath) || enginePath.startsWith(schemaPath)).toBe(true);
   });
 });

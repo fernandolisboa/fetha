@@ -160,6 +160,23 @@ describe("the forex reference strategy catalog (docs/adr/0089 section 11)", () =
     }
   });
 
+  it("is frozen all the way down: no request can change the catalog another user reads", () => {
+    const entry = entryById("fx-trend-sma-50-200");
+    const mutable = entry as unknown as {
+      definition: { name: string; long: { exit: unknown[] } };
+      references: unknown[];
+    };
+
+    expect(() => {
+      mutable.definition.name = "changed";
+    }).toThrow(TypeError);
+    expect(() => mutable.definition.long.exit.push({ kind: "opposite_signal" })).toThrow(TypeError);
+    expect(() => mutable.references.pop()).toThrow(TypeError);
+    expect(() => (forexStrategyCatalog as unknown as unknown[]).pop()).toThrow(TypeError);
+    expect(entryById("fx-trend-sma-50-200").definition.name).toBe(entry.definition.name);
+    expect(entry.definition.long?.exit).toHaveLength(2);
+  });
+
   it("finds an entry by id and nothing for an unknown one", () => {
     expect(forexStrategyById("fx-trend-sma-50-200")?.definition.name).toBeDefined();
     expect(forexStrategyById("nope")).toBeNull();

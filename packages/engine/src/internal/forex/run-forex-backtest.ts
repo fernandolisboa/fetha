@@ -43,6 +43,7 @@ import { evaluateCondition, type ConditionContext } from "../condition-evaluator
 import { parseDecimal, toDecimalString } from "../decimal";
 import { err, invalidInput } from "../errors";
 import { instantMs, isAfter } from "../instant";
+import type { PriceBar } from "../indicators/atr";
 import { assertDefined, assertPresent, invariant } from "../invariant";
 import {
   forexCandleSlotsInRange,
@@ -59,16 +60,11 @@ import {
   referencedInstruments,
   type ConversionRouteStep,
 } from "./conversion";
-import {
-  accountError,
-  instrumentError,
-  MAX_FOREX_UNITS,
-  parseDecimalInput,
-  unitIntervalError,
-} from "./forex-input";
+import { accountError, instrumentError, MAX_FOREX_UNITS, parseDecimalInput } from "./forex-input";
 import { orderedNotes } from "./forex-notes";
-import { forexReadingsAt } from "./forex-readings";
+import { forexReadingsAt, toPriceBars } from "./forex-readings";
 import { forexDefinitionError } from "./forex-definition";
+import { readingWorkError } from "./forex-reading-work";
 import { forexViewError } from "./forex-view";
 import { accountMoneyOf, roundToMinorUnits, toMajorUnits } from "./money";
 import {
@@ -183,6 +179,7 @@ type Loop = {
   stopOutLevel: Decimal;
   indicators: IndicatorSpec[];
   candles: Candle[];
+  priceBars: PriceBar[];
 };
 
 type LoopState = {
@@ -201,7 +198,7 @@ type LoopState = {
 };
 
 function periodDateError(date: SessionDate, path: string): EngineError | null {
-  if (!parseSessionDate(date)) return invalidInput(path, `not a date: ${date}`);
+  if (!parseSessionDate(date)) return invalidInput(path, "not a date");
   if (date < FIRST_PERIOD_DATE || date > LAST_PERIOD_DATE) {
     return invalidInput(path, `must be from ${FIRST_PERIOD_DATE} to ${LAST_PERIOD_DATE}`);
   }
@@ -210,6 +207,39 @@ function periodDateError(date: SessionDate, path: string): EngineError | null {
 
 function underConfig(error: EngineError | null): EngineError | null {
   return error?.code === "invalid_input" ? { ...error, path: `config.${error.path}` } : error;
+}
+
+function slotsPerSession(timeframe: ForexStrategyDefinition["timeframe"]): number {
+  switch (timeframe) {
+    case "60m":
+      return 24;
+    case "240m":
+      return 6;
+    case "D1":
+      return 1;
+  }
+}
+
+// The curve, the walk-forward windows and the missing-bar count all scale with the period's
+// slots, not with the bars a view holds: two bars decades apart must not buy a curve of decades.
+const MAX_PERIOD_SLOTS = 2 * MAX_FOREX_BACKTEST_BARS;
+
+function periodSpanError(
+  period: ForexBacktestConfig["period"],
+  timeframe: ForexStrategyDefinition["timeframe"],
+): EngineError | null {
+  const perSession = slotsPerSession(timeframe);
+  let slots = 0;
+  for (let date = period.from; date <= period.to; date = addDays(date, 1)) {
+    if (forexSessionForDate(date)) slots += perSession;
+    if (slots > MAX_PERIOD_SLOTS) {
+      return invalidInput(
+        "config.period",
+        `the period holds more than ${String(MAX_PERIOD_SLOTS)} slots of the strategy's timeframe`,
+      );
+    }
+  }
+  return null;
 }
 
 function configError(config: ForexBacktestConfig): EngineError | null {
@@ -247,11 +277,9 @@ function configError(config: ForexBacktestConfig): EngineError | null {
       "a walk-forward window must be a positive whole number of sessions",
     );
   }
-  const definitionError = forexDefinitionError(config.strategy.definition);
-  if (definitionError) return definitionError;
-  return unitIntervalError(
-    config.strategy.definition.sizing.fraction,
-    "config.strategy.definition.sizing.fraction",
+  return (
+    forexDefinitionError(config.strategy.definition) ??
+    periodSpanError(period, config.strategy.definition.timeframe)
   );
 }
 
@@ -367,7 +395,7 @@ function readingOf(readings: Readings, spec: IndicatorSpec): DecimalString | nul
 }
 
 function readingsAt(loop: Loop, position: number): BarReadings {
-  const readings = forexReadingsAt(loop.indicators, loop.candles, position, loop.pipetteScale);
+  const readings = forexReadingsAt(loop.indicators, loop.priceBars, position, loop.pipetteScale);
   const candle = assertDefined(loop.candles[position], "walkForexBars: a bar at each position");
   return {
     readings,
@@ -632,7 +660,9 @@ function closeOperation(
   const swap = loop.instrument.swap ? operation.swapAmount : null;
   const pnl = pricePnl.add(swap ?? 0);
   state.cash = state.cash.add(pnl);
-  if (state.cash.lt(0)) state.negativeCash = true;
+  // ADR-0089 section 5, step 6: the period_end close is a valuation, not a trade, and the run
+  // does not go on after it; `non_positive_equity` reports a run that ends below zero.
+  if (state.cash.lt(0) && close.reason !== "period_end") state.negativeCash = true;
   state.closed.push({
     operation,
     closedAt: close.at,
@@ -859,9 +889,7 @@ function fillAtOpen(loop: Loop, state: LoopState, bar: Bar): EngineError | null 
   return pending ? openOperation(loop, state, pending, bar) : null;
 }
 
-type Touch =
-  | { reason: "stop"; reference: Decimal }
-  | { reason: "target"; reference: Decimal; atOpen: boolean };
+type Touch = { reason: "stop" | "target"; reference: Decimal; atOpen: boolean };
 
 // Whether `price` has reached the operation's stop or target level, from the side the level
 // rests on, the same rule `levelPrice` places levels by.
@@ -875,7 +903,7 @@ function reaches(side: Side, role: "stop" | "target", price: Decimal, level: Dec
 function touchInBar(state: LoopState, operation: OpenOperation, candle: Candle): Touch | null {
   const { side, stop, target } = operation;
   const open = parseDecimal(candle.open);
-  if (reaches(side, "stop", open, stop)) return { reason: "stop", reference: open };
+  if (reaches(side, "stop", open, stop)) return { reason: "stop", reference: open, atOpen: true };
   if (target && reaches(side, "target", open, target)) {
     return { reason: "target", reference: target, atOpen: true };
   }
@@ -884,7 +912,7 @@ function touchInBar(state: LoopState, operation: OpenOperation, candle: Candle):
   const targetReached = target !== null && reaches(side, "target", favourable, target);
   if (reaches(side, "stop", adverse, stop)) {
     if (targetReached) state.intrabarStopAssumedBars += 1;
-    return { reason: "stop", reference: stop };
+    return { reason: "stop", reference: stop, atOpen: false };
   }
   return targetReached ? { reason: "target", reference: target, atOpen: false } : null;
 }
@@ -906,6 +934,8 @@ function stoppedOutAt(
     .add(round(priceMoveAmount(operation.side, operation.entry, price, operation.units, c)))
     .add(operation.swapAmount);
   const usedMargin = round(marginRequired(notionalAmount(operation.units, price, c), loop.margin));
+  // `markForexAccount`'s rule: a used margin of zero minor units has no margin level to fall.
+  if (usedMargin.isZero()) return { ok: true, value: false };
   return { ok: true, value: equity.lte(loop.stopOutLevel.times(usedMargin)) };
 }
 
@@ -946,7 +976,11 @@ function exitInsideBar(
   const out = stoppedOutAt(loop, state, operation, testAt, bar.open);
   if (!out.ok) return out.error;
   if (out.value) {
-    return closeInsideBar(loop, state, operation, bar, { reason: "stop_out", reference: extreme });
+    // A bar that opened through the stop was out at its first price, where the stop itself
+    // would have filled; one that reached either level later is out at its extreme (ADR-0088
+    // section 6).
+    const reference = touch?.reason === "stop" && touch.atOpen ? touch.reference : extreme;
+    return closeInsideBar(loop, state, operation, bar, { reason: "stop_out", reference });
   }
   return touch ? closeInsideBar(loop, state, operation, bar, touch) : null;
 }
@@ -1090,6 +1124,9 @@ export function walkForexBars(input: RunForexBacktestInput): Result<ForexBarLoop
 
   const bars = barsOf(view.candles, pair, definition.timeframe, end);
   if (!bars.ok) return bars;
+  const indicators = definitionIndicators(definition);
+  const tooMuchWork = readingWorkError(indicators, bars.value.length);
+  if (tooMuchWork) return err(tooMuchWork);
   const first = bars.value.findIndex((bar) => bar.candle.session >= period.from);
   if (first === -1) {
     return err({
@@ -1122,8 +1159,9 @@ export function walkForexBars(input: RunForexBacktestInput): Result<ForexBarLoop
     tradeStep: new Decimal(instrument.minimumTradeSize ?? forexDefaults.minimumTradeSize),
     margin: resolveMarginBasis(instrument),
     stopOutLevel: new Decimal(config.account.stopOutLevel ?? forexDefaults.stopOutLevel),
-    indicators: definitionIndicators(definition),
+    indicators,
     candles: bars.value.map((bar) => bar.candle),
+    priceBars: toPriceBars(bars.value.map((bar) => bar.candle)),
   };
   const state: LoopState = {
     cash: new Decimal(config.initialCapital),

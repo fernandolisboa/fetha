@@ -173,8 +173,6 @@ export {
 } from "./backtest-report";
 export { catalogEntrySchema, catalogSchema, type CatalogEntry } from "./catalog-entry";
 export {
-  forexExitRuleKinds,
-  forexLevelKinds,
   forexLevelSchema,
   forexSideRulesSchema,
   forexStrategyCatalogEntrySchema,

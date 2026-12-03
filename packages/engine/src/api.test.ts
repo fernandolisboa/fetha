@@ -22,7 +22,7 @@ import {
   fillSources,
   forexCloseReasons,
   forexDefaults,
-  forexLevelKinds,
+  forexSignalLevelKinds,
   forexMarginSources,
   forexMissedEntryReasons,
   forexSizeLimits,
@@ -72,7 +72,7 @@ import {
   type ForexBacktestRun,
   type ForexCalendar,
   type ForexCloseReason,
-  type ForexLevelKind,
+  type ForexSignalLevelKind,
   type ForexMarginSource,
   type ForexMissedEntryReason,
   type ForexOperationPricing,
@@ -545,8 +545,8 @@ describe("closed vocabularies", () => {
       (typeof forexMissedEntryReasons)[number]
     >().toEqualTypeOf<ForexMissedEntryReason>();
     expect(forexMissedEntryReasons).toEqual(["conflicting_sides", "levels_crossed", "unsizeable"]);
-    expectTypeOf<(typeof forexLevelKinds)[number]>().toEqualTypeOf<ForexLevelKind>();
-    expect(forexLevelKinds).toEqual(["distance", "level"]);
+    expectTypeOf<(typeof forexSignalLevelKinds)[number]>().toEqualTypeOf<ForexSignalLevelKind>();
+    expect(forexSignalLevelKinds).toEqual(["distance", "level"]);
     expect(MAX_FOREX_BACKTEST_BARS).toBe(20000);
   });
 
@@ -589,7 +589,7 @@ describe("closed vocabularies", () => {
     ["forexSizeLimits", forexSizeLimits],
     ["forexCloseReasons", forexCloseReasons],
     ["forexMissedEntryReasons", forexMissedEntryReasons],
-    ["forexLevelKinds", forexLevelKinds],
+    ["forexSignalLevelKinds", forexSignalLevelKinds],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });

@@ -3,14 +3,12 @@ import { describe, expect, it } from "vitest";
 import type {
   Condition,
   ForexExitRule,
-  ForexSideRules,
   ForexStrategyDefinition,
   IndicatorSpec,
   SessionDate,
 } from "@fetha/contracts";
 import {
   MAX_FOREX_BACKTEST_BARS,
-  type AccountMoney,
   type Candle,
   type ForexBacktestConfig,
   type ForexSimulatedOperation,
@@ -19,104 +17,35 @@ import {
 import { decimalString } from "../../test/support";
 import {
   FOREX_PROVENANCE_BASE,
+  backtestConfig as config,
+  closeAbove,
+  closeBelow,
+  closeOf,
+  forexDefinition as definition,
   forexQuote,
   forexView,
   minorUnits,
+  ohlcCandle as candle,
+  openOf,
+  pipsStop,
   units,
+  usd,
 } from "../../test/forex-support";
 import { forexCandleSlotsInRange, forexSessionsInRange } from "./calendar";
+import { markForexAccount } from "./mark-forex-account";
 import { priceForexOperation } from "./price-forex-operation";
 import { walkForexBars } from "./run-forex-backtest";
 
 const PAIR = "EURUSD";
 const INITIAL_CAPITAL = 1_000_000;
 
-// Every date below is in July 2024, inside US daylight saving time (UTC-4), so 17:00 New York is
-// 21:00Z: the session dated D opens at 21:00Z on the calendar day before D and closes at 21:00Z
-// on D (ADR-0088 section 1), Monday's session opening on Sunday.
-const closeOf = (date: string): string => `${date}T21:00:00.000Z`;
-const openOf = (date: string): string =>
-  closeOf(new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10));
-
-function candle(
-  date: SessionDate,
-  ohlc: string,
-  rest: Partial<Pick<Candle, "timeframe" | "asOf">> = {},
-): Candle {
-  const [open, high, low, close] = ohlc.split(" ").map(decimalString);
-  if (!open || !high || !low || !close) throw new Error(`candle: four prices expected: ${ohlc}`);
-  return {
-    ticker: PAIR,
-    timeframe: rest.timeframe ?? "D1",
-    session: date,
-    asOf: rest.asOf ?? closeOf(date),
-    open,
-    high,
-    low,
-    close,
-    tradedQuantity: 0,
-  };
-}
-
-const usd = (minor: number): AccountMoney => ({ currency: "USD", minorUnits: minorUnits(minor) });
-
 function mark(session: SessionDate, cash: number, equity: number, held: boolean) {
   return { session, at: closeOf(session), cash: usd(cash), equity: usd(equity), held };
 }
 
-function closeCompare(comparator: ">" | "<", value: string): Condition {
-  return {
-    kind: "compare",
-    left: { kind: "price", field: "close" },
-    comparator,
-    right: { kind: "constant", value: decimalString(value) },
-  };
-}
-const closeAbove = (value: string): Condition => closeCompare(">", value);
-const closeBelow = (value: string): Condition => closeCompare("<", value);
-
-const pipsStop = (pips: string): ForexExitRule => ({
-  kind: "stop",
-  level: { kind: "pips", pips: decimalString(pips) },
-});
 const conditionExit = (condition: Condition): ForexExitRule => ({ kind: "condition", condition });
 const timeExit = (bars: number): ForexExitRule => ({ kind: "time", bars });
 const oppositeSignal: ForexExitRule = { kind: "opposite_signal" };
-
-function definition(sides: {
-  long?: ForexSideRules;
-  short?: ForexSideRules;
-  timeframe?: ForexStrategyDefinition["timeframe"];
-}): ForexStrategyDefinition {
-  return {
-    instrument: "fx_pair",
-    name: "test",
-    timeframe: sides.timeframe ?? "D1",
-    ...(sides.long ? { long: sides.long } : {}),
-    ...(sides.short ? { short: sides.short } : {}),
-    sizing: { kind: "fixed_risk", fraction: decimalString("0.02") },
-  };
-}
-
-// Zero spread, zero slippage and no swap rates: the frictionless run ADR-0089 section 6 prices
-// with every cost at zero. Until sizing by risk arrives every operation holds the minimum trade
-// size, 1,000 units by default.
-function config(
-  strategy: ForexStrategyDefinition,
-  period: { from: SessionDate; to: SessionDate },
-  overrides: Partial<ForexBacktestConfig> = {},
-): ForexBacktestConfig {
-  return {
-    strategy: { id: "fx-test", definition: strategy },
-    instrument: { pair: PAIR, spreadPips: decimalString("0") },
-    account: { currency: "USD" },
-    period,
-    initialCapital: minorUnits(INITIAL_CAPITAL),
-    slippagePips: decimalString("0"),
-    walkForward: null,
-    ...overrides,
-  };
-}
 
 function run(view: MarketView, backtestConfig: ForexBacktestConfig) {
   const result = walkForexBars({ view, config: backtestConfig });
@@ -938,6 +867,37 @@ describe("walkForexBars: the bars it walks (section 5, Inputs and Bars)", () => 
       path: "config.strategy.definition.timeframe",
     },
     {
+      name: "a constant that is not a decimal, which used to throw from the condition evaluator",
+      overrides: {
+        strategy: {
+          id: "fx-test",
+          definition: {
+            ...strategy,
+            long: {
+              entry: {
+                kind: "compare",
+                left: { kind: "price", field: "close" },
+                comparator: ">",
+                right: { kind: "constant", value: "abc" as never },
+              },
+              exit: [pipsStop("50")],
+            },
+          },
+        },
+      },
+      path: "config.strategy.definition.long.entry",
+    },
+    {
+      name: "a spread of 33 characters",
+      overrides: { instrument: { pair: PAIR, spreadPips: decimalString(`1.${"0".repeat(31)}`) } },
+      path: "config.instrument.spreadPips",
+    },
+    {
+      name: "a slippage of 33 characters",
+      overrides: { slippagePips: decimalString(`0.${"5".repeat(31)}`) },
+      path: "config.slippagePips",
+    },
+    {
       name: "a walk-forward window of zero sessions",
       overrides: { walkForward: { windowSessions: 0 } },
       path: "config.walkForward.windowSessions",
@@ -1729,9 +1689,9 @@ describe("walkForexBars: stop-out (ADR-0089 section 8)", () => {
     expect(result.negativeCash).toBe(true);
   });
 
-  it("tests a gap through the stop at the open, the stop's reference, and stops the account out at the extreme", () => {
+  it("stops the account out at the open when the bar gaps through the stop and it is out there", () => {
     // At the open, 0.9900: equity 10,000.00 - 0.11665 x 99,000 = -1,548.35 USD, out. It sells at
-    // the low: 0.9850 - 0.00015 = 0.98485, -0.1218 x 99,000 = -12,058.20 USD.
+    // the open as a market fill: 0.9900 - 0.00015 = 0.98985, -0.1168 x 99,000 = -11,563.20 USD.
     const result = run(
       forexView({
         candles: [...lead, fillBar, candle("2024-07-04", "0.9900 0.9950 0.9850 0.9900")],
@@ -1741,10 +1701,10 @@ describe("walkForexBars: stop-out (ADR-0089 section 8)", () => {
     expect(result.operations).toMatchObject([
       {
         closedAt: closeOf("2024-07-04"),
-        exitReference: "0.98500",
-        exit: "0.98485",
+        exitReference: "0.99000",
+        exit: "0.98985",
         closeReason: "stop_out",
-        pnl: usd(-1_205_820),
+        pnl: usd(-1_156_320),
       },
     ]);
     expect(result.negativeCash).toBe(true);
@@ -2414,5 +2374,243 @@ describe("walkForexBars: warm-up stays flat (ADR-0089 section 9, The curve)", ()
     expect(result.firstTradableSession).toBeNull();
     expect(result.signalAtEnd).toBeNull();
     expect(result.operations).toEqual([]);
+  });
+});
+
+describe("walkForexBars: the period is bounded by its slots (2 x MAX_FOREX_BACKTEST_BARS)", () => {
+  const flat = "1.1000 1.1000 1.1000 1.1000";
+  const longOnly = (timeframe: "60m" | "240m" | "D1") =>
+    definition({ long: { entry: closeAbove("2"), exit: [pipsStop("50")] }, timeframe });
+  const nthSessionFrom = (from: string, count: number): string => {
+    const sessions = forexSessionsInRange(from, "2099-12-31").slice(0, count);
+    const last = sessions.at(-1);
+    if (sessions.length !== count || !last) throw new Error("test setup: too few sessions");
+    return last.date;
+  };
+  const runFor = (timeframe: "60m" | "240m" | "D1", from: string, to: string) =>
+    walkForexBars({
+      view: forexView({ candles: [] }),
+      config: config(longOnly(timeframe), { from, to }),
+    });
+  const periodRefusal = {
+    ok: false,
+    error: { code: "invalid_input", path: "config.period" },
+  };
+
+  it.each([
+    { timeframe: "60m" as const, admitted: 1_666 },
+    { timeframe: "240m" as const, admitted: 6_666 },
+  ])(
+    "$timeframe: $admitted whole sessions fit under 40,000 slots, one more does not",
+    ({ timeframe, admitted }) => {
+      const from = "2000-01-03";
+      const fits = runFor(timeframe, from, nthSessionFrom(from, admitted));
+      expect(fits).toMatchObject({ ok: false, error: { code: "insufficient_data" } });
+      expect(runFor(timeframe, from, nthSessionFrom(from, admitted + 1))).toMatchObject(
+        periodRefusal,
+      );
+    },
+  );
+
+  it("D1: every session from 1987 to 2099 fits, so the bound never refuses a daily period", () => {
+    expect(runFor("D1", "1987-01-02", "2099-12-31")).toMatchObject({
+      ok: false,
+      error: { code: "insufficient_data" },
+    });
+  });
+
+  it("refuses two 60m bars decades apart before walking any bar", () => {
+    const early = candle("1990-01-02", flat, {
+      timeframe: "60m",
+      asOf: "1990-01-01T23:00:00.000Z",
+    });
+    const late = candle("2090-01-03", flat, {
+      timeframe: "60m",
+      asOf: "2090-01-02T23:00:00.000Z",
+    });
+    expect(
+      walkForexBars({
+        view: forexView({ candles: [early, late] }),
+        config: config(longOnly("60m"), { from: "1990-01-02", to: "2090-01-03" }),
+      }),
+    ).toMatchObject(periodRefusal);
+  });
+});
+
+describe("walkForexBars: a used margin that rounds to zero is no margin level (markForexAccount's guard)", () => {
+  it("fills the stop on a gap that takes equity below zero, as markForexAccount reports no stop-out there", () => {
+    // 10,000.00 USD at 2% with a 50-pip stop: 40,000 units. A margin rate of 0.000000001 makes
+    // the used margin 0.000044 USD, zero minor units. The 3 July bar opens at 0.8500, far through
+    // the stop: equity there is 10,000.00 + (0.8500 - 1.1010) x 40,000 = -40.00.
+    const instrument = {
+      pair: PAIR,
+      spreadPips: decimalString("0"),
+      margin: { kind: "rate" as const, rate: decimalString("0.000000001") },
+    };
+    const strategy = definition({ long: { entry: closeAbove("1.1000"), exit: [pipsStop("50")] } });
+    const result = run(
+      forexView({
+        candles: [
+          candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+          candle("2024-07-02", "1.1010 1.1020 1.1000 1.1010"),
+          candle("2024-07-03", "0.8500 0.8600 0.8400 0.8500"),
+        ],
+      }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-03" }, { instrument }),
+    );
+    expect(result.operations).toMatchObject([
+      { units: 40_000, closeReason: "stop", closedAt: closeOf("2024-07-03"), exit: "0.85000" },
+    ]);
+
+    const marked = markForexAccount(
+      {
+        view: forexView({
+          quotes: [forexQuote(PAIR, openOf("2024-07-03"), { bid: "0.8500", ask: "0.8500" })],
+        }),
+        at: openOf("2024-07-03"),
+        account: { currency: "USD" },
+        cash: minorUnits(INITIAL_CAPITAL),
+        operations: [
+          {
+            id: "op",
+            instrument,
+            side: "buy",
+            units: units(40_000),
+            entry: decimalString("1.1010"),
+            openedAt: openOf("2024-07-02"),
+          },
+        ],
+      },
+      FOREX_PROVENANCE_BASE,
+    );
+    expect(marked).toMatchObject({
+      ok: true,
+      value: { stopOut: false, totals: { equity: usd(-4_000), usedMargin: usd(0) } },
+    });
+  });
+});
+
+describe("walkForexBars: a period_end valuation is not a trade, so it raises no negative_cash", () => {
+  const instrument = {
+    pair: PAIR,
+    spreadPips: decimalString("0"),
+    margin: { kind: "rate" as const, rate: decimalString("0.000000001") },
+    swap: {
+      kind: "pips_per_night" as const,
+      long: decimalString("-1000"),
+      short: decimalString("0"),
+    },
+  };
+  const strategy = definition({ long: { entry: closeAbove("1.1000"), exit: [pipsStop("50")] } });
+  const bars = [
+    candle("2024-07-01", "1.1000 1.1020 1.0990 1.1010"),
+    candle("2024-07-02", "1.1010 1.1020 1.1000 1.1010"),
+    candle("2024-07-03", "1.1010 1.1020 1.1000 1.1010"),
+  ];
+
+  it("values a held operation whose swap took cash below zero without the flag", () => {
+    // 40,000 units at -1,000 pips a night: -4,000.00 a night, Tuesday 1 + Wednesday 3 = 16,000.00
+    // booked by 3 July's close; the used margin rounds to zero, so no stop-out intervenes.
+    const result = run(
+      forexView({ candles: bars }),
+      config(strategy, { from: "2024-07-01", to: "2024-07-03" }, { instrument }),
+    );
+    expect(result.operations).toMatchObject([
+      { closeReason: "period_end", swap: { nights: 4, amount: usd(-1_600_000) } },
+    ]);
+    expect(result.negativeCash).toBe(false);
+  });
+
+  it("still raises it when an exit inside the run leaves cash below zero", () => {
+    const withExit = definition({
+      long: { entry: closeAbove("1.1000"), exit: [timeExit(2), pipsStop("50")] },
+    });
+    const result = run(
+      forexView({ candles: [...bars, candle("2024-07-04", "1.1010 1.1020 1.1000 1.1010")] }),
+      config(withExit, { from: "2024-07-01", to: "2024-07-04" }, { instrument }),
+    );
+    expect(result.operations[0]).toMatchObject({ closeReason: "time" });
+    expect(result.negativeCash).toBe(true);
+  });
+});
+
+describe("walkForexBars: a stop-out on a bar that opened through the stop fills at the open", () => {
+  const jpy = (date: string, ohlc: string): Candle => ({ ...candle(date, ohlc), ticker: "USDJPY" });
+
+  it("closes at 148.500, the first price there was, not at the bar's low of 147.900", () => {
+    // 10,000.00 USD at 2% with a 100.5-pip stop (1.005 JPY, 0.0067651 USD a unit at the stop's
+    // conversion): 29,000 units, entry 150.005, stop 149.000. At 2.95:1 the used margin is
+    // 29,000 / 2.95 = 9,830.51 USD; with a stop-out level of 1 the account is not out at the fill
+    // bar (equity 10,000.00) but is at 148.500: 10,000.00 + (148.500 - 150.005) x 29,000 / 148.500
+    // = 9,706.09 <= 9,830.51.
+    const strategy = definition({
+      long: { entry: closeAbove("150"), exit: [pipsStop("100.5")] },
+    });
+    const result = run(
+      forexView({
+        candles: [
+          jpy("2024-07-01", "150.000 150.100 149.900 150.005"),
+          jpy("2024-07-02", "150.005 150.200 150.005 150.100"),
+          jpy("2024-07-03", "148.500 148.600 147.900 148.200"),
+        ],
+      }),
+      config(
+        strategy,
+        { from: "2024-07-01", to: "2024-07-03" },
+        {
+          instrument: {
+            pair: "USDJPY",
+            spreadPips: decimalString("0"),
+            margin: { kind: "leverage", ratio: decimalString("2.95") },
+          },
+          account: { currency: "USD", stopOutLevel: decimalString("1") },
+        },
+      ),
+    );
+    expect(result.operations).toMatchObject([
+      {
+        units: 29_000,
+        entry: "150.005",
+        stop: "149.000",
+        closedAt: closeOf("2024-07-03"),
+        closeReason: "stop_out",
+        exitReference: "148.500",
+        exit: "148.500",
+      },
+    ]);
+  });
+
+  it("pays half the spread and the slippage on that fill, as any market fill", () => {
+    const strategy = definition({
+      long: { entry: closeAbove("150"), exit: [pipsStop("100.5")] },
+    });
+    const result = run(
+      forexView({
+        candles: [
+          jpy("2024-07-01", "150.000 150.100 149.900 150.005"),
+          jpy("2024-07-02", "150.005 150.200 150.005 150.100"),
+          jpy("2024-07-03", "148.500 148.600 147.900 148.200"),
+        ],
+      }),
+      config(
+        strategy,
+        { from: "2024-07-01", to: "2024-07-03" },
+        {
+          instrument: {
+            pair: "USDJPY",
+            spreadPips: decimalString("2"),
+            margin: { kind: "leverage", ratio: decimalString("2.85") },
+          },
+          account: { currency: "USD", stopOutLevel: decimalString("1") },
+          slippagePips: decimalString("0.5"),
+        },
+      ),
+    );
+    // The round trip 0.030 JPY sizes 28,000 units, entry 150.020; at 2.85:1 the used margin is
+    // 9,824.56 USD, out at 148.500 (equity 9,713.40) and not at the fill bar's low (9,997.20).
+    // The fill is half of 2 pips (0.010) plus 0.5 pips (0.005) below the open.
+    expect(result.operations).toMatchObject([
+      { units: 28_000, closeReason: "stop_out", exitReference: "148.500", exit: "148.485" },
+    ]);
   });
 });

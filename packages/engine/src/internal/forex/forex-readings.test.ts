@@ -5,9 +5,26 @@ import type { Candle } from "../../api";
 import { ohlcArbitrary } from "../../invariants/arbitraries";
 import { decimalString } from "../../test/support";
 import { warmUpCandleCount } from "../indicator-warm-up";
-import { forexReadingAt, forexReadingsAt } from "./forex-readings";
+import {
+  forexReadingAt as readingAtBars,
+  forexReadingsAt as readingsAtBars,
+  toPriceBars,
+} from "./forex-readings";
 
 const PIPETTE_SCALE = 5;
+
+const forexReadingAt = (
+  indicator: IndicatorSpec,
+  bars: readonly Candle[],
+  position: number,
+  scale: number,
+) => readingAtBars(indicator, toPriceBars(bars), position, scale);
+const forexReadingsAt = (
+  indicators: readonly IndicatorSpec[],
+  bars: readonly Candle[],
+  position: number,
+  scale: number,
+) => readingsAtBars(indicators, toPriceBars(bars), position, scale);
 
 type Ohlc = { open: string; high: string; low: string; close: string };
 

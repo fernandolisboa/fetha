@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Condition } from "./condition";
 import {
-  forexExitRuleKinds,
-  forexLevelKinds,
   forexStrategyCatalogEntrySchema,
   forexStrategyCatalogSchema,
   forexStrategyDefinitionInputSchema,
@@ -51,11 +49,6 @@ function baseDefinition(overrides: Partial<ForexStrategyDefinition> = {}): Forex
 }
 
 describe("forexStrategyDefinitionSchema", () => {
-  it("lists the forex level and exit rule kinds", () => {
-    expect(forexLevelKinds).toEqual(["atr", "pips", "indicator"]);
-    expect(forexExitRuleKinds).toEqual(["stop", "target", "opposite_signal", "time", "condition"]);
-  });
-
   it("accepts a long-only definition with exactly one stop", () => {
     const definition = baseDefinition({ short: undefined });
     expect(forexStrategyDefinitionSchema.safeParse(definition).success).toBe(true);
@@ -282,6 +275,80 @@ describe("forexStrategyDefinitionInputSchema", () => {
     expect(forexStrategyDefinitionInputSchema.safeParse(baseDefinition()).success).toBe(true);
   });
 
+  const longDecimal = (length: number): DecimalString => decimal(`1.${"0".repeat(length - 2)}`);
+  const closeAboveConstant = (value: DecimalString): Condition => ({
+    kind: "compare",
+    left: { kind: "price", field: "close" },
+    comparator: ">",
+    right: { kind: "constant", value },
+  });
+
+  it.each([
+    {
+      name: "a condition constant",
+      definition: baseDefinition({
+        short: undefined,
+        long: { entry: closeAboveConstant(longDecimal(33)), exit: [atrStop()] },
+      }),
+    },
+    {
+      name: "bollinger deviations",
+      definition: baseDefinition({
+        short: undefined,
+        long: {
+          entry: {
+            kind: "compare",
+            left: { kind: "price", field: "close" },
+            comparator: ">",
+            right: {
+              kind: "indicator",
+              indicator: { kind: "bollinger_upper", length: 20, deviations: longDecimal(33) },
+            },
+          },
+          exit: [atrStop()],
+        },
+      }),
+    },
+    {
+      name: "a pips level",
+      definition: baseDefinition({
+        short: undefined,
+        long: {
+          entry: smaAboveClose(50),
+          exit: [{ kind: "stop", level: { kind: "pips", pips: longDecimal(33) } }],
+        },
+      }),
+    },
+    {
+      name: "an atr multiple",
+      definition: baseDefinition({
+        short: undefined,
+        long: { entry: smaAboveClose(50), exit: [atrStop(20, longDecimal(33))] },
+      }),
+    },
+    {
+      name: "the sizing fraction",
+      definition: baseDefinition({
+        sizing: { kind: "fixed_risk", fraction: decimal(`0.${"1".repeat(31)}`) },
+      }),
+    },
+  ])("refuses $name of 33 characters at the write edge, and still reads it", ({ definition }) => {
+    expect(forexStrategyDefinitionSchema.safeParse(definition).success).toBe(true);
+    expect(forexStrategyDefinitionInputSchema.safeParse(definition).success).toBe(false);
+  });
+
+  it("accepts decimal strings of 32 characters", () => {
+    const definition = baseDefinition({
+      short: undefined,
+      long: {
+        entry: closeAboveConstant(longDecimal(32)),
+        exit: [atrStop(20, longDecimal(32))],
+      },
+      sizing: { kind: "fixed_risk", fraction: decimal(`0.${"1".repeat(30)}`) },
+    });
+    expect(forexStrategyDefinitionInputSchema.safeParse(definition).success).toBe(true);
+  });
+
   it("keeps a stored definition over bounds readable by the plain schema", () => {
     const oversized = baseDefinition({
       short: undefined,
@@ -327,6 +394,31 @@ describe("forexStrategyCatalogEntrySchema", () => {
       catalogEntry({ references: [{ ...reference, url: "javascript:alert(1)" }] }),
     );
     expect(result.success).toBe(false);
+  });
+
+  it.each([
+    "https:example.com",
+    "HTTPS://example.com",
+    "https:///x",
+    "https://user:pw@example.com",
+    "https://@example.com",
+  ])("refuses the reference URL %s", (url) => {
+    const result = forexStrategyCatalogEntrySchema.safeParse(
+      catalogEntry({ references: [{ ...reference, url }] }),
+    );
+    expect(result.success).toBe(false);
+  });
+
+  it.each([
+    "https://www.tradingblox.com/originalturtles/originalturtlerules.pdf",
+    "https://w4.stern.nyu.edu/facdir/lpederse/papers/TimeSeriesMomentum.pdf",
+    "https://chartschool.stockcharts.com/",
+    "https://www.bollingerbands.com/bollinger-band-rules",
+  ])("accepts the catalog's reference URL %s", (url) => {
+    const result = forexStrategyCatalogEntrySchema.safeParse(
+      catalogEntry({ references: [{ ...reference, url }] }),
+    );
+    expect(result.success).toBe(true);
   });
 
   it("accepts a reference with no URL", () => {

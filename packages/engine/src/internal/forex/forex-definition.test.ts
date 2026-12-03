@@ -6,15 +6,11 @@ import type {
   ForexStrategyDefinition,
   IndicatorSpec,
 } from "@fetha/contracts";
+import { closeAbove } from "../../test/forex-support";
 import { decimalString } from "../../test/support";
 import { forexDefinitionError } from "./forex-definition";
 
-const closeAbove: Condition = {
-  kind: "compare",
-  left: { kind: "price", field: "close" },
-  comparator: ">",
-  right: { kind: "constant", value: decimalString("1") },
-};
+const closeAboveOne: Condition = closeAbove("1");
 const pipsStop: ForexExitRule = {
   kind: "stop",
   level: { kind: "pips", pips: decimalString("50") },
@@ -27,7 +23,7 @@ const levelOn = (role: "stop" | "target", indicator: IndicatorSpec): ForexExitRu
   kind: role,
   level: { kind: "indicator", indicator },
 });
-const side = (...exit: ForexExitRule[]): ForexSideRules => ({ entry: closeAbove, exit });
+const side = (...exit: ForexExitRule[]): ForexSideRules => ({ entry: closeAboveOne, exit });
 
 function definition(
   sides: { long?: ForexSideRules; short?: ForexSideRules },
@@ -51,7 +47,7 @@ describe("forexDefinitionError: the coherence contracts' superRefine checks (ADR
       pipsTarget,
       { kind: "time", bars: 500 },
       { kind: "opposite_signal" },
-      { kind: "condition", condition: closeAbove },
+      { kind: "condition", condition: closeAboveOne },
       levelOn("stop", { kind: "sma", length: 5 }),
     );
     expect(
@@ -172,7 +168,7 @@ describe("forexDefinitionError: the schema's own bounds the engine does not trus
           pipsStop,
           ...Array.from(
             { length: 10 },
-            () => ({ kind: "condition", condition: closeAbove }) as const,
+            () => ({ kind: "condition", condition: closeAboveOne }) as const,
           ),
         ),
       }),
@@ -302,5 +298,165 @@ describe("forexDefinitionError: the schema's own bounds the engine does not trus
     expect(
       forexDefinitionError(definition({ long: side({ kind: "time", bars: 0 }) })),
     ).toMatchObject({ path: `${PATH}.long.exit[0].bars` });
+  });
+});
+
+describe("forexDefinitionError: the document's own fields and its decimal strings", () => {
+  const longDecimal = (length: number): string => `1.${"0".repeat(length - 2)}`;
+  const constantEntry = (value: string): Condition => ({
+    kind: "compare",
+    left: { kind: "price", field: "close" },
+    comparator: ">",
+    right: { kind: "constant", value: value as never },
+  });
+  const withFraction = (fraction: string): ForexStrategyDefinition => ({
+    ...definition({ long: side(pipsStop) }),
+    sizing: { kind: "fixed_risk", fraction: fraction as never },
+  });
+
+  it.each([
+    {
+      name: "an instrument other than fx_pair",
+      value: { ...definition({ long: side(pipsStop) }), instrument: "stock" as never },
+      path: `${PATH}.instrument`,
+    },
+    {
+      name: "an empty name",
+      value: { ...definition({ long: side(pipsStop) }), name: "" },
+      path: `${PATH}.name`,
+    },
+    {
+      name: "a name of 121 characters",
+      value: { ...definition({ long: side(pipsStop) }), name: "n".repeat(121) },
+      path: `${PATH}.name`,
+    },
+    {
+      name: "a constant that is not a decimal",
+      value: definition({ long: { entry: constantEntry("abc"), exit: [pipsStop] } }),
+      path: `${PATH}.long.entry`,
+    },
+    {
+      name: "a constant of 33 characters",
+      value: definition({ long: { entry: constantEntry(longDecimal(33)), exit: [pipsStop] } }),
+      path: `${PATH}.long.entry`,
+    },
+    {
+      name: "a constant of 33 characters inside an `and`",
+      value: definition({
+        long: {
+          entry: { kind: "and", conditions: [closeAboveOne, constantEntry(longDecimal(33))] },
+          exit: [pipsStop],
+        },
+      }),
+      path: `${PATH}.long.entry`,
+    },
+    {
+      name: "an `and` seven levels deep",
+      value: definition({
+        long: {
+          entry: Array.from({ length: 6 }).reduce<Condition>(
+            (condition) => ({ kind: "and", conditions: [closeAboveOne, condition] }),
+            closeAboveOne,
+          ),
+          exit: [pipsStop],
+        },
+      }),
+      path: `${PATH}.long.entry`,
+    },
+    {
+      name: "a constant of 33 characters in a condition exit",
+      value: definition({
+        short: side(pipsStop, { kind: "condition", condition: constantEntry(longDecimal(33)) }),
+      }),
+      path: `${PATH}.short.exit[1].condition`,
+    },
+    {
+      name: "bollinger deviations of 33 characters",
+      value: definition({
+        long: side(
+          pipsStop,
+          levelOn("target", {
+            kind: "bollinger_upper",
+            length: 20,
+            deviations: longDecimal(33) as never,
+          }),
+        ),
+      }),
+      path: `${PATH}.long.exit[1].level.indicator`,
+    },
+    {
+      name: "pips of 33 characters",
+      value: definition({
+        long: side({ kind: "stop", level: { kind: "pips", pips: longDecimal(33) as never } }),
+      }),
+      path: `${PATH}.long.exit[0].level.pips`,
+    },
+    {
+      name: "an atr multiple of 33 characters",
+      value: definition({
+        long: side({
+          kind: "stop",
+          level: { kind: "atr", length: 14, multiple: longDecimal(33) as never },
+        }),
+      }),
+      path: `${PATH}.long.exit[0].level.multiple`,
+    },
+    {
+      name: "a fraction above 1",
+      value: withFraction("1.5"),
+      path: `${PATH}.sizing.fraction`,
+    },
+    {
+      name: "a fraction of 33 characters",
+      value: withFraction(`0.${"1".repeat(31)}`),
+      path: `${PATH}.sizing.fraction`,
+    },
+  ])("refuses $name at $path", ({ value, path }) => {
+    expect(forexDefinitionError(value)).toMatchObject({ code: "invalid_input", path });
+  });
+
+  it("refuses a condition deeper than six levels, the contracts' MAX_CONDITION_DEPTH, and admits six", () => {
+    const nested = (depth: number): Condition => {
+      let condition = closeAboveOne;
+      for (let level = 1; level < depth; level += 1) condition = { kind: "not", condition };
+      return condition;
+    };
+    expect(
+      forexDefinitionError(definition({ long: { entry: nested(7), exit: [pipsStop] } })),
+    ).toMatchObject({ path: `${PATH}.long.entry` });
+    expect(
+      forexDefinitionError(definition({ long: { entry: nested(6), exit: [pipsStop] } })),
+    ).toBeNull();
+    expect(
+      forexDefinitionError(definition({ long: { entry: nested(50_000), exit: [pipsStop] } })),
+    ).toMatchObject({ path: `${PATH}.long.entry` });
+  });
+
+  it("accepts decimal strings of 32 characters", () => {
+    expect(
+      forexDefinitionError({
+        ...definition({
+          long: {
+            entry: constantEntry(longDecimal(32)),
+            exit: [{ kind: "stop", level: { kind: "pips", pips: longDecimal(32) as never } }],
+          },
+        }),
+        sizing: { kind: "fixed_risk", fraction: `0.${"1".repeat(30)}` as never },
+      }),
+    ).toBeNull();
+  });
+
+  it("checks the fraction before the coherence, as the schema reports sizing before it refines", () => {
+    expect(forexDefinitionError({ ...withFraction("0"), long: side() })).toMatchObject({
+      path: `${PATH}.sizing.fraction`,
+    });
+  });
+
+  it("refuses an over-long name without echoing it", () => {
+    const error = forexDefinitionError({
+      ...definition({ long: side(pipsStop) }),
+      name: "x".repeat(10_000),
+    });
+    expect(JSON.stringify(error).length).toBeLessThan(200);
   });
 });

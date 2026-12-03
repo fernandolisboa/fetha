@@ -66,7 +66,17 @@ function pick<T>(valid: boolean, good: readonly T[], bad: readonly T[]): fc.Arbi
     { weight: 1, arbitrary: fc.constantFrom(...bad) },
   );
 }
-const BAD_DECIMALS = ["0", "-1", "1e3", "abc", ""];
+// A 33-character decimal is one past the engine's bound, and a 500,000-digit one is what an
+// unbounded string would let a caller have re-parsed at every bar.
+const BAD_DECIMALS = [
+  "0",
+  "-1",
+  "1e3",
+  "abc",
+  "",
+  `1.${"0".repeat(31)}`,
+  `0.${"1".repeat(500_000)}`,
+];
 const BAD_COUNTS = [-1, 0, 1.5, Number.NaN];
 const decimalOf = (valid: boolean, ...good: string[]): fc.Arbitrary<DecimalString> =>
   pick(valid, good, BAD_DECIMALS).map((value) => value as DecimalString);
@@ -110,7 +120,9 @@ function conditionArbitrary(valid: boolean): fc.Arbitrary<Condition> {
     right: fc.oneof(
       fc.record({
         kind: fc.constant("constant" as const),
-        value: fc.constantFrom("1.1", "0") as fc.Arbitrary<DecimalString>,
+        value: pick(valid, ["1.1", "0"], ["abc", "1e3", "", `1.${"0".repeat(31)}`]).map(
+          (value) => value as DecimalString,
+        ),
       }),
       operand,
     ),
@@ -289,9 +301,48 @@ function runInputOf(valid: boolean) {
   );
 }
 
+function withConstant(condition: Condition, value: DecimalString): Condition {
+  switch (condition.kind) {
+    case "compare":
+      return { ...condition, right: { kind: "constant", value } };
+    case "not":
+      return { ...condition, condition: withConstant(condition.condition, value) };
+    case "and":
+    case "or":
+      return {
+        ...condition,
+        conditions: condition.conditions.map((child) => withConstant(child, value)) as [
+          Condition,
+          ...Condition[],
+        ],
+      };
+  }
+}
+
+// An otherwise valid run whose long entry compares against a malformed or over-long constant:
+// only then does the constant reach the condition evaluator, so the adversarial draws above,
+// which nearly always fail earlier, cannot stand in for it.
+const badConstantRunArbitrary = fc
+  .tuple(
+    runInputOf(true),
+    fc.constantFrom("abc", "1e3", "", `1.${"0".repeat(31)}`, `0.${"1".repeat(500_000)}`),
+  )
+  .map(([input, value]) => {
+    const long = input.definition.long ?? input.definition.short;
+    if (!long) return input;
+    return {
+      ...input,
+      definition: {
+        ...input.definition,
+        long: { ...long, entry: withConstant(long.entry, value as DecimalString) },
+      },
+    };
+  });
+
 const runInputArbitrary = fc.oneof(
   { weight: 2, arbitrary: runInputOf(true) },
   { weight: 1, arbitrary: runInputOf(false) },
+  { weight: 1, arbitrary: badConstantRunArbitrary },
 );
 
 describe("forex methods return a Result, never a throw, for any input a caller can build (ADR-0088)", () => {

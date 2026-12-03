@@ -1215,8 +1215,11 @@ export type ForexWalkForwardWindow = {
   to: SessionDate;
   metrics: ForexBacktestMetrics;
 };
-export type ForexLevelKind = "distance" | "level";
-export const forexLevelKinds = ["distance", "level"] as const satisfies readonly ForexLevelKind[];
+export type ForexSignalLevelKind = "distance" | "level";
+export const forexSignalLevelKinds = [
+  "distance",
+  "level",
+] as const satisfies readonly ForexSignalLevelKind[];
 export type ForexSignalLevel =
   { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
 export type ForexEntrySignal = {

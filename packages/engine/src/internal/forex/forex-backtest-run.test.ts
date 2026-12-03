@@ -1,82 +1,26 @@
 import { describe, expect, it } from "vitest";
-import type {
-  Condition,
-  ForexExitRule,
-  ForexSideRules,
-  ForexStrategyDefinition,
-  SessionDate,
-} from "@fetha/contracts";
-import type { AccountMoney, Candle, ForexBacktestConfig, MarketView } from "../../api";
+import type { ForexSideRules, ForexStrategyDefinition } from "@fetha/contracts";
+import type { ForexBacktestConfig, MarketView } from "../../api";
 import { decimalString } from "../../test/support";
-import { FOREX_PROVENANCE_BASE, forexView, minorUnits } from "../../test/forex-support";
+import {
+  FOREX_PROVENANCE_BASE,
+  backtestConfig as config,
+  closeAbove,
+  closeOf,
+  forexDefinition,
+  forexView,
+  ohlcCandle as candle,
+  pipsStop,
+  usd,
+} from "../../test/forex-support";
 import { computeForexBacktestRun } from "./forex-backtest-run";
+
+const definition = (long: ForexSideRules): ForexStrategyDefinition => forexDefinition({ long });
 
 const PAIR = "EURUSD";
 const E0 = 1_000_000;
 
-// July 2024 is inside US daylight saving time: the session dated D closes at 21:00Z on D and
-// opens at 21:00Z the calendar day before.
-const closeOf = (date: string): string => `${date}T21:00:00.000Z`;
-
-function candle(date: SessionDate, ohlc: string): Candle {
-  const [open, high, low, close] = ohlc.split(" ").map(decimalString);
-  if (!open || !high || !low || !close) throw new Error(`candle: four prices expected: ${ohlc}`);
-  return {
-    ticker: PAIR,
-    timeframe: "D1",
-    session: date,
-    asOf: closeOf(date),
-    open,
-    high,
-    low,
-    close,
-    tradedQuantity: 0,
-  };
-}
-
-const usd = (minor: number): AccountMoney => ({ currency: "USD", minorUnits: minorUnits(minor) });
 const ratio = (value: string): string => Number(value).toFixed(6);
-
-function closeAbove(value: string): Condition {
-  return {
-    kind: "compare",
-    left: { kind: "price", field: "close" },
-    comparator: ">",
-    right: { kind: "constant", value: decimalString(value) },
-  };
-}
-
-const pipsStop = (pips: string): ForexExitRule => ({
-  kind: "stop",
-  level: { kind: "pips", pips: decimalString(pips) },
-});
-
-function definition(long: ForexSideRules): ForexStrategyDefinition {
-  return {
-    instrument: "fx_pair",
-    name: "test",
-    timeframe: "D1",
-    long,
-    sizing: { kind: "fixed_risk", fraction: decimalString("0.02") },
-  };
-}
-
-function config(
-  strategy: ForexStrategyDefinition,
-  period: { from: SessionDate; to: SessionDate },
-  overrides: Partial<ForexBacktestConfig> = {},
-): ForexBacktestConfig {
-  return {
-    strategy: { id: "fx-test", definition: strategy },
-    instrument: { pair: PAIR, spreadPips: decimalString("0") },
-    account: { currency: "USD" },
-    period,
-    initialCapital: minorUnits(E0),
-    slippagePips: decimalString("0"),
-    walkForward: null,
-    ...overrides,
-  };
-}
 
 function runOf(view: MarketView, backtestConfig: ForexBacktestConfig) {
   const result = computeForexBacktestRun({ view, config: backtestConfig }, FOREX_PROVENANCE_BASE);
