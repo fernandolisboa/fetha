@@ -422,4 +422,52 @@ describe("scoreForexIdea", () => {
 
     expect(result).toEqual({ kind: "unscorable", reason: "pin_collision" });
   });
+
+  it("insufficient_data from a missing conversion rate is retried before turning terminal", async () => {
+    const slots = d1Slots("2026-01-05T00:00:00Z", "2026-01-20T00:00:00Z");
+    const [monday, tuesday, wednesday] = slots;
+    if (!monday || !tuesday || !wednesday) throw new Error("not enough D1 slots");
+
+    // EURJPY against a USD account needs a JPY/USD conversion rate to size a fill; the view
+    // carries none, so the run itself (not the pre-run checks) comes back `insufficient_data`.
+    const definition = definitionWith("D1", [
+      { kind: "stop", level: { kind: "pips", pips: decimal("50") } },
+    ]);
+    const jpyCandle = (session: string, asOf: string, ohlc: [string, string, string, string]) => ({
+      ...candle("D1", session, asOf, ohlc),
+      ticker: "EURJPY" as ForexPair,
+    });
+    const candles = [
+      jpyCandle(monday.session, monday.close, ["150.0", "150.0", "150.0", "150.0"]),
+      jpyCandle(tuesday.session, tuesday.close, ["150.0", "150.0", "150.0", "151.0"]),
+      jpyCandle(wednesday.session, wednesday.close, ["151.0", "151.0", "151.0", "151.0"]),
+    ];
+    const idea = baseIdea({
+      definition,
+      pair: "EURJPY",
+      signalAt: tuesday.close,
+      instrument: { pair: "EURJPY", spreadPips: decimal("1") },
+    });
+
+    const soon = await scoreForexIdea({
+      idea,
+      view: viewOf(candles),
+      now: wednesday.close,
+      userPairs: ["EURJPY"],
+      activeSource: "twelve_data",
+      historyComplete: false,
+    });
+    expect(soon.kind).toBe("insufficient_data");
+
+    const now = new Date(Date.parse(wednesday.close) + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const later = await scoreForexIdea({
+      idea,
+      view: viewOf(candles),
+      now,
+      userPairs: ["EURJPY"],
+      activeSource: "twelve_data",
+      historyComplete: false,
+    });
+    expect(later).toEqual({ kind: "unscorable", reason: "insufficient_data" });
+  });
 });

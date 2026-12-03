@@ -1,0 +1,340 @@
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import type { ForexPair, Instant, SessionDate } from "@fetha/contracts";
+import {
+  forexEntrySignalSchema,
+  forexOperationPricingSchema,
+  forexSimulatedOperationSchema,
+} from "@fetha/contracts";
+import type { ForexEntrySignal, ForexOperationPricing } from "@fetha/engine";
+
+import type { Database, Transaction } from "@/db/client";
+import { UserScopedRepository } from "@/lib/user-scoped-repository";
+
+import {
+  forexIdeaSettingsSnapshotSchema,
+  forexIdeaSignalBarSchema,
+  forexBrlRiskSnapshotSchema,
+  type ForexBrlRiskSnapshot,
+  type ForexIdeaSettingsSnapshot,
+  type ForexIdeaSignalBarStored,
+} from "./forex-idea-snapshot";
+import type { ForexIdeaTimeLimit } from "./find-forex-ideas";
+import type { ForexSource, ForexTimeframe } from "./forex-types";
+import { forexIdeaScores, forexIdeas } from "./schema";
+import type { ScoreForexIdeaResult } from "./score-forex-idea";
+
+export type ForexIdeaSide = "buy" | "sell";
+
+// docs/adr/0090 section 12: the full snapshot stored with one idea, everything a card redraws it
+// from and everything scoring (section 9) reads besides the cache.
+export type NewForexIdea = {
+  strategyId: string;
+  definition: unknown;
+  definitionDigest: string;
+  pair: ForexPair;
+  timeframe: ForexTimeframe;
+  side: ForexIdeaSide;
+  signalAt: Instant;
+  signalSession: SessionDate;
+  signalBar: ForexIdeaSignalBarStored;
+  source: ForexSource;
+  settings: ForexIdeaSettingsSnapshot;
+  signal: ForexEntrySignal;
+  pricing: ForexOperationPricing;
+  pricingBrl: ForexBrlRiskSnapshot;
+  timeLimit: ForexIdeaTimeLimit;
+  engineVersion: string;
+};
+
+export type StoredForexIdeaRow = {
+  id: string;
+  strategyId: string;
+  definition: unknown;
+  definitionDigest: string;
+  pair: ForexPair;
+  timeframe: ForexTimeframe;
+  side: ForexIdeaSide;
+  signalAt: Instant;
+  signalSession: SessionDate;
+  signalBar: ForexIdeaSignalBarStored;
+  source: ForexSource;
+  settings: ForexIdeaSettingsSnapshot;
+  signal: ForexEntrySignal;
+  pricing: ForexOperationPricing;
+  pricingBrl: ForexBrlRiskSnapshot;
+  timeLimit: ForexIdeaTimeLimit;
+  engineVersion: string;
+  createdAt: Date;
+};
+
+export type StoreForexIdeaResult =
+  | { status: "stored"; idea: StoredForexIdeaRow }
+  | { status: "already_open"; idea: StoredForexIdeaRow };
+
+export type ForexIdeaRecordRow = {
+  strategyId: string;
+  currency: string;
+  scored: number;
+  closedByReason: Record<string, number>;
+  notFilled: number;
+  unscorable: number;
+  pnlMinorSum: number;
+  pnlMinorAverage: number | null;
+};
+
+function toSignalBar(row: typeof forexIdeas.$inferSelect): ForexIdeaSignalBarStored | null {
+  const parsed = forexIdeaSignalBarSchema.safeParse(row.signalBar);
+  return parsed.success ? parsed.data : null;
+}
+
+// jsonb is validated on read like every other forex snapshot (docs/adr/0090 section 12): a row an
+// older shape wrote, or one a narrowed schema can no longer parse, is dropped from the screen
+// rather than drawn wrong.
+export function toStoredForexIdea(row: typeof forexIdeas.$inferSelect): StoredForexIdeaRow | null {
+  const settings = forexIdeaSettingsSnapshotSchema.safeParse(row.settings);
+  const signal = forexEntrySignalSchema.safeParse(row.signal);
+  const pricing = forexOperationPricingSchema.safeParse(row.pricing);
+  const pricingBrl = forexBrlRiskSnapshotSchema.safeParse(row.pricingBrl);
+  const signalBar = toSignalBar(row);
+  if (
+    !settings.success ||
+    !signal.success ||
+    !pricing.success ||
+    !pricingBrl.success ||
+    signalBar === null
+  ) {
+    return null;
+  }
+  return {
+    id: row.id,
+    strategyId: row.strategyId,
+    definition: row.definition,
+    definitionDigest: row.definitionDigest,
+    pair: row.pair,
+    timeframe: row.timeframe as ForexTimeframe,
+    side: row.side as ForexIdeaSide,
+    signalAt: row.signalAt.toISOString(),
+    signalSession: row.signalSession,
+    signalBar,
+    source: row.source as ForexSource,
+    settings: settings.data,
+    // `.data` would re-type these through the contracts envelope's own inferred shape (plain
+    // `string` for a note's `code`, for instance); the engine-typed column value is returned
+    // instead, exactly as `research-repository.ts`'s `toStoredIdea` does for its own `reading` —
+    // the zod parse above is only the gate that decides whether this row still parses at all.
+    signal: row.signal,
+    pricing: row.pricing,
+    pricingBrl: pricingBrl.data,
+    timeLimit: {
+      bars: row.timeLimitBars,
+      endSession: row.timeLimitEndSession,
+      endAt: row.timeLimitEndAt.toISOString(),
+    },
+    engineVersion: row.engineVersion,
+    createdAt: row.createdAt,
+  };
+}
+
+// docs/adr/0090 sections 8 and 12: ideas and their scores, append-only (the database triggers are
+// the invariant; this repository only ever inserts), read and written only through the session
+// user.
+export class ForexIdeasRepository extends UserScopedRepository {
+  // The check-then-insert and the open-idea rule run in one transaction under the advisory lock
+  // `forex-ideas:<user>` (section 8): two concurrent clicks on the same bar can never both decide
+  // "no open idea yet" and insert twice, and the unique key backs it at the database level too.
+  async storeIfNew(idea: NewForexIdea): Promise<StoreForexIdeaResult> {
+    // Validated on write, as on read (section 12): a caller that ever builds a `NewForexIdea`
+    // from something other than a fresh engine result fails loudly here, before a bad row lands.
+    forexEntrySignalSchema.parse(idea.signal);
+    forexOperationPricingSchema.parse(idea.pricing);
+    forexIdeaSettingsSnapshotSchema.parse(idea.settings);
+    forexBrlRiskSnapshotSchema.parse(idea.pricingBrl);
+    return this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "forex-ideas");
+
+      const [existingBySignal] = await tx
+        .select()
+        .from(forexIdeas)
+        .where(
+          and(
+            eq(forexIdeas.userId, this.userId),
+            eq(forexIdeas.strategyId, idea.strategyId),
+            eq(forexIdeas.pair, idea.pair),
+            eq(forexIdeas.side, idea.side),
+            eq(forexIdeas.signalAt, new Date(idea.signalAt)),
+          ),
+        )
+        .limit(1);
+      if (existingBySignal !== undefined) {
+        const stored = toStoredForexIdea(existingBySignal);
+        if (stored === null) throw new Error("storeIfNew: an idea just inserted failed to parse");
+        return { status: "already_open", idea: stored };
+      }
+
+      const openIdea = await this.openIdeaFor(tx, idea.strategyId, idea.pair, idea.side);
+      if (openIdea !== null) return { status: "already_open", idea: openIdea };
+
+      const [row] = await tx
+        .insert(forexIdeas)
+        .values({
+          userId: this.userId,
+          strategyId: idea.strategyId,
+          definition: idea.definition,
+          definitionDigest: idea.definitionDigest,
+          pair: idea.pair,
+          timeframe: idea.timeframe,
+          side: idea.side,
+          signalAt: new Date(idea.signalAt),
+          signalSession: idea.signalSession,
+          signalBar: idea.signalBar,
+          source: idea.source,
+          settings: idea.settings,
+          signal: idea.signal,
+          pricing: idea.pricing,
+          pricingBrl: idea.pricingBrl,
+          timeLimitBars: idea.timeLimit.bars,
+          timeLimitEndSession: idea.timeLimit.endSession,
+          timeLimitEndAt: new Date(idea.timeLimit.endAt),
+          engineVersion: idea.engineVersion,
+        })
+        .returning();
+      const stored = row === undefined ? null : toStoredForexIdea(row);
+      if (stored === null) throw new Error("storeIfNew: the idea just inserted failed to parse");
+      return { status: "stored", idea: stored };
+    });
+  }
+
+  private async openIdeaFor(
+    executor: Database | Transaction,
+    strategyId: string,
+    pair: ForexPair,
+    side: ForexIdeaSide,
+  ): Promise<StoredForexIdeaRow | null> {
+    const [row] = await executor
+      .select({ idea: forexIdeas })
+      .from(forexIdeas)
+      .leftJoin(forexIdeaScores, eq(forexIdeaScores.ideaId, forexIdeas.id))
+      .where(
+        and(
+          eq(forexIdeas.userId, this.userId),
+          eq(forexIdeas.strategyId, strategyId),
+          eq(forexIdeas.pair, pair),
+          eq(forexIdeas.side, side),
+          isNull(forexIdeaScores.ideaId),
+        ),
+      )
+      .orderBy(desc(forexIdeas.signalAt))
+      .limit(1);
+    return row === undefined ? null : toStoredForexIdea(row.idea);
+  }
+
+  // Every idea with no score row yet (open): the set `scoreDueForexIdeas` tries at each sync, and
+  // the set the screen shows as "o sinal continua" or pending.
+  async openIdeas(): Promise<StoredForexIdeaRow[]> {
+    const rows = await this.db
+      .select({ idea: forexIdeas })
+      .from(forexIdeas)
+      .leftJoin(forexIdeaScores, eq(forexIdeaScores.ideaId, forexIdeas.id))
+      .where(and(eq(forexIdeas.userId, this.userId), isNull(forexIdeaScores.ideaId)))
+      .orderBy(desc(forexIdeas.createdAt));
+    return rows.flatMap((row) => toStoredForexIdea(row.idea) ?? []);
+  }
+
+  async newest(limit: number): Promise<StoredForexIdeaRow[]> {
+    const rows = await this.db
+      .select()
+      .from(forexIdeas)
+      .where(eq(forexIdeas.userId, this.userId))
+      .orderBy(desc(forexIdeas.createdAt))
+      .limit(limit);
+    return rows.flatMap((row) => toStoredForexIdea(row) ?? []);
+  }
+
+  // Idempotent (append-only, `idea_id` primary key): scoring the same idea twice in a race writes
+  // only the first row, the second attempt silently no-ops.
+  async writeScore(
+    ideaId: string,
+    result: ScoreForexIdeaResult & { kind: "closed" | "not_filled" | "unscorable" },
+    engineVersion: string,
+  ): Promise<void> {
+    const base = {
+      ideaId,
+      userId: this.userId,
+      engineVersion,
+    };
+    // Parsed only as the write-time gate (section 12's "validated twice"); the value stored below
+    // is the engine's own, not the contracts envelope's re-typed `.data`.
+    if (result.kind === "closed") forexSimulatedOperationSchema.parse(result.operation);
+    const values =
+      result.kind === "closed"
+        ? {
+            ...base,
+            outcome: "closed" as const,
+            closeReason: result.operation.closeReason,
+            operation: result.operation,
+            pnlMinor: result.operation.pnl.minorUnits,
+            riskMinor: result.operation.risk.minorUnits,
+            currency: result.operation.pnl.currency,
+          }
+        : result.kind === "not_filled"
+          ? { ...base, outcome: "not_filled" as const, missedReason: result.reason }
+          : { ...base, outcome: "unscorable" as const, unscorableReason: result.reason };
+    await this.db.insert(forexIdeaScores).values(values).onConflictDoNothing({
+      target: forexIdeaScores.ideaId,
+    });
+  }
+
+  // docs/adr/0090 section 9's "the record": SQL aggregates of engine integers, per strategy and
+  // account currency, from this user's own score rows only. "Scored" counts closed and not-filled
+  // ideas, never unscorable ones (section 9: "kept out of every figure"); the average uses
+  // Postgres's own `round()` on `numeric` (half away from zero), not a JS float division.
+  async record(): Promise<ForexIdeaRecordRow[]> {
+    const currencyExpr = sql`coalesce(${forexIdeaScores.currency}, ${forexIdeas.settings} -> 'account' ->> 'currency')`;
+    const closedCount = (reason: string) =>
+      sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'closed' and ${forexIdeaScores.closeReason} = ${reason})::int`;
+    const rows = await this.db
+      .select({
+        strategyId: forexIdeas.strategyId,
+        currency: sql<string>`${currencyExpr}`,
+        scored: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} <> 'unscorable')::int`,
+        notFilled: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'not_filled')::int`,
+        unscorable: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'unscorable')::int`,
+        stop: closedCount("stop"),
+        target: closedCount("target"),
+        condition: closedCount("condition"),
+        oppositeSignal: closedCount("opposite_signal"),
+        time: closedCount("time"),
+        stopOut: closedCount("stop_out"),
+        pnlMinorSum: sql<number>`coalesce(sum(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'), 0)::int`,
+        pnlMinorAverage: sql<
+          number | null
+        >`round(avg(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'))::int`,
+      })
+      .from(forexIdeaScores)
+      .innerJoin(
+        forexIdeas,
+        and(eq(forexIdeas.id, forexIdeaScores.ideaId), eq(forexIdeas.userId, this.userId)),
+      )
+      .where(eq(forexIdeaScores.userId, this.userId))
+      .groupBy(forexIdeas.strategyId, currencyExpr)
+      .orderBy(forexIdeas.strategyId);
+
+    return rows.map((row) => ({
+      strategyId: row.strategyId,
+      currency: row.currency,
+      scored: row.scored,
+      notFilled: row.notFilled,
+      unscorable: row.unscorable,
+      closedByReason: {
+        stop: row.stop,
+        target: row.target,
+        condition: row.condition,
+        opposite_signal: row.oppositeSignal,
+        time: row.time,
+        stop_out: row.stopOut,
+      },
+      pnlMinorSum: row.pnlMinorSum,
+      pnlMinorAverage: row.pnlMinorAverage,
+    }));
+  }
+}

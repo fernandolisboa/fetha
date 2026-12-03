@@ -68,9 +68,9 @@ export type ForexIdeaJob = {
   strategyId: string;
   definition: ForexStrategyDefinition;
   timeframe: ForexTimeframe;
-  // The whole cached series as a view (docs/adr/0090 section 5), or null for a pair never
-  // fetched with the active source.
-  view: MarketView | null;
+  // The whole cached series as a view (docs/adr/0090 section 5), built by the caller's own view
+  // loader (section 11), which always returns one even for a pair never fetched.
+  view: MarketView;
   instrument: ForexInstrument;
   hasSpread: boolean;
   account: ForexAccount;
@@ -161,7 +161,6 @@ export async function findForexIdea(job: ForexIdeaJob, now: Instant): Promise<Fo
   if (newestClosedSlot === null) return { kind: "awaiting_data", strategyId, pair };
 
   const view = job.view;
-  if (view === null) return { kind: "awaiting_data", strategyId, pair };
   const newestCached = newestCandleAt(view, pair, timeframe);
   if (newestCached === null || newestCached < newestClosedSlot.close) {
     return { kind: "awaiting_data", strategyId, pair };

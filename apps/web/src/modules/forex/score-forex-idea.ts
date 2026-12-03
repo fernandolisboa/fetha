@@ -7,6 +7,7 @@ import {
   type ForexTimeframe,
   type Instant,
   type MinorUnits,
+  type SessionDate,
 } from "@fetha/contracts";
 import {
   engine,
@@ -106,9 +107,14 @@ function minSession(a: string, b: string): string {
   return a < b ? a : b;
 }
 
-function sessionsElapsed(from: Instant, to: Instant): number {
-  if (Date.parse(to) <= Date.parse(from)) return 0;
-  return forexCandleSlots(new Date(from), new Date(to), "D1").length;
+// Sessions strictly after `periodTo`'s own one, already closed by `now`: `forexCandleSlots`
+// pads its result two days each side for its usual caller (a fetch window), so counting its raw
+// length here would overstate how much time has actually passed by that same padding.
+function sessionsElapsed(periodTo: SessionDate, now: Instant): number {
+  if (Date.parse(now) <= Date.parse(periodTo)) return 0;
+  return forexCandleSlots(new Date(periodTo), new Date(now), "D1").filter(
+    (slot) => slot.session > periodTo && Date.parse(slot.close) <= Date.parse(now),
+  ).length;
 }
 
 // docs/adr/0090 section 9: an idea is scored by one `runForexBacktest` over a definition derived

@@ -25,10 +25,13 @@ import {
   operations,
   riskProfiles,
 } from "@/modules/portfolio/schema";
+import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
 import { sealProviderKey } from "@/modules/forex/key-box";
 import {
   forexBackfillState,
   forexCandles,
+  forexIdeaScores,
+  forexIdeas,
   forexInstrumentSpecs,
   forexProviderCalls,
   forexSettings,
@@ -188,6 +191,40 @@ export async function seedUserFootprint(
     pair: "EURUSD",
     exhaustedBefore: new Date("2026-12-01T22:00:00Z"),
     checkedAt: at,
+  });
+  const fixtureIdea = await buildFixtureIdea({ strategyId: `footprint-${tag}` });
+  const forexIdea = only(
+    await db
+      .insert(forexIdeas)
+      .values({
+        userId,
+        strategyId: fixtureIdea.strategyId,
+        definition: fixtureIdea.definition,
+        definitionDigest: fixtureIdea.definitionDigest,
+        pair: fixtureIdea.pair,
+        timeframe: fixtureIdea.timeframe,
+        side: fixtureIdea.side,
+        signalAt: new Date(fixtureIdea.signalAt),
+        signalSession: fixtureIdea.signalSession,
+        signalBar: fixtureIdea.signalBar,
+        source: fixtureIdea.source,
+        settings: fixtureIdea.settings,
+        signal: fixtureIdea.signal,
+        pricing: fixtureIdea.pricing,
+        pricingBrl: fixtureIdea.pricingBrl,
+        timeLimitBars: fixtureIdea.timeLimit.bars,
+        timeLimitEndSession: fixtureIdea.timeLimit.endSession,
+        timeLimitEndAt: new Date(fixtureIdea.timeLimit.endAt),
+        engineVersion: fixtureIdea.engineVersion,
+      })
+      .returning({ id: forexIdeas.id }),
+  );
+  await db.insert(forexIdeaScores).values({
+    ideaId: forexIdea.id,
+    userId,
+    outcome: "not_filled",
+    missedReason: "conflicting_sides",
+    engineVersion: fixtureIdea.engineVersion,
   });
 
   const strategy = only(

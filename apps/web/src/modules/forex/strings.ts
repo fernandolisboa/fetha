@@ -361,6 +361,16 @@ const en = {
     fixedRisk: (percent: string) =>
       `Risks ${percent} of the capital per operation, or the risk you set in the study account`,
   },
+  // docs/adr/0090 section 11: fixed copy for a strategy×pair with no idea, never an engine
+  // message (`engineErrorCopy` covers `engine_error`'s own code/path mapping).
+  outcomes: {
+    no_signal: "No signal at the close of this pair.",
+    awaiting_data: "Waiting for fresher data for this pair.",
+    spread_missing: "Set a spread for this pair in the study account to get ideas.",
+    no_room: "No room: the target is already behind the entry.",
+    insufficientData: (pairs: string[]) =>
+      `To convert into the account currency, add ${pairs.join(", ")} to the pair list.`,
+  },
 };
 
 const ptBR: typeof en = {
@@ -727,6 +737,14 @@ const ptBR: typeof en = {
     time: (bars: number) => `Sai depois de ${String(bars)} ${bars === 1 ? "candle" : "candles"}`,
     fixedRisk: (percent: string) =>
       `Arrisca ${percent} do capital por operação, ou o risco que você definir na conta de estudo`,
+  },
+  outcomes: {
+    no_signal: "Sem sinal no fechamento deste par.",
+    awaiting_data: "Esperando dados mais novos para este par.",
+    spread_missing: "Defina um spread para este par na conta de estudo para ter ideias.",
+    no_room: "Sem espaço: o alvo já está atrás da entrada.",
+    insufficientData: (pairs: string[]) =>
+      `Para converter para a moeda da conta, adicione ${pairs.join(", ")} à lista de pares.`,
   },
 };
 

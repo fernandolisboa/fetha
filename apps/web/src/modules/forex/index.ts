@@ -12,13 +12,23 @@ export { ForexStudyAccountPanel } from "./components/forex-study-account";
 export { ForexDataExport } from "./data-export";
 export { formatForexMoney } from "./format";
 export {
+  findForexIdeasAction,
+  syncForexAction,
+  type FindForexIdeasActionResult,
+  type RefreshForexActionResult,
+} from "./actions";
+export type { ForexIdeaRecordRow } from "./forex-ideas-repository";
+export type { ForexIdeasActionView } from "./forex-ideas-view";
+export {
   getMyForexBars,
   getMyForexChartBars,
   getMyForexDesk,
+  getMyForexIdeasAndRecord,
   getMyForexInstrumentSpecs,
   getMyForexPlacement,
   getMyForexSettings,
   isForexEnabled,
+  type ForexIdeasAndRecord,
 } from "./queries";
 export { t } from "./strings";
 export { forexCatalogEntry, forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";

@@ -1,5 +1,10 @@
 import { forexDefaults } from "@fetha/engine";
-import type { DecimalString, MinorUnits } from "@fetha/contracts";
+import type {
+  DecimalString,
+  ForexAccountCurrency,
+  ForexInstrument,
+  MinorUnits,
+} from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
@@ -15,9 +20,24 @@ import {
 import { forexInstrumentFor } from "./forex-instrument";
 import { loadForexView } from "./forex-view-loader";
 import { activeSource, ForexRepository } from "./forex-repository";
+import type { ForexSource } from "./forex-types";
 import { forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";
 
-export type ForexIdeaWithBrl = ForexIdeaFound & { brl: ForexBrlRisk };
+// Everything `toNewForexIdea` (store-forex-idea.ts) needs beside the engine's own outcome: the
+// context one idea was found in, for the caller that stores it (slice 3).
+export type ForexIdeaFoundContext = {
+  source: ForexSource;
+  accountCurrency: ForexAccountCurrency;
+  capitalMinor: MinorUnits;
+  riskFraction: DecimalString;
+  slippagePips: DecimalString;
+  instrument: ForexInstrument;
+};
+
+export type ForexIdeaWithBrl = ForexIdeaFound & {
+  brl: ForexBrlRisk;
+  context: ForexIdeaFoundContext;
+};
 export type MyForexIdeaResult =
   ForexIdeaWithBrl | (ForexIdeaOutcome & { kind: Exclude<ForexIdeaOutcome["kind"], "idea"> });
 
@@ -82,7 +102,7 @@ export async function findMyForexIdeas(user: CurrentUser, now: Date): Promise<My
       if (outcome.kind !== "idea") return outcome;
       const brl = await priceForexBrlRisk({
         db,
-        view: job.view ?? EMPTY_VIEW,
+        view: job.view,
         pair: outcome.pair,
         at: outcome.signal.at,
         side: outcome.signal.side,
@@ -93,19 +113,18 @@ export async function findMyForexIdeas(user: CurrentUser, now: Date): Promise<My
         instrument: job.instrument,
         accountCurrency: study.accountCurrency,
       });
-      return { ...outcome, brl };
+      return {
+        ...outcome,
+        brl,
+        context: {
+          source,
+          accountCurrency: study.accountCurrency,
+          capitalMinor: job.capitalMinor,
+          riskFraction: job.riskFraction,
+          slippagePips: job.slippagePips,
+          instrument: job.instrument,
+        },
+      };
     }),
   );
 }
-
-const EMPTY_VIEW = {
-  calendar: [],
-  candles: [],
-  corporateActions: [],
-  optionSeries: [],
-  optionPrices: [],
-  quotes: [],
-  macro: [],
-  dividendYields: [],
-  impliedVolatilityIndex: [],
-};

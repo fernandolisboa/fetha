@@ -152,7 +152,13 @@ describe("findForexIdea", () => {
 
   it("spread_missing before any read", async () => {
     const result = await findForexIdea(
-      { ...baseJob, strategyId: "x", definition: alwaysTrueBuy, view: null, hasSpread: false },
+      {
+        ...baseJob,
+        strategyId: "x",
+        definition: alwaysTrueBuy,
+        view: emptyView([]),
+        hasSpread: false,
+      },
       "2026-12-02T21:00:00.000Z",
     );
     expect(result.kind).toBe("spread_missing");
@@ -160,7 +166,7 @@ describe("findForexIdea", () => {
 
   it("awaiting_data when the pair was never fetched", async () => {
     const result = await findForexIdea(
-      { ...baseJob, strategyId: "x", definition: alwaysTrueBuy, view: null },
+      { ...baseJob, strategyId: "x", definition: alwaysTrueBuy, view: emptyView([]) },
       "2026-12-02T21:00:00.000Z",
     );
     expect(result.kind).toBe("awaiting_data");

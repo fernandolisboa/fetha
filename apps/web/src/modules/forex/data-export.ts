@@ -6,6 +6,8 @@ import { UserScopedRepository } from "@/lib/user-scoped-repository";
 import {
   forexBackfillState,
   forexCandles,
+  forexIdeaScores,
+  forexIdeas,
   forexInstrumentSpecs,
   forexProviderCalls,
   forexSettings,
@@ -68,6 +70,16 @@ export class ForexDataExport extends UserScopedRepository {
       .from(forexBackfillState)
       .where(eq(forexBackfillState.userId, this.userId))
       .orderBy(asc(forexBackfillState.source), asc(forexBackfillState.pair));
+    const ideas = await this.db
+      .select()
+      .from(forexIdeas)
+      .where(eq(forexIdeas.userId, this.userId))
+      .orderBy(asc(forexIdeas.createdAt));
+    const scores = await this.db
+      .select()
+      .from(forexIdeaScores)
+      .where(eq(forexIdeaScores.userId, this.userId))
+      .orderBy(asc(forexIdeaScores.scoredAt));
 
     return {
       forex_settings:
@@ -101,6 +113,35 @@ export class ForexDataExport extends UserScopedRepository {
       forex_instrument_specs: specs,
       forex_provider_calls: calls,
       forex_backfill_state: backfill,
+      forex_ideas: ideas.map((idea) => ({
+        strategyId: idea.strategyId,
+        pair: idea.pair,
+        timeframe: idea.timeframe,
+        side: idea.side,
+        signalAt: idea.signalAt,
+        source: idea.source,
+        settings: idea.settings,
+        signal: idea.signal,
+        pricing: idea.pricing,
+        pricingBrl: idea.pricingBrl,
+        timeLimitBars: idea.timeLimitBars,
+        timeLimitEndAt: idea.timeLimitEndAt,
+        engineVersion: idea.engineVersion,
+        createdAt: idea.createdAt,
+      })),
+      forex_idea_scores: scores.map((score) => ({
+        ideaId: score.ideaId,
+        outcome: score.outcome,
+        closeReason: score.closeReason,
+        missedReason: score.missedReason,
+        unscorableReason: score.unscorableReason,
+        operation: score.operation,
+        pnlMinor: score.pnlMinor,
+        riskMinor: score.riskMinor,
+        currency: score.currency,
+        engineVersion: score.engineVersion,
+        scoredAt: score.scoredAt,
+      })),
     };
   }
 }

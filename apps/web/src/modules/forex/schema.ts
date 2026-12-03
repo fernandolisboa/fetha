@@ -1,6 +1,8 @@
 import {
   bigint,
   check,
+  date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -9,11 +11,22 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { forexAccountCurrencies } from "@fetha/contracts";
+import {
+  forexAccountCurrencies,
+  forexCloseReasonSchema,
+  forexMissedEntryReasonSchema,
+} from "@fetha/contracts";
+import type {
+  ForexEntrySignal,
+  ForexOperationPricing,
+  ForexSimulatedOperation,
+} from "@fetha/engine";
 
 import { user } from "../auth/schema";
+import type { ForexBrlRiskSnapshot, ForexIdeaSettingsSnapshot } from "./forex-idea-snapshot";
 
 // One row per user. The two key columns are AES-256-GCM ciphertexts (docs/adr/0084): no query
 // returns them to a page, a client component or a data export; only the refresh and the key
@@ -172,5 +185,113 @@ export const forexBackfillState = pgTable(
   (table) => [
     primaryKey({ columns: [table.userId, table.source, table.pair] }),
     check("forex_backfill_state_source", sql`${table.source} in ('twelve_data', 'oanda')`),
+  ],
+);
+
+// One signal run's `signalAtEnd`, priced and stored (docs/adr/0090 sections 6, 8 and 12):
+// append-only (the `forex_ideas_no_update` trigger, hand-appended to the generated migration the
+// same way `research_ideas_no_update` does, drizzle-kit having no first-class trigger API).
+// `settings`, `signal`, `pricing` and `pricing_brl` are the idea's full snapshot: scoring (section
+// 9) re-validates `definition` with `forexStrategyDefinitionInputSchema` before using it, never
+// trusting a stored shape at face value.
+export const forexIdeas = pgTable(
+  "forex_ideas",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    strategyId: text("strategy_id").notNull(),
+    definition: jsonb("definition").notNull(),
+    definitionDigest: text("definition_digest").notNull(),
+    pair: text("pair").notNull(),
+    timeframe: text("timeframe").notNull(),
+    side: text("side").notNull(),
+    signalAt: timestamp("signal_at", { withTimezone: true }).notNull(),
+    signalSession: date("signal_session", { mode: "string" }).notNull(),
+    signalBar: jsonb("signal_bar").notNull(),
+    source: text("source").notNull(),
+    settings: jsonb("settings").notNull().$type<ForexIdeaSettingsSnapshot>(),
+    signal: jsonb("signal").notNull().$type<ForexEntrySignal>(),
+    pricing: jsonb("pricing").notNull().$type<ForexOperationPricing>(),
+    pricingBrl: jsonb("pricing_brl").notNull().$type<ForexBrlRiskSnapshot>(),
+    timeLimitBars: integer("time_limit_bars").notNull(),
+    timeLimitEndSession: date("time_limit_end_session", { mode: "string" }).notNull(),
+    timeLimitEndAt: timestamp("time_limit_end_at", { withTimezone: true }).notNull(),
+    engineVersion: text("engine_version").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // Not a business constraint on its own (`id` is already unique): Postgres requires a unique
+    // constraint on exactly the referenced column set before `forex_idea_scores`' composite
+    // foreign key below can target `(id, user_id)` (the same pattern as `decisions_id_user_id_idx`).
+    uniqueIndex("forex_ideas_id_user_id_idx").on(table.id, table.userId),
+    // "At most one open idea per user, strategy, pair and side" (section 8): two clicks on one
+    // bar hit this unique key and the existing idea is returned, never a second row.
+    uniqueIndex("forex_ideas_user_strategy_pair_side_signal_idx").on(
+      table.userId,
+      table.strategyId,
+      table.pair,
+      table.side,
+      table.signalAt,
+    ),
+    index("forex_ideas_user_id_created_at_idx").on(table.userId, table.createdAt),
+    check("forex_ideas_side", sql`${table.side} in ('buy', 'sell')`),
+    check("forex_ideas_source", sql`${table.source} in ('twelve_data', 'oanda')`),
+    check("forex_ideas_timeframe", sql`${table.timeframe} in ('60m', '240m', 'D1')`),
+  ],
+);
+
+// An idea's own `runForexBacktest` outcome at its own exit (section 9 and 12): append-only (the
+// `forex_idea_scores_no_update` trigger), exactly one row per idea (`idea_id` primary key). The
+// composite foreign key binds this row's own `user_id` to the idea's, over
+// `forex_ideas_id_user_id_idx`, so a score can never be attached to another user's idea even if a
+// caller passed a foreign `ideaId` by mistake. `outcome`'s fields are mutually exclusive by the
+// check constraint below, mirroring `decision_scores_score_xor_unscorable_check`.
+export const forexIdeaScores = pgTable(
+  "forex_idea_scores",
+  {
+    ideaId: text("idea_id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    outcome: text("outcome").notNull(),
+    closeReason: text("close_reason"),
+    missedReason: text("missed_reason"),
+    unscorableReason: text("unscorable_reason"),
+    operation: jsonb("operation").$type<ForexSimulatedOperation | null>(),
+    pnlMinor: bigint("pnl_minor", { mode: "number" }),
+    riskMinor: bigint("risk_minor", { mode: "number" }),
+    currency: text("currency"),
+    engineVersion: text("engine_version").notNull(),
+    scoredAt: timestamp("scored_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("forex_idea_scores_user_id_scored_at_idx").on(table.userId, table.scoredAt),
+    foreignKey({
+      name: "forex_idea_scores_idea_id_user_id_fk",
+      columns: [table.ideaId, table.userId],
+      foreignColumns: [forexIdeas.id, forexIdeas.userId],
+    }).onDelete("cascade"),
+    check(
+      "forex_idea_scores_outcome",
+      sql`${table.outcome} in ('closed', 'not_filled', 'unscorable')`,
+    ),
+    check(
+      "forex_idea_scores_close_reason",
+      sql`${table.closeReason} is null or ${table.closeReason} in (${sql.raw(forexCloseReasonSchema.options.map((reason) => `'${reason}'`).join(", "))})`,
+    ),
+    check(
+      "forex_idea_scores_missed_reason",
+      sql`${table.missedReason} is null or ${table.missedReason} in (${sql.raw(forexMissedEntryReasonSchema.options.map((reason) => `'${reason}'`).join(", "))})`,
+    ),
+    check(
+      "forex_idea_scores_fields_exclusive",
+      sql`(${table.outcome} = 'closed' and ${table.closeReason} is not null and ${table.operation} is not null and ${table.pnlMinor} is not null and ${table.riskMinor} is not null and ${table.currency} is not null and ${table.missedReason} is null and ${table.unscorableReason} is null)
+        or (${table.outcome} = 'not_filled' and ${table.missedReason} is not null and ${table.closeReason} is null and ${table.operation} is null and ${table.pnlMinor} is null and ${table.riskMinor} is null and ${table.currency} is null and ${table.unscorableReason} is null)
+        or (${table.outcome} = 'unscorable' and ${table.unscorableReason} is not null and ${table.closeReason} is null and ${table.missedReason} is null and ${table.operation} is null and ${table.pnlMinor} is null and ${table.riskMinor} is null and ${table.currency} is null)`,
+    ),
   ],
 );

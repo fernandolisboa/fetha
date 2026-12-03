@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 
-import { refreshForexDataAction } from "../actions";
+import { syncForexAction } from "../actions";
 import { forexScreenState, type ForexRefreshState, type ForexScreenInput } from "../screen-state";
 import { t } from "../strings";
 import { ForexStateNotices } from "./forex-state-notices";
@@ -33,9 +33,9 @@ function useRefresh(): RefreshContextValue {
   return value;
 }
 
-// The desk runs the existing refresh once when it opens and again on "Atualizar dados": one
-// request for every pair, no polling (docs/adr/0090 section 2, part 1). Without a usable key
-// nothing goes out.
+// The desk syncs (refresh, then score due ideas) once when it opens and again on "Buscar
+// recomendações": one request for every pair, no polling (docs/adr/0090 sections 2 and 5).
+// Without a usable key nothing goes out.
 export function ForexRefreshProvider({
   refreshOnOpen,
   children,
@@ -50,7 +50,7 @@ export function ForexRefreshProvider({
   const run = useCallback(() => {
     setState({ kind: "running" });
     startTransition(() => {
-      refreshForexDataAction()
+      syncForexAction()
         .then((result) => {
           setState({ kind: "done", result });
           router.refresh();

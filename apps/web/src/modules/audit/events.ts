@@ -6,6 +6,7 @@ export const accessEventSchema = z.enum([
   "data_export",
   "nightly_triggered",
   "corporate_action_recorded",
+  "forex_read",
 ]);
 
 export type AccessEvent = z.infer<typeof accessEventSchema>;

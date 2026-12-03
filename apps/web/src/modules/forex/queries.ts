@@ -4,8 +4,17 @@ import type { DecimalString } from "@fetha/contracts";
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
 import { forCurrentUser } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 
 import { barsOf } from "./forex-bars";
+import { ForexIdeasRepository, type ForexIdeaRecordRow } from "./forex-ideas-repository";
+import {
+  barsOpenSince,
+  brlFromSnapshot,
+  cardModelFor,
+  storedIdeaToFound,
+  type ForexIdeasActionView,
+} from "./forex-ideas-view";
 import { forexInstrumentFor } from "./forex-instrument";
 import { forexNow } from "./forex-now";
 import { forexDeskViews } from "./forex-view";
@@ -153,4 +162,31 @@ export async function getMyForexDesk(): Promise<ForexDesk> {
     }),
   );
   return { settings, pairs };
+}
+
+export interface ForexIdeasAndRecord {
+  openIdeas: ForexIdeasActionView["openIdeas"];
+  record: ForexIdeaRecordRow[];
+}
+
+// docs/adr/0090 sections 9 and 12: the page's own read, beside the click orchestrator's action —
+// the user's currently open ideas and "Como as ideias envelheceram", the record of every scored
+// one. `forex_read` is written once per request (ADR-0027's read-model pattern, like
+// `decisions_read`): Fetha's recommendations and their outcomes are decision data.
+export async function getMyForexIdeasAndRecord(): Promise<ForexIdeasAndRecord> {
+  await recordAccess("forex_read");
+  const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
+  const [open, record] = await Promise.all([repository.openIdeas(), repository.record()]);
+  const now = await forexNow();
+  const openIdeas: ForexIdeasActionView["openIdeas"] = [];
+  for (const idea of open) {
+    const model = cardModelFor(storedIdeaToFound(idea), brlFromSnapshot(idea));
+    if (model === null) continue;
+    openIdeas.push({
+      ideaId: idea.id,
+      barsOpen: barsOpenSince(idea.signalAt, idea.timeframe, now),
+      model,
+    });
+  }
+  return { openIdeas, record };
 }
