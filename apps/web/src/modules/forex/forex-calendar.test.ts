@@ -1,7 +1,12 @@
 import { engine } from "@fetha/engine";
 import { describe, expect, it, vi } from "vitest";
 
-import { forexTradingHourSet, latestClosedHourlyBar } from "./forex-calendar";
+import {
+  forexSessionsBetween,
+  forexTradingHourSet,
+  latestClosedHourlyBar,
+  sessionContaining,
+} from "./forex-calendar";
 
 function isForexTradingHour(at: Date): boolean {
   return forexTradingHourSet([at]).has(at.getTime());
@@ -68,6 +73,34 @@ describe("latestClosedHourlyBar", () => {
   it("is Sunday's first bar once it has closed", () => {
     expect(latestClosedHourlyBar(new Date("2026-12-06T23:00:00Z")).toISOString()).toBe(
       "2026-12-06T22:00:00.000Z",
+    );
+  });
+});
+
+describe("sessionContaining", () => {
+  it("places an instant mid-session on that session's date", () => {
+    expect(sessionContaining(new Date("2026-12-02T10:00:00Z"))).toBe("2026-12-02");
+  });
+
+  it("places a session's own close on the next session (the roll is exclusive at the top)", () => {
+    expect(sessionContaining(new Date("2026-12-02T22:00:00Z"))).toBe("2026-12-03");
+  });
+});
+
+describe("forexSessionsBetween", () => {
+  it("is zero for the same session", () => {
+    expect(forexSessionsBetween("2026-12-02", "2026-12-02")).toBe(0);
+  });
+
+  it("counts trading-day steps, skipping the weekend", () => {
+    // Wed 2026-12-02 -> Fri 2026-12-04 is two sessions (Thu, Fri); Fri -> next Mon is one.
+    expect(forexSessionsBetween("2026-12-02", "2026-12-04")).toBe(2);
+    expect(forexSessionsBetween("2026-12-04", "2026-12-07")).toBe(1);
+  });
+
+  it("is symmetric regardless of argument order", () => {
+    expect(forexSessionsBetween("2026-12-04", "2026-12-02")).toBe(
+      forexSessionsBetween("2026-12-02", "2026-12-04"),
     );
   });
 });

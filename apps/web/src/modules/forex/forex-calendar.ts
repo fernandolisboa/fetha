@@ -67,3 +67,32 @@ export function latestClosedForexSlot(
   const slots = forexCandleSlots(new Date(now.getTime() - 7 * DAY_MS), now, timeframe);
   return slots.filter((slot) => Date.parse(slot.close) <= now.getTime()).at(-1) ?? null;
 }
+
+// The D1 trading session an arbitrary instant falls in, by the engine's own calendar: used to
+// place a cached bar's instant on the session grid a backtest summary's period is expressed in
+// (docs/adr/0090 section 10), regardless of the strategy's own timeframe.
+export function sessionContaining(at: Date): SessionDate {
+  const slots = forexCandleSlots(
+    new Date(at.getTime() - DAY_MS),
+    new Date(at.getTime() + DAY_MS),
+    "D1",
+  );
+  const slot = slots.find(
+    (candidate) =>
+      Date.parse(candidate.open) <= at.getTime() && at.getTime() < Date.parse(candidate.close),
+  );
+  if (!slot) throw new Error(`forex calendar: no D1 session contains ${at.toISOString()}`);
+  return slot.session;
+}
+
+// How many forex (D1) sessions separate two session dates, by the engine's own calendar
+// (docs/adr/0090 section 10's "within 5 forex sessions" rule): 0 for the same session, the
+// number of trading-day steps between them otherwise.
+export function forexSessionsBetween(a: SessionDate, b: SessionDate): number {
+  const [lo, hi] = a <= b ? [a, b] : [b, a];
+  const slots = slotsBetween(lo, hi, "D1") ?? [];
+  const sessions = slots
+    .map((slot) => slot.session)
+    .filter((session) => session >= lo && session <= hi);
+  return sessions.length === 0 ? 0 : sessions.length - 1;
+}

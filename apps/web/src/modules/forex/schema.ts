@@ -18,6 +18,7 @@ import {
   forexAccountCurrencies,
   forexCloseReasonSchema,
   forexMissedEntryReasonSchema,
+  type ForexBacktestSummary,
 } from "@fetha/contracts";
 import type {
   ForexEntrySignal,
@@ -298,5 +299,34 @@ export const forexIdeaScores = pgTable(
         or (${table.outcome} = 'not_filled' and ${table.missedReason} is not null and ${table.closeReason} is null and ${table.operation} is null and ${table.pnlMinor} is null and ${table.riskMinor} is null and ${table.currency} is null and ${table.unscorableReason} is null)
         or (${table.outcome} = 'unscorable' and ${table.unscorableReason} is not null and ${table.closeReason} is null and ${table.missedReason} is null and ${table.operation} is null and ${table.pnlMinor} is null and ${table.riskMinor} is null and ${table.currency} is null)`,
     ),
+  ],
+);
+
+// A full-cache run per user, strategy and pair (docs/adr/0090 section 10): replaced when
+// recomputed (upsert), not append-only — unlike an idea or its score, a summary is a cache of a
+// deterministic computation, not a record of a decision. `period_from`/`period_to` duplicate the
+// jsonb `summary.period` as plain columns so `isCurrentForexSummary` never needs to parse jsonb
+// to decide whether a stored summary is still current.
+export const forexBacktestSummaries = pgTable(
+  "forex_backtest_summaries",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    strategyId: text("strategy_id").notNull(),
+    pair: text("pair").notNull(),
+    source: text("source").notNull(),
+    definitionDigest: text("definition_digest").notNull(),
+    settingsDigest: text("settings_digest").notNull(),
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    dataThrough: timestamp("data_through", { withTimezone: true }).notNull(),
+    summary: jsonb("summary").notNull().$type<ForexBacktestSummary>(),
+    engineVersion: text("engine_version").notNull(),
+    computedAt: timestamp("computed_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.strategyId, table.pair] }),
+    check("forex_backtest_summaries_source", sql`${table.source} in ('twelve_data', 'oanda')`),
   ],
 );

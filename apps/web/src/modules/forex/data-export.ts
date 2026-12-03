@@ -5,6 +5,7 @@ import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import {
   forexBackfillState,
+  forexBacktestSummaries,
   forexCandles,
   forexIdeaScores,
   forexIdeas,
@@ -80,6 +81,11 @@ export class ForexDataExport extends UserScopedRepository {
       .from(forexIdeaScores)
       .where(eq(forexIdeaScores.userId, this.userId))
       .orderBy(asc(forexIdeaScores.scoredAt));
+    const summaries = await this.db
+      .select()
+      .from(forexBacktestSummaries)
+      .where(eq(forexBacktestSummaries.userId, this.userId))
+      .orderBy(asc(forexBacktestSummaries.strategyId), asc(forexBacktestSummaries.pair));
 
     return {
       forex_settings:
@@ -147,6 +153,19 @@ export class ForexDataExport extends UserScopedRepository {
         currency: score.currency,
         engineVersion: score.engineVersion,
         scoredAt: score.scoredAt,
+      })),
+      forex_backtest_summaries: summaries.map((summary) => ({
+        strategyId: summary.strategyId,
+        pair: summary.pair,
+        source: summary.source,
+        definitionDigest: summary.definitionDigest,
+        settingsDigest: summary.settingsDigest,
+        periodFrom: summary.periodFrom,
+        periodTo: summary.periodTo,
+        dataThrough: summary.dataThrough,
+        summary: summary.summary,
+        engineVersion: summary.engineVersion,
+        computedAt: summary.computedAt,
       })),
     };
   }
