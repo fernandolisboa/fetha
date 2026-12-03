@@ -13,9 +13,8 @@ import {
   withAuthenticatedAction,
 } from "@/modules/auth";
 
-import { createOandaProvider } from "./adapters/oanda/provider";
-import { createTwelveDataProvider } from "./adapters/twelve-data/provider";
 import type { ForexDataProvider } from "./forex-data-provider";
+import { forexNow } from "./forex-now";
 import { ForexRepository } from "./forex-repository";
 import {
   forexSourceSchema,
@@ -26,6 +25,7 @@ import {
   type OandaEnvironment,
 } from "./forex-types";
 import { normalizePairs } from "./normalize-pairs";
+import { createForexProvider } from "./provider-factory";
 import { oandaTokenSchema, twelveDataKeySchema } from "./provider-key-schema";
 import { refreshForexData, type RefreshResult } from "./refresh";
 import { forexStudySettingsPatchSchema, type ForexStudySettings } from "./study-settings";
@@ -51,7 +51,7 @@ function providerFor(
   key: string,
   environment: OandaEnvironment,
 ): ForexDataProvider {
-  return source === "oanda" ? createOandaProvider(key, environment) : createTwelveDataProvider(key);
+  return createForexProvider({ source, key, environment });
 }
 
 const saveKeyInputSchema = z.discriminatedUnion("source", [
@@ -101,7 +101,7 @@ export async function saveForexKeyAction(input: unknown): Promise<ForexKeyAction
       readBetterAuthSecret(),
       source === "oanda" ? environment : undefined,
     );
-    await repository.recordCredits(source, provider.checkKeyCredits, new Date());
+    await repository.recordCredits(source, provider.checkKeyCredits, await forexNow());
     revalidatePath(SETTINGS_PATH, "layout");
     return { status: "ok", last4: key.slice(-4) } as const;
   });
@@ -123,7 +123,9 @@ export async function testForexKeyAction(input: unknown): Promise<ForexKeyAction
     const { oandaEnvironment } = await repository.settings(secret);
     const provider = providerFor(source, stored.key, oandaEnvironment);
     const check = await provider.checkKey();
-    if (check.ok) await repository.recordCredits(source, provider.checkKeyCredits, new Date());
+    if (check.ok) {
+      await repository.recordCredits(source, provider.checkKeyCredits, await forexNow());
+    }
     return check.ok
       ? ({ status: "ok_tested" } as const)
       : ({ status: "error", error: check.error } as const);
@@ -188,7 +190,10 @@ export type RefreshForexActionResult =
 export async function refreshForexDataAction(): Promise<RefreshForexActionResult> {
   return rateLimited("forex/refresh", REFRESH_RATE_LIMIT, async () => {
     const user = await requireUser();
-    const result = await refreshForexData(getDb(), user, { secret: readBetterAuthSecret() });
+    const result = await refreshForexData(getDb(), user, {
+      now: await forexNow(),
+      secret: readBetterAuthSecret(),
+    });
     revalidatePath(SETTINGS_PATH, "layout");
     return result;
   });

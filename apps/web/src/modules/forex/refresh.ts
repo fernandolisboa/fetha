@@ -1,11 +1,10 @@
 import type { Database } from "@/db/client";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 
-import { createOandaProvider } from "./adapters/oanda/provider";
-import { createTwelveDataProvider } from "./adapters/twelve-data/provider";
 import type { ForexDataProvider, ProviderFailure } from "./forex-data-provider";
 import { activeSource, ForexRepository } from "./forex-repository";
 import type { ForexPair, ForexSource } from "./forex-types";
+import { createForexProvider } from "./provider-factory";
 import {
   historyStart,
   pairHistory,
@@ -170,10 +169,12 @@ export async function refreshForexData(
 
   const key = await repository.readKey(source, secret);
   if (key.status !== "ok") return { status: "key_unreadable", source };
-  const provider =
-    source === "oanda"
-      ? createOandaProvider(key.key, settings.oandaEnvironment, fetchImpl)
-      : createTwelveDataProvider(key.key, fetchImpl);
+  const provider = createForexProvider({
+    source,
+    key: key.key,
+    environment: settings.oandaEnvironment,
+    fetchImpl,
+  });
 
   const states = await repository.pairStates(source, settings.pairs);
   const plan = await planFor(repository, provider, states, now);

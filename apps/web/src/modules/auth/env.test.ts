@@ -4,6 +4,7 @@ import {
   isProductionDatabaseHost,
   isProductionDeployment,
   readAuthBaseUrl,
+  readE2EForexReplay,
   readE2EInstrumentsRecordingsDirectory,
   readE2ESecret,
   readOwnerEmails,
@@ -76,6 +77,36 @@ describe("readE2EInstrumentsRecordingsDirectory", () => {
         DATABASE_PRODUCTION_HOST: "db.example.com",
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("readE2EForexReplay", () => {
+  it("is off unless the switch is exactly 1", () => {
+    expect(readE2EForexReplay({})).toBe(false);
+    expect(readE2EForexReplay({ E2E_FOREX_REPLAY: "" })).toBe(false);
+    expect(readE2EForexReplay({ E2E_FOREX_REPLAY: "true" })).toBe(false);
+    expect(readE2EForexReplay({ E2E_FOREX_REPLAY: "1", VERCEL_ENV: "preview" })).toBe(true);
+  });
+
+  it("is off on a production deployment", () => {
+    expect(readE2EForexReplay({ E2E_FOREX_REPLAY: "1", VERCEL_ENV: "production" })).toBe(false);
+  });
+
+  it("is off against the production database", () => {
+    expect(
+      readE2EForexReplay({
+        E2E_FOREX_REPLAY: "1",
+        DATABASE_URL: "postgres://user:pass@db.example.com/main",
+        DATABASE_PRODUCTION_HOST: "db.example.com",
+      }),
+    ).toBe(false);
+    expect(
+      readE2EForexReplay({
+        E2E_FOREX_REPLAY: "1",
+        DATABASE_URL:
+          "postgres://user:pass@ep-sweet-sea-au3urksh-pooler.c-10.us-east-1.aws.neon.tech/main",
+      }),
+    ).toBe(false);
   });
 });
 

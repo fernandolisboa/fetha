@@ -5,6 +5,7 @@ import { readBetterAuthSecret } from "@/lib/secret-box";
 import { forCurrentUser } from "@/modules/auth";
 
 import { barsOf } from "./forex-bars";
+import { forexNow } from "./forex-now";
 import {
   activeSource,
   ForexRepository,
@@ -34,7 +35,7 @@ export const getMyForexSettings = cache(async (): Promise<ForexSettingsView> => 
   const [coverage, creditsToday, study] = await Promise.all([
     source === null ? Promise.resolve([]) : repository.coverage(source),
     settings.twelveData.configured
-      ? repository.creditsUsedToday("twelve_data", new Date())
+      ? repository.creditsUsedToday("twelve_data", await forexNow())
       : Promise.resolve(null),
     repository.studySettings(),
   ]);
