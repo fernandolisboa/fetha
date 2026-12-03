@@ -195,11 +195,13 @@ not fit a safe integer of centavos (a statement filed in the wrong scale) makes 
 All four are shared reference data, read-only to users (CLAUDE.md principle 5): no isolation test.
 
 **Screens.** A "Fundamentos" tab beside the radar on the watchlist page: the ranking table (rank,
-ticker, company, earnings yield, return on capital, enterprise value, market cap, liquidity,
-statement date, flags), a switch between Magic Formula, Valor and Qualidade, top N, the liquidity
-floor and the utilities filter, and the list of companies left out with the reason. The asset page
-gets a fundamentals panel (the three ratios, the statement's date and CVM link, ADR-0083's ODbL
-attribution). "Criar carteira-alvo" waits for #407.
+ticker, company, earnings yield, return on capital, EV/EBIT, enterprise value, market cap,
+liquidity, statement date, flags), a switch between Magic Formula, Valor and Qualidade, top N, the
+liquidity floor and the utilities filter, and the list of companies left out with the reason. The
+asset page gets a fundamentals panel: the three ratios, then EBIT (twelve months), market cap,
+enterprise value and capital employed, the statement's date and CVM link, ADR-0083's ODbL
+attribution. A stored snapshot that cannot be read shows its own message, distinct from no
+snapshot yet. "Criar carteira-alvo" waits for #407.
 
 ## Consequences
 
