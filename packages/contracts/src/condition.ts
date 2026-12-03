@@ -75,7 +75,81 @@ export function conditionIndicators(condition: Condition): IndicatorSpec[] {
   }
 }
 
-export const conditionSchema: z.ZodType<Condition> = rawConditionSchema.refine(
-  (condition) => conditionDepth(condition) <= MAX_CONDITION_DEPTH,
-  { message: `condition tree must be at most ${String(MAX_CONDITION_DEPTH)} levels deep` },
-);
+// Zod walks a condition recursively, so a `not` chain a few thousand levels deep overflows the
+// stack inside the parse, before the depth refine below can refuse it. This iterative check
+// runs first. A tree at MAX_CONDITION_DEPTH nests 13 levels of JSON (an `and` or `or` is an
+// object and an array, a compare reaches its indicator in three), so 32 never refuses a valid
+// condition and stays far from the stack.
+export const MAX_CONDITION_NESTING = 32;
+
+function exceedsNesting(value: unknown, maxNesting: number): boolean {
+  const pending: { value: unknown; level: number }[] = [{ value, level: 1 }];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    if (typeof next.value !== "object" || next.value === null) continue;
+    if (next.level > maxNesting) return true;
+    for (const child of Object.values(next.value)) {
+      pending.push({ value: child, level: next.level + 1 });
+    }
+  }
+  return false;
+}
+
+// The engine evaluates every node at every bar of a run, so the breadth of a strategy's
+// conditions, not only their depth, decides what a run costs (the forex cap, ADR-0089).
+export const MAX_CONDITION_NODES = 200;
+
+// Iterative, and stops once over the cap.
+export function exceedsConditionNodes(conditions: readonly Condition[], maxNodes: number): boolean {
+  const pending = [...conditions];
+  let count = 0;
+  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
+    count += 1;
+    if (count > maxNodes) return true;
+    switch (node.kind) {
+      case "compare":
+        break;
+      case "not":
+        pending.push(node.condition);
+        break;
+      case "and":
+      case "or":
+        pending.push(...node.conditions);
+    }
+  }
+  return false;
+}
+
+export function conditionDecimals(condition: Condition): DecimalString[] {
+  switch (condition.kind) {
+    case "compare":
+      return [condition.left, condition.right].flatMap(operandDecimals);
+    case "not":
+      return conditionDecimals(condition.condition);
+    case "and":
+    case "or":
+      return condition.conditions.flatMap(conditionDecimals);
+  }
+}
+
+function operandDecimals(operand: Operand): DecimalString[] {
+  switch (operand.kind) {
+    case "constant":
+      return [operand.value];
+    case "indicator":
+      return "deviations" in operand.indicator ? [operand.indicator.deviations] : [];
+    case "price":
+      return [];
+  }
+}
+
+export const conditionSchema: z.ZodType<Condition> = z
+  .unknown()
+  .refine((value) => !exceedsNesting(value, MAX_CONDITION_NESTING), {
+    message: `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON`,
+    // Without it the refines of whatever holds this condition still run, on the unparsed tree.
+    abort: true,
+  })
+  .pipe(rawConditionSchema)
+  .refine((condition) => conditionDepth(condition) <= MAX_CONDITION_DEPTH, {
+    message: `condition tree must be at most ${String(MAX_CONDITION_DEPTH)} levels deep`,
+  });

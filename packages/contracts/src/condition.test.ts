@@ -3,8 +3,11 @@ import {
   comparators,
   conditionDepth,
   conditionKinds,
+  conditionDecimals,
   conditionSchema,
+  exceedsConditionNodes,
   MAX_CONDITION_DEPTH,
+  MAX_CONDITION_NESTING,
   operandSchema,
   priceFields,
   type Condition,
@@ -125,5 +128,93 @@ describe("conditionSchema", () => {
     const tooDeep: Condition = { kind: "not", condition: tree };
     expect(conditionDepth(tooDeep)).toBe(MAX_CONDITION_DEPTH + 1);
     expect(conditionSchema.safeParse(tooDeep).success).toBe(false);
+  });
+});
+
+describe("conditionSchema nesting guard", () => {
+  function notChain(levels: number): unknown {
+    let tree: unknown = closeAboveSma20;
+    for (let level = 0; level < levels; level += 1) {
+      tree = { kind: "not", condition: tree };
+    }
+    return tree;
+  }
+
+  it("refuses a not chain thousands of levels deep as a typed failure instead of overflowing the stack", () => {
+    const parsed = conditionSchema.safeParse(notChain(20_000));
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toBe(
+      `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON`,
+    );
+  });
+
+  it("never refuses a condition at the maximum depth built from the deepest nodes", () => {
+    let tree: Condition = {
+      kind: "compare",
+      left: {
+        kind: "indicator",
+        indicator: {
+          kind: "bollinger_upper",
+          length: 20,
+          deviations: decimalStringSchema.parse("2"),
+        },
+      },
+      comparator: ">",
+      right: { kind: "constant", value: decimalStringSchema.parse("1") },
+    };
+    for (let depth = 1; depth < MAX_CONDITION_DEPTH; depth += 1) {
+      tree = { kind: depth % 2 === 0 ? "and" : "or", conditions: [rsiOversold, tree] };
+    }
+    expect(conditionDepth(tree)).toBe(MAX_CONDITION_DEPTH);
+    expect(conditionSchema.safeParse(tree).success).toBe(true);
+  });
+
+  it("refuses non-condition JSON nested past the cap without walking it recursively", () => {
+    let deep: unknown = 1;
+    for (let level = 0; level < MAX_CONDITION_NESTING; level += 1) deep = [deep];
+    expect(
+      conditionSchema.safeParse({ ...closeAboveSma20, left: deep }).error?.issues[0]?.message,
+    ).toMatch(/levels of JSON/);
+  });
+});
+
+describe("exceedsConditionNodes", () => {
+  function orOf(compares: number): Condition {
+    return {
+      kind: "or",
+      conditions: [rsiOversold, ...Array.from({ length: compares - 1 }, () => rsiOversold)],
+    };
+  }
+
+  it("counts every node across the trees it is given and stops past the cap", () => {
+    expect(exceedsConditionNodes([orOf(9)], 10)).toBe(false);
+    expect(exceedsConditionNodes([orOf(10)], 10)).toBe(true);
+    expect(exceedsConditionNodes([orOf(4), { kind: "not", condition: orOf(3) }], 10)).toBe(false);
+    expect(exceedsConditionNodes([orOf(4), { kind: "not", condition: orOf(4) }], 10)).toBe(true);
+  });
+});
+
+describe("conditionDecimals", () => {
+  it("collects constants and Bollinger deviations from every branch", () => {
+    const tree: Condition = {
+      kind: "and",
+      conditions: [
+        { kind: "not", condition: rsiOversold },
+        {
+          kind: "compare",
+          left: {
+            kind: "indicator",
+            indicator: {
+              kind: "bollinger_lower",
+              length: 20,
+              deviations: decimalStringSchema.parse("2.5"),
+            },
+          },
+          comparator: "<",
+          right: { kind: "price", field: "close" },
+        },
+      ],
+    };
+    expect(conditionDecimals(tree)).toEqual(["30", "2.5"]);
   });
 });

@@ -193,6 +193,22 @@ describe("createStrategyAction", () => {
     expect(await repository.listMine()).toEqual([]);
   });
 
+  it("refuses a not chain thousands of levels deep as invalid instead of overflowing the stack", async () => {
+    const email = uniqueEmail("create-deep-not");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+
+    let entry: StrategyDefinition["entry"] = definition().entry;
+    for (let level = 0; level < 20_000; level += 1) entry = { kind: "not", condition: entry };
+
+    const result = await createStrategyAction({ definition: definition({ entry }) });
+
+    expect(result).toEqual({ status: "error", error: "invalid" });
+
+    const repository = new StrategiesRepository(getDb(), currentUser);
+    expect(await repository.listMine()).toEqual([]);
+  });
+
   it("rejects an indicator above the bound in a roll adjustment's trigger (#249)", async () => {
     const email = uniqueEmail("create-roll-bound");
     createdEmails.push(email);
