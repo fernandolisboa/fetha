@@ -8,6 +8,7 @@ import { getDb } from "@/db/client";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
+import { CompanyFundamentalsPanel, loadTickerFundamentals } from "@/modules/fundamentals";
 import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
@@ -63,19 +64,28 @@ export default async function InstrumentPage({
   const isIndex = isMarketIndex(ticker);
 
   const db = getDb();
-  // An index maps to no company and can hold no strategy (ADR-0062): these three
+  // An index maps to no company and can hold no strategy (ADR-0062): these four
   // never have anything to show on its page, so the index branch skips the round
   // trip rather than discarding a real result.
-  const [lastClose, seriesResult, filings, reading, sentiment, onWatchlist, hasActiveStrategy] =
-    await Promise.all([
-      latestCandle(db, ticker),
-      loadCandleSeries(db, ticker, form),
-      isIndex ? Promise.resolve(null) : companyFilingsForInstrument(db, ticker),
-      loadAssetReading(db, ticker),
-      isIndex ? Promise.resolve(null) : sentimentForInstrument(db, ticker),
-      isOnMyWatchlist(ticker),
-      isIndex ? Promise.resolve(false) : hasMyActiveDailyStrategy(),
-    ]);
+  const [
+    lastClose,
+    seriesResult,
+    filings,
+    reading,
+    sentiment,
+    onWatchlist,
+    hasActiveStrategy,
+    fundamentals,
+  ] = await Promise.all([
+    latestCandle(db, ticker),
+    loadCandleSeries(db, ticker, form),
+    isIndex ? Promise.resolve(null) : companyFilingsForInstrument(db, ticker),
+    loadAssetReading(db, ticker),
+    isIndex ? Promise.resolve(null) : sentimentForInstrument(db, ticker),
+    isOnMyWatchlist(ticker),
+    isIndex ? Promise.resolve(false) : hasMyActiveDailyStrategy(),
+    isIndex ? Promise.resolve(null) : loadTickerFundamentals(db, ticker),
+  ]);
   const preferences = await getPreferences();
 
   if (!seriesResult.ok) {
@@ -149,6 +159,7 @@ export default async function InstrumentPage({
               <AssetReadingPanel reading={reading} isIndex={isIndex} />
             </Panel>
           </div>
+          {fundamentals && <CompanyFundamentalsPanel fundamentals={fundamentals} />}
           {lastClose && !isIndex && (
             <div id="receitas" className="scroll-mt-16">
               <RecipePanel ticker={ticker} />

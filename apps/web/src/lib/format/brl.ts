@@ -1,10 +1,40 @@
 import { Decimal } from "decimal.js";
 import { centavosSchema, type Centavos, type DecimalString } from "@fetha/contracts";
 
-import { formatMinorUnits } from "./minor-units";
+import { formatMinorUnits, MINUS_SIGN } from "./minor-units";
 
 export function formatBRL(centavos: Centavos): string {
   return formatMinorUnits("R$", centavos);
+}
+
+const COMPACT_UNITS = [
+  { size: new Decimal(1e9), suffix: " bi" },
+  { size: new Decimal(1e6), suffix: " mi" },
+  { size: new Decimal(1e3), suffix: " mil" },
+] as const;
+
+function groupedReais(value: Decimal, decimals: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value.toNumber());
+}
+
+// A large amount at a glance, for columns of company sizes and traded value: "R$ 12,3 bi",
+// "R$ 850 mi". One decimal below a hundred units, none from there on.
+export function formatCompactBRL(centavos: Centavos): string {
+  const reais = new Decimal(centavos).abs().div(100);
+  const sign =
+    centavos < 0 && !reais.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).isZero() ? MINUS_SIGN : "";
+  for (const unit of COMPACT_UNITS) {
+    const scaled = reais.div(unit.size);
+    const decimals = scaled.toDecimalPlaces(1, Decimal.ROUND_HALF_UP).lessThan(100) ? 1 : 0;
+    const rounded = scaled.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP);
+    if (rounded.greaterThanOrEqualTo(1)) {
+      return `${sign}R$ ${groupedReais(rounded, decimals)}${unit.suffix}`;
+    }
+  }
+  return `${sign}R$ ${groupedReais(reais.toDecimalPlaces(0, Decimal.ROUND_HALF_UP), 0)}`;
 }
 
 // Instrument prices (a candle close, not a money amount) carry more decimal

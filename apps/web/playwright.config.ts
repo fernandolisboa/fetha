@@ -51,6 +51,10 @@ const ownerSpecs = [
 // (docs/adr/0073), and every owner spec's nightly run may read the recent session mid-spec.
 const radarSpecs = ["radar.spec.ts", "suggestions.spec.ts", "plans.spec.ts"];
 
+// Seeds the fundamentals snapshot, which every nightly run replaces whole (docs/adr/0087), so it
+// waits for the owner specs instead of racing their runs.
+const fundamentalsSpecs = ["fundamentals.spec.ts"];
+
 // Signs the owner in once and ingests every session the suite reads
 // (e2e/owner.setup.ts), so no spec depends on another one's ingestion and
 // the owner's own magic links stay under their rate limit.
@@ -85,9 +89,14 @@ export default defineConfig({
       dependencies: [setup, "owner"],
     },
     {
+      name: "fundamentals",
+      testMatch: fundamentalsSpecs,
+      dependencies: [setup, "owner"],
+    },
+    {
       name: "default",
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs],
+      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs, ...fundamentalsSpecs],
       fullyParallel: true,
       dependencies: [setup],
     },

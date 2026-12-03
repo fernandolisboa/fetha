@@ -1,4 +1,4 @@
-const MINUS_SIGN = "−";
+export const MINUS_SIGN = "−";
 
 // Shared by `formatBRL` and `formatAccountMoneyUSD`: pt-BR grouping, comma decimal, the true
 // minus sign — the only thing that differs between a BRL and a USD amount is the symbol in

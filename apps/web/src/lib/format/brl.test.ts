@@ -1,6 +1,12 @@
 import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatExchangeRateBRL, formatPriceBRL, parseBRLToCentavos } from "./brl";
+import {
+  formatBRL,
+  formatCompactBRL,
+  formatExchangeRateBRL,
+  formatPriceBRL,
+  parseBRLToCentavos,
+} from "./brl";
 
 describe("formatBRL", () => {
   it("formats a positive amount with thousands separators", () => {
@@ -85,5 +91,36 @@ describe("parseBRLToCentavos", () => {
   it("rejects an empty or non-numeric input", () => {
     expect(parseBRLToCentavos("")).toBeNull();
     expect(parseBRLToCentavos("abc")).toBeNull();
+  });
+});
+
+describe("formatCompactBRL", () => {
+  const compact = (centavos: number) => formatCompactBRL(centavosSchema.parse(centavos));
+
+  it("writes billions with one decimal below a hundred", () => {
+    expect(compact(12_340_000_000_00)).toBe("R$ 12,3 bi");
+    expect(compact(1_234_000_000_000_00)).toBe("R$ 1.234 bi");
+  });
+
+  it("writes millions without decimals from a hundred on", () => {
+    expect(compact(850_000_000_00)).toBe("R$ 850 mi");
+    expect(compact(1_250_000_00)).toBe("R$ 1,3 mi");
+    expect(compact(99_960_000_00)).toBe("R$ 100 mi");
+  });
+
+  it("writes thousands as mil and smaller amounts in whole reais", () => {
+    expect(compact(45_600_00)).toBe("R$ 45,6 mil");
+    expect(compact(850_49)).toBe("R$ 850");
+    expect(compact(0)).toBe("R$ 0");
+  });
+
+  it("moves up a unit when rounding reaches the next one", () => {
+    expect(compact(999_960_000_00)).toBe("R$ 1,0 bi");
+    expect(compact(999_99)).toBe("R$ 1,0 mil");
+  });
+
+  it("puts the true minus sign before a negative amount", () => {
+    expect(compact(-2_500_000_000_00)).toBe("−R$ 2,5 bi");
+    expect(compact(-4_00)).toBe("−R$ 4");
   });
 });
