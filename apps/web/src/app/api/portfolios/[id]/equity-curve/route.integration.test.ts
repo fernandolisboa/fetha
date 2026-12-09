@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
+import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -40,6 +41,8 @@ vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }
 
 const { GET } = await import("./route");
 const { simulateBackdatedAction } = await import("@/modules/portfolio");
+const { PortfolioRepository } = await import("@/modules/portfolio/portfolio-repository");
+const { PortfoliosRepository } = await import("@/modules/portfolio/portfolios-repository");
 
 const createdEmails: string[] = [];
 const markets: BackdatedMarket[] = [];
@@ -214,6 +217,51 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0091 'The equity curve
     const empty = await get(paper.id);
     expect(empty.status).toBe(200);
     expect(await empty.json()).toMatchObject({ status: "ok", curve: { points: [] } });
+  });
+
+  it("stays readable once the paper portfolio is archived", async () => {
+    const market = await seed();
+    const owner = await signUp("archived");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 6),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    await new PortfoliosRepository(getDb(), owner).archive(paper);
+    const response = await get(paper.id);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: "ok",
+      curve: {
+        points: expect.arrayContaining([expect.objectContaining({ session: session(market, 6) })]),
+      },
+    });
+  });
+
+  it("refuses a curve over more than 20 underlyings as too large before loading any market data", async () => {
+    const market = await seed();
+    const owner = await signUp("too-large");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await new PortfolioRepository(getDb(), owner, paper).insertFills(
+      Array.from({ length: 21 }, (_, index) => ({
+        ticker: tickerSchema.parse(`WZZ${String.fromCharCode(65 + index)}3`),
+        assetClass: "stock" as const,
+        side: "buy" as const,
+        quantity: 100,
+        price: decimalStringSchema.parse("10"),
+        session: session(market, 2),
+        costsCentavos: 0,
+        expiry: null,
+        source: "paper" as const,
+        importKey: null,
+      })),
+    );
+    const response = await get(paper.id);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ status: "too_large" });
   });
 
   it("rate limits after 10 reads in a minute", async () => {

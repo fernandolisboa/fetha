@@ -42,6 +42,7 @@ describe("parseEquityCurveResponse", () => {
       session: "2025-03-11",
     });
     expect(parseEquityCurveResponse({ status: "unavailable" })).toEqual({ kind: "unavailable" });
+    expect(parseEquityCurveResponse({ status: "too_large" })).toEqual({ kind: "too_large" });
     expect(parseEquityCurveResponse({ status: "rate_limited" })).toEqual({ kind: "rate_limited" });
     expect(parseEquityCurveResponse({ status: "not_found" })).toEqual({ kind: "not_found" });
   });

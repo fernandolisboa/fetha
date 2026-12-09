@@ -449,7 +449,7 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     if (!filled) throw new Error("setup: no fill");
 
     const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
-    if (!curve.ok) throw new Error(`curve refused at ${curve.session}`);
+    if (!curve.ok) throw new Error(`curve refused: ${JSON.stringify(curve)}`);
     const [first] = curve.curve.points;
     expect(first?.session).toBe(session(market, 3));
     // Starting cash less the fill's costs, give or take the 0,1% slippage on the premium.
@@ -605,7 +605,7 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
       const [operation] = await ledger.listOperations();
       expect(operation).toMatchObject({ status: "closed", closedAt: session(market, 5) });
       const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
-      if (!curve.ok) throw new Error(`curve refused at ${curve.session}`);
+      if (!curve.ok) throw new Error(`curve refused: ${JSON.stringify(curve)}`);
       expect(curve.curve.points.at(-1)?.session).toBe(session(market, 5));
     });
 

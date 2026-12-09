@@ -35,6 +35,7 @@ const bodySchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("ok"), curve: curveSchema }),
   z.strictObject({ status: z.literal("unpriced"), session: sessionDateSchema }),
   z.strictObject({ status: z.literal("unavailable") }),
+  z.strictObject({ status: z.literal("too_large") }),
   z.strictObject({ status: z.literal("rate_limited") }),
   z.strictObject({ status: z.literal("not_found") }),
 ]);
@@ -42,7 +43,7 @@ const bodySchema = z.discriminatedUnion("status", [
 export type CurveState =
   | { kind: "ok"; curve: EquityCurve }
   | { kind: "unpriced"; session: SessionDate }
-  | { kind: "unavailable" | "rate_limited" | "not_found" | "failed" };
+  | { kind: "unavailable" | "too_large" | "rate_limited" | "not_found" | "failed" };
 
 export function parseEquityCurveResponse(body: unknown): CurveState {
   const parsed = bodySchema.safeParse(body);
@@ -54,6 +55,7 @@ export function parseEquityCurveResponse(body: unknown): CurveState {
     case "unpriced":
       return { kind: "unpriced", session: value.session };
     case "unavailable":
+    case "too_large":
     case "rate_limited":
     case "not_found":
       return { kind: value.status };

@@ -13,6 +13,7 @@ import {
   ibovespa,
   latestSessionOnOrBefore,
   loadMarketView,
+  MarketViewTooLargeError,
   MarketViewUnavailableError,
   previousTradingSession,
   tradingSessionForDate,
@@ -28,6 +29,11 @@ import { corporateActionsByUnderlying, seriesByHolding } from "./portfolio-servi
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 
 const EQUITY_CURVE_RATE_LIMIT = { windowSeconds: 60, max: 10 };
+// Bounds one read's market-data load (candles of every underlying over the whole window); the
+// rate limit alone does not bound a single request's cost.
+const MAX_CURVE_UNDERLYINGS = 20;
+
+export type PaperEquityCurveResult = EquityCurveResult | { ok: false; reason: "too_large" };
 
 const EMPTY_CURVE: EquityCurve = {
   points: [],
@@ -48,7 +54,7 @@ export async function loadPaperEquityCurve(
   user: ScopedUser,
   portfolio: PortfolioRef,
   now: Date,
-): Promise<EquityCurveResult> {
+): Promise<PaperEquityCurveResult> {
   const repository = new PortfolioRepository(db, user, portfolio);
   const [fills, operations, latestClosed] = await Promise.all([
     repository.listFills(),
@@ -69,6 +75,7 @@ export async function loadPaperEquityCurve(
       ...fills.map(underlyingOf),
     ]),
   ].filter(isTicker);
+  if (underlyings.length > MAX_CURVE_UNDERLYINGS) return { ok: false, reason: "too_large" };
   const corporateActions = await corporateActionsByUnderlying(db, underlyings);
 
   const open =
@@ -123,6 +130,7 @@ export type PaperEquityCurveResponse =
   | { httpStatus: 404; body: { status: "not_found" } }
   | { httpStatus: 429; body: { status: "rate_limited" } }
   | { httpStatus: 422; body: { status: "unpriced"; session: string } }
+  | { httpStatus: 422; body: { status: "too_large" } }
   | { httpStatus: 422; body: { status: "unavailable" } };
 
 // The curve route's whole body (docs/adr/0091): a paper portfolio this user owns, rate-limited
@@ -156,10 +164,17 @@ export async function handlePaperEquityCurveRequest(
 
   try {
     const result = await loadPaperEquityCurve(db, user, portfolio, now);
-    return result.ok
-      ? { httpStatus: 200, body: { status: "ok", curve: result.curve } }
-      : { httpStatus: 422, body: { status: "unpriced", session: result.session } };
+    if (result.ok) return { httpStatus: 200, body: { status: "ok", curve: result.curve } };
+    switch (result.reason) {
+      case "unpriced":
+        return { httpStatus: 422, body: { status: "unpriced", session: result.session } };
+      case "too_large":
+        return { httpStatus: 422, body: { status: "too_large" } };
+    }
   } catch (error) {
+    if (error instanceof MarketViewTooLargeError) {
+      return { httpStatus: 422, body: { status: "too_large" } };
+    }
     if (error instanceof MarketViewUnavailableError) {
       return { httpStatus: 422, body: { status: "unavailable" } };
     }

@@ -147,7 +147,7 @@ describe("the paper equity curve's performance budget (docs/adr/0091)", () => {
       `paper equity curve: ${String(LAST - ENTRY + 1)} sessions in ${elapsed.toFixed(0)} ms`,
     );
 
-    if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+    if (!result.ok) throw new Error(`curve refused: ${JSON.stringify(result)}`);
     expect(result.curve.points).toHaveLength(LAST - ENTRY + 1);
     // Every leg marked at its close: the entry session's P&L is only costs and slippage, never
     // the R$ 140,00 net credit an unpriced leg would leave in cash.

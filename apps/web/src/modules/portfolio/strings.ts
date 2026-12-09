@@ -496,6 +496,8 @@ const en = {
       unpriced: (date: string) =>
         `Could not mark the portfolio on ${date}: a position has no reference price.`,
       unavailable: "The market data for this curve is not available right now.",
+      too_large:
+        "This portfolio spans more than 20 assets, too many for one curve. Split it across simulated portfolios.",
       rate_limited: "Too many curve requests in a short time. Try again in a moment.",
       not_found: "This simulated portfolio is no longer available.",
       other: "Could not load the equity curve.",
@@ -1037,6 +1039,8 @@ const ptBR = {
       unpriced: (date: string) =>
         `Não foi possível marcar a carteira em ${date}: uma posição está sem preço de referência.`,
       unavailable: "Os dados de mercado desta curva não estão disponíveis agora.",
+      too_large:
+        "Esta carteira reúne mais de 20 ativos, demais para uma só curva. Divida-a entre carteiras simuladas.",
       rate_limited: "Muitas consultas à curva em pouco tempo. Tente de novo em instantes.",
       not_found: "Essa carteira simulada não está mais disponível.",
       other: "Não foi possível carregar a curva de patrimônio.",

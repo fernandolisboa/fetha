@@ -33,6 +33,7 @@ function errorText(state: Exclude<LoadState, { kind: "loading" } | { kind: "ok" 
     case "unpriced":
       return labels.errors.unpriced(formatSessionDate(state.session));
     case "unavailable":
+    case "too_large":
     case "rate_limited":
     case "not_found":
       return labels.errors[state.kind];

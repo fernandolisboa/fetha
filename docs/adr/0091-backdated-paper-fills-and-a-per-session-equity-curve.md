@@ -168,7 +168,9 @@ calendar.
 - **Measured budget.** 500 sessions with a 4-leg option operation build in about 1.5 s against
   the local Postgres (budget 8 s; `paper-equity-curve.performance.integration.test.ts`).
 - **Route.** `GET /api/portfolios/[id]/equity-curve`, 10 reads a minute per account, cross-site
-  requests refused, logged as a portfolio read.
+  requests refused, logged as a portfolio read. A portfolio over more than 20 distinct
+  underlyings is refused as `too_large` (422) before any market data loads, as is a window the
+  loader's own caps refuse. An archived paper portfolio's curve stays readable.
 - **Backdated studies stay studies.** Grouping refuses to add `paper_backdated` fills to an
   operation that holds none (`mixed_backdated`), so a study's fills never land in an operation that
   may carry decisions. Forward fills may join a backdated operation, so an open study can be closed
