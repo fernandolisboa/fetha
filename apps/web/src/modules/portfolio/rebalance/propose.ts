@@ -49,16 +49,20 @@ async function markPrices(
   return prices;
 }
 
-// docs/adr/0093 "Engine inputs come from the ledger and the reference data only".
-export async function proposeForPortfolio(
+export interface LedgerBalances {
+  free: Map<string, number>;
+  cash: number;
+}
+
+// The shares a rebalance may trade and the ledger's derived cash, read at `at`.
+export async function ledgerBalances(
   db: Database,
   user: ScopedUser,
   portfolio: PortfolioRef,
-  target: RebalanceTarget,
-  options: { at: Instant; band: string; contribution?: number },
-): Promise<ProposeForPortfolioResult> {
-  const model = await loadPortfolio(db, user, portfolio, options.at);
-  const held = freeShares(
+  at: Instant,
+): Promise<LedgerBalances> {
+  const model = await loadPortfolio(db, user, portfolio, at);
+  const free = freeShares(
     model.positions.map(({ holding }) => ({
       ticker: holding.ticker,
       assetClass: holding.assetClass,
@@ -68,6 +72,18 @@ export async function proposeForPortfolio(
       row.operation.status === "open" && row.state ? [{ legs: row.state.legs }] : [],
     ),
   );
+  return { free, cash: model.cash };
+}
+
+// docs/adr/0093 "Engine inputs come from the ledger and the reference data only".
+export async function proposeForPortfolio(
+  db: Database,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  target: RebalanceTarget,
+  options: { at: Instant; band: string; contribution?: number },
+): Promise<ProposeForPortfolioResult> {
+  const { free: held, cash } = await ledgerBalances(db, user, portfolio, options.at);
   const tickers = sleeveTickers(target, held);
   const [prices, shareTickers] = await Promise.all([
     markPrices(db, tickers, options.at),
@@ -78,7 +94,7 @@ export async function proposeForPortfolio(
     held,
     prices,
     shareTickers,
-    cash: Math.max(0, model.cash) + (options.contribution ?? 0),
+    cash: Math.max(0, cash) + (options.contribution ?? 0),
     band: options.band,
   });
   if (!built.ok) return { ok: false, reason: "unpriced" };

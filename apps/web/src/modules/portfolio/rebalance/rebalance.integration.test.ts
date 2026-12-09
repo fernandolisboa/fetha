@@ -142,6 +142,24 @@ async function proposalRows(portfolioId: string) {
     .orderBy(rebalanceProposals.session);
 }
 
+async function paperFill(
+  owner: CurrentUser,
+  portfolioId: string,
+  fill: { ticker: Ticker; side: "buy" | "sell"; quantity: number; session: SessionDate },
+): Promise<void> {
+  await getDb().insert(fills).values({
+    userId: owner.id,
+    portfolioId,
+    ticker: fill.ticker,
+    assetClass: "stock",
+    side: fill.side,
+    quantity: fill.quantity,
+    price: "30.00",
+    session: fill.session,
+    source: "paper",
+  });
+}
+
 async function buyProposal(ticker: Ticker): Promise<RebalanceProposal> {
   const proposed = await engine.proposeRebalance({
     assets: [
@@ -468,6 +486,109 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
       }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect((await proposalRows(real.id))[0]?.status).toBe("open");
+  });
+});
+
+describe("stale proposals (docs/adr/0093 'Stale proposals')", () => {
+  it("Aplicar refuses a proposal the ledger outran, and the next empty night supersedes it", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("stale-apply");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const [first, second, third] = market.sessions;
+    if (!first || !second || !third) throw new Error("test setup: sessions missing");
+    await paperFill(owner, paper.id, {
+      ticker: market.first,
+      side: "buy",
+      quantity: 1000,
+      session: first,
+    });
+    await saveRebalanceTargetAction({
+      portfolioId: paper.id,
+      form: form(market, {
+        assets: [{ ticker: market.first, percent: "0" }],
+        cashPercent: "100",
+        calendar: "none",
+        bandPercent: "5",
+      }),
+    });
+    await evaluateRebalances(getDb(), second);
+    const [row] = await proposalRows(paper.id);
+    if (!row) throw new Error("test setup: no proposal");
+    expect((row.proposal as RebalanceProposal).trades).toEqual([
+      expect.objectContaining({ ticker: market.first, side: "sell", quantity: 1000 }),
+    ]);
+    await paperFill(owner, paper.id, {
+      ticker: market.first,
+      side: "sell",
+      quantity: 1000,
+      session: second,
+    });
+    afterCloseOf(second);
+
+    expect(await applyRebalanceProposalAction({ proposalId: row.id })).toEqual({
+      status: "error",
+      error: "stale",
+    });
+    expect((await proposalRows(paper.id))[0]?.status).toBe("open");
+    expect(await getDb().select().from(fills).where(eq(fills.portfolioId, paper.id))).toHaveLength(
+      2,
+    );
+
+    expect((await evaluateRebalances(getDb(), third)).empty).toBe(1);
+    expect((await proposalRows(paper.id)).map(({ status }) => status)).toEqual(["superseded"]);
+    expect(await applyRebalanceProposalAction({ proposalId: row.id })).toEqual({
+      status: "error",
+      error: "not_found",
+    });
+  });
+
+  it("saving or removing a target supersedes the portfolio's open proposals", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("stale-target");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const [first, second] = market.sessions;
+    if (!first || !second) throw new Error("test setup: sessions missing");
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    await evaluateRebalances(getDb(), first);
+    expect((await proposalRows(paper.id)).map(({ status }) => status)).toEqual(["open"]);
+
+    expect(await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) })).toEqual({
+      status: "ok",
+    });
+    expect((await proposalRows(paper.id)).map(({ status }) => status)).toEqual(["superseded"]);
+
+    await new RebalanceProposalsRepository(getDb(), owner).record(paper, {
+      session: second,
+      trigger: "band",
+      proposal: await buyProposal(market.first),
+    });
+    expect(await removeRebalanceTargetAction(paper.id)).toEqual({ status: "ok" });
+    expect((await proposalRows(paper.id)).map(({ status }) => status)).toEqual([
+      "superseded",
+      "superseded",
+    ]);
+  });
+
+  it("re-running an older session adds no open proposal beside a newer one", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("stale-older");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({
+      portfolioId: paper.id,
+      form: form(market, { calendar: "none", bandPercent: "5" }),
+    });
+    const [, second, third] = market.sessions;
+    if (!second || !third) throw new Error("test setup: sessions missing");
+
+    await evaluateRebalances(getDb(), third);
+    expect((await evaluateRebalances(getDb(), second)).proposalsWritten).toBe(0);
+
+    expect(
+      (await proposalRows(paper.id)).map(({ session, status }) => ({ session, status })),
+    ).toEqual([{ session: third, status: "open" }]);
   });
 });
 

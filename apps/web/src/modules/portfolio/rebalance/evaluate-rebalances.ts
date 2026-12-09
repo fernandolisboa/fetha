@@ -28,8 +28,10 @@ function emptyOutcome(): EvaluateRebalancesOutcome {
 }
 
 // docs/adr/0093 "When a proposal is due": every non-archived portfolio with a target, at the
-// as-of session's close. A proposal without trades is counted, never stored; a re-run of the same
-// session stores nothing new (the unique index on portfolio and session).
+// as-of session's close. A proposal without trades is counted, never stored, and supersedes the
+// open proposals it shows are stale ("Stale proposals"): a calendar check (band "0") all of them,
+// a band check only the band ones, since a calendar proposal rebalances drift inside the band. A
+// re-run of the same session stores nothing new (the unique index on portfolio and session).
 export async function evaluateRebalances(
   db: Database,
   asOfSession: string,
@@ -72,10 +74,15 @@ export async function evaluateRebalances(
         outcome.errors += 1;
         continue;
       }
+      const proposals = new RebalanceProposalsRepository(db, user);
       if (result.proposal.trades.length === 0) {
         outcome.empty += 1;
+        await proposals.supersedeOpen(portfolio, {
+          through: session,
+          ...(check.trigger === "band" ? { trigger: "band" as const } : {}),
+        });
       } else if (
-        await new RebalanceProposalsRepository(db, user).record(portfolio, {
+        await proposals.record(portfolio, {
           session,
           trigger: check.trigger,
           proposal: result.proposal,

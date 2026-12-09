@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, gt, lt, lte } from "drizzle-orm";
 import {
   sessionDateSchema,
   storedRebalanceProposalSchema,
@@ -68,8 +68,9 @@ function toRecord({ proposal, portfolio }: JoinedRow): RebalanceProposalRecord |
 // docs/adr/0093 "Storage" and "/sinais and the actions". Every read joins the portfolio through
 // this user's own id, so a foreign proposal or portfolio id reads nothing.
 export class RebalanceProposalsRepository extends UserScopedRepository {
-  // One per portfolio per session: a re-run inserts nothing. A stored proposal supersedes the
-  // portfolio's older open ones, so only the newest is actionable.
+  // One per portfolio per session: a re-run inserts nothing, and neither does a re-run of a session
+  // older than one already proposed. A stored proposal supersedes the portfolio's older open ones,
+  // so only the newest is actionable.
   async record(
     portfolio: PortfolioRef,
     input: {
@@ -79,6 +80,18 @@ export class RebalanceProposalsRepository extends UserScopedRepository {
     },
   ): Promise<boolean> {
     return this.db.transaction(async (tx) => {
+      const [later] = await tx
+        .select({ id: rebalanceProposals.id })
+        .from(rebalanceProposals)
+        .where(
+          and(
+            eq(rebalanceProposals.userId, this.userId),
+            eq(rebalanceProposals.portfolioId, portfolio.id),
+            gt(rebalanceProposals.session, input.session),
+          ),
+        )
+        .limit(1);
+      if (later) return false;
       const inserted = await tx
         .insert(rebalanceProposals)
         .values({
@@ -107,6 +120,30 @@ export class RebalanceProposalsRepository extends UserScopedRepository {
         );
       return true;
     });
+  }
+
+  // docs/adr/0093 "Stale proposals": a saved or removed target supersedes every open proposal of
+  // the portfolio; a nightly check that finds nothing to trade supersedes the open ones it covers,
+  // up to its session (`trigger` narrows it to one trigger's proposals).
+  async supersedeOpen(
+    portfolio: PortfolioRef,
+    options: { through?: SessionDate; trigger?: RebalanceTrigger } = {},
+    executor: Executor = this.db,
+  ): Promise<number> {
+    const superseded = await executor
+      .update(rebalanceProposals)
+      .set({ status: "superseded", resolvedAt: new Date() })
+      .where(
+        and(
+          eq(rebalanceProposals.userId, this.userId),
+          eq(rebalanceProposals.portfolioId, portfolio.id),
+          eq(rebalanceProposals.status, "open"),
+          options.through ? lte(rebalanceProposals.session, options.through) : undefined,
+          options.trigger ? eq(rebalanceProposals.trigger, options.trigger) : undefined,
+        ),
+      )
+      .returning({ id: rebalanceProposals.id });
+    return superseded.length;
   }
 
   private joined(executor: Executor = this.db) {

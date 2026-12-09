@@ -13,6 +13,7 @@ import {
 } from "@fetha/contracts";
 
 import { getDb, type Database } from "@/db/client";
+import { nowInstant } from "@/lib/instant";
 import { parseCentavosInput } from "@/lib/format/parse-money";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import {
@@ -40,7 +41,8 @@ import type { ResolveFillInstrumentInput } from "../fill-validation";
 import { PortfoliosRepository, type PortfolioRef } from "../portfolios-repository";
 import { equalWeightTarget } from "./equal-weights";
 import { RebalanceProposalsRepository } from "./proposals-repository";
-import { proposeForPortfolio } from "./propose";
+import { ledgerBalances, proposeForPortfolio } from "./propose";
+import { outrunsLedger } from "./stale";
 import { RebalanceTargetsRepository } from "./targets-repository";
 import { targetFormSchema, targetFromForm } from "./target-form";
 
@@ -78,6 +80,20 @@ async function unknownTicker(db: Database, target: RebalanceTarget): Promise<str
   return null;
 }
 
+// docs/adr/0093 "Stale proposals": a proposal computed against the old target is no longer the
+// one to act on.
+async function replaceTarget(
+  db: Database,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  target: RebalanceTarget,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await new RebalanceTargetsRepository(db, user).save(portfolio, target, tx);
+    await new RebalanceProposalsRepository(db, user).supersedeOpen(portfolio, {}, tx);
+  });
+}
+
 export type SaveTargetResult =
   | { status: "ok" }
   | {
@@ -106,8 +122,9 @@ export async function saveRebalanceTargetAction(input: unknown): Promise<SaveTar
     if (!portfolio) return { status: "error", error: "not_found" };
     const unknown = await unknownTicker(db, target);
     if (unknown) return { status: "error", error: "unknown_ticker", ticker: unknown };
-    await new RebalanceTargetsRepository(db, user).save(portfolio, target);
+    await replaceTarget(db, user, portfolio, target);
     revalidatePath("/carteira");
+    revalidatePath("/sinais");
     return { status: "ok" };
   });
 }
@@ -122,8 +139,12 @@ export async function removeRebalanceTargetAction(input: unknown): Promise<Remov
     const db = getDb();
     const portfolio = await new PortfoliosRepository(db, user).resolveWritable(parsed.data);
     if (!portfolio) return { status: "error", error: "not_found" };
-    const removed = await new RebalanceTargetsRepository(db, user).remove(portfolio);
+    const removed = await db.transaction(async (tx) => {
+      await new RebalanceProposalsRepository(db, user).supersedeOpen(portfolio, {}, tx);
+      return new RebalanceTargetsRepository(db, user).remove(portfolio, tx);
+    });
     revalidatePath("/carteira");
+    revalidatePath("/sinais");
     return removed ? { status: "ok" } : { status: "error", error: "not_found" };
   });
 }
@@ -197,11 +218,17 @@ export type ResolveProposalResult =
   | {
       status: "error";
       error:
-        "invalid_input" | "not_found" | "rate_limited" | "no_session" | "unpriced" | FillRefusal;
+        | "invalid_input"
+        | "not_found"
+        | "rate_limited"
+        | "no_session"
+        | "unpriced"
+        | "stale"
+        | FillRefusal;
     };
 
 class ResolveRefusedError extends Error {
-  constructor(public readonly reason: "not_found" | FillRefusal) {
+  constructor(public readonly reason: "not_found" | "stale" | FillRefusal) {
     super(`rebalance proposal refused: ${reason}`);
   }
 }
@@ -216,6 +243,12 @@ async function resolveWithFills(
   const proposals = new RebalanceProposalsRepository(db, user);
   try {
     await db.transaction(async (tx) => {
+      if (status === "applied") {
+        const balances = await ledgerBalances(db, user, write.portfolio, nowInstant());
+        if (outrunsLedger({ fills: write.fills, ...balances })) {
+          throw new ResolveRefusedError("stale");
+        }
+      }
       const recorded = await recordStandaloneFills(
         db,
         tx,
@@ -458,8 +491,9 @@ export async function createTargetFromRankingAction(
     if (destination.kind === "existing") {
       const portfolio = await portfolios.resolveWritable(destination.portfolioId);
       if (!portfolio) return { status: "error", error: "not_found" };
-      await targets.save(portfolio, target);
+      await replaceTarget(db, user, portfolio, target);
       revalidatePath("/carteira");
+      revalidatePath("/sinais");
       return { status: "ok", portfolioId: portfolio.id };
     }
     try {
