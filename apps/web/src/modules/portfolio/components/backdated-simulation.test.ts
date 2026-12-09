@@ -14,6 +14,12 @@ describe("backdatedErrorText", () => {
     );
     expect(backdatedErrorText("exit_after_expiry")).toBe(t.backdated.errors.exit_after_expiry);
     expect(backdatedErrorText("unpriced")).toBe(t.backdated.errors.unpriced);
+    expect(backdatedErrorText("fractional_exit")).toBe(
+      "Um evento corporativo entre a entrada e a saída deixaria fração de ação para vender; ajuste a quantidade.",
+    );
+    expect(backdatedErrorText("mixed_expiries")).toBe(
+      "Todas as opções precisam ter o mesmo vencimento.",
+    );
   });
 
   it("falls back to one generic sentence for refusals a backdated form cannot cause", () => {

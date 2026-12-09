@@ -17,9 +17,11 @@ export function backdatedErrorText(error: BackdatedError): string {
     case "not_in_past":
     case "exit_not_after_entry":
     case "exit_after_expiry":
+    case "fractional_exit":
     case "unpriced":
     case "unknown_instrument":
     case "mixed_underlyings":
+    case "mixed_expiries":
     case "index_stock_leg":
       return labels.errors[error];
     case "fills_unavailable":
@@ -27,7 +29,6 @@ export function backdatedErrorText(error: BackdatedError): string {
     case "mixed_backdated":
     case "empty":
     case "unknown_series":
-    case "mixed_expiries":
       return labels.errors.other;
   }
 }

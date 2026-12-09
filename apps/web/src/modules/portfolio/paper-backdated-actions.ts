@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Decimal } from "decimal.js";
 import { z } from "zod";
 import {
   optionRightSchema,
@@ -31,12 +32,14 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 
+import { factorsVisibleAt, splitFactorProduct } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import { paperBookingSession, paperEntryWindow } from "./paper-entry";
 import { paperFillAt } from "./paper-costs";
 import { MAX_PAPER_LEGS, PAPER_SIMULATE_RATE_LIMIT, portfolioNameSchema } from "./paper-simulation";
 import { parseStartingCash } from "./portfolio-capital";
 import {
+  corporateActionsByUnderlying,
   recordBackdatedFillsAsOperation,
   type BackdatedFillInput,
   type RecordFillsAsOperationResult,
@@ -102,6 +105,7 @@ export type SimulateBackdatedResult =
         | "not_in_past"
         | "exit_not_after_entry"
         | "exit_after_expiry"
+        | "fractional_exit"
         | "unpriced"
         | RecordRefusal;
     };
@@ -125,7 +129,7 @@ interface BackdatedLeg {
 interface Instruments {
   underlying: Ticker;
   legs: BackdatedLeg[];
-  earliestExpiry: SessionDate | null;
+  expiry: SessionDate | null;
 }
 
 const refused = (error: ErrorOf): SimulateBackdatedResult => ({ status: "error", error });
@@ -140,13 +144,12 @@ async function resolveInstruments(
     legs.map((leg) => ({ ticker: leg.ticker, session })),
   );
   const underlyings = new Set<Ticker>();
+  const expiries = new Set<SessionDate>();
   const resolved: BackdatedLeg[] = [];
-  let earliestExpiry: SessionDate | null = null;
   for (const leg of legs) {
     const listed = series.get(seriesKey(leg.ticker, session));
     if (listed) {
-      const expiry = sessionDateSchema.parse(listed.expiry);
-      if (earliestExpiry === null || expiry < earliestExpiry) earliestExpiry = expiry;
+      expiries.add(sessionDateSchema.parse(listed.expiry));
       underlyings.add(tickerSchema.parse(listed.underlying));
       resolved.push({ ...leg, role: optionRightSchema.parse(listed.right), assetClass: "option" });
     } else if (await latestCandle(db, leg.ticker)) {
@@ -158,7 +161,9 @@ async function resolveInstruments(
   }
   const [underlying] = underlyings;
   if (!underlying || underlyings.size > 1) return "mixed_underlyings";
-  return { underlying, legs: resolved, earliestExpiry };
+  if (expiries.size > 1) return "mixed_expiries";
+  const [expiry] = expiries;
+  return { underlying, legs: resolved, expiry: expiry ?? null };
 }
 
 function tradedAtClose(view: MarketView, ticker: string, session: SessionDate): boolean {
@@ -243,6 +248,33 @@ async function priceAtSession(
 
 const opposite = (side: FillSide): FillSide => (side === "buy" ? "sell" : "buy");
 
+// The exit closes what the entry became by `exit`: each leg's quantity ÷ the factors ex-dated in
+// (entry, exit] and visible at the exit's close, the engine's own rebase (ADR-0014 Q51) and the
+// one `normalizeFillsForHoldingsBasis` applies, option legs included. Null when a leg would not
+// land on a whole, in-bounds count.
+async function exitLegs(
+  db: Database,
+  instruments: Instruments,
+  entry: SessionDate,
+  exit: TradingSession,
+): Promise<BackdatedLeg[] | null> {
+  const factors =
+    factorsVisibleAt(
+      await corporateActionsByUnderlying(db, [instruments.underlying]),
+      exit.close,
+    ).get(instruments.underlying) ?? [];
+  const product = splitFactorProduct(factors, entry, exit.date);
+  if (!product.ok) return null;
+  const legs: BackdatedLeg[] = [];
+  for (const leg of instruments.legs) {
+    const quantity = new Decimal(leg.quantity).div(product.value);
+    const parsed = quantity.isInteger() ? quantitySchema.safeParse(quantity.toNumber()) : null;
+    if (!parsed?.success) return null;
+    legs.push({ ...leg, quantity: parsed.data });
+  }
+  return legs;
+}
+
 // docs/adr/0091 "Backdated fills": a paper trade entered at a past session's reference close and,
 // when an exit session is given, closed at that session's, written as one operation of
 // `paper_backdated` fills into a paper portfolio this user owns. Every ADR-0085 rule a paper fill
@@ -291,14 +323,19 @@ export async function simulateBackdatedAction(raw: unknown): Promise<SimulateBac
 
     const instruments = await resolveInstruments(db, legs, entrySession);
     if (typeof instruments === "string") return refused(instruments);
-    if (exitSession && instruments.earliestExpiry && exitSession > instruments.earliestExpiry) {
+    if (exitSession && instruments.expiry && exitSession > instruments.expiry) {
       return refused("exit_after_expiry");
     }
+    const closing = exit ? await exitLegs(db, instruments, entrySession, exit) : null;
+    if (exit && !closing) return refused("fractional_exit");
 
     const entryPriced = await priceAtSession(db, instruments, entry, (leg) => leg.side);
-    const exitPriced = exit
-      ? await priceAtSession(db, instruments, exit, (leg) => opposite(leg.side))
-      : null;
+    const exitPriced =
+      exit && closing
+        ? await priceAtSession(db, { ...instruments, legs: closing }, exit, (leg) =>
+            opposite(leg.side),
+          )
+        : null;
     if (!entryPriced || (exit && !exitPriced)) return refused("unpriced");
 
     try {

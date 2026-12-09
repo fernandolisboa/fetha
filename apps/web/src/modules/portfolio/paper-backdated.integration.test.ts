@@ -48,6 +48,7 @@ const { paperFillAt } = await import("./paper-costs");
 const { groupFillsAction } = await import("./portfolio-actions");
 const { backdatedSessionBounds, paperEntryWindow } = await import("./paper-entry");
 const { getMyOperationSummary } = await import("./portfolio-queries");
+const { loadPaperEquityCurve } = await import("./paper-equity-curve-request");
 
 const createdEmails: string[] = [];
 const markets: BackdatedMarket[] = [];
@@ -541,6 +542,89 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
         .filter((fill) => fill.operationId === forward.id)
         .map((fill) => fill.source),
     ).toEqual(["paper"]);
+  });
+
+  describe("rebases the exit through corporate actions between entry and exit (docs/adr/0091)", () => {
+    const simulateAcross = async (factor: string, quantity: number) => {
+      const market = await seed({ factors: [{ exIndex: 3, factor }] });
+      const owner = await signUp(`factor-${factor}`);
+      currentUser = owner;
+      const paper = await paperPortfolio(getDb(), owner);
+      const result = await simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity }],
+        entrySession: session(market, 1),
+        exitSession: session(market, 5),
+        target: { kind: "existing", portfolioId: paper.id },
+      });
+      return { market, owner, paper, result };
+    };
+
+    it("sells 200 after a 2:1 split, closes the operation and stops the curve at the exit", async () => {
+      const { market, owner, paper, result } = await simulateAcross("0.5", 100);
+      expect(result.status).toBe("ok");
+      const ledger = new PortfolioRepository(getDb(), owner, paper);
+      expect((await ledger.listFills()).map(({ side, quantity }) => [side, quantity])).toEqual([
+        ["buy", 100],
+        ["sell", 200],
+      ]);
+      const [operation] = await ledger.listOperations();
+      expect(operation).toMatchObject({ status: "closed", closedAt: session(market, 5) });
+      const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
+      if (!curve.ok) throw new Error(`curve refused at ${curve.session}`);
+      expect(curve.curve.points.at(-1)?.session).toBe(session(market, 5));
+    });
+
+    it("sells 50 after a 2:1 grouping", async () => {
+      const { owner, paper, result } = await simulateAcross("2", 100);
+      expect(result.status).toBe("ok");
+      const ledger = new PortfolioRepository(getDb(), owner, paper);
+      expect((await ledger.listFills()).map(({ side, quantity }) => [side, quantity])).toEqual([
+        ["buy", 100],
+        ["sell", 50],
+      ]);
+      expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
+    });
+
+    it("refuses an exit that would not be a whole share count", async () => {
+      const { owner, paper, result } = await simulateAcross("2", 101);
+      expect(result).toEqual({ status: "error", error: "fractional_exit" });
+      expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
+    });
+  });
+
+  it("refuses option legs with different expiries before pricing them", async () => {
+    const market = await seed({
+      options: [
+        {
+          ticker: "WBDEC250",
+          right: "call",
+          strike: "25.00000000",
+          expiryIndex: 6,
+          closes: new Map([[2, "8.00"]]),
+        },
+        {
+          ticker: "WBDFC250",
+          right: "call",
+          strike: "25.00000000",
+          expiryIndex: 8,
+          closes: new Map([[2, "9.00"]]),
+        },
+      ],
+    });
+    const owner = await signUp("expiries");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    expect(
+      await simulateBackdatedAction({
+        legs: [
+          { ticker: "WBDEC250", side: "buy", quantity: 100 },
+          { ticker: "WBDFC250", side: "sell", quantity: 100 },
+        ],
+        entrySession: session(market, 2),
+        target: { kind: "existing", portfolioId: paper.id },
+      }),
+    ).toEqual({ status: "error", error: "mixed_expiries" });
+    expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
   });
 
   it("bounds the entry and exit sessions from the first ingested session to the one before the booking session", async () => {

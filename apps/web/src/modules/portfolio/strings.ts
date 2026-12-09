@@ -460,6 +460,9 @@ const en = {
         "One of the legs has no reference price on that date, neither a close nor a fair value.",
       unknown_instrument: "This asset is not in the reference data on that date.",
       mixed_underlyings: "Every leg must share the same underlying.",
+      mixed_expiries: "Every option leg must share the same expiry.",
+      fractional_exit:
+        "A corporate action between entry and exit leaves a fraction of a share to sell; adjust the quantity.",
       index_stock_leg: "A market index cannot be traded as a stock leg.",
       other: "Could not record this simulation with the current data.",
     },
@@ -996,6 +999,9 @@ const ptBR = {
         "Uma das pernas não tem preço de referência nessa data: nem fechamento, nem valor justo.",
       unknown_instrument: "Esse ativo não aparece nos dados de referência nessa data.",
       mixed_underlyings: "Todas as pernas precisam ter o mesmo ativo-objeto.",
+      mixed_expiries: "Todas as opções precisam ter o mesmo vencimento.",
+      fractional_exit:
+        "Um evento corporativo entre a entrada e a saída deixaria fração de ação para vender; ajuste a quantidade.",
       index_stock_leg: "Um índice de mercado não pode ser negociado como perna de ação.",
       other: "Não foi possível registrar esta simulação com os dados atuais.",
     },
