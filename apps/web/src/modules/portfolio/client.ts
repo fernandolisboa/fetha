@@ -10,6 +10,15 @@ export {
 } from "./components/portfolio-switcher";
 export { SimulateDialog, type Simulate } from "./components/simulate-dialog";
 export {
+  BackdatedSimulationDialog,
+  type BackdatedBounds,
+  type BackdatedLegInput,
+  type BackdatedSource,
+} from "./components/backdated-simulation-dialog";
+export type { AssetSearch } from "./components/asset-picker";
+export { EquityCurvePanel } from "./components/equity-curve-panel";
+export { RetroactiveMarker } from "./components/retroactive-marker";
+export {
   PayoffChart,
   type PayoffStrikeHandle,
   type PayoffStrikeTick,

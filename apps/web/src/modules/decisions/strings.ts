@@ -389,7 +389,7 @@ const ptBR = {
     horizon_in_past: "O horizonte não pode ser anterior a hoje.",
     horizon_session_closed: "O pregão de hoje já fechou. Escolha outra data.",
     backdated_study:
-      "Simulação retroativa é estudo: o resultado já é conhecido, então não recebe decisões.",
+      "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não recebe decisões.",
     rate_limited: "Muitas decisões registradas em pouco tempo. Tente novamente em instantes.",
     unavailable: "Não foi possível salvar agora. Tente novamente em instantes.",
   },
@@ -684,7 +684,7 @@ const ptBR = {
       not_found: "Esse sinal, operação, backtest ou sugestão não existe mais.",
       not_ready: "Ainda não há dados suficientes para analisar isso.",
       backdated_study:
-        "Simulação retroativa é estudo: o resultado já é conhecido, então não passa por análise.",
+        "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não passa por análise.",
       unavailable: "A análise de IA não está disponível neste ambiente.",
       own_key_missing: "A análise precisa da sua chave da Anthropic. Salve-a em Configurações.",
       own_key_unreadable:
