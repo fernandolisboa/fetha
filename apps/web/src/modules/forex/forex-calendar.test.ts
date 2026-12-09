@@ -1,7 +1,13 @@
 import { engine } from "@fetha/engine";
 import { describe, expect, it, vi } from "vitest";
 
-import { forexTradingHourSet, latestClosedHourlyBar } from "./forex-calendar";
+import {
+  earliestSessionAmong,
+  forexSessionsBetween,
+  forexTradingHourSet,
+  latestClosedHourlyBar,
+  sessionContaining,
+} from "./forex-calendar";
 
 function isForexTradingHour(at: Date): boolean {
   return forexTradingHourSet([at]).has(at.getTime());
@@ -69,5 +75,57 @@ describe("latestClosedHourlyBar", () => {
     expect(latestClosedHourlyBar(new Date("2026-12-06T23:00:00Z")).toISOString()).toBe(
       "2026-12-06T22:00:00.000Z",
     );
+  });
+});
+
+describe("sessionContaining", () => {
+  it("places an instant mid-session on that session's date", () => {
+    expect(sessionContaining(new Date("2026-12-02T10:00:00Z"))).toBe("2026-12-02");
+  });
+
+  it("places a session's own close on the next session (the roll is exclusive at the top)", () => {
+    expect(sessionContaining(new Date("2026-12-02T22:00:00Z"))).toBe("2026-12-03");
+  });
+});
+
+describe("earliestSessionAmong", () => {
+  it("is null for an empty set", () => {
+    expect(earliestSessionAmong([])).toBeNull();
+  });
+
+  it("is the D1 session of the earliest instant, whatever order they come in", () => {
+    const instants = [
+      "2026-12-02T15:00:00.000Z",
+      "2026-12-01T10:00:00.000Z",
+      "2026-12-03T05:00:00.000Z",
+    ];
+    expect(earliestSessionAmong(instants)).toBe(sessionContaining(new Date(instants[1] as string)));
+  });
+});
+
+describe("forexSessionsBetween", () => {
+  it("is zero for the same session", () => {
+    expect(forexSessionsBetween("2026-12-02", "2026-12-02")).toBe(0);
+  });
+
+  it("counts trading-day steps, skipping the weekend", () => {
+    // Wed 2026-12-02 -> Fri 2026-12-04 is two sessions (Thu, Fri); Fri -> next Mon is one.
+    expect(forexSessionsBetween("2026-12-02", "2026-12-04")).toBe(2);
+    expect(forexSessionsBetween("2026-12-04", "2026-12-07")).toBe(1);
+  });
+
+  it("is symmetric regardless of argument order", () => {
+    expect(forexSessionsBetween("2026-12-04", "2026-12-02")).toBe(
+      forexSessionsBetween("2026-12-02", "2026-12-04"),
+    );
+  });
+
+  it("does not fail open to 0 (same session) when the engine rejects the range", () => {
+    const calendar = vi.spyOn(engine, "forexCalendar").mockReturnValue({
+      ok: false,
+      error: { code: "invalid_input", path: "from", message: "rejected for this test" },
+    });
+    expect(forexSessionsBetween("2026-12-02", "2026-12-04")).toBe(Number.POSITIVE_INFINITY);
+    calendar.mockRestore();
   });
 });

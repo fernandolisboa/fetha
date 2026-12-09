@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { sessionDateSchema, tickerSchema, type SessionDate } from "@fetha/contracts";
+import {
+  quantitySchema,
+  sessionDateSchema,
+  tickerSchema,
+  type DecimalString,
+  type SessionDate,
+} from "@fetha/contracts";
+import type { SettlementProposal } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
 import { nowInstant } from "@/lib/instant";
@@ -19,19 +26,37 @@ import { optionSeriesForFills, seriesKey, tradingSessionForDate } from "@/module
 import { holdingKey, type LedgerFill } from "./bookkeeping";
 import { parseNegotiationRows, type SkipReason } from "./b3-import/parse-negotiation";
 import { readFirstSheet } from "./b3-import/read-xlsx";
-import { parseFillAmounts, resolveFillInstrument } from "./fill-validation";
+import { entrySourceFor, parseFillAmounts, resolveFillInstrument } from "./fill-validation";
 import { idSchema } from "./id-schema";
 import { removeIndexStockLegs } from "./import-index-refusal";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
+import { paperFillCosts, paperSettlementCosts } from "./paper-costs";
 import { parsePriceInput } from "./parse-price";
+import {
+  isPaperEntrySession,
+  paperBookingSession,
+  paperEntryWindow,
+  paperFillDefaults,
+  paperInstrument,
+  referenceCloseIsCurrent,
+  type LastClose,
+} from "./paper-entry";
 import { PortfolioRepository, type NewFill } from "./portfolio-repository";
+import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 import {
   corporateActionsByUnderlying,
   hasExpired,
+  loadPortfolio,
   proposeSettlementFor,
   seriesByHolding,
 } from "./portfolio-service";
-import { closingQuantities, planSettlement, type LegChoice } from "./settlement-plan";
+import {
+  acceptProposal,
+  closingQuantities,
+  planSettlement,
+  type LegChoice,
+  type ShownSettlementLeg,
+} from "./settlement-plan";
 
 function underlyingOfFill(fill: LedgerFill, series: SeriesByHolding): string | null {
   return fill.assetClass === "stock"
@@ -75,7 +100,10 @@ export type PortfolioActionResult =
         | "invalid_choice"
         | "not_a_session"
         | "rate_limited"
-        | "index_stock_leg";
+        | "index_stock_leg"
+        | "unpriced"
+        | "not_paper_session"
+        | "price_required";
     };
 
 const IMPORT_RATE_LIMIT = { windowSeconds: 60, max: 10 };
@@ -103,6 +131,16 @@ async function withinRateLimit(
 
 function revalidatePortfolio() {
   revalidatePath("/carteira");
+}
+
+// The portfolio an action writes to, resolved through the session user only (docs/adr/0085
+// "Every derived path takes a resolved portfolio"): another user's id, a made-up one or an
+// archived paper portfolio resolves to nothing and the action answers not found.
+async function myWritablePortfolio(
+  user: { id: string },
+  portfolioId: string,
+): Promise<PortfolioRef | null> {
+  return new PortfoliosRepository(getDb(), user).resolveWritable(portfolioId);
 }
 
 async function optionExpiries(
@@ -161,7 +199,9 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
       source: "b3_import",
       importKey: fill.importKey,
     }));
-    const repository = new PortfolioRepository(getDb(), user);
+    // B3's export is the real portfolio's ledger only (docs/adr/0085 "Paper fills").
+    const real = await new PortfoliosRepository(getDb(), user).real();
+    const repository = new PortfolioRepository(getDb(), user, real);
     const { inserted } = await repository.insertFills(newFills);
     const unresolved = (await repository.listFills()).filter(
       (fill) => fill.assetClass === "option" && fill.expiry === null,
@@ -184,25 +224,34 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
 }
 
 const recordFillInputSchema = z.strictObject({
+  portfolioId: idSchema,
   ticker: z.string().trim().toUpperCase().pipe(tickerSchema),
   side: z.enum(["buy", "sell"]),
-  quantity: z.coerce.number().int().positive().max(1_000_000_000),
+  quantity: z.coerce.number().pipe(quantitySchema),
   price: z.string(),
   session: sessionDateSchema,
   costs: z.string(),
 });
 
+// A fill entered by hand (ADR-0021 item 8). In a paper portfolio (docs/adr/0085 "Paper fills")
+// the session is the latest closed one or today; a blank price defaults to the reference close
+// only while no newer session has opened, and blank costs to the cost model's at the fill's price.
 export async function recordFillAction(input: unknown): Promise<PortfolioActionResult> {
   const parsed = recordFillInputSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", error: "invalid_input" };
   }
-  const amounts = parseFillAmounts(parsed.data);
-  if (!amounts) {
+  const { portfolioId, ticker, side, quantity, session } = parsed.data;
+  if (session > todaySaoPauloDate()) {
     return { status: "error", error: "invalid_input" };
   }
-  const { ticker, side, quantity, session } = parsed.data;
-  if (session > todaySaoPauloDate()) {
+  const priceBlank = parsed.data.price.trim() === "";
+  const costsBlank = parsed.data.costs.trim() === "";
+  const amounts = parseFillAmounts({
+    price: priceBlank ? "1" : parsed.data.price,
+    costs: parsed.data.costs,
+  });
+  if (!amounts) {
     return { status: "error", error: "invalid_input" };
   }
 
@@ -212,29 +261,106 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
       return { status: "error" as const, error: "rate_limited" as const };
     }
     const db = getDb();
+    const portfolio = await myWritablePortfolio(user, portfolioId);
+    if (!portfolio) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    if (portfolio.kind === "real" && priceBlank) {
+      return { status: "error" as const, error: "invalid_input" as const };
+    }
     // A fill dated on a day the market has not opened yet would open an
     // operation after the mark session, which the engine refuses outright.
     const tradingSession = await tradingSessionForDate(db, session);
     if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
       return { status: "error" as const, error: "not_a_session" as const };
     }
-    const resolved = await resolveFillInstrument(db, session, {
-      ticker,
-      side,
-      quantity,
-      ...amounts,
-    });
+    if (portfolio.kind === "paper") {
+      const window = await paperEntryWindow(db);
+      if (!window || !isPaperEntrySession(window, session)) {
+        return { status: "error" as const, error: "not_paper_session" as const };
+      }
+      if (priceBlank && !referenceCloseIsCurrent(window)) {
+        return { status: "error" as const, error: "price_required" as const };
+      }
+      if (priceBlank) {
+        const defaults = await paperFillDefaults(db, { ticker, side, quantity }, window);
+        if (!defaults.ok) {
+          return { status: "error" as const, error: defaults.reason };
+        }
+        if (defaults.defaults.price === null) {
+          return { status: "error" as const, error: "price_required" as const };
+        }
+        amounts.price = defaults.defaults.price;
+        if (costsBlank) {
+          amounts.costsCentavos = paperFillCosts(
+            defaults.assetClass,
+            side,
+            amounts.price,
+            quantity,
+          );
+        }
+      } else if (costsBlank) {
+        // The user's own price needs no reference close, so a stale or untraded series still
+        // gets the cost model's charge at that price, read on the session the fill books.
+        const instrument = await paperInstrument(db, ticker, paperBookingSession(window));
+        if (!instrument) {
+          return { status: "error" as const, error: "unknown_instrument" as const };
+        }
+        amounts.costsCentavos = paperFillCosts(
+          instrument.assetClass,
+          side,
+          amounts.price,
+          quantity,
+        );
+      }
+    }
+    const resolved = await resolveFillInstrument(
+      db,
+      session,
+      { ticker, side, quantity, ...amounts },
+      entrySourceFor(portfolio),
+    );
     if (!resolved.ok) {
       return { status: "error" as const, error: resolved.reason };
     }
-    await new PortfolioRepository(db, user).insertFills([resolved.fill]);
+    await new PortfolioRepository(db, user, portfolio).insertFills([resolved.fill]);
     revalidatePortfolio();
     return { status: "ok" as const };
   });
 }
 
-export async function deleteFillAction(id: unknown): Promise<PortfolioActionResult> {
-  const parsed = idSchema.safeParse(id);
+const paperFillDefaultsInputSchema = z.strictObject({
+  portfolioId: idSchema,
+  ticker: z.string().trim().toUpperCase().pipe(tickerSchema),
+  side: z.enum(["buy", "sell"]),
+  quantity: z.coerce.number().pipe(quantitySchema),
+});
+
+export type PaperFillDefaultsActionResult =
+  | {
+      status: "ok";
+      session: SessionDate;
+      price: DecimalString | null;
+      costsCentavos: number | null;
+      lastClose: LastClose | null;
+    }
+  | {
+      status: "error";
+      error:
+        | "invalid_input"
+        | "not_found"
+        | "rate_limited"
+        | "no_session"
+        | "unknown_instrument"
+        | "unpriced";
+    };
+
+// What the paper fill dialog shows before the user overrides anything (docs/adr/0085 "Paper
+// fills"): no price at all once today's session has opened, only the last close as a hint.
+export async function paperFillDefaultsAction(
+  input: unknown,
+): Promise<PaperFillDefaultsActionResult> {
+  const parsed = paperFillDefaultsInputSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", error: "invalid_input" };
   }
@@ -243,7 +369,43 @@ export async function deleteFillAction(id: unknown): Promise<PortfolioActionResu
     if (!(await withinRateLimit(user.email, "portfolio/write"))) {
       return { status: "error" as const, error: "rate_limited" as const };
     }
-    const result = await new PortfolioRepository(getDb(), user).deleteUnassignedFill(parsed.data);
+    const db = getDb();
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (portfolio?.kind !== "paper") {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const window = await paperEntryWindow(db);
+    if (!window) {
+      return { status: "error" as const, error: "no_session" as const };
+    }
+    const { ticker, side, quantity } = parsed.data;
+    const defaults = await paperFillDefaults(db, { ticker, side, quantity }, window);
+    if (!defaults.ok) {
+      return { status: "error" as const, error: defaults.reason };
+    }
+    return { status: "ok" as const, ...defaults.defaults };
+  });
+}
+
+const targetInputSchema = z.strictObject({ portfolioId: idSchema, id: idSchema });
+
+export async function deleteFillAction(input: unknown): Promise<PortfolioActionResult> {
+  const parsed = targetInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", error: "invalid_input" };
+  }
+  return withAuthenticatedAction(async () => {
+    const user = await requireUser();
+    if (!(await withinRateLimit(user.email, "portfolio/write"))) {
+      return { status: "error" as const, error: "rate_limited" as const };
+    }
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (!portfolio) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const result = await new PortfolioRepository(getDb(), user, portfolio).deleteUnassignedFill(
+      parsed.data.id,
+    );
     revalidatePortfolio();
     return result.ok
       ? { status: "ok" as const }
@@ -252,6 +414,7 @@ export async function deleteFillAction(id: unknown): Promise<PortfolioActionResu
 }
 
 const groupInputSchema = z.strictObject({
+  portfolioId: idSchema,
   fillIds: z.array(idSchema).min(1).max(500),
   operationId: idSchema.nullable(),
 });
@@ -267,7 +430,11 @@ export async function groupFillsAction(input: unknown): Promise<PortfolioActionR
       return { status: "error" as const, error: "rate_limited" as const };
     }
     const db = getDb();
-    const repository = new PortfolioRepository(db, user);
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (!portfolio) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const repository = new PortfolioRepository(db, user, portfolio);
     const ownFills = await repository.listFills();
     const series = await seriesByHolding(db, ownFills);
     // #271: every path that nets fills into legs resolves its
@@ -292,8 +459,8 @@ export async function groupFillsAction(input: unknown): Promise<PortfolioActionR
   });
 }
 
-export async function ungroupOperationAction(id: unknown): Promise<PortfolioActionResult> {
-  const parsed = idSchema.safeParse(id);
+export async function ungroupOperationAction(input: unknown): Promise<PortfolioActionResult> {
+  const parsed = targetInputSchema.safeParse(input);
   if (!parsed.success) {
     return { status: "error", error: "invalid_input" };
   }
@@ -302,7 +469,11 @@ export async function ungroupOperationAction(id: unknown): Promise<PortfolioActi
     if (!(await withinRateLimit(user.email, "portfolio/write"))) {
       return { status: "error" as const, error: "rate_limited" as const };
     }
-    const result = await new PortfolioRepository(getDb(), user).ungroup(parsed.data);
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (!portfolio) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const result = await new PortfolioRepository(getDb(), user, portfolio).ungroup(parsed.data.id);
     revalidatePortfolio();
     return result.ok
       ? { status: "ok" as const }
@@ -311,6 +482,7 @@ export async function ungroupOperationAction(id: unknown): Promise<PortfolioActi
 }
 
 const settlementInputSchema = z.strictObject({
+  portfolioId: idSchema,
   operationId: idSchema,
   choices: z
     .array(
@@ -353,85 +525,142 @@ export async function confirmSettlementAction(input: unknown): Promise<Portfolio
     if (!(await withinRateLimit(user.email, "portfolio/write"))) {
       return { status: "error" as const, error: "rate_limited" as const };
     }
-    const db = getDb();
-    const repository = new PortfolioRepository(db, user);
-    const [fills, operations] = await Promise.all([
-      repository.listFills(),
-      repository.listOperations(),
-    ]);
-    const operation = operations.find(
-      (candidate) => candidate.id === parsed.data.operationId && candidate.status === "open",
-    );
-    if (!operation) {
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (!portfolio) {
       return { status: "error" as const, error: "not_found" as const };
     }
-    const operationFills = fills.filter((fill) => fill.operationId === operation.id);
-    const [series, corporateActions] = await Promise.all([
-      seriesByHolding(db, operationFills),
-      corporateActionsByUnderlying(db, [operation.underlying]),
-    ]);
-    const plan = planOperation(operationFills, series, corporateActions);
-    const expiry = plan.ok ? plan.state.expiry : null;
-    if (!plan.ok || !expiry) {
-      return { status: "error" as const, error: "no_proposal" as const };
-    }
-    const proposal = await proposeSettlementFor(
-      db,
-      operation.id,
-      plan.state,
-      expiry,
-      operation.rolledFromOperationId,
-    );
-    if (!proposal || !(await hasExpired(db, expiry, nowInstant()))) {
-      return { status: "error" as const, error: "no_proposal" as const };
-    }
-    const closing = closingQuantities(
-      operation.openedAt,
-      expiry,
-      corporateActions.get(operation.underlying) ?? [],
-      proposal.legs,
-    );
-    if (!closing) {
-      return { status: "error" as const, error: "no_proposal" as const };
-    }
-    // #271, #282: refuse rather than settle against a quantity the dialog
-    // showed before a corporate action was ingested between render and confirm. The dialog and
-    // the ledger both read `closingQuantities`, so this compares what was shown with what would
-    // be stored.
-    const quantityMismatch = parsed.data.choices.some((choice) => {
-      const expected = closing.get(choice.ticker);
-      return expected !== undefined && expected !== choice.quantity;
-    });
-    // ADR-0062: the same guard as the quantity one above, for a cash-settled leg's own cash
-    // flow, recomputed here from the freshly built proposal rather than taken from the client.
-    const cashSettlementMismatch = parsed.data.choices.some((choice) => {
-      const settlement = proposal.legs.find((leg) => leg.leg.ticker === choice.ticker);
-      return (
-        settlement !== undefined && settlement.cashSettlementValue !== choice.cashSettlementValue
-      );
-    });
-    if (quantityMismatch || cashSettlementMismatch) {
-      return { status: "error" as const, error: "conflict" as const };
-    }
-    const settlement = planSettlement(
-      operation.underlying,
-      expiry,
-      closing,
-      proposal.legs,
+    const result = await settleOperation(user, portfolio, parsed.data.operationId, () => ({
       choices,
-    );
-    if (!settlement.ok) {
-      return { status: "error" as const, error: settlement.reason };
-    }
-    const result = await repository.settle(
-      operation.id,
-      operationFills.map((fill) => fill.id),
-      settlement.fills,
-      expiry,
-    );
+      shown: parsed.data.choices,
+    }));
     revalidatePortfolio();
-    return result.ok
-      ? { status: "ok" as const }
-      : { status: "error" as const, error: result.reason };
+    return result;
+  });
+}
+
+type ChooseSettlement = (
+  proposal: SettlementProposal,
+  closing: ReadonlyMap<string, number>,
+) => { choices: LegChoice[]; shown: readonly ShownSettlementLeg[] };
+
+// The proposal is recomputed here from the stored fills, never taken from the client; `choose`
+// supplies only each leg's outcome, price and costs and what the user was shown (ADR-0021 item 6).
+async function settleOperation(
+  user: { id: string },
+  portfolio: PortfolioRef,
+  operationId: string,
+  choose: ChooseSettlement,
+): Promise<PortfolioActionResult> {
+  const db = getDb();
+  const repository = new PortfolioRepository(db, user, portfolio);
+  const [fills, operations] = await Promise.all([
+    repository.listFills(),
+    repository.listOperations(),
+  ]);
+  const operation = operations.find(
+    (candidate) => candidate.id === operationId && candidate.status === "open",
+  );
+  if (!operation) {
+    return { status: "error", error: "not_found" };
+  }
+  const operationFills = fills.filter((fill) => fill.operationId === operation.id);
+  const [series, corporateActions] = await Promise.all([
+    seriesByHolding(db, operationFills),
+    corporateActionsByUnderlying(db, [operation.underlying]),
+  ]);
+  const plan = planOperation(operationFills, series, corporateActions);
+  const expiry = plan.ok ? plan.state.expiry : null;
+  if (!plan.ok || !expiry) {
+    return { status: "error", error: "no_proposal" };
+  }
+  const proposal = await proposeSettlementFor(
+    db,
+    operation.id,
+    plan.state,
+    expiry,
+    operation.rolledFromOperationId,
+  );
+  if (!proposal || !(await hasExpired(db, expiry, nowInstant()))) {
+    return { status: "error", error: "no_proposal" };
+  }
+  const closing = closingQuantities(
+    operation.openedAt,
+    expiry,
+    corporateActions.get(operation.underlying) ?? [],
+    proposal.legs,
+  );
+  if (!closing) {
+    return { status: "error", error: "no_proposal" };
+  }
+  const { choices, shown } = choose(proposal, closing);
+  // #271, #282: refuse rather than settle against a quantity the dialog
+  // showed before a corporate action was ingested between render and confirm. The dialog and
+  // the ledger both read `closingQuantities`, so this compares what was shown with what would
+  // be stored.
+  const quantityMismatch = shown.some((leg) => {
+    const expected = closing.get(leg.ticker);
+    return expected !== undefined && expected !== leg.quantity;
+  });
+  // ADR-0062: the same guard as the quantity one above, for a cash-settled leg's own cash
+  // flow, recomputed here from the freshly built proposal rather than taken from the client.
+  const cashSettlementMismatch = shown.some((leg) => {
+    const settlement = proposal.legs.find((candidate) => candidate.leg.ticker === leg.ticker);
+    return settlement !== undefined && settlement.cashSettlementValue !== leg.cashSettlementValue;
+  });
+  if (quantityMismatch || cashSettlementMismatch) {
+    return { status: "error", error: "conflict" };
+  }
+  const settlement = planSettlement(operation.underlying, expiry, closing, proposal.legs, choices);
+  if (!settlement.ok) {
+    return { status: "error", error: settlement.reason };
+  }
+  const result = await repository.settle(
+    operation.id,
+    operationFills.map((fill) => fill.id),
+    settlement.fills,
+    expiry,
+  );
+  return result.ok ? { status: "ok" } : { status: "error", error: result.reason };
+}
+
+const settleAllInputSchema = z.strictObject({ portfolioId: idSchema });
+
+export type SettleAllResult =
+  | { status: "ok"; settled: number; failed: number }
+  | { status: "error"; error: "invalid_input" | "not_found" | "rate_limited" };
+
+// "Confirmar tudo" (docs/adr/0085 "Settlement"): a paper portfolio's every pending settlement, each
+// confirmed exactly as the engine proposed it. The real portfolio keeps one confirmation per
+// operation.
+export async function confirmAllSettlementsAction(input: unknown): Promise<SettleAllResult> {
+  const parsed = settleAllInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", error: "invalid_input" };
+  }
+  return withAuthenticatedAction(async () => {
+    const user = await requireUser();
+    if (!(await withinRateLimit(user.email, "portfolio/write"))) {
+      return { status: "error" as const, error: "rate_limited" as const };
+    }
+    const portfolio = await myWritablePortfolio(user, parsed.data.portfolioId);
+    if (portfolio?.kind !== "paper") {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const model = await loadPortfolio(getDb(), user, portfolio, nowInstant());
+    let settled = 0;
+    let failed = 0;
+    for (const pending of model.pendingSettlements) {
+      const result = await settleOperation(
+        user,
+        portfolio,
+        pending.operation.id,
+        (proposal, closing) =>
+          acceptProposal(proposal, closing, pending.strikes, paperSettlementCosts),
+      );
+      if (result.status === "ok") settled += 1;
+      else failed += 1;
+    }
+    revalidatePortfolio();
+    return { status: "ok" as const, settled, failed };
   });
 }

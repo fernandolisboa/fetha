@@ -34,6 +34,8 @@ no operator path rewrites decision data today.
    nightly cron purges older rows for every user, so a user who stops signing in is covered too,
    and reports the count beside ingestion without ever turning the run into a 500. The user sees
    the latest 50 entries under Configurações. The rows are deleted with the account.
+   _Amended by ADR-0085 "Carteira UI": reading a paper portfolio writes `portfolio_read` exactly
+   like the real one, and the export includes the `portfolios` table._
 2. **Export.** Each module with user-scoped tables exposes a `<Module>DataExport` from its entry
    point: a `UserScopedRepository` whose `tables()` returns its own rows for that user, keyed by
    table name. The `account` module streams them, one module at a time and one row per chunk,

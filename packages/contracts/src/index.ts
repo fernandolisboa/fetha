@@ -133,7 +133,7 @@ export {
 } from "./condition";
 export { exitRuleKinds, exitRuleSchema, type ExitRule } from "./exit-rule";
 export { adjustmentRuleKinds, adjustmentRuleSchema, type AdjustmentRule } from "./adjustment-rule";
-export { costModelSchema, type CostModel } from "./cost-model";
+export { B3_DEFAULT_COST_MODEL, costModelSchema, type CostModel } from "./cost-model";
 export { riskLimits, riskProfileSchema, type RiskProfile } from "./risk-profile";
 export {
   legRoles,
@@ -304,12 +304,14 @@ export {
   type FilingTopic,
 } from "./filing-label";
 export {
+  forexBacktestSummarySchema,
   forexCloseReasonSchema,
   forexEntrySignalSchema,
   forexMissedEntryReasonSchema,
   forexOperationPricingSchema,
   forexSideSchema,
   forexSimulatedOperationSchema,
+  type ForexBacktestSummary,
   type ForexEntrySignal,
   type ForexOperationPricing,
   type ForexSimulatedOperation,

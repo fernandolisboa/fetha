@@ -16,7 +16,7 @@ import { UserScopedRepository } from "@/lib/user-scoped-repository";
 import { journalOriginKinds, type JournalOriginKind } from "./allowed-kinds";
 import { decisionInputsSchema, type DecisionInputs } from "./inputs";
 import { classifyDecisionPersistenceError } from "./pg-error";
-import { decisions } from "./schema";
+import { decisions, decisionScores } from "./schema";
 
 export interface RecordDecisionInput {
   kind: DecisionKind;
@@ -312,5 +312,32 @@ export class DecisionsRepository extends UserScopedRepository {
       }
     }
     return map;
+  }
+
+  // Only for deleting a paper portfolio (docs/adr/0085 "Rename, archive, delete"), inside the
+  // transaction that deletes it: the journal is append-only (no row is ever updated), but a
+  // simulation the user throws away takes its own decisions and their scores with it. Never reached
+  // for a real operation: `deletePaperPortfolio` hands over only the ids of a paper portfolio's
+  // operations.
+  async discardForPaperOperations(
+    operationIds: readonly string[],
+    executor: Executor,
+  ): Promise<void> {
+    if (operationIds.length === 0) return;
+    const owned = and(
+      eq(decisions.userId, this.userId),
+      inArray(decisions.operationId, [...operationIds]),
+    );
+    const ids = (await executor.select({ id: decisions.id }).from(decisions).where(owned)).map(
+      (row) => row.id,
+    );
+    if (ids.length > 0) {
+      await executor
+        .delete(decisionScores)
+        .where(
+          and(eq(decisionScores.userId, this.userId), inArray(decisionScores.decisionId, ids)),
+        );
+    }
+    await executor.delete(decisions).where(owned);
   }
 }

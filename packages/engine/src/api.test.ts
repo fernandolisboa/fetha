@@ -34,6 +34,7 @@ import {
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
+  lotRules,
   macroSeriesKinds,
   MAX_FOREX_BACKTEST_BARS,
   marketViewCollections,
@@ -42,9 +43,11 @@ import {
   noteCodes,
   optionLiquidityLabels,
   optionRights,
+  tradeMarkets,
   priceSources,
   pricingModels,
   rangeLabels,
+  rebalanceModes,
   scoreSubjects,
   settlementOutcomes,
   settlementStyles,
@@ -62,6 +65,7 @@ import {
   type BacktestProgress,
   type BacktestProgressStatus,
   type Capabilities,
+  type FillAt,
   type CapabilityVocabulary,
   type CandleForm,
   type CloseReasonKind,
@@ -99,6 +103,7 @@ import {
   type LegRole,
   type LegSettlement,
   type LimitMode,
+  type LotRule,
   type MacroSeriesKind,
   type MarketView,
   type MarketViewCollection,
@@ -109,12 +114,15 @@ import {
   type OperationPricing,
   type OptionLiquidityLabel,
   type OptionRight,
+  type TradeMarket,
   type PortfolioValuation,
   type Position,
   type PriceSource,
   type PricingModel,
   type ProposeSettlementInput,
   type RangeLabel,
+  type RebalanceMode,
+  type RebalanceProposal,
   type Result,
   type Score,
   type ScoreInput,
@@ -144,7 +152,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the seventeen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking)", () => {
+  it("exposes exactly the nineteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -158,21 +166,24 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "proposeRebalance"
       | "priceForexOperation"
       | "markForexAccount"
       | "runForexBacktest"
       | "companyFundamentals"
       | "rankCompanies"
+      | "fillAt"
     >();
   });
 
-  it("keeps capabilities, dataWindow and forexCalendar synchronous", () => {
+  it("keeps capabilities, dataWindow, forexCalendar and fillAt synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
     expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
+    expectTypeOf<ReturnType<Engine["fillAt"]>>().toEqualTypeOf<FillAt>();
   });
 
-  it("makes every one of the fourteen computations async and wrapped in a Result", () => {
+  it("makes every computation async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -197,6 +208,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["assetReading"]>>().toEqualTypeOf<
       Promise<Result<AssetReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["proposeRebalance"]>>().toEqualTypeOf<
+      Promise<Result<RebalanceProposal>>
     >();
     expectTypeOf<ReturnType<Engine["priceForexOperation"]>>().toEqualTypeOf<
       Promise<Result<ForexOperationPricing>>
@@ -533,6 +547,15 @@ describe("closed vocabularies", () => {
     expect(optionLiquidityLabels).toEqual(["liquid", "thin", "none"]);
   });
 
+  it("enumerates the rebalance proposal's vocabularies (ADR-0086)", () => {
+    expectTypeOf<(typeof rebalanceModes)[number]>().toEqualTypeOf<RebalanceMode>();
+    expect(rebalanceModes).toEqual(["sell_and_buy", "buy_only"]);
+    expectTypeOf<(typeof lotRules)[number]>().toEqualTypeOf<LotRule>();
+    expect(lotRules).toEqual(["round_lot_and_fractional", "round_lot_only"]);
+    expectTypeOf<(typeof tradeMarkets)[number]>().toEqualTypeOf<TradeMarket>();
+    expect(tradeMarkets).toEqual(["round_lot", "fractional"]);
+  });
+
   it("enumerates the forex vocabularies and defaults (ADR-0088)", () => {
     expectTypeOf<(typeof forexMarginSources)[number]>().toEqualTypeOf<ForexMarginSource>();
     expect(forexMarginSources).toEqual(["leverage", "rate", "esma_default"]);
@@ -659,6 +682,9 @@ describe("closed vocabularies", () => {
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],
     ["optionLiquidityLabels", optionLiquidityLabels],
+    ["rebalanceModes", rebalanceModes],
+    ["lotRules", lotRules],
+    ["tradeMarkets", tradeMarkets],
     ["forexMarginSources", forexMarginSources],
     ["forexSpreadSources", forexSpreadSources],
     ["forexSizeLimits", forexSizeLimits],

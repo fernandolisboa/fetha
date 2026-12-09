@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
+import { realLedger } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -21,7 +22,6 @@ import { deleteTestUser } from "@/db/test/cleanup";
 import { seedOperation, seedOptionSeries, seedStockOperation } from "@/db/test/held-operation";
 import { seedRadarRead, seedSuggestion } from "@/db/test/suggestion";
 import type { OperationPricing } from "@fetha/engine";
-import { PortfolioRepository } from "@/modules/portfolio/portfolio-repository";
 import { tradingSessions } from "@/modules/market-data/schema";
 import { OperationsRepository } from "@/modules/portfolio/operations-repository";
 import { SignalsRepository } from "@/modules/strategies/signals-repository";
@@ -493,12 +493,13 @@ describe("recordDecisionAction on a held operation (ADR-0022)", () => {
       openedAt: "2031-06-02",
       legs: [{ role: "stock", side: "buy", ticker, quantity: 200, entryPrice: "31.500000" }],
       fillIds,
+      portfolioKind: "real",
     });
     expect((await repository.findLatestForHeldOperations([operationId])).get(operationId)?.id).toBe(
       decision?.id,
     );
 
-    expect(await new PortfolioRepository(getDb(), owner).ungroup(operationId)).toEqual({
+    expect(await (await realLedger(getDb(), owner)).ungroup(operationId)).toEqual({
       ok: false,
       reason: "has_decisions",
     });

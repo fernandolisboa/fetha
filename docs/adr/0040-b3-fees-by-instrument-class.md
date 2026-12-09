@@ -59,3 +59,9 @@ fees by the same factor.
 - A future B3 tariff change is a preset edit plus a line in this ADR's table, not an engine change.
 - If the owner's broker passes B3 fees through differently, a preset is still the only knob; a
   per-user editable cost model remains out of scope.
+
+## Addendum (2026-12-02): paper fills charge the B3 preset
+
+The `b3_default` preset moves from `apps/web`'s backtests to `@fetha/contracts` as
+`B3_DEFAULT_COST_MODEL`, because paper fills charge it too and `portfolio` cannot import
+`backtests` (ADR-0085 "Paper fills").

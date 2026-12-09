@@ -7,12 +7,12 @@ import {
   type SessionDate,
 } from "@fetha/contracts";
 
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
 import {
-  PortfolioRepository,
   heldTickersOfAnyUser,
   type FillRecord,
   type NewFill,
@@ -89,22 +89,22 @@ describe("PortfolioRepository", () => {
       stockFill({ source: "b3_import", importKey: "key-2" }),
     ];
 
-    expect(await new PortfolioRepository(db, a).insertFills(imported)).toMatchObject({
+    expect(await (await realLedger(db, a)).insertFills(imported)).toMatchObject({
       inserted: 2,
     });
-    expect(await new PortfolioRepository(db, a).insertFills(imported)).toMatchObject({
+    expect(await (await realLedger(db, a)).insertFills(imported)).toMatchObject({
       inserted: 0,
     });
-    expect(await new PortfolioRepository(db, b).insertFills(imported)).toMatchObject({
+    expect(await (await realLedger(db, b)).insertFills(imported)).toMatchObject({
       inserted: 2,
     });
-    expect(await new PortfolioRepository(db, a).listFills()).toHaveLength(2);
+    expect(await (await realLedger(db, a)).listFills()).toHaveLength(2);
   });
 
   it("groups unassigned fills, re-plans on add, and ungroups only an open operation", async () => {
     const db = getDb();
     const owner = await insertUser("group");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill(), stockFill({ side: "sell", session: closedAt })]);
     const [buy, sell] = await repository.listFills();
     if (!buy || !sell) throw new Error("fixture setup failed");
@@ -132,7 +132,7 @@ describe("PortfolioRepository", () => {
   it("refuses to group a fill that already belongs to an operation", async () => {
     const db = getDb();
     const owner = await insertUser("twice");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill()]);
     const [only] = await repository.listFills();
     if (!only) throw new Error("fixture setup failed");
@@ -147,7 +147,7 @@ describe("PortfolioRepository", () => {
   it("puts fills back when an open operation is ungrouped", async () => {
     const db = getDb();
     const owner = await insertUser("ungroup");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill()]);
     const [only] = await repository.listFills();
     if (!only) throw new Error("fixture setup failed");
@@ -162,7 +162,7 @@ describe("PortfolioRepository", () => {
   it("refuses a settlement computed from a fill set that has since changed", async () => {
     const db = getDb();
     const owner = await insertUser("conflict");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill()]);
     const [only] = await repository.listFills();
     if (!only) throw new Error("fixture setup failed");
@@ -184,8 +184,8 @@ describe("PortfolioRepository isolation", () => {
   it("user B cannot read, change, group, ungroup or settle user A's fills and operations", async () => {
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("iso-a"), insertUser("iso-b")]);
-    const repositoryA = new PortfolioRepository(db, a);
-    const repositoryB = new PortfolioRepository(db, b);
+    const repositoryA = await realLedger(db, a);
+    const repositoryB = await realLedger(db, b);
     await repositoryA.insertFills([stockFill(), stockFill({ session: closedAt })]);
     await repositoryB.insertFills([stockFill()]);
     const [aGrouped, aLoose] = await repositoryA.listFills();
@@ -225,7 +225,7 @@ describe("PortfolioRepository isolation", () => {
   it("the database refuses a fill pointing at another user's operation", async () => {
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("fk-a"), insertUser("fk-b")]);
-    const repositoryA = new PortfolioRepository(db, a);
+    const repositoryA = await realLedger(db, a);
     await repositoryA.insertFills([stockFill()]);
     const [aFill] = await repositoryA.listFills();
     if (!aFill) throw new Error("fixture setup failed");
@@ -233,7 +233,12 @@ describe("PortfolioRepository isolation", () => {
     if (!grouped.ok) throw new Error(grouped.reason);
 
     await expect(
-      db.insert(fills).values({ ...stockFill(), userId: b.id, operationId: grouped.operationId }),
+      db.insert(fills).values({
+        ...stockFill(),
+        userId: b.id,
+        portfolioId: (await realPortfolio(db, b)).id,
+        operationId: grouped.operationId,
+      }),
     ).rejects.toThrow();
     expect(await db.select().from(fills).where(eq(fills.userId, b.id))).toEqual([]);
   });
@@ -243,7 +248,7 @@ describe("heldTickersOfAnyUser", () => {
   it("returns distinct stock tickers across users, excludes options, and skips a malformed row", async () => {
     const db = getDb();
     const owner = await insertUser("held-tickers");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([
       stockFill({ ticker: tickerSchema.parse("HGLG11") }),
       stockFill({ ticker: tickerSchema.parse("HGLG11") }),
@@ -252,6 +257,7 @@ describe("heldTickersOfAnyUser", () => {
     await db.insert(fills).values({
       ...stockFill(),
       userId: owner.id,
+      portfolioId: (await realPortfolio(db, owner)).id,
       ticker: "not-a-ticker",
     });
 

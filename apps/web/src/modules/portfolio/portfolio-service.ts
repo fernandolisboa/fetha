@@ -31,6 +31,7 @@ import {
   buildOperationMarketView,
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
+  distributionsForTickers,
   optionSeriesForFills,
   seriesKey,
   tradingSessionForDate,
@@ -46,6 +47,7 @@ import {
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import {
   heldExpiry,
   planOperation,
@@ -56,13 +58,21 @@ import {
   type SeriesFacts,
 } from "./operation-plan";
 import { entryPayoff, type EntryPayoff } from "./entry-payoff";
-import { validateFillInput, type RawFillInput } from "./fill-validation";
+import {
+  entrySourceFor,
+  parseFillAmounts,
+  resolveFillInstrument,
+  type RawFillInput,
+  type ResolveFillInstrumentInput,
+} from "./fill-validation";
 import {
   PortfolioRepository,
   type FillRecord,
   type NewFill,
   type OperationRecord,
 } from "./portfolio-repository";
+import { riskProfileFor, startingCashFor } from "./portfolio-capital";
+import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { closingQuantities } from "./settlement-plan";
 
@@ -103,6 +113,9 @@ export interface ExpiredHolding {
 
 export interface PortfolioReadModel {
   at: Instant;
+  portfolio: PortfolioRef;
+  // The profile as this portfolio reads it: a paper portfolio's limits are fractions of its own
+  // starting cash (docs/adr/0085 "Risk limits").
   riskProfile: RiskProfile | null;
   cash: number;
   valuation: Result<PortfolioValuation> | null;
@@ -171,10 +184,11 @@ async function expiredBy(
 export async function countLiveOpenOperations(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   at: Instant,
   excludeOperationId?: string,
 ): Promise<number> {
-  const open = (await new PortfolioRepository(db, user).listOperations()).filter(
+  const open = (await new PortfolioRepository(db, user, portfolio).listOperations()).filter(
     (operation) => operation.status === "open" && operation.id !== excludeOperationId,
   );
   const expired = await expiredBy(
@@ -279,20 +293,22 @@ function addGreeks(all: readonly Greeks[]): Greeks {
   };
 }
 
-// Everything the portfolio page reads, valued by the engine at `at`
-// (ADR-0021 items 3, 5 and 6).
+// Everything the portfolio page reads for one portfolio, valued by the engine at `at`
+// (ADR-0021 items 3, 5 and 6; docs/adr/0085).
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   at: Instant,
 ): Promise<PortfolioReadModel> {
-  const repository = new PortfolioRepository(db, user);
-  const [fills, operations, riskProfile, cashEntries] = await Promise.all([
+  const repository = new PortfolioRepository(db, user, portfolio);
+  const [fills, operations, declaredProfile, cashEntries] = await Promise.all([
     repository.listFills(),
     repository.listOperations(),
     new RiskProfileRepository(db, user).current(),
-    new CashEntriesRepository(db, user).list(),
+    new CashEntriesRepository(db, user, portfolio).list(),
   ]);
+  const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
   const underlyingOfFill = (fill: LedgerFill): string | null =>
     fill.assetClass === "stock"
@@ -404,10 +420,28 @@ export async function loadPortfolio(
     }
   }
 
-  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's amount — the
-  // record of proventos actually credited, never reference data.
-  const cash = (cashCentavos(riskProfile?.declaredCapital ?? 0, fills) +
-    cashEntriesCentavos(cashEntries)) as Centavos;
+  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited
+  // amount (the record of proventos actually paid, never reference data); a paper portfolio's
+  // derived cash instead adds the credit `creditPaperDistributions` computes for it from
+  // reference data, since it has no import of its own.
+  let paperCreditsCentavos = 0;
+  if (portfolio.kind === "paper") {
+    const stockTickers = [
+      ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
+    ];
+    const distributions =
+      stockTickers.length > 0
+        ? (await distributionsForTickers(db, stockTickers)).filter(
+            (distribution) => distribution.paymentDate !== null,
+          )
+        : [];
+    paperCreditsCentavos = paperDistributionCreditsCentavos(
+      creditPaperDistributions(fills, distributions, asOf, corporateActions),
+    );
+  }
+  const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
+    cashEntriesCentavos(cashEntries) +
+    paperCreditsCentavos) as Centavos;
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -471,6 +505,7 @@ export async function loadPortfolio(
   const valued = valuation?.ok ? valuation.value : null;
   return {
     at,
+    portfolio,
     riskProfile,
     cash,
     valuation,
@@ -542,10 +577,30 @@ export async function recordFillsAsOperation(
   db: Database,
   tx: Transaction,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   session: SessionDate,
   rawFills: readonly RawFillInput[],
 ): Promise<RecordFillsAsOperationResult> {
-  if (rawFills.length === 0) {
+  const parsed: ResolveFillInstrumentInput[] = [];
+  for (const rawFill of rawFills) {
+    const amounts = parseFillAmounts(rawFill);
+    if (!amounts) return { ok: false, reason: "invalid_input" };
+    parsed.push({ ...rawFill, ...amounts });
+  }
+  return recordParsedFillsAsOperation(db, tx, user, portfolio, session, parsed);
+}
+
+// `recordFillsAsOperation` past the parsing of the user's own strings: "Simular" (docs/adr/0085)
+// starts from the engine's reference close and the cost model's costs, already typed.
+export async function recordParsedFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordFillsAsOperationResult> {
+  if (inputs.length === 0) {
     return { ok: false, reason: "fills_unavailable" };
   }
   if (session > todaySaoPauloDate()) {
@@ -559,10 +614,10 @@ export async function recordFillsAsOperation(
   }
 
   const newFills: NewFill[] = [];
-  for (const rawFill of rawFills) {
-    const validated = await validateFillInput(db, session, rawFill);
-    if (!validated.ok) return validated;
-    newFills.push(validated.fill);
+  for (const input of inputs) {
+    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+    if (!resolved.ok) return resolved;
+    newFills.push(resolved.fill);
   }
 
   const series = await seriesByHolding(db, newFills);
@@ -570,7 +625,7 @@ export async function recordFillsAsOperation(
     db,
     newFills.map((fill) => underlyingOfNewFill(fill, series)),
   );
-  const repository = new PortfolioRepository(db, user);
+  const repository = new PortfolioRepository(db, user, portfolio);
   const { ids } = await repository.insertFills(newFills, tx);
   return repository.group(
     null,

@@ -1048,6 +1048,23 @@ Dated 2026-12-03: part 2 ships in two PRs: the first with ideas, cards, storage,
 record and e2e (migration 0059), and a second with backtest summaries and the benchmark route
 (slice 6), cards showing no summary section until then.
 
+Dated 2026-12-03, the second PR (slice 6 and the summary parts of slice 7) as shipped: migration
+0060 adds `forex_backtest_summaries`; the summary route answers 401, 413, 400 (malformed JSON,
+body, strategy, a pair outside the list), 409 (`not_ready`, `spread_missing`), 422
+(`history_incomplete`, `engine_error` with the fixed copy) and 429. The `forex/summary` limit
+(24 per 10 minutes) does not go through `enforceAccountRateLimit`: that helper refuses windows
+longer than its 60-second bucket retention, and raising the retention would change every other
+bucket and the privacy policy's "erased once a minute has passed". It is a one-row-per-user
+counter in `forex_summary_rate_limit` (migration 0061, `user_id` cascading with the account,
+holding only the window start and a count). The click's summaries step runs after the ideas step,
+one request at a time in card order; a request refused after the queue was built (the history or
+spread changed meanwhile) shows as a failed summary, not a separate state. The benchmark route
+ships; the measurement on a preview and the `maxDuration` change wait for the owner (section 5).
+The benchmark's three catalog cases run with the same `walkForward: { windowSessions: 130 }` as
+the route's own call to the engine, on a USD account holding EURUSD (the quote currency), so it
+excludes a non-quote account's per-bar conversion cost; the measured time is a lower bound for an
+account whose currency differs from the pair it studies.
+
 1. Persisted envelopes in `packages/contracts` (`forex-persisted.test.ts`), and
    `persisted-envelopes.test.ts` in the forex module parsing real engine outputs with them.
 2. Scoring definition: `scoring-definition.ts` (`scoring-definition.test.ts`: one side, pinned
@@ -1098,6 +1115,18 @@ record and e2e (migration 0059), and a second with backtest summaries and the be
    record; `ARCHITECTURE.md`'s adapters paragraph gains `forex/summaries` (one summary run per
    request) and the E2E-only `forex-benchmark`, and the `forex` row its new tables; dated notes in
    ADR-0088 and ADR-0089.
+
+**Measured on Vercel** (dated 2026-12-03, addendum to section 5). The owner ran
+`/api/e2e/forex-benchmark` three times per case against the preview of the summaries PR (#439),
+region `iad1`, engine 0.21.0 (the function's memory size was not exposed; the project default
+applies). Medians: `trend-full` 312 ms, `donchian-full` 242 ms, `revert-full` 10.3 s
+(10.1–10.6 s), `worst-admitted` 91.5 s (89.7–91.6 s); every run `ok`. So
+`min(300, max(60, ceil(1.5 × 10.3)))` = **60**, and `/api/forex/summaries` now declares
+`maxDuration = 60`. `worst-admitted` stays under the 200 s line, so the copies ticket (#435) need
+not memoise readings per bar before it ships, but it must raise this route's `maxDuration` above
+the ~92 s it measured (or keep its own bound) when it admits user-written definitions. The cases
+ran in a USD account on EUR/USD: a non-quote account's per-bar conversion is not in these
+figures.
 
 **Part 3**
 

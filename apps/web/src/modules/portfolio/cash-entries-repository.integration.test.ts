@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { decimalStringSchema } from "@fetha/contracts";
 
+import { realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -52,7 +53,7 @@ describe("CashEntriesRepository", () => {
   it("is idempotent on (userId, importKey): re-inserting the same key inserts nothing", async () => {
     const db = getDb();
     const owner = await newUser("idempotent");
-    const repository = new CashEntriesRepository(db, owner);
+    const repository = new CashEntriesRepository(db, owner, await realPortfolio(db, owner));
     const row = entry();
 
     expect(await repository.insertMany([row])).toEqual({ inserted: 1 });
@@ -61,8 +62,11 @@ describe("CashEntriesRepository", () => {
   });
 
   it("is a no-op on an empty batch", async () => {
+    const db = getDb();
     const owner = await newUser("empty");
-    expect(await new CashEntriesRepository(getDb(), owner).insertMany([])).toEqual({
+    expect(
+      await new CashEntriesRepository(db, owner, await realPortfolio(db, owner)).insertMany([]),
+    ).toEqual({
       inserted: 0,
     });
   });
@@ -73,29 +77,47 @@ describe("CashEntriesRepository isolation", () => {
     const db = getDb();
     const userA = await newUser("a");
     const userB = await newUser("b");
+    const portfolioA = await realPortfolio(db, userA);
+    const portfolioB = await realPortfolio(db, userB);
 
-    await new CashEntriesRepository(db, userA).insertMany([entry({ ticker: "PETR4" })]);
-    await new CashEntriesRepository(db, userB).insertMany([entry({ ticker: "ITUB4" })]);
+    await new CashEntriesRepository(db, userA, portfolioA).insertMany([entry({ ticker: "PETR4" })]);
+    await new CashEntriesRepository(db, userB, portfolioB).insertMany([entry({ ticker: "ITUB4" })]);
 
-    const ownA = await new CashEntriesRepository(db, userA).list();
-    const ownB = await new CashEntriesRepository(db, userB).list();
+    const ownA = await new CashEntriesRepository(db, userA, portfolioA).list();
+    const ownB = await new CashEntriesRepository(db, userB, portfolioB).list();
     expect(ownA.map((row) => row.ticker)).toEqual(["PETR4"]);
     expect(ownB.map((row) => row.ticker)).toEqual(["ITUB4"]);
 
     // Even an identical import key never crosses users: the uniqueness is scoped to (userId,
     // importKey), never importKey alone.
     const sharedKey = crypto.randomUUID();
-    await new CashEntriesRepository(db, userA).insertMany([entry({ importKey: sharedKey })]);
-    const result = await new CashEntriesRepository(db, userB).insertMany([
+    await new CashEntriesRepository(db, userA, portfolioA).insertMany([
+      entry({ importKey: sharedKey }),
+    ]);
+    const result = await new CashEntriesRepository(db, userB, portfolioB).insertMany([
       entry({ importKey: sharedKey, ticker: "VALE3" }),
     ]);
     expect(result).toEqual({ inserted: 1 });
   });
 
+  it("the database refuses a cash entry pointing at another user's portfolio", async () => {
+    const db = getDb();
+    const userA = await newUser("fk-a");
+    const userB = await newUser("fk-b");
+    const portfolioB = await realPortfolio(db, userB);
+
+    await expect(
+      db.insert(cashEntries).values({ ...entry(), userId: userA.id, portfolioId: portfolioB.id }),
+    ).rejects.toThrow();
+    expect(await db.select().from(cashEntries).where(eq(cashEntries.userId, userA.id))).toEqual([]);
+  });
+
   it("deleting the account cascades to its cash entries", async () => {
     const db = getDb();
     const owner = await newUser("cascade");
-    await new CashEntriesRepository(db, owner).insertMany([entry()]);
+    await new CashEntriesRepository(db, owner, await realPortfolio(db, owner)).insertMany([
+      entry(),
+    ]);
 
     await deleteTestUser(db, owner.email);
 

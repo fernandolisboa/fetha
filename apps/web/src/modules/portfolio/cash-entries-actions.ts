@@ -13,6 +13,7 @@ import {
 import { parseMovementRows, type MovementSkipReason } from "./b3-import/parse-movement";
 import { readFirstSheet } from "./b3-import/read-xlsx";
 import { CashEntriesRepository } from "./cash-entries-repository";
+import { PortfoliosRepository } from "./portfolios-repository";
 
 // Mirrors `importFillsAction`'s own caps and rate limit (docs/adr/0021 item 7, docs/adr/0091): a
 // year of B3 proventos is a few dozen kilobytes.
@@ -75,7 +76,11 @@ export async function importCashEntriesAction(
         : { status: "error" as const, error: "missing_columns" as const };
     }
 
-    const repository = new CashEntriesRepository(getDb(), user);
+    // The B3 "Movimentação" export is the real portfolio's ledger only (docs/adr/0085 "Paper
+    // fills", docs/adr/0091): a paper portfolio is credited by `creditPaperDistributions`
+    // instead, never by an import, so this never reads a client-supplied portfolio id.
+    const real = await new PortfoliosRepository(getDb(), user).real();
+    const repository = new CashEntriesRepository(getDb(), user, real);
     const { inserted } = await repository.insertMany(parsed.entries);
     revalidatePath("/carteira");
     return {

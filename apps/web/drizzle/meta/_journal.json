@@ -425,15 +425,36 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1796331604167,
-      "tag": "0060_cash_distributions",
+      "when": 1796324390245,
+      "tag": "0060_forex_backtest_summaries",
       "breakpoints": true
     },
     {
       "idx": 61,
       "version": "7",
+      "when": 1796325925091,
+      "tag": "0061_forex_summary_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796334520150,
+      "tag": "0062_paper_portfolios",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796331604167,
+      "tag": "0063_cash_distributions",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
       "when": 1796331889980,
-      "tag": "0061_cash_entries",
+      "tag": "0064_cash_entries",
       "breakpoints": true
     }
   ]

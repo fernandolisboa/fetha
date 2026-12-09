@@ -11,6 +11,7 @@ import {
   type SessionDate,
 } from "@fetha/contracts";
 
+import { realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -193,13 +194,15 @@ async function setupExecutedStockPlan(
     ]);
   }
 
+  const portfolioId = (await realPortfolio(db, owner)).id;
   const [operation] = await db
     .insert(operations)
-    .values({ userId: owner.id, underlying, status: "open", openedAt: entrySession })
+    .values({ userId: owner.id, portfolioId, underlying, status: "open", openedAt: entrySession })
     .returning({ id: operations.id });
   if (!operation) throw new Error("failed to insert operation");
   await db.insert(fills).values({
     userId: owner.id,
+    portfolioId,
     ticker: underlying,
     assetClass: "stock",
     side: "buy",
@@ -373,13 +376,15 @@ async function setupExecutedShortCallPlan(
     tradedQuantity: 500,
   });
 
+  const portfolioId = (await realPortfolio(db, owner)).id;
   const [operation] = await db
     .insert(operations)
-    .values({ userId: owner.id, underlying, status: "open", openedAt: entrySession })
+    .values({ userId: owner.id, portfolioId, underlying, status: "open", openedAt: entrySession })
     .returning({ id: operations.id });
   if (!operation) throw new Error("failed to insert operation");
   await db.insert(fills).values({
     userId: owner.id,
+    portfolioId,
     ticker: callTicker,
     assetClass: "option",
     side: "sell",
@@ -517,7 +522,12 @@ describe("evaluatePlanSignals", () => {
     );
     const db = getDb();
 
-    const read = await loadPortfolio(db, owner, closeOf(markSession));
+    const read = await loadPortfolio(
+      db,
+      owner,
+      await realPortfolio(db, owner),
+      closeOf(markSession),
+    );
     const operationRow = read.operations.find((row) => row.operation.id === operationId);
     expect(operationRow?.valuation?.pricing.notes.map((note) => note.code)).toContain(
       "iv_not_converged",

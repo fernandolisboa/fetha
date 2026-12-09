@@ -11,8 +11,17 @@ import {
 } from "@/modules/market-data";
 
 import { parsePriceInput } from "./parse-price";
-import type { FillSide } from "./schema";
+import type { FillSide, FillSource } from "./schema";
 import type { NewFill } from "./portfolio-repository";
+import type { PortfolioRef } from "./portfolios-repository";
+
+export type EntrySource = Extract<FillSource, "manual" | "paper">;
+
+// A fill the user enters by hand: `manual` in the real portfolio, `paper` in a paper one
+// (docs/adr/0085 "Paper fills").
+export function entrySourceFor(portfolio: Pick<PortfolioRef, "kind">): EntrySource {
+  return portfolio.kind === "paper" ? "paper" : "manual";
+}
 
 export interface RawFillAmounts {
   price: string;
@@ -51,6 +60,7 @@ export async function resolveFillInstrument(
   db: Database,
   session: SessionDate,
   input: ResolveFillInstrumentInput,
+  source: EntrySource,
 ): Promise<ResolveFillInstrumentResult> {
   const series = (await optionSeriesForFills(db, [{ ticker: input.ticker, session }])).get(
     seriesKey(input.ticker, session),
@@ -74,7 +84,7 @@ export async function resolveFillInstrument(
       session,
       costsCentavos: input.costsCentavos,
       expiry: series ? sessionDateSchema.parse(series.expiry) : null,
-      source: "manual",
+      source,
       importKey: null,
     },
   };
@@ -84,21 +94,4 @@ export interface RawFillInput extends RawFillAmounts {
   ticker: Ticker;
   side: FillSide;
   quantity: number;
-}
-
-export type ValidateFillInputResult =
-  | { ok: true; fill: NewFill }
-  | { ok: false; reason: "invalid_input" | "unknown_instrument" | "index_stock_leg" };
-
-// `parseFillAmounts` and `resolveFillInstrument` combined, for a caller (`recordFillsAsOperation`)
-// that takes a leg's raw, unparsed strings straight from the user and has no upfront,
-// before-authentication fast path of its own to preserve.
-export async function validateFillInput(
-  db: Database,
-  session: SessionDate,
-  input: RawFillInput,
-): Promise<ValidateFillInputResult> {
-  const amounts = parseFillAmounts(input);
-  if (!amounts) return { ok: false, reason: "invalid_input" };
-  return resolveFillInstrument(db, session, { ...input, ...amounts });
 }

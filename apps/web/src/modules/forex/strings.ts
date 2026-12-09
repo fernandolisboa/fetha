@@ -146,8 +146,12 @@ const en = {
     start: "Find recommendations",
     stop: "Stop",
     findingIdeas: "Reading signals…",
+    summarizing: (index: number, total: number) =>
+      `Backtests (${String(index)} of ${String(total)})`,
     stoppedByUser: "Stopped.",
     rateLimited: "Too many requests recently. Try again in a moment.",
+    summariesRateLimited: (items: string) =>
+      `Reached the summaries' own limit (24 per 10 minutes): ${items} are left for up to 10 min from now.`,
     timeCap: "Stopped after 10 minutes of retries.",
     error: "Couldn't do that right now. Try again in a moment.",
   },
@@ -408,6 +412,63 @@ const en = {
       stop_out: "Stop-out",
     },
   },
+  // docs/adr/0090 section 11: `/api/forex/summaries`'s own fixed copy for the statuses that
+  // are not an engine error (`engineErrorCopy` covers `engine_error`).
+  summaries: {
+    notReady: "Finish setting up the study account before computing a summary for this pair.",
+    spreadMissing: "Set a spread for this pair in the study account to get a summary.",
+    historyIncomplete: "This pair's history is not complete yet; try again after the next sync.",
+    title: "Backtest summary",
+    periodJoin: "to",
+    basisLine: "marked at mid price · no commission or tax · zero risk-free rate",
+    annualizedBasis: "260-session year",
+    timeExitNote:
+      "Ideas from this history exit within 20 bars; the backtest follows the strategy's own exits.",
+    dataThrough: "Data through",
+    figures: {
+      totalReturn: "Total return",
+      cagr: "CAGR",
+      maxDrawdown: "Max drawdown",
+      sharpe: "Sharpe",
+      winRate: "Win rate",
+      operations: "Operations",
+      stopOuts: "Stop-outs",
+      costsPaid: "Costs paid",
+      spread: "Spread",
+      slippage: "Slippage",
+      swap: "Swap",
+      swapNotModeled: "swap not included: no swap rates for this instrument",
+    },
+    notes: {
+      missing_bars:
+        "Some bars are missing in this period; an order waiting on one filled at the next bar present.",
+      intrabar_stop_assumed:
+        "On some bars both the stop and the target were reached; the stop was assumed to come first.",
+      negative_cash: "Cash went below zero after an exit at least once; the run went on with it.",
+      short_window_not_annualized: "Too few sessions to annualize CAGR and Sharpe.",
+    },
+    windows: {
+      title: "Walk-forward windows",
+      columns: {
+        period: "Window",
+        totalReturn: "Return",
+        maxDrawdown: "Drawdown",
+        operations: "Operations",
+      },
+    },
+    pending: {
+      awaitingHistory: "awaiting full history",
+      queued: "queued",
+      computing: "computing…",
+    },
+    stale: "recomputing…",
+    recalcFailed: "Recompute failed; showing the last summary.",
+    failed: "Couldn't compute this summary. Try again in a moment.",
+    sessionExpired: "Your session expired; sign in again to compute this summary.",
+    rateLimited: "Summary limit reached (24 every 10 minutes); try again in up to 10 min.",
+    testButton: (pair: string) => `Test on ${pair}`,
+    noHistoryYet: "This pair's history is not complete yet.",
+  },
 };
 
 const ptBR: typeof en = {
@@ -556,9 +617,13 @@ const ptBR: typeof en = {
     start: "Buscar recomendações",
     stop: "Parar",
     findingIdeas: "Lendo sinais…",
+    summarizing: (index: number, total: number) =>
+      `Backtests (${String(index)} de ${String(total)})`,
     stoppedByUser: "Busca interrompida.",
     rateLimited: "Muitas tentativas em pouco tempo. Tente de novo em instantes.",
-    timeCap: "Parou depois de 10 minutos de tentativas.",
+    summariesRateLimited: (items: string) =>
+      `Cheguei ao limite de 24 resumos a cada 10 minutos: ${items} ficam para daqui a até 10 min.`,
+    timeCap: "Parei depois de 10 minutos tentando.",
     error: "Não deu para fazer isso agora. Tente de novo em instantes.",
   },
   pairList: {
@@ -702,9 +767,9 @@ const ptBR: typeof en = {
       bars: number,
       timeframeWord: string,
     ) =>
-      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} se o preço ${stopVerb} ${stop}; sem alvo, sai pela regra da estratégia ou em até ${String(bars)} barras ${timeframeWord}.`,
+      `${title}: arrisca ${risk}${brl === null ? "" : ` (${brl})`} se o preço ${stopVerb} ${stop}; sem alvo, sai pela regra da estratégia ou em até ${String(bars)} candles ${timeframeWord}.`,
     stopVerb: { buy: "cair a", sell: "subir a" },
-    timeframeWord: { "60m": "de 1 hora", "240m": "de 4 horas", D1: "diárias" },
+    timeframeWord: { "60m": "de 1 hora", "240m": "de 4 horas", D1: "diários" },
     figures: {
       risk: "Arrisca",
       reward: "Ganha até",
@@ -803,7 +868,7 @@ const ptBR: typeof en = {
     openedBadge: (bars: number) =>
       bars === 0
         ? "Aberta neste candle"
-        : `Aberta há ${String(bars)} ${bars === 1 ? "barra" : "barras"}`,
+        : `Aberta há ${String(bars)} ${bars === 1 ? "candle" : "candles"}`,
     continuesBadge: (at: string) => `Sinal continua (${at})`,
     newBadge: "Nova",
   },
@@ -821,6 +886,64 @@ const ptBR: typeof en = {
       time: "Tempo",
       stop_out: "Stop-out",
     },
+  },
+  summaries: {
+    notReady: "Complete a conta de estudo antes de calcular o resumo deste par.",
+    spreadMissing: "Defina um spread para este par na conta de estudo para ter um resumo.",
+    historyIncomplete:
+      "O histórico deste par ainda não está completo; tente de novo depois da próxima atualização.",
+    title: "Resumo do backtest",
+    periodJoin: "a",
+    basisLine: "marcas no preço médio (mid) · sem comissão nem imposto · taxa livre de risco zero",
+    annualizedBasis: "base de 260 sessões por ano",
+    timeExitNote:
+      "As ideias deste histórico saem em até 20 candles; o backtest segue as saídas da estratégia.",
+    dataThrough: "Dados até",
+    figures: {
+      totalReturn: "Retorno total",
+      cagr: "CAGR",
+      maxDrawdown: "Drawdown máximo",
+      sharpe: "Sharpe",
+      winRate: "Taxa de acerto",
+      operations: "Operações",
+      stopOuts: "Stop-outs",
+      costsPaid: "Custos pagos",
+      spread: "Spread",
+      slippage: "Deslizamento",
+      swap: "Swap",
+      swapNotModeled: "swap não incluído: não há taxas de swap para este par",
+    },
+    notes: {
+      missing_bars:
+        "Faltam candles neste período; uma ordem que esperava por um deles foi executada no candle seguinte.",
+      intrabar_stop_assumed:
+        "Em alguns candles o preço tocou o stop e o alvo; o teste considera que o stop veio primeiro.",
+      negative_cash:
+        "O caixa ficou negativo ao menos uma vez depois de uma saída; a simulação seguiu mesmo assim.",
+      short_window_not_annualized: "Poucas sessões para anualizar o CAGR e o Sharpe.",
+    },
+    windows: {
+      title: "Janelas de walk-forward",
+      columns: {
+        period: "Janela",
+        totalReturn: "Retorno",
+        maxDrawdown: "Drawdown",
+        operations: "Operações",
+      },
+    },
+    pending: {
+      awaitingHistory: "aguardando histórico completo",
+      queued: "na fila",
+      computing: "calculando…",
+    },
+    stale: "recalculando…",
+    recalcFailed: "Não deu para recalcular; este é o último resumo calculado.",
+    failed: "Não deu para calcular este resumo. Tente de novo em instantes.",
+    sessionExpired: "Sua sessão expirou; entre de novo para calcular este resumo.",
+    rateLimited:
+      "Chegou ao limite de 24 resumos a cada 10 minutos; tente de novo daqui a até 10 min.",
+    testButton: (pair: string) => `Testar em ${pair}`,
+    noHistoryYet: "O histórico deste par ainda está incompleto.",
   },
 };
 

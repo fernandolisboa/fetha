@@ -272,6 +272,8 @@ export async function findForexIdeasAction(): Promise<FindForexIdeasActionResult
       if (model === null) continue;
       cards.push({
         ideaId: stored.idea.id,
+        strategyId: stored.idea.strategyId,
+        pair: stored.idea.pair,
         isNew: stored.status === "stored",
         // docs/adr/0090 section 8: this click's own signal bar time, kept only to tell the open
         // idea it matched "o sinal continua (<time>)"; a brand new idea has nothing to continue.

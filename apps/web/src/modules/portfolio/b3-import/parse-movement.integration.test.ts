@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -48,7 +49,7 @@ describe("Movimentação import, end to end", () => {
     const parsed = parseMovementRows(sheet.rows);
     if (!parsed.ok) throw new Error("fixture did not parse");
 
-    const repository = new CashEntriesRepository(db, owner);
+    const repository = new CashEntriesRepository(db, owner, await realPortfolio(db, owner));
     const first = await repository.insertMany(parsed.entries);
     expect(first.inserted).toBe(3);
 

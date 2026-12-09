@@ -8,9 +8,11 @@ import {
   getMyDecisions,
   getMyJournalAnalyses,
   getMyResearchCalibration,
+  getMyPaperTrackRecordStats,
   getMyTrackRecordStats,
   JournalTimeline,
   ResearchCalibrationPanel,
+  PaperTrackRecordPanel,
   TrackRecordPanel,
   t,
 } from "@/modules/decisions";
@@ -39,9 +41,16 @@ export default async function JournalPage() {
     );
   }
 
-  const [scores, trackRecordStats, analysisScores, analysisTrackRecordStats] = await Promise.all([
+  const [
+    scores,
+    trackRecordStats,
+    paperTrackRecordStats,
+    analysisScores,
+    analysisTrackRecordStats,
+  ] = await Promise.all([
     getMyDecisionScores(decisions.map((decision) => decision.id)),
     getMyTrackRecordStats(),
+    getMyPaperTrackRecordStats(),
     getMyAnalysisScores(analyses.map((analysis) => analysis.id)),
     getMyAnalysisTrackRecordStats(),
   ]);
@@ -62,6 +71,9 @@ export default async function JournalPage() {
 
         <div className="flex flex-col gap-[14px]">
           <TrackRecordPanel stats={trackRecordStats} analysisStats={analysisTrackRecordStats} />
+          {paperTrackRecordStats.scoredCount > 0 && (
+            <PaperTrackRecordPanel stats={paperTrackRecordStats} />
+          )}
           <ResearchCalibrationPanel calibration={researchCalibration} />
           <SuggestionCalibrationPanel />
         </div>

@@ -20,7 +20,7 @@ tickets.
 
 The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
-addendum), one constant
+addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -964,6 +964,58 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type RebalanceMode = "sell_and_buy" | "buy_only";
+export const rebalanceModes = [
+  "sell_and_buy",
+  "buy_only",
+] as const satisfies readonly RebalanceMode[];
+
+export type LotRule = "round_lot_and_fractional" | "round_lot_only";
+export const lotRules = [
+  "round_lot_and_fractional",
+  "round_lot_only",
+] as const satisfies readonly LotRule[];
+
+export type TradeMarket = "round_lot" | "fractional";
+export const tradeMarkets = ["round_lot", "fractional"] as const satisfies readonly TradeMarket[];
+
+export type RebalanceTrade = {
+  ticker: Ticker;
+  side: Side;
+  market: TradeMarket;
+  quantity: Quantity;
+  price: DecimalString;
+  value: Centavos;
+  costs: Centavos;
+};
+
+export type AllocationDrift = {
+  targetWeight: DecimalString;
+  weightBefore: DecimalString;
+  weightAfter: DecimalString;
+  driftBefore: DecimalString;
+  driftAfter: DecimalString;
+  outsideBand: boolean;
+};
+
+export type RebalanceLine = AllocationDrift & {
+  ticker: Ticker;
+  // Integer share counts, not money; zero is allowed, so not a Quantity.
+  heldBefore: number;
+  heldAfter: number;
+};
+
+export type RebalanceProposal = {
+  outsideBand: boolean;
+  trades: RebalanceTrade[];
+  assets: RebalanceLine[];
+  cash: AllocationDrift & { before: Centavos; after: Centavos };
+  valueBefore: Centavos;
+  valueAfter: Centavos;
+  costs: Centavos;
+  provenance: Provenance;
+};
+
 export type CompanySector = "financial" | "utility" | "other";
 export const companySectors = [
   "financial",
@@ -1502,6 +1554,30 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type RebalanceAsset = {
+  ticker: Ticker;
+  // An integer share count, not money; zero is allowed, so not a Quantity.
+  held: number;
+  price: DecimalString;
+  roundLot: Quantity;
+  targetWeight: DecimalString;
+};
+
+export type RebalancePolicy = {
+  band: DecimalString;
+  minimumTrade: Centavos;
+  mode: RebalanceMode;
+  lots: LotRule;
+};
+
+export type ProposeRebalanceInput = {
+  assets: RebalanceAsset[];
+  cash: Centavos;
+  cashWeight: DecimalString;
+  policy: RebalancePolicy;
+  costModel: CostModel;
+};
+
 export type CompanyFundamentalsInput = {
   view: MarketView;
   companies: CompanyListing[];
@@ -1532,6 +1608,19 @@ export type MarkForexAccountInput = {
   operations: ForexOperation[];
 };
 
+export type FillAtInput = {
+  costModel: CostModel;
+  assetClass: "stock" | "option";
+  side: Side;
+  reference: DecimalString;
+  quantity: Quantity;
+  // True for a fill the engine prices from a reference (ADR-0013 "Fills": an option's reference
+  // slipped by `optionSlippageRate` against the side); false for a price someone actually paid.
+  slippage: boolean;
+};
+
+export type FillAt = { price: DecimalString; costs: Centavos };
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -1547,11 +1636,13 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  fillAt(input: FillAtInput): FillAt;
 }
 ```
 
@@ -4207,4 +4298,44 @@ contracts-side mirror under the "persisted engine artifacts" addendum above; the
 basis, status and flag vocabularies are mirrored by value and
 `company-fundamentals.contracts.test.ts` pins the two shapes both ways at compile time. The
 artifact is new and nothing checkpointed reads it, so no stored shape changes and
+`ENGINE_VERSION` does not move.
+
+## Addendum: `proposeRebalance` (2026-12-03, #407, see ADR-0086)
+
+One more method, `proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>`,
+turns a portfolio's holdings, cash and target allocation into the trades that bring it back to
+target under a policy (tolerance band, minimum trade, `sell_and_buy` or `buy_only`, round lots
+with or without the fractional market) and a `CostModel`, costed per trade exactly as
+`runBacktest` costs a stock fill (`fillCosts`, ADR-0040). Unlike every other method that
+returns a `Promise<Result<...>>`, it takes no `MarketView`: the edge hands it one price per
+ticker (the session close it marks the portfolio at), so there is no visibility rule to apply
+and its provenance carries `dataVersion: null`, no dataset notes and no truncation. New types:
+`ProposeRebalanceInput`, `RebalanceAsset`, `RebalancePolicy`, `RebalanceProposal`,
+`RebalanceTrade`, `RebalanceLine`, `AllocationDrift`, and three vocabularies with their
+`as const` arrays — `RebalanceMode`/`rebalanceModes`, `LotRule`/`lotRules`,
+`TradeMarket`/`tradeMarkets`. A proposal's `trades` are trades Fetha proposes, never orders it
+sends (ADR-0003). Every input is validated whole and refused as `invalid_input` (weights or a
+band finer than six places or not summing to exactly 1, a price finer than a centavo, negative
+cash, a duplicated ticker, an unsafe total, ...); nothing is defaulted, so the artifact carries
+no `notes`. ADR-0086 has the algorithm, its invariants and a worked example.
+
+This is a new method and a new artifact, not a change to the shape of any artifact already
+checkpointed or persisted, so under the change policy above `ENGINE_VERSION` does not move (the
+`assetReading` addendum is the precedent for a new method). A stored proposal records the
+version that computed it in `provenance.engineVersion`; a later change to `RebalanceProposal`'s
+shape is what would bump it.
+
+## Addendum: `fillAt` (2026-12-02, #405, see ADR-0085)
+
+A nineteenth method, `fillAt(input: FillAtInput): FillAt`, synchronous, returns where a fill at a
+reference price lands and what it costs under a cost model: `price`, the reference itself, or for
+an option with `slippage: true` the reference moved against the side by the cost model's
+`optionSlippageRate` (the same adjustment, rounded to the price scale, that `runBacktest` applies
+to its option fills); and `costs`, the model's per-fill charge at that price (ADR-0040: the B3 fee
+by instrument class on the gross traded value, rounded half-up to centavos, plus the order's
+brokerage) that `runBacktest` and `score` already apply internally. A paper fill's default price
+and costs come from it (ADR-0085 "Paper fills"), so `apps/web` never re-derives a fee or a
+slippage. New types:
+`FillAtInput` (`costModel`, `assetClass`, `side`, `reference`, `quantity`, `slippage`) and `FillAt`
+(`price`, `costs`). Nothing it returns is checkpointed or persisted by the engine, so
 `ENGINE_VERSION` does not move.

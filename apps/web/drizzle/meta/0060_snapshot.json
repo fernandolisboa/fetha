@@ -1,5 +1,5 @@
 {
-  "id": "7e7152ef-2b7c-4282-a24d-aefb6b4f9bc7",
+  "id": "509d8172-b5dc-4d46-82b9-693d734cf952",
   "prevId": "defca1f0-d8f4-4aca-863a-6b395a3e7c90",
   "version": "7",
   "dialect": "postgresql",
@@ -2718,6 +2718,120 @@
       },
       "isRLSEnabled": false
     },
+    "public.forex_backtest_summaries": {
+      "name": "forex_backtest_summaries",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "strategy_id": {
+          "name": "strategy_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pair": {
+          "name": "pair",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definition_digest": {
+          "name": "definition_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "settings_digest": {
+          "name": "settings_digest",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data_through": {
+          "name": "data_through",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine_version": {
+          "name": "engine_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "forex_backtest_summaries_user_id_user_id_fk": {
+          "name": "forex_backtest_summaries_user_id_user_id_fk",
+          "tableFrom": "forex_backtest_summaries",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "forex_backtest_summaries_user_id_strategy_id_pair_pk": {
+          "name": "forex_backtest_summaries_user_id_strategy_id_pair_pk",
+          "columns": [
+            "user_id",
+            "strategy_id",
+            "pair"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "forex_backtest_summaries_source": {
+          "name": "forex_backtest_summaries_source",
+          "value": "\"forex_backtest_summaries\".\"source\" in ('twelve_data', 'oanda')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.forex_candles": {
       "name": "forex_candles",
       "schema": "",
@@ -3883,194 +3997,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.cash_distribution_issuers": {
-      "name": "cash_distribution_issuers",
-      "schema": "",
-      "columns": {
-        "issuer": {
-          "name": "issuer",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_fetched_at": {
-          "name": "last_fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.cash_distributions": {
-      "name": "cash_distributions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "ticker": {
-          "name": "ticker",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "isin": {
-          "name": "isin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_per_share": {
-          "name": "amount_per_share",
-          "type": "numeric(24, 12)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_com_session": {
-          "name": "last_com_session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "payment_date": {
-          "name": "payment_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_on": {
-          "name": "approved_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "first_seen_at": {
-          "name": "first_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "cash_distributions_ticker_idx": {
-          "name": "cash_distributions_ticker_idx",
-          "columns": [
-            {
-              "expression": "ticker",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "cash_distributions_undated_key_idx": {
-          "name": "cash_distributions_undated_key_idx",
-          "columns": [
-            {
-              "expression": "isin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_com_session",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "approved_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"cash_distributions\".\"payment_date\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "cash_distributions_dated_key_idx": {
-          "name": "cash_distributions_dated_key_idx",
-          "columns": [
-            {
-              "expression": "isin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_com_session",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "payment_date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "approved_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"cash_distributions\".\"payment_date\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "cash_distributions_kind_check": {
-          "name": "cash_distributions_kind_check",
-          "value": "\"cash_distributions\".\"kind\" in ('dividend', 'jcp', 'income')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.company_filings": {
