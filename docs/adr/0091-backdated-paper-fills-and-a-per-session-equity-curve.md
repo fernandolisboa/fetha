@@ -146,6 +146,13 @@ calendar.
 
 ## Implementation notes (#406)
 
+- **The fair-value flag is not stored.** A leg priced at fair value is reported in the simulation's
+  result, where the dialog shows the note; the fill itself keeps only `source = 'paper_backdated'`
+  and its price. No column records how the price was found.
+- **Exit quantity.** The exit sells what the entry became: each leg's quantity divided by the
+  factors ex-dated in `(s, e]` and visible at `e`'s close, option legs included, as the engine
+  rebases them. A result that is not a whole count is refused as `fractional_exit`. Option legs
+  with different expiries are refused as `mixed_expiries` before any pricing.
 - **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the earliest
   option leg's expiry); `not_a_session` and `not_in_past` apply to `e` as to `s`.
 - **The curve loads only the held option series.** `loadMarketView` takes an optional
