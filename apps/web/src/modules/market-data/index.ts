@@ -119,3 +119,10 @@ export {
   type CompanyTickerRow,
 } from "./repositories/company-filing-repository";
 export type { CompanySector, ListedShareClass } from "./schema";
+export type { CashDistributionKind } from "./schema";
+// Proventos (docs/adr/0091): shared, read-only reference data for the paper
+// portfolio and the Carteira panel, both phase 2.
+export {
+  distributionsForTickers,
+  type CashDistributionRecord,
+} from "./repositories/cash-distribution-repository";

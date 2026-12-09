@@ -21,6 +21,7 @@ import {
   suggestionResearches,
 } from "@/modules/decisions/schema";
 import {
+  cashEntries,
   contemplatedOperations,
   fills,
   operations,
@@ -395,6 +396,18 @@ export async function seedUserFootprint(
     session: "2026-09-25",
     source: "manual",
     operationId: operation.id,
+  });
+  await db.insert(cashEntries).values({
+    userId,
+    portfolioId: portfolio.id,
+    ticker: "PETR4",
+    kind: "dividend",
+    creditedOn: "2026-09-25",
+    quantity: 100,
+    amountPerShare: "0.47",
+    amountCentavos: 4700,
+    institution: "XP",
+    importKey: `footprint-${userId}`,
   });
   const planRules = only(
     await db

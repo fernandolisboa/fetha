@@ -10,6 +10,7 @@ import { exchangeRatePairValues, sgsSeriesCodes } from "./adapters/bacen-sgs/sch
 import { fetchIndexYear } from "./adapters/b3-indexes/fetch";
 import type { IndexClosePoint } from "./adapters/b3-indexes/schema";
 import { fetchCotahist } from "./adapters/cotahist/fetch";
+import { runProventos } from "./cash-distributions-source";
 import { gaps, latestSession } from "./freshness";
 import { ibovespa } from "./market-index";
 import { withSourceLock } from "./repositories/advisory-lock";
@@ -97,10 +98,16 @@ const PTAX_NEWEST_START_BUDGET_FRACTION = 0.75;
 // ends before the route's own deadline, and the files left are read next run.
 const CVM_FUNDAMENTALS_START_BUDGET_FRACTION = 0.8;
 const CVM_FUNDAMENTALS_FILE_DEADLINE_FRACTION = 0.85;
+// Proventos (docs/adr/0091) starts by 76% of maxDurationMs and attempts no issuer after 79%; an
+// issuer in flight ends on its own ~15 s timeout, so the worst case is ~252 s, inside the route's
+// deadline. On such a night cvm_fundamentals misses its 80% start gate and runs the next night.
+const PROVENTOS_START_BUDGET_FRACTION = 0.76;
+const PROVENTOS_HARD_STOP_FRACTION = 0.79;
 const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([
   "iv_index",
   "cvm_filings",
   "cvm_fundamentals",
+  "proventos",
 ]);
 
 // Sources nothing later in the run reads (docs/adr/0054, 0060, 0083): their
@@ -474,6 +481,10 @@ export interface IngestOptions {
   // The owner's manual trigger only: also backfill one past year of CVM
   // statements (docs/adr/0083).
   backfillCvmFundamentals?: boolean;
+  // Every stock/fund ticker any user follows or holds, from the nightly
+  // caller (docs/adr/0091): market-data never reads the watchlist or
+  // portfolio modules itself to build this.
+  cashDistributionCandidateTickers?: string[];
 }
 
 export async function ingest(db: Database, options: IngestOptions = {}): Promise<IngestOutcome> {
@@ -857,6 +868,31 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     outcome: mergeOutcomes("ptax", [ptaxOlderResult.outcome, ptaxNewestResult.outcome]),
   };
 
+  // Not session-bound (docs/adr/0091): one issuer-rotation attempt per invocation, reported
+  // under today's own calendar date as its "session", like `runSessionBoundSource`'s other
+  // cumulative callers (cvm_filings, cvm_fundamentals below). Off the critical path, so a
+  // stalled B3 issuer never turns the cron red. `runProventos` itself never advances an
+  // issuer's `last_fetched_at` unless its fetch actually succeeded, and throws when every issuer
+  // it attempted failed — which `runSource` then records as `failed`, not `succeeded`, so a
+  // later same-day invocation (the owner's manual trigger) retries those exact issuers; only a
+  // `succeeded` run for the day's key is ever skipped.
+  const proventosMarker = now.toISOString().slice(0, 10);
+  const proventosResult = await runSessionBoundSource(
+    db,
+    "proventos",
+    [proventosMarker],
+    maxDurationMs,
+    () =>
+      runProventos(
+        db,
+        options.cashDistributionCandidateTickers ?? [],
+        fetchImpl,
+        startedAt + maxDurationMs * PROVENTOS_HARD_STOP_FRACTION,
+      ),
+    startedAt + maxDurationMs * PROVENTOS_START_BUDGET_FRACTION,
+  );
+  const proventosOutcome = proventosResult.outcome;
+
   // Cumulative yearly files like cvm_filings: the first session attempted
   // reads them and every other gap shares its outcome. Like cvm_filings it
   // stays out of `ok` (docs/adr/0083).
@@ -921,6 +957,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     session ? await withNewestSessionComputed(db, ivIndexOutcome, session) : ivIndexOutcome,
     cvmResult.outcome,
     ptaxResult.outcome,
+    proventosOutcome,
     fundamentalsOutcome,
   ];
 
