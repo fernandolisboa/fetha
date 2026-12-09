@@ -26,8 +26,9 @@ paper portfolio or the account removes them:
 - `rebalance_targets`: at most one per portfolio (unique index). The assets as
   `[{ ticker, weight }]` (jsonb), `cash_weight`, and the policy: `calendar` (`monthly` |
   `quarterly` | `semiannual` | `annual`, nullable), `band` (absolute weight, nullable), at least
-  one of the two (check), `minimum_trade_centavos`, `mode` (`sell_and_buy` | `buy_only`) and
-  `lots` (`round_lot_and_fractional`, the default, | `round_lot_only`). Weights and the band are
+  one of the two (check), `minimum_trade_centavos`, `mode` (`sell_and_buy` | `buy_only`),
+  `lots` (`round_lot_and_fractional`, the default, | `round_lot_only`) and
+  `last_calendar_check_session` (nullable date, see "When a proposal is due"). Weights and the band are
   `numeric(7, 6)` or six-place decimal strings. `@fetha/contracts`' `rebalanceTargetSchema` is
   the one validator: at most 50 assets, tickers through `tickerSchema`, each ticker once, every
   weight in `[0, 1]` with at most six places, and the weights plus the cash weight summing to
@@ -49,12 +50,22 @@ A nightly step, `evaluateRebalances`, runs after the plan signals, on the same a
 (the newest ingested session's close) and the same deadline. For each portfolio that has a target
 and is not archived:
 
-- **Calendar.** Due on the first trading session of its period: the session's previous trading
-  session falls in an earlier month, quarter (Jan, Apr, Jul, Oct), half-year (Jan, Jul) or year.
-  The engine is called with band `"0"`, so any published drift rebalances (ADR-0086 step 1).
+- **Calendar.** Checked once per period: due when the target's `last_calendar_check_session`
+  falls in an earlier month, quarter (Jan, Apr, Jul, Oct), half-year (Jan, Jul) or year than the
+  as-of session. Normally that is the period's first session; when that night was missed (the
+  deadline skipped the portfolio, the job failed, candles came late), the next evaluation in the
+  period catches up, once. The column is written with the as-of session whenever the calendar
+  check ran to a result, a proposal or an empty one, never backwards (a re-run of an older
+  session leaves it alone), and not on an error, so a failed check is retried the next night. A
+  target never checked (`null`) is due on its first evaluation, so a target created mid-period
+  (an annual Magic Formula target in June) proposes the next night instead of waiting for
+  January. Saving a target with a different calendar resets the column to `null` (the new
+  calendar proposes the next night); saving any other change keeps it, so editing a weight does
+  not add a second calendar proposal in the period. The engine is called with band `"0"`, so any
+  published drift rebalances (ADR-0086 step 1).
 - **Band.** Checked every night with the target's band.
-- Both set: the calendar wins on its own due session (trigger `calendar`); every other night is
-  a band check.
+- Both set: the calendar wins while its period is unchecked (trigger `calendar`); every other
+  night is a band check.
 
 A proposal is stored only when it has trades. `outsideBand: true` with no trades (stranded
 proceeds, an unaffordable lot, `buy_only` below the cash target, ADR-0086) is neither a signal
@@ -62,6 +73,27 @@ nor a failure: it is counted as `empty`. Storing a new proposal marks the portfo
 proposals `superseded`: only the newest one is actionable, and a band policy that stays outside
 its band does not pile up one row per night unseen. The counts (portfolios evaluated, proposals
 written, empty, skipped by the deadline, errors) go to the nightly report as `rebalances`.
+
+### Stale proposals
+
+A proposal is computed against one target and one ledger; either can change before the user acts.
+
+- **Saving or removing a target** marks the portfolio's open proposals `superseded` in the same
+  transaction: they were computed against a target that no longer exists.
+- **A nightly check that finds nothing to trade** (empty, in band) supersedes the open proposals
+  it shows to be stale, up to the as-of session: a calendar check (band `"0"`) all of them, a
+  band check only the `band` ones. A calendar proposal stays open through its period's in-band
+  nights, since it rebalances drift a band check does not look at.
+- **An older session never reopens.** `record` inserts nothing when the portfolio already has a
+  proposal for a later session, whatever its status, so re-running an older session cannot leave
+  an older open proposal beside a newer one.
+- **"Aplicar" re-reads the ledger** inside its transaction (free shares as in "Engine inputs",
+  cash floored at 0 as the proposal read it) and refuses with `stale` when any ticker's sells
+  exceed its free shares, or when the buys plus their costs exceed that cash plus the sells'
+  proceeds net of costs. The message tells the user to ignore it and use "Calcular agora". The
+  ledger read uses the pooled connection, not the transaction's: the guard catches a ledger the
+  user changed since the proposal, not a fill written concurrently with the click. "Executei"
+  has no such guard: it records what the user actually got, validated like any manual fill.
 
 ### Engine inputs come from the ledger and the reference data only
 
@@ -83,7 +115,7 @@ written, empty, skipped by the deadline, errors) go to the nightly report as `re
   a fractional market for 1 to 99. Any other ticker (ETFs, FIIs, BDRs) is given a lot of 1,
   which B3 uses for FIIs and ETFs; the BDR lot is the one to verify against B3's trading
   rules when the registry gains a lot column. A wrong lot of 1 only labels a fractional trade as
-  round-lot; it never invents a ticker. `roundLotsOf` holds the rule in one place.
+  round-lot; it never invents a ticker. `roundLotOf` holds the rule in one place.
 - `cash`: the ledger's derived cash (`loadPortfolio`: declared capital for the real portfolio,
   starting cash for a paper one, plus every fill's flow), floored at 0, plus the preview's
   optional contribution ("aporte"). Proventos are not in it until #410; the screen says so.
@@ -94,9 +126,12 @@ written, empty, skipped by the deadline, errors) go to the nightly report as `re
 The R$ 20.000,00 monthly exemption on gains covers sales of shares (ON, PN, units) in the spot
 market, not ETFs, FIIs or BDRs (and never day trades, which Fetha does not separate). "Common
 share" is therefore the same `listed_shares` membership as the lot rule. For a proposal on the
-real portfolio, the detail sums the month's real sell fills of listed-share tickers (the month of
-the session the proposal would be executed in, São Paulo time) plus the proposal's own sells of
-listed-share tickers, and warns above R$ 20.000,00, suggesting "só com aportes". No tax is
+real portfolio, the detail sums the current month's real sell fills of listed-share tickers (São
+Paulo time, the day the detail is read) plus the proposal's own sells of listed-share tickers,
+and warns above R$ 20.000,00, suggesting "só com aportes". The session the user will execute in
+is not known until "Executei", so a proposal read late in one month and executed in the next is
+counted against the wrong month; this is a known limitation, and the detail says the count is
+the current month's and that an execution in another month counts toward that month. No tax is
 computed; a paper portfolio pays no tax and gets no warning.
 
 ### /sinais and the actions (amends 0079 addendum #381)
@@ -125,6 +160,12 @@ refuses one already resolved (`not_found`), and resolves it with a conditional u
   costs actually obtained and the session; a quantity of 0 leaves a trade out. The fills are real
   manual fills, validated like any manual fill.
 - **Ignorar**: resolves the proposal as `ignored`; nothing is written to the ledger.
+- **Not a journaled decision (v1).** Unlike a recorded decision (CLAUDE.md principle 4, the
+  decision journal), resolving a rebalance proposal writes no `decisions` row. The proposal is the
+  engine's mechanical consequence of a target the user already chose, not a thesis: there is no
+  claim to score against an outcome. What the user did is recorded where it belongs: the fills
+  "Aplicar" or "Executei" write are the ledger's own record, and the proposal's status and
+  `resolved_at` keep which one was acted on and when.
 
 ### The Carteira's target editor and history
 
@@ -150,7 +191,7 @@ on a new paper portfolio created in the same transaction (the 10-active cap and
 The data export includes `rebalance_targets` and `rebalance_proposals`. Account deletion removes
 them through the `user` cascade, and deleting a paper portfolio through the portfolio cascade.
 Reading targets or proposals reads holdings, so it is logged as `portfolio_read`, as the Carteira
-is.
+is; so is "Calcular agora", which computes from the holdings.
 
 ## Considered options
 
