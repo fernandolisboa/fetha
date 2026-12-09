@@ -2,13 +2,17 @@ import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { decimalStringSchema } from "@fetha/contracts";
 
-import { realPortfolio } from "@/db/test/portfolio";
+import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 import type { CurrentUser } from "@/modules/auth";
 
-import { CashEntriesRepository, type NewCashEntry } from "./cash-entries-repository";
+import {
+  CashEntriesRepository,
+  NotRealPortfolioError,
+  type NewCashEntry,
+} from "./cash-entries-repository";
 import { cashEntries } from "./schema";
 
 const createdEmails: string[] = [];
@@ -69,6 +73,17 @@ describe("CashEntriesRepository", () => {
     ).toEqual({
       inserted: 0,
     });
+  });
+
+  it("refuses to insert into a paper portfolio", async () => {
+    const db = getDb();
+    const owner = await newUser("paper-refused");
+    const repository = new CashEntriesRepository(db, owner, await paperPortfolio(db, owner));
+
+    await expect(repository.insertMany([entry()])).rejects.toThrow(NotRealPortfolioError);
+    expect(
+      await new CashEntriesRepository(db, owner, await realPortfolio(db, owner)).list(),
+    ).toEqual([]);
   });
 });
 

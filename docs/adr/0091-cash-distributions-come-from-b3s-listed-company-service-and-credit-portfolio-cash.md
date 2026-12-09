@@ -86,9 +86,12 @@ distribution.
 columns `Entrada/Saída`, `Data`, `Movimentação`, `Produto`, `Instituição`, `Quantidade`, `Preço
 unitário`, `Valor da Operação`, found by header name, read by ADR-0021's OOXML reader under its
 caps) imports credit rows whose `Movimentação` is exactly `Dividendo`, `Juros Sobre Capital
-Próprio` or `Rendimento` into `cash_entries` (user-scoped; not yet portfolio-scoped — `portfolio_id`
-arrives with #405, once a real portfolio can hold more than one portfolio's fills, and existing
-rows are mapped to the user's single real portfolio then). `Valor da Operação`
+Próprio` or `Rendimento` into `cash_entries`: user-scoped and portfolio-scoped by the same
+composite foreign key as `fills` (`(portfolio_id, user_id)` → `portfolios(id, user_id)`, ADR-0085).
+The import action always resolves the user's own real portfolio itself (never a client-supplied
+portfolio id) and writes only there — a paper portfolio is credited by `creditPaperDistributions`
+instead, never by an import; the repository itself refuses an insert against a non-real portfolio
+ref as a second line of defense. `Valor da Operação`
 is stored as the credited amount in centavos: the export already shows JCP net. Every other row
 (trades, transfers, "- Transferido" variants, subscriptions, bonus shares) is skipped and counted.
 Each row has an import key like ADR-0021 item 7 (SHA-256 of normalized date, kind, ticker,
@@ -108,3 +111,7 @@ and ticker, and the paper portfolio's "sem proventos" note goes away.
   its first fill; history before the service's window is out of reach until #406 decides.
 - The ISIN rule is B3's published coding layout; an issuer with an unusual class is skipped and
   counted rather than guessed.
+- Known limitation: payment date is part of `cash_distributions`' natural key, so a restatement
+  that changes an _already-dated_ row's payment date does not replace it the way an undated row
+  turning dated does — both rows stay, as two installments rather than one corrected one. Accepted
+  for now; revisit if B3 is observed doing this in practice.

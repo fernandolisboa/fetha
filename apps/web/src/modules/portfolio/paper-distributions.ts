@@ -3,7 +3,7 @@ import type { SessionDate } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 import type { CashDistributionKind, CashDistributionRecord } from "@/modules/market-data";
 
-import { holdingsFromFills, type LedgerFill } from "./bookkeeping";
+import { holdingKey, holdingsFromFills, type LedgerFill } from "./bookkeeping";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 
 export interface PaperDistributionCredit {
@@ -60,12 +60,18 @@ export function creditPaperDistributions(
       continue;
     }
     const factors = corporateActionsByTicker.get(distribution.ticker) ?? [];
-    const { fills: rebased } = normalizeFillsForHoldingsBasis(
+    const { fills: rebased, skippedHoldingKeys } = normalizeFillsForHoldingsBasis(
       heldThrough,
       distribution.lastComSession,
       () => distribution.ticker,
       new Map([[distribution.ticker, factors]]),
     );
+    // A refused rebase (non-positive factor, or a fractional share) means the position at the com
+    // session is not known on the split-adjusted basis every other holding uses: crediting the
+    // unadjusted quantity would be wrong, so this distribution is skipped rather than guessed.
+    if (skippedHoldingKeys.has(holdingKey(distribution.ticker, null))) {
+      continue;
+    }
     const [holding] = holdingsFromFills(rebased);
     const quantity = holding?.position.quantity ?? 0;
     if (quantity <= 0) {

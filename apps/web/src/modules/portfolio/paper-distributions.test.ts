@@ -101,6 +101,33 @@ describe("creditPaperDistributions", () => {
     ]);
   });
 
+  it("rounds the JCP withholding half-up when it lands exactly on .5 centavo", () => {
+    const credits = creditPaperDistributions(
+      [fill({ quantity: 942 })],
+      [dividend({ kind: "jcp", amountPerShare: "0.05" })],
+      "2026-09-20",
+      NO_FACTORS,
+    );
+    // gross = round(942 * 0.05 * 100) = round(4710) = 4710
+    // withheld = round(4710 * 0.15) = round(706.5) = 707 (half-up)
+    expect(credits).toEqual([
+      { ticker: "PETR4", kind: "jcp", creditedOn: "2026-09-20", amountCentavos: 4710 - 707 },
+    ]);
+  });
+
+  it("rounds the gross amount half-up when it lands exactly on .5 centavo", () => {
+    const credits = creditPaperDistributions(
+      [fill({ quantity: 100 })],
+      [dividend({ amountPerShare: "0.47005" })],
+      "2026-09-20",
+      NO_FACTORS,
+    );
+    // gross = round(100 * 0.47005 * 100) = round(4700.5) = 4701 (half-up)
+    expect(credits).toEqual([
+      { ticker: "PETR4", kind: "dividend", creditedOn: "2026-09-20", amountCentavos: 4701 },
+    ]);
+  });
+
   it("credits FII income gross, like a dividend", () => {
     const credits = creditPaperDistributions(
       [fill({ ticker: "HGLG11", quantity: 100 })],
@@ -147,6 +174,29 @@ describe("creditPaperDistributions", () => {
     expect(credits).toEqual([
       { ticker: "PETR4", kind: "dividend", creditedOn: "2026-09-20", amountCentavos: 10000 },
     ]);
+  });
+  it("skips the distribution when the holding's rebase was refused, rather than crediting the unadjusted quantity", () => {
+    const credits = creditPaperDistributions(
+      [fill({ quantity: 100, session: "2026-09-01" })],
+      [dividend({ lastComSession: "2026-09-10" })],
+      "2026-09-20",
+      new Map([
+        [
+          "PETR4",
+          [
+            {
+              ticker: "PETR4",
+              exDate: "2026-09-05",
+              asOf: "2026-09-05T00:00:00.000",
+              // 100 shares ÷ 3 is not a whole share count: the forward rebase refuses the whole
+              // group, so the position at the com session is unknown on the split-adjusted basis.
+              factor: "3" as DecimalString,
+            },
+          ],
+        ],
+      ]),
+    );
+    expect(credits).toEqual([]);
   });
 });
 
