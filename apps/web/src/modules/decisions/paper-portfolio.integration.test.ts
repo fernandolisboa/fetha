@@ -14,7 +14,7 @@ import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import type { CurrentUser } from "@/modules/auth";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
-import { seedStockOperation } from "@/db/test/held-operation";
+import { addStockFill, seedStockOperation } from "@/db/test/held-operation";
 import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
 import { PortfolioRepository } from "@/modules/portfolio/portfolio-repository";
@@ -233,6 +233,32 @@ describe("backdated studies (docs/adr/0091 'Hindsight: backdated operations are 
         .from(analysisRequests)
         .where(eq(analysisRequests.userId, owner.id)),
     ).toEqual([]);
+  });
+
+  it("still refuses a decision once a forward paper fill joins the backdated study", async () => {
+    const owner = await signUp("backdated-joined");
+    currentUser = owner;
+    const { operationId } = await heldPaperOperation(owner);
+    const [operation] = await getDb()
+      .select({ underlying: operations.underlying })
+      .from(operations)
+      .where(eq(operations.id, operationId));
+    if (!operation) throw new Error("setup: no operation");
+    await getDb()
+      .update(fills)
+      .set({ source: "paper_backdated" })
+      .where(eq(fills.operationId, operationId));
+    await addStockFill(getDb(), owner, operationId, tickerSchema.parse(operation.underlying), {
+      side: "sell",
+      quantity: 50,
+      price: "21.00",
+      session: "2031-06-03",
+    });
+
+    expect(await recordDecisionAction(hold(operationId))).toEqual({
+      status: "error",
+      error: "backdated_study",
+    });
   });
 });
 

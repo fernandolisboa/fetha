@@ -449,9 +449,9 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     ).toEqual({ status: "error", error: "exit_after_expiry" });
   });
 
-  it("refuses to group backdated fills with fills of any other source (docs/adr/0091 'Backdated studies stay studies')", async () => {
+  it("lets a forward paper fill close an open backdated study, which stays a study (docs/adr/0091 'Backdated studies stay studies')", async () => {
     const market = await seed();
-    const owner = await signUp("mixed");
+    const owner = await signUp("close-study");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
     const simulated = await simulateBackdatedAction({
@@ -460,6 +460,43 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
       target: { kind: "existing", portfolioId: paper.id },
     });
     if (simulated.status !== "ok") throw new Error(`setup: ${simulated.error}`);
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const { ids: sellIds } = await ledger.insertFills([
+      {
+        ticker: market.underlying,
+        assetClass: "stock",
+        side: "sell",
+        quantity: 100,
+        price: decimalStringSchema.parse("38"),
+        session: session(market, 9),
+        costsCentavos: 0,
+        expiry: null,
+        source: "paper",
+        importKey: null,
+      },
+    ]);
+
+    expect(
+      await groupFillsAction({
+        portfolioId: paper.id,
+        fillIds: sellIds,
+        operationId: simulated.operationId,
+      }),
+    ).toEqual({ status: "ok" });
+    const [operation] = await ledger.listOperations();
+    expect(operation).toMatchObject({
+      id: simulated.operationId,
+      status: "closed",
+      closedAt: session(market, 9),
+    });
+    expect(await getMyOperationSummary(simulated.operationId)).toMatchObject({ backdated: true });
+  });
+
+  it("refuses to add backdated fills to an operation that holds none (docs/adr/0091 'Backdated studies stay studies')", async () => {
+    const market = await seed();
+    const owner = await signUp("mixed");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
     const ledger = new PortfolioRepository(getDb(), owner, paper);
     const { ids: forwardIds } = await ledger.insertFills([
       {
@@ -475,29 +512,35 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
         importKey: null,
       },
     ]);
-
     expect(
-      await groupFillsAction({
-        portfolioId: paper.id,
-        fillIds: forwardIds,
-        operationId: simulated.operationId,
-      }),
-    ).toEqual({ status: "error", error: "mixed_backdated" });
+      await groupFillsAction({ portfolioId: paper.id, fillIds: forwardIds, operationId: null }),
+    ).toEqual({ status: "ok" });
+    const [forward] = await ledger.listOperations();
+    if (!forward) throw new Error("setup: no forward operation");
 
+    const simulated = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    if (simulated.status !== "ok") throw new Error(`setup: ${simulated.error}`);
     expect((await ledger.ungroup(simulated.operationId)).ok).toBe(true);
     const backdatedIds = (await ledger.listFills())
       .filter((fill) => fill.source === "paper_backdated")
       .map((fill) => fill.id);
+
     expect(
       await groupFillsAction({
         portfolioId: paper.id,
-        fillIds: [...backdatedIds, ...forwardIds],
-        operationId: null,
+        fillIds: backdatedIds,
+        operationId: forward.id,
       }),
     ).toEqual({ status: "error", error: "mixed_backdated" });
     expect(
-      await groupFillsAction({ portfolioId: paper.id, fillIds: backdatedIds, operationId: null }),
-    ).toEqual({ status: "ok" });
+      (await ledger.listFills())
+        .filter((fill) => fill.operationId === forward.id)
+        .map((fill) => fill.source),
+    ).toEqual(["paper"]);
   });
 
   it("bounds the entry and exit sessions from the first ingested session to the one before the booking session", async () => {

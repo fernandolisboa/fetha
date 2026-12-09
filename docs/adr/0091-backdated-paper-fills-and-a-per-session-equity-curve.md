@@ -159,6 +159,7 @@ calendar.
   the local Postgres (budget 8 s; `paper-equity-curve.performance.integration.test.ts`).
 - **Route.** `GET /api/portfolios/[id]/equity-curve`, 10 reads a minute per account, cross-site
   requests refused, logged as a portfolio read.
-- **Backdated studies stay studies.** Grouping refuses to mix `paper_backdated` fills with any
-  other fill in one operation, so a study cannot be regrouped into an operation that carries
-  decisions.
+- **Backdated studies stay studies.** Grouping refuses to add `paper_backdated` fills to an
+  operation that holds none (`mixed_backdated`), so a study's fills never land in an operation that
+  may carry decisions. Forward fills may join a backdated operation, so an open study can be closed
+  going forward; it stays a study, since any `paper_backdated` fill makes it one.

@@ -76,11 +76,15 @@ export type GroupResult =
       reason: "fills_unavailable" | "operation_unavailable" | "mixed_backdated" | GroupRefusal;
     };
 
-// docs/adr/0091 "Backdated studies stay studies": an operation holding a backdated fill can never
-// carry a decision, so such fills never share an operation with fills of any other source.
-function mixesBackdated(rows: readonly { source: FillSource }[]): boolean {
-  const backdated = rows.filter((row) => row.source === "paper_backdated").length;
-  return backdated > 0 && backdated < rows.length;
+// docs/adr/0091 "Backdated studies stay studies": backdated fills join only an operation that is
+// already a study. A forward operation may carry decisions, which a study never can; a forward
+// fill joining a study leaves it a study, so an open study can still be closed going forward.
+function addsBackdatedToForward(
+  current: readonly { source: FillSource }[],
+  selected: readonly { source: FillSource }[],
+): boolean {
+  const isBackdated = (row: { source: FillSource }) => row.source === "paper_backdated";
+  return current.length > 0 && selected.some(isBackdated) && !current.some(isBackdated);
 }
 
 export type WriteResult = { ok: true } | { ok: false; reason: "not_found" | "conflict" };
@@ -339,7 +343,7 @@ export class PortfolioRepository extends UserScopedRepository {
             .for("update")
         : [];
 
-      if (mixesBackdated([...current, ...selected])) {
+      if (addsBackdatedToForward(current, selected)) {
         return { ok: false, reason: "mixed_backdated" };
       }
       const planned = plan([...current, ...selected].map(toFillRecord));
