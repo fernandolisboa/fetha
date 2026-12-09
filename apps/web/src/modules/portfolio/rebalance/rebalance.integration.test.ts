@@ -26,7 +26,7 @@ import {
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
 
-import { fills, rebalanceProposals } from "../schema";
+import { fills, rebalanceProposals, rebalanceTargets } from "../schema";
 import type { TargetForm } from "./target-form";
 
 let currentUser: CurrentUser | null = null;
@@ -195,6 +195,73 @@ describe("the nightly rebalance step (docs/adr/0093 'When a proposal is due')", 
       ]),
     );
     expect(trades).toHaveLength(2);
+  });
+
+  it("catches up a calendar whose period's first session was missed, once, idempotently", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("calendar-catch-up");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    await getDb()
+      .update(rebalanceTargets)
+      .set({ lastCalendarCheckSession: "1988-02-26" })
+      .where(eq(rebalanceTargets.portfolioId, paper.id));
+    const [, second, third] = market.sessions;
+    if (!second || !third) throw new Error("test setup: sessions missing");
+
+    await evaluateRebalances(getDb(), second);
+    await evaluateRebalances(getDb(), second);
+    await evaluateRebalances(getDb(), third);
+
+    expect(
+      (await proposalRows(paper.id)).map(({ session, trigger, status }) => ({
+        session,
+        trigger,
+        status,
+      })),
+    ).toEqual([{ session: second, trigger: "calendar", status: "open" }]);
+    const [target] = await getDb()
+      .select()
+      .from(rebalanceTargets)
+      .where(eq(rebalanceTargets.portfolioId, paper.id));
+    expect(target?.lastCalendarCheckSession).toBe(second);
+  });
+
+  it("records the calendar check on an empty result too, and resets it only when the calendar changes", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("calendar-marker");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const cashOnly = form(market, {
+      assets: [{ ticker: market.first, percent: "0" }],
+      cashPercent: "100",
+    });
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: cashOnly });
+    const [first] = market.sessions;
+    if (!first) throw new Error("test setup: sessions missing");
+    const marker = async () =>
+      (
+        await getDb()
+          .select({ session: rebalanceTargets.lastCalendarCheckSession })
+          .from(rebalanceTargets)
+          .where(eq(rebalanceTargets.portfolioId, paper.id))
+      )[0]?.session;
+
+    expect((await evaluateRebalances(getDb(), first)).empty).toBe(1);
+    expect(await marker()).toBe(first);
+
+    await saveRebalanceTargetAction({
+      portfolioId: paper.id,
+      form: { ...cashOnly, minimumTrade: "10,00" },
+    });
+    expect(await marker()).toBe(first);
+
+    await saveRebalanceTargetAction({
+      portfolioId: paper.id,
+      form: { ...cashOnly, calendar: "quarterly" },
+    });
+    expect(await marker()).toBeNull();
   });
 
   it("checks a band nightly, one proposal per session, the newer superseding the older", async () => {

@@ -2,7 +2,7 @@ import { sessionDateSchema } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
-import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
+import { tradingSessionForDate } from "@/modules/market-data";
 
 import { PortfoliosRepository } from "../portfolios-repository";
 import { rebalanceCheck } from "./due";
@@ -40,8 +40,6 @@ export async function evaluateRebalances(
   const session = parsed.data;
   const trading = await tradingSessionForDate(db, session);
   if (!trading) return emptyOutcome();
-  const previous = await sessionBefore(db, session);
-  const previousSession = previous ? sessionDateSchema.parse(previous.date) : null;
   const now = options.now ?? Date.now;
 
   const outcome = emptyOutcome();
@@ -52,16 +50,19 @@ export async function evaluateRebalances(
     }
     const user: ScopedUser = { id: owner.userId };
     try {
+      const targets = new RebalanceTargetsRepository(db, user);
       const portfolio = await new PortfoliosRepository(db, user).resolveWritable(owner.portfolioId);
-      const target = portfolio
-        ? await new RebalanceTargetsRepository(db, user).forPortfolio(portfolio)
-        : null;
+      const target = portfolio ? await targets.forPortfolio(portfolio) : null;
       if (!portfolio || !target) {
         outcome.errors += 1;
         continue;
       }
       outcome.portfoliosEvaluated += 1;
-      const check = rebalanceCheck(target.policy, session, previousSession);
+      const check = rebalanceCheck(
+        target.policy,
+        session,
+        await targets.lastCalendarCheck(portfolio),
+      );
       if (!check) continue;
       const result = await proposeForPortfolio(db, user, portfolio, target, {
         at: trading.close,
@@ -73,14 +74,16 @@ export async function evaluateRebalances(
       }
       if (result.proposal.trades.length === 0) {
         outcome.empty += 1;
-        continue;
+      } else if (
+        await new RebalanceProposalsRepository(db, user).record(portfolio, {
+          session,
+          trigger: check.trigger,
+          proposal: result.proposal,
+        })
+      ) {
+        outcome.proposalsWritten += 1;
       }
-      const recorded = await new RebalanceProposalsRepository(db, user).record(portfolio, {
-        session,
-        trigger: check.trigger,
-        proposal: result.proposal,
-      });
-      if (recorded) outcome.proposalsWritten += 1;
+      if (check.trigger === "calendar") await targets.markCalendarChecked(portfolio, session);
     } catch (error) {
       console.error(
         "rebalance evaluation failed for one portfolio",

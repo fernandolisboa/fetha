@@ -1,5 +1,5 @@
 {
-  "id": "5589b09b-3f82-4e33-9b05-3f94c8d1e7fd",
+  "id": "526d795f-25cb-440a-b174-e5d80d4895bd",
   "prevId": "c73c6a61-aea7-465a-94ae-2f74f06a9f10",
   "version": "7",
   "dialect": "postgresql",
@@ -6791,6 +6791,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "last_calendar_check_session": {
+          "name": "last_calendar_check_session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",

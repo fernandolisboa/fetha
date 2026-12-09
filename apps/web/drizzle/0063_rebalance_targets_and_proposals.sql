@@ -25,6 +25,7 @@ CREATE TABLE "rebalance_targets" (
 	"minimum_trade_centavos" bigint NOT NULL,
 	"mode" text NOT NULL,
 	"lots" text NOT NULL,
+	"last_calendar_check_session" date,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "rebalance_targets_calendar_check" CHECK ("rebalance_targets"."calendar" is null or "rebalance_targets"."calendar" in ('monthly', 'quarterly', 'semiannual', 'annual')),

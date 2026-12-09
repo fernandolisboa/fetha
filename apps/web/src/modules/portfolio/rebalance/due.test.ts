@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { sessionDateSchema, type SessionDate } from "@fetha/contracts";
 
-import { isFirstSessionOfPeriod, rebalanceCheck } from "./due";
+import { isCalendarDue, rebalanceCheck } from "./due";
 
 const day = (value: string): SessionDate => sessionDateSchema.parse(value);
 
-describe("isFirstSessionOfPeriod", () => {
-  it("is due on the first session of a month, not on the second", () => {
-    expect(isFirstSessionOfPeriod("monthly", day("2026-12-01"), day("2026-11-30"))).toBe(true);
-    expect(isFirstSessionOfPeriod("monthly", day("2026-12-02"), day("2026-12-01"))).toBe(false);
+describe("isCalendarDue", () => {
+  it("is due on the first evaluation of a new month, not on a second one in the same month", () => {
+    expect(isCalendarDue("monthly", day("2026-12-01"), day("2026-11-30"))).toBe(true);
+    expect(isCalendarDue("monthly", day("2026-12-02"), day("2026-12-01"))).toBe(false);
   });
 
-  it("finds the first session after a holiday-opened month", () => {
-    expect(isFirstSessionOfPeriod("monthly", day("2027-01-04"), day("2026-12-30"))).toBe(true);
+  it("catches up on a later session when the period's first session was never checked", () => {
+    expect(isCalendarDue("monthly", day("2026-12-02"), day("2026-11-27"))).toBe(true);
+    expect(isCalendarDue("quarterly", day("2026-10-15"), day("2026-09-30"))).toBe(true);
+  });
+
+  it("is not due again for a session older than the last check", () => {
+    expect(isCalendarDue("monthly", day("2026-11-30"), day("2026-12-01"))).toBe(false);
   });
 
   it.each([
@@ -23,43 +28,43 @@ describe("isFirstSessionOfPeriod", () => {
     ["semiannual", "2026-04-01", "2026-03-31", false],
     ["annual", "2027-01-04", "2026-12-30", true],
     ["annual", "2026-07-01", "2026-06-30", false],
-  ] as const)("%s on %s after %s is %s", (calendar, session, previous, due) => {
-    expect(isFirstSessionOfPeriod(calendar, day(session), day(previous))).toBe(due);
+  ] as const)("%s on %s after a check on %s is %s", (calendar, session, lastChecked, due) => {
+    expect(isCalendarDue(calendar, day(session), day(lastChecked))).toBe(due);
   });
 
-  it("is due when there is no earlier session at all", () => {
-    expect(isFirstSessionOfPeriod("annual", day("2026-06-15"), null)).toBe(true);
+  it("is due on the first evaluation of a target never checked", () => {
+    expect(isCalendarDue("annual", day("2026-06-15"), null)).toBe(true);
   });
 });
 
 describe("rebalanceCheck", () => {
-  const firstOfQuarter = { session: day("2026-10-01"), previous: day("2026-09-30") };
-  const midQuarter = { session: day("2026-10-02"), previous: day("2026-10-01") };
+  const firstOfQuarter = { session: day("2026-10-01"), lastChecked: day("2026-09-30") };
+  const midQuarter = { session: day("2026-10-02"), lastChecked: day("2026-10-01") };
 
-  it("calls a calendar-only policy with band zero on its due session only", () => {
+  it("calls a calendar-only policy with band zero only while its period is unchecked", () => {
     const policy = { calendar: "quarterly", band: null } as const;
-    expect(rebalanceCheck(policy, firstOfQuarter.session, firstOfQuarter.previous)).toEqual({
+    expect(rebalanceCheck(policy, firstOfQuarter.session, firstOfQuarter.lastChecked)).toEqual({
       trigger: "calendar",
       band: "0",
     });
-    expect(rebalanceCheck(policy, midQuarter.session, midQuarter.previous)).toBeNull();
+    expect(rebalanceCheck(policy, midQuarter.session, midQuarter.lastChecked)).toBeNull();
   });
 
   it("checks a band-only policy every night with its own band", () => {
     const policy = { calendar: null, band: "0.05" } as const;
-    expect(rebalanceCheck(policy, midQuarter.session, midQuarter.previous)).toEqual({
+    expect(rebalanceCheck(policy, midQuarter.session, null)).toEqual({
       trigger: "band",
       band: "0.05",
     });
   });
 
-  it("lets the calendar win on its own due session when both are set", () => {
+  it("lets the calendar win while its period is unchecked when both are set", () => {
     const policy = { calendar: "quarterly", band: "0.05" } as const;
-    expect(rebalanceCheck(policy, firstOfQuarter.session, firstOfQuarter.previous)).toEqual({
+    expect(rebalanceCheck(policy, firstOfQuarter.session, firstOfQuarter.lastChecked)).toEqual({
       trigger: "calendar",
       band: "0",
     });
-    expect(rebalanceCheck(policy, midQuarter.session, midQuarter.previous)).toEqual({
+    expect(rebalanceCheck(policy, midQuarter.session, midQuarter.lastChecked)).toEqual({
       trigger: "band",
       band: "0.05",
     });

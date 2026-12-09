@@ -1,5 +1,10 @@
-import { and, eq, isNull } from "drizzle-orm";
-import { rebalanceTargetSchema, type RebalanceTarget } from "@fetha/contracts";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import {
+  rebalanceTargetSchema,
+  sessionDateSchema,
+  type RebalanceTarget,
+  type SessionDate,
+} from "@fetha/contracts";
 
 import type { Database, Executor } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -41,6 +46,36 @@ export class RebalanceTargetsRepository extends UserScopedRepository {
     return row ? toTarget(row) : null;
   }
 
+  async lastCalendarCheck(portfolio: PortfolioRef): Promise<SessionDate | null> {
+    const [row] = await this.db
+      .select({ session: rebalanceTargets.lastCalendarCheckSession })
+      .from(rebalanceTargets)
+      .where(
+        and(
+          eq(rebalanceTargets.portfolioId, portfolio.id),
+          eq(rebalanceTargets.userId, this.userId),
+        ),
+      );
+    return row?.session ? sessionDateSchema.parse(row.session) : null;
+  }
+
+  // Never moves back: re-running an older session leaves a newer check in place.
+  async markCalendarChecked(portfolio: PortfolioRef, session: SessionDate): Promise<void> {
+    await this.db
+      .update(rebalanceTargets)
+      .set({
+        lastCalendarCheckSession: sql`greatest(${rebalanceTargets.lastCalendarCheckSession}, ${session}::date)`,
+      })
+      .where(
+        and(
+          eq(rebalanceTargets.portfolioId, portfolio.id),
+          eq(rebalanceTargets.userId, this.userId),
+        ),
+      );
+  }
+
+  // docs/adr/0093 "When a proposal is due": a changed calendar starts unchecked, so the new
+  // calendar's first proposal comes on the next evaluation; any other edit keeps the period's check.
   async save(
     portfolio: PortfolioRef,
     target: RebalanceTarget,
@@ -60,13 +95,17 @@ export class RebalanceTargetsRepository extends UserScopedRepository {
       .values({ ...values, userId: this.userId, portfolioId: portfolio.id })
       .onConflictDoUpdate({
         target: rebalanceTargets.portfolioId,
-        set: { ...values, updatedAt: new Date() },
+        set: {
+          ...values,
+          lastCalendarCheckSession: sql`case when ${rebalanceTargets.calendar} is distinct from excluded.calendar then null else ${rebalanceTargets.lastCalendarCheckSession} end`,
+          updatedAt: new Date(),
+        },
         setWhere: eq(rebalanceTargets.userId, this.userId),
       });
   }
 
-  async remove(portfolio: PortfolioRef): Promise<boolean> {
-    const deleted = await this.db
+  async remove(portfolio: PortfolioRef, executor: Executor = this.db): Promise<boolean> {
+    const deleted = await executor
       .delete(rebalanceTargets)
       .where(
         and(

@@ -40,7 +40,8 @@ export interface StoredTargetAsset {
 }
 
 // One target allocation per portfolio (docs/adr/0093). Weights and band are kept as the exact
-// six-place decimal strings the engine reads.
+// six-place decimal strings the engine reads. `last_calendar_check_session` is the newest session
+// the nightly step checked the calendar on ("When a proposal is due").
 export const rebalanceTargets = pgTable(
   "rebalance_targets",
   {
@@ -58,6 +59,7 @@ export const rebalanceTargets = pgTable(
     minimumTradeCentavos: bigint("minimum_trade_centavos", { mode: "number" }).notNull(),
     mode: text("mode").notNull(),
     lots: text("lots").notNull(),
+    lastCalendarCheckSession: date("last_calendar_check_session", { mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
