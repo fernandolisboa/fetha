@@ -108,10 +108,12 @@ export async function loadPaperEquityCurve(
       "impliedVolatilityIndex",
     ],
   };
-  const optionTickers = [
-    ...new Set(fills.filter((fill) => fill.assetClass === "option").map((fill) => fill.ticker)),
-  ];
-  const view = await loadMarketView(db, window, { optionTickers });
+  const heldSeries = new Map<string, { ticker: string; expiry: string }>();
+  for (const { assetClass, ticker, expiry } of fills) {
+    if (assetClass === "option" && expiry)
+      heldSeries.set(holdingKey(ticker, expiry), { ticker, expiry });
+  }
+  const view = await loadMarketView(db, window, { optionSeries: [...heldSeries.values()] });
 
   return buildEquityCurve({
     view,

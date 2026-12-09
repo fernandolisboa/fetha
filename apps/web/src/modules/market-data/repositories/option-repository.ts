@@ -12,6 +12,7 @@ import {
   lt,
   lte,
   min,
+  or,
   sql,
 } from "drizzle-orm";
 import {
@@ -911,26 +912,34 @@ export async function optionPricesInSessionRange(
   return capped(rows, cap);
 }
 
-// Each given series' newest day-price row before `beforeSession`, of a cycle still alive then (the
-// expiry keeps a reused ticker's earlier cycle out, ADR-0017): what a series that has not traded
-// since is marked from (docs/adr/0091 "Implementation notes").
+// Each given series' newest day-price row before `beforeSession`, keyed by its own cycle's expiry:
+// a reused ticker's earlier cycle is a different series (ADR-0017) and never its mark. What a series
+// that has not traded since is marked from (docs/adr/0091 "Implementation notes").
 export async function lastOptionPricesBefore(
   db: Database,
-  tickers: readonly string[],
+  series: readonly { ticker: string; expiry: string }[],
   beforeSession: string,
 ): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
-  if (tickers.length === 0) return [];
+  if (series.length === 0) return [];
   return db
-    .selectDistinctOn([optionDailyPrices.ticker])
+    .selectDistinctOn([optionDailyPrices.ticker, optionDailyPrices.expiry])
     .from(optionDailyPrices)
     .where(
       and(
-        inArray(optionDailyPrices.ticker, [...tickers]),
+        or(
+          ...series.map(({ ticker, expiry }) =>
+            and(eq(optionDailyPrices.ticker, ticker), eq(optionDailyPrices.expiry, expiry)),
+          ),
+        ),
         lt(optionDailyPrices.session, beforeSession),
         gte(optionDailyPrices.expiry, beforeSession),
       ),
     )
-    .orderBy(asc(optionDailyPrices.ticker), desc(optionDailyPrices.session));
+    .orderBy(
+      asc(optionDailyPrices.ticker),
+      asc(optionDailyPrices.expiry),
+      desc(optionDailyPrices.session),
+    );
 }
 
 // One underlying's chain as `buildOperationMarketView` sees it at `at`, bounded below by the

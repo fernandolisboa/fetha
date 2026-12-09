@@ -187,6 +187,11 @@ function maxAsOf(instants: Iterable<Instant>): Instant | undefined {
   return max;
 }
 
+export interface HeldOptionSeries {
+  ticker: string;
+  expiry: string;
+}
+
 export interface LoadMarketViewCaps {
   // Overridable only for tests that need a tractable number of seeded rows
   // to cross it; every production caller gets DEFAULT_OPTION_CHAIN_TICKER_CAP.
@@ -196,8 +201,10 @@ export interface LoadMarketViewCaps {
   // Only these series of the instruments' chains: a caller that marks known positions (the paper
   // equity curve, docs/adr/0091) needs their own series, never the whole chain of a liquid
   // underlying over hundreds of sessions, which the caps above would refuse. Each one also
-  // carries its last price row from before the window, its mark until it trades again.
-  optionTickers?: readonly string[];
+  // carries its last price row from before the window, its mark until it trades again. Keyed by
+  // cycle: a reused ticker's other cycles are other series (ADR-0017), and the engine resolves
+  // prices by ticker alone.
+  optionSeries?: readonly HeldOptionSeries[];
 }
 
 // The market-data module's "data view" for a batch of instruments
@@ -253,6 +260,11 @@ export async function loadMarketViewWithCalendarVersion(
 
   const fromDate = new Date(from);
   const toDate = new Date(to);
+  const held = caps.optionSeries;
+  const heldKeys = held && new Set(held.map(({ ticker, expiry }) => `${ticker}|${expiry}`));
+  const isHeld = (row: { ticker: string; expiry: string }) =>
+    !heldKeys || heldKeys.has(`${row.ticker}|${row.expiry}`);
+  const heldTickers = held && [...new Set(held.map(({ ticker }) => ticker))];
 
   const sessions = await sessionsInRange(db, fromDate, toDate);
   const fromSession = sessions[0]?.date;
@@ -285,11 +297,11 @@ export async function loadMarketViewWithCalendarVersion(
           )
         : Promise.resolve([]),
       wantMacro ? macroPointsInRange(db, fromSession, toSession) : Promise.resolve([]),
-      (wantOptionSeries || wantOptionPrices) && caps.optionTickers?.length !== 0
+      (wantOptionSeries || wantOptionPrices) && caps.optionSeries?.length !== 0
         ? optionSeriesInWindow(
             db,
             instruments,
-            { expiryFloor: fromSession, asOfCeiling: toDate, tickers: caps.optionTickers },
+            { expiryFloor: fromSession, asOfCeiling: toDate, tickers: heldTickers },
             optionChainTickerCap,
           )
         : Promise.resolve({ ok: true as const, rows: [] }),
@@ -304,7 +316,7 @@ export async function loadMarketViewWithCalendarVersion(
       `option chain for this universe and period lists more than ${String(optionChainTickerCap)} series`,
     );
   }
-  const seriesRows = seriesResult.rows;
+  const seriesRows = seriesResult.rows.filter(isHeld);
 
   const candleView = candleRows.map(toEngineCandle);
 
@@ -354,7 +366,7 @@ export async function loadMarketViewWithCalendarVersion(
     wantPrices
       ? optionPricesInSessionRange(db, seriesTickers, { fromSession, toSession }, optionPriceRowCap)
       : { ok: true as const, rows: [] },
-    wantPrices && caps.optionTickers ? lastOptionPricesBefore(db, seriesTickers, fromSession) : [],
+    wantPrices && held ? lastOptionPricesBefore(db, held, fromSession) : [],
   ]);
 
   if (!priceResult.ok) {
@@ -362,7 +374,7 @@ export async function loadMarketViewWithCalendarVersion(
       `option day-price rows for this universe and period exceed ${String(optionPriceRowCap)}`,
     );
   }
-  const priceRows = [...lookbackRows, ...priceResult.rows];
+  const priceRows = [...lookbackRows, ...priceResult.rows.filter(isHeld)];
 
   const optionPrices: OptionDayPrice[] = priceRows.map((row) => ({
     ticker: tickerSchema.parse(row.ticker),
