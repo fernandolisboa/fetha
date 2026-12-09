@@ -30,8 +30,6 @@ const en = {
     cash: "Cash",
     cashLine: (before: string, after: string) => `Cash: ${before} before, ${after} after`,
     costs: (value: string) => `Total costs: ${value}`,
-    proventos:
-      "Dividends and other cash distributions are not in the cash yet, so a buy-only rebalance may find less cash than you have.",
     satellite: "Options and operations with options stay outside the target and are never traded.",
     taxWarning: (total: string) =>
       `Share sales in the current month, with this proposal: ${total}. Above R$ 20.000,00 a month, gains on share sales are taxed. To avoid selling, switch the target to “only with contributions”.`,
@@ -210,8 +208,6 @@ const ptBR = {
     cash: "Caixa",
     cashLine: (before: string, after: string) => `Caixa: ${before} antes, ${after} depois`,
     costs: (value: string) => `Custos totais: ${value}`,
-    proventos:
-      "Proventos ainda não entram no caixa; um rebalanceamento só com aportes pode encontrar menos caixa do que você tem.",
     satellite: "Opções e operações com opções ficam fora da carteira-alvo e nunca são negociadas.",
     taxWarning: (total: string) =>
       `Vendas de ações no mês corrente, contando esta proposta: ${total}. Acima de R$ 20.000,00 no mês, o ganho na venda de ações é tributado. Para não vender, mude a carteira-alvo para “só com aportes”.`,

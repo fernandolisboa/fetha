@@ -10,7 +10,8 @@ date: 2026-12-09
 ADR-0086 gave the engine `proposeRebalance` and listed what the edge must do with it: store
 targets and policies, supply each ticker's round lot, decide when a policy is due, pass
 non-negative cash, sum common-share sells for the monthly exemption, show a fractional trade
-under its `F` ticker and say that cash from proventos is missing until #410. ADR-0085 gave the
+under its `F` ticker and say that cash from proventos is missing until #410 (which merged first:
+ADR-0091 credits proventos to the ledger's cash, so no note is needed). ADR-0085 gave the
 portfolios a proposal can belong to, paper fills and "Simular". This ADR is the edge half of
 #407: where targets and proposals live, when the nightly run writes one, where the user sees it,
 and how "Aplicar", "Executei" and "Ignorar" resolve it.
@@ -19,7 +20,7 @@ and how "Aplicar", "Executei" and "Ignorar" resolve it.
 
 ### Storage
 
-Two user-scoped tables in `portfolio` (migration 0063), each with `user_id` and the composite
+Two user-scoped tables in `portfolio` (migration 0065), each with `user_id` and the composite
 foreign key `(portfolio_id, user_id) → portfolios(id, user_id) on delete cascade`, so deleting a
 paper portfolio or the account removes them:
 
@@ -126,8 +127,8 @@ A proposal is computed against one target and one ledger; either can change befo
   rules when the registry gains a lot column. A wrong lot of 1 only labels a fractional trade as
   round-lot; it never invents a ticker. `roundLotOf` holds the rule in one place.
 - `cash`: the ledger's derived cash (`loadPortfolio`: declared capital for the real portfolio,
-  starting cash for a paper one, plus every fill's flow), floored at 0, plus the preview's
-  optional contribution ("aporte"). Proventos are not in it until #410; the screen says so.
+  starting cash for a paper one, plus every fill's flow and, since ADR-0091, proventos and cash entries), floored at 0, plus the preview's
+  optional contribution ("aporte").
 - `costModel`: `B3_DEFAULT_COST_MODEL`, the one paper fills and backtests charge.
 
 ### Tax warning: common shares by the same classification
@@ -148,7 +149,7 @@ computed; a paper portfolio pays no tax and gets no warning.
 `/sinais` lists open proposals beside the plan signals, one line each in the plan-signal style:
 "Rebalancear Carteira X: vender 100 ITUB4, comprar 37 WEGE3", a fractional trade under its `F`
 ticker (`PETR4F`). The detail shows the trades with value and costs, the weights before and
-after, the cash, the proventos note and, on the real portfolio, the tax warning. Every action
+after, the cash and, on the real portfolio, the tax warning. Every action
 re-resolves the proposal through the session user (`RebalanceProposalsRepository.findOpen`),
 refuses one already resolved (`not_found`), and resolves it with a conditional update on
 `status = 'open'`, so a double submit resolves it once.
@@ -220,5 +221,4 @@ is; so is "Calcular agora", which computes from the holdings.
   candle is refused), the same check a manual fill gets.
 - A rebalance never trades options; a covered call's shares stay out of `held` until the
   operation closes, so the target sees only the free shares.
-- Backdated policy simulation (#406) and proventos in cash (#410) remain open; the proventos note
-  goes away with #410.
+- Backdated policy simulation (#406) remains open.

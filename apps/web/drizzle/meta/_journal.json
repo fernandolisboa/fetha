@@ -446,8 +446,22 @@
     {
       "idx": 63,
       "version": "7",
-      "when": 1796806184437,
-      "tag": "0063_rebalance_targets_and_proposals",
+      "when": 1796805535064,
+      "tag": "0063_cash_distributions",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796805545497,
+      "tag": "0064_cash_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796808756005,
+      "tag": "0065_rebalance_targets_and_proposals",
       "breakpoints": true
     }
   ]

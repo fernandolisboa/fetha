@@ -20,7 +20,7 @@ const columns = t.detail.columns;
 const numeric = "text-right font-mono tabular-nums";
 
 // The proposal as the engine computed it (docs/adr/0093 "/sinais"): trades, weights before and
-// after, cash, and the notes the screen owes the user (proventos, satellite, tax).
+// after, cash, and the notes the screen owes the user (satellite, tax).
 export function ProposalDetails({
   proposal,
   taxWarning,
@@ -115,7 +115,6 @@ export function ProposalDetails({
           {t.detail.cashLine(formatBRL(proposal.cash.before), formatBRL(proposal.cash.after))}
         </p>
         <p className="font-mono tabular-nums">{t.detail.costs(formatBRL(proposal.costs))}</p>
-        <p>{t.detail.proventos}</p>
         <p>{t.detail.satellite}</p>
       </div>
 

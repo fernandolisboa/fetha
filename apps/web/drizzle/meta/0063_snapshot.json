@@ -1,5 +1,5 @@
 {
-  "id": "526d795f-25cb-440a-b174-e5d80d4895bd",
+  "id": "02cb30a9-801d-48de-b1e8-9e8175246475",
   "prevId": "c73c6a61-aea7-465a-94ae-2f74f06a9f10",
   "version": "7",
   "dialect": "postgresql",
@@ -4044,6 +4044,194 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.cash_distribution_issuers": {
+      "name": "cash_distribution_issuers",
+      "schema": "",
+      "columns": {
+        "issuer": {
+          "name": "issuer",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_fetched_at": {
+          "name": "last_fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cash_distributions": {
+      "name": "cash_distributions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "ticker": {
+          "name": "ticker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "isin": {
+          "name": "isin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_per_share": {
+          "name": "amount_per_share",
+          "type": "numeric(24, 12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_com_session": {
+          "name": "last_com_session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_date": {
+          "name": "payment_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_on": {
+          "name": "approved_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "cash_distributions_ticker_idx": {
+          "name": "cash_distributions_ticker_idx",
+          "columns": [
+            {
+              "expression": "ticker",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cash_distributions_undated_key_idx": {
+          "name": "cash_distributions_undated_key_idx",
+          "columns": [
+            {
+              "expression": "isin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_com_session",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approved_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cash_distributions\".\"payment_date\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "cash_distributions_dated_key_idx": {
+          "name": "cash_distributions_dated_key_idx",
+          "columns": [
+            {
+              "expression": "isin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_com_session",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "payment_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "approved_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"cash_distributions\".\"payment_date\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "cash_distributions_kind_check": {
+          "name": "cash_distributions_kind_check",
+          "value": "\"cash_distributions\".\"kind\" in ('dividend', 'jcp', 'income')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.company_filings": {
       "name": "company_filings",
       "schema": "",
@@ -6564,344 +6752,6 @@
         "operations_closed_at_check": {
           "name": "operations_closed_at_check",
           "value": "(\"operations\".\"status\" = 'open') = (\"operations\".\"closed_at\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.rebalance_proposals": {
-      "name": "rebalance_proposals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "portfolio_id": {
-          "name": "portfolio_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "session": {
-          "name": "session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "trigger": {
-          "name": "trigger",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proposal": {
-          "name": "proposal",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "engine_version": {
-          "name": "engine_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "rebalance_proposals_portfolio_id_session_idx": {
-          "name": "rebalance_proposals_portfolio_id_session_idx",
-          "columns": [
-            {
-              "expression": "portfolio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "session",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "rebalance_proposals_user_id_status_idx": {
-          "name": "rebalance_proposals_user_id_status_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "rebalance_proposals_user_id_user_id_fk": {
-          "name": "rebalance_proposals_user_id_user_id_fk",
-          "tableFrom": "rebalance_proposals",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "rebalance_proposals_portfolio_id_user_id_fk": {
-          "name": "rebalance_proposals_portfolio_id_user_id_fk",
-          "tableFrom": "rebalance_proposals",
-          "tableTo": "portfolios",
-          "columnsFrom": [
-            "portfolio_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "rebalance_proposals_status_check": {
-          "name": "rebalance_proposals_status_check",
-          "value": "\"rebalance_proposals\".\"status\" in ('open', 'applied', 'executed', 'ignored', 'superseded')"
-        },
-        "rebalance_proposals_trigger_check": {
-          "name": "rebalance_proposals_trigger_check",
-          "value": "\"rebalance_proposals\".\"trigger\" in ('calendar', 'band')"
-        },
-        "rebalance_proposals_resolved_check": {
-          "name": "rebalance_proposals_resolved_check",
-          "value": "(\"rebalance_proposals\".\"status\" = 'open') = (\"rebalance_proposals\".\"resolved_at\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.rebalance_targets": {
-      "name": "rebalance_targets",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "portfolio_id": {
-          "name": "portfolio_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "assets": {
-          "name": "assets",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cash_weight": {
-          "name": "cash_weight",
-          "type": "numeric(7, 6)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "calendar": {
-          "name": "calendar",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "band": {
-          "name": "band",
-          "type": "numeric(7, 6)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "minimum_trade_centavos": {
-          "name": "minimum_trade_centavos",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mode": {
-          "name": "mode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lots": {
-          "name": "lots",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_calendar_check_session": {
-          "name": "last_calendar_check_session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "rebalance_targets_portfolio_id_idx": {
-          "name": "rebalance_targets_portfolio_id_idx",
-          "columns": [
-            {
-              "expression": "portfolio_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "rebalance_targets_user_id_idx": {
-          "name": "rebalance_targets_user_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "rebalance_targets_user_id_user_id_fk": {
-          "name": "rebalance_targets_user_id_user_id_fk",
-          "tableFrom": "rebalance_targets",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "rebalance_targets_portfolio_id_user_id_fk": {
-          "name": "rebalance_targets_portfolio_id_user_id_fk",
-          "tableFrom": "rebalance_targets",
-          "tableTo": "portfolios",
-          "columnsFrom": [
-            "portfolio_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "rebalance_targets_calendar_check": {
-          "name": "rebalance_targets_calendar_check",
-          "value": "\"rebalance_targets\".\"calendar\" is null or \"rebalance_targets\".\"calendar\" in ('monthly', 'quarterly', 'semiannual', 'annual')"
-        },
-        "rebalance_targets_mode_check": {
-          "name": "rebalance_targets_mode_check",
-          "value": "\"rebalance_targets\".\"mode\" in ('sell_and_buy', 'buy_only')"
-        },
-        "rebalance_targets_lots_check": {
-          "name": "rebalance_targets_lots_check",
-          "value": "\"rebalance_targets\".\"lots\" in ('round_lot_and_fractional', 'round_lot_only')"
-        },
-        "rebalance_targets_trigger_check": {
-          "name": "rebalance_targets_trigger_check",
-          "value": "\"rebalance_targets\".\"calendar\" is not null or \"rebalance_targets\".\"band\" is not null"
-        },
-        "rebalance_targets_weights_check": {
-          "name": "rebalance_targets_weights_check",
-          "value": "\"rebalance_targets\".\"cash_weight\" between 0 and 1 and (\"rebalance_targets\".\"band\" is null or \"rebalance_targets\".\"band\" > 0 and \"rebalance_targets\".\"band\" <= 1)"
-        },
-        "rebalance_targets_minimum_trade_check": {
-          "name": "rebalance_targets_minimum_trade_check",
-          "value": "\"rebalance_targets\".\"minimum_trade_centavos\" >= 0"
         }
       },
       "isRLSEnabled": false

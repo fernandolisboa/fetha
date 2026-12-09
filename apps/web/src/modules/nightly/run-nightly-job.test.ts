@@ -16,8 +16,12 @@ const evaluatePlanSignalsMock = vi.hoisted(() => vi.fn());
 const evaluateRebalancesMock = vi.hoisted(() => vi.fn());
 const computeFundamentalsSnapshotMock = vi.hoisted(() => vi.fn());
 const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
+const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
 vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
+vi.mock("@/modules/portfolio", () => ({ heldTickersOfAnyUser: heldTickersOfAnyUserMock }));
+vi.mock("@/modules/watchlist", () => ({ watchedTickersOfAnyUser: watchedTickersOfAnyUserMock }));
 vi.mock("@/modules/strategies", () => ({ evaluateSignalsForSession: evaluateSignalsMock }));
 vi.mock("@/modules/decisions", () => ({
   scoreDueDecisions: scoreDueDecisionsMock,
@@ -155,14 +159,20 @@ describe("runNightlyJob", () => {
   it("runs ingestion with the given session", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     const outcome = await runNightlyJob(fakeDb, { session: "2026-09-08" });
-    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { session: "2026-09-08" });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      session: "2026-09-08",
+      cashDistributionCandidateTickers: [],
+    });
     expect(outcome.ok).toBe(true);
   });
 
   it("asks ingestion for a CVM statements backfill only when the caller does", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
-    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { backfillCvmFundamentals: true });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      backfillCvmFundamentals: true,
+      cashDistributionCandidateTickers: [],
+    });
   });
 
   it("never backfills CVM statements in the e2e suite, which replays recordings", async () => {
@@ -171,13 +181,14 @@ describe("runNightlyJob", () => {
     await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
     expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
       instrumentsRecordingsDirectory: "e2e/fixtures/b3-instruments",
+      cashDistributionCandidateTickers: [],
     });
   });
 
   it("runs ingestion with no session when none is given", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     await runNightlyJob(fakeDb);
-    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {});
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { cashDistributionCandidateTickers: [] });
   });
 
   it("replays the recorded instruments registries when a recordings directory is configured", async () => {
@@ -187,7 +198,34 @@ describe("runNightlyJob", () => {
     expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
       session: "2026-09-08",
       instrumentsRecordingsDirectory: "e2e/fixtures/b3-instruments",
+      cashDistributionCandidateTickers: [],
     });
+  });
+
+  it("hands ingest() the deduped union of watched and held tickers (docs/adr/0091)", async () => {
+    watchedTickersOfAnyUserMock.mockResolvedValueOnce(["PETR4", "HGLG11"]);
+    heldTickersOfAnyUserMock.mockResolvedValueOnce(["HGLG11", "ITUB4"]);
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb);
+    const [, options] = ingestMock.mock.calls[0] as [
+      unknown,
+      { cashDistributionCandidateTickers: string[] },
+    ];
+    expect(new Set(options.cashDistributionCandidateTickers)).toEqual(
+      new Set(["PETR4", "HGLG11", "ITUB4"]),
+    );
+  });
+
+  it("degrades the cash distribution universe to empty, instead of failing the run, when gathering it throws", async () => {
+    watchedTickersOfAnyUserMock.mockRejectedValueOnce(new Error("watchlist query failed"));
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(outcome.ok).toBe(true);
+    const [, options] = ingestMock.mock.calls[0] as [
+      unknown,
+      { cashDistributionCandidateTickers: string[] },
+    ];
+    expect(options.cashDistributionCandidateTickers).toEqual([]);
   });
 
   it("runs every retention purge before ingestion", async () => {

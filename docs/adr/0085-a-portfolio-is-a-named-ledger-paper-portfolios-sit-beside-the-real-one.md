@@ -203,5 +203,6 @@ ADR-0027). The data export includes the `portfolios` table. Account deletion rem
 - `fillAt` is the engine's twelfth method (amends ADR-0013).
 - A paper fill booked while today's session is open is marked like any other position, by the
   closes of later sessions as they arrive.
-- Moving fills between portfolios, backdated paper fills, an equity curve per portfolio,
-  rebalancing and proventos are out of scope.
+- Moving fills between portfolios, backdated paper fills, an equity curve per portfolio and
+  rebalancing are out of scope. Proventos credited to a paper portfolio are in scope, derived
+  rather than imported (docs/adr/0091 "Paper portfolios: derived, never stored").
