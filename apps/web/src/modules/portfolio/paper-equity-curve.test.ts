@@ -202,13 +202,33 @@ function factor(exDate: string, value: string, asOf: Instant): CorporateActionFa
 
 describe("no look-ahead (docs/adr/0091 'Point in time')", () => {
   const curveSessions = view([]).calendar.slice(1, 5);
-  const marksWith = async (factors: CorporateActionFactor[]) => {
+  // With an option operation on the same underlying too: its leg is rebased by the same factors.
+  const marksWith = async (factors: CorporateActionFactor[], withOption = false) => {
+    const optionFill = fill({
+      ticker: CALL,
+      assetClass: "option",
+      expiry: CALL_EXPIRY,
+      price: decimal("3.000000"),
+      costsCentavos: 50,
+      operationId: "op-2",
+    });
     const result = await buildEquityCurve(
       input({
-        view: view(["30", "31", "15.5", "15.6", "15.7"], factors),
+        view: {
+          ...view(["30", "31", "15.5", "15.6", "15.7"], factors),
+          optionSeries: [callSeries],
+          optionPrices: SESSIONS.map((session) => callPrice(session, "3.00")),
+        },
         sessions: curveSessions,
         corporateActions: new Map([[STOCK, factors]]),
-        fills: [fill({})],
+        series: callFacts,
+        operations: withOption
+          ? [
+              operation(),
+              operation({ id: "op-2", status: "open", closedAt: null, expiry: CALL_EXPIRY }),
+            ]
+          : [operation()],
+        fills: withOption ? [fill({}), optionFill] : [fill({})],
       }),
     );
     if (!result.ok) throw new Error("curve refused");
@@ -216,16 +236,21 @@ describe("no look-ahead (docs/adr/0091 'Point in time')", () => {
   };
 
   it("a factor visible only after s never changes the mark at s; one visible at or before s does", async () => {
-    const baseline = await marksWith([]);
+    const baselines = new Map([
+      [false, await marksWith([])],
+      [true, await marksWith([], true)],
+    ]);
     await fc.assert(
       fc.asyncProperty(
         fc.integer({ min: 2, max: 4 }),
         fc.integer({ min: 0, max: 4 }),
         fc.constantFrom("0.5", "0.25", "2"),
-        async (exIndex, asOfIndex, value) => {
+        fc.boolean(),
+        async (exIndex, asOfIndex, value, withOption) => {
           const exDate = SESSIONS[exIndex] ?? "";
           const asOfSession = SESSIONS[Math.max(exIndex, asOfIndex)] ?? "";
-          const marks = await marksWith([factor(exDate, value, openOf(asOfSession))]);
+          const baseline = baselines.get(withOption) ?? new Map();
+          const marks = await marksWith([factor(exDate, value, openOf(asOfSession))], withOption);
           for (const { date, close } of curveSessions) {
             const visible = new Date(openOf(asOfSession)) <= new Date(close);
             if (!visible) {
