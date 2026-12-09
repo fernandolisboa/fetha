@@ -848,7 +848,7 @@ const epochColumns = {
 export async function optionSeriesInWindow(
   db: Database,
   underlyings: readonly string[],
-  window: { expiryFloor: string; asOfCeiling: Date },
+  window: { expiryFloor: string; asOfCeiling: Date; tickers?: readonly string[] | undefined },
   cap: number,
 ): Promise<CappedQueryResult<OptionSeriesEpochRow>> {
   const tickerRows = await db
@@ -860,6 +860,7 @@ export async function optionSeriesInWindow(
         inArray(optionSeries.underlying, [...underlyings]),
         gte(optionSeries.expiry, window.expiryFloor),
         epochAsOfCondition(window.asOfCeiling),
+        ...(window.tickers ? [inArray(optionSeries.ticker, [...window.tickers])] : []),
       ),
     )
     .limit(cap + 1);

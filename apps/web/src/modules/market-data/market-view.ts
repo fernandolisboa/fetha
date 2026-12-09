@@ -192,6 +192,10 @@ export interface LoadMarketViewCaps {
   optionChainTickerCap?: number;
   // Same test-only shape, for DEFAULT_OPTION_PRICE_ROW_CAP.
   optionPriceRowCap?: number;
+  // Only these series of the instruments' chains: a caller that marks known positions (the paper
+  // equity curve, docs/adr/0091) needs their own series, never the whole chain of a liquid
+  // underlying over hundreds of sessions, which the caps above would refuse.
+  optionTickers?: readonly string[];
 }
 
 // The market-data module's "data view" for a batch of instruments
@@ -279,11 +283,11 @@ export async function loadMarketViewWithCalendarVersion(
           )
         : Promise.resolve([]),
       wantMacro ? macroPointsInRange(db, fromSession, toSession) : Promise.resolve([]),
-      wantOptionSeries || wantOptionPrices
+      (wantOptionSeries || wantOptionPrices) && caps.optionTickers?.length !== 0
         ? optionSeriesInWindow(
             db,
             instruments,
-            { expiryFloor: fromSession, asOfCeiling: toDate },
+            { expiryFloor: fromSession, asOfCeiling: toDate, tickers: caps.optionTickers },
             optionChainTickerCap,
           )
         : Promise.resolve({ ok: true as const, rows: [] }),
