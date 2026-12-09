@@ -182,14 +182,15 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
           </div>
           <StatBlock label={labels.maxDrawdown} value={formatPercent(summary.maxDrawdown)} />
         </div>
-        <ul className="flex flex-col gap-1 text-[12px]">
-          <li className="text-muted-foreground">{labels.noProventos}</li>
-          {missing.map((name) => (
-            <li key={name} className="text-muted-foreground">
-              {labels.missing[name]}
-            </li>
-          ))}
-        </ul>
+        {missing.length > 0 && (
+          <ul className="flex flex-col gap-1 text-[12px]">
+            {missing.map((name) => (
+              <li key={name} className="text-muted-foreground">
+                {labels.missing[name]}
+              </li>
+            ))}
+          </ul>
+        )}
         {pendingSince && (
           <p
             className="rounded-[var(--radius)] border p-3 text-[12px]"

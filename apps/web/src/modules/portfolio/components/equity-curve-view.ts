@@ -28,7 +28,6 @@ const curveSchema = z.strictObject({
   }),
   splitWarnings: z.array(z.strictObject({ ticker: tickerSchema, session: sessionDateSchema })),
   pendingSettlement: z.array(sessionDateSchema),
-  noProventos: z.literal(true),
 });
 
 const bodySchema = z.discriminatedUnion("status", [

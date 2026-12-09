@@ -35,6 +35,7 @@ import {
   optionSeriesForFills,
   seriesKey,
   tradingSessionForDate,
+  type CashDistributionRecord,
 } from "@/modules/market-data";
 
 import {
@@ -302,6 +303,21 @@ function addGreeks(all: readonly Greeks[]): Greeks {
 
 // Everything the portfolio page reads for one portfolio, valued by the engine at `at`
 // (ADR-0021 items 3, 5 and 6; docs/adr/0085).
+// Every dated distribution of a stock the ledger ever held: what a paper portfolio is credited
+// from, read once by `loadPortfolio` and by the equity curve alike.
+export async function datedDistributionsOfStocks(
+  db: Database,
+  fills: readonly LedgerFill[],
+): Promise<CashDistributionRecord[]> {
+  const stockTickers = [
+    ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
+  ];
+  if (stockTickers.length === 0) return [];
+  return (await distributionsForTickers(db, stockTickers)).filter(
+    (distribution) => distribution.paymentDate !== null,
+  );
+}
+
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
@@ -433,15 +449,7 @@ export async function loadPortfolio(
   // reference data, since it has no import of its own.
   let paperCredits: PaperDistributionCredit[] = [];
   if (portfolio.kind === "paper") {
-    const stockTickers = [
-      ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
-    ];
-    const distributions =
-      stockTickers.length > 0
-        ? (await distributionsForTickers(db, stockTickers)).filter(
-            (distribution) => distribution.paymentDate !== null,
-          )
-        : [];
+    const distributions = await datedDistributionsOfStocks(db, fills);
     paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
   }
   const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +

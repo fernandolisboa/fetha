@@ -503,7 +503,6 @@ const en = {
   equityCurve: {
     title: "Equity curve",
     subtitle: "Per session, marked with the data as they stood at each close.",
-    noProventos: "No dividends: the curve reflects prices only.",
     equity: "Equity",
     cdi: "CDI",
     ibov: "Ibovespa",
@@ -1080,7 +1079,6 @@ const ptBR = {
   equityCurve: {
     title: "Curva de patrimônio",
     subtitle: "Pregão a pregão, com os dados como estavam em cada fechamento.",
-    noProventos: "Sem proventos: a curva considera só a variação de preço.",
     equity: "Patrimônio",
     cdi: "CDI",
     ibov: "Ibovespa",

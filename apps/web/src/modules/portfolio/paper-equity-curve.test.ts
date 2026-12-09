@@ -12,6 +12,8 @@ import {
   type OptionSeries,
 } from "@fetha/engine";
 
+import type { CashDistributionRecord } from "@/modules/market-data";
+
 import { holdingKey } from "./bookkeeping";
 import { paperFillAt } from "./paper-costs";
 import { buildEquityCurve, type EquityCurveInput } from "./paper-equity-curve";
@@ -107,6 +109,7 @@ function input(overrides: Partial<EquityCurveInput>): EquityCurveInput {
     corporateActions: new Map(),
     startingCashCentavos: 10_000_000,
     benchmark: IBOV,
+    distributions: [],
     ...overrides,
   };
 }
@@ -146,7 +149,6 @@ describe("buildEquityCurve (docs/adr/0092 'The equity curve')", () => {
         drawdown: "0.000000",
       },
     ]);
-    expect(result.curve.noProventos).toBe(true);
     expect(result.curve.splitWarnings).toEqual([]);
   });
 
@@ -199,6 +201,76 @@ describe("buildEquityCurve (docs/adr/0092 'The equity curve')", () => {
 function factor(exDate: string, value: string, asOf: Instant): CorporateActionFactor {
   return { ticker: STOCK, exDate: exDate, asOf, factor: decimal(value) };
 }
+
+function distribution(
+  kind: CashDistributionRecord["kind"],
+  amountPerShare: string,
+  lastComSession: string,
+  paymentDate: string,
+): CashDistributionRecord {
+  return { ticker: STOCK, kind, amountPerShare, lastComSession, paymentDate };
+}
+
+describe("proventos (docs/adr/0091 'Paper portfolios: derived, never stored')", () => {
+  const curveSessions = view([]).calendar.slice(1, 5);
+
+  it("steps cash and equity up by the exact credit on the payment session and not before, never for a fill after the com session", async () => {
+    const result = await buildEquityCurve(
+      input({
+        sessions: curveSessions,
+        operations: [operation({ status: "open", closedAt: null })],
+        fills: [
+          fill({}),
+          fill({ price: decimal("32.000000"), session: SESSIONS[3] ?? "", costsCentavos: 96 }),
+        ],
+        distributions: [
+          distribution("dividend", "0.50", "2025-03-11", "2025-03-13"),
+          distribution("jcp", "0.30", "2025-03-12", "2025-03-14"),
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+    // 11/03: buy 100 at 31,00 + R$ 0,93 → cash 9.689.907. 12/03: nothing paid yet.
+    // 13/03: buy 100 more at 32,00 + R$ 0,96 → 9.369.811, plus the dividend on the 100 held at
+    // the 11/03 "com" close, 100 × 0,50 = 5.000 → 9.374.811; equity + 200 × 32,00.
+    // 14/03: JCP on the 100 held at the 12/03 "com" close (the 13/03 buy gets nothing),
+    // 100 × 0,30 = 3.000 gross − 450 withheld (15%) = 2.550 → 9.377.361; equity + 200 × 33,00.
+    expect(
+      result.curve.points.map(({ session, cash, equity }) => ({ session, cash, equity })),
+    ).toEqual([
+      { session: "2025-03-11", cash: 9_689_907, equity: 9_999_907 },
+      { session: "2025-03-12", cash: 9_689_907, equity: 9_984_907 },
+      { session: "2025-03-13", cash: 9_374_811, equity: 10_014_811 },
+      { session: "2025-03-14", cash: 9_377_361, equity: 10_037_361 },
+    ]);
+  });
+
+  it("credits the com-session position on the split-adjusted basis only once the factor is visible at the session's close", async () => {
+    const dividend = distribution("dividend", "0.50", "2025-03-12", "2025-03-14");
+    const cashOnPayment = async (split: CorporateActionFactor) => {
+      const result = await buildEquityCurve(
+        input({
+          view: view(["30", "31", "15.5", "15.6", "15.7"], [split]),
+          sessions: curveSessions,
+          corporateActions: new Map([[STOCK, [split]]]),
+          operations: [operation({ status: "open", closedAt: null })],
+          fills: [fill({})],
+          distributions: [dividend],
+        }),
+      );
+      if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+      return result.curve.points.at(-1)?.cash;
+    };
+    // 2:1 ex 12/03: 200 shares at the 12/03 "com" close → 200 × 0,50 = 10.000.
+    expect(await cashOnPayment(factor("2025-03-12", "0.5", openOf("2025-03-12")))).toBe(
+      9_689_907 + 10_000,
+    );
+    // The same factor, only known after the window: 100 shares as seen at 14/03 → 5.000.
+    expect(await cashOnPayment(factor("2025-03-12", "0.5", openOf("2025-03-17")))).toBe(
+      9_689_907 + 5_000,
+    );
+  });
+});
 
 describe("no look-ahead (docs/adr/0092 'Point in time')", () => {
   const curveSessions = view([]).calendar.slice(1, 5);

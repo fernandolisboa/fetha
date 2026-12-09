@@ -25,7 +25,11 @@ import { idSchema } from "./id-schema";
 import { buildEquityCurve, type EquityCurve, type EquityCurveResult } from "./paper-equity-curve";
 import { startingCashFor } from "./portfolio-capital";
 import { PortfolioRepository } from "./portfolio-repository";
-import { corporateActionsByUnderlying, seriesByHolding } from "./portfolio-service";
+import {
+  corporateActionsByUnderlying,
+  datedDistributionsOfStocks,
+  seriesByHolding,
+} from "./portfolio-service";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 
 const EQUITY_CURVE_RATE_LIMIT = { windowSeconds: 60, max: 10 };
@@ -40,7 +44,6 @@ const EMPTY_CURVE: EquityCurve = {
   benchmarks: { cdi: null, ibov: null },
   splitWarnings: [],
   pendingSettlement: [],
-  noProventos: true,
 };
 
 const isTicker = (value: string | null): value is Ticker => value !== null;
@@ -113,7 +116,10 @@ export async function loadPaperEquityCurve(
     if (assetClass === "option" && expiry)
       heldSeries.set(holdingKey(ticker, expiry), { ticker, expiry });
   }
-  const view = await loadMarketView(db, window, { optionSeries: [...heldSeries.values()] });
+  const [view, distributions] = await Promise.all([
+    loadMarketView(db, window, { optionSeries: [...heldSeries.values()] }),
+    datedDistributionsOfStocks(db, fills),
+  ]);
 
   return buildEquityCurve({
     view,
@@ -124,6 +130,7 @@ export async function loadPaperEquityCurve(
     corporateActions,
     startingCashCentavos: startingCashFor(portfolio, null),
     benchmark: ibovespa.ticker,
+    distributions,
   });
 }
 

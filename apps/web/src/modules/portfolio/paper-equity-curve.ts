@@ -10,11 +10,13 @@ import {
 } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
+import type { CashDistributionRecord } from "@/modules/market-data";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
 import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
+import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
 // docs/adr/0092 "Splits without a factor".
@@ -30,6 +32,8 @@ export interface EquityCurveInput {
   corporateActions: ReadonlyMap<string, readonly CorporateActionFactor[]>;
   startingCashCentavos: number;
   benchmark: Ticker;
+  // Dated distributions of the held stocks, as `loadPortfolio` reads them.
+  distributions: readonly CashDistributionRecord[];
 }
 
 export interface EquityCurvePoint {
@@ -52,8 +56,6 @@ export interface EquityCurve {
   // Sessions on which an expired option leg is still held: it is out of the mark until its
   // settlement is confirmed (docs/adr/0021 item 6), so the panel says so instead of a silent drop.
   pendingSettlement: SessionDate[];
-  // docs/adr/0092 "Proventos": price-only until proventos land (#410).
-  noProventos: true;
 }
 
 export type EquityCurveResult =
@@ -143,7 +145,8 @@ function viewsAt(view: MarketView) {
 }
 
 // docs/adr/0092 "The equity curve": each session marked from the ledger as it stood at that
-// session's close, with every input cut at that close, exactly as `loadPortfolio` marks today.
+// session's close, with every input cut at that close, as `loadPortfolio` marks today: its cash
+// includes the proventos `creditPaperDistributions` derives with `t` as today (docs/adr/0091).
 export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityCurveResult> {
   const { view, series } = input;
   const candles = candlesBySession(view);
@@ -189,7 +192,10 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       operations.push(toEngineOperation(record.id, state, record.rolledFromOperationId));
     }
 
-    const cash = cashCentavos(input.startingCashCentavos, fills);
+    const cash = (cashCentavos(input.startingCashCentavos, fills) +
+      paperDistributionCreditsCentavos(
+        creditPaperDistributions(fills, input.distributions, session.date, factors),
+      )) as Centavos;
     const valuation = await engine.markToMarket({
       view: viewAt(session.close),
       at: session.close,
@@ -263,7 +269,6 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       pendingSettlement: marks
         .filter((mark) => mark.pendingSettlement)
         .map((mark) => mark.session.date),
-      noProventos: true,
     },
   };
 }

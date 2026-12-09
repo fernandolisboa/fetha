@@ -31,7 +31,6 @@ const curve: EquityCurve = {
   },
   splitWarnings: [{ ticker: "PETR4", session: "2025-03-12" }],
   pendingSettlement: [],
-  noProventos: true,
 };
 
 describe("parseEquityCurveResponse", () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
-import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
+import { and, eq, inArray } from "drizzle-orm";
+import { decimalStringSchema, instantSchema, tickerSchema } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -15,6 +15,7 @@ import {
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { accessLog } from "@/modules/audit/schema";
 import { user } from "@/modules/auth/schema";
+import { cashDistributions } from "@/modules/market-data/schema";
 
 let currentUser: CurrentUser | null = null;
 
@@ -43,15 +44,20 @@ const { GET } = await import("./route");
 const { simulateBackdatedAction } = await import("@/modules/portfolio");
 const { PortfolioRepository } = await import("@/modules/portfolio/portfolio-repository");
 const { PortfoliosRepository } = await import("@/modules/portfolio/portfolios-repository");
+const { loadPortfolio } = await import("@/modules/portfolio/portfolio-service");
 
 const createdEmails: string[] = [];
 const markets: BackdatedMarket[] = [];
+const createdIsins: string[] = [];
 
 afterEach(async () => {
   currentUser = null;
   const db = getDb();
   for (const email of createdEmails.splice(0)) await deleteTestUser(db, email);
   for (const market of markets.splice(0)) await market.cleanup();
+  const isins = createdIsins.splice(0);
+  if (isins.length > 0)
+    await db.delete(cashDistributions).where(inArray(cashDistributions.isin, isins));
 });
 
 async function signUp(label: string): Promise<CurrentUser> {
@@ -159,7 +165,6 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
         },
         splitWarnings: [],
         pendingSettlement: [],
-        noProventos: true,
       },
     });
     const reads = await getDb()
@@ -189,6 +194,66 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
       expect.objectContaining({ session: session(market, 8), equity: 10_019_895 }),
       expect.objectContaining({ session: session(market, 9), equity: 10_029_895 }),
     ]);
+  });
+
+  it("credits a dividend and a JCP on their payment sessions and ends on loadPortfolio's cash (docs/adr/0091)", async () => {
+    const market = await seed();
+    const owner = await signUp("proventos");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    for (const entrySession of [session(market, 1), session(market, 6)]) {
+      await simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession,
+        target: { kind: "existing", portfolioId: paper.id },
+      });
+    }
+    const isin = (suffix: string) =>
+      `TEST${crypto.randomUUID().replaceAll("-", "").slice(0, 7)}${suffix}`;
+    const isins = [isin("1"), isin("2"), isin("3")];
+    createdIsins.push(...isins);
+    const distribution = (
+      index: number,
+      kind: "dividend" | "jcp",
+      amountPerShare: string,
+      lastComSession: string,
+      paymentDate: string,
+    ) => ({
+      ticker: market.underlying,
+      isin: isins[index] ?? "",
+      kind,
+      amountPerShare,
+      lastComSession,
+      paymentDate,
+      approvedOn: session(market, 0),
+    });
+    await getDb()
+      .insert(cashDistributions)
+      .values([
+        distribution(0, "dividend", "0.50", session(market, 2), session(market, 4)),
+        distribution(1, "jcp", "0.30", session(market, 5), session(market, 7)),
+        distribution(2, "dividend", "9.00", session(market, 8), "2099-01-04"),
+      ]);
+
+    const body = (await (await get(paper.id)).json()) as {
+      curve: { points: { session: string; cash: number; equity: number }[] };
+    };
+    const cashOn = new Map(body.curve.points.map((point) => [point.session, point.cash]));
+    // Buy 100 at 31,00 + R$ 0,93 → 9.689.907; the dividend (100 × 0,50 = 5.000) lands on its
+    // payment session, not before. Buy 100 at 35,00 + R$ 1,05 after the JCP's "com" session →
+    // 9.344.802; the JCP is paid on the 100 held then: 3.000 − 450 withheld = 2.550.
+    expect([3, 4, 6, 7, 9].map((index) => cashOn.get(session(market, index)))).toEqual([
+      9_689_907, 9_694_907, 9_344_802, 9_347_352, 9_347_352,
+    ]);
+    const last = body.curve.points.at(-1);
+    expect(last?.session).toBe(session(market, 9));
+    const carteira = await loadPortfolio(
+      getDb(),
+      owner,
+      paper,
+      instantSchema.parse(new Date().toISOString()),
+    );
+    expect(last?.cash).toBe(carteira.cash);
   });
 
   it("is not found for another user's portfolio or the real one, and unauthenticated without a session (isolation)", async () => {
