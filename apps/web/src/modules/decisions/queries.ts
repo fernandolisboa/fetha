@@ -23,6 +23,11 @@ import {
   type TrackRecordStats,
 } from "./decision-scores-repository";
 import { DecisionsRepository, type DecisionListItem } from "./decisions-repository";
+import {
+  ForexResearchRepository,
+  type ForexVerdictRecordRow,
+  type StoredForexIdeaVerdict,
+} from "./forex-research-repository";
 import { researchCalibration, type ResearchCalibration } from "./research-calibration";
 import { ResearchRepository } from "./research-repository";
 import { ResearchScoresRepository } from "./research-scores-repository";
@@ -155,6 +160,25 @@ export async function getMyResearchCalibration(): Promise<ResearchCalibration> {
   await recordAccess("decisions_read");
   return researchCalibration(await repository.allMine());
 }
+
+// A forex idea card's own "answered" state (docs/adr/0090 section 14), batched over the ids on
+// screen; an idea with no verdict yet is simply absent from the map.
+export const getMyForexVerdicts = cache(
+  async (ideaIds: readonly string[]): Promise<Map<string, StoredForexIdeaVerdict>> => {
+    if (ideaIds.length === 0) return new Map();
+    const repository = await forCurrentUser(getDb(), ForexResearchRepository);
+    await recordAccess("decisions_read");
+    return repository.latestPerIdea(ideaIds);
+  },
+);
+
+export const getMyForexVerdictRecord = cache(
+  async (): Promise<ForexVerdictRecordRow[]> => {
+    const repository = await forCurrentUser(getDb(), ForexResearchRepository);
+    await recordAccess("decisions_read");
+    return repository.record();
+  },
+);
 
 export async function getMyResearchIdeaLot(ideaId: string) {
   const repository = await forCurrentUser(getDb(), ResearchRepository);

@@ -19,6 +19,8 @@ import { analysisVerdicts } from "@fetha/contracts";
 import type {
   AnalysisOutlookClaim,
   CostModel,
+  ForexResearchAlert,
+  ForexResearchOutput,
   ResearchAlert,
   ResearchOutput,
   ThesisClaim,
@@ -30,6 +32,7 @@ import { signals, strategyVersions } from "../strategies/schema";
 import { contemplatedOperations, operations } from "../portfolio/schema";
 import type { DropReason, IdeaAlert, LotLeg } from "@/modules/radar";
 import { suggestions } from "../radar/schema";
+import { forexIdeas } from "../forex/schema";
 
 import {
   analysisSubjectKinds,
@@ -291,7 +294,9 @@ export const analysisResults = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     requestId: text("request_id").notNull().unique(),
     outcome: text("outcome").notNull(),
-    output: jsonb("output").$type<StoredAnalysisOutput | ResearchOutput | null>(),
+    output: jsonb("output").$type<
+      StoredAnalysisOutput | ResearchOutput | ForexResearchOutput | null
+    >(),
     reason: jsonb("reason").$type<AnalysisReason | null>(),
     model: text("model"),
     inputTokens: integer("input_tokens"),
@@ -484,6 +489,58 @@ export const researchIdeaScores = pgTable(
       "research_idea_scores_score_xor_unscorable_check",
       sql`(${table.score} is not null and ${table.unscorableReason} is null)
         or (${table.score} is null and ${table.unscorableReason} is not null)`,
+    ),
+  ],
+);
+
+// Fetha's verdict on one forex idea (docs/adr/0090 section 14), one row per idea answered by one
+// "Pedir a opinião do Fetha" click: append-only (the `forex_idea_verdicts_no_update` trigger,
+// reusing `research_rows_immutable()`, hand-appended to the generated migration the same way
+// `research_ideas_no_update` does). The composite foreign key binds this row's own `user_id` to
+// the idea's, over `forex_ideas_id_user_id_idx`, so a verdict can never be attached to another
+// user's idea even if a caller passed a foreign `ideaId` by mistake. `analysis_request_id` is not
+// a composite foreign key to `analysis_requests`: a request answers many ideas, so the unique key
+// below is on the pair, not on the request alone, mirroring `suggestion_researches`' own single
+// link but split one row per idea rather than one row per idea's own table.
+export const forexIdeaVerdicts = pgTable(
+  "forex_idea_verdicts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    analysisRequestId: text("analysis_request_id")
+      .notNull()
+      .references(() => analysisRequests.id),
+    ideaId: text("idea_id").notNull(),
+    position: integer("position").notNull(),
+    verdict: text("verdict").notNull(),
+    justification: text("justification").notNull(),
+    alerts: jsonb("alerts").$type<ForexResearchAlert[]>().notNull(),
+    inputsCited: jsonb("inputs_cited").$type<string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("forex_idea_verdicts_request_id_idea_id_idx").on(
+      table.analysisRequestId,
+      table.ideaId,
+    ),
+    index("forex_idea_verdicts_user_id_idea_id_created_at_idx").on(
+      table.userId,
+      table.ideaId,
+      table.createdAt,
+    ),
+    foreignKey({
+      name: "forex_idea_verdicts_idea_id_user_id_fk",
+      columns: [table.ideaId, table.userId],
+      foreignColumns: [forexIdeas.id, forexIdeas.userId],
+    }).onDelete("cascade"),
+    check("forex_idea_verdicts_position_check", sql`${table.position} >= 0`),
+    check(
+      "forex_idea_verdicts_verdict_check",
+      sql`${table.verdict} in (${sql.raw(analysisVerdicts.map((verdict) => `'${verdict}'`).join(", "))})`,
     ),
   ],
 );

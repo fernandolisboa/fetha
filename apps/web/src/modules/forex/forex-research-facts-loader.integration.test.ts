@@ -55,19 +55,21 @@ describe("loadForexResearchFacts", () => {
       throw new Error("test setup: expected both ideas to be stored");
     }
 
-    const facts = await loadForexResearchFacts(owner, [
+    const loaded = await loadForexResearchFacts(owner, [
       ownerStored.idea.id,
       otherStored.idea.id,
       "00000000-0000-0000-0000-000000000000",
     ]);
 
-    expect(ideasOf(facts)).toHaveLength(1);
-    expect(ideasOf(facts)[0]?.pair).toBe("EUR/USD");
+    expect(ideasOf(loaded.facts)).toHaveLength(1);
+    expect(ideasOf(loaded.facts)[0]?.pair).toBe("EUR/USD");
+    expect(loaded.ideaIds).toEqual([ownerStored.idea.id]);
   });
 
   it("returns an empty list of ideas when none of the given ids belong to the user", async () => {
     const owner = await newUser("empty");
-    const facts = await loadForexResearchFacts(owner, ["00000000-0000-0000-0000-000000000000"]);
-    expect(ideasOf(facts)).toEqual([]);
+    const loaded = await loadForexResearchFacts(owner, ["00000000-0000-0000-0000-000000000000"]);
+    expect(ideasOf(loaded.facts)).toEqual([]);
+    expect(loaded.ideaIds).toEqual([]);
   });
 });

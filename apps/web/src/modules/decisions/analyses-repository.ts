@@ -9,6 +9,7 @@ import {
   type AnalysisObjectKind,
   type AnalysisSubjectKind,
   type Confidence,
+  type ForexResearchOutput,
   type ResearchOutput,
   type SessionDate,
   type StoredAnalysisOutput,
@@ -53,7 +54,7 @@ export interface AnalysisClaim {
 
 export interface CompleteAnalysisInput {
   outcome: AnalysisOutcome;
-  output: StoredAnalysisOutput | ResearchOutput | null;
+  output: StoredAnalysisOutput | ResearchOutput | ForexResearchOutput | null;
   reason: AnalysisReason | null;
   model: string | null;
   inputTokens: number | null;

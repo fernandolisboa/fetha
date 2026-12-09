@@ -46,6 +46,14 @@ async function loadIdeaInput(
   return { idea, reading, summary: storedSummary?.summary ?? null, record };
 }
 
+export interface LoadedForexResearchFacts {
+  facts: AnalysisFacts;
+  // The idea ids actually behind `facts.ideas`, in the same order (docs/adr/0090 section 14): the
+  // caller's own id, for every position the model answers — an id dropped as unknown, foreign or
+  // not usable (an unrecognized strategy, say) is simply absent, never a placeholder.
+  ideaIds: readonly string[];
+}
+
 // docs/adr/0090 section 14's facts loader: the session user's own ideas among the given ids
 // (unknown or foreign ids are silently dropped, `ForexIdeasRepository.byIds`), each cut at its
 // own signal bar, assembled by the pure `forexResearchFacts`. No idea order is imposed here: the
@@ -54,7 +62,7 @@ async function loadIdeaInput(
 export async function loadForexResearchFacts(
   user: CurrentUser,
   ideaIds: readonly string[],
-): Promise<AnalysisFacts> {
+): Promise<LoadedForexResearchFacts> {
   const db = getDb();
   const ideasRepository = new ForexIdeasRepository(db, user);
   const forexRepository = new ForexRepository(db, user);
@@ -69,7 +77,11 @@ export async function loadForexResearchFacts(
       loadIdeaInput(forexRepository, summariesRepository, ideasRepository, idea),
     ),
   );
-  return forexResearchFacts({
-    ideas: inputs.filter((entry): entry is ForexResearchIdeaFactsInput => entry !== null),
-  });
+  const usable = inputs.flatMap((entry, position) =>
+    entry === null ? [] : [{ entry, ideaId: ordered[position]?.id }],
+  );
+  return {
+    facts: forexResearchFacts({ ideas: usable.map((row) => row.entry) }),
+    ideaIds: usable.flatMap((row) => (row.ideaId === undefined ? [] : [row.ideaId])),
+  };
 }

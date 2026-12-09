@@ -66,4 +66,7 @@ export {
   type ForexResearchFactsInput,
   type ForexResearchIdeaFactsInput,
 } from "./forex-research-facts";
-export { loadForexResearchFacts } from "./forex-research-facts-loader";
+export {
+  loadForexResearchFacts,
+  type LoadedForexResearchFacts,
+} from "./forex-research-facts-loader";
