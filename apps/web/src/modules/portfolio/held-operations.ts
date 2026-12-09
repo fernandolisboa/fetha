@@ -33,6 +33,9 @@ export interface HeldOperation {
   // Which ledger the operation sits in: a paper operation's decisions are scored like any other
   // but kept out of the real track record (docs/adr/0085 "Paper decisions are scored apart").
   portfolioKind: PortfolioKind;
+  // docs/adr/0091 "Hindsight": an operation holding any backdated fill is a study, never the
+  // origin of a journal decision or an analysis.
+  backdated: boolean;
 }
 
 export class HeldOperationNotFoundError extends Error {
@@ -45,6 +48,7 @@ export class HeldOperationNotFoundError extends Error {
 interface PlannedOperation {
   underlying: Ticker;
   fillIds: string[];
+  backdated: boolean;
   plan: OperationPlan;
 }
 
@@ -97,6 +101,7 @@ async function planMyOpenOperations(
         {
           underlying: operation.underlying,
           fillIds: own.map((fill) => fill.id),
+          backdated: own.some((fill) => fill.source === "paper_backdated"),
           plan: planOperation(own, series, corporateActions),
         },
       ];
@@ -132,6 +137,7 @@ export const getMyHeldOperation = cache(async (id: string): Promise<HeldOperatio
     legs: state.legs,
     fillIds: planned.fillIds,
     portfolioKind: portfolio.kind,
+    backdated: planned.backdated,
   };
 });
 
