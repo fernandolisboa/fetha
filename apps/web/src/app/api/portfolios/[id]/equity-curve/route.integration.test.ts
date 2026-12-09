@@ -1,0 +1,225 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+
+import type { Database } from "@/db/client";
+import type { UserScopedRepository } from "@/lib/user-scoped-repository";
+import type { CurrentUser } from "@/modules/auth";
+import { getDb } from "@/db/client";
+import { deleteTestUser } from "@/db/test/cleanup";
+import {
+  clockAfterCloseOf,
+  seedBackdatedMarket,
+  type BackdatedMarket,
+} from "@/db/test/backdated-market";
+import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
+import { accessLog } from "@/modules/audit/schema";
+import { user } from "@/modules/auth/schema";
+
+let currentUser: CurrentUser | null = null;
+
+vi.mock("@/modules/auth", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/auth")>("@/modules/auth");
+  return {
+    ...actual,
+    forCurrentUser: <T extends UserScopedRepository>(
+      db: Database,
+      Repository: new (db: Database, user: CurrentUser) => T,
+    ): Promise<T> => {
+      if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
+      return Promise.resolve(new Repository(db, currentUser));
+    },
+    requireUser: (): Promise<CurrentUser> => {
+      if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
+      return Promise.resolve(currentUser);
+    },
+  };
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+
+const { GET } = await import("./route");
+const { simulateBackdatedAction } = await import("@/modules/portfolio");
+
+const createdEmails: string[] = [];
+const markets: BackdatedMarket[] = [];
+
+afterEach(async () => {
+  currentUser = null;
+  const db = getDb();
+  for (const email of createdEmails.splice(0)) await deleteTestUser(db, email);
+  for (const market of markets.splice(0)) await market.cleanup();
+});
+
+async function signUp(label: string): Promise<CurrentUser> {
+  const email = `fetha-equity-curve-${label}-${crypto.randomUUID()}@example.com`;
+  createdEmails.push(email);
+  const [row] = await getDb()
+    .insert(user)
+    .values({
+      id: crypto.randomUUID(),
+      name: "Test User",
+      email,
+      emailVerified: true,
+      termsVersion: "2026-09-09",
+      termsAcceptedAt: new Date(),
+    })
+    .returning();
+  if (!row) throw new Error("failed to insert test user");
+  return row;
+}
+
+function get(portfolioId: string, headers: Record<string, string> = {}): Promise<Response> {
+  return GET(
+    new Request(`http://localhost/api/portfolios/${portfolioId}/equity-curve`, { headers }),
+    { params: Promise.resolve({ id: portfolioId }) },
+  );
+}
+
+async function seed(): Promise<BackdatedMarket> {
+  const market = await seedBackdatedMarket(getDb(), {
+    start: "1989-03-01",
+    closes: ["30", "31", "29.5", "32", "33", "34", "35", "36", "37", "38"],
+    ibov: [
+      "120000",
+      "121000",
+      "122000",
+      "119000",
+      "118000",
+      "118000",
+      "118000",
+      "118000",
+      "118000",
+      "118000",
+    ],
+    cdi: "0.1065",
+  });
+  markets.push(market);
+  clockAfterCloseOf(market.sessions.at(-1) ?? "");
+  return market;
+}
+
+const session = (market: BackdatedMarket, index: number) => market.sessions[index] ?? "";
+
+describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0091 'The equity curve')", () => {
+  it("matches a hand-computed buy-then-sell to the centavo on every session, with both benchmarks", async () => {
+    const market = await seed();
+    const owner = await signUp("fixture");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    expect(
+      (
+        await simulateBackdatedAction({
+          legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+          entrySession: session(market, 1),
+          exitSession: session(market, 3),
+          target: { kind: "existing", portfolioId: paper.id },
+        })
+      ).status,
+    ).toBe("ok");
+
+    const response = await get(paper.id);
+    expect(response.status).toBe(200);
+    // R$ 100.000,00 to start. Buy 100 at the 31,00 close plus 0,03% (R$ 0,93): cash 96.899,07.
+    // Marks: 100 × 31,00, then 100 × 29,50. Sell 100 at the 32,00 close less R$ 0,96: all cash.
+    // The curve stops at the exit, the last closing fill.
+    expect(await response.json()).toEqual({
+      status: "ok",
+      curve: {
+        points: [
+          {
+            session: session(market, 1),
+            equity: 9_999_907,
+            cash: 9_689_907,
+            pnl: -93,
+            drawdown: "0.000000",
+          },
+          {
+            session: session(market, 2),
+            equity: 9_984_907,
+            cash: 9_689_907,
+            pnl: -15_093,
+            drawdown: "0.001500",
+          },
+          {
+            session: session(market, 3),
+            equity: 10_009_811,
+            cash: 10_009_811,
+            pnl: 9_811,
+            drawdown: "0.000000",
+          },
+        ],
+        // IBOV11 121.000 → 122.000 → 119.000; CDI 10,65% a.a. as 1,1065^(1/252) per session.
+        benchmarks: {
+          ibov: [9_999_907, 10_082_551, 9_834_619],
+          cdi: [9_999_907, 10_003_924, 10_007_942],
+        },
+        splitWarnings: [],
+        noProventos: true,
+      },
+    });
+    const reads = await getDb()
+      .select({ event: accessLog.event })
+      .from(accessLog)
+      .where(and(eq(accessLog.userId, owner.id), eq(accessLog.event, "portfolio_read")));
+    expect(reads.length).toBeGreaterThan(0);
+  });
+
+  it("keeps an open operation marked through the latest closed session", async () => {
+    const market = await seed();
+    const owner = await signUp("open");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 6),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    const body = (await (await get(paper.id)).json()) as {
+      curve: { points: { session: string; equity: number }[] };
+    };
+    // R$ 96.498,95 in cash after 100 × 35,00 + R$ 1,05; then marked at 36, 37 and 38.
+    expect(body.curve.points).toEqual([
+      expect.objectContaining({ session: session(market, 6), equity: 9_999_895 }),
+      expect.objectContaining({ session: session(market, 7), equity: 10_009_895 }),
+      expect.objectContaining({ session: session(market, 8), equity: 10_019_895 }),
+      expect.objectContaining({ session: session(market, 9), equity: 10_029_895 }),
+    ]);
+  });
+
+  it("is not found for another user's portfolio or the real one, and unauthenticated without a session (isolation)", async () => {
+    await seed();
+    const owner = await signUp("owner");
+    const intruder = await signUp("intruder");
+    const paper = await paperPortfolio(getDb(), owner);
+
+    currentUser = intruder;
+    const intruderResponse = await get(paper.id);
+    expect(intruderResponse.status).toBe(404);
+    expect(await intruderResponse.json()).toEqual({ status: "not_found" });
+    expect((await get((await realPortfolio(getDb(), intruder)).id)).status).toBe(404);
+    expect(
+      await getDb()
+        .select({ event: accessLog.event })
+        .from(accessLog)
+        .where(eq(accessLog.userId, intruder.id)),
+    ).toEqual([]);
+
+    currentUser = null;
+    expect((await get(paper.id)).status).toBe(401);
+
+    currentUser = owner;
+    expect((await get(paper.id, { "sec-fetch-site": "cross-site" })).status).toBe(403);
+    const empty = await get(paper.id);
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toMatchObject({ status: "ok", curve: { points: [] } });
+  });
+
+  it("rate limits after 10 reads in a minute", async () => {
+    const owner = await signUp("rate");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    for (let call = 0; call < 10; call += 1) expect((await get(paper.id)).status).toBe(200);
+    expect((await get(paper.id)).status).toBe(429);
+  });
+});

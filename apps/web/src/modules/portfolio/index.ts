@@ -46,6 +46,17 @@ export {
   type SimulateBackdatedInput,
   type SimulateBackdatedResult,
 } from "./paper-backdated-actions";
+export {
+  handlePaperEquityCurveRequest,
+  loadPaperEquityCurve,
+  type PaperEquityCurveResponse,
+} from "./paper-equity-curve-request";
+export type {
+  EquityCurve,
+  EquityCurvePoint,
+  EquityCurveResult,
+  SplitWarning,
+} from "./paper-equity-curve";
 export type {
   PortfolioReadModel,
   OperationRow,
