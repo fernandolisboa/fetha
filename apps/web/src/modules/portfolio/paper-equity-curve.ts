@@ -203,6 +203,17 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
     if (!valuation.ok || valuation.value.positions.some((position) => position.value === null)) {
       return { ok: false, reason: "unpriced", session: session.date };
     }
+    // The engine does not rebase a bare position's stale price across a factor, while the
+    // holding's quantity already is: the mark would be off by the factor.
+    const staleAcrossFactor = valuation.value.positions.some(({ stale }, index) => {
+      const holding = holdings[index];
+      if (stale === null || holding?.assetClass !== "option") return false;
+      const underlying = underlyingOf(holding);
+      return (underlying ? (factors.get(underlying) ?? []) : []).some(
+        ({ exDate }) => exDate > stale.session && exDate <= session.date,
+      );
+    });
+    if (staleAcrossFactor) return { ok: false, reason: "unpriced", session: session.date };
 
     const heldUnderlyings = new Set<string>();
     for (const holding of holdings) {

@@ -372,6 +372,43 @@ describe("an option position with no trade that session (docs/adr/0091 'The equi
     expect(stock.curve.pendingSettlement).toEqual([]);
   });
 
+  it("refuses the sessions after a split ex-dated past its last trade, never marking the stale price at the doubled quantity", async () => {
+    // A bare call bought 11/03 at its 11/03 close, a 2:1 split ex 12/03, no trade after 11/03.
+    const split = factor("2025-03-12", "0.5", openOf("2025-03-12"));
+    const curveOf = (factors: CorporateActionFactor[]) =>
+      buildEquityCurve(
+        input({
+          view: {
+            ...view(["30", "31", "15.5", "15.6", "15.7"], factors),
+            optionSeries: [callSeries],
+            optionPrices: [callPrice(SESSIONS[1] ?? "", "3.00")],
+          },
+          corporateActions: new Map([[STOCK, factors]]),
+          operations: [],
+          series: callFacts,
+          fills: [
+            fill({
+              ticker: CALL,
+              assetClass: "option",
+              expiry: CALL_EXPIRY,
+              price: decimal("3.000000"),
+              costsCentavos: 50,
+              operationId: null,
+            }),
+          ],
+        }),
+      );
+
+    expect(await curveOf([split])).toEqual({
+      ok: false,
+      reason: "unpriced",
+      session: SESSIONS[2],
+    });
+    const unsplit = await curveOf([]);
+    if (!unsplit.ok) throw new Error(`curve refused at ${unsplit.session}`);
+    expect(unsplit.curve.points.map((point) => point.pnl)).toEqual([-50, -50, -50]);
+  });
+
   it("refuses the session as unpriced when there is no fair value either", async () => {
     const result = await buildEquityCurve(
       input({
