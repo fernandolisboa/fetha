@@ -1,11 +1,13 @@
-import type { AnalysisFacts } from "@fetha/contracts";
-
 import { getDb } from "@/db/client";
 import type { CurrentUser } from "@/modules/auth";
 
 import { ForexBacktestSummariesRepository } from "./forex-backtest-summaries-repository";
 import { ForexIdeasRepository, type StoredForexIdeaRow } from "./forex-ideas-repository";
-import { forexResearchFacts, type ForexResearchIdeaFactsInput } from "./forex-research-facts";
+import {
+  forexResearchFacts,
+  type ForexResearchFactsResult,
+  type ForexResearchIdeaFactsInput,
+} from "./forex-research-facts";
 import { ForexRepository } from "./forex-repository";
 import { loadForexView } from "./forex-view-loader";
 import { readForexPair, type ForexPairReading } from "./pair-reading";
@@ -46,19 +48,15 @@ async function loadIdeaInput(
   return { idea, reading, summary: storedSummary?.summary ?? null, record };
 }
 
-export interface LoadedForexResearchFacts {
-  facts: AnalysisFacts;
-  // The idea ids actually behind `facts.ideas`, in the same order (docs/adr/0090 section 14): the
-  // caller's own id, for every position the model answers — an id dropped as unknown, foreign or
-  // not usable (an unrecognized strategy, say) is simply absent, never a placeholder.
-  ideaIds: readonly string[];
-}
+export type LoadedForexResearchFacts = ForexResearchFactsResult;
 
 // docs/adr/0090 section 14's facts loader: the session user's own ideas among the given ids
 // (unknown or foreign ids are silently dropped, `ForexIdeasRepository.byIds`), each cut at its
-// own signal bar, assembled by the pure `forexResearchFacts`. No idea order is imposed here: the
-// caller passes ids in the order it wants sent, and this returns facts in that same order,
-// skipping any idea that is not usable (an unrecognized strategy id).
+// own signal bar, assembled by the pure `forexResearchFacts`, which is the one place deciding
+// which position became which idea id (`ForexResearchFactsResult`) — this loader never recomputes
+// that decision itself. No idea order is imposed here: the caller passes ids in the order it
+// wants sent, and this returns facts in that same order, skipping any idea that is not usable (an
+// unrecognized strategy id).
 export async function loadForexResearchFacts(
   user: CurrentUser,
   ideaIds: readonly string[],
@@ -77,11 +75,6 @@ export async function loadForexResearchFacts(
       loadIdeaInput(forexRepository, summariesRepository, ideasRepository, idea),
     ),
   );
-  const usable = inputs.flatMap((entry, position) =>
-    entry === null ? [] : [{ entry, ideaId: ordered[position]?.id }],
-  );
-  return {
-    facts: forexResearchFacts({ ideas: usable.map((row) => row.entry) }),
-    ideaIds: usable.flatMap((row) => (row.ideaId === undefined ? [] : [row.ideaId])),
-  };
+  const usable = inputs.flatMap((entry) => (entry === null ? [] : [entry]));
+  return forexResearchFacts({ ideas: usable });
 }

@@ -72,4 +72,21 @@ describe("loadForexResearchFacts", () => {
     expect(ideasOf(loaded.facts)).toEqual([]);
     expect(loaded.ideaIds).toEqual([]);
   });
+
+  it("drops an idea that already has a score row (docs/adr/0090 section 14)", async () => {
+    const owner = await newUser("already-scored");
+    const repository = new ForexIdeasRepository(getDb(), owner);
+
+    const stored = await repository.storeIfNew(await buildFixtureIdea());
+    if (stored.status !== "stored") throw new Error("test setup: expected stored");
+    await repository.writeScore(
+      stored.idea.id,
+      { kind: "unscorable", reason: "expired" },
+      "test-engine",
+    );
+
+    const loaded = await loadForexResearchFacts(owner, [stored.idea.id]);
+    expect(ideasOf(loaded.facts)).toEqual([]);
+    expect(loaded.ideaIds).toEqual([]);
+  });
 });

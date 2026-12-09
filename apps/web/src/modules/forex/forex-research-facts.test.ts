@@ -103,15 +103,15 @@ describe("forexResearchFacts", () => {
   it("builds one entry per idea, in the given order", async () => {
     const first = await fixtureIdea();
     const second = { ...(await fixtureIdea()), pair: "GBPUSD" as StoredForexIdeaRow["pair"] };
-    const facts = forexResearchFacts({ ideas: [inputOf(first), inputOf(second)] });
-    const ideas = facts.ideas as IdeaFacts[];
+    const result = forexResearchFacts({ ideas: [inputOf(first), inputOf(second)] });
+    const ideas = result.facts.ideas as IdeaFacts[];
     expect(ideas.map((entry) => entry.pair)).toEqual(["EUR/USD", "GBP/USD"]);
   });
 
   it("sends the strategy id, evidence and rendered rules from the catalog, not the idea's own snapshot", async () => {
     const idea = await fixtureIdea();
-    const facts = forexResearchFacts({ ideas: [inputOf(idea)] });
-    const first = firstIdea(facts);
+    const result = forexResearchFacts({ ideas: [inputOf(idea)] });
+    const first = firstIdea(result.facts);
     expect(first.strategyId).toBe("fx-trend-sma-50-200");
     expect(first.evidence).toBe("evidência documentada");
     expect(first.rules).not.toBeNull();
@@ -119,39 +119,52 @@ describe("forexResearchFacts", () => {
 
   it("caps at 20 ideas even when given more", async () => {
     const idea = await fixtureIdea();
-    const facts = forexResearchFacts({
+    const result = forexResearchFacts({
       ideas: Array.from({ length: 25 }, () => inputOf(idea)),
     });
-    expect((facts.ideas as unknown[]).length).toBe(20);
+    expect((result.facts.ideas as unknown[]).length).toBe(20);
+    expect(result.ideaIds.length).toBe(20);
   });
 
-  it("drops an idea whose strategy id the catalog no longer has", async () => {
+  it("drops an idea whose strategy id the catalog no longer has, and its id along with it", async () => {
     const idea = await fixtureIdea();
-    const unknown = { ...idea, strategyId: "no-such-strategy" };
-    const facts = forexResearchFacts({ ideas: [inputOf(idea), inputOf(unknown)] });
-    expect((facts.ideas as unknown[]).length).toBe(1);
+    const unknown = { ...idea, id: "unknown-idea-id", strategyId: "no-such-strategy" };
+    const result = forexResearchFacts({ ideas: [inputOf(idea), inputOf(unknown)] });
+    expect((result.facts.ideas as unknown[]).length).toBe(1);
+    expect(result.ideaIds).toEqual([idea.id]);
+  });
+
+  it("returns ideaIds in the same order and count as facts.ideas, from one source", async () => {
+    const first = { ...(await fixtureIdea()), id: "idea-a" };
+    const unknown = { ...(await fixtureIdea()), id: "idea-b", strategyId: "no-such-strategy" };
+    const second = { ...(await fixtureIdea()), id: "idea-c" };
+    const result = forexResearchFacts({
+      ideas: [inputOf(first), inputOf(unknown), inputOf(second)],
+    });
+    expect(result.ideaIds).toEqual(["idea-a", "idea-c"]);
+    expect((result.facts.ideas as unknown[]).length).toBe(result.ideaIds.length);
   });
 
   describe("the backtest summary cut", () => {
     it("sends the summary when its dataThrough is at or before the idea's signal bar", async () => {
       const idea = await fixtureIdea();
       const onTime = fixtureSummary(idea.signalAt);
-      const facts = forexResearchFacts({ ideas: [inputOf(idea, { summary: onTime })] });
-      expect(firstIdea(facts).backtestSummary).not.toBeNull();
+      const result = forexResearchFacts({ ideas: [inputOf(idea, { summary: onTime })] });
+      expect(firstIdea(result.facts).backtestSummary).not.toBeNull();
     });
 
     it("drops the summary when its dataThrough is after the idea's signal bar", async () => {
       const idea = await fixtureIdea();
       const later = new Date(Date.parse(idea.signalAt) + 86_400_000).toISOString();
       const stale = fixtureSummary(later);
-      const facts = forexResearchFacts({ ideas: [inputOf(idea, { summary: stale })] });
-      expect(firstIdea(facts).backtestSummary).toBeNull();
+      const result = forexResearchFacts({ ideas: [inputOf(idea, { summary: stale })] });
+      expect(firstIdea(result.facts).backtestSummary).toBeNull();
     });
 
     it("sends null with no stored summary", async () => {
       const idea = await fixtureIdea();
-      const facts = forexResearchFacts({ ideas: [inputOf(idea, { summary: null })] });
-      expect(firstIdea(facts).backtestSummary).toBeNull();
+      const result = forexResearchFacts({ ideas: [inputOf(idea, { summary: null })] });
+      expect(firstIdea(result.facts).backtestSummary).toBeNull();
     });
   });
 
@@ -159,15 +172,15 @@ describe("forexResearchFacts", () => {
     it("reflects only the rows the loader already cut at the idea's signal_at", async () => {
       const idea = await fixtureIdea();
       const cutRows = [fixtureRecordRow({ scored: 2, pnlMinorSum: 1_000, pnlMinorAverage: 500 })];
-      const facts = forexResearchFacts({ ideas: [inputOf(idea, { record: cutRows })] });
-      const record = firstIdea(facts).record as { scored: string }[];
+      const result = forexResearchFacts({ ideas: [inputOf(idea, { record: cutRows })] });
+      const record = firstIdea(result.facts).record as { scored: string }[];
       expect(record).toEqual([expect.objectContaining({ scored: "2" })]);
     });
 
     it("sends null when the strategy has no scored rows yet", async () => {
       const idea = await fixtureIdea();
-      const facts = forexResearchFacts({ ideas: [inputOf(idea, { record: [] })] });
-      expect(firstIdea(facts).record).toBeNull();
+      const result = forexResearchFacts({ ideas: [inputOf(idea, { record: [] })] });
+      expect(firstIdea(result.facts).record).toBeNull();
     });
   });
 
@@ -175,7 +188,7 @@ describe("forexResearchFacts", () => {
     it("sends null when there is none, reflects it when there is", async () => {
       const idea = await fixtureIdea();
       const withoutReading = forexResearchFacts({ ideas: [inputOf(idea, { reading: null })] });
-      expect(firstIdea(withoutReading).reading).toBeNull();
+      expect(firstIdea(withoutReading.facts).reading).toBeNull();
 
       const reading: ForexPairReading = {
         session: idea.signalSession,
@@ -186,7 +199,7 @@ describe("forexResearchFacts", () => {
         atrPips: decimal("20"),
       };
       const withReading = forexResearchFacts({ ideas: [inputOf(idea, { reading })] });
-      expect(firstIdea(withReading).reading).toEqual({
+      expect(firstIdea(withReading.facts).reading).toEqual({
         trend: "up",
         momentum: "neutral",
         atrPips: "20,0 pips",
@@ -206,10 +219,10 @@ describe("forexResearchFacts", () => {
         stale: false,
       },
     };
-    const facts = forexResearchFacts({
+    const result = forexResearchFacts({
       ideas: [inputOf(withBrl, { summary: fixtureSummary(withBrl.signalAt) })],
     });
-    const sent = JSON.stringify(facts);
+    const sent = JSON.stringify(result.facts);
 
     expect(sent).not.toContain("R$");
     expect(sent).not.toContain("1357,50");

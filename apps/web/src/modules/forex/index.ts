@@ -31,11 +31,10 @@ export {
   type FindForexIdeasActionResult,
   type RefreshForexActionResult,
 } from "./actions";
-export type { ForexIdeaRecordRow } from "./forex-ideas-repository";
+export type { ForexGroupRecordRow, ForexIdeaRecordRow } from "./forex-ideas-repository";
 export {
   forexOpinionIdeaIds,
   groupForexOpinionCards,
-  MAX_FOREX_OPINION_IDEAS,
   type AskForexOpinionAction,
   type AskForexOpinionActionResult,
   type AskForexOpinionStatus,
@@ -53,6 +52,7 @@ export {
 export type { StoredForexBacktestSummary } from "./forex-backtest-summaries-repository";
 export type { ForexIdeasActionView } from "./forex-ideas-view";
 export {
+  getForexIdeaRecordByGroup,
   getMyForexBars,
   getMyForexChartBars,
   getMyForexDesk,

@@ -53,6 +53,7 @@ interface RecommendationsContextValue {
   flow: RecommendationsFlowState;
   refresh: ForexRefreshState;
   ideas: ForexIdeasActionView | null;
+  freshIds: readonly string[];
   start: () => void;
   stop: () => void;
   summaryStateFor: (strategyId: string, pair: ForexPair) => ForexSummaryCardState;
@@ -132,6 +133,11 @@ export function ForexRefreshProvider({
   } as RecommendationsFlowState);
   const [lastSync, setLastSync] = useState<RefreshForexActionResult | null>(null);
   const [ideas, setIdeas] = useState<ForexIdeasActionView | null>(null);
+  // The latest click's own new-idea ids (docs/adr/0090 section 14), kept independent of
+  // `ideas`/`openIdeas`: a `router.refresh()` that folds those ideas' rows into the server's own
+  // `openIdeas`, or the opinion action's own `revalidatePath`, must not make them unselectable or
+  // drop the "Pedir a opinião do Fetha" panel (`forexIdeaSections`' own `freshIds` argument).
+  const [freshIds, setFreshIds] = useState<readonly string[]>([]);
   const [overrides, setOverrides] = useState<Map<string, SummaryOverride>>(new Map());
   const opened = useRef(false);
   const syncRequestedFor = useRef<RecommendationsFlowState | null>(null);
@@ -228,7 +234,10 @@ export function ForexRefreshProvider({
       findForexIdeasAction()
         .then((result) => {
           if (superseded()) return;
-          if (result.status === "ok") setIdeas(result.view);
+          if (result.status === "ok") {
+            setIdeas(result.view);
+            setFreshIds(result.view.cards.filter((card) => card.isNew).map((card) => card.ideaId));
+          }
           if (result.status === "error" && result.error === "rate_limited") {
             dispatch({ type: "rate_limited" });
           } else {
@@ -339,8 +348,8 @@ export function ForexRefreshProvider({
 
   const refresh = useMemo(() => legacyRefreshState(flow, lastSync), [flow, lastSync]);
   const value = useMemo(
-    () => ({ flow, refresh, ideas, start, stop, summaryStateFor }),
-    [flow, refresh, ideas, start, stop, summaryStateFor],
+    () => ({ flow, refresh, ideas, freshIds, start, stop, summaryStateFor }),
+    [flow, refresh, ideas, freshIds, start, stop, summaryStateFor],
   );
   return (
     <RecommendationsContext.Provider value={value}>{children}</RecommendationsContext.Provider>
@@ -434,11 +443,12 @@ export function ForexIdeasSlot({
   verdicts: ReadonlyMap<string, ForexOpinionVerdictView>;
   askOpinion: AskForexOpinionAction;
 }) {
-  const { ideas, summaryStateFor } = useRecommendations();
+  const { ideas, freshIds, summaryStateFor } = useRecommendations();
   return (
     <ForexIdeas
       openIdeas={openIdeas}
       ideas={ideas}
+      freshIds={freshIds}
       summaryStateFor={summaryStateFor}
       verdicts={verdicts}
       askOpinion={askOpinion}

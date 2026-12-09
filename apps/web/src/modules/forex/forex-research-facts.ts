@@ -162,13 +162,24 @@ function ideaFacts(input: ForexResearchIdeaFactsInput): AnalysisFacts | null {
   };
 }
 
+export interface ForexResearchFactsResult {
+  facts: AnalysisFacts;
+  // The idea ids behind `facts.ideas`, in the same order and count (docs/adr/0090 section 14):
+  // the single source of which input became which position, so a future null in `ideaFacts`
+  // cannot shift `facts.ideas` out of step with a separately computed id list.
+  ideaIds: readonly string[];
+}
+
 // docs/adr/0090 section 14: the facts of a forex research, one entry per idea sent, in the order
 // given, at most `MAX_FOREX_RESEARCH_IDEAS_SENT`. Every leaf is a display string already cut at
 // the idea's own signal bar; a test asserts none of it is the user's money, risk setting or any id.
-export function forexResearchFacts(input: ForexResearchFactsInput): AnalysisFacts {
-  const ideas = input.ideas
-    .slice(0, MAX_FOREX_RESEARCH_IDEAS_SENT)
-    .map(ideaFacts)
-    .filter((entry): entry is AnalysisFacts => entry !== null);
-  return { ideas };
+export function forexResearchFacts(input: ForexResearchFactsInput): ForexResearchFactsResult {
+  const entries = input.ideas.slice(0, MAX_FOREX_RESEARCH_IDEAS_SENT).flatMap((entry) => {
+    const facts = ideaFacts(entry);
+    return facts === null ? [] : [{ facts, ideaId: entry.idea.id }];
+  });
+  return {
+    facts: { ideas: entries.map((entry) => entry.facts) },
+    ideaIds: entries.map((entry) => entry.ideaId),
+  };
 }

@@ -127,4 +127,39 @@ describe("forexIdeaSections", () => {
     const result = forexIdeaSections(open, clicked);
     expect(result.open.find((entry) => entry.ideaId === "idea-2")?.continuingAt).toBeNull();
   });
+
+  it("keeps the latest click's new ideas selectable (fresh) after a router.refresh() folds them into openIdeas", () => {
+    const clicked = cardsView([{ ideaId: "idea-2", isNew: true }]);
+    const freshIds = ["idea-2"];
+    const beforeFold = [openEntry("idea-1")];
+    const beforeResult = forexIdeaSections(beforeFold, clicked, freshIds);
+    expect(beforeResult.fresh.map((entry) => entry.ideaId)).toEqual(["idea-2"]);
+    expect(beforeResult.open.map((entry) => entry.ideaId)).toEqual(["idea-1"]);
+
+    const afterFold = [openEntry("idea-1"), openEntry("idea-2")];
+    const afterResult = forexIdeaSections(afterFold, clicked, freshIds);
+    expect(afterResult.fresh.map((entry) => entry.ideaId)).toEqual(["idea-2"]);
+    expect(afterResult.open.map((entry) => entry.ideaId)).toEqual(["idea-1"]);
+  });
+
+  it("never renders a selected idea twice between open and fresh", () => {
+    const clicked = cardsView([{ ideaId: "idea-2", isNew: true }]);
+    const freshIds = ["idea-2"];
+    const afterFold = [openEntry("idea-1"), openEntry("idea-2")];
+    const result = forexIdeaSections(afterFold, clicked, freshIds);
+    const openIds = new Set(result.open.map((entry) => entry.ideaId));
+    const freshIdsSeen = new Set(result.fresh.map((entry) => entry.ideaId));
+    for (const id of freshIdsSeen) expect(openIds.has(id)).toBe(false);
+  });
+
+  it("drops a fresh id from the selection once no source has it any more (vanished idea)", () => {
+    const result = forexIdeaSections([openEntry("idea-1")], null, ["idea-ghost"]);
+    expect(result.fresh).toEqual([]);
+  });
+
+  it("defaults freshIds to empty, matching the previous isNew-only behaviour when unset", () => {
+    const open = [openEntry("idea-1")];
+    const clicked = cardsView([{ ideaId: "idea-2", isNew: true }]);
+    expect(forexIdeaSections(open, clicked)).toEqual(forexIdeaSections(open, clicked, ["idea-2"]));
+  });
 });

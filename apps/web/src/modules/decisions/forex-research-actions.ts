@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { AnalysisVerdictDecision, ForexResearchAlert } from "@fetha/contracts";
+import { MAX_FOREX_RESEARCH_IDEAS_SENT } from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
 import { loadForexResearchFacts } from "@/modules/forex";
@@ -16,19 +16,15 @@ import {
 
 import { createAnthropicAnalysisClient } from "./analysis-model";
 import { MONTHLY_ANALYSIS_CAP } from "./analyses-repository";
+import { toForexOpinionVerdictView, type ForexOpinionVerdictView } from "./forex-research-view";
 import { requestForexResearch } from "./forex-research-service";
 import { t } from "./strings";
 
 const REQUEST_RATE_LIMIT = { windowSeconds: 60, max: 3 };
 
-const ideaIdsSchema = z.array(z.uuid()).min(1).max(20);
+const ideaIdsSchema = z.array(z.uuid()).min(1).max(MAX_FOREX_RESEARCH_IDEAS_SENT);
 
-export interface ForexOpinionVerdictView {
-  ideaId: string;
-  verdict: AnalysisVerdictDecision;
-  justification: string;
-  alerts: string[];
-}
+export type { ForexOpinionVerdictView };
 
 export type AskForexOpinionStatus =
   | "ok"
@@ -115,12 +111,7 @@ export async function askForexOpinionAction(
     return {
       status: "ok",
       overview: result.overview,
-      verdicts: result.verdicts.map((verdict) => ({
-        ideaId: verdict.ideaId,
-        verdict: verdict.verdict,
-        justification: verdict.justification,
-        alerts: verdict.alerts.map((alert: ForexResearchAlert) => t.forexResearch.alerts[alert]),
-      })),
+      verdicts: result.verdicts.map(toForexOpinionVerdictView),
     };
   });
 }

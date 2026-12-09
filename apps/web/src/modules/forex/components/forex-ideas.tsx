@@ -17,17 +17,19 @@ import { ForexIdeaCard, ForexIdeaOpenBadge, ForexIdeaOutcomeRow } from "./forex-
 export function ForexIdeas({
   openIdeas,
   ideas,
+  freshIds,
   summaryStateFor,
   verdicts,
   askOpinion,
 }: {
   openIdeas: readonly ForexOpenIdeaEntry[];
   ideas: ForexIdeasActionView | null;
+  freshIds: readonly string[];
   summaryStateFor: (strategyId: string, pair: ForexPair) => ForexSummaryCardState;
   verdicts: ReadonlyMap<string, ForexOpinionVerdictView>;
   askOpinion: AskForexOpinionAction;
 }) {
-  const { open, fresh } = forexIdeaSections(openIdeas, ideas);
+  const { open, fresh } = forexIdeaSections(openIdeas, ideas, freshIds);
   const outcomes = ideas?.outcomes ?? [];
   if (open.length === 0 && fresh.length === 0 && outcomes.length === 0) return null;
 

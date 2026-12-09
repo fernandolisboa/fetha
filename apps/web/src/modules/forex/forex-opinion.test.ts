@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { MAX_FOREX_RESEARCH_IDEAS_SENT } from "@fetha/contracts";
 
 import {
   forexOpinionIdeaIds,
   groupForexOpinionCards,
-  MAX_FOREX_OPINION_IDEAS,
   type ForexOpinionVerdictView,
 } from "./forex-opinion";
 import type { ForexNewIdeaEntry } from "./forex-ideas-order";
@@ -31,12 +31,12 @@ describe("forexOpinionIdeaIds", () => {
     expect(forexOpinionIdeaIds(ideas)).toEqual(["a", "b", "c"]);
   });
 
-  it("caps at MAX_FOREX_OPINION_IDEAS", () => {
+  it("caps at MAX_FOREX_RESEARCH_IDEAS_SENT", () => {
     const ideas = Array.from({ length: 25 }, (_, index) => fresh(`idea-${String(index)}`));
     const ids = forexOpinionIdeaIds(ideas);
-    expect(ids).toHaveLength(MAX_FOREX_OPINION_IDEAS);
+    expect(ids).toHaveLength(MAX_FOREX_RESEARCH_IDEAS_SENT);
     expect(ids[0]).toBe("idea-0");
-    expect(ids.at(-1)).toBe(`idea-${String(MAX_FOREX_OPINION_IDEAS - 1)}`);
+    expect(ids.at(-1)).toBe(`idea-${String(MAX_FOREX_RESEARCH_IDEAS_SENT - 1)}`);
   });
 });
 

@@ -42,14 +42,13 @@ export {
   askForexOpinionAction,
   type AskForexOpinionActionResult,
   type AskForexOpinionStatus,
-  type ForexOpinionVerdictView,
 } from "./forex-research-actions";
 export {
   type ForexVerdictRecordRow,
   type NewForexIdeaVerdict,
   type StoredForexIdeaVerdict,
-  type StoredForexResearch,
 } from "./forex-research-repository";
+export { type ForexOpinionVerdictView } from "./forex-research-view";
 export { getMyForexVerdicts, getMyForexVerdictRecord } from "./queries";
 export {
   deletePaperPortfolioAction,

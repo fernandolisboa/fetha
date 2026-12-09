@@ -496,12 +496,12 @@ export const researchIdeaScores = pgTable(
 // Fetha's verdict on one forex idea (docs/adr/0090 section 14), one row per idea answered by one
 // "Pedir a opinião do Fetha" click: append-only (the `forex_idea_verdicts_no_update` trigger,
 // reusing `research_rows_immutable()`, hand-appended to the generated migration the same way
-// `research_ideas_no_update` does). The composite foreign key binds this row's own `user_id` to
-// the idea's, over `forex_ideas_id_user_id_idx`, so a verdict can never be attached to another
-// user's idea even if a caller passed a foreign `ideaId` by mistake. `analysis_request_id` is not
-// a composite foreign key to `analysis_requests`: a request answers many ideas, so the unique key
-// below is on the pair, not on the request alone, mirroring `suggestion_researches`' own single
-// link but split one row per idea rather than one row per idea's own table.
+// `research_ideas_no_update` does). Two composite foreign keys bind this row's own `user_id` both
+// to the idea's (over `forex_ideas_id_user_id_idx`) and to the request's (over
+// `analysis_requests_id_user_id_idx`, like `suggestion_researches`' own link), so a verdict can
+// never be attached to another user's idea or request even if a caller passed a foreign id by
+// mistake. A request answers many ideas, so the unique key below is on the
+// (`analysis_request_id`, `idea_id`) pair, not on the request alone.
 export const forexIdeaVerdicts = pgTable(
   "forex_idea_verdicts",
   {
@@ -511,9 +511,7 @@ export const forexIdeaVerdicts = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    analysisRequestId: text("analysis_request_id")
-      .notNull()
-      .references(() => analysisRequests.id),
+    analysisRequestId: text("analysis_request_id").notNull(),
     ideaId: text("idea_id").notNull(),
     position: integer("position").notNull(),
     verdict: text("verdict").notNull(),
@@ -537,6 +535,11 @@ export const forexIdeaVerdicts = pgTable(
       columns: [table.ideaId, table.userId],
       foreignColumns: [forexIdeas.id, forexIdeas.userId],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "forex_idea_verdicts_request_id_user_id_fk",
+      columns: [table.analysisRequestId, table.userId],
+      foreignColumns: [analysisRequests.id, analysisRequests.userId],
+    }),
     check("forex_idea_verdicts_position_check", sql`${table.position} >= 0`),
     check(
       "forex_idea_verdicts_verdict_check",

@@ -1,5 +1,5 @@
 {
-  "id": "99cc50d1-2bf3-4ed9-9b0d-282c2ee5856a",
+  "id": "4017779d-07f2-4899-a6c8-295cdc68059e",
   "prevId": "c73c6a61-aea7-465a-94ae-2f74f06a9f10",
   "version": "7",
   "dialect": "postgresql",
@@ -2207,19 +2207,6 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "forex_idea_verdicts_analysis_request_id_analysis_requests_id_fk": {
-          "name": "forex_idea_verdicts_analysis_request_id_analysis_requests_id_fk",
-          "tableFrom": "forex_idea_verdicts",
-          "tableTo": "analysis_requests",
-          "columnsFrom": [
-            "analysis_request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "forex_idea_verdicts_idea_id_user_id_fk": {
           "name": "forex_idea_verdicts_idea_id_user_id_fk",
           "tableFrom": "forex_idea_verdicts",
@@ -2233,6 +2220,21 @@
             "user_id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "forex_idea_verdicts_request_id_user_id_fk": {
+          "name": "forex_idea_verdicts_request_id_user_id_fk",
+          "tableFrom": "forex_idea_verdicts",
+          "tableTo": "analysis_requests",
+          "columnsFrom": [
+            "analysis_request_id",
+            "user_id"
+          ],
+          "columnsTo": [
+            "id",
+            "user_id"
+          ],
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },

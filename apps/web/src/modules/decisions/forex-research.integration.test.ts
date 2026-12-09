@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ForexResearchOutput } from "@fetha/contracts";
 
@@ -13,7 +14,9 @@ import { AnalysesRepository } from "./analyses-repository";
 import type { AnalysisModelClient, AnalysisModelReply } from "./analysis-model";
 import { ForexResearchRepository } from "./forex-research-repository";
 import { requestForexResearch } from "./forex-research-service";
-import { analysisRequests } from "./schema";
+import { analysisRequests, forexIdeaVerdicts } from "./schema";
+
+const immutable: unknown = expect.stringMatching(/immutable/);
 
 const createdEmails: string[] = [];
 
@@ -96,9 +99,8 @@ describe("requestForexResearch (end to end)", () => {
     expect(result.overview).toBe(goodOutputFor().overview);
 
     const repository = new ForexResearchRepository(getDb(), owner);
-    const stored = await repository.latest();
-    expect(stored?.verdicts).toHaveLength(1);
-    expect(stored?.verdicts[0]).toMatchObject({ ideaId, verdict: "enter" });
+    const stored = await repository.latestPerIdea([ideaId]);
+    expect(stored.get(ideaId)).toMatchObject({ ideaId, verdict: "enter" });
   });
 
   it("stores no verdict when the reply is rejected, but still counts it toward the cap", async () => {
@@ -168,7 +170,6 @@ describe("ForexResearchRepository isolation", () => {
     const otherRepository = new ForexResearchRepository(getDb(), other);
     const otherVerdicts = await otherRepository.latestPerIdea([ideaId]);
     expect(otherVerdicts.size).toBe(0);
-    expect(await otherRepository.latest()).toBeNull();
   });
 
   it("cannot attach a verdict to another user's idea: the composite foreign key rejects it", async () => {
@@ -213,5 +214,76 @@ describe("ForexResearchRepository isolation", () => {
         ],
       }),
     ).rejects.toThrow();
+  });
+
+  it("cannot attach a verdict to another user's analysis request: the composite foreign key rejects it", async () => {
+    const owner = await insertBareUser("iso-write-request-owner");
+    const other = await insertBareUser("iso-write-request-other");
+    const ideaId = await seedForexIdea(other);
+
+    const [ownRequest] = await getDb()
+      .insert(analysisRequests)
+      .values({
+        userId: owner.id,
+        subjectKind: "forex_research",
+        subjectId: crypto.randomUUID(),
+        inputs: { subject: "forex_research", facts: { ideas: [] } },
+        promptVersion: "forex-research@1",
+        model: "footprint",
+      })
+      .returning({ id: analysisRequests.id });
+    if (!ownRequest) throw new Error("test setup: no request row");
+
+    const repository = new ForexResearchRepository(getDb(), other);
+    await expect(
+      repository.storeAccepted({
+        requestId: ownRequest.id,
+        completion: {
+          outcome: "accepted",
+          output: { overview: "x", ideas: [] },
+          reason: null,
+          model: "footprint",
+          inputTokens: 1,
+          outputTokens: 1,
+        },
+        verdicts: [
+          {
+            ideaId,
+            position: 0,
+            verdict: "enter",
+            justification: "x",
+            alerts: [],
+            inputsCited: ["ideas.0"],
+          },
+        ],
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("refuses to edit a stored verdict: the append-only trigger rejects the update", async () => {
+    const owner = await insertBareUser("append-only");
+    const ideaId = await seedForexIdea(owner);
+
+    const result = await requestForexResearch(
+      {
+        db: getDb(),
+        user: owner,
+        client: clientReplying(goodOutputFor()),
+        model: "claude-opus-5-5",
+        family: "opus",
+        loadFacts: (ids) => loadForexResearchFacts(owner, ids),
+      },
+      { ideaIds: [ideaId] },
+    );
+    if (result.status !== "accepted") throw new Error("expected accepted");
+    const [verdict] = result.verdicts;
+    if (!verdict) throw new Error("expected a stored verdict");
+
+    await expect(
+      getDb()
+        .update(forexIdeaVerdicts)
+        .set({ justification: "edited" })
+        .where(eq(forexIdeaVerdicts.id, verdict.id)),
+    ).rejects.toMatchObject({ cause: { message: immutable } });
   });
 });

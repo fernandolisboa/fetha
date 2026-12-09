@@ -15,8 +15,8 @@ CREATE TABLE "forex_idea_verdicts" (
 --> statement-breakpoint
 ALTER TABLE "analysis_requests" DROP CONSTRAINT "analysis_requests_subject_kind_check";--> statement-breakpoint
 ALTER TABLE "forex_idea_verdicts" ADD CONSTRAINT "forex_idea_verdicts_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "forex_idea_verdicts" ADD CONSTRAINT "forex_idea_verdicts_analysis_request_id_analysis_requests_id_fk" FOREIGN KEY ("analysis_request_id") REFERENCES "public"."analysis_requests"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "forex_idea_verdicts" ADD CONSTRAINT "forex_idea_verdicts_idea_id_user_id_fk" FOREIGN KEY ("idea_id","user_id") REFERENCES "public"."forex_ideas"("id","user_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "forex_idea_verdicts" ADD CONSTRAINT "forex_idea_verdicts_request_id_user_id_fk" FOREIGN KEY ("analysis_request_id","user_id") REFERENCES "public"."analysis_requests"("id","user_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "forex_idea_verdicts_request_id_idea_id_idx" ON "forex_idea_verdicts" USING btree ("analysis_request_id","idea_id");--> statement-breakpoint
 CREATE INDEX "forex_idea_verdicts_user_id_idea_id_created_at_idx" ON "forex_idea_verdicts" USING btree ("user_id","idea_id","created_at");--> statement-breakpoint
 ALTER TABLE "analysis_requests" ADD CONSTRAINT "analysis_requests_subject_kind_check" CHECK ("analysis_requests"."subject_kind" in ('signal', 'contemplated_operation', 'held_operation', 'backtest_run', 'suggestion', 'research', 'forex_research'));--> statement-breakpoint
