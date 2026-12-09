@@ -305,6 +305,44 @@ describe("the nightly rebalance step (docs/adr/0093 'When a proposal is due')", 
     expect(await marker()).toBeNull();
   });
 
+  it("re-proposes the period's calendar rebalance the next night when a same-calendar edit superseded it", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("calendar-edit");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    const [first, second] = market.sessions;
+    if (!first || !second) throw new Error("test setup: sessions missing");
+    await evaluateRebalances(getDb(), first);
+
+    await saveRebalanceTargetAction({
+      portfolioId: paper.id,
+      form: form(market, {
+        assets: [
+          { ticker: market.first, percent: "70" },
+          { ticker: market.second, percent: "30" },
+        ],
+      }),
+    });
+    const [target] = await getDb()
+      .select({ session: rebalanceTargets.lastCalendarCheckSession })
+      .from(rebalanceTargets)
+      .where(eq(rebalanceTargets.portfolioId, paper.id));
+    expect(target?.session).toBeNull();
+
+    expect((await evaluateRebalances(getDb(), second)).proposalsWritten).toBe(1);
+    expect(
+      (await proposalRows(paper.id)).map(({ session, trigger, status }) => ({
+        session,
+        trigger,
+        status,
+      })),
+    ).toEqual([
+      { session: first, trigger: "calendar", status: "superseded" },
+      { session: second, trigger: "calendar", status: "open" },
+    ]);
+  });
+
   it("checks a band nightly, one proposal per session, the newer superseding the older", async () => {
     const market = await seedTwoTickers();
     const owner = await signUp("band");

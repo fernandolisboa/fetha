@@ -63,7 +63,9 @@ and is not archived:
   (an annual Magic Formula target in June) proposes the next night instead of waiting for
   January. Saving a target with a different calendar resets the column to `null` (the new
   calendar proposes the next night); saving any other change keeps it, so editing a weight does
-  not add a second calendar proposal in the period. The engine is called with band `"0"`, so any
+  not add a second calendar proposal in the period, unless the save superseded the period's
+  open calendar proposal ("Stale proposals"): then it also resets the column to `null`, so the
+  next night re-proposes against the edited target instead of leaving the period without one. The engine is called with band `"0"`, so any
   published drift rebalances (ADR-0086 step 1).
 - **Band.** Checked every night with the target's band.
 - Both set: the calendar wins while its period is unchecked (trigger `calendar`); every other

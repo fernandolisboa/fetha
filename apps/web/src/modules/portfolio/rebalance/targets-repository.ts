@@ -78,8 +78,21 @@ export class RebalanceTargetsRepository extends UserScopedRepository {
       );
   }
 
+  async resetCalendarCheck(portfolio: PortfolioRef, executor: Executor = this.db): Promise<void> {
+    await executor
+      .update(rebalanceTargets)
+      .set({ lastCalendarCheckSession: null })
+      .where(
+        and(
+          eq(rebalanceTargets.portfolioId, portfolio.id),
+          eq(rebalanceTargets.userId, this.userId),
+        ),
+      );
+  }
+
   // docs/adr/0093 "When a proposal is due": a changed calendar starts unchecked, so the new
-  // calendar's first proposal comes on the next evaluation; any other edit keeps the period's check.
+  // calendar's first proposal comes on the next evaluation; any other edit keeps the period's check
+  // (the caller resets it when the edit superseded the period's calendar proposal).
   async save(
     portfolio: PortfolioRef,
     target: RebalanceTarget,

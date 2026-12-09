@@ -82,7 +82,8 @@ async function unknownTicker(db: Database, target: RebalanceTarget): Promise<str
 }
 
 // docs/adr/0093 "Stale proposals": a proposal computed against the old target is no longer the
-// one to act on.
+// one to act on. Superseding the period's calendar proposal reopens the period ("When a proposal
+// is due"), so the next night proposes against the edited target.
 async function replaceTarget(
   db: Database,
   user: ScopedUser,
@@ -90,8 +91,13 @@ async function replaceTarget(
   target: RebalanceTarget,
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    await new RebalanceTargetsRepository(db, user).save(portfolio, target, tx);
-    await new RebalanceProposalsRepository(db, user).supersedeOpen(portfolio, {}, tx);
+    const targets = new RebalanceTargetsRepository(db, user);
+    const proposals = new RebalanceProposalsRepository(db, user);
+    await targets.save(portfolio, target, tx);
+    if ((await proposals.supersedeOpen(portfolio, { trigger: "calendar" }, tx)) > 0) {
+      await targets.resetCalendarCheck(portfolio, tx);
+    }
+    await proposals.supersedeOpen(portfolio, {}, tx);
   });
 }
 
