@@ -159,6 +159,19 @@ describe("buildEquityCurve (docs/adr/0091 'The equity curve')", () => {
     expect(result.curve.benchmarks.cdi).toHaveLength(3);
   });
 
+  it("leaves CDI out when a session's previous-session rate is missing, never carrying a stale one", async () => {
+    const gappy = view(["30", "31", "29.5", "32", "33"]);
+    const result = await buildEquityCurve(
+      input({
+        view: { ...gappy, macro: gappy.macro.filter((point) => point.date !== SESSIONS[2]) },
+        fills: [fill({})],
+      }),
+    );
+    if (!result.ok) throw new Error("curve refused");
+    expect(result.curve.benchmarks.cdi).toBeNull();
+    expect(result.curve.benchmarks.ibov).not.toBeNull();
+  });
+
   it("warns of a close-to-close move beyond 25% on a held underlying with no factor that day", async () => {
     const result = await buildEquityCurve(
       input({ view: view(["30", "31", "15.5", "15.6", "15.7"]), fills: [fill({})] }),

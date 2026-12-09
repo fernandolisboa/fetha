@@ -158,8 +158,9 @@ calendar.
   no visible price at all has no fair value either: that session is refused as `unpriced` rather
   than totalled at zero.
 - **Window.** It starts one session before the first fill, so the first session has a previous
-  close (split warning) and a visible CDI point. A session with no visible CDI rate makes the CDI
-  benchmark `null` rather than flat. A missing `IBOV11` close carries the last one forward.
+  close (split warning) and a visible CDI point. A session whose CDI point dated the previous
+  session is not visible at its close makes the CDI benchmark `null`, rather than flat or
+  compounded at an older, stale rate. A missing `IBOV11` close carries the last one forward.
 - **Measured budget.** 500 sessions with a 4-leg option operation build in about 1.5 s against
   the local Postgres (budget 8 s; `paper-equity-curve.performance.integration.test.ts`).
 - **Route.** `GET /api/portfolios/[id]/equity-curve`, 10 reads a minute per account, cross-site

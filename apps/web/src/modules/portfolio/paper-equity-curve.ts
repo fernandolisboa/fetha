@@ -90,10 +90,26 @@ function candlesBySession(view: MarketView): Map<string, Candle[]> {
   return bySession;
 }
 
-function cdiRateAt(view: MarketView, at: TradingSession["close"]): DecimalString | null {
+function previousSessions(calendar: readonly TradingSession[]): Map<string, TradingSession> {
+  const previousOf = new Map<string, TradingSession>();
+  calendar.forEach((session, index) => {
+    const previous = calendar[index - 1];
+    if (previous) previousOf.set(session.date, previous);
+  });
+  return previousOf;
+}
+
+// The rate that accrues into `session` is the one dated the session before, which SGS publishes
+// by `session`'s close. Any other visible point would carry a stale rate, so none is used.
+function cdiRateAt(
+  view: MarketView,
+  session: TradingSession,
+  previous: TradingSession | undefined,
+): DecimalString | null {
   let latest: MarketView["macro"][number] | null = null;
   for (const point of view.macro) {
-    if (point.series !== "cdi" || !isAtOrBefore(point.asOf, at)) continue;
+    if (point.series !== "cdi" || point.date !== previous?.date) continue;
+    if (!isAtOrBefore(point.asOf, session.close)) continue;
     if (latest === null || !isAtOrBefore(point.asOf, latest.asOf)) latest = point;
   }
   return latest?.annualRate ?? null;
@@ -199,9 +215,10 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   }));
 
   const start = equities[0] ?? input.startingCashCentavos;
+  const previousOf = previousSessions(view.calendar);
   const cdi = cdiBenchmark(
     start,
-    marks.map((mark) => cdiRateAt(view, mark.session.close)),
+    marks.map((mark) => cdiRateAt(view, mark.session, previousOf.get(mark.session.date))),
   );
   const ibov = ibovBenchmark(
     start,
@@ -216,23 +233,18 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
     curve: {
       points,
       benchmarks: { cdi: cdi as Centavos[] | null, ibov: ibov as Centavos[] | null },
-      splitWarnings: splitWarnings(view, candles, marks, input.corporateActions),
+      splitWarnings: splitWarnings(previousOf, candles, marks, input.corporateActions),
       noProventos: true,
     },
   };
 }
 
 function splitWarnings(
-  view: MarketView,
+  previousOf: ReadonlyMap<string, TradingSession>,
   candles: ReadonlyMap<string, readonly Candle[]>,
   marks: readonly SessionMark[],
   corporateActions: ReadonlyMap<string, readonly CorporateActionFactor[]>,
 ): SplitWarning[] {
-  const previousOf = new Map<string, TradingSession>();
-  view.calendar.forEach((session, index) => {
-    const previous = view.calendar[index - 1];
-    if (previous) previousOf.set(session.date, previous);
-  });
   const warnings: SplitWarning[] = [];
   for (const { session, heldUnderlyings } of marks) {
     const previous = previousOf.get(session.date);
