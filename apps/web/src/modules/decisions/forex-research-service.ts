@@ -80,7 +80,8 @@ export async function requestForexResearch(
   const toAsk = input.ideaIds.filter((id) => !alreadyVerdicted.has(id));
   if (toAsk.length === 0) return { status: "not_ready" };
 
-  const loadFacts = deps.loadFacts ?? (() => Promise.resolve({ facts: { ideas: [] }, ideaIds: [] }));
+  const loadFacts =
+    deps.loadFacts ?? (() => Promise.resolve({ facts: { ideas: [] }, ideaIds: [] }));
   const loaded = await loadFacts(toAsk);
   if (loaded.ideaIds.length === 0) return { status: "not_ready" };
   if (deps.mustStartBy !== undefined && (deps.clock ?? Date.now)() > deps.mustStartBy) {
