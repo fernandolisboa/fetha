@@ -340,7 +340,7 @@ describe("factorsVisibleAt (docs/adr/0091 'Point in time')", () => {
         ["PETR4", [early, late]],
         ["VALE3", []],
       ]),
-      "2026-09-03T13:00:00.000Z" as never,
+      "2026-09-03T13:00:00.000Z",
     );
     expect(visible.get("PETR4")).toEqual([early]);
     expect(visible.get("VALE3")).toEqual([]);
