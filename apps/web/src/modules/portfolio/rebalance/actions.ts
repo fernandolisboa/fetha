@@ -22,6 +22,7 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 import { isMarketIndex, latestCandle } from "@/modules/market-data";
 
 import { idSchema } from "../id-schema";
@@ -168,7 +169,8 @@ const previewInputSchema = z.strictObject({
 });
 
 // "Calcular agora" (docs/adr/0093): at the latest closed session, every published drift
-// rebalanced (band "0"), the contribution added to cash. Computed and returned, never stored.
+// rebalanced (band "0"), the contribution added to cash. Computed and returned, never stored; it
+// reads holdings, so it is logged as a portfolio read ("LGPD").
 export async function previewRebalanceAction(input: unknown): Promise<PreviewRebalanceResult> {
   const parsed = previewInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", error: "invalid_input" };
@@ -186,6 +188,7 @@ export async function previewRebalanceAction(input: unknown): Promise<PreviewReb
     }
     const portfolio = await new PortfoliosRepository(db, user).resolve(parsed.data.portfolioId);
     if (!portfolio) return { status: "error", error: "not_found" };
+    await recordAccess("portfolio_read");
     const target = await new RebalanceTargetsRepository(db, user).forPortfolio(portfolio);
     if (!target) return { status: "error", error: "not_found" };
     const window = await paperEntryWindow(db);
@@ -271,7 +274,9 @@ async function resolveWithFills(
   return { status: "ok", portfolioId: write.portfolio.id };
 }
 
-const pricesSchema = z.record(z.string().min(1).max(32), z.string().max(32));
+const pricesSchema = z
+  .record(tickerSchema, z.string().max(32))
+  .refine((prices) => Object.keys(prices).length <= MAX_TRADES);
 const applyInputSchema = z.strictObject({ proposalId: idSchema, prices: pricesSchema.optional() });
 
 // "Aplicar" (docs/adr/0093): the trades as paper fills, priced like every paper fill (ADR-0085):
@@ -279,16 +284,16 @@ const applyInputSchema = z.strictObject({ proposalId: idSchema, prices: pricesSc
 export async function applyRebalanceProposalAction(input: unknown): Promise<ResolveProposalResult> {
   const parsed = applyInputSchema.safeParse(input);
   if (!parsed.success) return { status: "error", error: "invalid_input" };
-  const typed = new Map<string, DecimalString>();
-  for (const [ticker, raw] of Object.entries(parsed.data.prices ?? {})) {
-    if (raw.trim() === "") continue;
-    const price = parsePriceInput(raw);
-    if (price === null) return { status: "error", error: "invalid_input" };
-    typed.set(ticker, price);
-  }
 
   return withAuthenticatedAction(async (): Promise<ResolveProposalResult> => {
     const user = await requireUser();
+    const typed = new Map<string, DecimalString>();
+    for (const [ticker, raw] of Object.entries(parsed.data.prices ?? {})) {
+      if (raw.trim() === "") continue;
+      const price = parsePriceInput(raw);
+      if (price === null) return { status: "error", error: "invalid_input" };
+      typed.set(ticker, price);
+    }
     const db = getDb();
     if (await rateLimited(db, user.email, "portfolio/rebalance-resolve", RESOLVE_RATE_LIMIT)) {
       return { status: "error", error: "rate_limited" };

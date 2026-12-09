@@ -25,6 +25,7 @@ import {
 } from "@/db/test/paper-market";
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
+import { accessLog } from "@/modules/audit/schema";
 
 import { fills, rebalanceProposals, rebalanceTargets } from "../schema";
 import type { TargetForm } from "./target-form";
@@ -589,6 +590,57 @@ describe("stale proposals (docs/adr/0093 'Stale proposals')", () => {
     expect(
       (await proposalRows(paper.id)).map(({ session, status }) => ({ session, status })),
     ).toEqual([{ session: third, status: "open" }]);
+  });
+});
+
+describe("the actions' edges (docs/adr/0093 'LGPD')", () => {
+  it("Calcular agora logs a portfolio read, and nothing for another user's portfolio", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("preview-access");
+    const other = await signUp("preview-access-other");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    const [first] = market.sessions;
+    if (!first) throw new Error("test setup: sessions missing");
+    afterCloseOf(first);
+    const reads = (userId: string) =>
+      getDb()
+        .select({ id: accessLog.id })
+        .from(accessLog)
+        .where(and(eq(accessLog.userId, userId), eq(accessLog.event, "portfolio_read")));
+
+    expect(await previewRebalanceAction({ portfolioId: paper.id, contribution: "" })).toMatchObject(
+      { status: "ok" },
+    );
+    expect(await reads(owner.id)).toHaveLength(1);
+
+    currentUser = other;
+    expect(await previewRebalanceAction({ portfolioId: paper.id, contribution: "" })).toEqual({
+      status: "error",
+      error: "not_found",
+    });
+    expect(await reads(other.id)).toHaveLength(0);
+  });
+
+  it("Aplicar refuses typed prices keyed by anything but a ticker, or for too many tickers", async () => {
+    const owner = await signUp("apply-prices");
+    currentUser = owner;
+    const proposalId = crypto.randomUUID();
+    expect(
+      await applyRebalanceProposalAction({ proposalId, prices: { "not a ticker": "30,00" } }),
+    ).toEqual({ status: "error", error: "invalid_input" });
+    const tooMany = Object.fromEntries(
+      Array.from({ length: 201 }, (_, index) => [`TICK${String(index).padStart(3, "0")}`, "1"]),
+    );
+    expect(await applyRebalanceProposalAction({ proposalId, prices: tooMany })).toEqual({
+      status: "error",
+      error: "invalid_input",
+    });
+    expect(await applyRebalanceProposalAction({ proposalId, prices: { PETR4: "30,00" } })).toEqual({
+      status: "error",
+      error: "not_found",
+    });
   });
 });
 
