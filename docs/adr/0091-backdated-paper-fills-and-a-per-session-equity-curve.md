@@ -143,3 +143,22 @@ calendar.
   window loader and the `fillAt` pricing, so a backdated fill, a forward paper fill and a
   backtest fill of the same leg agree.
 - Moving fills between portfolios, proventos, and backfilling older years stay out of scope.
+
+## Implementation notes (#406)
+
+- **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the earliest
+  option leg's expiry); `not_a_session` and `not_in_past` apply to `e` as to `s`.
+- **The curve loads only the held option series.** `loadMarketView` takes an optional
+  `optionTickers` list. The curve passes the series the portfolio holds, so a liquid chain over
+  500 sessions stays under the option price row cap. The engine prices a leg from its own series,
+  so the marks are the same.
+- **Window.** It starts one session before the first fill, so the first session has a previous
+  close (split warning) and a visible CDI point. A session with no visible CDI rate makes the CDI
+  benchmark `null` rather than flat. A missing `IBOV11` close carries the last one forward.
+- **Measured budget.** 500 sessions with a 4-leg option operation build in about 1.5 s against
+  the local Postgres (budget 8 s; `paper-equity-curve.performance.integration.test.ts`).
+- **Route.** `GET /api/portfolios/[id]/equity-curve`, 10 reads a minute per account, cross-site
+  requests refused, logged as a portfolio read.
+- **Backdated studies stay studies.** Grouping refuses to mix `paper_backdated` fills with any
+  other fill in one operation, so a study cannot be regrouped into an operation that carries
+  decisions.
