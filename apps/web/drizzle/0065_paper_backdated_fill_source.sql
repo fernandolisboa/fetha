@@ -1,0 +1,2 @@
+ALTER TABLE "fills" DROP CONSTRAINT "fills_source_check";--> statement-breakpoint
+ALTER TABLE "fills" ADD CONSTRAINT "fills_source_check" CHECK ("fills"."source" in ('manual', 'b3_import', 'settlement', 'paper', 'paper_backdated'));

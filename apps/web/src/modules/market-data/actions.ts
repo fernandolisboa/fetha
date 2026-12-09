@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { tickerPrefixQuerySchema } from "@fetha/contracts";
+import { sessionDateSchema, tickerPrefixQuerySchema } from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
@@ -20,7 +20,12 @@ import {
 const MAX_SEARCH_RESULTS = 20;
 const SEARCH_RATE_LIMIT = { windowSeconds: 10, max: 30 };
 
-const searchInputSchema = z.strictObject({ query: tickerPrefixQuerySchema });
+// `session` lists the cycles alive on a past session (a backdated simulation, docs/adr/0092);
+// without it, the ones alive today.
+const searchInputSchema = z.strictObject({
+  query: tickerPrefixQuerySchema,
+  session: sessionDateSchema.optional(),
+});
 
 export type SearchOptionSeriesResult =
   | { status: "ok"; results: OptionSeriesSearchResult[] }
@@ -30,6 +35,7 @@ export type SearchOptionSeriesResult =
 // the palette cannot become an anonymous query endpoint on the registry.
 export async function searchOptionSeriesAction(input: {
   query: string;
+  session?: string;
 }): Promise<SearchOptionSeriesResult> {
   const parsed = searchInputSchema.safeParse(input);
   if (!parsed.success) {
@@ -52,7 +58,7 @@ export async function searchOptionSeriesAction(input: {
   const results = await searchOptionSeries(
     getDb(),
     parsed.data.query,
-    todaySaoPauloDate(),
+    parsed.data.session ?? todaySaoPauloDate(),
     MAX_SEARCH_RESULTS,
   );
   return { status: "ok", results };

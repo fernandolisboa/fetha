@@ -20,7 +20,7 @@ and how "Aplicar", "Executei" and "Ignorar" resolve it.
 
 ### Storage
 
-Two user-scoped tables in `portfolio` (migration 0065), each with `user_id` and the composite
+Two user-scoped tables in `portfolio` (migration 0066), each with `user_id` and the composite
 foreign key `(portfolio_id, user_id) → portfolios(id, user_id) on delete cascade`, so deleting a
 paper portfolio or the account removes them:
 

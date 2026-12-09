@@ -147,7 +147,9 @@ exposing module's interface, never through its tables.
    the user keeps paper portfolios (carteiras simuladas, ADR-0085): the same ledger with its own
    starting cash, filled by hand at the reference close or by "Simular" from a plan or a
    suggestion, marked and settled the same way, and never mixed into the real positions, cash or
-   track record. A portfolio can carry a target allocation (carteira-alvo) with a calendar or band
+   track record. A paper trade may also start (and end) at a past session, priced from that
+   session's reference data; such a backdated study never takes decisions, and every paper
+   portfolio shows a per-session equity curve against CDI and IBOV (ADR-0092). A portfolio can carry a target allocation (carteira-alvo) with a calendar or band
    policy; the nightly run stores the engine's rebalance proposal when one is due and lists it in
    /sinais, where the user applies it to a paper portfolio, records the fills actually executed
    for the real one, or ignores it (ADR-0093). Fetha never sends the trades as orders.

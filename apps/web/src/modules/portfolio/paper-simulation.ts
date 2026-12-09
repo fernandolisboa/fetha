@@ -34,7 +34,7 @@ import { PORTFOLIO_NAME_MAX_LENGTH } from "./portfolio-name";
 
 export const portfolioNameSchema = z.string().trim().min(1).max(PORTFOLIO_NAME_MAX_LENGTH);
 
-const MAX_LEGS = 8;
+export const MAX_PAPER_LEGS = 8;
 
 // Where "Simular" writes (docs/adr/0085 "Simular"): a paper portfolio the user already has, or a
 // new one created in the same transaction. Starting cash and leg prices arrive as the pt-BR
@@ -81,7 +81,8 @@ export interface SimulatedLegs {
   legs: readonly ContemplatedLeg[];
 }
 
-const SIMULATE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
+// Shared with the backdated simulation (docs/adr/0092), under the same limiter key.
+export const PAPER_SIMULATE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
 // Thrown, never returned, inside the transaction so a refusal after the new portfolio's insert
 // rolls it back (the same reason as `ExecutePlanRefusedError`, ADR-0079).
@@ -131,7 +132,12 @@ export async function simulateIntoPaper(
     const user = await requireUser();
     const db = getDb();
     try {
-      await enforceAccountRateLimit(db, user.email, "portfolio/simulate", SIMULATE_RATE_LIMIT);
+      await enforceAccountRateLimit(
+        db,
+        user.email,
+        "portfolio/simulate",
+        PAPER_SIMULATE_RATE_LIMIT,
+      );
     } catch (error) {
       if (error instanceof AccountRateLimitExceededError) {
         return { status: "error", error: "rate_limited" };
@@ -146,7 +152,7 @@ export async function simulateIntoPaper(
     }
 
     const loaded = await loadLegs(db, user);
-    if (!loaded || loaded.legs.length === 0 || loaded.legs.length > MAX_LEGS) {
+    if (!loaded || loaded.legs.length === 0 || loaded.legs.length > MAX_PAPER_LEGS) {
       return { status: "error", error: "not_found" };
     }
     const window = await paperEntryWindow(db);

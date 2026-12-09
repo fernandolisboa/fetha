@@ -34,6 +34,7 @@ export type RequestAnalysisResult =
   | { status: "unavailable" }
   | { status: "not_found" }
   | { status: "not_ready" }
+  | { status: "backdated_study" }
   | { status: "cap_reached" }
   | { status: "accepted"; analysis: AcceptedAnalysisView }
   | { status: "rejected" }

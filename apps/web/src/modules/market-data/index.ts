@@ -17,6 +17,7 @@ export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view"
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
+  firstTradingSession,
   loadMarketView,
   loadMarketViewWithCalendarVersion,
   nthTradingSessionAfter,

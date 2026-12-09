@@ -31,13 +31,38 @@ export {
   type PortfolioRef,
 } from "./portfolios-repository";
 export { deletePaperPortfolio, type DeletePaperPortfolioResult } from "./paper-deletion";
-export { paperBookingSession, paperEntryWindow, type PaperEntryWindow } from "./paper-entry";
+export {
+  backdatedSessionBounds,
+  paperBookingSession,
+  paperEntryWindow,
+  type BackdatedSessionBounds,
+  type PaperEntryWindow,
+} from "./paper-entry";
 export {
   simulateIntoPaper,
   type SimulateResult,
   type SimulateTarget,
   type SimulatedLegs,
 } from "./paper-simulation";
+export {
+  simulateBackdatedAction,
+  type BackdatedLegPrice,
+  type BackdatedLegResult,
+  type BackdatedPriceSource,
+  type SimulateBackdatedInput,
+  type SimulateBackdatedResult,
+} from "./paper-backdated-actions";
+export {
+  handlePaperEquityCurveRequest,
+  loadPaperEquityCurve,
+  type PaperEquityCurveResponse,
+} from "./paper-equity-curve-request";
+export type {
+  EquityCurve,
+  EquityCurvePoint,
+  EquityCurveResult,
+  SplitWarning,
+} from "./paper-equity-curve";
 export type {
   PortfolioReadModel,
   OperationRow,
