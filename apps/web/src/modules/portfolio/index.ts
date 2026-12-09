@@ -77,3 +77,5 @@ export {
   type RebalanceTargetView,
 } from "./rebalance/queries";
 export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";
+export { RebalanceHistory } from "./rebalance/components/rebalance-history";
+export { formFromTarget, type TargetForm } from "./rebalance/target-form";
