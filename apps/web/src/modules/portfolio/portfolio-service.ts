@@ -592,7 +592,44 @@ export async function recordParsedFillsAsOperation(
     if (!resolved.ok) return resolved;
     newFills.push(resolved.fill);
   }
+  return groupNewFillsAsOperation(db, tx, user, portfolio, newFills);
+}
 
+export interface BackdatedFillInput {
+  session: SessionDate;
+  fill: ResolveFillInstrumentInput;
+}
+
+// docs/adr/0091 "Backdated fills": entry and exit fills of one simulation, each on its own past
+// session, written as `paper_backdated` and grouped into one operation inside the caller's
+// transaction. The caller has already checked every session against the calendar.
+export async function recordBackdatedFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  inputs: readonly BackdatedFillInput[],
+): Promise<RecordFillsAsOperationResult> {
+  if (portfolio.kind !== "paper") return { ok: false, reason: "invalid_input" };
+  const newFills: NewFill[] = [];
+  for (const { session, fill } of inputs) {
+    const resolved = await resolveFillInstrument(db, session, fill, "paper_backdated");
+    if (!resolved.ok) return resolved;
+    newFills.push(resolved.fill);
+  }
+  return groupNewFillsAsOperation(db, tx, user, portfolio, newFills);
+}
+
+async function groupNewFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  newFills: readonly NewFill[],
+): Promise<RecordFillsAsOperationResult> {
+  if (newFills.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
   const series = await seriesByHolding(db, newFills);
   const corporateActions = await corporateActionsByUnderlying(
     db,

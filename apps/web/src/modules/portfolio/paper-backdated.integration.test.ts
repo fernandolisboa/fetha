@@ -1,0 +1,429 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { decimalStringSchema, quantitySchema, tickerSchema } from "@fetha/contracts";
+import { engine } from "@fetha/engine";
+
+import type { Database } from "@/db/client";
+import type { UserScopedRepository } from "@/lib/user-scoped-repository";
+import type { CurrentUser } from "@/modules/auth";
+import { getDb } from "@/db/client";
+import { deleteTestUser } from "@/db/test/cleanup";
+import {
+  clockAfterCloseOf,
+  closeOf,
+  seedBackdatedMarket,
+  type BackdatedMarket,
+  type BackdatedMarketSpec,
+} from "@/db/test/backdated-market";
+import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
+import { user } from "@/modules/auth/schema";
+import { buildOperationMarketView } from "@/modules/market-data";
+
+let currentUser: CurrentUser | null = null;
+
+vi.mock("@/modules/auth", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/auth")>("@/modules/auth");
+  return {
+    ...actual,
+    forCurrentUser: <T extends UserScopedRepository>(
+      db: Database,
+      Repository: new (db: Database, user: CurrentUser) => T,
+    ): Promise<T> => {
+      if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
+      return Promise.resolve(new Repository(db, currentUser));
+    },
+    requireUser: (): Promise<CurrentUser> => {
+      if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
+      return Promise.resolve(currentUser);
+    },
+  };
+});
+
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+
+const { simulateBackdatedAction } = await import("./paper-backdated-actions");
+const { PortfolioRepository } = await import("./portfolio-repository");
+const { PortfoliosRepository } = await import("./portfolios-repository");
+const { paperFillAt } = await import("./paper-costs");
+
+const createdEmails: string[] = [];
+const markets: BackdatedMarket[] = [];
+
+afterEach(async () => {
+  currentUser = null;
+  const db = getDb();
+  for (const email of createdEmails.splice(0)) await deleteTestUser(db, email);
+  for (const market of markets.splice(0)) await market.cleanup();
+});
+
+async function signUp(label: string): Promise<CurrentUser> {
+  const email = `fetha-backdated-${label}-${crypto.randomUUID()}@example.com`;
+  createdEmails.push(email);
+  const [row] = await getDb()
+    .insert(user)
+    .values({
+      id: crypto.randomUUID(),
+      name: "Test User",
+      email,
+      emailVerified: true,
+      termsVersion: "2026-09-09",
+      termsAcceptedAt: new Date(),
+    })
+    .returning();
+  if (!row) throw new Error("failed to insert test user");
+  return row;
+}
+
+const CLOSES = ["30", "31", "29.5", "32", "33", "34", "35", "36", "37", "38"];
+
+async function seed(spec: Partial<BackdatedMarketSpec> = {}): Promise<BackdatedMarket> {
+  const market = await seedBackdatedMarket(getDb(), {
+    start: "1989-03-01",
+    closes: CLOSES,
+    cdi: "0.1065",
+    ...spec,
+  });
+  markets.push(market);
+  const last = market.sessions.at(-1) ?? "";
+  clockAfterCloseOf(last);
+  return market;
+}
+
+const session = (market: BackdatedMarket, index: number) => market.sessions[index] ?? "";
+
+describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
+  it("fills a stock at that session's close and exits at the exit session's, as one operation", async () => {
+    const market = await seed();
+    const owner = await signUp("stock");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+
+    const result = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      exitSession: session(market, 3),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    expect(result).toMatchObject({
+      status: "ok",
+      portfolioId: paper.id,
+      legs: [
+        {
+          ticker: market.underlying,
+          entry: { price: "31.000000", priceSource: "close" },
+          exit: { price: "32.000000", priceSource: "close" },
+        },
+      ],
+    });
+
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const fills = await ledger.listFills();
+    // B3 default cost model: 0,03% of R$ 3.100,00 and of R$ 3.200,00.
+    expect(
+      fills.map(({ side, price, session, costsCentavos, source }) => ({
+        side,
+        price,
+        session,
+        costsCentavos,
+        source,
+      })),
+    ).toEqual([
+      {
+        side: "buy",
+        price: "31.000000",
+        session: session(market, 1),
+        costsCentavos: 93,
+        source: "paper_backdated",
+      },
+      {
+        side: "sell",
+        price: "32.000000",
+        session: session(market, 3),
+        costsCentavos: 96,
+        source: "paper_backdated",
+      },
+    ]);
+    const [operation] = await ledger.listOperations();
+    expect(operation).toMatchObject({
+      status: "closed",
+      openedAt: session(market, 1),
+      closedAt: session(market, 3),
+    });
+    expect(new Set(fills.map((fill) => fill.operationId))).toEqual(new Set([operation?.id]));
+  });
+
+  it("leaves the operation open without an exit session", async () => {
+    const market = await seed();
+    const owner = await signUp("open");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const result = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 2),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    expect(result).toMatchObject({ status: "ok", legs: [{ exit: null }] });
+    const [operation] = await new PortfolioRepository(getDb(), owner, paper).listOperations();
+    expect(operation).toMatchObject({ status: "open", openedAt: session(market, 2) });
+  });
+
+  it("refuses before history, off the calendar, not in the past, and with no candle that session", async () => {
+    const market = await seed();
+    const gappy = await seedBackdatedMarket(getDb(), {
+      start: "1989-03-01",
+      closes: CLOSES.map((close, index) => (index === 4 ? null : close)),
+    });
+    markets.push(gappy);
+    const owner = await signUp("refusals");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const attempt = (overrides: Record<string, unknown>) =>
+      simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession: session(market, 1),
+        target: { kind: "existing", portfolioId: paper.id },
+        ...overrides,
+      });
+
+    expect(await attempt({ entrySession: "1989-02-28" })).toEqual({
+      status: "error",
+      error: "before_history",
+    });
+    // 04/03/1989 is a Saturday.
+    expect(await attempt({ entrySession: "1989-03-04" })).toEqual({
+      status: "error",
+      error: "not_a_session",
+    });
+    expect(await attempt({ entrySession: session(market, 9) })).toEqual({
+      status: "error",
+      error: "not_in_past",
+    });
+    expect(
+      await attempt({
+        legs: [{ ticker: gappy.underlying, side: "buy", quantity: 100 }],
+        entrySession: session(gappy, 4),
+      }),
+    ).toEqual({ status: "error", error: "unpriced" });
+    expect(
+      await attempt({
+        legs: [{ ticker: gappy.underlying, side: "buy", quantity: 100 }],
+        exitSession: session(gappy, 4),
+      }),
+    ).toEqual({ status: "error", error: "unpriced" });
+    expect(await attempt({ exitSession: session(market, 1) })).toEqual({
+      status: "error",
+      error: "exit_not_after_entry",
+    });
+    expect(await attempt({ exitSession: session(market, 9) })).toEqual({
+      status: "error",
+      error: "not_in_past",
+    });
+    expect(await attempt({ exitSession: "1989-03-04" })).toEqual({
+      status: "error",
+      error: "not_a_session",
+    });
+    expect(await attempt({ legs: [{ ticker: "QQQQ3", side: "buy", quantity: 100 }] })).toEqual({
+      status: "error",
+      error: "unknown_instrument",
+    });
+    expect(await attempt({ legs: [] })).toEqual({ status: "error", error: "invalid_input" });
+    expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
+  });
+
+  it("rolls a new portfolio back on refusal and creates it on success", async () => {
+    const market = await seed();
+    const owner = await signUp("new");
+    currentUser = owner;
+    const target = { kind: "new", name: "Retroativa", startingCash: "100.000,00" };
+
+    expect(
+      await simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession: "1989-03-04",
+        target,
+      }),
+    ).toEqual({ status: "error", error: "not_a_session" });
+    expect(
+      (await new PortfoliosRepository(getDb(), owner).list()).filter((p) => p.kind === "paper"),
+    ).toEqual([]);
+
+    const ok = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      target,
+    });
+    expect(ok.status).toBe("ok");
+    const papers = (await new PortfoliosRepository(getDb(), owner).list()).filter(
+      (p) => p.kind === "paper",
+    );
+    expect(papers).toMatchObject([{ name: "Retroativa", startingCashCentavos: 10_000_000 }]);
+  });
+
+  it("writes only into the session user's own, writable paper portfolio (isolation)", async () => {
+    const market = await seed();
+    const owner = await signUp("owner");
+    const intruder = await signUp("intruder");
+    const ownersPaper = await paperPortfolio(getDb(), owner);
+    const archived = await paperPortfolio(getDb(), owner, "Arquivada");
+    await new PortfoliosRepository(getDb(), owner).archive(archived);
+    const legs = [{ ticker: market.underlying, side: "buy", quantity: 100 }];
+
+    currentUser = intruder;
+    expect(
+      await simulateBackdatedAction({
+        legs,
+        entrySession: session(market, 1),
+        target: { kind: "existing", portfolioId: ownersPaper.id },
+      }),
+    ).toEqual({ status: "error", error: "not_found" });
+    expect(await new PortfolioRepository(getDb(), owner, ownersPaper).listFills()).toEqual([]);
+
+    currentUser = owner;
+    for (const portfolioId of [archived.id, (await realPortfolio(getDb(), owner)).id]) {
+      expect(
+        await simulateBackdatedAction({
+          legs,
+          entrySession: session(market, 1),
+          target: { kind: "existing", portfolioId },
+        }),
+      ).toEqual({ status: "error", error: "not_found" });
+    }
+
+    currentUser = null;
+    await expect(
+      simulateBackdatedAction({
+        legs,
+        entrySession: session(market, 1),
+        target: { kind: "existing", portfolioId: ownersPaper.id },
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("prices an option leg at that session's close, and falls back to fair value when it did not trade", async () => {
+    const prefix = "WBDT";
+    const traded = `${prefix}C250`;
+    const untraded = `${prefix}C350`;
+    const market = await seed({
+      options: [
+        {
+          ticker: traded,
+          right: "call",
+          strike: "25.00000000",
+          expiryIndex: 8,
+          closes: new Map([[3, "10.00"]]),
+        },
+        {
+          ticker: untraded,
+          right: "call",
+          strike: "35.00000000",
+          expiryIndex: 8,
+          closes: new Map([[1, "1.20"]]),
+        },
+      ],
+    });
+    const owner = await signUp("options");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+
+    const result = await simulateBackdatedAction({
+      legs: [
+        { ticker: traded, side: "buy", quantity: 100 },
+        { ticker: untraded, side: "sell", quantity: 100 },
+      ],
+      entrySession: session(market, 3),
+      exitSession: session(market, 9),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    expect(result).toEqual({ status: "error", error: "not_in_past" });
+
+    const view = await buildOperationMarketView(
+      getDb(),
+      market.underlying,
+      closeOf(session(market, 3)).toISOString(),
+    );
+    const pricing = await engine.priceOperation({
+      view,
+      at: closeOf(session(market, 3)).toISOString(),
+      legs: [
+        {
+          role: "call",
+          side: "sell",
+          ticker: tickerSchema.parse(untraded),
+          quantity: quantitySchema.parse(100),
+        },
+      ],
+    });
+    if (!pricing.ok) throw new Error("reference pricing failed");
+    const fairValue = pricing.value.legs[0]?.fairValue;
+    if (!fairValue) throw new Error("no fair value to compare against");
+    const expected = paperFillAt("option", "sell", fairValue, quantitySchema.parse(100), true);
+
+    const ok = await simulateBackdatedAction({
+      legs: [
+        { ticker: traded, side: "buy", quantity: 100 },
+        { ticker: untraded, side: "sell", quantity: 100 },
+      ],
+      entrySession: session(market, 3),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    // The traded leg's close, slipped 0,1% against a buy: 10,00 → 10,01.
+    expect(ok).toMatchObject({
+      status: "ok",
+      legs: [
+        { ticker: traded, entry: { price: "10.01", priceSource: "close" }, exit: null },
+        { ticker: untraded, entry: { price: expected.price, priceSource: "fair_value" } },
+      ],
+    });
+    const fills = await new PortfolioRepository(getDb(), owner, paper).listFills();
+    expect(
+      fills.map(({ ticker, price, costsCentavos, source }) => [
+        ticker,
+        price,
+        costsCentavos,
+        source,
+      ]),
+    ).toEqual([
+      [
+        traded,
+        "10.010000",
+        paperFillAt(
+          "option",
+          "buy",
+          decimalStringSchema.parse("10.00"),
+          quantitySchema.parse(100),
+          true,
+        ).costs,
+        "paper_backdated",
+      ],
+      [untraded, `${expected.price}0000`, expected.costs, "paper_backdated"],
+    ]);
+  });
+
+  it("refuses an exit after the earliest option leg's expiry", async () => {
+    const market = await seed({
+      options: [
+        {
+          ticker: "WBDXC250",
+          right: "call",
+          strike: "25.00000000",
+          expiryIndex: 5,
+          closes: new Map([
+            [2, "8.00"],
+            [6, "9.00"],
+          ]),
+        },
+      ],
+    });
+    const owner = await signUp("expiry");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    expect(
+      await simulateBackdatedAction({
+        legs: [{ ticker: "WBDXC250", side: "buy", quantity: 100 }],
+        entrySession: session(market, 2),
+        exitSession: session(market, 6),
+        target: { kind: "existing", portfolioId: paper.id },
+      }),
+    ).toEqual({ status: "error", error: "exit_after_expiry" });
+  });
+});

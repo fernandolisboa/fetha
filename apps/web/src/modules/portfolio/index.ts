@@ -38,6 +38,14 @@ export {
   type SimulateTarget,
   type SimulatedLegs,
 } from "./paper-simulation";
+export {
+  simulateBackdatedAction,
+  type BackdatedLegPrice,
+  type BackdatedLegResult,
+  type BackdatedPriceSource,
+  type SimulateBackdatedInput,
+  type SimulateBackdatedResult,
+} from "./paper-backdated-actions";
 export type {
   PortfolioReadModel,
   OperationRow,

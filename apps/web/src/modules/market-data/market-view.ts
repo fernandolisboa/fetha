@@ -30,6 +30,7 @@ import type { Database } from "@/db/client";
 import {
   calendarWindowThroughExpiry,
   calendarWindowWithFuture,
+  firstSession,
   latestSessionOnOrBefore,
   nthSessionAfter,
   sessionBefore,
@@ -437,6 +438,12 @@ export async function tradingSessionForDate(
   date: string,
 ): Promise<TradingSession | undefined> {
   const row = await sessionByDate(db, date);
+  return row ? toTradingSession(row) : undefined;
+}
+
+// The first ingested trading session, engine-shaped (docs/adr/0091 "History depth").
+export async function firstTradingSession(db: Database): Promise<TradingSession | undefined> {
+  const row = await firstSession(db);
   return row ? toTradingSession(row) : undefined;
 }
 

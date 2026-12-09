@@ -215,6 +215,15 @@ export async function countSessionsClosedAfter(
   return row?.count ?? 0;
 }
 
+// The calendar's first row: the floor of every backdated simulation (docs/adr/0091 "History
+// depth"), read from the data rather than assumed.
+export async function firstSession(
+  db: Database,
+): Promise<{ date: string; open: Date; close: Date } | undefined> {
+  const [row] = await db.select().from(tradingSessions).orderBy(asc(tradingSessions.date)).limit(1);
+  return row;
+}
+
 export async function sessionByDate(
   db: Database,
   date: string,
