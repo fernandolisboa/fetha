@@ -624,26 +624,9 @@ export async function recordParsedFillsAsOperation(
   session: SessionDate,
   inputs: readonly ResolveFillInstrumentInput[],
 ): Promise<RecordFillsAsOperationResult> {
-  if (inputs.length === 0) {
-    return { ok: false, reason: "fills_unavailable" };
-  }
-  if (session > todaySaoPauloDate()) {
-    return { ok: false, reason: "invalid_input" };
-  }
-  // A fill dated on a day the market has not opened yet (recordFillAction's own guard): it would
-  // open an operation after the mark session, which the engine refuses outright.
-  const tradingSession = await tradingSessionForDate(db, session);
-  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
-    return { ok: false, reason: "not_a_session" };
-  }
-
-  const newFills: NewFill[] = [];
-  for (const input of inputs) {
-    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
-    if (!resolved.ok) return resolved;
-    newFills.push(resolved.fill);
-  }
-  return groupNewFillsAsOperation(db, tx, user, portfolio, newFills);
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  return groupNewFillsAsOperation(db, tx, user, portfolio, validated.fills);
 }
 
 export interface BackdatedFillInput {
@@ -699,4 +682,65 @@ async function groupNewFillsAsOperation(
     },
     tx,
   );
+}
+
+type ValidatedNewFills =
+  | { ok: true; fills: NewFill[] }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "not_a_session"
+        | "unknown_instrument"
+        | "index_stock_leg"
+        | "fills_unavailable";
+    };
+
+async function validatedNewFills(
+  db: Database,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<ValidatedNewFills> {
+  if (inputs.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
+  if (session > todaySaoPauloDate()) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  // A fill dated on a day the market has not opened yet (recordFillAction's own guard): it would
+  // open an operation after the mark session, which the engine refuses outright.
+  const tradingSession = await tradingSessionForDate(db, session);
+  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
+    return { ok: false, reason: "not_a_session" };
+  }
+  const fills: NewFill[] = [];
+  for (const input of inputs) {
+    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+    if (!resolved.ok) return resolved;
+    fills.push(resolved.fill);
+  }
+  return { ok: true, fills };
+}
+
+export type RecordStandaloneFillsResult =
+  { ok: true; ids: string[] } | Extract<ValidatedNewFills, { ok: false }>;
+
+// Fills that form no operation (docs/adr/0093: a rebalance spans several underlyings), validated
+// exactly as `recordParsedFillsAsOperation` validates its own, inside the caller's transaction.
+export async function recordStandaloneFills(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordStandaloneFillsResult> {
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(
+    validated.fills,
+    tx,
+  );
+  return { ok: true, ids };
 }

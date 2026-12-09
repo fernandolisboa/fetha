@@ -658,10 +658,13 @@ _Avoid_: backdated decision, hindsight trade
 Valuing positions and operations at the latest available prices from ingested data.
 _Avoid_: revaluation, current value
 
-**Target allocation**:
+**Target allocation** (pt-BR: _carteira-alvo_):
 The weights a portfolio aims at: one per stock, unit, ETF, FII or BDR, plus a cash weight, summing
 to exactly 100% of the targeted sleeve. Options and option operations are outside it (the
-satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086).
+satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086). Each
+portfolio has at most one, with its policy: a calendar (due on the period's first trading
+session), a band, a minimum trade, "vender e comprar" or "só com aportes", and the lot rule
+(ADR-0093).
 _Avoid_: model portfolio, asset allocation (too broad), carteira-alvo (in code)
 
 **Drift**:
@@ -685,6 +688,10 @@ the weights and drift of every asset and of cash before and after, and the cash 
 the cash target. Fetha never sends it as an order (ADR-0003): the user executes it at the broker
 or applies it to a paper portfolio. A proposal can be outside the band and still have no trades
 (sale proceeds a lot rule keeps from reinvesting, an unaffordable lot); that is nothing to act on.
+The nightly run stores at most one per portfolio per due session, only when it has trades, and
+surfaces it in /sinais; it is open until the user applies it (paper, "Aplicar"), records what was
+executed (real, "Executei") or ignores it ("Ignorar"), or a newer proposal supersedes it
+(ADR-0093).
 _Avoid_: order, rebalance order, trade list, recommendation
 
 **Settlement proposal**:

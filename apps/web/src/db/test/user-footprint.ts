@@ -26,6 +26,8 @@ import {
   fills,
   operations,
   portfolios,
+  rebalanceProposals,
+  rebalanceTargets,
   riskProfiles,
 } from "@/modules/portfolio/schema";
 import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
@@ -433,6 +435,24 @@ export async function seedUserFootprint(
     kind: "expiry_near",
     session: "2026-09-25",
     at: new Date("2026-09-25T20:00:00.000Z"),
+  });
+  await db.insert(rebalanceTargets).values({
+    userId,
+    portfolioId: portfolio.id,
+    assets: [{ ticker: "PETR4", weight: "1.000000" }],
+    cashWeight: "0",
+    calendar: "annual",
+    minimumTradeCentavos: 0,
+    mode: "sell_and_buy",
+    lots: "round_lot_and_fractional",
+  });
+  await db.insert(rebalanceProposals).values({
+    userId,
+    portfolioId: portfolio.id,
+    session: "2026-09-25",
+    trigger: "calendar",
+    proposal: {},
+    engineVersion: "footprint",
   });
 
   await db.insert(backtestRuns).values({

@@ -97,3 +97,4 @@ supersedes or amends them and says so.
 | 0090 | The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)                                      |
 | 0091 | Cash distributions (proventos) come from B3's listed-company service and credit portfolio cash (#410, amends 0007, 0021)                                                    |
 | 0092 | Backdated paper fills and a per-session equity curve (#406, amends 0013, 0021, 0022, 0085)                                                                                  |
+| 0093 | Rebalance targets, nightly proposals and applying them (#407, amends 0027, 0079, 0085)                                                                                      |

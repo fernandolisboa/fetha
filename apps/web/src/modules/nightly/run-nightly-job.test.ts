@@ -13,13 +13,17 @@ const scanRadarMock = vi.hoisted(() => vi.fn());
 const scoreDueSuggestionsMock = vi.hoisted(() => vi.fn());
 const scoreDueResearchMock = vi.hoisted(() => vi.fn());
 const evaluatePlanSignalsMock = vi.hoisted(() => vi.fn());
+const evaluateRebalancesMock = vi.hoisted(() => vi.fn());
 const computeFundamentalsSnapshotMock = vi.hoisted(() => vi.fn());
 const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
 const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
 vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
-vi.mock("@/modules/portfolio", () => ({ heldTickersOfAnyUser: heldTickersOfAnyUserMock }));
+vi.mock("@/modules/portfolio", () => ({
+  heldTickersOfAnyUser: heldTickersOfAnyUserMock,
+  evaluateRebalances: evaluateRebalancesMock,
+}));
 vi.mock("@/modules/watchlist", () => ({ watchedTickersOfAnyUser: watchedTickersOfAnyUserMock }));
 vi.mock("@/modules/strategies", () => ({ evaluateSignalsForSession: evaluateSignalsMock }));
 vi.mock("@/modules/decisions", () => ({
@@ -102,6 +106,15 @@ describe("runNightlyJob", () => {
         usersSkipped: 0,
         signalsWritten: 0,
         signalsCleared: 0,
+        errors: 0,
+      }),
+    );
+    evaluateRebalancesMock.mockReset().mockImplementation(() =>
+      Promise.resolve({
+        portfoliosEvaluated: 0,
+        portfoliosSkipped: 0,
+        proposalsWritten: 0,
+        empty: 0,
         errors: 0,
       }),
     );
@@ -421,6 +434,42 @@ describe("runNightlyJob", () => {
     expect(asOfSession).toBe("2026-09-08");
     expect(typeof options.deadlineAt).toBe("number");
     expect(outcome.planSignalScoring).toMatchObject({ usersEvaluated: 1, signalsWritten: 2 });
+  });
+
+  it("evaluates rebalances right after plan signals, on the same session and deadline", async () => {
+    const order: string[] = [];
+    evaluatePlanSignalsMock.mockImplementationOnce(() => {
+      order.push("planSignals");
+      return Promise.resolve({
+        usersEvaluated: 0,
+        usersSkipped: 0,
+        signalsWritten: 0,
+        signalsCleared: 0,
+        errors: 0,
+      });
+    });
+    evaluateRebalancesMock.mockImplementationOnce(() => {
+      order.push("rebalances");
+      return Promise.resolve({
+        portfoliosEvaluated: 2,
+        portfoliosSkipped: 0,
+        proposalsWritten: 1,
+        empty: 1,
+        errors: 0,
+      });
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(order).toEqual(["planSignals", "rebalances"]);
+    const [db, asOfSession, options] = evaluateRebalancesMock.mock.calls[0] as [
+      unknown,
+      string,
+      { deadlineAt?: unknown },
+    ];
+    expect(db).toBe(fakeDb);
+    expect(asOfSession).toBe("2026-09-08");
+    expect(typeof options.deadlineAt).toBe("number");
+    expect(outcome.rebalances).toMatchObject({ portfoliosEvaluated: 2, proposalsWritten: 1 });
   });
 
   it("passes an empty okSessions to scoring when this run drains nothing new, letting it resolve its own fallback", async () => {

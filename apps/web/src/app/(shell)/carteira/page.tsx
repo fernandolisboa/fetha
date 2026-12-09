@@ -32,12 +32,15 @@ import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
   backdatedSessionBounds,
+  formFromTarget,
   getMyOperations,
   getMyPortfolio,
   getMyPortfolios,
+  getMyRebalanceTarget,
   paperBookingSession,
   paperEntryWindow,
   PortfolioDashboard,
+  RebalanceHistory,
   resolveRollSessionDefault,
   RollAgendaPanel,
   t,
@@ -49,6 +52,7 @@ import {
   ImportFillsDialog,
   PaperMarker,
   PortfolioSwitcher,
+  RebalanceTargetPanel,
   RecordFillDialog,
   SimulateDialog,
 } from "@/modules/portfolio/client";
@@ -93,6 +97,7 @@ export default async function PortfolioPage({
     getMyPlanRulesByOperation(),
   ]);
   if (!portfolio) notFound();
+  const rebalance = await getMyRebalanceTarget(portfolio.portfolio.id);
   const paper = portfolio.portfolio.kind === "paper";
   const paperPortfolios = portfolios
     .filter((option) => option.kind === "paper" && !option.archivedAt)
@@ -256,6 +261,14 @@ export default async function PortfolioPage({
         rollSessionDefault={rollSessionDefault}
         paperSession={paperWindow ? paperBookingSession(paperWindow) : null}
       />
+
+      <RebalanceTargetPanel
+        key={portfolio.portfolio.id}
+        portfolioId={portfolio.portfolio.id}
+        initial={rebalance?.target ? formFromTarget(rebalance.target) : null}
+        readOnly={portfolio.portfolio.archivedAt !== null}
+      />
+      <RebalanceHistory history={rebalance?.history ?? []} />
 
       <Panel title={t.list.title}>
         {operations.length === 0 ? (

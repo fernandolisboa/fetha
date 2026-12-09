@@ -92,3 +92,16 @@ export {
   type SeedE2ERollPairResult,
 } from "./roll/roll-pair-e2e";
 export { resolveRollSessionDefault } from "./roll/roll-session-default";
+export {
+  evaluateRebalances,
+  type EvaluateRebalancesOutcome,
+} from "./rebalance/evaluate-rebalances";
+export {
+  getMyRebalanceInbox,
+  getMyRebalanceTarget,
+  type RebalanceInboxEntry,
+  type RebalanceTargetView,
+} from "./rebalance/queries";
+export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";
+export { RebalanceHistory } from "./rebalance/components/rebalance-history";
+export { formFromTarget, type TargetForm } from "./rebalance/target-form";
