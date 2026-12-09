@@ -9,7 +9,7 @@ CREATE TABLE "rebalance_proposals" (
 	"status" text DEFAULT 'open' NOT NULL,
 	"resolved_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "rebalance_proposals_status_check" CHECK ("rebalance_proposals"."status" in ('open', 'applied', 'executed', 'ignored')),
+	CONSTRAINT "rebalance_proposals_status_check" CHECK ("rebalance_proposals"."status" in ('open', 'applied', 'executed', 'ignored', 'superseded')),
 	CONSTRAINT "rebalance_proposals_trigger_check" CHECK ("rebalance_proposals"."trigger" in ('calendar', 'band')),
 	CONSTRAINT "rebalance_proposals_resolved_check" CHECK (("rebalance_proposals"."status" = 'open') = ("rebalance_proposals"."resolved_at" is null))
 );

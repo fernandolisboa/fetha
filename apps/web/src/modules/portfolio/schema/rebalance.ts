@@ -21,7 +21,13 @@ import { portfolios } from "./portfolios";
 
 export const rebalanceTriggers = ["calendar", "band"] as const;
 export type RebalanceTrigger = (typeof rebalanceTriggers)[number];
-export const rebalanceProposalStatuses = ["open", "applied", "executed", "ignored"] as const;
+export const rebalanceProposalStatuses = [
+  "open",
+  "applied",
+  "executed",
+  "ignored",
+  "superseded",
+] as const;
 export type RebalanceProposalStatus = (typeof rebalanceProposalStatuses)[number];
 
 function inList(values: readonly string[]) {
@@ -33,7 +39,7 @@ export interface StoredTargetAsset {
   weight: string;
 }
 
-// One target allocation per portfolio (docs/adr/0091). Weights and band are kept as the exact
+// One target allocation per portfolio (docs/adr/0093). Weights and band are kept as the exact
 // six-place decimal strings the engine reads.
 export const rebalanceTargets = pgTable(
   "rebalance_targets",
@@ -84,7 +90,7 @@ export const rebalanceTargets = pgTable(
   ],
 );
 
-// One proposal per portfolio per due session (docs/adr/0091): the unique index is what makes a
+// One proposal per portfolio per due session (docs/adr/0093): the unique index is what makes a
 // re-run of the nightly step idempotent. `proposal` is the engine's `RebalanceProposal` as
 // computed, with its own `provenance.engineVersion`.
 export const rebalanceProposals = pgTable(

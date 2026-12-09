@@ -1,5 +1,5 @@
 {
-  "id": "24f5d88e-3b7a-4fed-98b3-4390d1a2b15b",
+  "id": "5589b09b-3f82-4e33-9b05-3f94c8d1e7fd",
   "prevId": "c73c6a61-aea7-465a-94ae-2f74f06a9f10",
   "version": "7",
   "dialect": "postgresql",
@@ -6715,7 +6715,7 @@
       "checkConstraints": {
         "rebalance_proposals_status_check": {
           "name": "rebalance_proposals_status_check",
-          "value": "\"rebalance_proposals\".\"status\" in ('open', 'applied', 'executed', 'ignored')"
+          "value": "\"rebalance_proposals\".\"status\" in ('open', 'applied', 'executed', 'ignored', 'superseded')"
         },
         "rebalance_proposals_trigger_check": {
           "name": "rebalance_proposals_trigger_check",
