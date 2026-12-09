@@ -35,9 +35,9 @@ session a forward paper fill would book on (ADR-0085 "Paper fills"). Anything el
 `before_history`, `not_a_session`, or `not_in_past`.
 
 `e`, when given, must satisfy `s < e`. It must be a closed session no later than the forward
-booking session's predecessor, and no later than the earliest option leg's expiry. The exit writes
-the opposite side of every leg at `e`. Without `e` the operation stays open and continues forward
-like any paper operation. An option leg that reaches its expiry still open settles through the
+booking session's predecessor, and no later than the option legs' expiry (they share one: mixed
+expiries are refused). The exit writes the opposite side of every leg at `e`. Without `e` the
+operation stays open and continues forward like any paper operation. An option leg that reaches its expiry still open settles through the
 ordinary pending-settlement flow (ADR-0021 item 6, ADR-0085 "Settlement").
 
 **The user never types a price.** Each leg's price is the reference at that session, never a
@@ -153,17 +153,25 @@ calendar.
   factors ex-dated in `(s, e]` and visible at `e`'s close, option legs included, as the engine
   rebases them. A result that is not a whole count is refused as `fractional_exit`. Option legs
   with different expiries are refused as `mixed_expiries` before any pricing.
-- **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the earliest
-  option leg's expiry); `not_a_session` and `not_in_past` apply to `e` as to `s`.
+- **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the option
+  legs' single expiry; mixed expiries are refused first as `mixed_expiries`); `not_a_session` and
+  `not_in_past` apply to `e` as to `s`.
 - **The curve loads only the held option series.** `loadMarketView` takes an optional
-  `optionTickers` list. The curve passes the series the portfolio holds, so a liquid chain over
-  500 sessions stays under the option price row cap. The engine prices a leg from its own series,
+  `optionSeries` list of `(ticker, expiry)` pairs. The curve passes the series the portfolio holds,
+  so a liquid chain over 500 sessions stays under the option price row cap. They are keyed by
+  cycle: the engine resolves prices by ticker alone, so a reused ticker's other cycles (ADR-0017)
+  are kept out of the series, the in-window prices and the lookback. The engine prices a leg from its own series,
   so the marks are the same. Each held series also carries its last price row from before the
   window, so a leg filled at fair value because it did not trade is marked from that last trade,
   which is also what its fair value is solved from (the engine solves the implied volatility from
   the last trade at the session's own spot and time to expiry, so the two agree). A position with
   no visible price at all has no fair value either: that session is refused as `unpriced` rather
   than totalled at zero.
+- **A stale option mark across a factor is refused.** The engine rebases an operation's legs
+  across a factor but not a bare position's stale price, while the position's quantity already is
+  rebased. A session where a held option position's price is from a session before a visible
+  factor ex-dated in `(stale session, t]` is refused as `unpriced`, never marked at a value off by
+  the factor.
 - **Window.** It starts one session before the first fill, so the first session has a previous
   close (split warning) and a visible CDI point. A session whose CDI point dated the previous
   session is not visible at its close makes the CDI benchmark `null`, rather than flat or
