@@ -7,7 +7,8 @@ import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
 import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
 import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
-import { RollAgendaPanel } from "@/modules/portfolio";
+import { getMyPortfolios, RollAgendaPanel } from "@/modules/portfolio";
+import { CreateTargetFromRankingDialog } from "@/modules/portfolio/client";
 import { RadarPanel } from "@/modules/radar";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
@@ -55,11 +56,29 @@ export default async function WatchlistPage({
       {tab === "radar" ? (
         <RadarPanel />
       ) : tab === "fundamentals" ? (
-        <FundamentalsRankingPanel settings={rankingSettingsFrom(params)} />
+        <FundamentalsRanking settings={rankingSettingsFrom(params)} />
       ) : (
         <WatchlistTable />
       )}
     </div>
+  );
+}
+
+async function FundamentalsRanking({
+  settings,
+}: {
+  settings: ReturnType<typeof rankingSettingsFrom>;
+}) {
+  const portfolios = (await getMyPortfolios())
+    .filter((portfolio) => portfolio.archivedAt === null)
+    .map(({ id, name }) => ({ id, name }));
+  return (
+    <FundamentalsRankingPanel
+      settings={settings}
+      createTarget={(tickers) => (
+        <CreateTargetFromRankingDialog tickers={tickers} portfolios={portfolios} />
+      )}
+    />
   );
 }
 
