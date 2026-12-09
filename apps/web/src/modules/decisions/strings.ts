@@ -37,6 +37,8 @@ const en = {
     archived: "This suggestion has been archived and no longer takes decisions.",
     horizon_in_past: "The horizon cannot be before today.",
     horizon_session_closed: "Today's session has already closed. Pick another date.",
+    backdated_study:
+      "A backdated simulation is a study: its outcome is already known, so it takes no decisions.",
     rate_limited: "Too many decisions recorded recently. Try again in a moment.",
     unavailable: "Couldn't save right now. Try again in a moment.",
   },
@@ -368,6 +370,8 @@ const en = {
       invalid: "Some fields are invalid.",
       not_found: "This signal, operation, backtest run or suggestion no longer exists.",
       not_ready: "There is not enough data to analyze this yet.",
+      backdated_study:
+        "A backdated simulation is a study: its outcome is already known, so it is not analyzed.",
       unavailable: "AI analysis is not available in this environment.",
       own_key_missing: "The analysis needs your Anthropic key. Save it in Settings.",
       own_key_unreadable: "Your Anthropic API key could not be read. Save it again in Settings.",
@@ -419,6 +423,8 @@ const ptBR = {
     archived: "Essa sugestão foi arquivada e não recebe mais decisões.",
     horizon_in_past: "O horizonte não pode ser anterior a hoje.",
     horizon_session_closed: "O pregão de hoje já fechou. Escolha outra data.",
+    backdated_study:
+      "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não recebe decisões.",
     rate_limited: "Muitas decisões registradas em pouco tempo. Tente novamente em instantes.",
     unavailable: "Não foi possível salvar agora. Tente novamente em instantes.",
   },
@@ -747,6 +753,8 @@ const ptBR = {
       invalid: "Alguns campos estão inválidos.",
       not_found: "Esse sinal, operação, backtest ou sugestão não existe mais.",
       not_ready: "Ainda não há dados suficientes para analisar isso.",
+      backdated_study:
+        "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não passa por análise.",
       unavailable: "A análise de IA não está disponível neste ambiente.",
       own_key_missing: "A análise precisa da sua chave da Anthropic. Salve-a em Configurações.",
       own_key_unreadable:

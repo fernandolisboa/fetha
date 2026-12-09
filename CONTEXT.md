@@ -147,7 +147,9 @@ exposing module's interface, never through its tables.
    the user keeps paper portfolios (carteiras simuladas, ADR-0085): the same ledger with its own
    starting cash, filled by hand at the reference close or by "Simular" from a plan or a
    suggestion, marked and settled the same way, and never mixed into the real positions, cash or
-   track record.
+   track record. A paper trade may also start (and end) at a past session, priced from that
+   session's reference data; such a backdated study never takes decisions, and every paper
+   portfolio shows a per-session equity curve against CDI and IBOV (ADR-0092).
 8. **Read an asset without a strategy.** The watchlist and the asset page show the engine's
    reading of each asset (trend, RSI, daily range, implied volatility, option liquidity) with a
    closed label and a templated sentence, computed on each request, never stored, no AI

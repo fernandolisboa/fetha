@@ -12,6 +12,7 @@ import {
   lt,
   lte,
   min,
+  or,
   sql,
 } from "drizzle-orm";
 import {
@@ -848,7 +849,7 @@ const epochColumns = {
 export async function optionSeriesInWindow(
   db: Database,
   underlyings: readonly string[],
-  window: { expiryFloor: string; asOfCeiling: Date },
+  window: { expiryFloor: string; asOfCeiling: Date; tickers?: readonly string[] | undefined },
   cap: number,
 ): Promise<CappedQueryResult<OptionSeriesEpochRow>> {
   const tickerRows = await db
@@ -860,6 +861,7 @@ export async function optionSeriesInWindow(
         inArray(optionSeries.underlying, [...underlyings]),
         gte(optionSeries.expiry, window.expiryFloor),
         epochAsOfCondition(window.asOfCeiling),
+        ...(window.tickers ? [inArray(optionSeries.ticker, [...window.tickers])] : []),
       ),
     )
     .limit(cap + 1);
@@ -908,6 +910,36 @@ export async function optionPricesInSessionRange(
     )
     .limit(cap + 1);
   return capped(rows, cap);
+}
+
+// Each given series' newest day-price row before `beforeSession`, keyed by its own cycle's expiry:
+// a reused ticker's earlier cycle is a different series (ADR-0017) and never its mark. What a series
+// that has not traded since is marked from (docs/adr/0092 "Implementation notes").
+export async function lastOptionPricesBefore(
+  db: Database,
+  series: readonly { ticker: string; expiry: string }[],
+  beforeSession: string,
+): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
+  if (series.length === 0) return [];
+  return db
+    .selectDistinctOn([optionDailyPrices.ticker, optionDailyPrices.expiry])
+    .from(optionDailyPrices)
+    .where(
+      and(
+        or(
+          ...series.map(({ ticker, expiry }) =>
+            and(eq(optionDailyPrices.ticker, ticker), eq(optionDailyPrices.expiry, expiry)),
+          ),
+        ),
+        lt(optionDailyPrices.session, beforeSession),
+        gte(optionDailyPrices.expiry, beforeSession),
+      ),
+    )
+    .orderBy(
+      asc(optionDailyPrices.ticker),
+      asc(optionDailyPrices.expiry),
+      desc(optionDailyPrices.session),
+    );
 }
 
 // One underlying's chain as `buildOperationMarketView` sees it at `at`, bounded below by the

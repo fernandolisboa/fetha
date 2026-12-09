@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { requireUser } from "@/modules/auth";
 import { getMyOperationSummary, RollChainHistory, t } from "@/modules/portfolio";
-import { PaperMarker } from "@/modules/portfolio/client";
+import { PaperMarker, RetroactiveMarker } from "@/modules/portfolio/client";
 import { PageHeader, t as shellStrings } from "@/modules/shell";
 
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.portfolio}` };
@@ -30,6 +30,12 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
               <>
                 {" "}
                 <PaperMarker />
+              </>
+            )}
+            {operation.backdated && (
+              <>
+                {" "}
+                <RetroactiveMarker />
               </>
             )}
           </>
