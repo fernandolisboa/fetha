@@ -71,7 +71,17 @@ export type PlanFromFills = (
 
 export type GroupResult =
   | { ok: true; operationId: string }
-  | { ok: false; reason: "fills_unavailable" | "operation_unavailable" | GroupRefusal };
+  | {
+      ok: false;
+      reason: "fills_unavailable" | "operation_unavailable" | "mixed_backdated" | GroupRefusal;
+    };
+
+// docs/adr/0091 "Backdated studies stay studies": an operation holding a backdated fill can never
+// carry a decision, so such fills never share an operation with fills of any other source.
+function mixesBackdated(rows: readonly { source: FillSource }[]): boolean {
+  const backdated = rows.filter((row) => row.source === "paper_backdated").length;
+  return backdated > 0 && backdated < rows.length;
+}
 
 export type WriteResult = { ok: true } | { ok: false; reason: "not_found" | "conflict" };
 
@@ -329,6 +339,9 @@ export class PortfolioRepository extends UserScopedRepository {
             .for("update")
         : [];
 
+      if (mixesBackdated([...current, ...selected])) {
+        return { ok: false, reason: "mixed_backdated" };
+      }
       const planned = plan([...current, ...selected].map(toFillRecord));
       if (!planned.ok) {
         return { ok: false, reason: planned.reason };

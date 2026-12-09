@@ -534,6 +534,7 @@ export type RecordFillsAsOperationResult =
         | "index_stock_leg"
         | "fills_unavailable"
         | "operation_unavailable"
+        | "mixed_backdated"
         | GroupRefusal;
     };
 

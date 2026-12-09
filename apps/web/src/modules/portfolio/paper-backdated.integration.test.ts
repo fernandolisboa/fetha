@@ -45,6 +45,7 @@ const { simulateBackdatedAction } = await import("./paper-backdated-actions");
 const { PortfolioRepository } = await import("./portfolio-repository");
 const { PortfoliosRepository } = await import("./portfolios-repository");
 const { paperFillAt } = await import("./paper-costs");
+const { groupFillsAction } = await import("./portfolio-actions");
 
 const createdEmails: string[] = [];
 const markets: BackdatedMarket[] = [];
@@ -444,5 +445,56 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
         target: { kind: "existing", portfolioId: paper.id },
       }),
     ).toEqual({ status: "error", error: "exit_after_expiry" });
+  });
+
+  it("refuses to group backdated fills with fills of any other source (docs/adr/0091 'Backdated studies stay studies')", async () => {
+    const market = await seed();
+    const owner = await signUp("mixed");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const simulated = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    if (simulated.status !== "ok") throw new Error(`setup: ${simulated.error}`);
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const { ids: forwardIds } = await ledger.insertFills([
+      {
+        ticker: market.underlying,
+        assetClass: "stock",
+        side: "buy",
+        quantity: 100,
+        price: decimalStringSchema.parse("33"),
+        session: session(market, 4),
+        costsCentavos: 0,
+        expiry: null,
+        source: "paper",
+        importKey: null,
+      },
+    ]);
+
+    expect(
+      await groupFillsAction({
+        portfolioId: paper.id,
+        fillIds: forwardIds,
+        operationId: simulated.operationId,
+      }),
+    ).toEqual({ status: "error", error: "mixed_backdated" });
+
+    expect((await ledger.ungroup(simulated.operationId)).ok).toBe(true);
+    const backdatedIds = (await ledger.listFills())
+      .filter((fill) => fill.source === "paper_backdated")
+      .map((fill) => fill.id);
+    expect(
+      await groupFillsAction({
+        portfolioId: paper.id,
+        fillIds: [...backdatedIds, ...forwardIds],
+        operationId: null,
+      }),
+    ).toEqual({ status: "error", error: "mixed_backdated" });
+    expect(
+      await groupFillsAction({ portfolioId: paper.id, fillIds: backdatedIds, operationId: null }),
+    ).toEqual({ status: "ok" });
   });
 });

@@ -271,6 +271,8 @@ const en = {
       unknown_series: "An option series is unknown to the reference data.",
       mixed_underlyings: "The selected fills span more than one underlying.",
       mixed_expiries: "The selected options have different expiries.",
+      mixed_backdated:
+        "A backdated simulation is a study and cannot share an operation with other fills.",
       empty: "Pick at least one fill.",
       no_proposal: "There is no settlement to confirm for this operation.",
       invalid_choice: "Pick an allowed outcome for every leg.",
@@ -712,6 +714,8 @@ const ptBR = {
       unknown_series: "Uma série de opção não está nos dados de referência.",
       mixed_underlyings: "As execuções selecionadas têm mais de um ativo-objeto.",
       mixed_expiries: "As opções selecionadas vencem em datas diferentes.",
+      mixed_backdated:
+        "Uma simulação retroativa é só um estudo e não pode dividir a operação com outras execuções.",
       empty: "Escolha ao menos uma execução.",
       no_proposal: "Não há liquidação a confirmar nesta operação.",
       invalid_choice: "Escolha um resultado permitido para cada perna.",
