@@ -55,6 +55,7 @@ import {
   DEFAULT_OPTION_CHAIN_TICKER_CAP,
   DEFAULT_OPTION_PRICE_ROW_CAP,
   latestOptionPricesAt,
+  lastOptionPricesBefore,
   optionPricesInSessionRange,
   optionSeriesForUnderlyingAt,
   optionSeriesForUnderlyingThroughExpiryAfter,
@@ -194,7 +195,8 @@ export interface LoadMarketViewCaps {
   optionPriceRowCap?: number;
   // Only these series of the instruments' chains: a caller that marks known positions (the paper
   // equity curve, docs/adr/0091) needs their own series, never the whole chain of a liquid
-  // underlying over hundreds of sessions, which the caps above would refuse.
+  // underlying over hundreds of sessions, which the caps above would refuse. Each one also
+  // carries its last price row from before the window, its mark until it trades again.
   optionTickers?: readonly string[];
 }
 
@@ -347,22 +349,20 @@ export async function loadMarketViewWithCalendarVersion(
     : [];
 
   const seriesTickers = [...new Set(seriesRows.map((row) => row.ticker))];
-  const priceResult =
-    wantOptionPrices && seriesTickers.length > 0
-      ? await optionPricesInSessionRange(
-          db,
-          seriesTickers,
-          { fromSession, toSession },
-          optionPriceRowCap,
-        )
-      : { ok: true as const, rows: [] };
+  const wantPrices = wantOptionPrices && seriesTickers.length > 0;
+  const [priceResult, lookbackRows] = await Promise.all([
+    wantPrices
+      ? optionPricesInSessionRange(db, seriesTickers, { fromSession, toSession }, optionPriceRowCap)
+      : { ok: true as const, rows: [] },
+    wantPrices && caps.optionTickers ? lastOptionPricesBefore(db, seriesTickers, fromSession) : [],
+  ]);
 
   if (!priceResult.ok) {
     throw new MarketViewTooLargeError(
       `option day-price rows for this universe and period exceed ${String(optionPriceRowCap)}`,
     );
   }
-  const priceRows = priceResult.rows;
+  const priceRows = [...lookbackRows, ...priceResult.rows];
 
   const optionPrices: OptionDayPrice[] = priceRows.map((row) => ({
     ticker: tickerSchema.parse(row.ticker),

@@ -151,7 +151,12 @@ calendar.
 - **The curve loads only the held option series.** `loadMarketView` takes an optional
   `optionTickers` list. The curve passes the series the portfolio holds, so a liquid chain over
   500 sessions stays under the option price row cap. The engine prices a leg from its own series,
-  so the marks are the same.
+  so the marks are the same. Each held series also carries its last price row from before the
+  window, so a leg filled at fair value because it did not trade is marked from that last trade,
+  which is also what its fair value is solved from (the engine solves the implied volatility from
+  the last trade at the session's own spot and time to expiry, so the two agree). A position with
+  no visible price at all has no fair value either: that session is refused as `unpriced` rather
+  than totalled at zero.
 - **Window.** It starts one session before the first fill, so the first session has a previous
   close (split warning) and a visible CDI point. A session with no visible CDI rate makes the CDI
   benchmark `null` rather than flat. A missing `IBOV11` close carries the last one forward.

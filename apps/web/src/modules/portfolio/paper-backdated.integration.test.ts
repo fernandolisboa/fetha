@@ -422,6 +422,41 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     ]);
   });
 
+  it("marks a leg filled at fair value from its last trade before the curve's window, never as a premium-sized jump", async () => {
+    const untraded = "WBDLC350";
+    const market = await seed({
+      options: [
+        {
+          ticker: untraded,
+          right: "call",
+          strike: "35.00000000",
+          expiryIndex: 8,
+          closes: new Map([[1, "1.20"]]),
+        },
+      ],
+    });
+    const owner = await signUp("lookback");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const result = await simulateBackdatedAction({
+      legs: [{ ticker: untraded, side: "buy", quantity: 100 }],
+      entrySession: session(market, 3),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    if (result.status !== "ok") throw new Error(`setup: ${result.error}`);
+    expect(result.legs[0]?.entry.priceSource).toBe("fair_value");
+    const [filled] = await new PortfolioRepository(getDb(), owner, paper).listFills();
+    if (!filled) throw new Error("setup: no fill");
+
+    const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
+    if (!curve.ok) throw new Error(`curve refused at ${curve.session}`);
+    const [first] = curve.curve.points;
+    expect(first?.session).toBe(session(market, 3));
+    // Starting cash less the fill's costs, give or take the 0,1% slippage on the premium.
+    const slippage = Math.ceil(Number(filled.price) * 100 * 100 * 0.001) + 1;
+    expect(Math.abs((first?.pnl ?? 0) + filled.costsCentavos)).toBeLessThanOrEqual(slippage);
+  });
+
   it("refuses an exit after the earliest option leg's expiry", async () => {
     const market = await seed({
       options: [

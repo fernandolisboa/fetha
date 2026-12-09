@@ -172,7 +172,12 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       operations,
       cash,
     });
-    if (!valuation.ok) return { ok: false, reason: "unpriced", session: session.date };
+    // The engine totals an unpriced position at zero; a curve would read that as a premium-sized
+    // loss or gain. A held series with no visible trade has no fair value either: its implied
+    // volatility is solved from that trade.
+    if (!valuation.ok || valuation.value.positions.some((position) => position.value === null)) {
+      return { ok: false, reason: "unpriced", session: session.date };
+    }
 
     const heldUnderlyings = new Set<string>();
     for (const holding of holdings) {

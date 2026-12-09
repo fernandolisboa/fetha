@@ -911,6 +911,28 @@ export async function optionPricesInSessionRange(
   return capped(rows, cap);
 }
 
+// Each given series' newest day-price row before `beforeSession`, of a cycle still alive then (the
+// expiry keeps a reused ticker's earlier cycle out, ADR-0017): what a series that has not traded
+// since is marked from (docs/adr/0091 "Implementation notes").
+export async function lastOptionPricesBefore(
+  db: Database,
+  tickers: readonly string[],
+  beforeSession: string,
+): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
+  if (tickers.length === 0) return [];
+  return db
+    .selectDistinctOn([optionDailyPrices.ticker])
+    .from(optionDailyPrices)
+    .where(
+      and(
+        inArray(optionDailyPrices.ticker, [...tickers]),
+        lt(optionDailyPrices.session, beforeSession),
+        gte(optionDailyPrices.expiry, beforeSession),
+      ),
+    )
+    .orderBy(asc(optionDailyPrices.ticker), desc(optionDailyPrices.session));
+}
+
 // One underlying's chain as `buildOperationMarketView` sees it at `at`, bounded below by the
 // calendar floor so it does not accumulate every ticker the underlying has ever listed. One row
 // per strike epoch (ADR-0056), not per ticker.

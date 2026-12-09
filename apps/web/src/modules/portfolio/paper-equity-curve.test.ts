@@ -1,8 +1,19 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
+import { Decimal } from "decimal.js";
 import type { DecimalString, Instant, SessionDate, Ticker } from "@fetha/contracts";
-import type { Candle, CorporateActionFactor, MacroPoint, MarketView } from "@fetha/engine";
+import {
+  engine,
+  type Candle,
+  type CorporateActionFactor,
+  type MacroPoint,
+  type MarketView,
+  type OptionDayPrice,
+  type OptionSeries,
+} from "@fetha/engine";
 
+import { holdingKey } from "./bookkeeping";
+import { paperFillAt } from "./paper-costs";
 import { buildEquityCurve, type EquityCurveInput } from "./paper-equity-curve";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
@@ -214,5 +225,107 @@ describe("no look-ahead (docs/adr/0091 'Point in time')", () => {
       ),
       { numRuns: 60 },
     );
+  });
+});
+
+const CALL = "PETRC350" as Ticker;
+const CALL_EXPIRY = SESSIONS[4] ?? "";
+const callSeries: OptionSeries = {
+  ticker: CALL,
+  underlying: STOCK,
+  right: "call",
+  strike: decimal("31.00"),
+  expiry: CALL_EXPIRY,
+  style: "european",
+  asOf: openOf(SESSIONS[0] ?? ""),
+};
+const callFacts = new Map([
+  [
+    holdingKey(CALL, CALL_EXPIRY),
+    { underlying: STOCK, right: "call" as const, strike: "31.00", expiry: CALL_EXPIRY },
+  ],
+]);
+
+function callPrice(session: SessionDate, close: string): OptionDayPrice {
+  return {
+    ticker: CALL,
+    session,
+    asOf: closeOf(session),
+    average: decimal(close),
+    close: decimal(close),
+    trades: 10,
+    tradedQuantity: 1000,
+  };
+}
+
+function optionView(prices: OptionDayPrice[]): MarketView {
+  return {
+    ...view(["30", "33", "29.5", "32", "33"]),
+    optionSeries: [callSeries],
+    optionPrices: prices,
+  };
+}
+
+async function fairValueAt(marketView: MarketView, session: SessionDate) {
+  const priced = await engine.priceOperation({
+    view: marketView,
+    at: closeOf(session),
+    legs: [{ role: "call", side: "buy", ticker: CALL, quantity: 100 as never }],
+  });
+  const fairValue = priced.ok ? priced.value.legs[0]?.fairValue : null;
+  if (!fairValue) throw new Error("no reference fair value");
+  return fairValue;
+}
+
+describe("an option position with no trade that session (docs/adr/0091 'The equity curve')", () => {
+  const optionOperation = operation({ status: "open", closedAt: null, expiry: CALL_EXPIRY });
+
+  it("marks it at its last trade, the price its fair value is solved from: the entry session shows only costs and slippage", async () => {
+    // The call last traded on 10/03 at 3,00 and not on 11/03, when it was filled at fair value.
+    const marketView = optionView([callPrice(SESSIONS[0] ?? "", "3.00")]);
+    const fairValue = await fairValueAt(marketView, SESSIONS[1] ?? "");
+    const filled = paperFillAt("option", "buy", fairValue, 100 as never, true);
+    const result = await buildEquityCurve(
+      input({
+        view: marketView,
+        operations: [optionOperation],
+        series: callFacts,
+        fills: [
+          fill({
+            ticker: CALL,
+            assetClass: "option",
+            expiry: CALL_EXPIRY,
+            price: filled.price,
+            costsCentavos: filled.costs,
+          }),
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+    const [first] = result.curve.points;
+    const slippage = new Decimal(filled.price).sub(fairValue).mul(100).mul(100).abs();
+    expect(Math.abs((first?.pnl ?? 0) + filled.costs)).toBeLessThanOrEqual(
+      slippage.ceil().toNumber() + 1,
+    );
+  });
+
+  it("refuses the session as unpriced when there is no fair value either", async () => {
+    const result = await buildEquityCurve(
+      input({
+        view: optionView([]),
+        operations: [optionOperation],
+        series: callFacts,
+        fills: [
+          fill({
+            ticker: CALL,
+            assetClass: "option",
+            expiry: CALL_EXPIRY,
+            price: decimal("1.500000"),
+            costsCentavos: 50,
+          }),
+        ],
+      }),
+    );
+    expect(result).toEqual({ ok: false, reason: "unpriced", session: SESSIONS[1] });
   });
 });
