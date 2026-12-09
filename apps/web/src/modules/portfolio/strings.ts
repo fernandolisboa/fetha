@@ -234,6 +234,19 @@ const en = {
       selected: "selected",
       unassigned: "—",
     },
+    distributions: {
+      title: "Distributions",
+      empty: "No dividend, JCP or FII income credited to this portfolio yet.",
+      month: "Month",
+      instrument: "Instrument",
+      kind: "Kind",
+      amount: "Amount",
+      kinds: {
+        dividend: "Dividend",
+        jcp: "JCP",
+        income: "FII income",
+      },
+    },
     importDialog: {
       title: "Import B3 spreadsheet",
       description:
@@ -692,6 +705,19 @@ const ptBR = {
       delete: "Excluir",
       selected: "selecionadas",
       unassigned: "—",
+    },
+    distributions: {
+      title: "Proventos",
+      empty: "Ainda não há dividendo, JCP ou rendimento de FII creditado nesta carteira.",
+      month: "Mês",
+      instrument: "Ativo",
+      kind: "Tipo",
+      amount: "Valor",
+      kinds: {
+        dividend: "Dividendo",
+        jcp: "JCP",
+        income: "Rendimento de FII",
+      },
     },
     importDialog: {
       title: "Importar planilha da B3",

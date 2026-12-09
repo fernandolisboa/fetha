@@ -47,7 +47,11 @@ import {
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
-import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
+import {
+  creditPaperDistributions,
+  paperDistributionCreditsCentavos,
+  type PaperDistributionCredit,
+} from "./paper-distributions";
 import {
   heldExpiry,
   planOperation,
@@ -126,6 +130,9 @@ export interface PortfolioReadModel {
   operations: OperationRow[];
   pendingSettlements: PendingSettlement[];
   fills: FillRecord[];
+  // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
+  // "Proventos" panel (docs/adr/0091).
+  distributions: PaperDistributionCredit[];
 }
 
 // Everything `seriesByHolding` reads off a fill: a stored `FillRecord` or a not-yet-inserted
@@ -424,7 +431,7 @@ export async function loadPortfolio(
   // amount (the record of proventos actually paid, never reference data); a paper portfolio's
   // derived cash instead adds the credit `creditPaperDistributions` computes for it from
   // reference data, since it has no import of its own.
-  let paperCreditsCentavos = 0;
+  let paperCredits: PaperDistributionCredit[] = [];
   if (portfolio.kind === "paper") {
     const stockTickers = [
       ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
@@ -435,13 +442,20 @@ export async function loadPortfolio(
             (distribution) => distribution.paymentDate !== null,
           )
         : [];
-    paperCreditsCentavos = paperDistributionCreditsCentavos(
-      creditPaperDistributions(fills, distributions, asOf, corporateActions),
-    );
+    paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
   }
   const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
     cashEntriesCentavos(cashEntries) +
-    paperCreditsCentavos) as Centavos;
+    paperDistributionCreditsCentavos(paperCredits)) as Centavos;
+  const distributions: PaperDistributionCredit[] =
+    portfolio.kind === "paper"
+      ? paperCredits
+      : cashEntries.map((entry) => ({
+          ticker: entry.ticker,
+          kind: entry.kind,
+          creditedOn: entry.creditedOn,
+          amountCentavos: entry.amountCentavos,
+        }));
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -541,6 +555,7 @@ export async function loadPortfolio(
     }),
     pendingSettlements,
     fills,
+    distributions,
   };
 }
 
