@@ -6,13 +6,14 @@ import {
   type SessionDate,
 } from "@fetha/contracts";
 
+import { realLedger } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
 import { holdingKey } from "../bookkeeping";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
-import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
+import type { NewFill, PlanFromFills } from "../portfolio-repository";
 
 const createdEmails: string[] = [];
 
@@ -100,7 +101,7 @@ describe("PortfolioRepository.roll", () => {
   it("closes the source operation and opens a new one that points back at it", async () => {
     const db = getDb();
     const owner = await insertUser("roll-happy");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill()]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -141,7 +142,7 @@ describe("PortfolioRepository.roll", () => {
   it("refuses a roll computed from a fill set that has since changed, writing nothing", async () => {
     const db = getDb();
     const owner = await insertUser("roll-conflict");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill()]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -166,7 +167,7 @@ describe("PortfolioRepository.roll", () => {
   it("refuses a roll whose closing fills do not actually close the source operation, writing nothing", async () => {
     const db = getDb();
     const owner = await insertUser("roll-still-open");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill({ quantity: 200 })]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -191,7 +192,7 @@ describe("PortfolioRepository.roll", () => {
   it("refuses a roll whose opening fills would not come out open, writing nothing", async () => {
     const db = getDb();
     const owner = await insertUser("roll-opening-closed");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill()]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -224,7 +225,7 @@ describe("PortfolioRepository.roll", () => {
   it("carries a covered call's stock leg forward with its cost basis, never closing it", async () => {
     const db = getDb();
     const owner = await insertUser("roll-covered-call");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill(), shortCallFill()]);
     const inserted = await repository.listFills();
     const grouped = await repository.group(
@@ -271,8 +272,8 @@ describe("PortfolioRepository.roll isolation", () => {
   it("user B cannot roll user A's operation", async () => {
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("roll-iso-a"), insertUser("roll-iso-b")]);
-    const repositoryA = new PortfolioRepository(db, a);
-    const repositoryB = new PortfolioRepository(db, b);
+    const repositoryA = await realLedger(db, a);
+    const repositoryB = await realLedger(db, b);
     await repositoryA.insertFills([shortCallFill()]);
     const [aFill] = await repositoryA.listFills();
     if (!aFill) throw new Error("fixture setup failed");

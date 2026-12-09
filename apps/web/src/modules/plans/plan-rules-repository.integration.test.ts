@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ContemplatedLeg, PlanRules } from "@fetha/contracts";
 
+import { realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -158,7 +159,13 @@ describe("PlanRulesRepository isolation", () => {
     });
     const [operationB] = await db
       .insert(operations)
-      .values({ userId: userB.id, underlying: "PETR4", status: "open", openedAt: "2027-01-02" })
+      .values({
+        userId: userB.id,
+        portfolioId: (await realPortfolio(db, userB)).id,
+        underlying: "PETR4",
+        status: "open",
+        openedAt: "2027-01-02",
+      })
       .returning({ id: operations.id });
     if (!operationB) throw new Error("failed to insert operation");
 
@@ -190,7 +197,13 @@ describe("PlanRulesRepository isolation", () => {
     });
     const [heldOperationB] = await db
       .insert(operations)
-      .values({ userId: userB.id, underlying: "PETR4", status: "open", openedAt: "2027-01-02" })
+      .values({
+        userId: userB.id,
+        portfolioId: (await realPortfolio(db, userB)).id,
+        underlying: "PETR4",
+        status: "open",
+        openedAt: "2027-01-02",
+      })
       .returning({ id: operations.id });
     if (!heldOperationB) throw new Error("failed to insert operation");
 

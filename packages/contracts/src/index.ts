@@ -133,7 +133,7 @@ export {
 } from "./condition";
 export { exitRuleKinds, exitRuleSchema, type ExitRule } from "./exit-rule";
 export { adjustmentRuleKinds, adjustmentRuleSchema, type AdjustmentRule } from "./adjustment-rule";
-export { costModelSchema, type CostModel } from "./cost-model";
+export { B3_DEFAULT_COST_MODEL, costModelSchema, type CostModel } from "./cost-model";
 export { riskLimits, riskProfileSchema, type RiskProfile } from "./risk-profile";
 export {
   legRoles,

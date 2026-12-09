@@ -1549,6 +1549,19 @@ export type MarkForexAccountInput = {
   operations: ForexOperation[];
 };
 
+export type FillAtInput = {
+  costModel: CostModel;
+  assetClass: "stock" | "option";
+  side: Side;
+  reference: DecimalString;
+  quantity: Quantity;
+  // True for a fill the engine prices from a reference (ADR-0013 "Fills": an option's reference
+  // slipped by `optionSlippageRate` against the side); false for a price someone actually paid.
+  slippage: boolean;
+};
+
+export type FillAt = { price: DecimalString; costs: Centavos };
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -1570,4 +1583,5 @@ export interface Engine {
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  fillAt(input: FillAtInput): FillAt;
 }

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ContemplatedLeg, PlanRules } from "@fetha/contracts";
 
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
-import { PortfolioRepository } from "@/modules/portfolio/portfolio-repository";
 import { contemplatedOperations, operations } from "@/modules/portfolio/schema";
 import { structures } from "@/modules/strategies/schema";
 
@@ -72,7 +72,13 @@ describe("ungrouping a plan-linked operation", () => {
 
     const [operation] = await db
       .insert(operations)
-      .values({ userId: owner.id, underlying: "PETR4", status: "open", openedAt: "2027-01-02" })
+      .values({
+        userId: owner.id,
+        portfolioId: (await realPortfolio(db, owner)).id,
+        underlying: "PETR4",
+        status: "open",
+        openedAt: "2027-01-02",
+      })
       .returning({ id: operations.id });
     if (!operation) throw new Error("failed to insert operation");
 
@@ -105,7 +111,7 @@ describe("ungrouping a plan-linked operation", () => {
     expect(linked.ok).toBe(true);
     expect((await planRulesRepo.findByOperation(contemplated.id))?.operationId).toBe(operation.id);
 
-    const ungrouped = await new PortfolioRepository(db, owner).ungroup(operation.id);
+    const ungrouped = await (await realLedger(db, owner)).ungroup(operation.id);
     expect(ungrouped).toEqual({ ok: true });
 
     const afterUngroup = await planRulesRepo.findByOperation(contemplated.id);

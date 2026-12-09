@@ -19,6 +19,7 @@ import {
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { openOperationPlansFor } from "../held-operations";
+import { PortfoliosRepository, type PortfolioRef } from "../portfolios-repository";
 
 import { buildRollAgenda, type RollAgendaInput, type RollAgendaItem } from "./roll-agenda";
 import { isInTheMoney, isShortLegAssignmentRisk } from "./roll-assignment-risk";
@@ -42,9 +43,10 @@ const DEFAULT_ROLL_SESSIONS_BEFORE_EXPIRY = 5;
 export async function rollAgendaFor(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   today: SessionDate = todaySaoPauloDate(),
 ): Promise<RollAgendaItem[]> {
-  const plans = await openOperationPlansFor(db, user);
+  const plans = await openOperationPlansFor(db, user, portfolio);
   const candidates = plans.filter(
     ({ pendingSettlement, heldExpiry, legs }) =>
       !pendingSettlement && heldExpiry !== null && legs.some((leg) => leg.role !== "stock"),
@@ -114,8 +116,14 @@ export async function rollAgendaFor(
   return buildRollAgenda(inputs);
 }
 
-export const getMyRollAgenda = cache(async (): Promise<RollAgendaItem[]> => {
-  const user = await requireUser();
-  await recordAccess("portfolio_read");
-  return rollAgendaFor(getDb(), user);
-});
+// One portfolio's agenda: the real one by default (Início), or the one the Carteira shows.
+export const getMyRollAgenda = cache(
+  async (portfolioId?: string | null): Promise<RollAgendaItem[]> => {
+    const user = await requireUser();
+    const portfolios = new PortfoliosRepository(getDb(), user);
+    const portfolio = portfolioId ? await portfolios.resolve(portfolioId) : await portfolios.real();
+    if (!portfolio) return [];
+    await recordAccess("portfolio_read");
+    return rollAgendaFor(getDb(), user, portfolio);
+  },
+);

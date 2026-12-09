@@ -138,6 +138,7 @@ const en = {
       equity: "Equity",
       cash: "Cash",
       cashSub: "declared capital plus fills",
+      cashSubPaper: "starting cash plus fills",
       unrealizedPnl: "Unrealized P&L",
       delta: "Delta",
       theta: "Theta",
@@ -218,7 +219,12 @@ const en = {
       operation: "Operation",
       buy: "Buy",
       sell: "Sell",
-      sources: { manual: "manual", b3_import: "B3", settlement: "settlement" },
+      sources: {
+        manual: "manual",
+        b3_import: "B3",
+        settlement: "settlement",
+        paper: "simulated",
+      },
       select: "Select fill",
       groupNew: "Group into new operation",
       addTo: "Add to operation",
@@ -281,6 +287,13 @@ const en = {
         `Rolling would put two legs on the same series (${ticker}).`,
       strike_width_changed: "Rolling would change the strike width between the legs.",
       unpriceable: "Could not price the roll with the current data.",
+      unpriced: "No reference close to start from for this instrument.",
+      not_paper_session:
+        "A simulated portfolio only takes fills on today's session once it has opened, otherwise on the latest closed session. Refresh the page and try again.",
+      cap_reached: "You already have 10 active simulated portfolios; archive or delete one first.",
+      no_session: "No closed trading session yet to take a reference close from.",
+      price_required:
+        "Type the price: there is no current close for this instrument to stand for it.",
     },
   },
   roll: {
@@ -326,6 +339,71 @@ const en = {
       runningTotal: "Running total",
       download: "Download CSV",
       open: "Open",
+    },
+  },
+  portfolios: {
+    switcherLabel: "Portfolio",
+    real: "Real",
+    paperMarker: "Simulated",
+    paperNotice:
+      "Simulated portfolio: its fills never reach the real portfolio, and its decisions stay out of your track record.",
+    archivedGroup: "Archived",
+    startingCash: "Starting cash",
+    create: "New simulated portfolio",
+    createTitle: "New simulated portfolio",
+    createDescription:
+      "A ledger of its own for trying an idea out: same fills, operations and settlement as the real one, marked against the same closes.",
+    name: "Name",
+    namePlaceholder: "e.g. Covered calls on banks",
+    startingCashHint: "In reais. The risk profile's limits apply as fractions of this amount.",
+    submitCreate: "Create",
+    rename: "Rename",
+    renameTitle: "Rename simulated portfolio",
+    submitRename: "Save name",
+    archive: "Archive",
+    restore: "Restore",
+    delete: "Delete",
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteDescription:
+      "Every fill, operation and journal decision of this simulated portfolio goes too. This cannot be undone; archive it instead to keep it.",
+    confirmDelete: "Delete for good",
+    cancel: "Cancel",
+    settleAll: "Confirm all",
+    settleAllResult: (settled: number, failed: number) =>
+      failed === 0
+        ? `${String(settled)} settlements confirmed.`
+        : `${String(settled)} settlements confirmed; ${String(failed)} need review one by one.`,
+    paperFillHint:
+      "Blank price and costs take the latest closed session's reference close and the default cost model.",
+    referenceClose: (price: string, session: string) => `Reference close ${price} on ${session}`,
+    estimatedCosts: (costs: string) => `estimated costs ${costs}`,
+    priceRequiredHint:
+      "No current close to stand for the price (today's session has opened, or the series did not trade at the latest close): type the price you would trade at; blank costs still come from the default cost model.",
+    lastClose: (price: string, session: string) => `Last close ${price} on ${session}`,
+    simulate: {
+      action: "Simulate",
+      title: "Simulate this operation",
+      pricesRequired:
+        "Type each leg's price: today's session has opened, or a leg did not trade at the latest close, so there is no current close to stand for it.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `${side === "buy" ? "Buy" : "Sell"} ${String(quantity)} ${ticker}: price`,
+      description:
+        "Records every leg as a simulated fill at the latest closed session's reference close (once today's session has opened, at the price you type), with the default cost model's costs, grouped into one operation.",
+      target: "Simulated portfolio",
+      newTarget: "New simulated portfolio",
+      submit: "Simulate",
+      done: "Simulated.",
+      open: "Open the portfolio",
+      errors: {
+        invalid_input: "Check the name and the starting cash.",
+        not_found: "That simulated portfolio is no longer available.",
+        cap_reached:
+          "You already have 10 active simulated portfolios; archive or delete one first.",
+        no_session: "No closed trading session yet to take a reference close from.",
+        unpriced: "One of the legs has no reference close to start from.",
+        rate_limited: "Too many simulations in a short time. Try again in a moment.",
+        other: "Could not record this simulation with the current data.",
+      },
     },
   },
   list: {
@@ -499,6 +577,7 @@ const ptBR = {
       equity: "Patrimônio",
       cash: "Caixa",
       cashSub: "capital declarado mais execuções",
+      cashSubPaper: "caixa inicial mais execuções",
       unrealizedPnl: "Resultado não realizado",
       delta: "Delta",
       theta: "Theta",
@@ -579,7 +658,12 @@ const ptBR = {
       operation: "Operação",
       buy: "Compra",
       sell: "Venda",
-      sources: { manual: "manual", b3_import: "B3", settlement: "liquidação" },
+      sources: {
+        manual: "manual",
+        b3_import: "B3",
+        settlement: "liquidação",
+        paper: "simulada",
+      },
       select: "Selecionar execução",
       groupNew: "Agrupar em nova operação",
       addTo: "Adicionar à operação",
@@ -643,6 +727,14 @@ const ptBR = {
         `A rolagem colocaria duas pernas na mesma série (${ticker}).`,
       strike_width_changed: "A rolagem mudaria a distância entre os strikes das pernas.",
       unpriceable: "Não foi possível precificar a rolagem com os dados atuais.",
+      unpriced: "Não há fechamento de referência para este ativo.",
+      not_paper_session:
+        "Uma carteira simulada só aceita execuções no pregão de hoje, depois que ele abre; antes disso, no último pregão fechado. Atualize a página e tente de novo.",
+      cap_reached:
+        "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
+      no_session: "Ainda não há um pregão encerrado para servir de referência.",
+      price_required:
+        "Informe o preço: não há um fechamento atual que sirva de referência para este ativo.",
     },
   },
   roll: {
@@ -688,6 +780,72 @@ const ptBR = {
       runningTotal: "Total acumulado",
       download: "Baixar CSV",
       open: "Em aberto",
+    },
+  },
+  portfolios: {
+    switcherLabel: "Carteira",
+    real: "Real",
+    paperMarker: "Simulada",
+    paperNotice:
+      "Carteira simulada: as execuções daqui nunca entram na carteira real, e as decisões ficam fora do seu histórico de acertos.",
+    archivedGroup: "Arquivadas",
+    startingCash: "Caixa inicial",
+    create: "Nova carteira simulada",
+    createTitle: "Nova carteira simulada",
+    createDescription:
+      "Uma carteira à parte para testar ideias: as mesmas execuções, operações e liquidações da carteira real, marcadas pelos mesmos fechamentos.",
+    name: "Nome",
+    namePlaceholder: "ex.: Venda coberta em bancos",
+    startingCashHint: "Em reais. Os limites do perfil de risco valem como frações deste valor.",
+    submitCreate: "Criar",
+    rename: "Renomear",
+    renameTitle: "Renomear carteira simulada",
+    submitRename: "Salvar nome",
+    archive: "Arquivar",
+    restore: "Reativar",
+    delete: "Excluir",
+    deleteTitle: (name: string) => `Excluir ${name}?`,
+    deleteDescription:
+      "Todas as execuções, operações e decisões do diário desta carteira simulada vão junto, sem volta. Para guardá-la, arquive em vez de excluir.",
+    confirmDelete: "Excluir de vez",
+    cancel: "Cancelar",
+    settleAll: "Confirmar tudo",
+    settleAllResult: (settled: number, failed: number) =>
+      failed === 0
+        ? `${String(settled)} ${settled === 1 ? "liquidação confirmada" : "liquidações confirmadas"}.`
+        : `${String(settled)} confirmadas; ${String(failed)} ${failed === 1 ? "precisa" : "precisam"} de revisão uma a uma.`,
+    paperFillHint:
+      "Com preço e custos em branco, valem o fechamento de referência do último pregão e o modelo de custos padrão.",
+    referenceClose: (price: string, session: string) =>
+      `Fechamento de referência ${price} em ${session}`,
+    estimatedCosts: (costs: string) => `custos estimados ${costs}`,
+    priceRequiredHint:
+      "Não há um fechamento atual que sirva de referência (o pregão de hoje já abriu ou a série não negociou no último pregão): informe o preço a que você operaria. Custos em branco seguem o modelo de custos padrão.",
+    lastClose: (price: string, session: string) => `Último fechamento ${price} em ${session}`,
+    simulate: {
+      action: "Simular",
+      title: "Simular esta operação",
+      pricesRequired:
+        "Informe o preço de cada perna: o pregão de hoje já abriu ou alguma perna não negociou no último pregão, então não há um fechamento atual que sirva de referência.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `Preço para ${side === "buy" ? "comprar" : "vender"} ${String(quantity)} ${ticker}`,
+      description:
+        "Registra cada perna como execução simulada pelo fechamento de referência do último pregão (com o pregão de hoje aberto, pelo preço que você informar) e com os custos do modelo padrão, tudo agrupado numa operação.",
+      target: "Carteira simulada",
+      newTarget: "Nova carteira simulada",
+      submit: "Simular",
+      done: "Simulação registrada.",
+      open: "Abrir a carteira",
+      errors: {
+        invalid_input: "Confira o nome e o caixa inicial.",
+        not_found: "Essa carteira simulada não está mais disponível.",
+        cap_reached:
+          "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
+        no_session: "Ainda não há um pregão encerrado para servir de referência.",
+        unpriced: "Falta o fechamento de referência de uma das pernas.",
+        rate_limited: "Muitas simulações em pouco tempo. Tente de novo em instantes.",
+        other: "Não foi possível registrar esta simulação com os dados atuais.",
+      },
     },
   },
   list: {

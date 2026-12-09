@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatBRL } from "@/lib/format/brl";
+import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
 
@@ -64,6 +65,7 @@ function errorLabel(error: RollActionError, ticker?: string): string {
     case "unpriceable":
     case "conflict":
     case "not_a_session":
+    case "not_paper_session":
     case "rate_limited":
       return errors[error];
   }
@@ -154,15 +156,20 @@ function editedNetCentavos(
 }
 
 export function RollDialog({
+  portfolioId,
   operationId,
   underlying,
   today,
   defaultSession,
+  paperSession = null,
 }: {
+  portfolioId: string;
   operationId: string;
   underlying: string;
   today: string;
   defaultSession: string;
+  // A paper portfolio's roll books on its one paper session (docs/adr/0085 "Paper fills").
+  paperSession?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -170,7 +177,8 @@ export function RollDialog({
   const [pending, setPending] = useState(false);
   const [proposal, setProposal] = useState<RollProposal | null>(null);
   const [edits, setEdits] = useState<Record<string, OrderEdit>>({});
-  const [session, setSession] = useState(defaultSession);
+  const [chosenSession, setSession] = useState(defaultSession);
+  const session = paperSession ?? chosenSession;
   const [error, setError] = useState<string | null>(null);
 
   function updateOrder(key: string, patch: Partial<OrderEdit>) {
@@ -185,7 +193,7 @@ export function RollDialog({
     setError(null);
     setProposal(null);
     startTransition(() => {
-      buildRollProposalAction({ operationId })
+      buildRollProposalAction({ portfolioId, operationId })
         .then((result) => {
           setLoading(false);
           if (result.status === "ok") {
@@ -215,6 +223,7 @@ export function RollDialog({
     });
     startTransition(() => {
       recordRollAction({
+        portfolioId,
         operationId,
         session,
         closingFills: proposal.orders.filter((order) => order.action === "close").map(toInput),
@@ -227,6 +236,7 @@ export function RollDialog({
             router.refresh();
           } else {
             setError(errorLabel(result.error));
+            if (result.error === "not_paper_session") router.refresh();
           }
         })
         .catch(() => {
@@ -268,16 +278,25 @@ export function RollDialog({
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <Label htmlFor="roll-session">{labels.session}</Label>
-              <Input
-                id="roll-session"
-                type="date"
-                max={today}
-                value={session}
-                className="font-mono tabular-nums"
-                onChange={(event) => {
-                  setSession(event.target.value);
-                }}
-              />
+              {paperSession ? (
+                <Input
+                  id="roll-session"
+                  readOnly
+                  value={formatSessionDate(paperSession)}
+                  className="font-mono tabular-nums"
+                />
+              ) : (
+                <Input
+                  id="roll-session"
+                  type="date"
+                  max={today}
+                  value={session}
+                  className="font-mono tabular-nums"
+                  onChange={(event) => {
+                    setSession(event.target.value);
+                  }}
+                />
+              )}
             </div>
             <OrdersList
               title={labels.toClose}

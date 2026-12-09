@@ -16,6 +16,7 @@ export {
   type PlanExecutionPrefillResult,
 } from "./execute-plan-action";
 export { ExecutePlanDialog } from "./components/execute-plan-dialog";
+export { simulatePlanAction } from "./simulate-plan-action";
 export { getMyPlanRulesByOperation } from "./plan-rules-queries";
 export { evaluatePlanSignals, type EvaluatePlanSignalsOutcome } from "./evaluate-plan-signals";
 export { getMyPlanSignals, type PlanSignalListEntry } from "./plan-signals-queries";

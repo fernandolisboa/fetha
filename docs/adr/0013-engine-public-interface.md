@@ -20,7 +20,7 @@ tickets.
 
 The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
-addendum, eighteen since the `proposeRebalance` one), one constant
+addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -1608,6 +1608,19 @@ export type MarkForexAccountInput = {
   operations: ForexOperation[];
 };
 
+export type FillAtInput = {
+  costModel: CostModel;
+  assetClass: "stock" | "option";
+  side: Side;
+  reference: DecimalString;
+  quantity: Quantity;
+  // True for a fill the engine prices from a reference (ADR-0013 "Fills": an option's reference
+  // slipped by `optionSlippageRate` against the side); false for a price someone actually paid.
+  slippage: boolean;
+};
+
+export type FillAt = { price: DecimalString; costs: Centavos };
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
@@ -1629,6 +1642,7 @@ export interface Engine {
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  fillAt(input: FillAtInput): FillAt;
 }
 ```
 
@@ -4310,3 +4324,18 @@ checkpointed or persisted, so under the change policy above `ENGINE_VERSION` doe
 `assetReading` addendum is the precedent for a new method). A stored proposal records the
 version that computed it in `provenance.engineVersion`; a later change to `RebalanceProposal`'s
 shape is what would bump it.
+
+## Addendum: `fillAt` (2026-12-02, #405, see ADR-0085)
+
+A nineteenth method, `fillAt(input: FillAtInput): FillAt`, synchronous, returns where a fill at a
+reference price lands and what it costs under a cost model: `price`, the reference itself, or for
+an option with `slippage: true` the reference moved against the side by the cost model's
+`optionSlippageRate` (the same adjustment, rounded to the price scale, that `runBacktest` applies
+to its option fills); and `costs`, the model's per-fill charge at that price (ADR-0040: the B3 fee
+by instrument class on the gross traded value, rounded half-up to centavos, plus the order's
+brokerage) that `runBacktest` and `score` already apply internally. A paper fill's default price
+and costs come from it (ADR-0085 "Paper fills"), so `apps/web` never re-derives a fee or a
+slippage. New types:
+`FillAtInput` (`costModel`, `assetClass`, `side`, `reference`, `quantity`, `slippage`) and `FillAt`
+(`price`, `costs`). Nothing it returns is checkpointed or persisted by the engine, so
+`ENGINE_VERSION` does not move.

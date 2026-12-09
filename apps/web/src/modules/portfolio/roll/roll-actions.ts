@@ -19,8 +19,11 @@ import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { holdingKey } from "../bookkeeping";
 import { idSchema } from "../id-schema";
+import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
 import { parsePriceInput } from "../parse-price";
+import { entrySourceFor, type EntrySource } from "../fill-validation";
 import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
+import { PortfoliosRepository } from "../portfolios-repository";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
 import { corporateActionsByUnderlying, seriesByHolding } from "../portfolio-service";
 
@@ -40,6 +43,7 @@ export type RollActionError =
   | "unpriceable"
   | "conflict"
   | "not_a_session"
+  | "not_paper_session"
   | "rate_limited";
 
 export type BuildRollProposalResult =
@@ -106,7 +110,7 @@ function toBuildError(
   };
 }
 
-const buildInputSchema = z.strictObject({ operationId: idSchema });
+const buildInputSchema = z.strictObject({ portfolioId: idSchema, operationId: idSchema });
 
 // Builds the roll proposal for one open operation (#382): leg by leg, each closing with its side
 // reversed and reopening at the next monthly expiry's nearest strike (ADR-0080), priced
@@ -119,6 +123,12 @@ export async function buildRollProposalAction(input: unknown): Promise<BuildRoll
     const user = await requireUser();
     if (!(await withinRollRateLimit(user.email, "roll/build"))) {
       return { status: "error" as const, error: "rate_limited" as const };
+    }
+    const portfolio = await new PortfoliosRepository(getDb(), user).writableOfOperation(
+      parsed.data.operationId,
+    );
+    if (portfolio?.id !== parsed.data.portfolioId) {
+      return { status: "error" as const, error: "not_found" as const };
     }
     const resolved = await resolveRoll(parsed.data.operationId);
     if (!resolved.ok) {
@@ -137,6 +147,7 @@ const rollFillInputSchema = z.strictObject({
 });
 
 const recordRollInputSchema = z.strictObject({
+  portfolioId: idSchema,
   operationId: idSchema,
   session: sessionDateSchema,
   closingFills: z.array(rollFillInputSchema).max(8),
@@ -166,6 +177,7 @@ function toNewFills(
   orders: readonly { ticker: Ticker; side: Side; quantity: number; price: string; costs: string }[],
   expiryOf: (ticker: Ticker) => SessionDate | null,
   session: SessionDate,
+  source: EntrySource,
 ): { ok: true; fills: NewFill[] } | { ok: false } {
   const fills: NewFill[] = [];
   for (const order of orders) {
@@ -184,7 +196,7 @@ function toNewFills(
       session,
       costsCentavos: costs,
       expiry,
-      source: "manual",
+      source,
       importKey: null,
     });
   }
@@ -214,9 +226,22 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     }
 
     const db = getDb();
+    const portfolio = await new PortfoliosRepository(db, user).resolveWritable(
+      parsed.data.portfolioId,
+    );
+    if (!portfolio) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
     const executionSession = await tradingSessionForDate(db, parsed.data.session);
     if (!executionSession || new Date(executionSession.open) > new Date(nowInstant())) {
       return { status: "error" as const, error: "not_a_session" as const };
+    }
+    if (portfolio.kind === "paper") {
+      // docs/adr/0085 "Paper fills": a paper roll books on the one session a paper fill may.
+      const window = await paperEntryWindow(db);
+      if (!window || !isPaperEntrySession(window, parsed.data.session)) {
+        return { status: "error" as const, error: "not_paper_session" as const };
+      }
     }
 
     const resolved = await resolveRoll(parsed.data.operationId);
@@ -240,17 +265,19 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       parsed.data.closingFills,
       () => resolved.expiry,
       parsed.data.session,
+      entrySourceFor(portfolio),
     );
     const opening = toNewFills(
       parsed.data.openingFills,
       (ticker) => openingExpiryByTicker.get(ticker) ?? null,
       parsed.data.session,
+      entrySourceFor(portfolio),
     );
     if (!closing.ok || !opening.ok) {
       return { status: "error" as const, error: "invalid" as const };
     }
 
-    const repository = new PortfolioRepository(db, user);
+    const repository = new PortfolioRepository(db, user, portfolio);
     const operationFills = (await repository.listFills()).filter(
       (fill) => fill.operationId === resolved.operationId,
     );

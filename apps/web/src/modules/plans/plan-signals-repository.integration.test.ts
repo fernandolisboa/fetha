@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ContemplatedLeg, PlanRules } from "@fetha/contracts";
 
+import { realPortfolio } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
@@ -58,7 +59,13 @@ async function insertExecutedPlan(
   ];
   const [operation] = await getDb()
     .insert(operations)
-    .values({ userId, underlying: "PETR4", status: "open", openedAt: "2024-01-02" })
+    .values({
+      userId,
+      portfolioId: (await realPortfolio(getDb(), { id: userId })).id,
+      underlying: "PETR4",
+      status: "open",
+      openedAt: "2024-01-02",
+    })
     .returning({ id: operations.id });
   if (!operation) throw new Error("failed to insert operation");
   const [contemplated] = await getDb()

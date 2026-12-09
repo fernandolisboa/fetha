@@ -48,11 +48,16 @@ const ownerSpecs = [
   "scoring.spec.ts",
 ];
 
-// Both seed the same PETR4 radar row through `/api/e2e/seed-radar`, whose read-then-write is
+// Each seeds the same PETR4 radar row through `/api/e2e/seed-radar`, whose read-then-write is
 // not atomic: run in parallel, the second insert hits the row's unique index. They wait for the
 // owner specs because a suggestion is archived once the radar reads a newer close
 // (docs/adr/0073), and every owner spec's nightly run may read the recent session mid-spec.
-const radarSpecs = ["radar.spec.ts", "suggestions.spec.ts", "plans.spec.ts"];
+const radarSpecs = [
+  "radar.spec.ts",
+  "suggestions.spec.ts",
+  "plans.spec.ts",
+  "paper-portfolio.spec.ts",
+];
 
 // Seeds the fundamentals snapshot, which every nightly run replaces whole (docs/adr/0087), so it
 // waits for the owner specs instead of racing their runs.

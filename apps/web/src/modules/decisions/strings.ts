@@ -90,6 +90,7 @@ const en = {
     originOperation: (structureName: string, underlying: string) =>
       `${structureName} · ${underlying}`,
     originHeldOperation: (underlying: string) => `Portfolio operation · ${underlying}`,
+    originPaperOperation: (underlying: string) => `Simulated operation · ${underlying}`,
     originSuggestion: (structureName: string, underlying: string) =>
       `Fetha's suggestion · ${structureName} · ${underlying}`,
     originResearchIdea: (structureName: string, underlying: string) =>
@@ -121,6 +122,8 @@ const en = {
   },
   trackRecord: {
     title: "Track record",
+    paperTitle: "Simulated portfolios",
+    paperSubtitle: "Decisions on simulated operations, kept apart from the real record",
     hitRateLabel: "Hit rate",
     hitRateSentence: (held: number, total: number) =>
       `${String(held)}/${String(total)} claims held`,
@@ -465,6 +468,7 @@ const ptBR = {
     originOperation: (structureName: string, underlying: string) =>
       `${structureName} · ${underlying}`,
     originHeldOperation: (underlying: string) => `Operação em carteira · ${underlying}`,
+    originPaperOperation: (underlying: string) => `Operação simulada · ${underlying}`,
     originSuggestion: (structureName: string, underlying: string) =>
       `Sugestão do Fetha · ${structureName} · ${underlying}`,
     originResearchIdea: (structureName: string, underlying: string) =>
@@ -497,6 +501,8 @@ const ptBR = {
   },
   trackRecord: {
     title: "Histórico de acertos",
+    paperTitle: "Carteiras simuladas",
+    paperSubtitle: "Decisões sobre operações simuladas, à parte do histórico real",
     hitRateLabel: "Taxa de acerto",
     hitRateSentence: (held: number, total: number) =>
       `${String(held)} de ${String(total)} teses confirmadas`,

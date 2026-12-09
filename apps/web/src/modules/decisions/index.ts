@@ -1,7 +1,7 @@
 export { allowedDecisionKinds } from "./allowed-kinds";
 export { AnalysisPanel } from "./components/analysis-panel";
 export { JournalTimeline } from "./components/journal-timeline";
-export { TrackRecordPanel } from "./components/track-record-panel";
+export { PaperTrackRecordPanel, TrackRecordPanel } from "./components/track-record-panel";
 export {
   DecisionsRepository,
   type DecisionListItem,
@@ -23,6 +23,7 @@ export {
   getMyResearchIdeaLot,
   getMyJournalAnalyses,
   getMyLatestAnalyses,
+  getMyPaperTrackRecordStats,
   getMyTrackRecordStats,
 } from "./queries";
 export {
@@ -50,3 +51,7 @@ export {
   type StoredForexResearch,
 } from "./forex-research-repository";
 export { getMyForexVerdicts, getMyForexVerdictRecord } from "./queries";
+export {
+  deletePaperPortfolioAction,
+  type DeletePaperPortfolioActionResult,
+} from "./paper-portfolio-actions";

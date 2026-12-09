@@ -11,6 +11,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  FillAt,
+  FillAtInput,
   ForexAccountValuation,
   ForexCalendar,
   ForexBacktestRun,
@@ -45,6 +47,7 @@ import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
 import { markForexAccount as computeMarkForexAccount } from "./internal/forex/mark-forex-account";
@@ -166,5 +169,16 @@ export const engine: Engine = {
 
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
     return Promise.resolve(computeRankCompanies(input));
+  },
+
+  fillAt(input: FillAtInput): FillAt {
+    const price =
+      input.slippage && input.assetClass === "option"
+        ? slippedOptionPrice(input.reference, input.side, input.costModel.optionSlippageRate)
+        : input.reference;
+    return {
+      price,
+      costs: computeFillCosts(input.costModel, price, input.quantity, input.assetClass),
+    };
   },
 };

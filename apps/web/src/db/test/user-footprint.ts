@@ -24,6 +24,7 @@ import {
   contemplatedOperations,
   fills,
   operations,
+  portfolios,
   riskProfiles,
 } from "@/modules/portfolio/schema";
 import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
@@ -362,14 +363,30 @@ export async function seedUserFootprint(
   await db
     .insert(riskProfiles)
     .values({ userId, declaredCapital: 10_000_000, limits: {} as never });
+  const portfolio = only(
+    await db
+      .insert(portfolios)
+      .values({ userId, kind: "real", name: "Real" })
+      .returning({ id: portfolios.id }),
+  );
+  await db
+    .insert(portfolios)
+    .values({ userId, kind: "paper", name: "Footprint", startingCashCentavos: 5_000_000 });
   const operation = only(
     await db
       .insert(operations)
-      .values({ userId, underlying: "PETR4", status: "open", openedAt: "2026-09-25" })
+      .values({
+        userId,
+        portfolioId: portfolio.id,
+        underlying: "PETR4",
+        status: "open",
+        openedAt: "2026-09-25",
+      })
       .returning({ id: operations.id }),
   );
   await db.insert(fills).values({
     userId,
+    portfolioId: portfolio.id,
     ticker: "PETR4",
     assetClass: "stock",
     side: "buy",

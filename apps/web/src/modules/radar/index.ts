@@ -20,6 +20,7 @@ export {
 export type { SuggestionView } from "./suggestion-view";
 export type { SuggestionCalibration } from "./calibration";
 export { RadarDataExport } from "./data-export";
+export { simulateSuggestionAction } from "./simulate-suggestion-action";
 export { scoreDueSuggestions, type ScoreSuggestionsOutcome } from "./suggestion-scoring";
 export {
   researchSuggestionsAction,

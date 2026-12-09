@@ -90,6 +90,62 @@ describe("engine", () => {
     expect(_typeCheck).toBe(engine);
   });
 
+  it("fills at the reference, slipped for an option when asked, with the cost model's B3 fee and brokerage at that price (ADR-0040)", () => {
+    const costModel = {
+      b3FeeRate: decimalString("0.0003"),
+      b3OptionFeeRate: decimalString("0.00134"),
+      brokerage: { stockPerOrder: centavos(0), optionPerOrder: centavos(99) },
+      optionSlippageRate: decimalString("0.001"),
+      incomeTaxRate: decimalString("0.15"),
+      monthlyStockSalesExemption: centavos(2_000_000),
+    };
+    // R$ 30,00 × 100 = R$ 3.000,00 at 0,0300% = R$ 0,90, no stock brokerage; a stock is never
+    // slipped.
+    expect(
+      engine.fillAt({
+        costModel,
+        assetClass: "stock",
+        side: "buy",
+        reference: decimalString("30.00"),
+        quantity: quantity(100),
+        slippage: true,
+      }),
+    ).toEqual({ price: "30.00", costs: 90 });
+    // R$ 1,50 × 100 = R$ 150,00 at 0,1340% = R$ 0,201, rounded to R$ 0,20, plus R$ 0,99.
+    expect(
+      engine.fillAt({
+        costModel,
+        assetClass: "option",
+        side: "sell",
+        reference: decimalString("1.50"),
+        quantity: quantity(100),
+        slippage: false,
+      }),
+    ).toEqual({ price: "1.50", costs: 119 });
+    // ADR-0013 "Fills": R$ 12,00 bought slips 0,1% to R$ 12,012, R$ 12,01 at scale 2; sold, to
+    // R$ 11,988, R$ 11,99. Costs follow the slipped price: R$ 1.201,00 at 0,1340% = R$ 1,61 + R$ 0,99.
+    expect(
+      engine.fillAt({
+        costModel,
+        assetClass: "option",
+        side: "buy",
+        reference: decimalString("12.00"),
+        quantity: quantity(100),
+        slippage: true,
+      }),
+    ).toEqual({ price: "12.01", costs: 260 });
+    expect(
+      engine.fillAt({
+        costModel,
+        assetClass: "option",
+        side: "sell",
+        reference: decimalString("12.00"),
+        quantity: quantity(100),
+        slippage: true,
+      }).price,
+    ).toBe("11.99");
+  });
+
   it("implements capabilities, dataWindow and indicators", async () => {
     expect(engine.capabilities().indicators).toEqual([
       "sma",

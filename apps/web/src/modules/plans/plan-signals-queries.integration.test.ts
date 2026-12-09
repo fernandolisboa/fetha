@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -159,6 +160,7 @@ async function setupSignaledOperation(
     .insert(operations)
     .values({
       userId: owner.id,
+      portfolioId: (await realPortfolio(db, owner)).id,
       underlying,
       status,
       openedAt: session,
