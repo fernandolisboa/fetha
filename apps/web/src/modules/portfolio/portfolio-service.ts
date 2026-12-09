@@ -612,3 +612,45 @@ export async function recordParsedFillsAsOperation(
     tx,
   );
 }
+
+export type RecordStandaloneFillsResult =
+  | { ok: true; ids: string[] }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "not_a_session"
+        | "unknown_instrument"
+        | "index_stock_leg"
+        | "fills_unavailable";
+    };
+
+// Fills that form no operation (docs/adr/0093: a rebalance spans several underlyings), validated
+// exactly as `recordParsedFillsAsOperation` validates its own, inside the caller's transaction.
+export async function recordStandaloneFills(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordStandaloneFillsResult> {
+  if (inputs.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
+  if (session > todaySaoPauloDate()) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  const tradingSession = await tradingSessionForDate(db, session);
+  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
+    return { ok: false, reason: "not_a_session" };
+  }
+  const newFills: NewFill[] = [];
+  for (const input of inputs) {
+    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+    if (!resolved.ok) return resolved;
+    newFills.push(resolved.fill);
+  }
+  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(newFills, tx);
+  return { ok: true, ids };
+}
