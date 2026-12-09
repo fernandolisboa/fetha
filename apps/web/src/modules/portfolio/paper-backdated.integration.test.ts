@@ -46,6 +46,8 @@ const { PortfolioRepository } = await import("./portfolio-repository");
 const { PortfoliosRepository } = await import("./portfolios-repository");
 const { paperFillAt } = await import("./paper-costs");
 const { groupFillsAction } = await import("./portfolio-actions");
+const { backdatedSessionBounds, paperEntryWindow } = await import("./paper-entry");
+const { getMyOperationSummary } = await import("./portfolio-queries");
 
 const createdEmails: string[] = [];
 const markets: BackdatedMarket[] = [];
@@ -496,5 +498,28 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     expect(
       await groupFillsAction({ portfolioId: paper.id, fillIds: backdatedIds, operationId: null }),
     ).toEqual({ status: "ok" });
+  });
+
+  it("bounds the entry and exit sessions from the first ingested session to the one before the booking session", async () => {
+    const market = await seed();
+    const window = await paperEntryWindow(getDb());
+    if (!window) throw new Error("setup: no paper entry window");
+    const bounds = await backdatedSessionBounds(getDb(), window);
+    expect(bounds?.last).toBe(session(market, market.sessions.length - 2));
+    expect(bounds && bounds.first <= session(market, 0)).toBe(true);
+  });
+
+  it("marks the operation page's summary as a backdated study", async () => {
+    const market = await seed();
+    const owner = await signUp("summary");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const result = await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    if (result.status !== "ok") throw new Error(`setup: ${result.error}`);
+    expect(await getMyOperationSummary(result.operationId)).toMatchObject({ backdated: true });
   });
 });
