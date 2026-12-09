@@ -442,6 +442,13 @@
       "when": 1796334520150,
       "tag": "0062_paper_portfolios",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796803475809,
+      "tag": "0063_forex_idea_verdicts",
+      "breakpoints": true
     }
   ]
 }
