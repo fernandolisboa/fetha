@@ -46,6 +46,13 @@ function baseOutcome(): NightlyJobOutcome {
       signalsCleared: 1,
       errors: 0,
     },
+    rebalances: {
+      portfoliosEvaluated: 3,
+      portfoliosSkipped: 1,
+      proposalsWritten: 1,
+      empty: 1,
+      errors: 1,
+    },
     analysisScoring: {
       asOfSession: "2026-09-08",
       usersScored: 0,
@@ -138,6 +145,13 @@ describe("buildNightlyRunReport", () => {
         signalsWritten: 2,
         signalsCleared: 1,
         errorCount: 0,
+      },
+      rebalances: {
+        portfoliosEvaluated: 3,
+        portfoliosSkipped: 1,
+        proposalsWritten: 1,
+        empty: 1,
+        errorCount: 1,
       },
       sentiment: {
         labels: {

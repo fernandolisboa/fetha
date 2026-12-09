@@ -66,3 +66,7 @@ export {
   type SeedE2ERollPairResult,
 } from "./roll/roll-pair-e2e";
 export { resolveRollSessionDefault } from "./roll/roll-session-default";
+export {
+  evaluateRebalances,
+  type EvaluateRebalancesOutcome,
+} from "./rebalance/evaluate-rebalances";

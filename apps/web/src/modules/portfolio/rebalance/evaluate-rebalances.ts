@@ -1,0 +1,93 @@
+import { sessionDateSchema } from "@fetha/contracts";
+
+import type { Database } from "@/db/client";
+import type { ScopedUser } from "@/lib/user-scoped-repository";
+import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
+
+import { PortfoliosRepository } from "../portfolios-repository";
+import { rebalanceCheck } from "./due";
+import { RebalanceProposalsRepository } from "./proposals-repository";
+import { proposeForPortfolio } from "./propose";
+import { portfoliosWithTargets, RebalanceTargetsRepository } from "./targets-repository";
+
+export interface EvaluateRebalancesOutcome {
+  portfoliosEvaluated: number;
+  portfoliosSkipped: number;
+  proposalsWritten: number;
+  empty: number;
+  errors: number;
+}
+
+export interface EvaluateRebalancesOptions {
+  deadlineAt?: number;
+  now?: () => number;
+}
+
+function emptyOutcome(): EvaluateRebalancesOutcome {
+  return { portfoliosEvaluated: 0, portfoliosSkipped: 0, proposalsWritten: 0, empty: 0, errors: 0 };
+}
+
+// docs/adr/0093 "When a proposal is due": every non-archived portfolio with a target, at the
+// as-of session's close. A proposal without trades is counted, never stored; a re-run of the same
+// session stores nothing new (the unique index on portfolio and session).
+export async function evaluateRebalances(
+  db: Database,
+  asOfSession: string,
+  options: EvaluateRebalancesOptions = {},
+): Promise<EvaluateRebalancesOutcome> {
+  const parsed = sessionDateSchema.safeParse(asOfSession);
+  if (!parsed.success) return emptyOutcome();
+  const session = parsed.data;
+  const trading = await tradingSessionForDate(db, session);
+  if (!trading) return emptyOutcome();
+  const previous = await sessionBefore(db, session);
+  const previousSession = previous ? sessionDateSchema.parse(previous.date) : null;
+  const now = options.now ?? Date.now;
+
+  const outcome = emptyOutcome();
+  for (const owner of await portfoliosWithTargets(db)) {
+    if (options.deadlineAt !== undefined && now() >= options.deadlineAt) {
+      outcome.portfoliosSkipped += 1;
+      continue;
+    }
+    const user: ScopedUser = { id: owner.userId };
+    try {
+      const portfolio = await new PortfoliosRepository(db, user).resolveWritable(owner.portfolioId);
+      const target = portfolio
+        ? await new RebalanceTargetsRepository(db, user).forPortfolio(portfolio)
+        : null;
+      if (!portfolio || !target) {
+        outcome.errors += 1;
+        continue;
+      }
+      outcome.portfoliosEvaluated += 1;
+      const check = rebalanceCheck(target.policy, session, previousSession);
+      if (!check) continue;
+      const result = await proposeForPortfolio(db, user, portfolio, target, {
+        at: trading.close,
+        band: check.band,
+      });
+      if (!result.ok) {
+        outcome.errors += 1;
+        continue;
+      }
+      if (result.proposal.trades.length === 0) {
+        outcome.empty += 1;
+        continue;
+      }
+      const recorded = await new RebalanceProposalsRepository(db, user).record(portfolio, {
+        session,
+        trigger: check.trigger,
+        proposal: result.proposal,
+      });
+      if (recorded) outcome.proposalsWritten += 1;
+    } catch (error) {
+      console.error(
+        "rebalance evaluation failed for one portfolio",
+        error instanceof Error ? error.name : "error",
+      );
+      outcome.errors += 1;
+    }
+  }
+  return outcome;
+}

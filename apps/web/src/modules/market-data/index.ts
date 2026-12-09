@@ -110,7 +110,11 @@ export { companyStatementsForSnapshot } from "./repositories/company-statement-r
 export type { CompanySectorEntry, CompanyStatement } from "./adapters/cvm/schema";
 // The Magic Formula's inputs besides statements and candles (docs/adr/0087):
 // shared reference data, read whole by the nightly snapshot.
-export { allListedShares, newestListedShareSession } from "./repositories/listed-share-repository";
+export {
+  allListedShares,
+  listedShareTickersAmong,
+  newestListedShareSession,
+} from "./repositories/listed-share-repository";
 export { buildCompanyFundamentalsView } from "./fundamentals-view";
 export type { ListedShare } from "./adapters/b3-instruments/schema";
 export {
