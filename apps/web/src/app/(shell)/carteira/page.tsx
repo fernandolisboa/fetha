@@ -42,6 +42,7 @@ import {
   t,
 } from "@/modules/portfolio";
 import {
+  ImportCashEntriesDialog,
   ImportFillsDialog,
   PaperMarker,
   PortfolioSwitcher,
@@ -194,6 +195,7 @@ export default async function PortfolioPage({
               />
             )}
             {!paper && <ImportFillsDialog />}
+            {!paper && <ImportCashEntriesDialog />}
           </div>
         }
       />

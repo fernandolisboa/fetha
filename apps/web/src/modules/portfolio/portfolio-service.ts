@@ -5,6 +5,7 @@ import {
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
+  type Centavos,
   type Instant,
   type RiskProfile,
   type SessionDate,
@@ -30,6 +31,7 @@ import {
   buildOperationMarketView,
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
+  distributionsForTickers,
   optionSeriesForFills,
   seriesKey,
   tradingSessionForDate,
@@ -37,12 +39,19 @@ import {
 
 import {
   cashCentavos,
+  cashEntriesCentavos,
   holdingKey,
   holdingsFromFills,
   type Holding,
   type LedgerFill,
 } from "./bookkeeping";
+import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import {
+  creditPaperDistributions,
+  paperDistributionCreditsCentavos,
+  type PaperDistributionCredit,
+} from "./paper-distributions";
 import {
   heldExpiry,
   planOperation,
@@ -121,6 +130,9 @@ export interface PortfolioReadModel {
   operations: OperationRow[];
   pendingSettlements: PendingSettlement[];
   fills: FillRecord[];
+  // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
+  // "Proventos" panel (docs/adr/0091).
+  distributions: PaperDistributionCredit[];
 }
 
 // Everything `seriesByHolding` reads off a fill: a stored `FillRecord` or a not-yet-inserted
@@ -297,10 +309,11 @@ export async function loadPortfolio(
   at: Instant,
 ): Promise<PortfolioReadModel> {
   const repository = new PortfolioRepository(db, user, portfolio);
-  const [fills, operations, declaredProfile] = await Promise.all([
+  const [fills, operations, declaredProfile, cashEntries] = await Promise.all([
     repository.listFills(),
     repository.listOperations(),
     new RiskProfileRepository(db, user).current(),
+    new CashEntriesRepository(db, user, portfolio).list(),
   ]);
   const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
@@ -414,7 +427,35 @@ export async function loadPortfolio(
     }
   }
 
-  const cash = cashCentavos(startingCashFor(portfolio, declaredProfile), fills);
+  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited
+  // amount (the record of proventos actually paid, never reference data); a paper portfolio's
+  // derived cash instead adds the credit `creditPaperDistributions` computes for it from
+  // reference data, since it has no import of its own.
+  let paperCredits: PaperDistributionCredit[] = [];
+  if (portfolio.kind === "paper") {
+    const stockTickers = [
+      ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
+    ];
+    const distributions =
+      stockTickers.length > 0
+        ? (await distributionsForTickers(db, stockTickers)).filter(
+            (distribution) => distribution.paymentDate !== null,
+          )
+        : [];
+    paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
+  }
+  const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
+    cashEntriesCentavos(cashEntries) +
+    paperDistributionCreditsCentavos(paperCredits)) as Centavos;
+  const distributions: PaperDistributionCredit[] =
+    portfolio.kind === "paper"
+      ? paperCredits
+      : cashEntries.map((entry) => ({
+          ticker: entry.ticker,
+          kind: entry.kind,
+          creditedOn: entry.creditedOn,
+          amountCentavos: entry.amountCentavos,
+        }));
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -514,6 +555,7 @@ export async function loadPortfolio(
     }),
     pendingSettlements,
     fills,
+    distributions,
   };
 }
 
