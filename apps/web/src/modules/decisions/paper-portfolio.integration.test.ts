@@ -14,7 +14,7 @@ import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import type { CurrentUser } from "@/modules/auth";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
-import { seedStockOperation } from "@/db/test/held-operation";
+import { addStockFill, seedStockOperation } from "@/db/test/held-operation";
 import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
 import { PortfolioRepository } from "@/modules/portfolio/portfolio-repository";
@@ -55,6 +55,7 @@ vi.mock("@/modules/auth", async () => {
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const { recordDecisionAction } = await import("./actions");
+const { requestAnalysis } = await import("./analysis-service");
 const { deletePaperPortfolioAction } = await import("./paper-portfolio-actions");
 const { DecisionsRepository } = await import("./decisions-repository");
 
@@ -189,6 +190,75 @@ describe("decisions on paper operations (docs/adr/0085 'Paper decisions are scor
     });
     expect(await new DecisionsRepository(getDb(), a).listMine()).toEqual([]);
     expect(await new DecisionsRepository(getDb(), b).listMine()).toEqual([]);
+  });
+});
+
+describe("backdated studies (docs/adr/0092 'Hindsight: backdated operations are studies')", () => {
+  it("refuses a journal decision and a held-operation analysis on an operation holding a backdated fill", async () => {
+    const owner = await signUp("backdated");
+    currentUser = owner;
+    const { operationId } = await heldPaperOperation(owner);
+    await getDb()
+      .update(fills)
+      .set({ source: "paper_backdated" })
+      .where(eq(fills.operationId, operationId));
+
+    expect(await recordDecisionAction(hold(operationId))).toEqual({
+      status: "error",
+      error: "backdated_study",
+    });
+    expect(await new DecisionsRepository(getDb(), owner).listMine()).toEqual([]);
+
+    let asked = false;
+    const result = await requestAnalysis(
+      {
+        db: getDb(),
+        user: owner,
+        client: {
+          analyze() {
+            asked = true;
+            return Promise.reject(new Error("a backdated study never reaches the model"));
+          },
+        },
+        model: "claude-sonnet-5-5",
+        family: "sonnet",
+      },
+      { subjectKind: "held_operation", subjectId: operationId },
+    );
+    expect(result).toEqual({ status: "backdated_study" });
+    expect(asked).toBe(false);
+    expect(
+      await getDb()
+        .select({ id: analysisRequests.id })
+        .from(analysisRequests)
+        .where(eq(analysisRequests.userId, owner.id)),
+    ).toEqual([]);
+  });
+
+  it("still refuses a decision once a forward paper fill joins the backdated study", async () => {
+    const owner = await signUp("backdated-joined");
+    currentUser = owner;
+    const { operationId } = await heldPaperOperation(owner);
+    const [operation] = await getDb()
+      .select({ underlying: operations.underlying })
+      .from(operations)
+      .where(eq(operations.id, operationId));
+    if (!operation) throw new Error("setup: no operation");
+    await getDb()
+      .update(fills)
+      .set({ source: "paper_backdated" })
+      .where(eq(fills.operationId, operationId));
+    await addStockFill(getDb(), owner, operationId, tickerSchema.parse(operation.underlying), {
+      side: "sell",
+      quantity: 50,
+      price: "21.00",
+      session: "2031-06-03",
+    });
+
+    expect(await recordDecisionAction(hold(operationId))).toEqual({
+      status: "error",
+      error: "backdated_study",
+    });
   });
 });
 

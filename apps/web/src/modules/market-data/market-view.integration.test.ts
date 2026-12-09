@@ -1880,6 +1880,180 @@ describe("loadMarketView", () => {
     );
   });
 
+  it("narrows the chain to the given option tickers, under the caps a whole chain would break (docs/adr/0092)", async () => {
+    const db = getDb();
+    const ticker = uniqueTicker("NAR");
+    cleanupTickers.push(ticker);
+    const sessions = businessDays("2097-11-03", 3);
+    await seedSessions(sessions);
+    const firstSession = sessions[0] ?? "";
+    const expiry = sessions.at(-1) ?? "";
+    await ensureMonthlyPartition(db, "option_daily_prices", firstSession);
+    const optionTickers = [0, 1, 2, 3].map((i) => `${ticker}N${String(i)}`);
+    for (const [i, optionTicker] of optionTickers.entries()) {
+      cleanupOptionTickers.push(optionTicker);
+      const strike = `${String(10 + i)}.00000000`;
+      await db.insert(optionSeries).values({
+        isin: `ISIN-${optionTicker}`,
+        ticker: optionTicker,
+        underlying: ticker,
+        right: "call",
+        strike,
+        expiry,
+        style: "european",
+        asOf: new Date(`${firstSession}T13:00:00.000Z`),
+      });
+      for (const session of sessions) {
+        await db.insert(optionDailyPrices).values({
+          ticker: optionTicker,
+          session,
+          asOf: new Date(`${session}T20:00:00.000Z`),
+          right: "call",
+          strike,
+          expiry,
+          average: "0.750000",
+          close: "0.750000",
+          trades: 1,
+          tradedQuantity: 100,
+        });
+      }
+    }
+    const held = optionTickers.slice(0, 2);
+    const window = {
+      from: `${firstSession}T00:00:00.000Z`,
+      to: `${expiry}T23:00:00.000Z`,
+      instruments: [ticker],
+      timeframes: ["D1" as const],
+      collections: ["optionSeries" as const, "optionPrices" as const],
+    };
+
+    const view = await loadMarketView(db, window, {
+      optionChainTickerCap: 3,
+      optionPriceRowCap: 6,
+      optionSeries: held.map((optionTicker) => ({ ticker: optionTicker, expiry })),
+    });
+    expect(new Set(view.optionSeries.map((series) => series.ticker))).toEqual(new Set(held));
+    expect(view.optionPrices).toHaveLength(6);
+    expect((await loadMarketView(db, window, { optionSeries: [] })).optionSeries).toEqual([]);
+  });
+
+  it("carries each given series' last price row from before the window, and only the last (docs/adr/0092)", async () => {
+    const db = getDb();
+    const ticker = uniqueTicker("LBK");
+    cleanupTickers.push(ticker);
+    const sessions = businessDays("2097-12-01", 5);
+    await seedSessions(sessions);
+    const [first, second, third] = sessions;
+    const expiry = sessions.at(-1) ?? "";
+    if (!first || !second || !third) throw new Error("setup: sessions");
+    await ensureMonthlyPartition(db, "option_daily_prices", first);
+    const optionTicker = `${ticker}L0`;
+    cleanupOptionTickers.push(optionTicker);
+    const strike = "10.00000000";
+    await db.insert(optionSeries).values({
+      isin: `ISIN-${optionTicker}`,
+      ticker: optionTicker,
+      underlying: ticker,
+      right: "call",
+      strike,
+      expiry,
+      style: "european",
+      asOf: new Date(`${first}T13:00:00.000Z`),
+    });
+    for (const [session, close] of [
+      [first, "0.700000"],
+      [second, "0.750000"],
+    ] as const) {
+      await db.insert(optionDailyPrices).values({
+        ticker: optionTicker,
+        session,
+        asOf: new Date(`${session}T20:00:00.000Z`),
+        right: "call",
+        strike,
+        expiry,
+        average: close,
+        close,
+        trades: 1,
+        tradedQuantity: 100,
+      });
+    }
+    const window = {
+      from: `${third}T00:00:00.000Z`,
+      to: `${expiry}T23:00:00.000Z`,
+      instruments: [ticker],
+      timeframes: ["D1" as const],
+      collections: ["optionSeries" as const, "optionPrices" as const],
+    };
+
+    const view = await loadMarketView(db, window, {
+      optionSeries: [{ ticker: optionTicker, expiry }],
+    });
+    expect(view.optionPrices.map((row) => [row.session, row.close])).toEqual([
+      [second, "0.750000"],
+    ]);
+    expect((await loadMarketView(db, window)).optionPrices).toEqual([]);
+  });
+
+  it("keeps a reused ticker's earlier cycle out of the held cycle's prices, before and inside the window (ADR-0017, docs/adr/0092)", async () => {
+    const db = getDb();
+    const ticker = uniqueTicker("RCY");
+    cleanupTickers.push(ticker);
+    const sessions = businessDays("2098-01-05", 6);
+    await seedSessions(sessions);
+    const [s0, s1, s2, , s4, s5] = sessions;
+    if (!s0 || !s1 || !s2 || !s4 || !s5) throw new Error("setup: sessions");
+    await ensureMonthlyPartition(db, "option_daily_prices", s0);
+    const optionTicker = `${ticker}R0`;
+    cleanupOptionTickers.push(optionTicker);
+    const strike = "10.00000000";
+    for (const [cycle, expiry] of [
+      ["A", s2],
+      ["B", s5],
+    ] as const) {
+      await db.insert(optionSeries).values({
+        isin: `ISIN-${optionTicker}-${cycle}`,
+        ticker: optionTicker,
+        underlying: ticker,
+        right: "call",
+        strike,
+        expiry,
+        style: "european",
+        asOf: new Date(`${s0}T13:00:00.000Z`),
+      });
+    }
+    for (const [session, expiry, close] of [
+      [s0, s2, "5.000000"],
+      [s2, s2, "6.000000"],
+      [s4, s5, "0.400000"],
+    ] as const) {
+      await db.insert(optionDailyPrices).values({
+        ticker: optionTicker,
+        session,
+        asOf: new Date(`${session}T20:00:00.000Z`),
+        right: "call",
+        strike,
+        expiry,
+        average: close,
+        close,
+        trades: 1,
+        tradedQuantity: 100,
+      });
+    }
+    const window = {
+      from: `${s1}T00:00:00.000Z`,
+      to: `${s5}T23:00:00.000Z`,
+      instruments: [ticker],
+      timeframes: ["D1" as const],
+      collections: ["optionSeries" as const, "optionPrices" as const],
+    };
+
+    const view = await loadMarketView(db, window, {
+      optionSeries: [{ ticker: optionTicker, expiry: s5 }],
+    });
+    expect(view.optionSeries.map((series) => series.expiry)).toEqual([s5]);
+    expect(view.optionPrices.map((row) => [row.session, row.close])).toEqual([[s4, "0.400000"]]);
+  });
+
   it("throws MarketViewUnavailableError instead of a candle-less view when the window has no trading session", async () => {
     const db = getDb();
 

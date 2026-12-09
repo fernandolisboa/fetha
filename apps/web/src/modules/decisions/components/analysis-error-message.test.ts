@@ -8,6 +8,7 @@ describe("analysisErrorMessage", () => {
     "invalid",
     "not_found",
     "not_ready",
+    "backdated_study",
     "unavailable",
     "own_key_missing",
     "own_key_unreadable",

@@ -31,6 +31,7 @@ import { formatBRL } from "@/lib/format/brl";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
+  backdatedSessionBounds,
   getMyOperations,
   getMyPortfolio,
   getMyPortfolios,
@@ -42,6 +43,8 @@ import {
   t,
 } from "@/modules/portfolio";
 import {
+  BackdatedSimulationDialog,
+  EquityCurvePanel,
   ImportCashEntriesDialog,
   ImportFillsDialog,
   PaperMarker,
@@ -55,7 +58,12 @@ import {
   simulatePlanAction,
   t as plansT,
 } from "@/modules/plans";
-import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
+import {
+  searchOptionSeriesAction,
+  sessionBefore,
+  tradingSessionForDate,
+} from "@/modules/market-data";
+import { searchInstrumentsAction } from "@/modules/watchlist";
 import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 
 function LatestDecision({ decision }: { decision: DecisionListItem }) {
@@ -91,7 +99,10 @@ export default async function PortfolioPage({
     .map(({ id, name }) => ({ id, name }));
   const today = todaySaoPauloDate();
   const db = getDb();
-  const paperWindow = paper ? await paperEntryWindow(db) : null;
+  const entryWindow = await paperEntryWindow(db);
+  const paperWindow = paper ? entryWindow : null;
+  const backdatedBounds = entryWindow ? await backdatedSessionBounds(db, entryWindow) : null;
+  const writablePaper = paper && !portfolio.portfolio.archivedAt;
   const [todaySession, latestOpenedSession] = await Promise.all([
     tradingSessionForDate(db, today),
     sessionBefore(db, today),
@@ -196,6 +207,20 @@ export default async function PortfolioPage({
             )}
             {!paper && <ImportFillsDialog />}
             {!paper && <ImportCashEntriesDialog />}
+            {backdatedBounds && (paper ? writablePaper : true) && (
+              <BackdatedSimulationDialog
+                source={{
+                  kind: "asset",
+                  search: {
+                    instruments: searchInstrumentsAction,
+                    optionSeries: searchOptionSeriesAction,
+                  },
+                }}
+                paperPortfolios={paperPortfolios}
+                bounds={backdatedBounds}
+                defaultPortfolioId={writablePaper ? portfolio.portfolio.id : undefined}
+              />
+            )}
           </div>
         }
       />
@@ -214,6 +239,13 @@ export default async function PortfolioPage({
 
       {!portfolio.portfolio.archivedAt && (
         <RollAgendaPanel portfolioId={paper ? portfolio.portfolio.id : null} />
+      )}
+
+      {paper && (
+        <EquityCurvePanel
+          portfolioId={portfolio.portfolio.id}
+          revision={`${String(portfolio.fills.length)}:${portfolio.fills.at(-1)?.id ?? ""}`}
+        />
       )}
 
       <PortfolioDashboard
