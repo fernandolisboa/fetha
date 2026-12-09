@@ -20,7 +20,10 @@ const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]))
 const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
 vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
-vi.mock("@/modules/portfolio", () => ({ heldTickersOfAnyUser: heldTickersOfAnyUserMock }));
+vi.mock("@/modules/portfolio", () => ({
+  heldTickersOfAnyUser: heldTickersOfAnyUserMock,
+  evaluateRebalances: evaluateRebalancesMock,
+}));
 vi.mock("@/modules/watchlist", () => ({ watchedTickersOfAnyUser: watchedTickersOfAnyUserMock }));
 vi.mock("@/modules/strategies", () => ({ evaluateSignalsForSession: evaluateSignalsMock }));
 vi.mock("@/modules/decisions", () => ({
@@ -30,7 +33,6 @@ vi.mock("@/modules/decisions", () => ({
 }));
 vi.mock("@/modules/sentiment", () => ({ runSentimentJob: runSentimentJobMock }));
 vi.mock("@/modules/plans", () => ({ evaluatePlanSignals: evaluatePlanSignalsMock }));
-vi.mock("@/modules/portfolio", () => ({ evaluateRebalances: evaluateRebalancesMock }));
 vi.mock("@/modules/fundamentals", () => ({
   computeFundamentalsSnapshot: computeFundamentalsSnapshotMock,
 }));
