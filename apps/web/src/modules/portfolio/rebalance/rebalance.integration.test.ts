@@ -544,6 +544,56 @@ describe("stale proposals (docs/adr/0093 'Stale proposals')", () => {
     });
   });
 
+  it("Aplicar accepts typed prices above the proposal's mark while the ledger is unchanged", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("stale-uptick");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    const [first] = market.sessions;
+    if (!first) throw new Error("test setup: sessions missing");
+    await evaluateRebalances(getDb(), first);
+    const [row] = await proposalRows(paper.id);
+    if (!row) throw new Error("test setup: no proposal");
+    afterCloseOf(first);
+
+    expect(
+      await applyRebalanceProposalAction({
+        proposalId: row.id,
+        prices: { [market.first]: "31,00", [market.second]: "31,00" },
+      }),
+    ).toEqual({ status: "ok", portfolioId: paper.id });
+    const written = await getDb().select().from(fills).where(eq(fills.portfolioId, paper.id));
+    expect(written.map(({ price }) => price)).toEqual(["31.000000", "31.000000"]);
+    expect((await proposalRows(paper.id))[0]?.status).toBe("applied");
+  });
+
+  it("Aplicar refuses a proposal whose cash a manual buy used up", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("stale-cash");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    const [first] = market.sessions;
+    if (!first) throw new Error("test setup: sessions missing");
+    await evaluateRebalances(getDb(), first);
+    const [row] = await proposalRows(paper.id);
+    if (!row) throw new Error("test setup: no proposal");
+    await paperFill(owner, paper.id, {
+      ticker: market.first,
+      side: "buy",
+      quantity: 3334,
+      session: first,
+    });
+    afterCloseOf(first);
+
+    expect(await applyRebalanceProposalAction({ proposalId: row.id })).toEqual({
+      status: "error",
+      error: "stale",
+    });
+    expect((await proposalRows(paper.id))[0]?.status).toBe("open");
+  });
+
   it("saving or removing a target supersedes the portfolio's open proposals", async () => {
     const market = await seedTwoTickers();
     const owner = await signUp("stale-target");

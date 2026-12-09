@@ -90,7 +90,12 @@ A proposal is computed against one target and one ledger; either can change befo
 - **"Aplicar" re-reads the ledger** inside its transaction (free shares as in "Engine inputs",
   cash floored at 0 as the proposal read it) and refuses with `stale` when any ticker's sells
   exceed its free shares, or when the buys plus their costs exceed that cash plus the sells'
-  proceeds net of costs. The message tells the user to ignore it and use "Calcular agora". The
+  proceeds net of costs. The cash part reads the proposal's own stored trade `value` and `costs`,
+  not the prices Aplicar fills at, so a price that moved since the proposal (a typed price, a
+  newer close) never makes it stale: only a changed ledger does. The fills themselves are written
+  at Aplicar's prices, so paper cash can end slightly off the proposal's `cash.after`, even
+  slightly negative after an up-tick on a proposal that spent nearly all of it; the next nightly
+  check rebalances from there. The message tells the user to ignore it and use "Calcular agora". The
   ledger read uses the pooled connection, not the transaction's: the guard catches a ledger the
   user changed since the proposal, not a fill written concurrently with the click. "Executei"
   has no such guard: it records what the user actually got, validated like any manual fill.

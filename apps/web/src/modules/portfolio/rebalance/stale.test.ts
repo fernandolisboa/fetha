@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { decimalStringSchema } from "@fetha/contracts";
+import { centavosSchema, quantitySchema, tickerSchema } from "@fetha/contracts";
 
 import { outrunsLedger } from "./stale";
 
-function trade(ticker: string, side: "buy" | "sell", quantity: number, price: string, costs = 0) {
+function trade(ticker: string, side: "buy" | "sell", quantity: number, value: number, costs = 0) {
   return {
-    ticker,
+    ticker: tickerSchema.parse(ticker),
     side,
-    quantity,
-    price: decimalStringSchema.parse(price),
-    costsCentavos: costs,
+    quantity: quantitySchema.parse(quantity),
+    value: centavosSchema.parse(value),
+    costs: centavosSchema.parse(costs),
   };
 }
 
@@ -17,7 +17,7 @@ describe("outrunsLedger", () => {
   it("accepts trades the free shares and the cash still cover", () => {
     expect(
       outrunsLedger({
-        fills: [trade("ITUB4", "sell", 100, "30.00", 50), trade("WEGE3", "buy", 50, "40.00", 50)],
+        trades: [trade("ITUB4", "sell", 100, 300_000, 50), trade("WEGE3", "buy", 50, 200_000, 50)],
         free: new Map([["ITUB4", 100]]),
         cash: 0,
       }),
@@ -27,34 +27,34 @@ describe("outrunsLedger", () => {
   it("refuses a sell beyond the free shares, summed per ticker across round lot and fractional", () => {
     expect(
       outrunsLedger({
-        fills: [trade("ITUB4", "sell", 100, "30.00"), trade("ITUB4", "sell", 7, "30.00")],
+        trades: [trade("ITUB4", "sell", 100, 300_000), trade("ITUB4", "sell", 7, 21_000)],
         free: new Map([["ITUB4", 106]]),
         cash: 1_000_000,
       }),
     ).toBe(true);
     expect(
       outrunsLedger({
-        fills: [trade("ITUB4", "sell", 1, "30.00")],
+        trades: [trade("ITUB4", "sell", 1, 3_000)],
         free: new Map(),
         cash: 1_000_000,
       }),
     ).toBe(true);
   });
 
-  it("refuses buys and their costs beyond the cash plus the sells' net proceeds", () => {
-    const fills = [
-      trade("ITUB4", "sell", 100, "30.00", 50),
-      trade("WEGE3", "buy", 100, "40.00", 50),
+  it("refuses buys and their costs beyond the cash plus the sells' net proceeds, at the proposal's own values", () => {
+    const trades = [
+      trade("ITUB4", "sell", 100, 300_000, 50),
+      trade("WEGE3", "buy", 100, 400_000, 50),
     ];
     const free = new Map([["ITUB4", 100]]);
-    expect(outrunsLedger({ fills, free, cash: 100_100 })).toBe(false);
-    expect(outrunsLedger({ fills, free, cash: 100_099 })).toBe(true);
+    expect(outrunsLedger({ trades, free, cash: 100_100 })).toBe(false);
+    expect(outrunsLedger({ trades, free, cash: 100_099 })).toBe(true);
   });
 
   it("reads negative ledger cash as zero, as the proposal did", () => {
     expect(
       outrunsLedger({
-        fills: [trade("ITUB4", "sell", 100, "30.00", 50)],
+        trades: [trade("ITUB4", "sell", 100, 300_000, 50)],
         free: new Map([["ITUB4", 100]]),
         cash: -500_000,
       }),

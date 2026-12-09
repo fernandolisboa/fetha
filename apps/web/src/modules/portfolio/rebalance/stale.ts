@@ -1,30 +1,27 @@
-import { fillAmountCentavos } from "../bookkeeping";
-import type { FillAmounts } from "../fill-validation";
-import type { FillSide } from "../schema";
+import type { StoredRebalanceProposal } from "@fetha/contracts";
 
-interface PricedFill extends FillAmounts {
-  ticker: string;
-  side: FillSide;
-  quantity: number;
-}
+type ProposedTrade = Pick<
+  StoredRebalanceProposal["trades"][number],
+  "ticker" | "side" | "quantity" | "value" | "costs"
+>;
 
-// docs/adr/0093 "Stale proposals": "Aplicar" re-reads the ledger and refuses fills it no longer
+// docs/adr/0093 "Stale proposals": "Aplicar" re-reads the ledger and refuses trades it no longer
 // covers, a sell beyond the free shares or buys beyond the cash (floored at zero, as the proposal
-// read it) plus the sells' net proceeds.
+// read it) plus the sells' net proceeds. Cash is checked at the proposal's own values and costs,
+// not at Aplicar's prices, so only a changed ledger fails it, never a moved price.
 export function outrunsLedger(args: {
-  fills: readonly PricedFill[];
+  trades: readonly ProposedTrade[];
   free: ReadonlyMap<string, number>;
   cash: number;
 }): boolean {
   const sold = new Map<string, number>();
   let available = Math.max(0, args.cash);
-  for (const fill of args.fills) {
-    const amount = fillAmountCentavos(fill);
-    if (fill.side === "sell") {
-      sold.set(fill.ticker, (sold.get(fill.ticker) ?? 0) + fill.quantity);
-      available += amount - fill.costsCentavos;
+  for (const trade of args.trades) {
+    if (trade.side === "sell") {
+      sold.set(trade.ticker, (sold.get(trade.ticker) ?? 0) + trade.quantity);
+      available += trade.value - trade.costs;
     } else {
-      available -= amount + fill.costsCentavos;
+      available -= trade.value + trade.costs;
     }
   }
   if (available < 0) return true;

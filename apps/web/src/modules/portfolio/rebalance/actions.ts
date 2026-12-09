@@ -240,15 +240,16 @@ async function resolveWithFills(
   db: Database,
   user: ScopedUser,
   proposalId: string,
-  status: "applied" | "executed",
+  resolution:
+    { status: "applied"; proposed: StoredRebalanceProposal["trades"] } | { status: "executed" },
   write: { portfolio: PortfolioRef; session: SessionDate; fills: ResolveFillInstrumentInput[] },
 ): Promise<ResolveProposalResult> {
   const proposals = new RebalanceProposalsRepository(db, user);
   try {
     await db.transaction(async (tx) => {
-      if (status === "applied") {
+      if (resolution.status === "applied") {
         const balances = await ledgerBalances(db, user, write.portfolio, nowInstant());
-        if (outrunsLedger({ fills: write.fills, ...balances })) {
+        if (outrunsLedger({ trades: resolution.proposed, ...balances })) {
           throw new ResolveRefusedError("stale");
         }
       }
@@ -261,7 +262,7 @@ async function resolveWithFills(
         write.fills,
       );
       if (!recorded.ok) throw new ResolveRefusedError(recorded.reason);
-      if (!(await proposals.resolve(proposalId, status, tx))) {
+      if (!(await proposals.resolve(proposalId, resolution.status, tx))) {
         throw new ResolveRefusedError("not_found");
       }
     });
@@ -354,11 +355,17 @@ export async function applyRebalanceProposalAction(input: unknown): Promise<Reso
       }
       fills.push(...priced.prices);
     }
-    return resolveWithFills(db, user, record.id, "applied", {
-      portfolio,
-      session: paperBookingSession(window),
-      fills,
-    });
+    return resolveWithFills(
+      db,
+      user,
+      record.id,
+      { status: "applied", proposed: trades },
+      {
+        portfolio,
+        session: paperBookingSession(window),
+        fills,
+      },
+    );
   });
 }
 
@@ -416,11 +423,17 @@ export async function executeRebalanceProposalAction(
     if (fills.some((fill) => !proposed.has(`${fill.ticker}|${fill.side}`))) {
       return { status: "error", error: "invalid_input" };
     }
-    return resolveWithFills(db, user, record.id, "executed", {
-      portfolio,
-      session: parsed.data.session,
-      fills,
-    });
+    return resolveWithFills(
+      db,
+      user,
+      record.id,
+      { status: "executed" },
+      {
+        portfolio,
+        session: parsed.data.session,
+        fills,
+      },
+    );
   });
 }
 
