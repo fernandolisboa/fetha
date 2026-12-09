@@ -60,8 +60,12 @@ export class RebalanceTargetsRepository extends UserScopedRepository {
   }
 
   // Never moves back: re-running an older session leaves a newer check in place.
-  async markCalendarChecked(portfolio: PortfolioRef, session: SessionDate): Promise<void> {
-    await this.db
+  async markCalendarChecked(
+    portfolio: PortfolioRef,
+    session: SessionDate,
+    executor: Executor = this.db,
+  ): Promise<void> {
+    await executor
       .update(rebalanceTargets)
       .set({
         lastCalendarCheckSession: sql`greatest(${rebalanceTargets.lastCalendarCheckSession}, ${session}::date)`,

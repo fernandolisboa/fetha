@@ -31,7 +31,9 @@ function emptyOutcome(): EvaluateRebalancesOutcome {
 // as-of session's close. A proposal without trades is counted, never stored, and supersedes the
 // open proposals it shows are stale ("Stale proposals"): a calendar check (band "0") all of them,
 // a band check only the band ones, since a calendar proposal rebalances drift inside the band. A
-// re-run of the same session stores nothing new (the unique index on portfolio and session).
+// re-run of the same session stores nothing new (the unique index on portfolio and session). The
+// write and the calendar check commit together, so a crash between them cannot leave a proposal
+// whose period still reads unchecked and gets a second one.
 export async function evaluateRebalances(
   db: Database,
   asOfSession: string,
@@ -75,22 +77,29 @@ export async function evaluateRebalances(
         continue;
       }
       const proposals = new RebalanceProposalsRepository(db, user);
-      if (result.proposal.trades.length === 0) {
-        outcome.empty += 1;
-        await proposals.supersedeOpen(portfolio, {
-          through: session,
-          ...(check.trigger === "band" ? { trigger: "band" as const } : {}),
-        });
-      } else if (
-        await proposals.record(portfolio, {
-          session,
-          trigger: check.trigger,
-          proposal: result.proposal,
-        })
-      ) {
-        outcome.proposalsWritten += 1;
-      }
-      if (check.trigger === "calendar") await targets.markCalendarChecked(portfolio, session);
+      const empty = result.proposal.trades.length === 0;
+      const written = await db.transaction(async (tx) => {
+        const stored = empty
+          ? await proposals
+              .supersedeOpen(
+                portfolio,
+                {
+                  through: session,
+                  ...(check.trigger === "band" ? { trigger: "band" as const } : {}),
+                },
+                tx,
+              )
+              .then(() => false)
+          : await proposals.record(
+              portfolio,
+              { session, trigger: check.trigger, proposal: result.proposal },
+              tx,
+            );
+        if (check.trigger === "calendar") await targets.markCalendarChecked(portfolio, session, tx);
+        return stored;
+      });
+      if (empty) outcome.empty += 1;
+      if (written) outcome.proposalsWritten += 1;
     } catch (error) {
       console.error(
         "rebalance evaluation failed for one portfolio",

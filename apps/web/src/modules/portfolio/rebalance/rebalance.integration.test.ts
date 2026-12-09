@@ -247,6 +247,28 @@ describe("the nightly rebalance step (docs/adr/0093 'When a proposal is due')", 
     expect(target?.lastCalendarCheckSession).toBe(second);
   });
 
+  it("stores a calendar proposal and its check together, so a failed check leaves neither", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("calendar-atomic");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await saveRebalanceTargetAction({ portfolioId: paper.id, form: form(market) });
+    const [first, second] = market.sessions;
+    if (!first || !second) throw new Error("test setup: sessions missing");
+    const failing = vi
+      .spyOn(RebalanceTargetsRepository.prototype, "markCalendarChecked")
+      .mockRejectedValueOnce(new Error("connection lost"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect((await evaluateRebalances(getDb(), first)).errors).toBe(1);
+    expect(await proposalRows(paper.id)).toEqual([]);
+    failing.mockRestore();
+    logged.mockRestore();
+
+    expect((await evaluateRebalances(getDb(), second)).proposalsWritten).toBe(1);
+    expect((await proposalRows(paper.id)).map(({ session }) => session)).toEqual([second]);
+  });
+
   it("records the calendar check on an empty result too, and resets it only when the calendar changes", async () => {
     const market = await seedTwoTickers();
     const owner = await signUp("calendar-marker");

@@ -78,8 +78,9 @@ export class RebalanceProposalsRepository extends UserScopedRepository {
       trigger: RebalanceTrigger;
       proposal: RebalanceProposal;
     },
+    executor: Executor = this.db,
   ): Promise<boolean> {
-    return this.db.transaction(async (tx) => {
+    return executor.transaction(async (tx) => {
       const [later] = await tx
         .select({ id: rebalanceProposals.id })
         .from(rebalanceProposals)

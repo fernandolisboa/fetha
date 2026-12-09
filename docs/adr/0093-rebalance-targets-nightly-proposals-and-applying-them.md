@@ -55,8 +55,10 @@ and is not archived:
   as-of session. Normally that is the period's first session; when that night was missed (the
   deadline skipped the portfolio, the job failed, candles came late), the next evaluation in the
   period catches up, once. The column is written with the as-of session whenever the calendar
-  check ran to a result, a proposal or an empty one, never backwards (a re-run of an older
-  session leaves it alone), and not on an error, so a failed check is retried the next night. A
+  check ran to a result, a proposal or an empty one, in the same transaction as the proposal it
+  stores or the proposals it supersedes (a crash between the two cannot leave a stored proposal
+  in a period still read as unchecked), never backwards (a re-run of an older session leaves it
+  alone), and not on an error, so a failed check is retried the next night. A
   target never checked (`null`) is due on its first evaluation, so a target created mid-period
   (an annual Magic Formula target in June) proposes the next night instead of waiting for
   January. Saving a target with a different calendar resets the column to `null` (the new
