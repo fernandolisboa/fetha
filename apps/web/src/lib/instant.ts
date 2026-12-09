@@ -7,3 +7,7 @@ import { instantSchema, type Instant } from "@fetha/contracts";
 export function nowInstant(date: Date = new Date()): Instant {
   return instantSchema.parse(date.toISOString());
 }
+
+export function isAtOrBefore(a: Instant, b: Instant): boolean {
+  return new Date(a).getTime() <= new Date(b).getTime();
+}

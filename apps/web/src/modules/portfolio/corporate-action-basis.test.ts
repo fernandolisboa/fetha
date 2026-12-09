@@ -4,6 +4,7 @@ import type { CorporateActionFactor } from "@fetha/engine";
 
 import type { LedgerFill } from "./bookkeeping";
 import {
+  factorsVisibleAt,
   normalizeFillsForHoldingsBasis,
   normalizeFillsForOperationBasis,
   splitFactorProduct,
@@ -327,5 +328,21 @@ describe("normalizeFillsForHoldingsBasis (#271, forward to asOf per review round
     expect(result.skippedHoldingKeys.size).toBe(0);
     // Only the pre-expiry factor (0.5) applies: quantity ÷ 0.5 = 200, not ÷ 0.25 = 400.
     expect(result.fills[0]?.quantity).toBe(200);
+  });
+});
+
+describe("factorsVisibleAt (docs/adr/0091 'Point in time')", () => {
+  it("keeps only the factors whose asOf is at or before the instant, per underlying", () => {
+    const early = split("2026-09-03", "0.5");
+    const late = split("2026-09-08", "0.5");
+    const visible = factorsVisibleAt(
+      new Map([
+        ["PETR4", [early, late]],
+        ["VALE3", []],
+      ]),
+      "2026-09-03T13:00:00.000Z" as never,
+    );
+    expect(visible.get("PETR4")).toEqual([early]);
+    expect(visible.get("VALE3")).toEqual([]);
   });
 });
