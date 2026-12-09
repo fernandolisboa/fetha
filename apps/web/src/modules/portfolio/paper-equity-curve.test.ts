@@ -322,6 +322,31 @@ describe("an option position with no trade that session (docs/adr/0091 'The equi
     );
   });
 
+  it("flags every session from the expiry on while the expired leg awaits settlement", async () => {
+    const result = await buildEquityCurve(
+      input({
+        view: optionView(SESSIONS.map((session) => callPrice(session, "3.00"))),
+        sessions: view([]).calendar.slice(1, 5),
+        operations: [optionOperation],
+        series: callFacts,
+        fills: [
+          fill({
+            ticker: CALL,
+            assetClass: "option",
+            expiry: CALL_EXPIRY,
+            price: decimal("3.000000"),
+            costsCentavos: 50,
+          }),
+        ],
+      }),
+    );
+    if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+    expect(result.curve.pendingSettlement).toEqual([CALL_EXPIRY]);
+    const stock = await buildEquityCurve(input({ fills: [fill({})] }));
+    if (!stock.ok) throw new Error("curve refused");
+    expect(stock.curve.pendingSettlement).toEqual([]);
+  });
+
   it("refuses the session as unpriced when there is no fair value either", async () => {
     const result = await buildEquityCurve(
       input({

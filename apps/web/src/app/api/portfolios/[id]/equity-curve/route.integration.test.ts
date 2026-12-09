@@ -155,6 +155,7 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0091 'The equity curve
           cdi: [9_999_907, 10_003_924, 10_007_942],
         },
         splitWarnings: [],
+        pendingSettlement: [],
         noProventos: true,
       },
     });

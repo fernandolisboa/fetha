@@ -27,6 +27,7 @@ const curveSchema = z.strictObject({
     ibov: z.array(centavosSchema).nullable(),
   }),
   splitWarnings: z.array(z.strictObject({ ticker: tickerSchema, session: sessionDateSchema })),
+  pendingSettlement: z.array(sessionDateSchema),
   noProventos: z.literal(true),
 });
 
@@ -109,4 +110,10 @@ export function curveSummary(curve: EquityCurve): CurveSummary | null {
 export function missingBenchmarks(curve: EquityCurve): ("cdi" | "ibov")[] {
   if (curve.points.length === 0) return [];
   return (["cdi", "ibov"] as const).filter((name) => curve.benchmarks[name] === null);
+}
+
+// docs/adr/0091 "Implementation notes": an expired leg drops out of the mark until its settlement
+// is confirmed on the Carteira; the panel names the session that started.
+export function pendingSettlementSince(curve: EquityCurve): SessionDate | null {
+  return curve.pendingSettlement[0] ?? null;
 }

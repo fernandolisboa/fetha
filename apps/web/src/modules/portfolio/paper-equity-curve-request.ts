@@ -33,6 +33,7 @@ const EMPTY_CURVE: EquityCurve = {
   points: [],
   benchmarks: { cdi: null, ibov: null },
   splitWarnings: [],
+  pendingSettlement: [],
   noProventos: true,
 };
 

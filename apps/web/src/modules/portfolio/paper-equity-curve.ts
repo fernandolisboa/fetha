@@ -49,6 +49,9 @@ export interface EquityCurve {
   points: EquityCurvePoint[];
   benchmarks: { cdi: Centavos[] | null; ibov: Centavos[] | null };
   splitWarnings: SplitWarning[];
+  // Sessions on which an expired option leg is still held: it is out of the mark until its
+  // settlement is confirmed (docs/adr/0021 item 6), so the panel says so instead of a silent drop.
+  pendingSettlement: SessionDate[];
   // docs/adr/0091 "Proventos": price-only until proventos land (#410).
   noProventos: true;
 }
@@ -61,6 +64,7 @@ interface SessionMark {
   cash: number;
   equity: number;
   heldUnderlyings: Set<string>;
+  pendingSettlement: boolean;
 }
 
 // The candle of `ticker` on `session` as known at `at`: its newest version visible then.
@@ -165,7 +169,12 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       (holding.expiry !== null &&
         series.has(holdingKey(holding.ticker, holding.expiry)) &&
         !isExpired(holding.expiry));
-    const holdings = holdingsFromFills(normalized).filter(live);
+    const held = holdingsFromFills(normalized);
+    const holdings = held.filter(live);
+    const pendingSettlement = held.some(
+      (holding) =>
+        holding.assetClass === "option" && holding.expiry !== null && isExpired(holding.expiry),
+    );
 
     const operations: Operation[] = [];
     for (const record of input.operations) {
@@ -201,7 +210,13 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       if (underlying) heldUnderlyings.add(underlying);
     }
     for (const operation of operations) heldUnderlyings.add(operation.underlying);
-    marks.push({ session, cash, equity: valuation.value.totals.equity, heldUnderlyings });
+    marks.push({
+      session,
+      cash,
+      equity: valuation.value.totals.equity,
+      heldUnderlyings,
+      pendingSettlement,
+    });
   }
 
   const equities = marks.map((mark) => mark.equity);
@@ -234,6 +249,9 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       points,
       benchmarks: { cdi: cdi as Centavos[] | null, ibov: ibov as Centavos[] | null },
       splitWarnings: splitWarnings(previousOf, candles, marks, input.corporateActions),
+      pendingSettlement: marks
+        .filter((mark) => mark.pendingSettlement)
+        .map((mark) => mark.session.date),
       noProventos: true,
     },
   };

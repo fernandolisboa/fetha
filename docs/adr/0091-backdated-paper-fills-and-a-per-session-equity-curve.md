@@ -161,6 +161,10 @@ calendar.
   close (split warning) and a visible CDI point. A session whose CDI point dated the previous
   session is not visible at its close makes the CDI benchmark `null`, rather than flat or
   compounded at an older, stale rate. A missing `IBOV11` close carries the last one forward.
+- **Pending settlement.** From an option leg's expiry session until its settlement is confirmed,
+  the leg is out of the mark (the ordinary flow, ADR-0021 item 6). The curve lists those sessions
+  (`pendingSettlement`) and the panel says "liquidação pendente: confirme na Carteira" rather than
+  dropping the leg silently.
 - **Measured budget.** 500 sessions with a 4-leg option operation build in about 1.5 s against
   the local Postgres (budget 8 s; `paper-equity-curve.performance.integration.test.ts`).
 - **Route.** `GET /api/portfolios/[id]/equity-curve`, 10 reads a minute per account, cross-site

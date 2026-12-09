@@ -19,6 +19,7 @@ import {
   curveSummary,
   missingBenchmarks,
   parseEquityCurveResponse,
+  pendingSettlementSince,
   type CurveState,
 } from "./equity-curve-view";
 import { CURVE_LINES, PaperEquityCharts } from "./paper-equity-charts";
@@ -145,6 +146,7 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
     return <p className="text-muted-foreground text-[13px]">{labels.empty}</p>;
   }
   const missing = missingBenchmarks(curve);
+  const pendingSince = pendingSettlementSince(curve);
   return (
     <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-3">
@@ -187,6 +189,14 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
             </li>
           ))}
         </ul>
+        {pendingSince && (
+          <p
+            className="rounded-[var(--radius)] border p-3 text-[12px]"
+            style={{ borderColor: "var(--warning)", color: "var(--warning)" }}
+          >
+            {labels.pendingSettlement(formatSessionDate(pendingSince))}
+          </p>
+        )}
         {curve.splitWarnings.length > 0 && (
           <div
             className="flex flex-col gap-1 rounded-[var(--radius)] border p-3"

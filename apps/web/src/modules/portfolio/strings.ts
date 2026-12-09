@@ -485,6 +485,8 @@ const en = {
       ibov: "Ibovespa is left out: no close on record for the first session.",
     },
     splitWarning: "Possible split with no factor on record",
+    pendingSettlement: (date: string) =>
+      `Settlement pending since ${date}: confirm it on the Carteira. Until then the expired option is out of the curve.`,
     splitWarningItem: (ticker: string, date: string) => `${ticker} on ${date}`,
     empty: "The curve appears once the portfolio has a fill on a closed session.",
     chartLabel: "Equity curve with CDI and Ibovespa",
@@ -1024,6 +1026,8 @@ const ptBR = {
       ibov: "O Ibovespa ficou de fora: falta o fechamento do primeiro pregão.",
     },
     splitWarning: "Possível desdobramento sem fator cadastrado",
+    pendingSettlement: (date: string) =>
+      `Liquidação pendente desde ${date}: confirme na Carteira. Até lá, a opção vencida fica fora da curva.`,
     splitWarningItem: (ticker: string, date: string) => `${ticker} em ${date}`,
     empty: "A curva aparece assim que a carteira tiver uma execução num pregão encerrado.",
     chartLabel: "Curva de patrimônio com CDI e Ibovespa",

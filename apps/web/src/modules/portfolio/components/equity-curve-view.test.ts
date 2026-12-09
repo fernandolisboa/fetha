@@ -8,6 +8,7 @@ import {
   curveSummary,
   missingBenchmarks,
   parseEquityCurveResponse,
+  pendingSettlementSince,
 } from "./equity-curve-view";
 
 const point = (session: string, equity: number, pnl: number, drawdown: string) => ({
@@ -29,6 +30,7 @@ const curve: EquityCurve = {
     ibov: [10_000_000, 9_900_000, 10_100_000] as Centavos[],
   },
   splitWarnings: [{ ticker: "PETR4", session: "2025-03-12" }],
+  pendingSettlement: [],
   noProventos: true,
 };
 
@@ -100,5 +102,14 @@ describe("missingBenchmarks", () => {
     expect(
       missingBenchmarks({ ...curve, points: [], benchmarks: { cdi: null, ibov: null } }),
     ).toEqual([]);
+  });
+});
+
+describe("pendingSettlementSince", () => {
+  it("names the first session an expired leg awaits settlement, or none", () => {
+    expect(pendingSettlementSince(curve)).toBeNull();
+    expect(
+      pendingSettlementSince({ ...curve, pendingSettlement: ["2025-03-11", "2025-03-12"] }),
+    ).toBe("2025-03-11");
   });
 });
