@@ -125,9 +125,14 @@ threshold catches 3:2 and larger splits and groupings; a rare real crash is a fa
 costs one line of text.
 
 **Proventos.** #410 (ADR-0091) stores cash entries for the real portfolio only; a paper
-portfolio's Carteira cash adds credits derived from reference data instead. The curve does not
-apply those credits yet: it stays price-only, and the chart says so ("sem proventos"), until
-paper crediting reaches the curve.
+portfolio's Carteira cash adds credits derived from reference data instead. The curve applies
+the same credits per session: the dated distributions of the ledger's stocks are loaded once for
+the window (the loader `loadPortfolio` uses), and the cash at `t` adds what
+`creditPaperDistributions` derives with `t` as today. That credit counts only distributions whose
+payment date is on or before `t`, from the position at the end of the last "com" session (fills
+of a session on or before `t`; a fill after the "com" session gets nothing), split-adjusted with
+only the factors visible at `t`'s close. The curve's last point therefore carries the Carteira's
+cash, and the "sem proventos" note is gone (ADR-0091 Display).
 
 ### History depth
 
@@ -144,7 +149,7 @@ calendar.
 - The curve is the first per-session reader of the paper ledger. It reuses `markToMarket`, the
   window loader and the `fillAt` pricing, so a backdated fill, a forward paper fill and a
   backtest fill of the same leg agree.
-- Moving fills between portfolios, proventos, and backfilling older years stay out of scope.
+- Moving fills between portfolios and backfilling older years stay out of scope.
 
 ## Implementation notes (#406)
 
