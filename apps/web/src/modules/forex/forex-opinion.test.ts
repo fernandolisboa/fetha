@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { MAX_FOREX_RESEARCH_IDEAS_SENT } from "@fetha/contracts";
 
 import {
+  forexOpinionGroupsAreEmpty,
   forexOpinionIdeaIds,
   groupForexOpinionCards,
+  shouldApplyForexOpinionReply,
   type ForexOpinionVerdictView,
 } from "./forex-opinion";
 import type { ForexNewIdeaEntry } from "./forex-ideas-order";
@@ -63,5 +65,30 @@ describe("groupForexOpinionCards", () => {
     const groups = groupForexOpinionCards(ideas, [verdict("a", "enter", ["Stop largo"])]);
     expect(groups.enter[0]?.verdict.justification).toBe("why a");
     expect(groups.enter[0]?.verdict.alerts).toEqual(["Stop largo"]);
+  });
+});
+
+describe("shouldApplyForexOpinionReply", () => {
+  it("applies while the fresh set asked about is still the one shown", () => {
+    expect(shouldApplyForexOpinionReply("a\u0000b", "a\u0000b")).toBe(true);
+  });
+
+  it("drops a reply once a new click has replaced the fresh set it was asked about", () => {
+    // pending -> fresh set changes (a,b -> c,d) -> the old reply for a,b resolves -> ignored.
+    const askedKey = "a\u0000b";
+    const currentKeyAfterNewClick = "c\u0000d";
+    expect(shouldApplyForexOpinionReply(askedKey, currentKeyAfterNewClick)).toBe(false);
+  });
+});
+
+describe("forexOpinionGroupsAreEmpty", () => {
+  it("is true when every verdict bucket is empty", () => {
+    const groups = groupForexOpinionCards([fresh("a")], []);
+    expect(forexOpinionGroupsAreEmpty(groups)).toBe(true);
+  });
+
+  it("is false once at least one bucket has a card", () => {
+    const groups = groupForexOpinionCards([fresh("a")], [verdict("a", "enter")]);
+    expect(forexOpinionGroupsAreEmpty(groups)).toBe(false);
   });
 });

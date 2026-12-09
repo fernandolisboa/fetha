@@ -1,4 +1,8 @@
-import { MAX_FOREX_RESEARCH_IDEAS_SENT, type AnalysisVerdictDecision } from "@fetha/contracts";
+import {
+  analysisVerdicts,
+  MAX_FOREX_RESEARCH_IDEAS_SENT,
+  type AnalysisVerdictDecision,
+} from "@fetha/contracts";
 
 import type { ForexIdeaCardModel } from "./idea-card-model";
 import type { ForexNewIdeaEntry } from "./forex-ideas-order";
@@ -55,6 +59,22 @@ export interface ForexOpinionCard {
 }
 
 export type ForexOpinionGroups = Record<AnalysisVerdictDecision, ForexOpinionCard[]>;
+
+// `ForexFreshIdeas` keys a request by its fresh ids at the moment `ask()` starts; the reply
+// applies only while that key still matches the fresh set the screen is showing when the reply
+// arrives (a new "Buscar recomendações" click swaps `fresh` for a different set while the first
+// request is still pending). `currentKey` is read at reply time, never the one captured at
+// request time, so a key that changed and changed back still counts as different.
+export function shouldApplyForexOpinionReply(askedKey: string, currentKey: string): boolean {
+  return askedKey === currentKey;
+}
+
+// Every bucket empty means the reply's verdicts named none of the current fresh ideas (an older
+// reply for a different fresh set, or a reply the client dropped before this point): the panel
+// then falls back to the plain fresh list, same as before any reply arrived.
+export function forexOpinionGroupsAreEmpty(groups: ForexOpinionGroups): boolean {
+  return analysisVerdicts.every((verdict) => groups[verdict].length === 0);
+}
 
 // Regroups the click's fresh cards by their verdict (docs/adr/0090 section 14's "Eu entraria" /
 // "Eu esperaria" / "Eu não entraria"), keeping each group in screen order; a fresh idea with no

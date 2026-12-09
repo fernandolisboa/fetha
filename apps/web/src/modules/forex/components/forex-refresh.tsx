@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
+import { mergeFreshIds, type FreshIdsRun } from "../fresh-ideas-run";
 import type { ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
 import type { AskForexOpinionAction, ForexOpinionVerdictView } from "../forex-opinion";
@@ -137,7 +138,8 @@ export function ForexRefreshProvider({
   // `ideas`/`openIdeas`: a `router.refresh()` that folds those ideas' rows into the server's own
   // `openIdeas`, or the opinion action's own `revalidatePath`, must not make them unselectable or
   // drop the "Pedir a opinião do Fetha" panel (`forexIdeaSections`' own `freshIds` argument).
-  const [freshIds, setFreshIds] = useState<readonly string[]>([]);
+  const [freshRun, setFreshRun] = useState<FreshIdsRun | null>(null);
+  const freshIds = useMemo(() => freshRun?.ids ?? [], [freshRun]);
   const [overrides, setOverrides] = useState<Map<string, SummaryOverride>>(new Map());
   const opened = useRef(false);
   const syncRequestedFor = useRef<RecommendationsFlowState | null>(null);
@@ -236,7 +238,10 @@ export function ForexRefreshProvider({
           if (superseded()) return;
           if (result.status === "ok") {
             setIdeas(result.view);
-            setFreshIds(result.view.cards.filter((card) => card.isNew).map((card) => card.ideaId));
+            const newIds = result.view.cards
+              .filter((card) => card.isNew)
+              .map((card) => card.ideaId);
+            setFreshRun((previous) => mergeFreshIds(previous, flow.startedAt, newIds));
           }
           if (result.status === "error" && result.error === "rate_limited") {
             dispatch({ type: "rate_limited" });

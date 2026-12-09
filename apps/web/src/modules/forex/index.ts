@@ -31,24 +31,6 @@ export {
   type FindForexIdeasActionResult,
   type RefreshForexActionResult,
 } from "./actions";
-export type { ForexGroupRecordRow, ForexIdeaRecordRow } from "./forex-ideas-repository";
-export {
-  forexOpinionIdeaIds,
-  groupForexOpinionCards,
-  type AskForexOpinionAction,
-  type AskForexOpinionActionResult,
-  type AskForexOpinionStatus,
-  type ForexOpinionCard,
-  type ForexOpinionGroups,
-  type ForexOpinionVerdictView,
-} from "./forex-opinion";
-export {
-  forexOpinionRecordRows,
-  forexRecordRows,
-  type ForexOpinionRecordRow,
-  type ForexOpinionRecordRowModel,
-  type ForexRecordRowModel,
-} from "./forex-record-model";
 export type { StoredForexBacktestSummary } from "./forex-backtest-summaries-repository";
 export type { ForexIdeasActionView } from "./forex-ideas-view";
 export {
@@ -79,11 +61,6 @@ export { setupIncompleteLine } from "./refresh-copy";
 export { forexSetupIncomplete } from "./screen-state";
 export { t } from "./strings";
 export { forexCatalogEntry, forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";
-export {
-  forexResearchFacts,
-  type ForexResearchFactsInput,
-  type ForexResearchIdeaFactsInput,
-} from "./forex-research-facts";
 export {
   loadForexResearchFacts,
   type LoadedForexResearchFacts,

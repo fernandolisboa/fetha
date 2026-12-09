@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { analysisVerdicts, type AnalysisVerdictDecision } from "@fetha/contracts";
 
@@ -9,8 +9,10 @@ import { Panel } from "@/modules/shell/client";
 
 import type { ForexNewIdeaEntry } from "../forex-ideas-order";
 import {
+  forexOpinionGroupsAreEmpty,
   forexOpinionIdeaIds,
   groupForexOpinionCards,
+  shouldApplyForexOpinionReply,
   type AskForexOpinionAction,
   type AskForexOpinionStatus,
   type ForexOpinionCard,
@@ -92,28 +94,36 @@ export function ForexFreshIdeas({
   const key = freshIdsKey(fresh);
   const [state, setState] = useState<OpinionState>({ kind: "idle" });
   const [seenKey, setSeenKey] = useState(key);
+  const currentKeyRef = useRef(key);
+  useEffect(() => {
+    currentKeyRef.current = key;
+  }, [key]);
   if (key !== seenKey) {
     setSeenKey(key);
     setState({ kind: "idle" });
   }
 
   async function ask() {
+    const askedKey = key;
     setState({ kind: "pending" });
     try {
       const result = await askOpinion(forexOpinionIdeaIds(fresh));
+      if (!shouldApplyForexOpinionReply(askedKey, currentKeyRef.current)) return;
       if (result.status === "ok") {
         setState({ kind: "done", overview: result.overview ?? "", verdicts: result.verdicts });
       } else {
         setState({ kind: "notice", status: result.status, notice: result.notice ?? null });
       }
     } catch {
+      if (!shouldApplyForexOpinionReply(askedKey, currentKeyRef.current)) return;
       setState({ kind: "notice", status: "failed", notice: null });
     }
   }
 
   const pending = state.kind === "pending";
   const done = state.kind === "done" ? state : null;
-  const groups = done ? groupForexOpinionCards(fresh, done.verdicts) : null;
+  const rawGroups = done ? groupForexOpinionCards(fresh, done.verdicts) : null;
+  const groups = rawGroups && !forexOpinionGroupsAreEmpty(rawGroups) ? rawGroups : null;
 
   return (
     <Panel title={t.ideas.newTitle}>

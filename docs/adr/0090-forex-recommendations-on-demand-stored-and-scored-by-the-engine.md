@@ -1145,7 +1145,11 @@ notices (`no_key` links to `/configuracoes/ia`), and `ForexIdeaRecord`'s per-ver
 in `forex` (`forex-opinion.ts`, `forex-record-model.ts`'s `forexOpinionRecordRows`,
 `components/forex-opinion.tsx`), wired from `apps/web/src/app/(shell)/forex/page.tsx`, which is
 the only place that imports both `forex` and `decisions`; `forex` keeps not importing `decisions`
-by mirroring the action's result shape structurally instead.
+by mirroring the action's result shape structurally instead. "The latest click" means the latest
+user-started "Buscar recomendações" click, not each pass of its own minute-quota retry loop: the
+client unions the `isNew` ids across every ideas step of that one run (same `startedAt`) and
+starts that set over only once a new user-started click begins, so a quota retry's own ideas step
+re-marking the first pass's ideas `isNew: false` never drops them from the fresh set.
 
 `forex_idea_verdicts` carries a `position` column (the idea's own index in the sent list, so a
 reply's `"ideas.<n>"` path maps back to the right idea even when some ids were dropped before the
@@ -1167,9 +1171,10 @@ the operation it scores closed earlier than the signal — the cut is on when th
 not on when the position it describes closed. Two concurrent "Pedir a opinião do Fetha" requests
 for the same idea can both pass the service's own "not already verdicted" check before either
 write lands, so the idea is charged against the monthly cap twice and ends up with two verdict
-rows; the record and the facts loader both read each idea's _latest_ verdict, so the screen and
-the record stay consistent, they simply reflect the second answer — this race is accepted rather
-than closed with a lock.
+rows; `ForexResearchRepository.record()` and the screen's own read of a stored verdict
+(`getMyForexVerdicts`) both read each idea's _latest_ verdict, so the screen and the record stay
+consistent, they simply reflect the second answer — this race is accepted rather than closed with
+a lock.
 
 ## Decided here; the owner may revisit
 
