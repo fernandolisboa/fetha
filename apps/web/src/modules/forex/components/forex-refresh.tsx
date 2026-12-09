@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
 import type { ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
+import type { AskForexOpinionAction, ForexOpinionVerdictView } from "../forex-opinion";
 import {
   forexStrategyHasOwnTimeExit,
   forexSummaryCardState,
@@ -421,10 +422,28 @@ export function ForexDeskStates({ input }: { input: Omit<ForexScreenInput, "refr
 // The ideas the latest click found, beside the server's own `openIdeas` (docs/adr/0090 section
 // 8): a plain prop, not a render prop, since a Server Component may not pass a function as
 // children into this Client one (React rejects it: functions are not serializable across that
-// boundary).
-export function ForexIdeasSlot({ openIdeas }: { openIdeas: readonly ForexOpenIdeaEntry[] }) {
+// boundary). `verdicts` and `askOpinion` (section 14) are likewise plain data and a server
+// action, read by the page from `decisions` and passed down through this one prop boundary:
+// `forex` itself never imports `decisions`.
+export function ForexIdeasSlot({
+  openIdeas,
+  verdicts,
+  askOpinion,
+}: {
+  openIdeas: readonly ForexOpenIdeaEntry[];
+  verdicts: ReadonlyMap<string, ForexOpinionVerdictView>;
+  askOpinion: AskForexOpinionAction;
+}) {
   const { ideas, summaryStateFor } = useRecommendations();
-  return <ForexIdeas openIdeas={openIdeas} ideas={ideas} summaryStateFor={summaryStateFor} />;
+  return (
+    <ForexIdeas
+      openIdeas={openIdeas}
+      ideas={ideas}
+      summaryStateFor={summaryStateFor}
+      verdicts={verdicts}
+      askOpinion={askOpinion}
+    />
+  );
 }
 
 // The strategy page's own use of the same summary state (docs/adr/0090 section 10): outside the

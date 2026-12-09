@@ -32,6 +32,24 @@ export {
   type RefreshForexActionResult,
 } from "./actions";
 export type { ForexIdeaRecordRow } from "./forex-ideas-repository";
+export {
+  forexOpinionIdeaIds,
+  groupForexOpinionCards,
+  MAX_FOREX_OPINION_IDEAS,
+  type AskForexOpinionAction,
+  type AskForexOpinionActionResult,
+  type AskForexOpinionStatus,
+  type ForexOpinionCard,
+  type ForexOpinionGroups,
+  type ForexOpinionVerdictView,
+} from "./forex-opinion";
+export {
+  forexOpinionRecordRows,
+  forexRecordRows,
+  type ForexOpinionRecordRow,
+  type ForexOpinionRecordRowModel,
+  type ForexRecordRowModel,
+} from "./forex-record-model";
 export type { StoredForexBacktestSummary } from "./forex-backtest-summaries-repository";
 export type { ForexIdeasActionView } from "./forex-ideas-view";
 export {

@@ -5,6 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/modules/auth";
 import {
+  askForexOpinionAction,
+  getMyForexVerdictRecord,
+  getMyForexVerdicts,
+  t as decisionsT,
+} from "@/modules/decisions";
+import {
   formatForexMoney,
   ForexDeskStates,
   ForexIdeaRecord,
@@ -51,6 +57,24 @@ export default async function ForexPage() {
   }));
   const enabledStrategyIds = study.enabledStrategies ?? forexStrategyCatalog.map((e) => e.id);
   const summaries = usable ? await getMyForexSummaries(settings.pairs, enabledStrategyIds) : [];
+  const [storedVerdicts, opinionRecord] = await Promise.all([
+    getMyForexVerdicts(openIdeas.map((idea) => idea.ideaId)),
+    getMyForexVerdictRecord(),
+  ]);
+  // docs/adr/0090 section 14: `forex` never carries the alert-code labels (it may not import
+  // `decisions`), so the page labels each stored verdict's alerts here, with the same copy the
+  // live "Pedir a opinião do Fetha" answer already carries, before handing plain data down.
+  const verdicts = new Map(
+    Array.from(storedVerdicts.entries(), ([ideaId, verdict]) => [
+      ideaId,
+      {
+        ideaId,
+        verdict: verdict.verdict,
+        justification: verdict.justification,
+        alerts: verdict.alerts.map((alert) => decisionsT.forexResearch.alerts[alert]),
+      },
+    ]),
+  );
   const hints = Object.fromEntries(
     pairs.flatMap((row) => (row.spreadHint ? [[row.pair, row.spreadHint]] : [])),
   );
@@ -119,8 +143,12 @@ export default async function ForexPage() {
                 <Panel title={t.pairList.title} className="min-w-0">
                   <ForexPairList pairs={pairs} />
                 </Panel>
-                <ForexIdeasSlot openIdeas={openIdeas} />
-                <ForexIdeaRecord record={record} />
+                <ForexIdeasSlot
+                  openIdeas={openIdeas}
+                  verdicts={verdicts}
+                  askOpinion={askForexOpinionAction}
+                />
+                <ForexIdeaRecord record={record} opinionRecord={opinionRecord} />
               </div>
               <div className="flex min-w-0 flex-col gap-[14px]">
                 <ForexStudyAccountPanel

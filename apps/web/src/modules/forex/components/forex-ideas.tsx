@@ -1,28 +1,31 @@
 import { Panel } from "@/modules/shell/client";
 
+import type { AskForexOpinionAction, ForexOpinionVerdictView } from "../forex-opinion";
 import type { ForexSummaryCardState } from "../forex-summary-model";
 import type { ForexPair } from "../forex-types";
 import { forexIdeaSections, type ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
 import { t } from "../strings";
-import {
-  ForexIdeaCard,
-  ForexIdeaNewBadge,
-  ForexIdeaOpenBadge,
-  ForexIdeaOutcomeRow,
-} from "./forex-idea-card";
+import { ForexFreshIdeas } from "./forex-opinion";
+import { ForexIdeaCard, ForexIdeaOpenBadge, ForexIdeaOutcomeRow } from "./forex-idea-card";
 
 // docs/adr/0090 section 8: open ideas first (the persisted `openIdeas`, so they survive a
 // reload), new ideas next (the latest click's own cards, until the next `router.refresh()` folds
-// them into `openIdeas` too), then the strategy×pair outcomes with no idea (section 11).
+// them into `openIdeas` too), then the strategy×pair outcomes with no idea (section 11). Section
+// 14: an open idea with a stored verdict shows it on its card (`verdicts`); the new ideas gain
+// their own "Pedir a opinião do Fetha" button (`ForexFreshIdeas`, `askOpinion`).
 export function ForexIdeas({
   openIdeas,
   ideas,
   summaryStateFor,
+  verdicts,
+  askOpinion,
 }: {
   openIdeas: readonly ForexOpenIdeaEntry[];
   ideas: ForexIdeasActionView | null;
   summaryStateFor: (strategyId: string, pair: ForexPair) => ForexSummaryCardState;
+  verdicts: ReadonlyMap<string, ForexOpinionVerdictView>;
+  askOpinion: AskForexOpinionAction;
 }) {
   const { open, fresh } = forexIdeaSections(openIdeas, ideas);
   const outcomes = ideas?.outcomes ?? [];
@@ -38,6 +41,7 @@ export function ForexIdeas({
                 key={entry.ideaId}
                 model={entry.model}
                 summary={summaryStateFor(entry.strategyId, entry.pair)}
+                verdict={verdicts.get(entry.ideaId) ?? null}
                 badge={
                   <ForexIdeaOpenBadge barsOpen={entry.barsOpen} continuingAt={entry.continuingAt} />
                 }
@@ -47,18 +51,7 @@ export function ForexIdeas({
         </Panel>
       ) : null}
       {fresh.length > 0 ? (
-        <Panel title={t.ideas.newTitle}>
-          <div className="flex flex-col gap-3">
-            {fresh.map((entry) => (
-              <ForexIdeaCard
-                key={entry.ideaId}
-                model={entry.model}
-                summary={summaryStateFor(entry.strategyId, entry.pair)}
-                badge={<ForexIdeaNewBadge />}
-              />
-            ))}
-          </div>
-        </Panel>
+        <ForexFreshIdeas fresh={fresh} summaryStateFor={summaryStateFor} askOpinion={askOpinion} />
       ) : null}
       {outcomes.length > 0 ? (
         <Panel title={t.ideas.outcomesTitle}>

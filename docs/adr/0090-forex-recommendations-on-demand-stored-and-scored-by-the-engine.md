@@ -1137,6 +1137,15 @@ figures.
    transaction with the result), the terms version and privacy text, the screen's verdict groups
    and the per-verdict record row.
 
+**Delivered** (2026-12-09): the `/forex` UI for slice 4 above — "Pedir a opinião do Fetha" over
+the latest click's own new ideas (max 20, screen order), the overview and the three verdict
+groups on a successful answer, an open idea's stored verdict shown on reload, the fixed pt-BR
+notices (`no_key` links to `/configuracoes/ia`), and `ForexIdeaRecord`'s per-verdict section. All
+in `forex` (`forex-opinion.ts`, `forex-record-model.ts`'s `forexOpinionRecordRows`,
+`components/forex-opinion.tsx`), wired from `apps/web/src/app/(shell)/forex/page.tsx`, which is
+the only place that imports both `forex` and `decisions`; `forex` keeps not importing `decisions`
+by mirroring the action's result shape structurally instead.
+
 ## Decided here; the owner may revisit
 
 - **Placement** was decided by the owner on 2026-12-03 (section 1): search and Aprender links

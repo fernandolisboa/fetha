@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { forexRecordRows } from "./forex-record-model";
+import {
+  forexOpinionRecordRows,
+  forexRecordRows,
+  type ForexOpinionRecordRow,
+} from "./forex-record-model";
 import type { ForexIdeaRecordRow } from "./forex-ideas-repository";
 
 function row(overrides: Partial<ForexIdeaRecordRow> = {}): ForexIdeaRecordRow {
@@ -58,5 +62,48 @@ describe("forexRecordRows", () => {
   it("skips a row whose currency the schema no longer accepts instead of casting it", () => {
     const rows = [row(), row({ currency: "not-a-currency" })];
     expect(forexRecordRows(rows)).toHaveLength(1);
+  });
+});
+
+function opinionRow(overrides: Partial<ForexOpinionRecordRow> = {}): ForexOpinionRecordRow {
+  return {
+    verdict: "enter",
+    currency: "USD",
+    scored: 5,
+    closedByReason: { target: 2, stop: 1, condition: 0, time: 1, stop_out: 1 },
+    notFilled: 1,
+    unscorable: 0,
+    pnlMinorSum: 8_000,
+    pnlMinorAverage: 2_000,
+    ...overrides,
+  };
+}
+
+describe("forexOpinionRecordRows", () => {
+  it("labels the verdict and formats the summed and average pnl", () => {
+    const [model] = forexOpinionRecordRows([opinionRow()]);
+    expect(model?.verdictLabel).toBe("Eu entraria");
+    expect(model?.pnlSum).toBe("US$ 80,00");
+    expect(model?.pnlAverage).toBe("US$ 20,00");
+  });
+
+  it("orders the reason counts as target, stop, exit rule, time, stop-out", () => {
+    const [model] = forexOpinionRecordRows([opinionRow()]);
+    expect(model?.byReason.map((entry) => entry.count)).toEqual([2, 1, 0, 1, 1]);
+  });
+
+  it("shows no average when the repository reports none", () => {
+    const [model] = forexOpinionRecordRows([opinionRow({ pnlMinorAverage: null })]);
+    expect(model?.pnlAverage).toBeNull();
+  });
+
+  it("skips a row whose currency the schema no longer accepts", () => {
+    const rows = [opinionRow(), opinionRow({ currency: "not-a-currency" })];
+    expect(forexOpinionRecordRows(rows)).toHaveLength(1);
+  });
+
+  it("keeps one row per verdict and currency", () => {
+    const rows = [opinionRow(), opinionRow({ verdict: "wait" })];
+    expect(forexOpinionRecordRows(rows).map((model) => model.verdict)).toEqual(["enter", "wait"]);
   });
 });
