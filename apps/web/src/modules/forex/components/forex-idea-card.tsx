@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDateTime } from "@/lib/format/date-time";
 
+import type { ForexOpinionVerdictView } from "../forex-opinion";
 import type { ForexSummaryCardState } from "../forex-summary-model";
 import type { ForexIdeaCardModel } from "../idea-card-model";
 import type { ForexIdeaOutcomeCopy } from "../forex-ideas-view";
@@ -289,16 +290,46 @@ function ForexIdeaSummary({ summary }: { summary: ForexSummaryCardState }) {
   );
 }
 
+// docs/adr/0090 section 14: Fetha's own verdict on this idea ("Eu entraria" / "Eu esperaria" /
+// "Eu não entraria"), its justification and the alerts it raised, already labeled pt-BR strings
+// (the server labels them; `forex` never carries the closed alert-code list).
+export function ForexIdeaVerdict({ verdict }: { verdict: ForexOpinionVerdictView }) {
+  return (
+    <div
+      className="border-line-soft flex flex-col gap-2 border-t pt-2.5"
+      data-testid="forex-idea-verdict"
+    >
+      <p className="text-[13px] font-medium">{t.opinion.groups[verdict.verdict]}</p>
+      <p className="text-[13px] text-pretty">{verdict.justification}</p>
+      {verdict.alerts.length > 0 ? (
+        <ul aria-label={t.opinion.alertsLabel} className="flex flex-wrap gap-1.5">
+          {verdict.alerts.map((label) => (
+            <li key={label}>
+              <Badge variant="secondary" className="h-auto min-h-5 whitespace-normal">
+                {label}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 // docs/adr/0090 section 6, items 1-6 and 8 (no OANDA chart: out of this PR). Every figure is read
 // from `ForexIdeaCardModel`, never recomputed. `summary` is the section 7 backtest summary,
 // optional only for callers (like the fixture-driven tests) with no orchestrator behind it.
+// `verdict`, present once Fetha has given its own opinion on this idea (docs/adr/0090 section
+// 14), renders right after it.
 export function ForexIdeaCard({
   model,
   summary,
+  verdict,
   badge,
 }: {
   model: ForexIdeaCardModel;
   summary?: ForexSummaryCardState;
+  verdict?: ForexOpinionVerdictView | null;
   badge?: ReactNode;
 }) {
   return (
@@ -323,6 +354,7 @@ export function ForexIdeaCard({
       <ForexIdeaSize model={model} />
       <ForexIdeaCosts model={model} />
       {summary !== undefined ? <ForexIdeaSummary summary={summary} /> : null}
+      {verdict ? <ForexIdeaVerdict verdict={verdict} /> : null}
       <ForexIdeaDetails model={model} />
     </article>
   );

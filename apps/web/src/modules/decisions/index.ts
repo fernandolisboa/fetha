@@ -39,6 +39,18 @@ export { scoreDueResearch, type ScoreResearchOutcome } from "./research-scoring-
 export { ResearchCalibrationPanel } from "./components/research-calibration-panel";
 export { seedE2EResearch, type SeedE2EResearchIdea } from "./research-e2e-seed";
 export {
+  askForexOpinionAction,
+  type AskForexOpinionActionResult,
+  type AskForexOpinionStatus,
+} from "./forex-research-actions";
+export {
+  type ForexVerdictRecordRow,
+  type NewForexIdeaVerdict,
+  type StoredForexIdeaVerdict,
+} from "./forex-research-repository";
+export { type ForexOpinionVerdictView } from "./forex-research-view";
+export { getMyForexVerdicts, getMyForexVerdictRecord } from "./queries";
+export {
   deletePaperPortfolioAction,
   type DeletePaperPortfolioActionResult,
 } from "./paper-portfolio-actions";

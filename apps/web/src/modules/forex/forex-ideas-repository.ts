@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import type { ForexPair, Instant, SessionDate } from "@fetha/contracts";
 import {
   forexEntrySignalSchema,
@@ -74,6 +74,17 @@ export type StoreForexIdeaResult =
 
 export type ForexIdeaRecordRow = {
   strategyId: string;
+  currency: string;
+  scored: number;
+  closedByReason: Record<string, number>;
+  notFilled: number;
+  unscorable: number;
+  pnlMinorSum: number;
+  pnlMinorAverage: number | null;
+};
+
+export type ForexGroupRecordRow = {
+  group: string;
   currency: string;
   scored: number;
   closedByReason: Record<string, number>;
@@ -256,6 +267,27 @@ export class ForexIdeasRepository extends UserScopedRepository {
     return rows.flatMap((row) => toStoredForexIdea(row.idea) ?? []);
   }
 
+  // The forex research facts loader's own read (docs/adr/0090 section 14): the session user's
+  // own, still-unscored ideas among the given ids, in no particular order. An id that does not
+  // exist, belongs to another user, or already has a score row (`forex_idea_scores`, the engine
+  // already settled it) is silently absent from the result, never an error: asking for an opinion
+  // on an idea the record already counts would double its weight for nothing.
+  async byIds(ids: readonly string[]): Promise<StoredForexIdeaRow[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ idea: forexIdeas })
+      .from(forexIdeas)
+      .leftJoin(forexIdeaScores, eq(forexIdeaScores.ideaId, forexIdeas.id))
+      .where(
+        and(
+          eq(forexIdeas.userId, this.userId),
+          inArray(forexIdeas.id, ids),
+          isNull(forexIdeaScores.ideaId),
+        ),
+      );
+    return rows.flatMap((row) => toStoredForexIdea(row.idea) ?? []);
+  }
+
   async newest(limit: number): Promise<StoredForexIdeaRow[]> {
     const rows = await this.db
       .select()
@@ -305,54 +337,172 @@ export class ForexIdeasRepository extends UserScopedRepository {
   // ideas, never unscorable ones (section 9: "kept out of every figure"); the average uses
   // Postgres's own `round()` on `numeric` (half away from zero), not a JS float division.
   async record(): Promise<ForexIdeaRecordRow[]> {
-    const currencyExpr = sql`coalesce(${forexIdeaScores.currency}, ${forexIdeas.settings} -> 'account' ->> 'currency')`;
-    const closedCount = (reason: string) =>
-      sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'closed' and ${forexIdeaScores.closeReason} = ${reason})::int`;
+    return this.recordWhere();
+  }
+
+  // docs/adr/0090 section 14's "the strategy's record so far": the same aggregates as `record()`,
+  // over only the score rows scored at or before `cutoff` (an idea's own `signal_at`), so a
+  // forex research verdict never reads a scoring result the idea's own signal came before.
+  async recordAt(cutoff: Date): Promise<ForexIdeaRecordRow[]> {
+    return this.recordWhere(lte(forexIdeaScores.scoredAt, cutoff));
+  }
+
+  private async recordWhere(extra?: SQL): Promise<ForexIdeaRecordRow[]> {
+    const currencyExpr = scoreCurrencyExpr();
     const rows = await this.db
       .select({
         strategyId: forexIdeas.strategyId,
         currency: sql<string>`${currencyExpr}`,
-        scored: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} <> 'unscorable')::int`,
-        notFilled: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'not_filled')::int`,
-        unscorable: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'unscorable')::int`,
-        stop: closedCount("stop"),
-        target: closedCount("target"),
-        // `scoringDefinition` (scoring-definition.ts) rewrites every `opposite_signal` exit
-        // into a `condition` one before the engine ever runs: a scored close never carries the
-        // `opposite_signal` reason, so this is "regra de saída" (an exit rule's own condition)
-        // for both, with no separate, always-zero bucket.
-        condition: closedCount("condition"),
-        time: closedCount("time"),
-        stopOut: closedCount("stop_out"),
-        pnlMinorSum: sql<string>`coalesce(sum(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'), 0)::bigint`,
-        pnlMinorAverage: sql<
-          string | null
-        >`round(avg(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'))::bigint`,
+        ...scoreMetricColumns(),
       })
       .from(forexIdeaScores)
       .innerJoin(
         forexIdeas,
         and(eq(forexIdeas.id, forexIdeaScores.ideaId), eq(forexIdeas.userId, this.userId)),
       )
-      .where(eq(forexIdeaScores.userId, this.userId))
+      .where(
+        extra === undefined
+          ? eq(forexIdeaScores.userId, this.userId)
+          : and(eq(forexIdeaScores.userId, this.userId), extra),
+      )
       .groupBy(forexIdeas.strategyId, currencyExpr)
       .orderBy(forexIdeas.strategyId);
 
     return rows.map((row) => ({
       strategyId: row.strategyId,
       currency: row.currency,
-      scored: row.scored,
-      notFilled: row.notFilled,
-      unscorable: row.unscorable,
-      closedByReason: {
-        stop: row.stop,
-        target: row.target,
-        condition: row.condition,
-        time: row.time,
-        stop_out: row.stopOut,
-      },
-      pnlMinorSum: safeIntegerFromBigintText(row.pnlMinorSum) ?? 0,
-      pnlMinorAverage: safeIntegerFromBigintText(row.pnlMinorAverage),
+      ...scoreMetricsFromRow(row),
     }));
   }
+
+  // The same aggregate columns as `recordWhere()` (`scoreMetricColumns()`/`scoreCurrencyExpr()`,
+  // shared below), grouped by a caller-given key per idea instead of by strategy id
+  // (docs/adr/0090 section 14's per-verdict record: `decisions` groups by each idea's own latest
+  // verdict, never by reaching into this module's schema itself). The query shape itself still
+  // differs from `recordWhere()`'s: the grouping key here comes from a derived table built with
+  // `unnest()` rather than a repeated SQL expression, because Postgres's `GROUP BY` validation
+  // checks expression identity against the exact parameter placeholders used, and Drizzle binds
+  // each interpolation of the same `sql` fragment to fresh placeholders — a `case` expression
+  // selected once and grouped-by again is therefore two *different* parameterized expressions as
+  // far as Postgres is concerned, and it rejects the query (`idea_id` must appear in the `GROUP
+  // BY` clause). An idea id the map does not mention is simply not counted; an empty map skips
+  // the query.
+  async recordByGroup(groups: ReadonlyMap<string, string>): Promise<ForexGroupRecordRow[]> {
+    if (groups.size === 0) return [];
+    const pairs = [...groups.entries()];
+    const ideaIdsArray = sql.join(
+      pairs.map(([ideaId]) => sql`${ideaId}`),
+      sql`, `,
+    );
+    const groupsArray = sql.join(
+      pairs.map(([, group]) => sql`${group}`),
+      sql`, `,
+    );
+    const currencyExpr = scoreCurrencyExpr();
+    const metrics = scoreMetricColumns();
+
+    const result = await this.db.execute<{
+      group: string;
+      currency: string;
+      scored: number;
+      notFilled: number;
+      unscorable: number;
+      stop: number;
+      target: number;
+      condition: number;
+      time: number;
+      stopOut: number;
+      pnlMinorSum: string;
+      pnlMinorAverage: string | null;
+    }>(sql`
+      select
+        grp."group" as "group",
+        ${currencyExpr} as currency,
+        ${metrics.scored} as "scored",
+        ${metrics.notFilled} as "notFilled",
+        ${metrics.unscorable} as "unscorable",
+        ${metrics.stop} as "stop",
+        ${metrics.target} as "target",
+        ${metrics.condition} as "condition",
+        ${metrics.time} as "time",
+        ${metrics.stopOut} as "stopOut",
+        ${metrics.pnlMinorSum} as "pnlMinorSum",
+        ${metrics.pnlMinorAverage} as "pnlMinorAverage"
+      from unnest(array[${ideaIdsArray}]::text[], array[${groupsArray}]::text[]) as grp(idea_id, "group")
+      inner join ${forexIdeaScores}
+        on ${forexIdeaScores.ideaId} = grp.idea_id and ${forexIdeaScores.userId} = ${this.userId}
+      inner join ${forexIdeas}
+        on ${forexIdeas.id} = grp.idea_id and ${forexIdeas.userId} = ${this.userId}
+      group by grp."group", ${currencyExpr}
+      order by grp."group"
+    `);
+
+    return result.rows.map((row) => ({
+      group: row.group,
+      currency: row.currency,
+      ...scoreMetricsFromRow(row),
+    }));
+  }
+}
+
+function scoreCurrencyExpr(): SQL {
+  return sql`coalesce(${forexIdeaScores.currency}, ${forexIdeas.settings} -> 'account' ->> 'currency')`;
+}
+
+// The aggregate columns `recordWhere()` and `recordByGroup()` both select, over whatever grouping
+// key and filter each builds around them: "scored" counts closed and not-filled ideas, never
+// unscorable ones; the average uses Postgres's own `round()` on `numeric` (half away from zero),
+// not a JS float division.
+function scoreMetricColumns() {
+  const closedCount = (reason: string) =>
+    sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'closed' and ${forexIdeaScores.closeReason} = ${reason})::int`;
+  return {
+    scored: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} <> 'unscorable')::int`,
+    notFilled: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'not_filled')::int`,
+    unscorable: sql<number>`count(*) filter (where ${forexIdeaScores.outcome} = 'unscorable')::int`,
+    stop: closedCount("stop"),
+    target: closedCount("target"),
+    // `scoringDefinition` (scoring-definition.ts) rewrites every `opposite_signal` exit into a
+    // `condition` one before the engine ever runs: a scored close never carries the
+    // `opposite_signal` reason, so this is "regra de saída" (an exit rule's own condition) for
+    // both, with no separate, always-zero bucket.
+    condition: closedCount("condition"),
+    time: closedCount("time"),
+    stopOut: closedCount("stop_out"),
+    pnlMinorSum: sql<string>`coalesce(sum(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'), 0)::bigint`,
+    pnlMinorAverage: sql<
+      string | null
+    >`round(avg(${forexIdeaScores.pnlMinor}) filter (where ${forexIdeaScores.outcome} = 'closed'))::bigint`,
+  };
+}
+
+function scoreMetricsFromRow(row: {
+  scored: number;
+  notFilled: number;
+  unscorable: number;
+  stop: number;
+  target: number;
+  condition: number;
+  time: number;
+  stopOut: number;
+  pnlMinorSum: string;
+  pnlMinorAverage: string | null;
+}): Pick<
+  ForexIdeaRecordRow,
+  "scored" | "notFilled" | "unscorable" | "closedByReason" | "pnlMinorSum" | "pnlMinorAverage"
+> {
+  return {
+    scored: row.scored,
+    notFilled: row.notFilled,
+    unscorable: row.unscorable,
+    closedByReason: {
+      stop: row.stop,
+      target: row.target,
+      condition: row.condition,
+      time: row.time,
+      stop_out: row.stopOut,
+    },
+    pnlMinorSum: safeIntegerFromBigintText(row.pnlMinorSum) ?? 0,
+    pnlMinorAverage: safeIntegerFromBigintText(row.pnlMinorAverage),
+  };
 }

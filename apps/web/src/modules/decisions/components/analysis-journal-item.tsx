@@ -36,6 +36,8 @@ export function analysisOrigin(analysis: Pick<JournalAnalysis, "inputs">): strin
       return labels.originSuggestion(fact(inputs, "structure"), fact(inputs, "underlying"));
     case "research":
       return labels.originResearch;
+    case "forex_research":
+      return labels.originForexResearch;
   }
 }
 

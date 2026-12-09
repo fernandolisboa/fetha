@@ -118,6 +118,7 @@ const en = {
       originSuggestion: (structure: string, underlying: string) =>
         `Suggestion · ${structure} · ${underlying}`,
       originResearch: "Fetha's research",
+      originForexResearch: "Fetha's forex opinion",
       verdictLabel: "Verdict",
     },
   },
@@ -274,6 +275,40 @@ const en = {
           ? `The idea Fetha discarded would have ${verb} ${amount} per lot.`
           : `The ${String(count)} ideas Fetha discarded would have ${verb} ${amount} per lot on average.`;
       },
+    },
+  },
+  forexResearch: {
+    trigger: "Ask Fetha's opinion",
+    pending: "Asking Fetha's opinion… this takes up to a minute and a half.",
+    overviewTitle: "Fetha's overview",
+    groups: { enter: "I would enter", wait: "I would wait", do_not_enter: "I would not enter" },
+    verdict: {
+      enter: "I would enter",
+      wait: "I would wait",
+      do_not_enter: "I would not enter",
+    },
+    alertsLabel: "Fetha's alerts",
+    alerts: {
+      against_reading_trend: "Against the pair's reading",
+      weak_evidence: "Weak evidence",
+      few_backtest_operations: "Few backtest operations",
+      high_leverage: "High leverage",
+      swap_cost: "Swap cost",
+      correlated_ideas: "Correlated ideas",
+      wide_stop: "Wide stop",
+      stale_conversion: "Stale conversion",
+    },
+    notices: {
+      noKeyBefore: "For Fetha to give an opinion on the ideas, save your Anthropic key in ",
+      noKeyLink: "Settings › AI",
+      keyUnreadableBefore:
+        "I could not read your Anthropic key, so I could not ask for an opinion. Save it again in Settings › AI.",
+      capReached: (cap: number) => `You have used all ${String(cap)} analyses of this month.`,
+      rateLimited: "Too many requests in a short time. Try again in a minute.",
+      rejected:
+        "The reply did not pass Fetha's checks and was discarded. It still counted toward the monthly limit.",
+      failed: "I could not get Fetha's opinion right now.",
+      nothingToJudge: "There is nothing new for Fetha to judge.",
     },
   },
   analysis: {
@@ -466,6 +501,7 @@ const ptBR = {
       originSuggestion: (structure: string, underlying: string) =>
         `Sugestão · ${structure} · ${underlying}`,
       originResearch: "Pesquisa do Fetha",
+      originForexResearch: "Opinião do Fetha sobre forex",
       verdictLabel: "Veredito",
     },
   },
@@ -622,6 +658,40 @@ const ptBR = {
           ? `A ideia que o Fetha descartou teria ${verb} ${amount} por lote.`
           : `As ${String(count)} ideias que o Fetha descartou teriam ${verb}, em média, ${amount} por lote.`;
       },
+    },
+  },
+  forexResearch: {
+    trigger: "Pedir a opinião do Fetha",
+    pending: "Pedindo a opinião do Fetha… isso leva até um minuto e meio.",
+    overviewTitle: "Visão geral do Fetha",
+    groups: { enter: "Eu entraria", wait: "Eu esperaria", do_not_enter: "Eu não entraria" },
+    verdict: {
+      enter: "Eu entraria",
+      wait: "Eu esperaria",
+      do_not_enter: "Eu não entraria",
+    },
+    alertsLabel: "Alertas do Fetha",
+    alerts: {
+      against_reading_trend: "Contra a leitura do par",
+      weak_evidence: "Evidência fraca",
+      few_backtest_operations: "Poucas operações no backtest",
+      high_leverage: "Alavancagem alta",
+      swap_cost: "Custo de swap",
+      correlated_ideas: "Ideias correlacionadas",
+      wide_stop: "Stop largo",
+      stale_conversion: "Conversão desatualizada",
+    },
+    notices: {
+      noKeyBefore: "Para o Fetha opinar sobre as ideias, cadastre a sua chave da Anthropic em ",
+      noKeyLink: "Configurações › IA",
+      keyUnreadableBefore:
+        "Não consegui ler a sua chave da Anthropic, então não pude pedir uma opinião. Cadastre-a de novo em Configurações › IA.",
+      capReached: (cap: number) => `Você já usou as ${String(cap)} análises deste mês.`,
+      rateLimited: "Muitos pedidos em pouco tempo. Tente de novo daqui a um minuto.",
+      rejected:
+        "A resposta não passou nas verificações do Fetha e foi descartada. Ainda assim, contou no limite mensal.",
+      failed: "Não consegui a opinião do Fetha agora.",
+      nothingToJudge: "Não há nada novo para o Fetha opinar.",
     },
   },
   analysis: {

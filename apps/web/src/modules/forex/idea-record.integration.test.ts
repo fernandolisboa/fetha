@@ -153,3 +153,117 @@ describe("ForexIdeasRepository.record", () => {
     expect(await ideasRepositoryB.record()).toEqual([]);
   });
 });
+
+// A real `stop` close, through the full sync-and-score path, returning the stored idea's own id
+// (docs/adr/0090 section 14's `recordByGroup`, the aggregation `decisions`' per-verdict record
+// reuses grouped by each idea's own latest verdict instead of by strategy id).
+async function closeWithStopReturningId(
+  repository: ForexRepository,
+  ideasRepository: ForexIdeasRepository,
+  owner: CurrentUser,
+  week: { monday: string; tuesday: string; wednesday: string; signalAt?: string } = {
+    monday: "2026-01-05",
+    tuesday: "2026-01-06",
+    wednesday: "2026-01-07",
+  },
+): Promise<string> {
+  const fixture = await buildFixtureIdea({ signalAt: week.signalAt });
+  const stored = await ideasRepository.storeIfNew(fixture);
+  if (stored.status !== "stored") throw new Error("expected stored");
+  const monday = fixtureD1Slot(week.monday);
+  const tuesday = fixtureD1Slot(week.tuesday);
+  const wednesday = fixtureD1Slot(week.wednesday);
+  await repository.upsertHourlyBars("twelve_data", "EURUSD", [
+    ...fixtureDayBars(monday, ["1.0", "1.0", "1.0", "1.0"]),
+    ...fixtureDayBars(tuesday, ["1.0", "1.0", "1.0", "1.1"]),
+    ...fixtureDayBars(wednesday, ["1.1", "1.1005", "1.08", "1.085"]),
+  ]);
+  const scored = await scoreDueForexIdeas(getDb(), owner, {
+    now: new Date(wednesday.close),
+    secret: SECRET,
+  });
+  if (scored[0]?.result.kind !== "closed") throw new Error("expected a closed score");
+  return stored.idea.id;
+}
+
+describe("ForexIdeasRepository.recordByGroup", () => {
+  it("groups scored rows by the caller-given key instead of strategy id", async () => {
+    const db = getDb();
+    const owner = await newUser("group-basic");
+    const repository = new ForexRepository(db, owner);
+    const ideasRepository = new ForexIdeasRepository(db, owner);
+    await repository.saveKey("twelve_data", KEY, SECRET);
+
+    const ideaA = await closeWithStopReturningId(repository, ideasRepository, owner);
+    const ideaB = await closeWithStopReturningId(repository, ideasRepository, owner, {
+      monday: "2026-02-02",
+      tuesday: "2026-02-03",
+      wednesday: "2026-02-04",
+      signalAt: "2026-02-03T22:00:00.000Z",
+    });
+
+    const rows = await ideasRepository.recordByGroup(
+      new Map([
+        [ideaA, "enter"],
+        [ideaB, "wait"],
+      ]),
+    );
+
+    expect(rows.find((row) => row.group === "enter")).toMatchObject({
+      currency: "USD",
+      scored: 1,
+      closedByReason: { stop: 1 },
+    });
+    expect(rows.find((row) => row.group === "wait")).toMatchObject({
+      currency: "USD",
+      scored: 1,
+      closedByReason: { stop: 1 },
+    });
+  });
+
+  it("merges every idea sharing the same group key into one row", async () => {
+    const db = getDb();
+    const owner = await newUser("group-merge");
+    const repository = new ForexRepository(db, owner);
+    const ideasRepository = new ForexIdeasRepository(db, owner);
+    await repository.saveKey("twelve_data", KEY, SECRET);
+
+    const ideaA = await closeWithStopReturningId(repository, ideasRepository, owner);
+    const ideaB = await closeWithStopReturningId(repository, ideasRepository, owner, {
+      monday: "2026-02-02",
+      tuesday: "2026-02-03",
+      wednesday: "2026-02-04",
+      signalAt: "2026-02-03T22:00:00.000Z",
+    });
+
+    const rows = await ideasRepository.recordByGroup(
+      new Map([
+        [ideaA, "enter"],
+        [ideaB, "enter"],
+      ]),
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ group: "enter", scored: 2, closedByReason: { stop: 2 } });
+  });
+
+  it("returns an empty array for an empty group map", async () => {
+    const owner = await newUser("group-empty");
+    const ideasRepository = new ForexIdeasRepository(getDb(), owner);
+    expect(await ideasRepository.recordByGroup(new Map())).toEqual([]);
+  });
+
+  it("never reads another user's scores, even when given that user's own idea ids", async () => {
+    const db = getDb();
+    const ownerA = await newUser("group-isolation-a");
+    const ownerB = await newUser("group-isolation-b");
+    const repositoryA = new ForexRepository(db, ownerA);
+    const ideasRepositoryA = new ForexIdeasRepository(db, ownerA);
+    const ideasRepositoryB = new ForexIdeasRepository(db, ownerB);
+    await repositoryA.saveKey("twelve_data", KEY, SECRET);
+
+    const ideaA = await closeWithStopReturningId(repositoryA, ideasRepositoryA, ownerA);
+
+    expect(await ideasRepositoryB.recordByGroup(new Map([[ideaA, "enter"]]))).toEqual([]);
+  });
+});

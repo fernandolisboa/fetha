@@ -15,7 +15,7 @@ export interface LegalDocument {
 const en: { terms: LegalDocument; privacy: LegalDocument } = {
   terms: {
     title: "Terms of use",
-    updated: "Version of 02/12/2026, revision 1",
+    updated: "Version of 03/12/2026, revision 1",
     sections: [
       {
         heading: "What Fetha is",
@@ -66,7 +66,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
   },
   privacy: {
     title: "Privacy policy",
-    updated: "Version of 02/12/2026, revision 1",
+    updated: "Version of 03/12/2026, revision 1",
     sections: [
       {
         heading: "Who handles your data",
@@ -97,7 +97,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
         heading: "Who else processes it",
         paragraphs: [
           "Four providers run the service on Fetha's behalf: Vercel (hosting), Neon (the Postgres database), Resend (sending email) and Anthropic (the AI model behind the analyses you request). All four process data in the United States, so your data is transferred abroad under LGPD art. 33. No one else receives it.",
-          "Anthropic receives only what an analysis you request needs: the market figures, prices, greeks and backtest results the engine computed for that one object. For a research, the object is the set of up to twenty ideas the radar found, each with its lot's legs, prices, greeks and payoff, plus public context for the same assets: recent company filings and news, and how Fetha's recipes have fared. Each idea also names which of your risk limits its lot would break, never the limit's value. For an operation you hold or are studying, it also receives each leg's quantity and entry price; for a backtest, its starting capital. It never receives your name, your email, your declared capital or any text you wrote, such as a strategy's name or a decision's rationale. If you supply your own Anthropic API key, the requests you make with it are billed and processed under your own account with Anthropic instead of Fetha's.",
+          "Anthropic receives only what an analysis you request needs: the market figures, prices, greeks and backtest results the engine computed for that one object. For a research, the object is the set of up to twenty ideas the radar found, each with its lot's legs, prices, greeks and payoff, plus public context for the same assets: recent company filings and news, and how Fetha's recipes have fared. Each idea also names which of your risk limits its lot would break, never the limit's value. For an operation you hold or are studying, it also receives each leg's quantity and entry price; for a backtest, its starting capital. For a forex idea you ask Fetha's opinion on, it receives the strategy's catalog id, name and evidence level, the pair, the side, the strategy's rules, the indicator readings at the signal and the pair's reading, the card's prices, size and costs, and the backtest summary and record behind that idea, never your capital, your risk setting, any BRL figure, or any of your own identifiers (no idea id, analysis request id or account id). It never receives your name, your email, your declared capital or any text you wrote, such as a strategy's name or a decision's rationale. If you supply your own Anthropic API key, the requests you make with it are billed and processed under your own account with Anthropic instead of Fetha's.",
           "If you save a Twelve Data key or an OANDA token, Fetha's server calls that provider with it to fetch currency prices for the pairs you chose. The request carries only your key and those pairs, never your name, your email or anything else about you, and it is made under your own account with that provider. The prices fetched are kept in your own space, only for you, and are deleted when you remove the key or your account.",
         ],
       },
@@ -135,7 +135,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
 const ptBR: typeof en = {
   terms: {
     title: "Termos de uso",
-    updated: "Versão de 02/12/2026, revisão 1",
+    updated: "Versão de 03/12/2026, revisão 1",
     sections: [
       {
         heading: "O que é o Fetha",
@@ -186,7 +186,7 @@ const ptBR: typeof en = {
   },
   privacy: {
     title: "Política de privacidade",
-    updated: "Versão de 02/12/2026, revisão 1",
+    updated: "Versão de 03/12/2026, revisão 1",
     sections: [
       {
         heading: "Quem cuida dos seus dados",
@@ -217,7 +217,7 @@ const ptBR: typeof en = {
         heading: "Quem mais trata os dados",
         paragraphs: [
           "Quatro fornecedores operam o serviço em nome do Fetha: Vercel (hospedagem), Neon (banco de dados Postgres), Resend (envio de e-mails) e Anthropic (o modelo de IA das análises que você pede). Os quatro tratam dados nos Estados Unidos, o que configura transferência internacional nos termos do art. 33 da LGPD. Ninguém mais recebe seus dados.",
-          "A Anthropic recebe só o que a análise pedida precisa: os números de mercado, preços, gregas e resultados de backtest que o motor calculou para aquele objeto. Numa pesquisa, o objeto é o conjunto de até vinte ideias que o radar encontrou, cada uma com as pernas, os preços, as gregas e o payoff do seu lote, mais o contexto público dos mesmos ativos: comunicados e notícias recentes das empresas e o histórico das receitas do Fetha. Cada ideia também diz quais dos seus limites de risco o lote estouraria, nunca o valor do limite. Para uma operação que você mantém ou está estudando, ela também recebe a quantidade e o preço de entrada de cada perna; para um backtest, o capital inicial. Ela nunca recebe seu nome, seu e-mail, seu capital declarado nem nenhum texto escrito por você, como o nome de uma estratégia ou a justificativa de uma decisão. Se você informar sua própria chave de API da Anthropic, os pedidos feitos com ela são cobrados e tratados pela sua própria conta na Anthropic, e não pela do Fetha.",
+          "A Anthropic recebe só o que a análise pedida precisa: os números de mercado, preços, gregas e resultados de backtest que o motor calculou para aquele objeto. Numa pesquisa, o objeto é o conjunto de até vinte ideias que o radar encontrou, cada uma com as pernas, os preços, as gregas e o payoff do seu lote, mais o contexto público dos mesmos ativos: comunicados e notícias recentes das empresas e o histórico das receitas do Fetha. Cada ideia também diz quais dos seus limites de risco o lote estouraria, nunca o valor do limite. Para uma operação que você mantém ou está estudando, ela também recebe a quantidade e o preço de entrada de cada perna; para um backtest, o capital inicial. Para uma ideia de forex sobre a qual você pede a opinião do Fetha, ela recebe o id, o nome e o nível de evidência da estratégia no catálogo, o par, o lado, as regras da estratégia, as leituras dos indicadores no sinal e a leitura do par, os preços, o tamanho e os custos do card, e o resumo e o histórico do backtest por trás daquela ideia, nunca o seu capital, a sua configuração de risco, nenhuma cifra em reais nem qualquer identificador seu (nem o id da ideia, nem o do pedido de análise, nem o da sua conta). Ela nunca recebe seu nome, seu e-mail, seu capital declarado nem nenhum texto escrito por você, como o nome de uma estratégia ou a justificativa de uma decisão. Se você informar sua própria chave de API da Anthropic, os pedidos feitos com ela são cobrados e tratados pela sua própria conta na Anthropic, e não pela do Fetha.",
           "Se você salvar uma chave da Twelve Data ou um token da OANDA, o servidor do Fetha chama esse provedor com ela para buscar as cotações dos pares que você escolheu. O pedido leva só a sua chave e esses pares, nunca seu nome, seu e-mail nem nada mais sobre você, e é feito pela sua própria conta nesse provedor. As cotações buscadas ficam guardadas no seu espaço, só para você, e são apagadas quando você remove a chave ou a conta.",
         ],
       },
@@ -268,6 +268,10 @@ interface TermsChangeSummary {
 // `CURRENT_TERMS_VERSION` moves to a version that changed the legal text
 // itself; this is not itself the legally binding text.
 const termsChangeSummaries: Record<string, TermsChangeSummary> = {
+  "2026-12-03.1": {
+    en: "This version covers the opinion you can now ask Fetha for on your forex ideas: Anthropic receives, for each idea, the pair, the side, the strategy's rules, the card's prices, size and costs, the pair's reading and the backtest summary and record behind it, never your capital, your risk setting, any BRL figure or any id; the opinion is saved with a verdict on each idea, and each idea is scored when the engine scores it anyway, discarded ones included. A verdict is a model's reading of those figures, not a recommendation.",
+    ptBR: "Esta versão trata da opinião que você agora pode pedir ao Fetha sobre as suas ideias de forex: a Anthropic recebe, para cada ideia, o par, o lado, as regras da estratégia, os preços, o tamanho e os custos do card, a leitura do par e o resumo e o histórico do backtest por trás dela, nunca o seu capital, a sua configuração de risco, nenhuma cifra em reais nem nenhum id; a opinião fica guardada com um veredito sobre cada ideia, e cada ideia é avaliada quando o motor já a avaliaria de qualquer forma, as descartadas também. Um veredito é a leitura de um modelo sobre esses números, não uma recomendação.",
+  },
   "2026-12-02.1": {
     en: "This version covers the optional keys of the forex module under Configurações: your own Twelve Data key and OANDA token are stored encrypted, used only to fetch currency prices for the pairs you chose, never shown to you again in full, and requests made with them go out under your own account with that provider, carrying only the key and the pairs. The prices fetched stay in your own space and are deleted with the key or your account.",
     ptBR: "Esta versão trata das chaves opcionais do módulo de forex, em Configurações: sua chave da Twelve Data e seu token da OANDA ficam guardados de forma criptografada, são usados só para buscar cotações dos pares que você escolheu, nunca são mostrados a você de novo por completo, e os pedidos feitos com eles saem pela sua própria conta no provedor, levando só a chave e os pares. As cotações buscadas ficam no seu espaço e são apagadas com a chave ou com a conta.",

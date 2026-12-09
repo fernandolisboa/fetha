@@ -1,4 +1,4 @@
-import { forexAccountCurrencySchema } from "@fetha/contracts";
+import { forexAccountCurrencySchema, type AnalysisVerdictDecision } from "@fetha/contracts";
 
 import { formatForexMoney } from "./format";
 import type { ForexIdeaRecordRow } from "./forex-ideas-repository";
@@ -54,4 +54,60 @@ export function forexRecordRows(
         },
       ];
     });
+}
+
+// A plain row shape structurally compatible with `decisions`' `ForexVerdictRecordRow`
+// (docs/adr/0090 section 14): `forex` may not import `decisions` (ARCHITECTURE.md), so the page
+// passes the repository's own rows here as plain data, and this type only states the fields this
+// module reads from them.
+export type ForexOpinionRecordRow = {
+  verdict: AnalysisVerdictDecision;
+  currency: string;
+  scored: number;
+  closedByReason: Record<string, number>;
+  notFilled: number;
+  unscorable: number;
+  pnlMinorSum: number;
+  pnlMinorAverage: number | null;
+};
+
+export type ForexOpinionRecordRowModel = {
+  verdict: AnalysisVerdictDecision;
+  verdictLabel: string;
+  currency: string;
+  scored: number;
+  notFilled: number;
+  unscorable: number;
+  byReason: { label: string; count: number }[];
+  pnlSum: string;
+  pnlAverage: string | null;
+};
+
+// docs/adr/0090 section 14's "a per-verdict section...separate from the strategies' rows": the
+// same shape as `forexRecordRows`, grouped by each idea's latest verdict instead of by strategy.
+export function forexOpinionRecordRows(
+  rows: readonly ForexOpinionRecordRow[],
+): ForexOpinionRecordRowModel[] {
+  return rows.flatMap((row) => {
+    const parsed = forexAccountCurrencySchema.safeParse(row.currency);
+    if (!parsed.success) return [];
+    const currency = parsed.data;
+    return [
+      {
+        verdict: row.verdict,
+        verdictLabel: t.opinion.groups[row.verdict],
+        currency: row.currency,
+        scored: row.scored,
+        notFilled: row.notFilled,
+        unscorable: row.unscorable,
+        byReason: REASON_ORDER.map((reason) => ({
+          label: t.record.reason[reason],
+          count: row.closedByReason[reason] ?? 0,
+        })),
+        pnlSum: formatForexMoney(row.pnlMinorSum, currency),
+        pnlAverage:
+          row.pnlMinorAverage === null ? null : formatForexMoney(row.pnlMinorAverage, currency),
+      },
+    ];
+  });
 }
