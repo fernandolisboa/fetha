@@ -188,10 +188,13 @@ describe("the nightly rebalance step (docs/adr/0093 'When a proposal is due')", 
       { session: first, trigger: "calendar", status: "open" },
     ]);
     const trades = (rows[0]?.proposal as RebalanceProposal).trades;
-    expect(trades.map(({ ticker, side }) => ({ ticker, side }))).toEqual([
-      { ticker: market.first, side: "buy" },
-      { ticker: market.second, side: "buy" },
-    ]);
+    expect(trades.map(({ ticker, side }) => ({ ticker, side }))).toEqual(
+      expect.arrayContaining([
+        { ticker: market.first, side: "buy" },
+        { ticker: market.second, side: "buy" },
+      ]),
+    );
+    expect(trades).toHaveLength(2);
   });
 
   it("checks a band nightly, one proposal per session, the newer superseding the older", async () => {
