@@ -111,7 +111,7 @@ function input(overrides: Partial<EquityCurveInput>): EquityCurveInput {
   };
 }
 
-describe("buildEquityCurve (docs/adr/0091 'The equity curve')", () => {
+describe("buildEquityCurve (docs/adr/0092 'The equity curve')", () => {
   it("marks a bought-then-sold stock to the centavo on every session", async () => {
     const result = await buildEquityCurve(
       input({
@@ -200,7 +200,7 @@ function factor(exDate: string, value: string, asOf: Instant): CorporateActionFa
   return { ticker: STOCK, exDate: exDate, asOf, factor: decimal(value) };
 }
 
-describe("no look-ahead (docs/adr/0091 'Point in time')", () => {
+describe("no look-ahead (docs/adr/0092 'Point in time')", () => {
   const curveSessions = view([]).calendar.slice(1, 5);
   // With an option operation on the same underlying too: its leg is rebased by the same factors.
   const marksWith = async (factors: CorporateActionFactor[], withOption = false) => {
@@ -315,7 +315,7 @@ async function fairValueAt(marketView: MarketView, session: SessionDate) {
   return fairValue;
 }
 
-describe("an option position with no trade that session (docs/adr/0091 'The equity curve')", () => {
+describe("an option position with no trade that session (docs/adr/0092 'The equity curve')", () => {
   const optionOperation = operation({ status: "open", closedAt: null, expiry: CALL_EXPIRY });
 
   it("marks it at its last trade, the price its fair value is solved from: the entry session shows only costs and slippage", async () => {

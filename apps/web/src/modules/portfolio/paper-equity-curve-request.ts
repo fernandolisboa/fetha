@@ -45,7 +45,7 @@ const EMPTY_CURVE: EquityCurve = {
 
 const isTicker = (value: string | null): value is Ticker => value !== null;
 
-// docs/adr/0091 "The equity curve": from the first fill's session to the latest closed session,
+// docs/adr/0092 "The equity curve": from the first fill's session to the latest closed session,
 // or to the last fill's session once every operation and holding is closed. One market view
 // covers the whole window, from the session before the first (its close is the first move's
 // base, its CDI point the first session's visible rate) through the last.
@@ -135,7 +135,7 @@ export type PaperEquityCurveResponse =
   | { httpStatus: 422; body: { status: "too_large" } }
   | { httpStatus: 422; body: { status: "unavailable" } };
 
-// The curve route's whole body (docs/adr/0091): a paper portfolio this user owns, rate-limited
+// The curve route's whole body (docs/adr/0092): a paper portfolio this user owns, rate-limited
 // and access-logged like any portfolio read. The real portfolio and another user's id are both
 // simply not found.
 export async function handlePaperEquityCurveRequest(

@@ -914,7 +914,7 @@ export async function optionPricesInSessionRange(
 
 // Each given series' newest day-price row before `beforeSession`, keyed by its own cycle's expiry:
 // a reused ticker's earlier cycle is a different series (ADR-0017) and never its mark. What a series
-// that has not traded since is marked from (docs/adr/0091 "Implementation notes").
+// that has not traded since is marked from (docs/adr/0092 "Implementation notes").
 export async function lastOptionPricesBefore(
   db: Database,
   series: readonly { ticker: string; expiry: string }[],

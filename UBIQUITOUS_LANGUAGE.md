@@ -644,14 +644,14 @@ _Avoid_: paper trade, backtest, dry run
 **Backdated fill** (pt-BR: _execução retroativa_):
 A paper fill dated at a past session, at that session's reference data, never a later one: a
 stock's candle close of that exact session; an option's close that session when it traded, else
-the engine's fair value at that close, flagged (ADR-0091). The user never types its price. A
+the engine's fair value at that close, flagged (ADR-0092). The user never types its price. A
 backdated simulation writes the entry and an optional exit as one operation in a paper portfolio,
 stored with the `paper_backdated` source.
 _Avoid_: retroactive trade, historical fill, backtest
 
 **Backdated study**:
 An operation holding any backdated fill. Its outcome is known when it is recorded, so it is never
-the origin of a journal decision or an analysis and no track record counts it (ADR-0091).
+the origin of a journal decision or an analysis and no track record counts it (ADR-0092).
 _Avoid_: backdated decision, hindsight trade
 
 **Mark to market**:
@@ -737,7 +737,7 @@ _Avoid_: fee schedule, commissions
 **Equity curve**:
 The daily series of the simulated portfolio value during a backtest run. A paper portfolio has
 one too: each session from its first fill marked from the ledger and the data as they stood at
-that session's close, with CDI and IBOV over the same sessions (ADR-0091).
+that session's close, with CDI and IBOV over the same sessions (ADR-0092).
 _Avoid_: PnL curve, balance history
 
 **Warm-up**:

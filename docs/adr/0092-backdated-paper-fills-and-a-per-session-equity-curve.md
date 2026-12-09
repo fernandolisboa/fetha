@@ -124,8 +124,10 @@ shows a warning naming the ticker and session ("possível desdobramento sem fato
 threshold catches 3:2 and larger splits and groupings; a rare real crash is a false positive that
 costs one line of text.
 
-**Proventos.** Until #410 lands, the curve is price-only, and the chart says so ("sem
-proventos").
+**Proventos.** #410 (ADR-0091) stores cash entries for the real portfolio only; a paper
+portfolio's Carteira cash adds credits derived from reference data instead. The curve does not
+apply those credits yet: it stays price-only, and the chart says so ("sem proventos"), until
+paper crediting reaches the curve.
 
 ### History depth
 

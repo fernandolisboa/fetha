@@ -133,6 +133,7 @@ const en = {
     },
     markedAt: "marked at",
     importSpreadsheet: "Import B3 spreadsheet",
+    importCashSpreadsheet: "Import proventos",
     recordFill: "Record fill",
     stats: {
       equity: "Equity",
@@ -234,6 +235,19 @@ const en = {
       selected: "selected",
       unassigned: "—",
     },
+    distributions: {
+      title: "Distributions",
+      empty: "No dividend, JCP or FII income credited to this portfolio yet.",
+      month: "Month",
+      instrument: "Instrument",
+      kind: "Kind",
+      amount: "Amount",
+      kinds: {
+        dividend: "Dividend",
+        jcp: "JCP",
+        income: "FII income",
+      },
+    },
     importDialog: {
       title: "Import B3 spreadsheet",
       description:
@@ -244,6 +258,25 @@ const en = {
         `${String(inserted)} fills imported, ${String(already)} already imported.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
+    },
+    importCashDialog: {
+      title: "Import proventos",
+      description:
+        "The Movimentação export (.xlsx) from B3's investor area: dividends, JCP and FII income credited to your account. Re-importing the same file adds nothing twice.",
+      file: "Spreadsheet",
+      submit: "Import",
+      result: (inserted: number, already: number) =>
+        `${String(inserted)} entries imported, ${String(already)} already imported.`,
+      skipped: (debit: number, unsupported: number) =>
+        `Skipped: ${String(debit)} debit rows, ${String(unsupported)} rows that are not dividends, JCP or FII income.`,
+      errors: {
+        no_file: "Pick a spreadsheet to import.",
+        too_large: "The file is larger than 1 MB; export a shorter period.",
+        not_xlsx: "This file is not an .xlsx workbook.",
+        missing_columns: "The spreadsheet does not have the Movimentação export's columns.",
+        invalid_row: (row: number) => `Row ${String(row)} could not be read; nothing was imported.`,
+        rate_limited: "Too many changes in a short time. Try again in a moment.",
+      },
     },
     recordDialog: {
       title: "Record fill",
@@ -670,6 +703,7 @@ const ptBR = {
     },
     markedAt: "marcada em",
     importSpreadsheet: "Importar planilha da B3",
+    importCashSpreadsheet: "Importar proventos",
     recordFill: "Registrar execução",
     stats: {
       equity: "Patrimônio",
@@ -771,6 +805,19 @@ const ptBR = {
       selected: "selecionadas",
       unassigned: "—",
     },
+    distributions: {
+      title: "Proventos",
+      empty: "Ainda não há dividendo, JCP ou rendimento de FII creditado nesta carteira.",
+      month: "Mês",
+      instrument: "Ativo",
+      kind: "Tipo",
+      amount: "Valor",
+      kinds: {
+        dividend: "Dividendo",
+        jcp: "JCP",
+        income: "Rendimento de FII",
+      },
+    },
     importDialog: {
       title: "Importar planilha da B3",
       description:
@@ -781,6 +828,26 @@ const ptBR = {
         `${String(inserted)} execuções importadas, ${String(already)} já estavam na carteira.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Ignoradas: ${String(exercise)} linhas de exercício (confirme-as na liquidação pendente), ${String(unsupported)} de outros mercados e ${String(indexStockLeg)} de índices de mercado (um índice não tem ações para ter em carteira).`,
+    },
+    importCashDialog: {
+      title: "Importar proventos",
+      description:
+        "O extrato de Movimentação (.xlsx) da Área do Investidor da B3: dividendos, JCP e rendimentos de FII creditados na sua conta. Importar o mesmo arquivo de novo não duplica nada.",
+      file: "Planilha",
+      submit: "Importar",
+      result: (inserted: number, already: number) =>
+        `${String(inserted)} lançamentos importados, ${String(already)} já estavam importados.`,
+      skipped: (debit: number, unsupported: number) =>
+        `Ignoradas: ${String(debit)} linhas de débito e ${String(unsupported)} linhas que não são dividendo, JCP ou rendimento de FII.`,
+      errors: {
+        no_file: "Escolha uma planilha para importar.",
+        too_large: "O arquivo passa de 1 MB; exporte um período menor.",
+        not_xlsx: "Este arquivo não é uma planilha .xlsx.",
+        missing_columns: "A planilha não tem as colunas do extrato de Movimentação.",
+        invalid_row: (row: number) =>
+          `Não foi possível ler a linha ${String(row)}; nada foi importado.`,
+        rate_limited: "Muitas alterações em pouco tempo. Tente de novo em um instante.",
+      },
     },
     recordDialog: {
       title: "Registrar execução",

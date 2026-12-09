@@ -76,7 +76,7 @@ export type GroupResult =
       reason: "fills_unavailable" | "operation_unavailable" | "mixed_backdated" | GroupRefusal;
     };
 
-// docs/adr/0091 "Backdated studies stay studies": backdated fills join only an operation that is
+// docs/adr/0092 "Backdated studies stay studies": backdated fills join only an operation that is
 // already a study. A forward operation may carry decisions, which a study never can; a forward
 // fill joining a study leaves it a study, so an open study can still be closed going forward.
 function addsBackdatedToForward(
@@ -646,4 +646,23 @@ export class PortfolioRepository extends UserScopedRepository {
       throw error;
     }
   }
+}
+
+// A system read for the nightly proventos step (docs/adr/0091): which stock
+// tickers anyone holds a fill of, never who holds them — the same shape as
+// watchlist's `watchedTickersOfAnyUser`. Option tickers are excluded by the
+// `assetClass` filter itself, not left for the caller to work out.
+export async function heldTickersOfAnyUser(db: Database): Promise<Ticker[]> {
+  const rows = await db
+    .selectDistinct({ ticker: fills.ticker })
+    .from(fills)
+    .where(eq(fills.assetClass, "stock"))
+    .orderBy(fills.ticker);
+  // A single row that somehow fails the schema (never expected; `fills.ticker` is written only
+  // through `tickerSchema`-validated input) must not throw away every other user's ticker, so
+  // this filters rather than parses (docs/adr/0091).
+  return rows.flatMap((row) => {
+    const parsed = tickerSchema.safeParse(row.ticker);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

@@ -199,7 +199,7 @@ export interface LoadMarketViewCaps {
   // Same test-only shape, for DEFAULT_OPTION_PRICE_ROW_CAP.
   optionPriceRowCap?: number;
   // Only these series of the instruments' chains: a caller that marks known positions (the paper
-  // equity curve, docs/adr/0091) needs their own series, never the whole chain of a liquid
+  // equity curve, docs/adr/0092) needs their own series, never the whole chain of a liquid
   // underlying over hundreds of sessions, which the caps above would refuse. Each one also
   // carries its last price row from before the window, its mark until it trades again. Keyed by
   // cycle: a reused ticker's other cycles are other series (ADR-0017), and the engine resolves
@@ -457,7 +457,7 @@ export async function tradingSessionForDate(
   return row ? toTradingSession(row) : undefined;
 }
 
-// The first ingested trading session, engine-shaped (docs/adr/0091 "History depth").
+// The first ingested trading session, engine-shaped (docs/adr/0092 "History depth").
 export async function firstTradingSession(db: Database): Promise<TradingSession | undefined> {
   const row = await firstSession(db);
   return row ? toTradingSession(row) : undefined;

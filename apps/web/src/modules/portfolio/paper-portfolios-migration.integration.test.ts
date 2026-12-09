@@ -69,7 +69,7 @@ const BACKFILL_AND_CONSTRAINTS = loadMigrationStatements("0062_paper_portfolios"
 
 // 0062 rewrites `fills_source_check`; a later migration redefines it again, so replaying 0062
 // alone would leave the shared database one migration behind for every test after this one.
-const LATER_SOURCE_CHECK = loadMigrationStatements("0063_paper_backdated_fill_source");
+const LATER_SOURCE_CHECK = loadMigrationStatements("0065_paper_backdated_fill_source");
 
 const BACK_TO_0053 = [
   'ALTER TABLE "fills" DROP CONSTRAINT "fills_operation_same_portfolio_fk"',

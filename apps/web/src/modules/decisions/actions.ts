@@ -102,7 +102,7 @@ class ResearchIdeaNotFoundError extends Error {
   }
 }
 
-// docs/adr/0091 "Hindsight": a backdated operation's outcome is known when it is recorded.
+// docs/adr/0092 "Hindsight": a backdated operation's outcome is known when it is recorded.
 class BackdatedStudyError extends Error {
   constructor() {
     super("A backdated operation is a study, never a decision origin");

@@ -331,7 +331,7 @@ describe("normalizeFillsForHoldingsBasis (#271, forward to asOf per review round
   });
 });
 
-describe("factorsVisibleAt (docs/adr/0091 'Point in time')", () => {
+describe("factorsVisibleAt (docs/adr/0092 'Point in time')", () => {
   it("keeps only the factors whose asOf is at or before the instant, per underlying", () => {
     const early = split("2026-09-03", "0.5");
     const late = split("2026-09-08", "0.5");

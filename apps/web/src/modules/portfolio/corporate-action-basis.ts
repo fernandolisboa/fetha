@@ -178,7 +178,7 @@ export function normalizeFillsForHoldingsBasis<T extends LedgerFill>(
   return { fills: normalized, skippedHoldingKeys };
 }
 
-// docs/adr/0091 "Point in time": a past mark reads only the factors the market knew at that
+// docs/adr/0092 "Point in time": a past mark reads only the factors the market knew at that
 // instant. "Now" reads every factor (ADR-0021 #271 addendum); a session's close does not.
 export function factorsVisibleAt(
   corporateActionsByUnderlying: ReadonlyMap<string, readonly CorporateActionFactor[]>,

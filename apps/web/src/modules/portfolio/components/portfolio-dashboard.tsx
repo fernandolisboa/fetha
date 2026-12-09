@@ -22,6 +22,7 @@ import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
 import { paperSettlementCosts } from "../paper-costs";
 import { t } from "../strings";
 
+import { DistributionsPanel } from "./distributions-panel";
 import { FillsPanel, type FillRow } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
@@ -553,6 +554,9 @@ export function PortfolioDashboard({
               fills={fills}
               openOperations={openOperations}
             />
+          </Panel>
+          <Panel title={labels.distributions.title}>
+            <DistributionsPanel distributions={model.distributions} />
           </Panel>
         </div>
         <Summary model={model} />

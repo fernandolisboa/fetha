@@ -42,7 +42,7 @@ const { loadPaperEquityCurve } = await import("./paper-equity-curve-request");
 const SESSIONS = 520;
 const ENTRY = 10;
 const LAST = 509;
-// docs/adr/0091 "Performance budget".
+// docs/adr/0092 "Performance budget".
 const BUDGET_MS = 8000;
 
 let market: BackdatedMarket | null = null;
@@ -64,7 +64,7 @@ const priceSeries = (base: number, amplitude: number) =>
     ]),
   );
 
-describe("the paper equity curve's performance budget (docs/adr/0091)", () => {
+describe("the paper equity curve's performance budget (docs/adr/0092)", () => {
   it("builds 500 sessions of a 4-leg option operation within the budget", async () => {
     const prefix = "WPRF";
     const legs = [

@@ -193,7 +193,7 @@ describe("decisions on paper operations (docs/adr/0085 'Paper decisions are scor
   });
 });
 
-describe("backdated studies (docs/adr/0091 'Hindsight: backdated operations are studies')", () => {
+describe("backdated studies (docs/adr/0092 'Hindsight: backdated operations are studies')", () => {
   it("refuses a journal decision and a held-operation analysis on an operation holding a backdated fill", async () => {
     const owner = await signUp("backdated");
     currentUser = owner;

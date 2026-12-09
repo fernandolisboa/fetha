@@ -6,7 +6,7 @@ import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks
 
 const rate = (value: string) => value as DecimalString;
 
-describe("cdiBenchmark (docs/adr/0091 'Benchmarks')", () => {
+describe("cdiBenchmark (docs/adr/0092 'Benchmarks')", () => {
   it("compounds a constant annual rate over 252 sessions into exactly one year of CDI", () => {
     const rates = Array.from({ length: 253 }, () => rate("0.1065"));
     const curve = cdiBenchmark(1_000_000, rates);
@@ -31,7 +31,7 @@ describe("cdiBenchmark (docs/adr/0091 'Benchmarks')", () => {
   });
 });
 
-describe("ibovBenchmark (docs/adr/0091 'Benchmarks')", () => {
+describe("ibovBenchmark (docs/adr/0092 'Benchmarks')", () => {
   it("scales the first-session equity by IBOV11's close over its first-session close", () => {
     expect(
       ibovBenchmark(1_000_000, [rate("120000.00"), rate("126000.00"), rate("114000.00")]),

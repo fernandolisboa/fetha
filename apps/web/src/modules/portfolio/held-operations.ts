@@ -33,7 +33,7 @@ export interface HeldOperation {
   // Which ledger the operation sits in: a paper operation's decisions are scored like any other
   // but kept out of the real track record (docs/adr/0085 "Paper decisions are scored apart").
   portfolioKind: PortfolioKind;
-  // docs/adr/0091 "Hindsight": an operation holding any backdated fill is a study, never the
+  // docs/adr/0092 "Hindsight": an operation holding any backdated fill is a study, never the
   // origin of a journal decision or an analysis.
   backdated: boolean;
 }

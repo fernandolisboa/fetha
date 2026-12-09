@@ -215,7 +215,7 @@ export async function countSessionsClosedAfter(
   return row?.count ?? 0;
 }
 
-// The calendar's first row: the floor of every backdated simulation (docs/adr/0091 "History
+// The calendar's first row: the floor of every backdated simulation (docs/adr/0092 "History
 // depth"), read from the data rather than assumed.
 export async function firstSession(
   db: Database,

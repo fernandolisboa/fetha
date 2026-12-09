@@ -5,6 +5,7 @@ import type { DecimalString } from "@fetha/contracts";
 
 import {
   cashCentavos,
+  cashEntriesCentavos,
   holdingsFromFills,
   operationLegs,
   type Holding,
@@ -248,5 +249,15 @@ describe("bookkeeping properties", () => {
         },
       ),
     );
+  });
+});
+
+describe("cashEntriesCentavos", () => {
+  it("sums every entry's own credited amount", () => {
+    expect(cashEntriesCentavos([{ amountCentavos: 4700 }, { amountCentavos: 1000 }])).toBe(5700);
+  });
+
+  it("is zero for no entries", () => {
+    expect(cashEntriesCentavos([])).toBe(0);
   });
 });

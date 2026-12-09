@@ -17,7 +17,7 @@ import { planOperation, toEngineOperation, type SeriesByHolding } from "./operat
 import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
-// docs/adr/0091 "Splits without a factor".
+// docs/adr/0092 "Splits without a factor".
 const SPLIT_WARNING_MOVE = new Decimal("0.25");
 
 export interface EquityCurveInput {
@@ -52,7 +52,7 @@ export interface EquityCurve {
   // Sessions on which an expired option leg is still held: it is out of the mark until its
   // settlement is confirmed (docs/adr/0021 item 6), so the panel says so instead of a silent drop.
   pendingSettlement: SessionDate[];
-  // docs/adr/0091 "Proventos": price-only until proventos land (#410).
+  // docs/adr/0092 "Proventos": price-only until proventos land (#410).
   noProventos: true;
 }
 
@@ -127,7 +127,7 @@ function expiredBy(calendar: readonly TradingSession[], at: TradingSession) {
   };
 }
 
-// The view as the engine reads it at `at`: only the factors visible then (docs/adr/0091). The
+// The view as the engine reads it at `at`: only the factors visible then (docs/adr/0092). The
 // array is reused while no new factor becomes visible, so the engine's per-array indexes are too.
 function viewsAt(view: MarketView) {
   let visible: CorporateActionFactor[] = [];
@@ -142,7 +142,7 @@ function viewsAt(view: MarketView) {
   };
 }
 
-// docs/adr/0091 "The equity curve": each session marked from the ledger as it stood at that
+// docs/adr/0092 "The equity curve": each session marked from the ledger as it stood at that
 // session's close, with every input cut at that close, exactly as `loadPortfolio` marks today.
 export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityCurveResult> {
   const { view, series } = input;

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireUser, UnauthenticatedError } from "@/modules/auth";
 import { handlePaperEquityCurveRequest } from "@/modules/portfolio";
 
-// docs/adr/0091 "Performance budget": 500 sessions of a 4-leg operation build in under 8 s; the
+// docs/adr/0092 "Performance budget": 500 sessions of a 4-leg operation build in under 8 s; the
 // curve has its own route so the Carteira page never waits on it.
 export const maxDuration = 60;
 

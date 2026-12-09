@@ -54,7 +54,7 @@ export interface BackdatedLegInput {
 }
 
 // Either the Carteira's own form (one asset, side and quantity) or the builder's structure, whose
-// legs are already chosen ("Simular a partir de", docs/adr/0091).
+// legs are already chosen ("Simular a partir de", docs/adr/0092).
 export type BackdatedSource =
   { kind: "asset"; search: AssetSearch } | { kind: "legs"; legs: BackdatedLegInput[] };
 

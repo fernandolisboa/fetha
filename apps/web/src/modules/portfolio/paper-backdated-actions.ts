@@ -61,7 +61,7 @@ const backdatedInputSchema = z.strictObject({
   entrySession: sessionDateSchema,
   exitSession: sessionDateSchema.nullish(),
   // "Simular"'s targets (docs/adr/0085) without prices: a backdated fill is always priced from
-  // the reference data (docs/adr/0091).
+  // the reference data (docs/adr/0092).
   target: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("existing"), portfolioId: idSchema }),
     z.strictObject({
@@ -74,7 +74,7 @@ const backdatedInputSchema = z.strictObject({
 
 export type SimulateBackdatedInput = z.input<typeof backdatedInputSchema>;
 
-// docs/adr/0091: the option's own close that session, or the engine's fair value when it did not
+// docs/adr/0092: the option's own close that session, or the engine's fair value when it did not
 // trade, shown with a note.
 export type BackdatedPriceSource = "close" | "fair_value";
 
@@ -173,7 +173,7 @@ function tradedAtClose(view: MarketView, ticker: string, session: SessionDate): 
   );
 }
 
-// docs/adr/0091 "The user never types a price": a stock at that exact session's candle close; an
+// docs/adr/0092 "The user never types a price": a stock at that exact session's candle close; an
 // option at that session's close when it traded under the epoch the engine resolves there
 // (`buildOperationMarketView` keeps only that epoch's prices), else at the engine's fair value.
 function referenceFor(
@@ -275,7 +275,7 @@ async function exitLegs(
   return legs;
 }
 
-// docs/adr/0091 "Backdated fills": a paper trade entered at a past session's reference close and,
+// docs/adr/0092 "Backdated fills": a paper trade entered at a past session's reference close and,
 // when an exit session is given, closed at that session's, written as one operation of
 // `paper_backdated` fills into a paper portfolio this user owns. Every ADR-0085 rule a paper fill
 // obeys applies; a new portfolio is created in the same transaction and rolled back on refusal.

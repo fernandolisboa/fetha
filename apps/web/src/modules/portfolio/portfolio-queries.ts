@@ -38,7 +38,7 @@ export interface OperationSummary {
   openedAt: SessionDate;
   closedAt: SessionDate | null;
   portfolio: PortfolioRef;
-  // docs/adr/0091: a backdated study, shown as retroactive.
+  // docs/adr/0092: a backdated study, shown as retroactive.
   backdated: boolean;
 }
 

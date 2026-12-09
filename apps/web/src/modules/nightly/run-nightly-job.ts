@@ -22,9 +22,11 @@ import { scoreDueAnalyses, scoreDueDecisions, scoreDueResearch } from "@/modules
 import { computeFundamentalsSnapshot } from "@/modules/fundamentals";
 import { ingest, type IngestOptions } from "@/modules/market-data";
 import { evaluatePlanSignals } from "@/modules/plans";
+import { heldTickersOfAnyUser } from "@/modules/portfolio";
 import { scanRadar, scoreDueSuggestions } from "@/modules/radar";
 import { runSentimentJob, type SentimentJobOutcome } from "@/modules/sentiment";
 import { evaluateSignalsForSession } from "@/modules/strategies";
+import { watchedTickersOfAnyUser } from "@/modules/watchlist";
 
 import { purgeExpiredNightlyRuns, type NightlyRunPurgeOutcome } from "./nightly-runs-repository";
 
@@ -75,7 +77,24 @@ function cotahistSucceeded(result: IngestOutcome): boolean {
   return cotahist !== undefined && cotahist.error === undefined;
 }
 
-function ingestOptions(options: NightlyJobOptions): IngestOptions {
+// docs/adr/0091: market-data never depends on watchlist or portfolio itself, so the nightly job
+// is the one that gathers who follows or holds what and hands ingest() the plain ticker list. A
+// failure here degrades to an empty universe rather than failing the whole run: `ingest()`'s own
+// `proventos` step then simply has nothing to fetch this invocation, not a 500.
+async function cashDistributionCandidateTickers(db: Database): Promise<string[]> {
+  try {
+    const [watched, held] = await Promise.all([
+      watchedTickersOfAnyUser(db),
+      heldTickersOfAnyUser(db),
+    ]);
+    return [...new Set([...watched, ...held])];
+  } catch (error) {
+    console.error("cashDistributionCandidateTickers failed, degrading to an empty universe", error);
+    return [];
+  }
+}
+
+async function ingestOptions(db: Database, options: NightlyJobOptions): Promise<IngestOptions> {
   const instrumentsRecordingsDirectory = readE2EInstrumentsRecordingsDirectory();
   return {
     ...(options.session ? { session: options.session } : {}),
@@ -85,6 +104,7 @@ function ingestOptions(options: NightlyJobOptions): IngestOptions {
       ? { backfillCvmFundamentals: true }
       : {}),
     ...(instrumentsRecordingsDirectory ? { instrumentsRecordingsDirectory } : {}),
+    cashDistributionCandidateTickers: await cashDistributionCandidateTickers(db),
   };
 }
 
@@ -110,7 +130,7 @@ export async function runNightlyJob(
   const unverifiedAccountPurge = await purgeUnverifiedAccounts(db);
   const sessionPurge = await purgeExpiredSessions(db);
   const nightlyRunPurge = await purgeExpiredNightlyRuns(db);
-  const result = await ingest(db, ingestOptions(options));
+  const result = await ingest(db, await ingestOptions(db, options));
   const deadlineAt = startedAt + MAX_DURATION_SECONDS * 1000 - SAFETY_MARGIN_MS;
   const evaluation =
     cotahistSucceeded(result) && result.okSessions.length > 0

@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { decimalStringSchema, type DecimalString } from "@fetha/contracts";
 
 const DRAWDOWN_SCALE = 6;
-// docs/adr/0091 "Benchmarks": CDI is quoted per business day on a 252-session year.
+// docs/adr/0092 "Benchmarks": CDI is quoted per business day on a 252-session year.
 const SESSIONS_PER_YEAR = 252;
 
 function toCentavos(value: Decimal): number {

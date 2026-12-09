@@ -18,7 +18,7 @@ import type { PortfolioRef } from "./portfolios-repository";
 export type EntrySource = Extract<FillSource, "manual" | "paper">;
 
 // A fill the user enters by hand: `manual` in the real portfolio, `paper` in a paper one
-// (docs/adr/0085 "Paper fills"). A backdated simulation writes `paper_backdated` (docs/adr/0091).
+// (docs/adr/0085 "Paper fills"). A backdated simulation writes `paper_backdated` (docs/adr/0092).
 export function entrySourceFor(portfolio: Pick<PortfolioRef, "kind">): EntrySource {
   return portfolio.kind === "paper" ? "paper" : "manual";
 }

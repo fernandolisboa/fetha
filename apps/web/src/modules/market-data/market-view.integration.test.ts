@@ -1880,7 +1880,7 @@ describe("loadMarketView", () => {
     );
   });
 
-  it("narrows the chain to the given option tickers, under the caps a whole chain would break (docs/adr/0091)", async () => {
+  it("narrows the chain to the given option tickers, under the caps a whole chain would break (docs/adr/0092)", async () => {
     const db = getDb();
     const ticker = uniqueTicker("NAR");
     cleanupTickers.push(ticker);
@@ -1937,7 +1937,7 @@ describe("loadMarketView", () => {
     expect((await loadMarketView(db, window, { optionSeries: [] })).optionSeries).toEqual([]);
   });
 
-  it("carries each given series' last price row from before the window, and only the last (docs/adr/0091)", async () => {
+  it("carries each given series' last price row from before the window, and only the last (docs/adr/0092)", async () => {
     const db = getDb();
     const ticker = uniqueTicker("LBK");
     cleanupTickers.push(ticker);
@@ -1994,7 +1994,7 @@ describe("loadMarketView", () => {
     expect((await loadMarketView(db, window)).optionPrices).toEqual([]);
   });
 
-  it("keeps a reused ticker's earlier cycle out of the held cycle's prices, before and inside the window (ADR-0017, docs/adr/0091)", async () => {
+  it("keeps a reused ticker's earlier cycle out of the held cycle's prices, before and inside the window (ADR-0017, docs/adr/0092)", async () => {
     const db = getDb();
     const ticker = uniqueTicker("RCY");
     cleanupTickers.push(ticker);

@@ -107,14 +107,14 @@ export function curveSummary(curve: EquityCurve): CurveSummary | null {
 }
 
 // A CDI series with a gap (a session with no visible rate) is null as a whole, and so is IBOV with
-// no close on the first session (docs/adr/0091 "Implementation notes"): the panel says so instead
+// no close on the first session (docs/adr/0092 "Implementation notes"): the panel says so instead
 // of drawing a flat line.
 export function missingBenchmarks(curve: EquityCurve): ("cdi" | "ibov")[] {
   if (curve.points.length === 0) return [];
   return (["cdi", "ibov"] as const).filter((name) => curve.benchmarks[name] === null);
 }
 
-// docs/adr/0091 "Implementation notes": an expired leg drops out of the mark until its settlement
+// docs/adr/0092 "Implementation notes": an expired leg drops out of the mark until its settlement
 // is confirmed on the Carteira; the panel names the session that started.
 export function pendingSettlementSince(curve: EquityCurve): SessionDate | null {
   return curve.pendingSettlement[0] ?? null;

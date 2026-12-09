@@ -93,7 +93,7 @@ async function assembleHeldOperationInputs(
   subjectId: string,
 ): Promise<AssembleAnalysisInputsResult> {
   const held = await getMyHeldOperation(subjectId);
-  // docs/adr/0091 "Hindsight": a backdated study's outcome is already known.
+  // docs/adr/0092 "Hindsight": a backdated study's outcome is already known.
   if (held.backdated) {
     return { ok: false, reason: "backdated_study" };
   }

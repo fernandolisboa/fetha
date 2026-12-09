@@ -81,7 +81,7 @@ export interface SimulatedLegs {
   legs: readonly ContemplatedLeg[];
 }
 
-// Shared with the backdated simulation (docs/adr/0091), under the same limiter key.
+// Shared with the backdated simulation (docs/adr/0092), under the same limiter key.
 export const PAPER_SIMULATE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
 // Thrown, never returned, inside the transaction so a refusal after the new portfolio's insert

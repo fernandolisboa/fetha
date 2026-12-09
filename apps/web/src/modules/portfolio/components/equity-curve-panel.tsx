@@ -81,7 +81,7 @@ function LoadingCurve() {
   );
 }
 
-// docs/adr/0091 "The equity curve": fetched on its own route so the Carteira never waits on it;
+// docs/adr/0092 "The equity curve": fetched on its own route so the Carteira never waits on it;
 // `revision` changes whenever the ledger does, so a new simulation redraws the curve.
 export function EquityCurvePanel({
   portfolioId,

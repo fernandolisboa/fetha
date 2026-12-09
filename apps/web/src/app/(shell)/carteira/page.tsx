@@ -45,6 +45,7 @@ import {
 import {
   BackdatedSimulationDialog,
   EquityCurvePanel,
+  ImportCashEntriesDialog,
   ImportFillsDialog,
   PaperMarker,
   PortfolioSwitcher,
@@ -205,6 +206,7 @@ export default async function PortfolioPage({
               />
             )}
             {!paper && <ImportFillsDialog />}
+            {!paper && <ImportCashEntriesDialog />}
             {backdatedBounds && (paper ? writablePaper : true) && (
               <BackdatedSimulationDialog
                 source={{

@@ -104,7 +104,7 @@ async function seed(): Promise<BackdatedMarket> {
 
 const session = (market: BackdatedMarket, index: number) => market.sessions[index] ?? "";
 
-describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0091 'The equity curve')", () => {
+describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve')", () => {
   it("matches a hand-computed buy-then-sell to the centavo on every session, with both benchmarks", async () => {
     const market = await seed();
     const owner = await signUp("fixture");

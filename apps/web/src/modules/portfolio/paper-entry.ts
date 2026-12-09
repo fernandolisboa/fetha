@@ -98,7 +98,7 @@ export function paperBookingSession(window: PaperEntryWindow): SessionDate {
   return window.today ?? window.latestClosed.date;
 }
 
-// docs/adr/0091 "Backdated fills": an entry or exit session runs from the first ingested session
+// docs/adr/0092 "Backdated fills": an entry or exit session runs from the first ingested session
 // through the session before the one a forward paper fill books on.
 export interface BackdatedSessionBounds {
   first: SessionDate;

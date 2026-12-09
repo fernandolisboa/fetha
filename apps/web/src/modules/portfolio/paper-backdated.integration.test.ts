@@ -95,7 +95,7 @@ async function seed(spec: Partial<BackdatedMarketSpec> = {}): Promise<BackdatedM
 
 const session = (market: BackdatedMarket, index: number) => market.sessions[index] ?? "";
 
-describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
+describe("a backdated paper fill (docs/adr/0092 'Backdated fills')", () => {
   it("fills a stock at that session's close and exits at the exit session's, as one operation", async () => {
     const market = await seed();
     const owner = await signUp("stock");
@@ -485,7 +485,7 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     ).toEqual({ status: "error", error: "exit_after_expiry" });
   });
 
-  it("lets a forward paper fill close an open backdated study, which stays a study (docs/adr/0091 'Backdated studies stay studies')", async () => {
+  it("lets a forward paper fill close an open backdated study, which stays a study (docs/adr/0092 'Backdated studies stay studies')", async () => {
     const market = await seed();
     const owner = await signUp("close-study");
     currentUser = owner;
@@ -528,7 +528,7 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     expect(await getMyOperationSummary(simulated.operationId)).toMatchObject({ backdated: true });
   });
 
-  it("refuses to add backdated fills to an operation that holds none (docs/adr/0091 'Backdated studies stay studies')", async () => {
+  it("refuses to add backdated fills to an operation that holds none (docs/adr/0092 'Backdated studies stay studies')", async () => {
     const market = await seed();
     const owner = await signUp("mixed");
     currentUser = owner;
@@ -579,7 +579,7 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     ).toEqual(["paper"]);
   });
 
-  describe("rebases the exit through corporate actions between entry and exit (docs/adr/0091)", () => {
+  describe("rebases the exit through corporate actions between entry and exit (docs/adr/0092)", () => {
     const simulateAcross = async (
       factor: string | { exIndex: number; factor: string }[],
       quantity: number,

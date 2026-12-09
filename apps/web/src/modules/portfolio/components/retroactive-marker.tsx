@@ -1,6 +1,6 @@
 import { t } from "../strings";
 
-// A backdated fill or study (docs/adr/0091): the paper hue, since it is a simulated ledger and
+// A backdated fill or study (docs/adr/0092): the paper hue, since it is a simulated ledger and
 // never a risk, with a dashed border so it reads apart from the "Simulada" chip beside it.
 export function RetroactiveMarker() {
   return (

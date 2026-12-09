@@ -20,7 +20,7 @@ import {
 const MAX_SEARCH_RESULTS = 20;
 const SEARCH_RATE_LIMIT = { windowSeconds: 10, max: 30 };
 
-// `session` lists the cycles alive on a past session (a backdated simulation, docs/adr/0091);
+// `session` lists the cycles alive on a past session (a backdated simulation, docs/adr/0092);
 // without it, the ones alive today.
 const searchInputSchema = z.strictObject({
   query: tickerPrefixQuerySchema,
