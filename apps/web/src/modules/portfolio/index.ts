@@ -70,3 +70,10 @@ export {
   evaluateRebalances,
   type EvaluateRebalancesOutcome,
 } from "./rebalance/evaluate-rebalances";
+export {
+  getMyRebalanceInbox,
+  getMyRebalanceTarget,
+  type RebalanceInboxEntry,
+  type RebalanceTargetView,
+} from "./rebalance/queries";
+export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";

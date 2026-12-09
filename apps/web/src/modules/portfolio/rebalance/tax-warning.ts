@@ -1,4 +1,10 @@
-import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
+import {
+  centavosSchema,
+  type Centavos,
+  type DecimalString,
+  type SessionDate,
+  type Ticker,
+} from "@fetha/contracts";
 
 import { fillAmountCentavos } from "../bookkeeping";
 
@@ -21,9 +27,9 @@ interface ProposedTrade {
 }
 
 export interface ShareSalesWarning {
-  monthSales: number;
-  proposalSales: number;
-  total: number;
+  monthSales: Centavos;
+  proposalSales: Centavos;
+  total: Centavos;
   exceeds: boolean;
 }
 
@@ -47,9 +53,9 @@ export function shareSalesWarning(input: {
     .reduce((sum, trade) => sum + trade.value, 0);
   const total = monthSales + proposalSales;
   return {
-    monthSales,
-    proposalSales,
-    total,
+    monthSales: centavosSchema.parse(monthSales),
+    proposalSales: centavosSchema.parse(proposalSales),
+    total: centavosSchema.parse(total),
     exceeds: total > MONTHLY_SHARE_SALES_EXEMPTION_CENTAVOS,
   };
 }
