@@ -36,6 +36,8 @@ export const getMyRebalanceInbox = cache(async (): Promise<RebalanceInboxEntry[]
     ...realFills.map((fill) => fill.ticker),
   ];
   const shares = await listedShareTickersAmong(db, tickers);
+  // docs/adr/0093 "Tax warning": the current São Paulo month, since the session the user will
+  // execute in is not known yet; the detail says so.
   const month = todaySaoPauloDate().slice(0, 7);
   return open.map((record) => ({
     record,

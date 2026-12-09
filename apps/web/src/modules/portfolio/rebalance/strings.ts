@@ -34,9 +34,9 @@ const en = {
       "Dividends and other cash distributions are not in the cash yet, so a buy-only rebalance may find less cash than you have.",
     satellite: "Options and operations with options stay outside the target and are never traded.",
     taxWarning: (total: string) =>
-      `Share sales this month, with this proposal: ${total}. Above R$ 20.000,00 a month, gains on share sales are taxed. To avoid selling, switch the target to “only with contributions”.`,
+      `Share sales in the current month, with this proposal: ${total}. Above R$ 20.000,00 a month, gains on share sales are taxed. To avoid selling, switch the target to “only with contributions”.`,
     taxSummary: (month: string, proposal: string) =>
-      `Share sales this month: ${month}; in this proposal: ${proposal}.`,
+      `Share sales in the current month: ${month}; in this proposal: ${proposal}. Executed in another month, it counts toward that month instead.`,
     noTrades: "Nothing to trade: the portfolio is within its target.",
   },
   actions: {
@@ -214,9 +214,9 @@ const ptBR = {
       "Proventos ainda não entram no caixa; um rebalanceamento só com aportes pode encontrar menos caixa do que você tem.",
     satellite: "Opções e operações com opções ficam fora da carteira-alvo e nunca são negociadas.",
     taxWarning: (total: string) =>
-      `Vendas de ações neste mês, contando esta proposta: ${total}. Acima de R$ 20.000,00 no mês, o ganho na venda de ações é tributado. Para não vender, mude a carteira-alvo para “só com aportes”.`,
+      `Vendas de ações no mês corrente, contando esta proposta: ${total}. Acima de R$ 20.000,00 no mês, o ganho na venda de ações é tributado. Para não vender, mude a carteira-alvo para “só com aportes”.`,
     taxSummary: (month: string, proposal: string) =>
-      `Vendas de ações neste mês: ${month}; nesta proposta: ${proposal}.`,
+      `Vendas de ações no mês corrente: ${month}; nesta proposta: ${proposal}. Se for executada em outro mês, conta para aquele mês.`,
     noTrades: "Nada a negociar: a carteira está no alvo.",
   },
   actions: {
