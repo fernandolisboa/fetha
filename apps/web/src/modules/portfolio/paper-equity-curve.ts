@@ -1,0 +1,249 @@
+import { Decimal } from "decimal.js";
+import type { Centavos, DecimalString, SessionDate, Ticker } from "@fetha/contracts";
+import {
+  engine,
+  type Candle,
+  type CorporateActionFactor,
+  type MarketView,
+  type Operation,
+  type TradingSession,
+} from "@fetha/engine";
+
+import { isAtOrBefore } from "@/lib/instant";
+
+import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
+import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
+import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
+import type { FillRecord, OperationRecord } from "./portfolio-repository";
+
+// docs/adr/0091 "Splits without a factor".
+const SPLIT_WARNING_MOVE = new Decimal("0.25");
+
+export interface EquityCurveInput {
+  // One view for the whole window, from before the first session through the last.
+  view: MarketView;
+  sessions: readonly TradingSession[];
+  fills: readonly FillRecord[];
+  operations: readonly OperationRecord[];
+  series: SeriesByHolding;
+  corporateActions: ReadonlyMap<string, readonly CorporateActionFactor[]>;
+  startingCashCentavos: number;
+  benchmark: Ticker;
+}
+
+export interface EquityCurvePoint {
+  session: SessionDate;
+  equity: Centavos;
+  cash: Centavos;
+  pnl: Centavos;
+  drawdown: DecimalString;
+}
+
+export interface SplitWarning {
+  ticker: Ticker;
+  session: SessionDate;
+}
+
+export interface EquityCurve {
+  points: EquityCurvePoint[];
+  benchmarks: { cdi: Centavos[] | null; ibov: Centavos[] | null };
+  splitWarnings: SplitWarning[];
+  // docs/adr/0091 "Proventos": price-only until proventos land (#410).
+  noProventos: true;
+}
+
+export type EquityCurveResult =
+  { ok: true; curve: EquityCurve } | { ok: false; reason: "unpriced"; session: SessionDate };
+
+interface SessionMark {
+  session: TradingSession;
+  cash: number;
+  equity: number;
+  heldUnderlyings: Set<string>;
+}
+
+// The candle of `ticker` on `session` as known at `at`: its newest version visible then.
+function candleAt(
+  candles: ReadonlyMap<string, readonly Candle[]>,
+  ticker: string,
+  session: string,
+  at: TradingSession["close"],
+): Candle | null {
+  let latest: Candle | null = null;
+  for (const candle of candles.get(`${ticker}|${session}`) ?? []) {
+    if (!isAtOrBefore(candle.asOf, at)) continue;
+    if (latest === null || !isAtOrBefore(candle.asOf, latest.asOf)) latest = candle;
+  }
+  return latest;
+}
+
+function candlesBySession(view: MarketView): Map<string, Candle[]> {
+  const bySession = new Map<string, Candle[]>();
+  for (const candle of view.candles) {
+    if (candle.timeframe !== "D1") continue;
+    const key = `${candle.ticker}|${candle.session}`;
+    const list = bySession.get(key);
+    if (list) list.push(candle);
+    else bySession.set(key, [candle]);
+  }
+  return bySession;
+}
+
+function cdiRateAt(view: MarketView, at: TradingSession["close"]): DecimalString | null {
+  let latest: MarketView["macro"][number] | null = null;
+  for (const point of view.macro) {
+    if (point.series !== "cdi" || !isAtOrBefore(point.asOf, at)) continue;
+    if (latest === null || !isAtOrBefore(point.asOf, latest.asOf)) latest = point;
+  }
+  return latest?.annualRate ?? null;
+}
+
+function expiredBy(calendar: readonly TradingSession[], at: TradingSession) {
+  const closeOf = new Map(calendar.map((session) => [session.date, session.close]));
+  return (expiry: SessionDate): boolean => {
+    const close = closeOf.get(expiry);
+    return close ? isAtOrBefore(close, at.close) : expiry < at.date;
+  };
+}
+
+// The view as the engine reads it at `at`: only the factors visible then (docs/adr/0091). The
+// array is reused while no new factor becomes visible, so the engine's per-array indexes are too.
+function viewsAt(view: MarketView) {
+  let visible: CorporateActionFactor[] = [];
+  let current: MarketView = { ...view, corporateActions: visible };
+  return (at: TradingSession["close"]): MarketView => {
+    const next = view.corporateActions.filter((factor) => isAtOrBefore(factor.asOf, at));
+    if (next.length !== visible.length) {
+      visible = next;
+      current = { ...view, corporateActions: visible };
+    }
+    return current;
+  };
+}
+
+// docs/adr/0091 "The equity curve": each session marked from the ledger as it stood at that
+// session's close, with every input cut at that close, exactly as `loadPortfolio` marks today.
+export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityCurveResult> {
+  const { view, series } = input;
+  const candles = candlesBySession(view);
+  const viewAt = viewsAt(view);
+  const underlyingOf = (fill: Pick<FillRecord, "assetClass" | "ticker" | "expiry">) =>
+    fill.assetClass === "stock"
+      ? fill.ticker
+      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+
+  const marks: SessionMark[] = [];
+  for (const session of input.sessions) {
+    const fills = input.fills.filter((fill) => fill.session <= session.date);
+    const factors = factorsVisibleAt(input.corporateActions, session.close);
+    const isExpired = expiredBy(view.calendar, session);
+    const { fills: normalized } = normalizeFillsForHoldingsBasis(
+      fills,
+      session.date,
+      underlyingOf,
+      factors,
+    );
+    const live = (holding: Holding) =>
+      holding.assetClass === "stock" ||
+      (holding.expiry !== null &&
+        series.has(holdingKey(holding.ticker, holding.expiry)) &&
+        !isExpired(holding.expiry));
+    const holdings = holdingsFromFills(normalized).filter(live);
+
+    const operations: Operation[] = [];
+    for (const record of input.operations) {
+      const own = fills.filter((fill) => fill.operationId === record.id);
+      if (own.length === 0) continue;
+      const plan = planOperation(own, series, factors);
+      if (!plan.ok || plan.state.status !== "open") continue;
+      const { state } = plan;
+      const openOption = state.legs.some((leg) => leg.role !== "stock");
+      if (openOption && state.expiry && isExpired(state.expiry)) continue;
+      if (state.openedAt > session.date) continue;
+      operations.push(toEngineOperation(record.id, state, record.rolledFromOperationId));
+    }
+
+    const cash = cashCentavos(input.startingCashCentavos, fills);
+    const valuation = await engine.markToMarket({
+      view: viewAt(session.close),
+      at: session.close,
+      positions: holdings.map((holding) => holding.position),
+      operations,
+      cash,
+    });
+    if (!valuation.ok) return { ok: false, reason: "unpriced", session: session.date };
+
+    const heldUnderlyings = new Set<string>();
+    for (const holding of holdings) {
+      const underlying = underlyingOf(holding);
+      if (underlying) heldUnderlyings.add(underlying);
+    }
+    for (const operation of operations) heldUnderlyings.add(operation.underlying);
+    marks.push({ session, cash, equity: valuation.value.totals.equity, heldUnderlyings });
+  }
+
+  const equities = marks.map((mark) => mark.equity);
+  const dd = drawdowns(equities);
+  const points: EquityCurvePoint[] = marks.map((mark, index) => ({
+    session: mark.session.date,
+    equity: mark.equity as Centavos,
+    cash: mark.cash as Centavos,
+    pnl: (mark.equity - input.startingCashCentavos) as Centavos,
+    drawdown: dd[index] ?? ("0.000000" as DecimalString),
+  }));
+
+  const start = equities[0] ?? input.startingCashCentavos;
+  const cdi = cdiBenchmark(
+    start,
+    marks.map((mark) => cdiRateAt(view, mark.session.close)),
+  );
+  const ibov = ibovBenchmark(
+    start,
+    marks.map(
+      (mark) =>
+        candleAt(candles, input.benchmark, mark.session.date, mark.session.close)?.close ?? null,
+    ),
+  );
+
+  return {
+    ok: true,
+    curve: {
+      points,
+      benchmarks: { cdi: cdi as Centavos[] | null, ibov: ibov as Centavos[] | null },
+      splitWarnings: splitWarnings(view, candles, marks, input.corporateActions),
+      noProventos: true,
+    },
+  };
+}
+
+function splitWarnings(
+  view: MarketView,
+  candles: ReadonlyMap<string, readonly Candle[]>,
+  marks: readonly SessionMark[],
+  corporateActions: ReadonlyMap<string, readonly CorporateActionFactor[]>,
+): SplitWarning[] {
+  const previousOf = new Map<string, TradingSession>();
+  view.calendar.forEach((session, index) => {
+    const previous = view.calendar[index - 1];
+    if (previous) previousOf.set(session.date, previous);
+  });
+  const warnings: SplitWarning[] = [];
+  for (const { session, heldUnderlyings } of marks) {
+    const previous = previousOf.get(session.date);
+    if (!previous) continue;
+    for (const underlying of [...heldUnderlyings].sort()) {
+      const close = candleAt(candles, underlying, session.date, session.close);
+      const prior = candleAt(candles, underlying, previous.date, session.close);
+      if (!close || !prior || new Decimal(prior.close).lte(0)) continue;
+      const move = new Decimal(close.close).div(prior.close).sub(1).abs();
+      const hasFactor = (corporateActions.get(underlying) ?? []).some(
+        (factor) => factor.exDate === session.date,
+      );
+      if (move.gt(SPLIT_WARNING_MOVE) && !hasFactor) {
+        warnings.push({ ticker: underlying, session: session.date });
+      }
+    }
+  }
+  return warnings;
+}
