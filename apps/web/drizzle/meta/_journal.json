@@ -467,8 +467,15 @@
     {
       "idx": 66,
       "version": "7",
-      "when": 1796852950283,
-      "tag": "0066_rebalance_targets_and_proposals",
+      "when": 1796852932958,
+      "tag": "0066_forex_idea_verdicts",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796854278650,
+      "tag": "0067_rebalance_targets_and_proposals",
       "breakpoints": true
     }
   ]

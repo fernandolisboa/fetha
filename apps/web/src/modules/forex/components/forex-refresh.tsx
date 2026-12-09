@@ -17,8 +17,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
 import { findForexIdeasAction, syncForexAction, type RefreshForexActionResult } from "../actions";
+import { mergeFreshIds, type FreshIdsRun } from "../fresh-ideas-run";
 import type { ForexOpenIdeaEntry } from "../forex-ideas-order";
 import type { ForexIdeasActionView } from "../forex-ideas-view";
+import type { AskForexOpinionAction, ForexOpinionVerdictView } from "../forex-opinion";
 import {
   forexStrategyHasOwnTimeExit,
   forexSummaryCardState,
@@ -52,6 +54,7 @@ interface RecommendationsContextValue {
   flow: RecommendationsFlowState;
   refresh: ForexRefreshState;
   ideas: ForexIdeasActionView | null;
+  freshIds: readonly string[];
   start: () => void;
   stop: () => void;
   summaryStateFor: (strategyId: string, pair: ForexPair) => ForexSummaryCardState;
@@ -131,6 +134,12 @@ export function ForexRefreshProvider({
   } as RecommendationsFlowState);
   const [lastSync, setLastSync] = useState<RefreshForexActionResult | null>(null);
   const [ideas, setIdeas] = useState<ForexIdeasActionView | null>(null);
+  // The latest click's own new-idea ids (docs/adr/0090 section 14), kept independent of
+  // `ideas`/`openIdeas`: a `router.refresh()` that folds those ideas' rows into the server's own
+  // `openIdeas`, or the opinion action's own `revalidatePath`, must not make them unselectable or
+  // drop the "Pedir a opinião do Fetha" panel (`forexIdeaSections`' own `freshIds` argument).
+  const [freshRun, setFreshRun] = useState<FreshIdsRun | null>(null);
+  const freshIds = useMemo(() => freshRun?.ids ?? [], [freshRun]);
   const [overrides, setOverrides] = useState<Map<string, SummaryOverride>>(new Map());
   const opened = useRef(false);
   const syncRequestedFor = useRef<RecommendationsFlowState | null>(null);
@@ -227,7 +236,13 @@ export function ForexRefreshProvider({
       findForexIdeasAction()
         .then((result) => {
           if (superseded()) return;
-          if (result.status === "ok") setIdeas(result.view);
+          if (result.status === "ok") {
+            setIdeas(result.view);
+            const newIds = result.view.cards
+              .filter((card) => card.isNew)
+              .map((card) => card.ideaId);
+            setFreshRun((previous) => mergeFreshIds(previous, flow.startedAt, newIds));
+          }
           if (result.status === "error" && result.error === "rate_limited") {
             dispatch({ type: "rate_limited" });
           } else {
@@ -338,8 +353,8 @@ export function ForexRefreshProvider({
 
   const refresh = useMemo(() => legacyRefreshState(flow, lastSync), [flow, lastSync]);
   const value = useMemo(
-    () => ({ flow, refresh, ideas, start, stop, summaryStateFor }),
-    [flow, refresh, ideas, start, stop, summaryStateFor],
+    () => ({ flow, refresh, ideas, freshIds, start, stop, summaryStateFor }),
+    [flow, refresh, ideas, freshIds, start, stop, summaryStateFor],
   );
   return (
     <RecommendationsContext.Provider value={value}>{children}</RecommendationsContext.Provider>
@@ -421,10 +436,29 @@ export function ForexDeskStates({ input }: { input: Omit<ForexScreenInput, "refr
 // The ideas the latest click found, beside the server's own `openIdeas` (docs/adr/0090 section
 // 8): a plain prop, not a render prop, since a Server Component may not pass a function as
 // children into this Client one (React rejects it: functions are not serializable across that
-// boundary).
-export function ForexIdeasSlot({ openIdeas }: { openIdeas: readonly ForexOpenIdeaEntry[] }) {
-  const { ideas, summaryStateFor } = useRecommendations();
-  return <ForexIdeas openIdeas={openIdeas} ideas={ideas} summaryStateFor={summaryStateFor} />;
+// boundary). `verdicts` and `askOpinion` (section 14) are likewise plain data and a server
+// action, read by the page from `decisions` and passed down through this one prop boundary:
+// `forex` itself never imports `decisions`.
+export function ForexIdeasSlot({
+  openIdeas,
+  verdicts,
+  askOpinion,
+}: {
+  openIdeas: readonly ForexOpenIdeaEntry[];
+  verdicts: ReadonlyMap<string, ForexOpinionVerdictView>;
+  askOpinion: AskForexOpinionAction;
+}) {
+  const { ideas, freshIds, summaryStateFor } = useRecommendations();
+  return (
+    <ForexIdeas
+      openIdeas={openIdeas}
+      ideas={ideas}
+      freshIds={freshIds}
+      summaryStateFor={summaryStateFor}
+      verdicts={verdicts}
+      askOpinion={askOpinion}
+    />
+  );
 }
 
 // The strategy page's own use of the same summary state (docs/adr/0090 section 10): outside the

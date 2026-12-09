@@ -63,11 +63,24 @@ export function researchIdeaPath(position: number): string {
   return `ideas.${String(position)}`;
 }
 
+// The shape every "one call over a set of ideas" output shares (docs/adr/0076, docs/adr/0090
+// section 14): an overview and a verdict per idea, each naming the fact path it answers, with a
+// justification and the paths it cites. `research` and `forex_research` both satisfy this
+// structurally, with no need to share a concrete type.
+export interface IdeaVerdictOutput {
+  overview: string;
+  ideas: readonly {
+    idea: string;
+    justification: string;
+    inputsCited: readonly string[];
+  }[];
+}
+
 // The reply must answer every idea sent, exactly once, and only those. Unknown paths come first
 // in the problem reported, then repeats, then omissions.
 export function checkResearchIdeas(
   inputs: AnalysisInputs,
-  output: ResearchOutput,
+  output: IdeaVerdictOutput,
 ): ResearchIdeasCheck {
   const sent = factAt(inputs.facts, "ideas");
   const sentPaths = new Set(
@@ -84,7 +97,7 @@ export function checkResearchIdeas(
 // all the facts, plus every path an idea cites.
 export function checkResearchCitations(
   inputs: AnalysisInputs,
-  output: ResearchOutput,
+  output: IdeaVerdictOutput,
 ): AnalysisCitationCheck {
   return checkProseCitations(
     inputs,

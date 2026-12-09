@@ -21,7 +21,11 @@ function read(path: string): unknown {
 
 function inputsOf(name: string): AnalysisInputs & { subject: ReleasedSubject } {
   const inputs = analysisInputsSchema.parse(read(`${name}/inputs.json`));
-  if (inputs.subject === "suggestion" || inputs.subject === "research")
+  if (
+    inputs.subject === "suggestion" ||
+    inputs.subject === "research" ||
+    inputs.subject === "forex_research"
+  )
     throw new Error(`${name}: not a released subject`);
   return { ...inputs, subject: inputs.subject };
 }

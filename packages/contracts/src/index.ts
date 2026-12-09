@@ -272,12 +272,24 @@ export {
   researchIdeaPath,
   researchOutputSchema,
   RESEARCH_MAX_OUTPUT_TOKENS,
+  type IdeaVerdictOutput,
   type ResearchAlert,
   type ResearchIdeaOutput,
   type ResearchIdeasCheck,
   type ResearchIdeasProblem,
   type ResearchOutput,
 } from "./research";
+export {
+  forexResearchAlertSchema,
+  forexResearchAlerts,
+  forexResearchIdeaOutputSchema,
+  forexResearchOutputSchema,
+  FOREX_RESEARCH_MAX_OUTPUT_TOKENS,
+  MAX_FOREX_RESEARCH_IDEAS_SENT,
+  type ForexResearchAlert,
+  type ForexResearchIdeaOutput,
+  type ForexResearchOutput,
+} from "./forex-research";
 export {
   aiSettingsModelFamiliesSchema,
   analysisModelFamilyChoices,

@@ -31,10 +31,10 @@ export {
   type FindForexIdeasActionResult,
   type RefreshForexActionResult,
 } from "./actions";
-export type { ForexIdeaRecordRow } from "./forex-ideas-repository";
 export type { StoredForexBacktestSummary } from "./forex-backtest-summaries-repository";
 export type { ForexIdeasActionView } from "./forex-ideas-view";
 export {
+  getForexIdeaRecordByGroup,
   getMyForexBars,
   getMyForexChartBars,
   getMyForexDesk,
@@ -61,3 +61,7 @@ export { setupIncompleteLine } from "./refresh-copy";
 export { forexSetupIncomplete } from "./screen-state";
 export { t } from "./strings";
 export { forexCatalogEntry, forexStrategyById, forexStrategyCatalog } from "./strategy-catalog";
+export {
+  loadForexResearchFacts,
+  type LoadedForexResearchFacts,
+} from "./forex-research-facts-loader";
