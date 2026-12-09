@@ -33,6 +33,8 @@ import {
 import type { FillSource } from "../schema";
 import { t } from "../strings";
 
+import { RetroactiveMarker } from "./retroactive-marker";
+
 export interface FillRow {
   id: string;
   date: string;
@@ -219,7 +221,11 @@ export function FillsPanel({
                   {fill.costsCentavos === 0 ? "—" : formatBRL(fill.costsCentavos as Centavos)}
                 </TableCell>
                 <TableCell data-label={labels.source} className="text-muted-foreground text-[12px]">
-                  {labels.sources[fill.source]}
+                  {fill.source === "paper_backdated" ? (
+                    <RetroactiveMarker />
+                  ) : (
+                    labels.sources[fill.source]
+                  )}
                 </TableCell>
                 <TableCell
                   data-label={labels.operation}
