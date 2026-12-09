@@ -232,12 +232,12 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0091 'The equity curve
     await new PortfoliosRepository(getDb(), owner).archive(paper);
     const response = await get(paper.id);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      status: "ok",
-      curve: {
-        points: expect.arrayContaining([expect.objectContaining({ session: session(market, 6) })]),
-      },
-    });
+    const body = (await response.json()) as {
+      status: string;
+      curve: { points: { session: string }[] };
+    };
+    expect(body.status).toBe("ok");
+    expect(body.curve.points[0]?.session).toBe(session(market, 6));
   });
 
   it("refuses a curve over more than 20 underlyings as too large before loading any market data", async () => {
