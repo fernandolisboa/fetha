@@ -580,9 +580,13 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
   });
 
   describe("rebases the exit through corporate actions between entry and exit (docs/adr/0091)", () => {
-    const simulateAcross = async (factor: string, quantity: number) => {
-      const market = await seed({ factors: [{ exIndex: 3, factor }] });
-      const owner = await signUp(`factor-${factor}`);
+    const simulateAcross = async (
+      factor: string | { exIndex: number; factor: string }[],
+      quantity: number,
+    ) => {
+      const factors = typeof factor === "string" ? [{ exIndex: 3, factor }] : factor;
+      const market = await seed({ factors });
+      const owner = await signUp(`factor-${factors.map((entry) => entry.factor).join("-")}`);
       currentUser = owner;
       const paper = await paperPortfolio(getDb(), owner);
       const result = await simulateBackdatedAction({
@@ -606,7 +610,30 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
       expect(operation).toMatchObject({ status: "closed", closedAt: session(market, 5) });
       const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
       if (!curve.ok) throw new Error(`curve refused: ${JSON.stringify(curve)}`);
-      expect(curve.curve.points.at(-1)?.session).toBe(session(market, 5));
+      // R$ 100.000,00 − 100 × 31,00 − R$ 0,93 + 200 × 34,00 − R$ 2,04 (0,03% of R$ 6.800,00).
+      expect(curve.curve.points.at(-1)).toMatchObject({
+        session: session(market, 5),
+        cash: 10_369_703,
+        equity: 10_369_703,
+        pnl: 369_703,
+      });
+    });
+
+    it("sells 100 across a 2:1 split and a later 2:1 grouping", async () => {
+      const { owner, paper, result } = await simulateAcross(
+        [
+          { exIndex: 2, factor: "0.5" },
+          { exIndex: 4, factor: "2" },
+        ],
+        100,
+      );
+      expect(result.status).toBe("ok");
+      const ledger = new PortfolioRepository(getDb(), owner, paper);
+      expect((await ledger.listFills()).map(({ side, quantity }) => [side, quantity])).toEqual([
+        ["buy", 100],
+        ["sell", 100],
+      ]);
+      expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
     });
 
     it("sells 50 after a 2:1 grouping", async () => {
