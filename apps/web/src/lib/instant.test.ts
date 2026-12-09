@@ -10,7 +10,7 @@ describe("nowInstant", () => {
 
 describe("isAtOrBefore", () => {
   it("compares instants by time, inclusive", () => {
-    const close = "2025-03-10T20:00:00.000Z" as never;
+    const close = "2025-03-10T20:00:00.000Z";
     expect(isAtOrBefore("2025-03-10T13:00:00.000Z", close)).toBe(true);
     expect(isAtOrBefore(close, close)).toBe(true);
     expect(isAtOrBefore("2025-03-10T20:00:00.001Z", close)).toBe(false);
