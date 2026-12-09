@@ -299,6 +299,25 @@ describe("a backdated paper fill (docs/adr/0091 'Backdated fills')", () => {
     ).rejects.toThrow();
   });
 
+  it("shares Simular's account rate limit: the 21st call in a minute is refused", async () => {
+    const market = await seed();
+    // The limiter's bucket purge reads the database's own clock; a 1989 bucket would be purged.
+    vi.useRealTimers();
+    const owner = await signUp("rate-limit");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const attempt = () =>
+      simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession: "1989-02-28",
+        target: { kind: "existing", portfolioId: paper.id },
+      });
+    for (let call = 0; call < 20; call += 1) {
+      expect(await attempt()).toEqual({ status: "error", error: "before_history" });
+    }
+    expect(await attempt()).toEqual({ status: "error", error: "rate_limited" });
+  });
+
   it("prices an option leg at that session's close, and falls back to fair value when it did not trade", async () => {
     const prefix = "WBDT";
     const traded = `${prefix}C250`;
