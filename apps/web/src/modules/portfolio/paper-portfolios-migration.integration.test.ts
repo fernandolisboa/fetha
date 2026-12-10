@@ -67,6 +67,10 @@ const BACKFILL_AND_CONSTRAINTS = loadMigrationStatements("0062_paper_portfolios"
     !statement.includes("ADD COLUMN"),
 );
 
+// 0062 rewrites `fills_source_check`; a later migration redefines it again, so replaying 0062
+// alone would leave the shared database one migration behind for every test after this one.
+const LATER_SOURCE_CHECK = loadMigrationStatements("0065_paper_backdated_fill_source");
+
 const BACK_TO_0053 = [
   'ALTER TABLE "fills" DROP CONSTRAINT "fills_operation_same_portfolio_fk"',
   'ALTER TABLE "fills" DROP CONSTRAINT "fills_portfolio_id_user_id_fk"',
@@ -147,7 +151,7 @@ describe("migration 0062_paper_portfolios", () => {
         .set({ portfolioId: sql`null` })
         .where(eq(operations.userId, owner.id));
       await tx.delete(portfolios).where(eq(portfolios.userId, owner.id));
-      for (const statement of BACKFILL_AND_CONSTRAINTS) {
+      for (const statement of [...BACKFILL_AND_CONSTRAINTS, ...LATER_SOURCE_CHECK]) {
         await tx.execute(sql.raw(statement));
       }
     });

@@ -78,3 +78,11 @@ each with a key the user saves in Configurações, encrypted at rest. The `Forex
 interface in the `forex` module is this seam's forex side: one adapter per provider, data cached
 in the user's own space, fetched on demand only. Twelve Data's free data feeds computations only;
 candle charts draw OANDA data alone. ADR-0084 records the full decision.
+
+## Amendment (2026-12-03, #410, ADR-0091): B3's listed-company service for proventos
+
+B3's listed-company service (`sistemaswebb3-listados.b3.com.br/listedCompaniesProxy`, call
+`GetListedSupplementCompany`) joins the index service as a public B3 JSON data service read on
+the same footing: cash distributions (dividends, JCP, FII income) per issuer, one request per
+issuer per night, from the nightly job alone, source `proventos`. HTML pages and intraday
+endpoints stay excluded. ADR-0091 records the full decision.

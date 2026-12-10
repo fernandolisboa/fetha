@@ -641,14 +641,30 @@ one operation (ADR-0085). The risk limits are checked as advice, never as a bloc
 "Executei", it never links the plan to the operation, so the plan can still be executed for real.
 _Avoid_: paper trade, backtest, dry run
 
+**Backdated fill** (pt-BR: _execução retroativa_):
+A paper fill dated at a past session, at that session's reference data, never a later one: a
+stock's candle close of that exact session; an option's close that session when it traded, else
+the engine's fair value at that close, flagged (ADR-0092). The user never types its price. A
+backdated simulation writes the entry and an optional exit as one operation in a paper portfolio,
+stored with the `paper_backdated` source.
+_Avoid_: retroactive trade, historical fill, backtest
+
+**Backdated study**:
+An operation holding any backdated fill. Its outcome is known when it is recorded, so it is never
+the origin of a journal decision or an analysis and no track record counts it (ADR-0092).
+_Avoid_: backdated decision, hindsight trade
+
 **Mark to market**:
 Valuing positions and operations at the latest available prices from ingested data.
 _Avoid_: revaluation, current value
 
-**Target allocation**:
+**Target allocation** (pt-BR: _carteira-alvo_):
 The weights a portfolio aims at: one per stock, unit, ETF, FII or BDR, plus a cash weight, summing
 to exactly 100% of the targeted sleeve. Options and option operations are outside it (the
-satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086).
+satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086). Each
+portfolio has at most one, with its policy: a calendar (due on the period's first trading
+session), a band, a minimum trade, "vender e comprar" or "só com aportes", and the lot rule
+(ADR-0093).
 _Avoid_: model portfolio, asset allocation (too broad), carteira-alvo (in code)
 
 **Drift**:
@@ -672,6 +688,10 @@ the weights and drift of every asset and of cash before and after, and the cash 
 the cash target. Fetha never sends it as an order (ADR-0003): the user executes it at the broker
 or applies it to a paper portfolio. A proposal can be outside the band and still have no trades
 (sale proceeds a lot rule keeps from reinvesting, an unaffordable lot); that is nothing to act on.
+The nightly run stores at most one per portfolio per due session, only when it has trades, and
+surfaces it in /sinais; it is open until the user applies it (paper, "Aplicar"), records what was
+executed (real, "Executei") or ignores it ("Ignorar"), or a newer proposal supersedes it
+(ADR-0093).
 _Avoid_: order, rebalance order, trade list, recommendation
 
 **Settlement proposal**:
@@ -722,7 +742,9 @@ monthly net gains, plus slippage on option fills.
 _Avoid_: fee schedule, commissions
 
 **Equity curve**:
-The daily series of the simulated portfolio value during a backtest run.
+The daily series of the simulated portfolio value during a backtest run. A paper portfolio has
+one too: each session from its first fill marked from the ledger and the data as they stood at
+that session's close, with CDI and IBOV over the same sessions (ADR-0092).
 _Avoid_: PnL curve, balance history
 
 **Warm-up**:

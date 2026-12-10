@@ -38,6 +38,8 @@ export interface OperationSummary {
   openedAt: SessionDate;
   closedAt: SessionDate | null;
   portfolio: PortfolioRef;
+  // docs/adr/0092: a backdated study, shown as retroactive.
+  backdated: boolean;
 }
 
 // An operation's own row, with none of `getMyPortfolio`'s engine valuation (#382 review
@@ -49,7 +51,11 @@ export const getMyOperationSummary = cache(
     const portfolio = await new PortfoliosRepository(getDb(), user).ofOperation(operationId);
     if (!portfolio) return null;
     await recordAccess("portfolio_read");
-    const operations = await new PortfolioRepository(getDb(), user, portfolio).listOperations();
+    const repository = new PortfolioRepository(getDb(), user, portfolio);
+    const [operations, fills] = await Promise.all([
+      repository.listOperations(),
+      portfolio.kind === "paper" ? repository.listFills() : [],
+    ]);
     const operation = operations.find((candidate) => candidate.id === operationId);
     if (!operation) return null;
     return {
@@ -59,6 +65,9 @@ export const getMyOperationSummary = cache(
       openedAt: operation.openedAt,
       closedAt: operation.closedAt,
       portfolio,
+      backdated: fills.some(
+        (fill) => fill.operationId === operationId && fill.source === "paper_backdated",
+      ),
     };
   },
 );

@@ -1,6 +1,13 @@
 import Decimal from "decimal.js";
-import { decimalStringSchema, quantitySchema, type SessionDate } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  quantitySchema,
+  type Instant,
+  type SessionDate,
+} from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
+
+import { isAtOrBefore } from "@/lib/instant";
 
 import { holdingKey, type LedgerFill } from "./bookkeeping";
 
@@ -169,4 +176,18 @@ export function normalizeFillsForHoldingsBasis<T extends LedgerFill>(
     }
   }
   return { fills: normalized, skippedHoldingKeys };
+}
+
+// docs/adr/0092 "Point in time": a past mark reads only the factors the market knew at that
+// instant. "Now" reads every factor (ADR-0021 #271 addendum); a session's close does not.
+export function factorsVisibleAt(
+  corporateActionsByUnderlying: ReadonlyMap<string, readonly CorporateActionFactor[]>,
+  at: Instant,
+): Map<string, CorporateActionFactor[]> {
+  return new Map(
+    [...corporateActionsByUnderlying].map(([underlying, factors]) => [
+      underlying,
+      factors.filter((factor) => isAtOrBefore(factor.asOf, at)),
+    ]),
+  );
 }

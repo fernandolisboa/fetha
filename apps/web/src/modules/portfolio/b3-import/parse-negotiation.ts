@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 
-import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   quantitySchema,
@@ -13,6 +12,7 @@ import {
 
 import type { AssetClass, FillSide } from "../schema";
 
+import { headerIndexes, normalize, parseNumber, parseSession, text } from "./cells";
 import type { Cell } from "./read-xlsx";
 
 export interface ImportedFill {
@@ -52,84 +52,6 @@ const REQUIRED: readonly (keyof typeof COLUMNS)[] = [
   "price",
 ];
 
-// Excel's day zero for serial dates (the 1900 leap-year bug makes it
-// 1899-12-30 for every date after February 1900).
-const EXCEL_EPOCH_MS = Date.UTC(1899, 11, 30);
-const MS_PER_DAY = 86_400_000;
-
-function normalize(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function text(cell: Cell | undefined): string {
-  return cell ? cell.value.trim() : "";
-}
-
-function headerIndexes(row: Cell[]): Partial<Record<keyof typeof COLUMNS, number>> {
-  const indexes: Partial<Record<keyof typeof COLUMNS, number>> = {};
-  row.forEach((cell, index) => {
-    const name = normalize(text(cell));
-    for (const [key, header] of Object.entries(COLUMNS) as [keyof typeof COLUMNS, string][]) {
-      if (name === header) {
-        indexes[key] = index;
-      }
-    }
-  });
-  return indexes;
-}
-
-function parseSession(cell: Cell | undefined): SessionDate | null {
-  if (!cell) {
-    return null;
-  }
-  if (cell.type === "number") {
-    const serial = Number(cell.value);
-    if (!Number.isInteger(serial) || serial <= 0) {
-      return null;
-    }
-    return new Date(EXCEL_EPOCH_MS + serial * MS_PER_DAY).toISOString().slice(0, 10);
-  }
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(cell.value.trim());
-  if (!match) {
-    return null;
-  }
-  const [, day = "", month = "", year = ""] = match;
-  const iso = `${year}-${month}-${day}`;
-  const parsed = new Date(`${iso}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(iso) ? iso : null;
-}
-
-// Text cells use pt-BR separators; a "." is only ever a thousands separator,
-// so "0.35" (a dot-decimal text cell) is refused rather than read as 35.
-function ptBrNumber(text: string): string | null {
-  const compact = text.replace(/R\$/g, "").replace(/\s/g, "");
-  if (!/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(compact)) {
-    return null;
-  }
-  return compact.replace(/\./g, "").replace(",", ".");
-}
-
-function parseNumber(cell: Cell | undefined): Decimal | null {
-  if (!cell) {
-    return null;
-  }
-  const raw = cell.type === "number" ? cell.value : ptBrNumber(cell.value);
-  if (raw === null) {
-    return null;
-  }
-  try {
-    const value = new Decimal(raw);
-    return value.isFinite() ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 type MarketKind = { kind: AssetClass; fractional: boolean } | { kind: SkipReason };
 
 function classifyMarket(market: string): MarketKind {
@@ -154,13 +76,16 @@ function parseSide(value: string): FillSide | null {
 // found by header name. Skipped rows are counted, never silently dropped.
 export function parseNegotiationRows(rows: readonly Cell[][]): ParseNegotiationResult {
   const headerRow = rows.findIndex((row) => {
-    const indexes = headerIndexes(row);
+    const indexes = headerIndexes(row, COLUMNS);
     return REQUIRED.every((key) => indexes[key] !== undefined);
   });
   if (headerRow === -1) {
     return { ok: false, error: "missing_columns" };
   }
-  const columns = headerIndexes(rows[headerRow] ?? []) as Record<keyof typeof COLUMNS, number>;
+  const columns = headerIndexes(rows[headerRow] ?? [], COLUMNS) as Record<
+    keyof typeof COLUMNS,
+    number
+  >;
 
   const fills: ImportedFill[] = [];
   const skipped: Record<SkipReason, number> = {

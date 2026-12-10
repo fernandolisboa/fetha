@@ -17,13 +17,15 @@ export const analysisSubjectKinds = [
   "backtest_run",
   "suggestion",
   "research",
+  "forex_research",
 ] as const;
 export const analysisSubjectKindSchema = z.enum(analysisSubjectKinds);
 export type AnalysisSubjectKind = z.infer<typeof analysisSubjectKindSchema>;
 
-// The subjects a user asks about one at a time (docs/adr/0057). `research` is one call over the
-// whole set of a research's ideas (docs/adr/0076): it has its own prompt, contract and checks and
-// is never requested through the single-object analysis action.
+// The subjects a user asks about one at a time (docs/adr/0057). `research` and `forex_research`
+// are each one call over a whole set of ideas (docs/adr/0076, docs/adr/0090 section 14): each has
+// its own prompt, contract and checks and is never requested through the single-object analysis
+// action.
 export const analysisObjectKinds = [
   "signal",
   "contemplated_operation",

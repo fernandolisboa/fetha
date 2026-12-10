@@ -77,6 +77,7 @@ export type RecordDecisionResult =
         | "horizon_in_past"
         | "horizon_session_closed"
         | "rate_limited"
+        | "backdated_study"
         | "unavailable";
     };
 
@@ -98,6 +99,14 @@ class ResearchIdeaNotFoundError extends Error {
   constructor() {
     super("Research idea not found");
     this.name = "ResearchIdeaNotFoundError";
+  }
+}
+
+// docs/adr/0092 "Hindsight": a backdated operation's outcome is known when it is recorded.
+class BackdatedStudyError extends Error {
+  constructor() {
+    super("A backdated operation is a study, never a decision origin");
+    this.name = "BackdatedStudyError";
   }
 }
 
@@ -189,6 +198,9 @@ export async function recordDecisionAction(
     if (error instanceof KindNotAllowedError) {
       return { status: "error", error: "not_allowed" };
     }
+    if (error instanceof BackdatedStudyError) {
+      return { status: "error", error: "backdated_study" };
+    }
     if (error instanceof DuplicateSignalDecisionError) {
       return { status: "error", error: "duplicate" };
     }
@@ -267,6 +279,9 @@ async function buildRecordInput({
 
   if (originKind === "held_operation") {
     const held = await getMyHeldOperation(targetId);
+    if (held.backdated) {
+      throw new BackdatedStudyError();
+    }
     if (!allowedDecisionKinds({ kind: "held_operation" }).includes(kind)) {
       throw new KindNotAllowedError();
     }

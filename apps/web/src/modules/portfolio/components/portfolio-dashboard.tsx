@@ -22,7 +22,9 @@ import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
 import { paperSettlementCosts } from "../paper-costs";
 import { t } from "../strings";
 
+import { DistributionsPanel } from "./distributions-panel";
 import { FillsPanel, type FillRow } from "./fills-panel";
+import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
 import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 import { RollDialog } from "../roll/components/roll-dialog";
@@ -294,6 +296,11 @@ function OperationsTable({
     return <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>;
   }
   const readOnly = model.portfolio.archivedAt !== null;
+  const backdatedIds = new Set(
+    model.fills.flatMap((fill) =>
+      fill.source === "paper_backdated" && fill.operationId ? [fill.operationId] : [],
+    ),
+  );
   const rolledFromIds = new Set(
     model.operations.flatMap(({ operation }) =>
       operation.rolledFromOperationId ? [operation.rolledFromOperationId] : [],
@@ -319,6 +326,11 @@ function OperationsTable({
             <TableRow key={operation.id}>
               <TableCell data-stack="title" className="font-mono uppercase">
                 {operation.underlying}
+                {backdatedIds.has(operation.id) && (
+                  <span className="ml-2 align-middle">
+                    <RetroactiveMarker />
+                  </span>
+                )}
                 {(operation.rolledFromOperationId !== null || rolledFromIds.has(operation.id)) && (
                   <Link
                     href={`/carteira/operacoes/${operation.id}`}
@@ -542,6 +554,9 @@ export function PortfolioDashboard({
               fills={fills}
               openOperations={openOperations}
             />
+          </Panel>
+          <Panel title={labels.distributions.title}>
+            <DistributionsPanel distributions={model.distributions} />
           </Panel>
         </div>
         <Summary model={model} />

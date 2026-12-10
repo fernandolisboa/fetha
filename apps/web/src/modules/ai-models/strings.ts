@@ -17,6 +17,7 @@ const en = {
     backtest_run: "Backtests",
     suggestion: "Suggestions",
     research: "Suggestion research",
+    forex_research: "Forex opinion",
   },
   usingModel: (name: string) => `using ${name}`,
   apiKey: {
@@ -64,6 +65,7 @@ const ptBR: typeof en = {
     backtest_run: "Backtests",
     suggestion: "Sugestões",
     research: "Pesquisa de sugestões",
+    forex_research: "Opinião sobre forex",
   },
   usingModel: (name: string) => `usando ${name}`,
   apiKey: {

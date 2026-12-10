@@ -5,6 +5,7 @@ import {
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
+  type Centavos,
   type Instant,
   type RiskProfile,
   type SessionDate,
@@ -30,19 +31,28 @@ import {
   buildOperationMarketView,
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
+  distributionsForTickers,
   optionSeriesForFills,
   seriesKey,
   tradingSessionForDate,
+  type CashDistributionRecord,
 } from "@/modules/market-data";
 
 import {
   cashCentavos,
+  cashEntriesCentavos,
   holdingKey,
   holdingsFromFills,
   type Holding,
   type LedgerFill,
 } from "./bookkeeping";
+import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import {
+  creditPaperDistributions,
+  paperDistributionCreditsCentavos,
+  type PaperDistributionCredit,
+} from "./paper-distributions";
 import {
   heldExpiry,
   planOperation,
@@ -121,6 +131,9 @@ export interface PortfolioReadModel {
   operations: OperationRow[];
   pendingSettlements: PendingSettlement[];
   fills: FillRecord[];
+  // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
+  // "Proventos" panel (docs/adr/0091).
+  distributions: PaperDistributionCredit[];
 }
 
 // Everything `seriesByHolding` reads off a fill: a stored `FillRecord` or a not-yet-inserted
@@ -290,6 +303,21 @@ function addGreeks(all: readonly Greeks[]): Greeks {
 
 // Everything the portfolio page reads for one portfolio, valued by the engine at `at`
 // (ADR-0021 items 3, 5 and 6; docs/adr/0085).
+// Every dated distribution of a stock the ledger ever held: what a paper portfolio is credited
+// from, read once by `loadPortfolio` and by the equity curve alike.
+export async function datedDistributionsOfStocks(
+  db: Database,
+  fills: readonly LedgerFill[],
+): Promise<CashDistributionRecord[]> {
+  const stockTickers = [
+    ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
+  ];
+  if (stockTickers.length === 0) return [];
+  return (await distributionsForTickers(db, stockTickers)).filter(
+    (distribution) => distribution.paymentDate !== null,
+  );
+}
+
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
@@ -297,10 +325,11 @@ export async function loadPortfolio(
   at: Instant,
 ): Promise<PortfolioReadModel> {
   const repository = new PortfolioRepository(db, user, portfolio);
-  const [fills, operations, declaredProfile] = await Promise.all([
+  const [fills, operations, declaredProfile, cashEntries] = await Promise.all([
     repository.listFills(),
     repository.listOperations(),
     new RiskProfileRepository(db, user).current(),
+    new CashEntriesRepository(db, user, portfolio).list(),
   ]);
   const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
@@ -414,7 +443,27 @@ export async function loadPortfolio(
     }
   }
 
-  const cash = cashCentavos(startingCashFor(portfolio, declaredProfile), fills);
+  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited
+  // amount (the record of proventos actually paid, never reference data); a paper portfolio's
+  // derived cash instead adds the credit `creditPaperDistributions` computes for it from
+  // reference data, since it has no import of its own.
+  let paperCredits: PaperDistributionCredit[] = [];
+  if (portfolio.kind === "paper") {
+    const distributions = await datedDistributionsOfStocks(db, fills);
+    paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
+  }
+  const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
+    cashEntriesCentavos(cashEntries) +
+    paperDistributionCreditsCentavos(paperCredits)) as Centavos;
+  const distributions: PaperDistributionCredit[] =
+    portfolio.kind === "paper"
+      ? paperCredits
+      : cashEntries.map((entry) => ({
+          ticker: entry.ticker,
+          kind: entry.kind,
+          creditedOn: entry.creditedOn,
+          amountCentavos: entry.amountCentavos,
+        }));
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -514,6 +563,7 @@ export async function loadPortfolio(
     }),
     pendingSettlements,
     fills,
+    distributions,
   };
 }
 
@@ -534,6 +584,7 @@ export type RecordFillsAsOperationResult =
         | "index_stock_leg"
         | "fills_unavailable"
         | "operation_unavailable"
+        | "mixed_backdated"
         | GroupRefusal;
     };
 
@@ -573,26 +624,46 @@ export async function recordParsedFillsAsOperation(
   session: SessionDate,
   inputs: readonly ResolveFillInstrumentInput[],
 ): Promise<RecordFillsAsOperationResult> {
-  if (inputs.length === 0) {
-    return { ok: false, reason: "fills_unavailable" };
-  }
-  if (session > todaySaoPauloDate()) {
-    return { ok: false, reason: "invalid_input" };
-  }
-  // A fill dated on a day the market has not opened yet (recordFillAction's own guard): it would
-  // open an operation after the mark session, which the engine refuses outright.
-  const tradingSession = await tradingSessionForDate(db, session);
-  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
-    return { ok: false, reason: "not_a_session" };
-  }
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  return groupNewFillsAsOperation(db, tx, user, portfolio, validated.fills);
+}
 
+export interface BackdatedFillInput {
+  session: SessionDate;
+  fill: ResolveFillInstrumentInput;
+}
+
+// docs/adr/0092 "Backdated fills": entry and exit fills of one simulation, each on its own past
+// session, written as `paper_backdated` and grouped into one operation inside the caller's
+// transaction. The caller has already checked every session against the calendar.
+export async function recordBackdatedFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  inputs: readonly BackdatedFillInput[],
+): Promise<RecordFillsAsOperationResult> {
+  if (portfolio.kind !== "paper") return { ok: false, reason: "invalid_input" };
   const newFills: NewFill[] = [];
-  for (const input of inputs) {
-    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+  for (const { session, fill } of inputs) {
+    const resolved = await resolveFillInstrument(db, session, fill, "paper_backdated");
     if (!resolved.ok) return resolved;
     newFills.push(resolved.fill);
   }
+  return groupNewFillsAsOperation(db, tx, user, portfolio, newFills);
+}
 
+async function groupNewFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  newFills: readonly NewFill[],
+): Promise<RecordFillsAsOperationResult> {
+  if (newFills.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
   const series = await seriesByHolding(db, newFills);
   const corporateActions = await corporateActionsByUnderlying(
     db,
@@ -611,4 +682,65 @@ export async function recordParsedFillsAsOperation(
     },
     tx,
   );
+}
+
+type ValidatedNewFills =
+  | { ok: true; fills: NewFill[] }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "not_a_session"
+        | "unknown_instrument"
+        | "index_stock_leg"
+        | "fills_unavailable";
+    };
+
+async function validatedNewFills(
+  db: Database,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<ValidatedNewFills> {
+  if (inputs.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
+  if (session > todaySaoPauloDate()) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  // A fill dated on a day the market has not opened yet (recordFillAction's own guard): it would
+  // open an operation after the mark session, which the engine refuses outright.
+  const tradingSession = await tradingSessionForDate(db, session);
+  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
+    return { ok: false, reason: "not_a_session" };
+  }
+  const fills: NewFill[] = [];
+  for (const input of inputs) {
+    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+    if (!resolved.ok) return resolved;
+    fills.push(resolved.fill);
+  }
+  return { ok: true, fills };
+}
+
+export type RecordStandaloneFillsResult =
+  { ok: true; ids: string[] } | Extract<ValidatedNewFills, { ok: false }>;
+
+// Fills that form no operation (docs/adr/0093: a rebalance spans several underlyings), validated
+// exactly as `recordParsedFillsAsOperation` validates its own, inside the caller's transaction.
+export async function recordStandaloneFills(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordStandaloneFillsResult> {
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(
+    validated.fills,
+    tx,
+  );
+  return { ok: true, ids };
 }

@@ -1,0 +1,30 @@
+{
+  "overview": "Das três ideias, a de EUR/USD e a de GBP/USD têm a leitura e o histórico a favor; a de USD/JPY vai contra a própria leitura do par. Hoje eu entraria nas duas primeiras e não entraria na terceira.",
+  "ideas": [
+    {
+      "idea": "ideas.0",
+      "verdict": "enter",
+      "justification": "A leitura do par está em alta, a favor da compra, e a recompensa de 80 pips é duas vezes o risco de 40 pips. A estratégia já foi pontuada 8 vezes com resultado médio de 12 pips.",
+      "alerts": [],
+      "inputsCited": [
+        "ideas.0.reading.trend",
+        "ideas.0.pricing.risk",
+        "ideas.0.pricing.reward",
+        "ideas.0.record.scored",
+        "ideas.0.record.averageResult"
+      ]
+    },
+    {
+      "idea": "ideas.2",
+      "verdict": "wait",
+      "justification": "O backtest mostra 24 operações com 61,00% de acerto e fator de lucro de 1,80, mas o stop fica a 60 pips da entrada, uma distância que pede atenção.",
+      "alerts": ["wide_stop"],
+      "inputsCited": [
+        "ideas.2.backtestSummary.operations",
+        "ideas.2.backtestSummary.metrics.winRate",
+        "ideas.2.backtestSummary.metrics.profitFactor",
+        "ideas.2.pricing.risk"
+      ]
+    }
+  ]
+}

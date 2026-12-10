@@ -31,13 +31,38 @@ export {
   type PortfolioRef,
 } from "./portfolios-repository";
 export { deletePaperPortfolio, type DeletePaperPortfolioResult } from "./paper-deletion";
-export { paperBookingSession, paperEntryWindow, type PaperEntryWindow } from "./paper-entry";
+export {
+  backdatedSessionBounds,
+  paperBookingSession,
+  paperEntryWindow,
+  type BackdatedSessionBounds,
+  type PaperEntryWindow,
+} from "./paper-entry";
 export {
   simulateIntoPaper,
   type SimulateResult,
   type SimulateTarget,
   type SimulatedLegs,
 } from "./paper-simulation";
+export {
+  simulateBackdatedAction,
+  type BackdatedLegPrice,
+  type BackdatedLegResult,
+  type BackdatedPriceSource,
+  type SimulateBackdatedInput,
+  type SimulateBackdatedResult,
+} from "./paper-backdated-actions";
+export {
+  handlePaperEquityCurveRequest,
+  loadPaperEquityCurve,
+  type PaperEquityCurveResponse,
+} from "./paper-equity-curve-request";
+export type {
+  EquityCurve,
+  EquityCurvePoint,
+  EquityCurveResult,
+  SplitWarning,
+} from "./paper-equity-curve";
 export type {
   PortfolioReadModel,
   OperationRow,
@@ -58,6 +83,7 @@ export { getCurrentRiskProfile, getMyDeclaredCapital } from "./risk-profile-quer
 export { RiskProfileRepository } from "./risk-profile-repository";
 export { portfolioStrings, t } from "./strings";
 export { PortfolioDataExport } from "./data-export";
+export { heldTickersOfAnyUser } from "./portfolio-repository";
 export { RollAgendaPanel } from "./roll/components/roll-agenda-panel";
 export { RollChainHistory } from "./roll/components/roll-chain-history";
 export {
@@ -66,3 +92,16 @@ export {
   type SeedE2ERollPairResult,
 } from "./roll/roll-pair-e2e";
 export { resolveRollSessionDefault } from "./roll/roll-session-default";
+export {
+  evaluateRebalances,
+  type EvaluateRebalancesOutcome,
+} from "./rebalance/evaluate-rebalances";
+export {
+  getMyRebalanceInbox,
+  getMyRebalanceTarget,
+  type RebalanceInboxEntry,
+  type RebalanceTargetView,
+} from "./rebalance/queries";
+export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";
+export { RebalanceHistory } from "./rebalance/components/rebalance-history";
+export { formFromTarget, type TargetForm } from "./rebalance/target-form";

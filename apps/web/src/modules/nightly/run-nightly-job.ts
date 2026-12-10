@@ -11,6 +11,7 @@ import type { FundamentalsSnapshotOutcome } from "@/modules/fundamentals";
 import type { IngestOutcome, SourceOutcome } from "@/modules/market-data";
 import type { RadarScanOutcome, ScoreSuggestionsOutcome } from "@/modules/radar";
 import type { EvaluatePlanSignalsOutcome } from "@/modules/plans";
+import type { EvaluateRebalancesOutcome } from "@/modules/portfolio";
 
 import { purgeExpiredAccessLog } from "@/modules/audit";
 import {
@@ -22,9 +23,11 @@ import { scoreDueAnalyses, scoreDueDecisions, scoreDueResearch } from "@/modules
 import { computeFundamentalsSnapshot } from "@/modules/fundamentals";
 import { ingest, type IngestOptions } from "@/modules/market-data";
 import { evaluatePlanSignals } from "@/modules/plans";
+import { evaluateRebalances, heldTickersOfAnyUser } from "@/modules/portfolio";
 import { scanRadar, scoreDueSuggestions } from "@/modules/radar";
 import { runSentimentJob, type SentimentJobOutcome } from "@/modules/sentiment";
 import { evaluateSignalsForSession } from "@/modules/strategies";
+import { watchedTickersOfAnyUser } from "@/modules/watchlist";
 
 import { purgeExpiredNightlyRuns, type NightlyRunPurgeOutcome } from "./nightly-runs-repository";
 
@@ -46,6 +49,7 @@ export interface NightlyJobOutcome {
   suggestionScoring: ScoreSuggestionsOutcome;
   researchScoring: ScoreResearchOutcome;
   planSignalScoring: EvaluatePlanSignalsOutcome;
+  rebalances: EvaluateRebalancesOutcome;
   fundamentals: FundamentalsSnapshotOutcome | null;
   radar: RadarScanOutcome | null;
   sentiment: SentimentJobOutcome;
@@ -75,7 +79,24 @@ function cotahistSucceeded(result: IngestOutcome): boolean {
   return cotahist !== undefined && cotahist.error === undefined;
 }
 
-function ingestOptions(options: NightlyJobOptions): IngestOptions {
+// docs/adr/0091: market-data never depends on watchlist or portfolio itself, so the nightly job
+// is the one that gathers who follows or holds what and hands ingest() the plain ticker list. A
+// failure here degrades to an empty universe rather than failing the whole run: `ingest()`'s own
+// `proventos` step then simply has nothing to fetch this invocation, not a 500.
+async function cashDistributionCandidateTickers(db: Database): Promise<string[]> {
+  try {
+    const [watched, held] = await Promise.all([
+      watchedTickersOfAnyUser(db),
+      heldTickersOfAnyUser(db),
+    ]);
+    return [...new Set([...watched, ...held])];
+  } catch (error) {
+    console.error("cashDistributionCandidateTickers failed, degrading to an empty universe", error);
+    return [];
+  }
+}
+
+async function ingestOptions(db: Database, options: NightlyJobOptions): Promise<IngestOptions> {
   const instrumentsRecordingsDirectory = readE2EInstrumentsRecordingsDirectory();
   return {
     ...(options.session ? { session: options.session } : {}),
@@ -85,6 +106,7 @@ function ingestOptions(options: NightlyJobOptions): IngestOptions {
       ? { backfillCvmFundamentals: true }
       : {}),
     ...(instrumentsRecordingsDirectory ? { instrumentsRecordingsDirectory } : {}),
+    cashDistributionCandidateTickers: await cashDistributionCandidateTickers(db),
   };
 }
 
@@ -110,7 +132,7 @@ export async function runNightlyJob(
   const unverifiedAccountPurge = await purgeUnverifiedAccounts(db);
   const sessionPurge = await purgeExpiredSessions(db);
   const nightlyRunPurge = await purgeExpiredNightlyRuns(db);
-  const result = await ingest(db, ingestOptions(options));
+  const result = await ingest(db, await ingestOptions(db, options));
   const deadlineAt = startedAt + MAX_DURATION_SECONDS * 1000 - SAFETY_MARGIN_MS;
   const evaluation =
     cotahistSucceeded(result) && result.okSessions.length > 0
@@ -133,6 +155,9 @@ export async function runNightlyJob(
   // addendum, ticket #381): target hit, stop hit, roll due, expiry near, written to `plan_signals`
   // — its own store, not the strategy-scoped `signals` table (see the ADR addendum for why).
   const planSignalScoring = await evaluatePlanSignals(db, scoring.asOfSession, { deadlineAt });
+  // Each portfolio's target, on the same as-of session (docs/adr/0093): a due policy stores one
+  // rebalance proposal per portfolio and session for /sinais.
+  const rebalances = await evaluateRebalances(db, scoring.asOfSession, { deadlineAt });
   // The fundamentals snapshot reads the newest session's close once its candles are in
   // (docs/adr/0087); a failed night leaves the previous snapshot in place.
   const fundamentals =
@@ -161,6 +186,7 @@ export async function runNightlyJob(
     suggestionScoring,
     researchScoring,
     planSignalScoring,
+    rebalances,
     fundamentals,
     radar,
     sentiment,

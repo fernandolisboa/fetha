@@ -95,6 +95,7 @@ export type PortfolioActionResult =
         | "unknown_series"
         | "mixed_underlyings"
         | "mixed_expiries"
+        | "mixed_backdated"
         | "empty"
         | "no_proposal"
         | "invalid_choice"

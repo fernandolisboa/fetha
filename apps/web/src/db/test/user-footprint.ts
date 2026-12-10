@@ -15,15 +15,19 @@ import {
   analysisScores,
   decisions,
   decisionScores,
+  forexIdeaVerdicts,
   researchIdeas,
   researchIdeaScores,
   suggestionResearches,
 } from "@/modules/decisions/schema";
 import {
+  cashEntries,
   contemplatedOperations,
   fills,
   operations,
   portfolios,
+  rebalanceProposals,
+  rebalanceTargets,
   riskProfiles,
 } from "@/modules/portfolio/schema";
 import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
@@ -395,6 +399,18 @@ export async function seedUserFootprint(
     source: "manual",
     operationId: operation.id,
   });
+  await db.insert(cashEntries).values({
+    userId,
+    portfolioId: portfolio.id,
+    ticker: "PETR4",
+    kind: "dividend",
+    creditedOn: "2026-09-25",
+    quantity: 100,
+    amountPerShare: "0.47",
+    amountCentavos: 4700,
+    institution: "XP",
+    importKey: `footprint-${userId}`,
+  });
   const planRules = only(
     await db
       .insert(operationPlanRules)
@@ -419,6 +435,24 @@ export async function seedUserFootprint(
     kind: "expiry_near",
     session: "2026-09-25",
     at: new Date("2026-09-25T20:00:00.000Z"),
+  });
+  await db.insert(rebalanceTargets).values({
+    userId,
+    portfolioId: portfolio.id,
+    assets: [{ ticker: "PETR4", weight: "1.000000" }],
+    cashWeight: "0",
+    calendar: "annual",
+    minimumTradeCentavos: 0,
+    mode: "sell_and_buy",
+    lots: "round_lot_and_fractional",
+  });
+  await db.insert(rebalanceProposals).values({
+    userId,
+    portfolioId: portfolio.id,
+    session: "2026-09-25",
+    trigger: "calendar",
+    proposal: {},
+    engineVersion: "footprint",
   });
 
   await db.insert(backtestRuns).values({
@@ -606,6 +640,47 @@ export async function seedUserFootprint(
     ...decisionBase,
     originKind: "research_idea",
     researchIdeaId: researchIdea.id,
+  });
+
+  const forexResearchRequest = only(
+    await db
+      .insert(analysisRequests)
+      .values({
+        userId,
+        subjectKind: "forex_research",
+        subjectId: `footprint-${tag}`,
+        inputs: { subject: "forex_research", facts: { ideas: [] } },
+        promptVersion: "forex-research@1",
+        model: "footprint",
+      })
+      .returning({ id: analysisRequests.id }),
+  );
+  await db.insert(analysisResults).values({
+    userId,
+    requestId: forexResearchRequest.id,
+    outcome: "accepted",
+    output: {
+      overview: "footprint",
+      ideas: [
+        {
+          idea: "ideas.0",
+          verdict: "enter",
+          justification: "footprint",
+          alerts: [],
+          inputsCited: ["ideas.0"],
+        },
+      ],
+    },
+  });
+  await db.insert(forexIdeaVerdicts).values({
+    userId,
+    analysisRequestId: forexResearchRequest.id,
+    ideaId: forexIdea.id,
+    position: 0,
+    verdict: "enter",
+    justification: "footprint",
+    alerts: [],
+    inputsCited: ["ideas.0"],
   });
 
   return { strategyId, strategyVersionId, cleanup: seen.cleanup };

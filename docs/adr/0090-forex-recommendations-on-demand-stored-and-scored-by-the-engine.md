@@ -5,10 +5,11 @@ date: 2026-12-03
 
 # The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)
 
-**Status note (2026-12-03).** Accepted with part 1 (the forex desk) delivered on
-`claude/project-thread-9t6blp-415`; parts 2 (recommendations) and 3 (the AI verdict) are still to
-be delivered (Delivery). Where part 1's code settled a detail differently from the first draft,
-the sections below say what shipped; where the code and this text differ, the code is the fact.
+**Status note (2026-12-09).** Accepted; all three parts are delivered — part 1 (the forex desk) on
+`claude/project-thread-9t6blp-415`, part 2 (recommendations) across two PRs, part 3 (the AI
+verdict) on `claude/project-thread-kbv3q9` (Delivery). Where a part's code settled a detail
+differently from the first draft, the sections below say what shipped; where the code and this
+text differ, the code is the fact.
 
 ## Context
 
@@ -1136,6 +1137,44 @@ figures.
 3. The subject through `askUnderCap`, `forex_idea_verdicts` (isolation, export, deletion, one
    transaction with the result), the terms version and privacy text, the screen's verdict groups
    and the per-verdict record row.
+
+**Delivered** (2026-12-09): the `/forex` UI for item 3 above — "Pedir a opinião do Fetha" over
+the latest click's own new ideas (max 20, screen order), the overview and the three verdict
+groups on a successful answer, an open idea's stored verdict shown on reload, the fixed pt-BR
+notices (`no_key` links to `/configuracoes/ia`), and `ForexIdeaRecord`'s per-verdict section. All
+in `forex` (`forex-opinion.ts`, `forex-record-model.ts`'s `forexOpinionRecordRows`,
+`components/forex-opinion.tsx`), wired from `apps/web/src/app/(shell)/forex/page.tsx`, which is
+the only place that imports both `forex` and `decisions`; `forex` keeps not importing `decisions`
+by mirroring the action's result shape structurally instead. "The latest click" means the latest
+user-started "Buscar recomendações" click, not each pass of its own minute-quota retry loop: the
+client unions the `isNew` ids across every ideas step of that one run (same `startedAt`) and
+starts that set over only once a new user-started click begins, so a quota retry's own ideas step
+re-marking the first pass's ideas `isNew: false` never drops them from the fresh set.
+
+`forex_idea_verdicts` carries a `position` column (the idea's own index in the sent list, so a
+reply's `"ideas.<n>"` path maps back to the right idea even when some ids were dropped before the
+call). The per-verdict record (`ForexResearchRepository.record()`) groups each idea's score row
+by that idea's own _latest_ verdict, via `forex`'s own `getForexIdeaRecordByGroup`
+(`ForexIdeasRepository.recordByGroup`), never by reaching into `forex`'s schema from `decisions`
+directly. Before any facts are built, the service drops an idea id that already carries a verdict
+(the request-level check in `requestForexResearch`) and the loader (`ForexIdeasRepository.byIds`)
+additionally drops one that already has a score row (`forex_idea_scores`): once the engine has
+settled an idea, asking Fetha's opinion on it again would double its weight for nothing. The
+client is the one that chooses which ideas are the latest click's own "new" ones
+(`forexIdeaSections`'s `freshIds`, kept in client state independent of the fold into `openIdeas`
+or the action's own `revalidatePath`, so the panel survives both); the server never trusts that
+selection beyond the ids themselves — it re-reads them scoped to the session user and silently
+drops any id that is not the caller's own, already answered, or already scored. The record a
+verdict's facts cite is cut at `scored_at <= signal_at` (`ForexIdeasRepository.recordAt`): a score
+row written after the idea's own signal is excluded from "the strategy's record so far" even when
+the operation it scores closed earlier than the signal — the cut is on when the row was written,
+not on when the position it describes closed. Two concurrent "Pedir a opinião do Fetha" requests
+for the same idea can both pass the service's own "not already verdicted" check before either
+write lands, so the idea is charged against the monthly cap twice and ends up with two verdict
+rows; `ForexResearchRepository.record()` and the screen's own read of a stored verdict
+(`getMyForexVerdicts`) both read each idea's _latest_ verdict, so the screen and the record stay
+consistent, they simply reflect the second answer — this race is accepted rather than closed with
+a lock.
 
 ## Decided here; the owner may revisit
 

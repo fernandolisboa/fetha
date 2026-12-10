@@ -95,3 +95,6 @@ supersedes or amends them and says so.
 | 0088 | Forex rules: a rule-generated 24/5 calendar behind `TradingSession`, account-currency money and three engine methods (#413, amends 0001, 0013)                              |
 | 0089 | Forex strategies as data: a forex definition over the shared condition language, five indicators and `runForexBacktest` (#414, amends 0004, 0008, 0013, 0050, 0088)         |
 | 0090 | The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)                                      |
+| 0091 | Cash distributions (proventos) come from B3's listed-company service and credit portfolio cash (#410, amends 0007, 0021)                                                    |
+| 0092 | Backdated paper fills and a per-session equity curve (#406, amends 0013, 0021, 0022, 0085)                                                                                  |
+| 0093 | Rebalance targets, nightly proposals and applying them (#407, amends 0027, 0079, 0085)                                                                                      |

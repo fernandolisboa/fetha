@@ -412,6 +412,20 @@ const en = {
       stop_out: "Stop-out",
     },
   },
+  // docs/adr/0090 section 14: a verdict ("Pedir a opinião do Fetha") is Fetha's own study aid on
+  // an idea, computed from the engine's facts and nothing else; strings here mirror
+  // `decisions/strings.ts`'s `forexResearch` because `forex` may not import `decisions`
+  // (ARCHITECTURE.md), not because the copy is meant to drift between the two.
+  opinion: {
+    trigger: "Ask Fetha's opinion",
+    pending: "Asking Fetha's opinion…",
+    overviewTitle: "Fetha's overview",
+    groups: { enter: "I would enter", wait: "I would wait", do_not_enter: "I would not enter" },
+    alertsLabel: "Fetha's alerts",
+    recordTitle: "How Fetha's opinions aged",
+    noKeyBefore: "For Fetha to give an opinion on the ideas, save your Anthropic key in ",
+    noKeyLink: "Settings › AI",
+  },
   // docs/adr/0090 section 11: `/api/forex/summaries`'s own fixed copy for the statuses that
   // are not an engine error (`engineErrorCopy` covers `engine_error`).
   summaries: {
@@ -886,6 +900,16 @@ const ptBR: typeof en = {
       time: "Tempo",
       stop_out: "Stop-out",
     },
+  },
+  opinion: {
+    trigger: "Pedir a opinião do Fetha",
+    pending: "Pedindo a opinião do Fetha…",
+    overviewTitle: "Visão geral do Fetha",
+    groups: { enter: "Eu entraria", wait: "Eu esperaria", do_not_enter: "Eu não entraria" },
+    alertsLabel: "Alertas do Fetha",
+    recordTitle: "Como as opiniões do Fetha envelheceram",
+    noKeyBefore: "Para o Fetha opinar sobre as ideias, cadastre a sua chave da Anthropic em ",
+    noKeyLink: "Configurações › IA",
   },
   summaries: {
     notReady: "Complete a conta de estudo antes de calcular o resumo deste par.",

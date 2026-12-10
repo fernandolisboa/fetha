@@ -23,7 +23,13 @@ export type FillSide = (typeof fillSides)[number];
 export const assetClasses = ["stock", "option"] as const;
 export type AssetClass = (typeof assetClasses)[number];
 
-export const fillSources = ["manual", "b3_import", "settlement", "paper"] as const;
+export const fillSources = [
+  "manual",
+  "b3_import",
+  "settlement",
+  "paper",
+  "paper_backdated",
+] as const;
 export type FillSource = (typeof fillSources)[number];
 
 export const operationStatuses = ["open", "closed", "expired"] as const;

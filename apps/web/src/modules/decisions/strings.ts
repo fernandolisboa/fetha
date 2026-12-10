@@ -37,6 +37,8 @@ const en = {
     archived: "This suggestion has been archived and no longer takes decisions.",
     horizon_in_past: "The horizon cannot be before today.",
     horizon_session_closed: "Today's session has already closed. Pick another date.",
+    backdated_study:
+      "A backdated simulation is a study: its outcome is already known, so it takes no decisions.",
     rate_limited: "Too many decisions recorded recently. Try again in a moment.",
     unavailable: "Couldn't save right now. Try again in a moment.",
   },
@@ -116,6 +118,7 @@ const en = {
       originSuggestion: (structure: string, underlying: string) =>
         `Suggestion · ${structure} · ${underlying}`,
       originResearch: "Fetha's research",
+      originForexResearch: "Fetha's forex opinion",
       verdictLabel: "Verdict",
     },
   },
@@ -274,6 +277,40 @@ const en = {
       },
     },
   },
+  forexResearch: {
+    trigger: "Ask Fetha's opinion",
+    pending: "Asking Fetha's opinion… this takes up to a minute and a half.",
+    overviewTitle: "Fetha's overview",
+    groups: { enter: "I would enter", wait: "I would wait", do_not_enter: "I would not enter" },
+    verdict: {
+      enter: "I would enter",
+      wait: "I would wait",
+      do_not_enter: "I would not enter",
+    },
+    alertsLabel: "Fetha's alerts",
+    alerts: {
+      against_reading_trend: "Against the pair's reading",
+      weak_evidence: "Weak evidence",
+      few_backtest_operations: "Few backtest operations",
+      high_leverage: "High leverage",
+      swap_cost: "Swap cost",
+      correlated_ideas: "Correlated ideas",
+      wide_stop: "Wide stop",
+      stale_conversion: "Stale conversion",
+    },
+    notices: {
+      noKeyBefore: "For Fetha to give an opinion on the ideas, save your Anthropic key in ",
+      noKeyLink: "Settings › AI",
+      keyUnreadableBefore:
+        "I could not read your Anthropic key, so I could not ask for an opinion. Save it again in Settings › AI.",
+      capReached: (cap: number) => `You have used all ${String(cap)} analyses of this month.`,
+      rateLimited: "Too many requests in a short time. Try again in a minute.",
+      rejected:
+        "The reply did not pass Fetha's checks and was discarded. It still counted toward the monthly limit.",
+      failed: "I could not get Fetha's opinion right now.",
+      nothingToJudge: "There is nothing new for Fetha to judge.",
+    },
+  },
   analysis: {
     dialog: {
       trigger: "Analysis",
@@ -333,6 +370,8 @@ const en = {
       invalid: "Some fields are invalid.",
       not_found: "This signal, operation, backtest run or suggestion no longer exists.",
       not_ready: "There is not enough data to analyze this yet.",
+      backdated_study:
+        "A backdated simulation is a study: its outcome is already known, so it is not analyzed.",
       unavailable: "AI analysis is not available in this environment.",
       own_key_missing: "The analysis needs your Anthropic key. Save it in Settings.",
       own_key_unreadable: "Your Anthropic API key could not be read. Save it again in Settings.",
@@ -384,6 +423,8 @@ const ptBR = {
     archived: "Essa sugestão foi arquivada e não recebe mais decisões.",
     horizon_in_past: "O horizonte não pode ser anterior a hoje.",
     horizon_session_closed: "O pregão de hoje já fechou. Escolha outra data.",
+    backdated_study:
+      "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não recebe decisões.",
     rate_limited: "Muitas decisões registradas em pouco tempo. Tente novamente em instantes.",
     unavailable: "Não foi possível salvar agora. Tente novamente em instantes.",
   },
@@ -460,6 +501,7 @@ const ptBR = {
       originSuggestion: (structure: string, underlying: string) =>
         `Sugestão · ${structure} · ${underlying}`,
       originResearch: "Pesquisa do Fetha",
+      originForexResearch: "Opinião do Fetha sobre forex",
       verdictLabel: "Veredito",
     },
   },
@@ -618,6 +660,40 @@ const ptBR = {
       },
     },
   },
+  forexResearch: {
+    trigger: "Pedir a opinião do Fetha",
+    pending: "Pedindo a opinião do Fetha… isso leva até um minuto e meio.",
+    overviewTitle: "Visão geral do Fetha",
+    groups: { enter: "Eu entraria", wait: "Eu esperaria", do_not_enter: "Eu não entraria" },
+    verdict: {
+      enter: "Eu entraria",
+      wait: "Eu esperaria",
+      do_not_enter: "Eu não entraria",
+    },
+    alertsLabel: "Alertas do Fetha",
+    alerts: {
+      against_reading_trend: "Contra a leitura do par",
+      weak_evidence: "Evidência fraca",
+      few_backtest_operations: "Poucas operações no backtest",
+      high_leverage: "Alavancagem alta",
+      swap_cost: "Custo de swap",
+      correlated_ideas: "Ideias correlacionadas",
+      wide_stop: "Stop largo",
+      stale_conversion: "Conversão desatualizada",
+    },
+    notices: {
+      noKeyBefore: "Para o Fetha opinar sobre as ideias, cadastre a sua chave da Anthropic em ",
+      noKeyLink: "Configurações › IA",
+      keyUnreadableBefore:
+        "Não consegui ler a sua chave da Anthropic, então não pude pedir uma opinião. Cadastre-a de novo em Configurações › IA.",
+      capReached: (cap: number) => `Você já usou as ${String(cap)} análises deste mês.`,
+      rateLimited: "Muitos pedidos em pouco tempo. Tente de novo daqui a um minuto.",
+      rejected:
+        "A resposta não passou nas verificações do Fetha e foi descartada. Ainda assim, contou no limite mensal.",
+      failed: "Não consegui a opinião do Fetha agora.",
+      nothingToJudge: "Não há nada novo para o Fetha opinar.",
+    },
+  },
   analysis: {
     dialog: {
       trigger: "Análise",
@@ -677,6 +753,8 @@ const ptBR = {
       invalid: "Alguns campos estão inválidos.",
       not_found: "Esse sinal, operação, backtest ou sugestão não existe mais.",
       not_ready: "Ainda não há dados suficientes para analisar isso.",
+      backdated_study:
+        "Uma simulação retroativa é só um estudo: o resultado já é conhecido, por isso não passa por análise.",
       unavailable: "A análise de IA não está disponível neste ambiente.",
       own_key_missing: "A análise precisa da sua chave da Anthropic. Salve-a em Configurações.",
       own_key_unreadable:

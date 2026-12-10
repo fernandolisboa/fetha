@@ -31,20 +31,28 @@ import { formatBRL } from "@/lib/format/brl";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
+  backdatedSessionBounds,
+  formFromTarget,
   getMyOperations,
   getMyPortfolio,
   getMyPortfolios,
+  getMyRebalanceTarget,
   paperBookingSession,
   paperEntryWindow,
   PortfolioDashboard,
+  RebalanceHistory,
   resolveRollSessionDefault,
   RollAgendaPanel,
   t,
 } from "@/modules/portfolio";
 import {
+  BackdatedSimulationDialog,
+  EquityCurvePanel,
+  ImportCashEntriesDialog,
   ImportFillsDialog,
   PaperMarker,
   PortfolioSwitcher,
+  RebalanceTargetPanel,
   RecordFillDialog,
   SimulateDialog,
 } from "@/modules/portfolio/client";
@@ -54,7 +62,12 @@ import {
   simulatePlanAction,
   t as plansT,
 } from "@/modules/plans";
-import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
+import {
+  searchOptionSeriesAction,
+  sessionBefore,
+  tradingSessionForDate,
+} from "@/modules/market-data";
+import { searchInstrumentsAction } from "@/modules/watchlist";
 import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 
 function LatestDecision({ decision }: { decision: DecisionListItem }) {
@@ -84,13 +97,17 @@ export default async function PortfolioPage({
     getMyPlanRulesByOperation(),
   ]);
   if (!portfolio) notFound();
+  const rebalance = await getMyRebalanceTarget(portfolio.portfolio.id);
   const paper = portfolio.portfolio.kind === "paper";
   const paperPortfolios = portfolios
     .filter((option) => option.kind === "paper" && !option.archivedAt)
     .map(({ id, name }) => ({ id, name }));
   const today = todaySaoPauloDate();
   const db = getDb();
-  const paperWindow = paper ? await paperEntryWindow(db) : null;
+  const entryWindow = await paperEntryWindow(db);
+  const paperWindow = paper ? entryWindow : null;
+  const backdatedBounds = entryWindow ? await backdatedSessionBounds(db, entryWindow) : null;
+  const writablePaper = paper && !portfolio.portfolio.archivedAt;
   const [todaySession, latestOpenedSession] = await Promise.all([
     tradingSessionForDate(db, today),
     sessionBefore(db, today),
@@ -194,6 +211,21 @@ export default async function PortfolioPage({
               />
             )}
             {!paper && <ImportFillsDialog />}
+            {!paper && <ImportCashEntriesDialog />}
+            {backdatedBounds && (paper ? writablePaper : true) && (
+              <BackdatedSimulationDialog
+                source={{
+                  kind: "asset",
+                  search: {
+                    instruments: searchInstrumentsAction,
+                    optionSeries: searchOptionSeriesAction,
+                  },
+                }}
+                paperPortfolios={paperPortfolios}
+                bounds={backdatedBounds}
+                defaultPortfolioId={writablePaper ? portfolio.portfolio.id : undefined}
+              />
+            )}
           </div>
         }
       />
@@ -214,6 +246,13 @@ export default async function PortfolioPage({
         <RollAgendaPanel portfolioId={paper ? portfolio.portfolio.id : null} />
       )}
 
+      {paper && (
+        <EquityCurvePanel
+          portfolioId={portfolio.portfolio.id}
+          revision={`${String(portfolio.fills.length)}:${portfolio.fills.at(-1)?.id ?? ""}`}
+        />
+      )}
+
       <PortfolioDashboard
         model={portfolio}
         decisionSlot={heldOperationDecision}
@@ -222,6 +261,14 @@ export default async function PortfolioPage({
         rollSessionDefault={rollSessionDefault}
         paperSession={paperWindow ? paperBookingSession(paperWindow) : null}
       />
+
+      <RebalanceTargetPanel
+        key={portfolio.portfolio.id}
+        portfolioId={portfolio.portfolio.id}
+        initial={rebalance?.target ? formFromTarget(rebalance.target) : null}
+        readOnly={portfolio.portfolio.archivedAt !== null}
+      />
+      <RebalanceHistory history={rebalance?.history ?? []} />
 
       <Panel title={t.list.title}>
         {operations.length === 0 ? (

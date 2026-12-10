@@ -17,9 +17,11 @@ import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
   buildOperationMarketView,
+  firstTradingSession,
   latestCandle,
   latestSessionOnOrBefore,
   optionSeriesForFills,
+  previousTradingSession,
   seriesKey,
   tradingSessionForDate,
 } from "@/modules/market-data";
@@ -94,6 +96,25 @@ export function referenceCloseIsCurrent(window: PaperEntryWindow): boolean {
 
 export function paperBookingSession(window: PaperEntryWindow): SessionDate {
   return window.today ?? window.latestClosed.date;
+}
+
+// docs/adr/0092 "Backdated fills": an entry or exit session runs from the first ingested session
+// through the session before the one a forward paper fill books on.
+export interface BackdatedSessionBounds {
+  first: SessionDate;
+  last: SessionDate;
+}
+
+export async function backdatedSessionBounds(
+  db: Database,
+  window: PaperEntryWindow,
+): Promise<BackdatedSessionBounds | null> {
+  const [first, last] = await Promise.all([
+    firstTradingSession(db),
+    previousTradingSession(db, paperBookingSession(window)),
+  ]);
+  if (!first || !last || last.date < first.date) return null;
+  return { first: first.date, last: last.date };
 }
 
 export interface PaperRisk {

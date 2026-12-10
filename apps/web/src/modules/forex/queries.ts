@@ -3,6 +3,7 @@ import type { DecimalString } from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
 import { readBetterAuthSecret } from "@/lib/secret-box";
+import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { forCurrentUser } from "@/modules/auth";
 import { recordAccess } from "@/modules/audit";
 
@@ -12,7 +13,11 @@ import {
   ForexBacktestSummariesRepository,
   type StoredForexBacktestSummary,
 } from "./forex-backtest-summaries-repository";
-import { ForexIdeasRepository, type ForexIdeaRecordRow } from "./forex-ideas-repository";
+import {
+  ForexIdeasRepository,
+  type ForexGroupRecordRow,
+  type ForexIdeaRecordRow,
+} from "./forex-ideas-repository";
 import type { ForexOpenIdeaEntry } from "./forex-ideas-order";
 import {
   barsOpenSince,
@@ -211,6 +216,21 @@ export async function getMyForexRecord(): Promise<ForexIdeaRecordRow[]> {
   await recordAccess("forex_read");
   const repository = await forCurrentUser(getDb(), ForexIdeasRepository);
   return repository.record();
+}
+
+// `decisions`' per-verdict record (docs/adr/0090 section 14): the same aggregates as
+// `getMyForexRecord`, grouped by a caller-given key per idea instead of by strategy id
+// (`ForexIdeasRepository.recordByGroup`), so `decisions` never reaches into this module's schema
+// itself to build its own version of this join. Takes the user explicitly, like
+// `loadForexResearchFacts`: `ForexResearchRepository.record()` calls this with its own
+// `currentUser`, not necessarily the request's session user.
+export async function getForexIdeaRecordByGroup(
+  user: ScopedUser,
+  groups: ReadonlyMap<string, string>,
+): Promise<ForexGroupRecordRow[]> {
+  await recordAccess("forex_read");
+  const repository = new ForexIdeasRepository(getDb(), user);
+  return repository.recordByGroup(groups);
 }
 
 export type ForexSummaryStatus =
