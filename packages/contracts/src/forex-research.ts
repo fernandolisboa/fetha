@@ -38,7 +38,7 @@ export const forexResearchIdeaOutputSchema = z.strictObject({
     .array(forexResearchAlertSchema)
     .max(5)
     .refine((alerts) => new Set(alerts).size === alerts.length, {
-      message: "alerts must not repeat",
+      error: "alerts must not repeat",
     }),
   inputsCited: z.array(z.string().min(1).max(80)).min(1).max(8),
 });

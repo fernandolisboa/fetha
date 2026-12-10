@@ -60,7 +60,7 @@ describe("clearTermsOnVerifiedFlip", () => {
 
 describe("buildAuthOptions", () => {
   it("ends a session after the lifetime the privacy policy states (#146)", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const options = buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());
@@ -69,7 +69,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("enables the Drizzle adapter's transaction option, so user + account creation is atomic", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());
@@ -78,7 +78,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("enables the database-backed rate limiter by default, but lets a caller inject it off", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const base = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const runtimeOptions = buildAuthOptions(fakeDb, base, new FakeMailer());
@@ -89,7 +89,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("stores rate limit counters in the database, keyed per auth endpoint", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const options = buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());
@@ -109,7 +109,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("registers the magic-link plugin, sign-in only (never sign-up)", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const options = buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());
@@ -125,7 +125,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("revokes existing sessions when a password is reset", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const options = buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());
@@ -134,7 +134,7 @@ describe("buildAuthOptions", () => {
   });
 
   it("resolves the client IP from Vercel's headers instead of a shared fallback bucket", () => {
-    const fakeDb = {} as Database;
+    const fakeDb = {} as unknown as Database;
     const fakeEnv = { BETTER_AUTH_SECRET: "test-secret", BETTER_AUTH_URL: "http://localhost:3000" };
 
     const options = buildAuthOptions(fakeDb, fakeEnv, new FakeMailer());

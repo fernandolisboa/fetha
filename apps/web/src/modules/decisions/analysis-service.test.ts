@@ -38,7 +38,7 @@ function fakeClient(reply: AnalysisModelReply): AnalysisModelClient {
 
 function baseDeps(overrides: Partial<RequestAnalysisDeps> = {}): RequestAnalysisDeps {
   return {
-    db: {} as RequestAnalysisDeps["db"],
+    db: {} as unknown as RequestAnalysisDeps["db"],
     user: { id: "user-1" },
     model: "claude-sonnet-5-5",
     family: "sonnet",

@@ -120,13 +120,13 @@ export const quizQuestionSchema = z
     explanation: localizedTextSchema,
   })
   .refine((question) => question.options.some((option) => option.id === question.correctOptionId), {
-    message: "correctOptionId must name one of the question's options",
+    error: "correctOptionId must name one of the question's options",
     path: ["correctOptionId"],
   })
   .refine(
     (question) =>
       new Set(question.options.map((option) => option.id)).size === question.options.length,
-    { message: "option ids must be unique within a question", path: ["options"] },
+    { error: "option ids must be unique within a question", path: ["options"] },
   );
 export type QuizQuestion = z.infer<typeof quizQuestionSchema>;
 
@@ -156,7 +156,7 @@ export const lessonSchema = z
   })
   .refine(
     (lesson) => new Set(lesson.quiz.map((question) => question.id)).size === lesson.quiz.length,
-    { message: "quiz question ids must be unique within a lesson", path: ["quiz"] },
+    { error: "quiz question ids must be unique within a lesson", path: ["quiz"] },
   );
 export type Lesson = z.infer<typeof lessonSchema>;
 
@@ -194,13 +194,13 @@ export const lessonCatalogSchema = z
       const knownLevels = new Set(catalog.levels.map((level) => level.id));
       return catalog.lessons.every((lesson) => knownLevels.has(lesson.level));
     },
-    { message: "every lesson's level must be one of the catalog's own levels", path: ["lessons"] },
+    { error: "every lesson's level must be one of the catalog's own levels", path: ["lessons"] },
   )
   .refine(
     (catalog) => {
       const knownTopics = new Set(catalog.topics.map((topic) => topic.id));
       return catalog.lessons.every((lesson) => knownTopics.has(lesson.topic));
     },
-    { message: "every lesson's topic must be one of the catalog's own topics", path: ["lessons"] },
+    { error: "every lesson's topic must be one of the catalog's own topics", path: ["lessons"] },
   );
 export type LessonCatalog = z.infer<typeof lessonCatalogSchema>;

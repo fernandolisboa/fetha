@@ -20,7 +20,7 @@ function decimalWithin(min: string, max: string, { minExclusive = false } = {}) 
       return aboveMin && decimal.lessThanOrEqualTo(max);
     },
     {
-      message: `must be within ${minExclusive ? "(" : "["}${min}, ${max}]`,
+      error: `must be within ${minExclusive ? "(" : "["}${min}, ${max}]`,
       when: (payload) => payload.issues.length === 0,
     },
   );
@@ -33,7 +33,7 @@ const spreadPipsSchema = decimalWithin("0", "100", { minExclusive: true });
 
 export const forexStrategyIdSchema = z
   .string()
-  .refine((id) => forexStrategyById(id) !== null, { message: "not a catalog strategy" });
+  .refine((id) => forexStrategyById(id) !== null, { error: "not a catalog strategy" });
 
 export const forexPairOverrideSchema = z.strictObject({
   spreadPips: spreadPipsSchema.optional(),
@@ -47,7 +47,7 @@ const pairOverridesSchema = z.record(forexPairSchema, forexPairOverrideSchema);
 
 const enabledStrategiesSchema = z
   .array(forexStrategyIdSchema)
-  .refine((ids) => new Set(ids).size === ids.length, { message: "repeated strategy" })
+  .refine((ids) => new Set(ids).size === ids.length, { error: "repeated strategy" })
   .nullable();
 
 // docs/adr/0090 section 3. A null means the default the table there names: no capital (no run),

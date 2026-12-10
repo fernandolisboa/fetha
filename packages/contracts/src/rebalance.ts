@@ -49,11 +49,11 @@ export const rebalanceTargetPolicySchema = z
     lots: lotRuleSchema,
   })
   .refine((policy) => policy.calendar !== null || policy.band !== null, {
-    message: "a policy needs a calendar, a band or both",
+    error: "a policy needs a calendar, a band or both",
     path: ["calendar"],
   })
   .refine((policy) => policy.band === null || weightMillionths(policy.band) > 0, {
-    message: "a band is above zero",
+    error: "a band is above zero",
     path: ["band"],
   });
 export type RebalanceTargetPolicy = z.infer<typeof rebalanceTargetPolicySchema>;
@@ -71,14 +71,14 @@ export const rebalanceTargetSchema = z
   })
   .refine(
     (target) => new Set(target.assets.map((asset) => asset.ticker)).size === target.assets.length,
-    { message: "each ticker appears once", path: ["assets"] },
+    { error: "each ticker appears once", path: ["assets"] },
   )
   .refine(
     (target) =>
       target.assets.reduce((sum, asset) => sum + weightMillionths(asset.weight), 0) +
         weightMillionths(target.cashWeight) ===
       WEIGHT_UNIT,
-    { message: "the weights sum to exactly 1", path: ["cashWeight"] },
+    { error: "the weights sum to exactly 1", path: ["cashWeight"] },
   );
 export type RebalanceTarget = z.infer<typeof rebalanceTargetSchema>;
 

@@ -155,11 +155,11 @@ function operandDecimals(operand: Operand): DecimalString[] {
 export const conditionSchema: z.ZodType<Condition> = z
   .unknown()
   .refine((value) => !exceedsShape(value), {
-    message: `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON and hold at most ${String(MAX_CONDITION_CONTAINERS)} objects and arrays`,
+    error: `condition must nest at most ${String(MAX_CONDITION_NESTING)} levels of JSON and hold at most ${String(MAX_CONDITION_CONTAINERS)} objects and arrays`,
     // Without it the refines of whatever holds this condition still run, on the unparsed tree.
     abort: true,
   })
   .pipe(rawConditionSchema)
   .refine((condition) => conditionDepth(condition) <= MAX_CONDITION_DEPTH, {
-    message: `condition tree must be at most ${String(MAX_CONDITION_DEPTH)} levels deep`,
+    error: `condition tree must be at most ${String(MAX_CONDITION_DEPTH)} levels deep`,
   });

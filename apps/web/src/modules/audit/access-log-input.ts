@@ -19,7 +19,7 @@ export const listAccessLogInputSchema = z
     cursor: cursorInputSchema.optional(),
   })
   .refine((input) => !input.from || !input.to || input.from <= input.to, {
-    message: "from must not be after to",
+    error: "from must not be after to",
     path: ["to"],
   });
 

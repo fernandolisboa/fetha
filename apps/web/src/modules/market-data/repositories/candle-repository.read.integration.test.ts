@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
+import type { z } from "zod";
 
 import { getDb } from "@/db/client";
 import { candles } from "../schema";
@@ -14,7 +15,7 @@ import {
   upsertIndexCandles,
 } from "./candle-repository";
 
-function stockRow(overrides: Partial<Parameters<typeof cotahistStockRowSchema.parse>[0]> = {}) {
+function stockRow(overrides: Partial<z.input<typeof cotahistStockRowSchema>> = {}) {
   return cotahistStockRowSchema.parse({
     kind: "stock",
     session: "2026-05-11",

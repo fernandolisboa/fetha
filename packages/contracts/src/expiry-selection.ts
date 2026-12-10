@@ -9,7 +9,7 @@ export const expirySelectionSchema = z
     max: z.int().min(1),
   })
   .refine((window) => window.max >= window.min, {
-    message: "max must be greater than or equal to min",
+    error: "max must be greater than or equal to min",
     path: ["max"],
   });
 export type ExpirySelection = z.infer<typeof expirySelectionSchema>;
