@@ -19,11 +19,14 @@ import { Panel } from "@/modules/shell";
 import { RiskNotice } from "../builder/risk-notice";
 import { StatBlock } from "../builder/stat-blocks";
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
+import { paperSettlementCosts } from "../paper-costs";
 import { t } from "../strings";
 
+import { DistributionsPanel } from "./distributions-panel";
 import { FillsPanel, type FillRow } from "./fills-panel";
+import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
-import { GroupExpiredButton, UngroupButton } from "./operation-buttons";
+import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 import { RollDialog } from "../roll/components/roll-dialog";
 import { SettlementDialog, type SettlementLegView } from "./settlement-dialog";
 
@@ -169,22 +172,35 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
 // stock leg shows the engine's fill or its nominal quantity.
 export function settlementLegs(
   pending: PortfolioReadModel["pendingSettlements"][number],
+  paper = false,
 ): SettlementLegView[] {
   const { proposal, closingQuantities } = pending;
   if (!proposal || !closingQuantities) return [];
   return proposal.legs.map((settlement) => {
     const fill = settlement.fills[0];
+    const quantity =
+      closingQuantities[settlement.leg.ticker] ?? fill?.quantity ?? settlement.leg.quantity;
+    const strike = (pending.strikes[settlement.leg.ticker] as DecimalString | undefined) ?? null;
+    const deliveryPrice = fill?.price ?? strike;
     return {
       ticker: settlement.leg.ticker,
       role: settlement.leg.role,
       side: settlement.leg.side,
-      quantity:
-        closingQuantities[settlement.leg.ticker] ?? fill?.quantity ?? settlement.leg.quantity,
+      quantity,
       price: fill?.price ?? null,
-      strike: (pending.strikes[settlement.leg.ticker] as DecimalString | undefined) ?? null,
+      strike,
       intrinsicValue: settlement.intrinsicValue,
       proposed: settlement.outcome,
       cashSettlementValue: settlement.cashSettlementValue,
+      defaultCostsCentavos:
+        paper && settlement.outcome !== "kept" && deliveryPrice
+          ? paperSettlementCosts(
+              settlement.outcome,
+              deliveryPrice,
+              quantity,
+              settlement.cashSettlementValue !== null,
+            )
+          : null,
     };
   });
 }
@@ -193,8 +209,16 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
   if (model.pendingSettlements.length === 0 && model.expiredHoldings.length === 0) {
     return null;
   }
+  const portfolioId = model.portfolio.id;
+  const readOnly = model.portfolio.archivedAt !== null;
+  const settleable = model.pendingSettlements.filter(
+    (pending) => pending.proposal && pending.closingQuantities,
+  );
   return (
     <Panel title={labels.settlements.title} subtitle={labels.settlements.subtitle}>
+      {model.portfolio.kind === "paper" && !readOnly && settleable.length > 1 && (
+        <SettleAllButton portfolioId={portfolioId} />
+      )}
       <ul className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
         {model.pendingSettlements.map((pending) => (
           <li key={pending.operation.id} className="flex items-center justify-between gap-3 py-2">
@@ -205,13 +229,14 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
                 {pending.state.expiry && session(pending.state.expiry)}
               </span>
             </span>
-            {pending.proposal && pending.closingQuantities ? (
+            {readOnly ? null : pending.proposal && pending.closingQuantities ? (
               <SettlementDialog
+                portfolioId={portfolioId}
                 operationId={pending.operation.id}
                 underlying={pending.operation.underlying}
                 expiry={session(pending.proposal.expiry)}
                 underlyingClose={pending.proposal.underlyingClose}
-                legs={settlementLegs(pending)}
+                legs={settlementLegs(pending, model.portfolio.kind === "paper")}
               />
             ) : (
               <span className="text-[12px]" style={{ color: "var(--warning)" }}>
@@ -238,7 +263,9 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
                 {labels.settlements.ungroupedHint}
               </span>
             </span>
-            <GroupExpiredButton fillIds={expired.fillIds} />
+            {!readOnly && (
+              <GroupExpiredButton portfolioId={portfolioId} fillIds={expired.fillIds} />
+            )}
           </li>
         ))}
       </ul>
@@ -256,16 +283,24 @@ function OperationsTable({
   analysisSlot,
   today,
   rollSessionDefault,
+  paperSession = null,
 }: {
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
 }) {
   if (model.operations.length === 0) {
     return <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>;
   }
+  const readOnly = model.portfolio.archivedAt !== null;
+  const backdatedIds = new Set(
+    model.fills.flatMap((fill) =>
+      fill.source === "paper_backdated" && fill.operationId ? [fill.operationId] : [],
+    ),
+  );
   const rolledFromIds = new Set(
     model.operations.flatMap(({ operation }) =>
       operation.rolledFromOperationId ? [operation.rolledFromOperationId] : [],
@@ -291,6 +326,11 @@ function OperationsTable({
             <TableRow key={operation.id}>
               <TableCell data-stack="title" className="font-mono uppercase">
                 {operation.underlying}
+                {backdatedIds.has(operation.id) && (
+                  <span className="ml-2 align-middle">
+                    <RetroactiveMarker />
+                  </span>
+                )}
                 {(operation.rolledFromOperationId !== null || rolledFromIds.has(operation.id)) && (
                   <Link
                     href={`/carteira/operacoes/${operation.id}`}
@@ -346,15 +386,19 @@ function OperationsTable({
                   <span className="inline-flex flex-wrap items-start justify-end gap-2">
                     {analysisSlot?.(operation.id)}
                     {decisionSlot?.(operation.id)}
-                    {state?.legs.some((leg) => leg.role !== "stock") && (
+                    {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
                       <RollDialog
+                        portfolioId={model.portfolio.id}
                         operationId={operation.id}
                         underlying={operation.underlying}
                         today={today}
                         defaultSession={rollSessionDefault}
+                        paperSession={paperSession}
                       />
                     )}
-                    <UngroupButton operationId={operation.id} />
+                    {!readOnly && (
+                      <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
+                    )}
                   </span>
                 )}
               </TableCell>
@@ -384,7 +428,9 @@ function Summary({ model }: { model: PortfolioReadModel }) {
             valueClassName={SUMMARY_VALUE}
             label={labels.stats.cash}
             value={formatBRL(model.cash as Centavos)}
-            sub={labels.stats.cashSub}
+            sub={
+              model.portfolio.kind === "paper" ? labels.stats.cashSubPaper : labels.stats.cashSub
+            }
           />
           <StatBlock
             className={SUMMARY_STAT}
@@ -441,12 +487,14 @@ export function PortfolioDashboard({
   analysisSlot,
   today,
   rollSessionDefault,
+  paperSession = null,
 }: {
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
 }) {
   const labelOf = new Map(
     model.operations.map(({ operation }) => [
@@ -495,11 +543,20 @@ export function PortfolioDashboard({
               analysisSlot={analysisSlot}
               today={today}
               rollSessionDefault={rollSessionDefault}
+              paperSession={paperSession}
             />
           </Panel>
           <OpenOperationPayoffsPanel operations={model.operations} />
           <Panel title={labels.fills.title}>
-            <FillsPanel fills={fills} openOperations={openOperations} />
+            <FillsPanel
+              portfolioId={model.portfolio.id}
+              readOnly={model.portfolio.archivedAt !== null}
+              fills={fills}
+              openOperations={openOperations}
+            />
+          </Panel>
+          <Panel title={labels.distributions.title}>
+            <DistributionsPanel distributions={model.distributions} />
           </Panel>
         </div>
         <Summary model={model} />

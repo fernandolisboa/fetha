@@ -189,6 +189,24 @@ describe("account data export", () => {
     ]);
   });
 
+  it("exports forex idea identity, definition and signal bar so a score joins back to an idea", async () => {
+    const { userA } = await twoSeededUsers("forex-idea-identity");
+
+    const { document } = await readExport(userA);
+
+    const [idea] = document.tables.forex_ideas ?? [];
+    const [score] = document.tables.forex_idea_scores ?? [];
+    expect(idea).toMatchObject({
+      id: expect.any(String) as unknown,
+      definition: expect.anything() as unknown,
+      definitionDigest: expect.any(String) as unknown,
+      signalSession: expect.any(String) as unknown,
+      signalBar: expect.anything() as unknown,
+      timeLimitEndSession: expect.any(String) as unknown,
+    });
+    expect(score?.ideaId).toBe((idea as { id: string }).id);
+  });
+
   it("never exports password hashes or session tokens", async () => {
     const { userA } = await twoSeededUsers("secrets");
 

@@ -3,23 +3,12 @@ import Link from "next/link";
 import { ErrorNotice } from "@/components/error-notice";
 import { buttonVariants } from "@/components/ui/button";
 
-import { forexPairLabel } from "../forex-types";
-import { failedPairLines, stoppedEarlyLines } from "../refresh-copy";
+import { failedPairLines, setupIncompleteLine, stoppedEarlyLines } from "../refresh-copy";
 import type { ForexScreenState } from "../screen-state";
 import { t } from "../strings";
 
 const SETTINGS_HREF = "/configuracoes/forex";
 const s = t.screen;
-
-function joinMissing(state: Extract<ForexScreenState, { kind: "setup_incomplete" }>): string {
-  const parts = [
-    state.capitalMissing ? s.missingCapital : null,
-    state.pairsWithoutSpread.length > 0
-      ? s.missingSpread(state.pairsWithoutSpread.map(forexPairLabel).join(", "))
-      : null,
-  ];
-  return parts.filter((part) => part !== null).join("; ");
-}
 
 function NoKey() {
   return (
@@ -95,12 +84,17 @@ function Notice({ state }: { state: ForexScreenState }) {
     case "key_unreadable":
       return <KeyUnreadable />;
     case "setup_incomplete":
-      return <Line tone="warning">{s.setupIncomplete(joinMissing(state))}</Line>;
+      return <Line tone="warning">{s.setupIncomplete(setupIncompleteLine(state))}</Line>;
     case "first_fetch":
       return <Line>{s.firstFetch}</Line>;
     case "first_backfill":
       return <Line>{s.firstBackfill}</Line>;
     case "running":
+      return null;
+    // Rendered by the page itself, in the main column, once the cards and the record panel land
+    // (next slice); not a notice.
+    case "ideas":
+    case "record":
       return null;
     case "stopped_early":
       return (

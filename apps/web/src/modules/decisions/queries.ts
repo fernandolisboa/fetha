@@ -23,6 +23,8 @@ import {
   type TrackRecordStats,
 } from "./decision-scores-repository";
 import { DecisionsRepository, type DecisionListItem } from "./decisions-repository";
+import { ForexResearchRepository, type ForexVerdictRecordRow } from "./forex-research-repository";
+import { toForexOpinionVerdictView, type ForexOpinionVerdictView } from "./forex-research-view";
 import { researchCalibration, type ResearchCalibration } from "./research-calibration";
 import { ResearchRepository } from "./research-repository";
 import { ResearchScoresRepository } from "./research-scores-repository";
@@ -49,7 +51,15 @@ export const getMyDecisionScores = cache(
 export const getMyTrackRecordStats = cache(async (): Promise<TrackRecordStats> => {
   const repository = await forCurrentUser(getDb(), DecisionScoresRepository);
   await recordAccess("decisions_read");
-  return repository.trackRecordStats();
+  return repository.trackRecordStats("real");
+});
+
+// The paper portfolios' own record (docs/adr/0085 "Paper decisions are scored apart"), shown in its
+// own panel.
+export const getMyPaperTrackRecordStats = cache(async (): Promise<TrackRecordStats> => {
+  const repository = await forCurrentUser(getDb(), DecisionScoresRepository);
+  await recordAccess("decisions_read");
+  return repository.trackRecordStats("paper");
 });
 
 // SignalRow's own "answered" state (brief item 5), batched over the given
@@ -155,6 +165,31 @@ export async function getMyResearchCalibration(): Promise<ResearchCalibration> {
   await recordAccess("decisions_read");
   return researchCalibration(await repository.allMine());
 }
+
+// A forex idea card's own "answered" state (docs/adr/0090 section 14), batched over the ids on
+// screen and already labelled (`toForexOpinionVerdictView`, shared with the live "Pedir a opinião
+// do Fetha" action so the two never drift): an idea with no verdict yet is simply absent from the
+// map.
+export const getMyForexVerdicts = cache(
+  async (ideaIds: readonly string[]): Promise<Map<string, ForexOpinionVerdictView>> => {
+    if (ideaIds.length === 0) return new Map();
+    const repository = await forCurrentUser(getDb(), ForexResearchRepository);
+    await recordAccess("decisions_read");
+    const stored = await repository.latestPerIdea(ideaIds);
+    return new Map(
+      Array.from(stored.entries(), ([ideaId, verdict]) => [
+        ideaId,
+        toForexOpinionVerdictView(verdict),
+      ]),
+    );
+  },
+);
+
+export const getMyForexVerdictRecord = cache(async (): Promise<ForexVerdictRecordRow[]> => {
+  const repository = await forCurrentUser(getDb(), ForexResearchRepository);
+  await recordAccess("decisions_read");
+  return repository.record();
+});
 
 export async function getMyResearchIdeaLot(ideaId: string) {
   const repository = await forCurrentUser(getDb(), ResearchRepository);

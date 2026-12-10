@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import {
   Table,
@@ -98,7 +99,15 @@ function RankingRow({ row }: { row: RankedCompanyView }) {
   );
 }
 
-export async function FundamentalsRankingPanel({ settings }: { settings: RankingSettings }) {
+// `createTarget` is the page's slot for "Criar carteira-alvo" (docs/adr/0093): it receives the
+// ranked tickers in order, so this module never depends on the portfolio module.
+export async function FundamentalsRankingPanel({
+  settings,
+  createTarget,
+}: {
+  settings: RankingSettings;
+  createTarget?: (tickers: string[]) => ReactNode;
+}) {
   const result = await loadFundamentalsRanking(getDb(), settings);
   if (result.status === "empty") {
     return <EmptyState sentence={t.ranking.empty} />;
@@ -109,6 +118,7 @@ export async function FundamentalsRankingPanel({ settings }: { settings: Ranking
   const { view } = result;
 
   const limited = view.ranked.length < view.rankedCount;
+  const rankedTickers = view.ranked.flatMap((row) => (row.ticker ? [row.ticker] : []));
   return (
     <Panel>
       <div className="flex flex-col gap-1">
@@ -122,6 +132,9 @@ export async function FundamentalsRankingPanel({ settings }: { settings: Ranking
         </p>
         <p className="text-[13px]">{t.ranking.orderHint[settings.order]}</p>
       </div>
+      {createTarget && rankedTickers.length > 0 && (
+        <div className="flex justify-end">{createTarget(rankedTickers)}</div>
+      )}
       <RankingControls settings={settings} />
       {view.ranked.length === 0 ? (
         <p className="text-muted-foreground py-6 text-[13px]">{t.ranking.noneRanked}</p>

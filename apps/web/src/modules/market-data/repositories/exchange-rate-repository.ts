@@ -1,4 +1,4 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import {
   decimalStringSchema,
   sessionDateSchema,
@@ -68,6 +68,23 @@ export async function latestExchangeRate(
     .from(exchangeRates)
     .where(eq(exchangeRates.pair, pair))
     .orderBy(desc(exchangeRates.date))
+    .limit(1);
+  return row ? toExchangeRateRow(row) : undefined;
+}
+
+// The latest PTAX point at or before `at` (docs/adr/0090 section 7): the market bar's own query
+// (`latestExchangeRate`, above) reads the newest point regardless of instant; this reads the
+// point a BRL conversion at a past signal bar must use, never a later revision.
+export async function latestExchangeRateAt(
+  db: Database,
+  pair: ExchangeRatePair,
+  at: Date,
+): Promise<ExchangeRateRow | undefined> {
+  const [row] = await db
+    .select()
+    .from(exchangeRates)
+    .where(and(eq(exchangeRates.pair, pair), lte(exchangeRates.asOf, at)))
+    .orderBy(desc(exchangeRates.asOf))
     .limit(1);
   return row ? toExchangeRateRow(row) : undefined;
 }

@@ -5,10 +5,11 @@ date: 2026-12-03
 
 # The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)
 
-**Status note (2026-12-03).** Accepted with part 1 (the forex desk) delivered on
-`claude/project-thread-9t6blp-415`; parts 2 (recommendations) and 3 (the AI verdict) are still to
-be delivered (Delivery). Where part 1's code settled a detail differently from the first draft,
-the sections below say what shipped; where the code and this text differ, the code is the fact.
+**Status note (2026-12-09).** Accepted; all three parts are delivered — part 1 (the forex desk) on
+`claude/project-thread-9t6blp-415`, part 2 (recommendations) across two PRs, part 3 (the AI
+verdict) on `claude/project-thread-kbv3q9` (Delivery). Where a part's code settled a detail
+differently from the first draft, the sections below say what shipped; where the code and this
+text differ, the code is the fact.
 
 ## Context
 
@@ -903,9 +904,9 @@ sparkline already prints one (`watchlist/sparkline.ts`).
   "a backfill for long backtests (#414) is a later decision" is closed here. ADR-0084 carries a
   dated note.
 - **Follow-up tickets**, not built here: user copies of the reference strategies with an editor
-  (ADR-0089's "55/20 is the user's copy to make"), inheriting section 12's list; and decisions on
-  forex ideas ("Entrar" / "Não entrar" into the journal, as suggestions and research ideas take),
-  which the ticket does not ask for.
+  (ADR-0089's "55/20 is the user's copy to make"), inheriting section 12's list (#435); and
+  decisions on forex ideas ("Entrar" / "Não entrar" into the journal, as suggestions and research
+  ideas take), which the ticket does not ask for (#436).
 - **Twelve Data's licence, a note.** The screen shows the latest close, the daily change and the
   idea's levels as numbers read from Twelve Data data, and draws no Twelve Data chart. The ticket,
   written from the owner's 2026-11-27 reading (ADR-0084 item 3), lists the latest close and the
@@ -1044,6 +1045,27 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
 
 **Part 2**
 
+Dated 2026-12-03: part 2 ships in two PRs: the first with ideas, cards, storage, scoring on open,
+record and e2e (migration 0059), and a second with backtest summaries and the benchmark route
+(slice 6), cards showing no summary section until then.
+
+Dated 2026-12-03, the second PR (slice 6 and the summary parts of slice 7) as shipped: migration
+0060 adds `forex_backtest_summaries`; the summary route answers 401, 413, 400 (malformed JSON,
+body, strategy, a pair outside the list), 409 (`not_ready`, `spread_missing`), 422
+(`history_incomplete`, `engine_error` with the fixed copy) and 429. The `forex/summary` limit
+(24 per 10 minutes) does not go through `enforceAccountRateLimit`: that helper refuses windows
+longer than its 60-second bucket retention, and raising the retention would change every other
+bucket and the privacy policy's "erased once a minute has passed". It is a one-row-per-user
+counter in `forex_summary_rate_limit` (migration 0061, `user_id` cascading with the account,
+holding only the window start and a count). The click's summaries step runs after the ideas step,
+one request at a time in card order; a request refused after the queue was built (the history or
+spread changed meanwhile) shows as a failed summary, not a separate state. The benchmark route
+ships; the measurement on a preview and the `maxDuration` change wait for the owner (section 5).
+The benchmark's three catalog cases run with the same `walkForward: { windowSessions: 130 }` as
+the route's own call to the engine, on a USD account holding EURUSD (the quote currency), so it
+excludes a non-quote account's per-bar conversion cost; the measured time is a lower bound for an
+account whose currency differs from the pair it studies.
+
 1. Persisted envelopes in `packages/contracts` (`forex-persisted.test.ts`), and
    `persisted-envelopes.test.ts` in the forex module parsing real engine outputs with them.
 2. Scoring definition: `scoring-definition.ts` (`scoring-definition.test.ts`: one side, pinned
@@ -1095,6 +1117,18 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
    request) and the E2E-only `forex-benchmark`, and the `forex` row its new tables; dated notes in
    ADR-0088 and ADR-0089.
 
+**Measured on Vercel** (dated 2026-12-03, addendum to section 5). The owner ran
+`/api/e2e/forex-benchmark` three times per case against the preview of the summaries PR (#439),
+region `iad1`, engine 0.21.0 (the function's memory size was not exposed; the project default
+applies). Medians: `trend-full` 312 ms, `donchian-full` 242 ms, `revert-full` 10.3 s
+(10.1–10.6 s), `worst-admitted` 91.5 s (89.7–91.6 s); every run `ok`. So
+`min(300, max(60, ceil(1.5 × 10.3)))` = **60**, and `/api/forex/summaries` now declares
+`maxDuration = 60`. `worst-admitted` stays under the 200 s line, so the copies ticket (#435) need
+not memoise readings per bar before it ships, but it must raise this route's `maxDuration` above
+the ~92 s it measured (or keep its own bound) when it admits user-written definitions. The cases
+ran in a USD account on EUR/USD: a non-quote account's per-bar conversion is not in these
+figures.
+
 **Part 3**
 
 1. `forexResearchOutputSchema` and its tests; the prompt `forex-research@1` with fixtures.
@@ -1103,6 +1137,44 @@ before its slice and passes after. UI is tests-alongside, `npx impeccable detect
 3. The subject through `askUnderCap`, `forex_idea_verdicts` (isolation, export, deletion, one
    transaction with the result), the terms version and privacy text, the screen's verdict groups
    and the per-verdict record row.
+
+**Delivered** (2026-12-09): the `/forex` UI for item 3 above — "Pedir a opinião do Fetha" over
+the latest click's own new ideas (max 20, screen order), the overview and the three verdict
+groups on a successful answer, an open idea's stored verdict shown on reload, the fixed pt-BR
+notices (`no_key` links to `/configuracoes/ia`), and `ForexIdeaRecord`'s per-verdict section. All
+in `forex` (`forex-opinion.ts`, `forex-record-model.ts`'s `forexOpinionRecordRows`,
+`components/forex-opinion.tsx`), wired from `apps/web/src/app/(shell)/forex/page.tsx`, which is
+the only place that imports both `forex` and `decisions`; `forex` keeps not importing `decisions`
+by mirroring the action's result shape structurally instead. "The latest click" means the latest
+user-started "Buscar recomendações" click, not each pass of its own minute-quota retry loop: the
+client unions the `isNew` ids across every ideas step of that one run (same `startedAt`) and
+starts that set over only once a new user-started click begins, so a quota retry's own ideas step
+re-marking the first pass's ideas `isNew: false` never drops them from the fresh set.
+
+`forex_idea_verdicts` carries a `position` column (the idea's own index in the sent list, so a
+reply's `"ideas.<n>"` path maps back to the right idea even when some ids were dropped before the
+call). The per-verdict record (`ForexResearchRepository.record()`) groups each idea's score row
+by that idea's own _latest_ verdict, via `forex`'s own `getForexIdeaRecordByGroup`
+(`ForexIdeasRepository.recordByGroup`), never by reaching into `forex`'s schema from `decisions`
+directly. Before any facts are built, the service drops an idea id that already carries a verdict
+(the request-level check in `requestForexResearch`) and the loader (`ForexIdeasRepository.byIds`)
+additionally drops one that already has a score row (`forex_idea_scores`): once the engine has
+settled an idea, asking Fetha's opinion on it again would double its weight for nothing. The
+client is the one that chooses which ideas are the latest click's own "new" ones
+(`forexIdeaSections`'s `freshIds`, kept in client state independent of the fold into `openIdeas`
+or the action's own `revalidatePath`, so the panel survives both); the server never trusts that
+selection beyond the ids themselves — it re-reads them scoped to the session user and silently
+drops any id that is not the caller's own, already answered, or already scored. The record a
+verdict's facts cite is cut at `scored_at <= signal_at` (`ForexIdeasRepository.recordAt`): a score
+row written after the idea's own signal is excluded from "the strategy's record so far" even when
+the operation it scores closed earlier than the signal — the cut is on when the row was written,
+not on when the position it describes closed. Two concurrent "Pedir a opinião do Fetha" requests
+for the same idea can both pass the service's own "not already verdicted" check before either
+write lands, so the idea is charged against the monthly cap twice and ends up with two verdict
+rows; `ForexResearchRepository.record()` and the screen's own read of a stored verdict
+(`getMyForexVerdicts`) both read each idea's _latest_ verdict, so the screen and the record stay
+consistent, they simply reflect the second answer — this race is accepted rather than closed with
+a lock.
 
 ## Decided here; the owner may revisit
 

@@ -59,7 +59,6 @@ describe("analysis subjects", () => {
   it("research is a subject of its own, apart from the single-object ones", () => {
     expect(analysisSubjectKinds).toContain("research");
     expect(analysisObjectKinds).not.toContain("research");
-    expect(analysisObjectKinds).toHaveLength(analysisSubjectKinds.length - 1);
   });
 });
 

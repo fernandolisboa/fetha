@@ -1,7 +1,9 @@
 import {
   analysisOutputV3Schema,
   filingLabelOutputSchema,
+  forexResearchOutputSchema,
   researchOutputSchema,
+  FOREX_RESEARCH_MAX_OUTPUT_TOKENS,
   RESEARCH_MAX_OUTPUT_TOKENS,
   type FilingLabelInputs,
   type AnalysisInputs,
@@ -12,6 +14,7 @@ import {
 
 import * as analysisV3 from "./analysis/v3";
 import * as filingLabelV1 from "./filing-label/v1";
+import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
 
 export interface AnalysisPrompt {
@@ -46,6 +49,24 @@ export const researchPrompt: ResearchPrompt = {
   maxOutputTokens: RESEARCH_MAX_OUTPUT_TOKENS,
 };
 
+export interface ForexResearchPrompt {
+  version: string;
+  system: string;
+  render: (inputs: AnalysisInputs) => string;
+  // The contract a reply is checked against (docs/adr/0090 section 14).
+  outputSchema: typeof forexResearchOutputSchema;
+  maxOutputTokens: number;
+}
+
+// The prompt of "Pedir a opinião do Fetha" on the forex screen (docs/adr/0090 section 14): one
+// call over all the ideas of a click, same pattern as `researchPrompt` but its own contract,
+// checks and fixtures.
+export const forexResearchPrompt: ForexResearchPrompt = {
+  ...forexResearchV1,
+  outputSchema: forexResearchOutputSchema,
+  maxOutputTokens: FOREX_RESEARCH_MAX_OUTPUT_TOKENS,
+};
+
 // The 5.5-generation id of each family: the floor `apps/web`'s model
 // resolver never returns anything older than, and what every call falls
 // back to when the Models API is unreachable or no key is configured
@@ -69,6 +90,9 @@ export const defaultAnalysisFamilies: Record<AnalysisSubjectKind, ModelFamily> =
   suggestion: "opus",
   // Opus judges ideas that put capital at stake, like a suggestion's own analysis (docs/adr/0076).
   research: "opus",
+  // Same reasoning as `research` (docs/adr/0090 section 14): a forex idea also puts capital at
+  // stake, even though the module itself places no order.
+  forex_research: "opus",
 };
 
 export interface FilingLabelPrompt {

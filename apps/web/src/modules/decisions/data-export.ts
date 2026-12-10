@@ -9,6 +9,7 @@ import {
   analysisScores,
   decisions,
   decisionScores,
+  forexIdeaVerdicts,
   researchIdeas,
   researchIdeaScores,
   suggestionResearches,
@@ -25,6 +26,7 @@ export class DecisionsDataExport extends UserScopedRepository {
       researches,
       ideas,
       ideaScores,
+      verdicts,
     ] = await Promise.all([
       this.db.select().from(decisions).where(eq(decisions.userId, this.userId)),
       this.db.select().from(decisionScores).where(eq(decisionScores.userId, this.userId)),
@@ -37,6 +39,7 @@ export class DecisionsDataExport extends UserScopedRepository {
         .where(eq(suggestionResearches.userId, this.userId)),
       this.db.select().from(researchIdeas).where(eq(researchIdeas.userId, this.userId)),
       this.db.select().from(researchIdeaScores).where(eq(researchIdeaScores.userId, this.userId)),
+      this.db.select().from(forexIdeaVerdicts).where(eq(forexIdeaVerdicts.userId, this.userId)),
     ]);
     return {
       decisions: ownDecisions,
@@ -47,6 +50,7 @@ export class DecisionsDataExport extends UserScopedRepository {
       suggestion_researches: researches,
       research_ideas: ideas,
       research_idea_scores: ideaScores,
+      forex_idea_verdicts: verdicts,
     };
   }
 }

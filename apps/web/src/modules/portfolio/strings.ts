@@ -133,11 +133,13 @@ const en = {
     },
     markedAt: "marked at",
     importSpreadsheet: "Import B3 spreadsheet",
+    importCashSpreadsheet: "Import proventos",
     recordFill: "Record fill",
     stats: {
       equity: "Equity",
       cash: "Cash",
       cashSub: "declared capital plus fills",
+      cashSubPaper: "starting cash plus fills",
       unrealizedPnl: "Unrealized P&L",
       delta: "Delta",
       theta: "Theta",
@@ -218,7 +220,13 @@ const en = {
       operation: "Operation",
       buy: "Buy",
       sell: "Sell",
-      sources: { manual: "manual", b3_import: "B3", settlement: "settlement" },
+      sources: {
+        manual: "manual",
+        b3_import: "B3",
+        settlement: "settlement",
+        paper: "simulated",
+        paper_backdated: "backdated",
+      },
       select: "Select fill",
       groupNew: "Group into new operation",
       addTo: "Add to operation",
@@ -226,6 +234,19 @@ const en = {
       delete: "Delete",
       selected: "selected",
       unassigned: "—",
+    },
+    distributions: {
+      title: "Distributions",
+      empty: "No dividend, JCP or FII income credited to this portfolio yet.",
+      month: "Month",
+      instrument: "Instrument",
+      kind: "Kind",
+      amount: "Amount",
+      kinds: {
+        dividend: "Dividend",
+        jcp: "JCP",
+        income: "FII income",
+      },
     },
     importDialog: {
       title: "Import B3 spreadsheet",
@@ -237,6 +258,25 @@ const en = {
         `${String(inserted)} fills imported, ${String(already)} already imported.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
+    },
+    importCashDialog: {
+      title: "Import proventos",
+      description:
+        "The Movimentação export (.xlsx) from B3's investor area: dividends, JCP and FII income credited to your account. Re-importing the same file adds nothing twice.",
+      file: "Spreadsheet",
+      submit: "Import",
+      result: (inserted: number, already: number) =>
+        `${String(inserted)} entries imported, ${String(already)} already imported.`,
+      skipped: (debit: number, unsupported: number) =>
+        `Skipped: ${String(debit)} debit rows, ${String(unsupported)} rows that are not dividends, JCP or FII income.`,
+      errors: {
+        no_file: "Pick a spreadsheet to import.",
+        too_large: "The file is larger than 1 MB; export a shorter period.",
+        not_xlsx: "This file is not an .xlsx workbook.",
+        missing_columns: "The spreadsheet does not have the Movimentação export's columns.",
+        invalid_row: (row: number) => `Row ${String(row)} could not be read; nothing was imported.`,
+        rate_limited: "Too many changes in a short time. Try again in a moment.",
+      },
     },
     recordDialog: {
       title: "Record fill",
@@ -264,6 +304,8 @@ const en = {
       unknown_series: "An option series is unknown to the reference data.",
       mixed_underlyings: "The selected fills span more than one underlying.",
       mixed_expiries: "The selected options have different expiries.",
+      mixed_backdated:
+        "Backdated fills can only join an operation that is already a backdated study.",
       empty: "Pick at least one fill.",
       no_proposal: "There is no settlement to confirm for this operation.",
       invalid_choice: "Pick an allowed outcome for every leg.",
@@ -281,6 +323,13 @@ const en = {
         `Rolling would put two legs on the same series (${ticker}).`,
       strike_width_changed: "Rolling would change the strike width between the legs.",
       unpriceable: "Could not price the roll with the current data.",
+      unpriced: "No reference close to start from for this instrument.",
+      not_paper_session:
+        "A simulated portfolio only takes fills on today's session once it has opened, otherwise on the latest closed session. Refresh the page and try again.",
+      cap_reached: "You already have 10 active simulated portfolios; archive or delete one first.",
+      no_session: "No closed trading session yet to take a reference close from.",
+      price_required:
+        "Type the price: there is no current close for this instrument to stand for it.",
     },
   },
   roll: {
@@ -328,6 +377,165 @@ const en = {
       open: "Open",
     },
   },
+  portfolios: {
+    switcherLabel: "Portfolio",
+    real: "Real",
+    paperMarker: "Simulated",
+    paperNotice:
+      "Simulated portfolio: its fills never reach the real portfolio, and its decisions stay out of your track record.",
+    archivedGroup: "Archived",
+    startingCash: "Starting cash",
+    create: "New simulated portfolio",
+    createTitle: "New simulated portfolio",
+    createDescription:
+      "A ledger of its own for trying an idea out: same fills, operations and settlement as the real one, marked against the same closes.",
+    name: "Name",
+    namePlaceholder: "e.g. Covered calls on banks",
+    startingCashHint: "In reais. The risk profile's limits apply as fractions of this amount.",
+    submitCreate: "Create",
+    rename: "Rename",
+    renameTitle: "Rename simulated portfolio",
+    submitRename: "Save name",
+    archive: "Archive",
+    restore: "Restore",
+    delete: "Delete",
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteDescription:
+      "Every fill, operation and journal decision of this simulated portfolio goes too. This cannot be undone; archive it instead to keep it.",
+    confirmDelete: "Delete for good",
+    cancel: "Cancel",
+    settleAll: "Confirm all",
+    settleAllResult: (settled: number, failed: number) =>
+      failed === 0
+        ? `${String(settled)} settlements confirmed.`
+        : `${String(settled)} settlements confirmed; ${String(failed)} need review one by one.`,
+    paperFillHint:
+      "Blank price and costs take the latest closed session's reference close and the default cost model.",
+    referenceClose: (price: string, session: string) => `Reference close ${price} on ${session}`,
+    estimatedCosts: (costs: string) => `estimated costs ${costs}`,
+    priceRequiredHint:
+      "No current close to stand for the price (today's session has opened, or the series did not trade at the latest close): type the price you would trade at; blank costs still come from the default cost model.",
+    lastClose: (price: string, session: string) => `Last close ${price} on ${session}`,
+    simulate: {
+      action: "Simulate",
+      title: "Simulate this operation",
+      pricesRequired:
+        "Type each leg's price: today's session has opened, or a leg did not trade at the latest close, so there is no current close to stand for it.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `${side === "buy" ? "Buy" : "Sell"} ${String(quantity)} ${ticker}: price`,
+      description:
+        "Records every leg as a simulated fill at the latest closed session's reference close (once today's session has opened, at the price you type), with the default cost model's costs, grouped into one operation.",
+      target: "Simulated portfolio",
+      newTarget: "New simulated portfolio",
+      submit: "Simulate",
+      done: "Simulated.",
+      open: "Open the portfolio",
+      errors: {
+        invalid_input: "Check the name and the starting cash.",
+        not_found: "That simulated portfolio is no longer available.",
+        cap_reached:
+          "You already have 10 active simulated portfolios; archive or delete one first.",
+        no_session: "No closed trading session yet to take a reference close from.",
+        unpriced: "One of the legs has no reference close to start from.",
+        rate_limited: "Too many simulations in a short time. Try again in a moment.",
+        other: "Could not record this simulation with the current data.",
+      },
+    },
+  },
+  backdated: {
+    action: "Simulate in the past",
+    builderAction: "Simulate from…",
+    title: "Backdated simulation",
+    builderTitle: "Simulate from a past session",
+    description:
+      "Books the trade at a past session's reference close, with the default cost model's costs. Without an exit session, the operation stays open through today.",
+    builderDescription:
+      "Books this structure's legs at a past session's reference prices, with the default cost model's costs. Without an exit session, the operation stays open through today.",
+    asset: "Asset",
+    assetPlaceholder: "Pick a ticker or series",
+    assetSearch: "Ticker or series",
+    searching: "Searching…",
+    searchEmpty: "Nothing found.",
+    searchError: "The search failed. Try again.",
+    searchRateLimited: "Too many searches. Wait a moment.",
+    stocks: "Assets",
+    options: "Options",
+    side: "Side",
+    buy: "Buy",
+    sell: "Sell",
+    quantity: "Quantity",
+    entry: "Entry session",
+    exit: "Exit session",
+    exitHint: "Optional. Empty keeps the operation open.",
+    range: (first: string, last: string) => `From ${first} to ${last}.`,
+    legs: "Legs",
+    submit: "Simulate",
+    done: "Backdated simulation recorded.",
+    entryPrice: "Entry",
+    exitPrice: "Exit",
+    atClose: "at the close",
+    atFairValue: "no trade that day; priced at fair value",
+    open: "Open the portfolio",
+    errors: {
+      invalid_input:
+        "Check the asset, the quantity, the dates and, for a new portfolio, the name and starting cash.",
+      not_found: "That simulated portfolio is no longer available.",
+      cap_reached: "You already have 10 active simulated portfolios; archive or delete one first.",
+      rate_limited: "Too many simulations in a short time. Try again in a moment.",
+      no_session: "No closed trading session in the reference data yet.",
+      before_history: "There is no market data before the first session; pick a later date.",
+      not_a_session: "That date was not a trading session. Pick a B3 business day.",
+      not_in_past:
+        "The date must be before today's session. To trade from today on, record a fill in the simulated portfolio.",
+      exit_not_after_entry: "The exit must come after the entry.",
+      exit_after_expiry: "The exit falls after the option's expiry; pick a date up to the expiry.",
+      unpriced:
+        "One of the legs has no reference price on that date, neither a close nor a fair value.",
+      unknown_instrument: "This asset is not in the reference data on that date.",
+      mixed_underlyings: "Every leg must share the same underlying.",
+      mixed_expiries: "Every option leg must share the same expiry.",
+      fractional_exit:
+        "A corporate action between entry and exit leaves a fraction of a share to sell; adjust the quantity.",
+      index_stock_leg: "A market index cannot be traded as a stock leg.",
+      other: "Could not record this simulation with the current data.",
+    },
+  },
+  equityCurve: {
+    title: "Equity curve",
+    subtitle: "Per session, marked with the data as they stood at each close.",
+    equity: "Equity",
+    cdi: "CDI",
+    ibov: "Ibovespa",
+    drawdown: "Drawdown",
+    cash: "Cash",
+    pnl: "P&L",
+    maxDrawdown: "Max drawdown",
+    asOf: (date: string) => `on ${date}`,
+    sessions: (count: number) => `${String(count)} ${count === 1 ? "session" : "sessions"}`,
+    missing: {
+      cdi: "CDI is left out: no rate on record for part of the period.",
+      ibov: "Ibovespa is left out: no close on record for the first session.",
+    },
+    splitWarning: "Possible split with no factor on record",
+    pendingSettlement: (date: string) =>
+      `Settlement pending since ${date}: confirm it on the Carteira. Until then the expired option is out of the curve.`,
+    splitWarningItem: (ticker: string, date: string) => `${ticker} on ${date}`,
+    empty: "The curve appears once the portfolio has a fill on a closed session.",
+    chartLabel: "Equity curve with CDI and Ibovespa",
+    drawdownLabel: "Drawdown from the running peak",
+    retry: "Try again",
+    errors: {
+      unpriced: (date: string) =>
+        `Could not mark the portfolio on ${date}: a position has no reference price.`,
+      unavailable: "The market data for this curve is not available right now.",
+      too_large:
+        "This portfolio spans more than 20 assets, too many for one curve. Split it across simulated portfolios.",
+      rate_limited: "Too many curve requests in a short time. Try again in a moment.",
+      not_found: "This simulated portfolio is no longer available.",
+      other: "Could not load the equity curve.",
+    },
+  },
+  retroactive: "Backdated",
   list: {
     title: "Contemplated operations",
     newOperation: "New operation",
@@ -494,11 +702,13 @@ const ptBR = {
     },
     markedAt: "marcada em",
     importSpreadsheet: "Importar planilha da B3",
+    importCashSpreadsheet: "Importar proventos",
     recordFill: "Registrar execução",
     stats: {
       equity: "Patrimônio",
       cash: "Caixa",
       cashSub: "capital declarado mais execuções",
+      cashSubPaper: "caixa inicial mais execuções",
       unrealizedPnl: "Resultado não realizado",
       delta: "Delta",
       theta: "Theta",
@@ -579,7 +789,13 @@ const ptBR = {
       operation: "Operação",
       buy: "Compra",
       sell: "Venda",
-      sources: { manual: "manual", b3_import: "B3", settlement: "liquidação" },
+      sources: {
+        manual: "manual",
+        b3_import: "B3",
+        settlement: "liquidação",
+        paper: "simulada",
+        paper_backdated: "retroativa",
+      },
       select: "Selecionar execução",
       groupNew: "Agrupar em nova operação",
       addTo: "Adicionar à operação",
@@ -587,6 +803,19 @@ const ptBR = {
       delete: "Excluir",
       selected: "selecionadas",
       unassigned: "—",
+    },
+    distributions: {
+      title: "Proventos",
+      empty: "Ainda não há dividendo, JCP ou rendimento de FII creditado nesta carteira.",
+      month: "Mês",
+      instrument: "Ativo",
+      kind: "Tipo",
+      amount: "Valor",
+      kinds: {
+        dividend: "Dividendo",
+        jcp: "JCP",
+        income: "Rendimento de FII",
+      },
     },
     importDialog: {
       title: "Importar planilha da B3",
@@ -598,6 +827,26 @@ const ptBR = {
         `${String(inserted)} execuções importadas, ${String(already)} já estavam na carteira.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Ignoradas: ${String(exercise)} linhas de exercício (confirme-as na liquidação pendente), ${String(unsupported)} de outros mercados e ${String(indexStockLeg)} de índices de mercado (um índice não tem ações para ter em carteira).`,
+    },
+    importCashDialog: {
+      title: "Importar proventos",
+      description:
+        "O extrato de Movimentação (.xlsx) da Área do Investidor da B3: dividendos, JCP e rendimentos de FII creditados na sua conta. Importar o mesmo arquivo de novo não duplica nada.",
+      file: "Planilha",
+      submit: "Importar",
+      result: (inserted: number, already: number) =>
+        `${String(inserted)} lançamentos importados, ${String(already)} já estavam importados.`,
+      skipped: (debit: number, unsupported: number) =>
+        `Ignoradas: ${String(debit)} linhas de débito e ${String(unsupported)} linhas que não são dividendo, JCP ou rendimento de FII.`,
+      errors: {
+        no_file: "Escolha uma planilha para importar.",
+        too_large: "O arquivo passa de 1 MB; exporte um período menor.",
+        not_xlsx: "Este arquivo não é uma planilha .xlsx.",
+        missing_columns: "A planilha não tem as colunas do extrato de Movimentação.",
+        invalid_row: (row: number) =>
+          `Não foi possível ler a linha ${String(row)}; nada foi importado.`,
+        rate_limited: "Muitas alterações em pouco tempo. Tente de novo em um instante.",
+      },
     },
     recordDialog: {
       title: "Registrar execução",
@@ -626,6 +875,8 @@ const ptBR = {
       unknown_series: "Uma série de opção não está nos dados de referência.",
       mixed_underlyings: "As execuções selecionadas têm mais de um ativo-objeto.",
       mixed_expiries: "As opções selecionadas vencem em datas diferentes.",
+      mixed_backdated:
+        "Execuções retroativas só entram numa operação que já seja um estudo retroativo.",
       empty: "Escolha ao menos uma execução.",
       no_proposal: "Não há liquidação a confirmar nesta operação.",
       invalid_choice: "Escolha um resultado permitido para cada perna.",
@@ -643,6 +894,14 @@ const ptBR = {
         `A rolagem colocaria duas pernas na mesma série (${ticker}).`,
       strike_width_changed: "A rolagem mudaria a distância entre os strikes das pernas.",
       unpriceable: "Não foi possível precificar a rolagem com os dados atuais.",
+      unpriced: "Não há fechamento de referência para este ativo.",
+      not_paper_session:
+        "Uma carteira simulada só aceita execuções no pregão de hoje, depois que ele abre; antes disso, no último pregão fechado. Atualize a página e tente de novo.",
+      cap_reached:
+        "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
+      no_session: "Ainda não há um pregão encerrado para servir de referência.",
+      price_required:
+        "Informe o preço: não há um fechamento atual que sirva de referência para este ativo.",
     },
   },
   roll: {
@@ -690,6 +949,169 @@ const ptBR = {
       open: "Em aberto",
     },
   },
+  portfolios: {
+    switcherLabel: "Carteira",
+    real: "Real",
+    paperMarker: "Simulada",
+    paperNotice:
+      "Carteira simulada: as execuções daqui nunca entram na carteira real, e as decisões ficam fora do seu histórico de acertos.",
+    archivedGroup: "Arquivadas",
+    startingCash: "Caixa inicial",
+    create: "Nova carteira simulada",
+    createTitle: "Nova carteira simulada",
+    createDescription:
+      "Uma carteira à parte para testar ideias: as mesmas execuções, operações e liquidações da carteira real, marcadas pelos mesmos fechamentos.",
+    name: "Nome",
+    namePlaceholder: "ex.: Venda coberta em bancos",
+    startingCashHint: "Em reais. Os limites do perfil de risco valem como frações deste valor.",
+    submitCreate: "Criar",
+    rename: "Renomear",
+    renameTitle: "Renomear carteira simulada",
+    submitRename: "Salvar nome",
+    archive: "Arquivar",
+    restore: "Reativar",
+    delete: "Excluir",
+    deleteTitle: (name: string) => `Excluir ${name}?`,
+    deleteDescription:
+      "Todas as execuções, operações e decisões do diário desta carteira simulada vão junto, sem volta. Para guardá-la, arquive em vez de excluir.",
+    confirmDelete: "Excluir de vez",
+    cancel: "Cancelar",
+    settleAll: "Confirmar tudo",
+    settleAllResult: (settled: number, failed: number) =>
+      failed === 0
+        ? `${String(settled)} ${settled === 1 ? "liquidação confirmada" : "liquidações confirmadas"}.`
+        : `${String(settled)} confirmadas; ${String(failed)} ${failed === 1 ? "precisa" : "precisam"} de revisão uma a uma.`,
+    paperFillHint:
+      "Com preço e custos em branco, valem o fechamento de referência do último pregão e o modelo de custos padrão.",
+    referenceClose: (price: string, session: string) =>
+      `Fechamento de referência ${price} em ${session}`,
+    estimatedCosts: (costs: string) => `custos estimados ${costs}`,
+    priceRequiredHint:
+      "Não há um fechamento atual que sirva de referência (o pregão de hoje já abriu ou a série não negociou no último pregão): informe o preço a que você operaria. Custos em branco seguem o modelo de custos padrão.",
+    lastClose: (price: string, session: string) => `Último fechamento ${price} em ${session}`,
+    simulate: {
+      action: "Simular",
+      title: "Simular esta operação",
+      pricesRequired:
+        "Informe o preço de cada perna: o pregão de hoje já abriu ou alguma perna não negociou no último pregão, então não há um fechamento atual que sirva de referência.",
+      legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
+        `Preço para ${side === "buy" ? "comprar" : "vender"} ${String(quantity)} ${ticker}`,
+      description:
+        "Registra cada perna como execução simulada pelo fechamento de referência do último pregão (com o pregão de hoje aberto, pelo preço que você informar) e com os custos do modelo padrão, tudo agrupado numa operação.",
+      target: "Carteira simulada",
+      newTarget: "Nova carteira simulada",
+      submit: "Simular",
+      done: "Simulação registrada.",
+      open: "Abrir a carteira",
+      errors: {
+        invalid_input: "Confira o nome e o caixa inicial.",
+        not_found: "Essa carteira simulada não está mais disponível.",
+        cap_reached:
+          "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
+        no_session: "Ainda não há um pregão encerrado para servir de referência.",
+        unpriced: "Falta o fechamento de referência de uma das pernas.",
+        rate_limited: "Muitas simulações em pouco tempo. Tente de novo em instantes.",
+        other: "Não foi possível registrar esta simulação com os dados atuais.",
+      },
+    },
+  },
+  backdated: {
+    action: "Simular no passado",
+    builderAction: "Simular a partir de…",
+    title: "Simulação retroativa",
+    builderTitle: "Simular a partir de uma data passada",
+    description:
+      "Registra a operação pelo fechamento de referência de um pregão passado, com os custos do modelo padrão. Sem data de saída, ela segue aberta até hoje.",
+    builderDescription:
+      "Registra as pernas desta estrutura pelos preços de referência de um pregão passado, com os custos do modelo padrão. Sem data de saída, a operação segue aberta até hoje.",
+    asset: "Ativo",
+    assetPlaceholder: "Escolha um ticker ou série",
+    assetSearch: "Ticker ou série",
+    searching: "Buscando…",
+    searchEmpty: "Nada encontrado.",
+    searchError: "A busca falhou. Tente de novo.",
+    searchRateLimited: "Muitas buscas seguidas. Aguarde um instante.",
+    stocks: "Ativos",
+    options: "Opções",
+    side: "Lado",
+    buy: "Compra",
+    sell: "Venda",
+    quantity: "Quantidade",
+    entry: "Pregão de entrada",
+    exit: "Pregão de saída",
+    exitHint: "Opcional. Em branco, a operação continua aberta.",
+    range: (first: string, last: string) => `De ${first} a ${last}.`,
+    legs: "Pernas",
+    submit: "Simular",
+    done: "Simulação retroativa registrada.",
+    entryPrice: "Entrada",
+    exitPrice: "Saída",
+    atClose: "pelo fechamento",
+    atFairValue: "sem negócio no dia; preço pelo valor justo",
+    open: "Abrir a carteira",
+    errors: {
+      invalid_input:
+        "Confira o ativo, a quantidade, as datas e, se a carteira for nova, o nome e o caixa inicial.",
+      not_found: "Essa carteira simulada não está mais disponível.",
+      cap_reached:
+        "Você já tem 10 carteiras simuladas ativas; arquive ou exclua uma antes de criar outra.",
+      rate_limited: "Muitas simulações em pouco tempo. Tente de novo em instantes.",
+      no_session: "Ainda não há pregão encerrado nos dados de referência.",
+      before_history:
+        "Não há dados de mercado antes do primeiro pregão; escolha uma data posterior.",
+      not_a_session: "Não houve pregão nessa data. Escolha um dia útil da B3.",
+      not_in_past:
+        "A data precisa ser anterior ao pregão de hoje. Para operar a partir de hoje, registre a execução na carteira simulada.",
+      exit_not_after_entry: "A saída precisa ser depois da entrada.",
+      exit_after_expiry:
+        "A saída cai depois do vencimento da opção; escolha uma data até o vencimento.",
+      unpriced:
+        "Uma das pernas não tem preço de referência nessa data: nem fechamento, nem valor justo.",
+      unknown_instrument: "Esse ativo não aparece nos dados de referência nessa data.",
+      mixed_underlyings: "Todas as pernas precisam ter o mesmo ativo-objeto.",
+      mixed_expiries: "Todas as opções precisam ter o mesmo vencimento.",
+      fractional_exit:
+        "Um evento corporativo entre a entrada e a saída deixaria fração de ação para vender; ajuste a quantidade.",
+      index_stock_leg: "Um índice de mercado não pode ser negociado como perna de ação.",
+      other: "Não foi possível registrar esta simulação com os dados atuais.",
+    },
+  },
+  equityCurve: {
+    title: "Curva de patrimônio",
+    subtitle: "Pregão a pregão, com os dados como estavam em cada fechamento.",
+    equity: "Patrimônio",
+    cdi: "CDI",
+    ibov: "Ibovespa",
+    drawdown: "Drawdown",
+    cash: "Caixa",
+    pnl: "Resultado",
+    maxDrawdown: "Drawdown máximo",
+    asOf: (date: string) => `em ${date}`,
+    sessions: (count: number) => `${String(count)} ${count === 1 ? "pregão" : "pregões"}`,
+    missing: {
+      cdi: "O CDI ficou de fora: falta a taxa de parte do período.",
+      ibov: "O Ibovespa ficou de fora: falta o fechamento do primeiro pregão.",
+    },
+    splitWarning: "Possível desdobramento sem fator cadastrado",
+    pendingSettlement: (date: string) =>
+      `Liquidação pendente desde ${date}: confirme na Carteira. Até lá, a opção vencida fica fora da curva.`,
+    splitWarningItem: (ticker: string, date: string) => `${ticker} em ${date}`,
+    empty: "A curva aparece assim que a carteira tiver uma execução num pregão encerrado.",
+    chartLabel: "Curva de patrimônio com CDI e Ibovespa",
+    drawdownLabel: "Drawdown a partir do pico",
+    retry: "Tentar de novo",
+    errors: {
+      unpriced: (date: string) =>
+        `Não foi possível marcar a carteira em ${date}: uma posição está sem preço de referência.`,
+      unavailable: "Os dados de mercado desta curva não estão disponíveis agora.",
+      too_large:
+        "Esta carteira reúne mais de 20 ativos, demais para uma só curva. Divida-a entre carteiras simuladas.",
+      rate_limited: "Muitas consultas à curva em pouco tempo. Tente de novo em instantes.",
+      not_found: "Essa carteira simulada não está mais disponível.",
+      other: "Não foi possível carregar a curva de patrimônio.",
+    },
+  },
+  retroactive: "Retroativa",
   list: {
     title: "Operações contempladas",
     newOperation: "Nova operação",

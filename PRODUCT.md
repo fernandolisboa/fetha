@@ -83,8 +83,10 @@ leverage, slippage, spreads); the reference strategies (trend following, Donchia
 reversion), each with its rules, its sources, its evidence ("evidência fraca" said in words) and
 where it departs from the source; and a risk notice that is always on screen: leveraged forex
 loses money for most retail traders (ESMA, 2018), and no forex or CFD offer is registered with
-the CVM. Recommendations on demand, each stored and scored at its own exit, and an optional AI
-verdict on them are the next steps (ADR-0090).
+the CVM. "Buscar recomendações" runs signal checks for each enabled strategy × pair and shows the
+sized ideas; each idea is stored and scored by the engine at its own exit, and a record shows how
+they aged, with a count per reason and an average pnl per idea (ADR-0090). An optional AI verdict
+on the ideas is a next step.
 
 What it is not: no order, no broker connection, no real money. The study account is fictitious
 and every figure is the engine's. On desktop a "Forex" entry joins the navigation once the user

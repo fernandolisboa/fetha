@@ -15,23 +15,33 @@ import {
   analysisScores,
   decisions,
   decisionScores,
+  forexIdeaVerdicts,
   researchIdeas,
   researchIdeaScores,
   suggestionResearches,
 } from "@/modules/decisions/schema";
 import {
+  cashEntries,
   contemplatedOperations,
   fills,
   operations,
+  portfolios,
+  rebalanceProposals,
+  rebalanceTargets,
   riskProfiles,
 } from "@/modules/portfolio/schema";
+import { buildFixtureIdea } from "@/modules/forex/forex-idea-test-support";
 import { sealProviderKey } from "@/modules/forex/key-box";
 import {
   forexBackfillState,
+  forexBacktestSummaries,
   forexCandles,
+  forexIdeaScores,
+  forexIdeas,
   forexInstrumentSpecs,
   forexProviderCalls,
   forexSettings,
+  forexSummaryRateLimit,
 } from "@/modules/forex/schema";
 import { lessonProgress } from "@/modules/learning/schema";
 import { operationPlanRules, planSignals } from "@/modules/plans/schema";
@@ -189,6 +199,88 @@ export async function seedUserFootprint(
     exhaustedBefore: new Date("2026-12-01T22:00:00Z"),
     checkedAt: at,
   });
+  await db.insert(forexBacktestSummaries).values({
+    userId,
+    strategyId: "fx-trend-sma-50-200",
+    pair: "EURUSD",
+    source: "twelve_data",
+    definitionDigest: `digest-${tag}`,
+    settingsDigest: `digest-${tag}`,
+    periodFrom: "2026-01-02",
+    periodTo: "2026-09-25",
+    dataThrough: at,
+    summary: {
+      period: { from: "2026-01-02", to: "2026-09-25" },
+      dataThrough: at.toISOString(),
+      config: {
+        capitalMinor: 1_000_000,
+        currency: "USD",
+        fraction: "0.02",
+        spreadPips: "1",
+        slippagePips: "0.5",
+        swapRatesGiven: true,
+      },
+      metrics: {
+        sessions: 180,
+        operations: 4,
+        totalReturn: "0.04",
+        cagr: "0.08",
+        maxDrawdown: "0.03",
+        sharpe: "1.1",
+        winRate: "0.5",
+        profitFactor: "1.5",
+        exposure: "0.5",
+        stopOuts: 1,
+        spread: { currency: "USD", minorUnits: 400 },
+        slippage: { currency: "USD", minorUnits: 100 },
+        swap: { currency: "USD", minorUnits: -150 },
+      },
+      walkForward: [],
+      operations: 4,
+      missedEntries: 0,
+      notes: [],
+    } as never,
+    engineVersion: "footprint",
+  });
+  await db.insert(forexSummaryRateLimit).values({
+    userId,
+    windowStart: at,
+    count: 1,
+  });
+  const fixtureIdea = await buildFixtureIdea({ strategyId: `footprint-${tag}` });
+  const forexIdea = only(
+    await db
+      .insert(forexIdeas)
+      .values({
+        userId,
+        strategyId: fixtureIdea.strategyId,
+        definition: fixtureIdea.definition,
+        definitionDigest: fixtureIdea.definitionDigest,
+        pair: fixtureIdea.pair,
+        timeframe: fixtureIdea.timeframe,
+        side: fixtureIdea.side,
+        signalAt: new Date(fixtureIdea.signalAt),
+        signalSession: fixtureIdea.signalSession,
+        signalBar: fixtureIdea.signalBar,
+        source: fixtureIdea.source,
+        settings: fixtureIdea.settings,
+        signal: fixtureIdea.signal,
+        pricing: fixtureIdea.pricing,
+        pricingBrl: fixtureIdea.pricingBrl,
+        timeLimitBars: fixtureIdea.timeLimit.bars,
+        timeLimitEndSession: fixtureIdea.timeLimit.endSession,
+        timeLimitEndAt: new Date(fixtureIdea.timeLimit.endAt),
+        engineVersion: fixtureIdea.engineVersion,
+      })
+      .returning({ id: forexIdeas.id }),
+  );
+  await db.insert(forexIdeaScores).values({
+    ideaId: forexIdea.id,
+    userId,
+    outcome: "not_filled",
+    missedReason: "conflicting_sides",
+    engineVersion: fixtureIdea.engineVersion,
+  });
 
   const strategy = only(
     await db
@@ -274,14 +366,30 @@ export async function seedUserFootprint(
   await db
     .insert(riskProfiles)
     .values({ userId, declaredCapital: 10_000_000, limits: {} as never });
+  const portfolio = only(
+    await db
+      .insert(portfolios)
+      .values({ userId, kind: "real", name: "Real" })
+      .returning({ id: portfolios.id }),
+  );
+  await db
+    .insert(portfolios)
+    .values({ userId, kind: "paper", name: "Footprint", startingCashCentavos: 5_000_000 });
   const operation = only(
     await db
       .insert(operations)
-      .values({ userId, underlying: "PETR4", status: "open", openedAt: "2026-09-25" })
+      .values({
+        userId,
+        portfolioId: portfolio.id,
+        underlying: "PETR4",
+        status: "open",
+        openedAt: "2026-09-25",
+      })
       .returning({ id: operations.id }),
   );
   await db.insert(fills).values({
     userId,
+    portfolioId: portfolio.id,
     ticker: "PETR4",
     assetClass: "stock",
     side: "buy",
@@ -290,6 +398,18 @@ export async function seedUserFootprint(
     session: "2026-09-25",
     source: "manual",
     operationId: operation.id,
+  });
+  await db.insert(cashEntries).values({
+    userId,
+    portfolioId: portfolio.id,
+    ticker: "PETR4",
+    kind: "dividend",
+    creditedOn: "2026-09-25",
+    quantity: 100,
+    amountPerShare: "0.47",
+    amountCentavos: 4700,
+    institution: "XP",
+    importKey: `footprint-${userId}`,
   });
   const planRules = only(
     await db
@@ -315,6 +435,24 @@ export async function seedUserFootprint(
     kind: "expiry_near",
     session: "2026-09-25",
     at: new Date("2026-09-25T20:00:00.000Z"),
+  });
+  await db.insert(rebalanceTargets).values({
+    userId,
+    portfolioId: portfolio.id,
+    assets: [{ ticker: "PETR4", weight: "1.000000" }],
+    cashWeight: "0",
+    calendar: "annual",
+    minimumTradeCentavos: 0,
+    mode: "sell_and_buy",
+    lots: "round_lot_and_fractional",
+  });
+  await db.insert(rebalanceProposals).values({
+    userId,
+    portfolioId: portfolio.id,
+    session: "2026-09-25",
+    trigger: "calendar",
+    proposal: {},
+    engineVersion: "footprint",
   });
 
   await db.insert(backtestRuns).values({
@@ -502,6 +640,47 @@ export async function seedUserFootprint(
     ...decisionBase,
     originKind: "research_idea",
     researchIdeaId: researchIdea.id,
+  });
+
+  const forexResearchRequest = only(
+    await db
+      .insert(analysisRequests)
+      .values({
+        userId,
+        subjectKind: "forex_research",
+        subjectId: `footprint-${tag}`,
+        inputs: { subject: "forex_research", facts: { ideas: [] } },
+        promptVersion: "forex-research@1",
+        model: "footprint",
+      })
+      .returning({ id: analysisRequests.id }),
+  );
+  await db.insert(analysisResults).values({
+    userId,
+    requestId: forexResearchRequest.id,
+    outcome: "accepted",
+    output: {
+      overview: "footprint",
+      ideas: [
+        {
+          idea: "ideas.0",
+          verdict: "enter",
+          justification: "footprint",
+          alerts: [],
+          inputsCited: ["ideas.0"],
+        },
+      ],
+    },
+  });
+  await db.insert(forexIdeaVerdicts).values({
+    userId,
+    analysisRequestId: forexResearchRequest.id,
+    ideaId: forexIdea.id,
+    position: 0,
+    verdict: "enter",
+    justification: "footprint",
+    alerts: [],
+    inputsCited: ["ideas.0"],
   });
 
   return { strategyId, strategyVersionId, cleanup: seen.cleanup };

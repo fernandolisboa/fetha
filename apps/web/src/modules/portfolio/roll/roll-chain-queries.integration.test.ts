@@ -6,13 +6,14 @@ import {
   type SessionDate,
 } from "@fetha/contracts";
 
+import { realLedger } from "@/db/test/portfolio";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
 import { holdingKey } from "../bookkeeping";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
-import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
+import type { NewFill, PlanFromFills } from "../portfolio-repository";
 
 import { rollChainFor } from "./roll-chain-queries";
 
@@ -102,7 +103,7 @@ describe("rollChainFor", () => {
   it("nets a roll's own closing-plus-opening cash, and carries the still-open last link's own opening premium into the running total", async () => {
     const db = getDb();
     const owner = await insertUser("chain-happy");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill({ price: decimalStringSchema.parse("2.00") })]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -150,7 +151,7 @@ describe("rollChainFor", () => {
   it("nets a covered call's roll from its option fills only, never the stock leg's own purchase", async () => {
     const db = getDb();
     const owner = await insertUser("chain-covered-call");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([stockFill(), shortCallFill()]);
     const inserted = await repository.listFills();
     const grouped = await repository.group(
@@ -202,7 +203,7 @@ describe("rollChainFor", () => {
   it("is readable from any link in the chain, not only the newest", async () => {
     const db = getDb();
     const owner = await insertUser("chain-any-link");
-    const repository = new PortfolioRepository(db, owner);
+    const repository = await realLedger(db, owner);
     await repository.insertFills([shortCallFill()]);
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
@@ -235,7 +236,7 @@ describe("rollChainFor isolation", () => {
   it("user B sees nothing of user A's roll chain", async () => {
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("chain-iso-a"), insertUser("chain-iso-b")]);
-    const repositoryA = new PortfolioRepository(db, a);
+    const repositoryA = await realLedger(db, a);
     await repositoryA.insertFills([shortCallFill()]);
     const [aFill] = await repositoryA.listFills();
     if (!aFill) throw new Error("fixture setup failed");

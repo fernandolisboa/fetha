@@ -28,6 +28,7 @@ import { priceOperationLegs } from "./engine-client";
 import { OperationsRepository } from "./operations-repository";
 import { priceOperationNow } from "./price-now";
 import { countLiveOpenOperations } from "./portfolio-service";
+import { realPortfolioFor } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { validateLegsAgainstStructure } from "./validate-legs";
 
@@ -197,7 +198,7 @@ export async function saveOperationAction(input: {
 
     const [riskProfile, openOperationCount] = await Promise.all([
       currentRiskProfile(),
-      countLiveOpenOperations(getDb(), user, nowInstant()),
+      countLiveOpenOperations(getDb(), user, await realPortfolioFor(getDb(), user), nowInstant()),
     ]);
     const priced = await priceOperationLegs(
       parsed.data.underlying,

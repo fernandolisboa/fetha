@@ -9,17 +9,18 @@ import {
   type AnalysisObjectKind,
   type AnalysisSubjectKind,
   type Confidence,
+  type ForexResearchOutput,
   type ResearchOutput,
   type SessionDate,
   type StoredAnalysisOutput,
   type AnalysisOutlookClaim,
 } from "@fetha/contracts";
 
-import type { Database, Transaction } from "@/db/client";
+import type { Database, Executor, Transaction } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import type { AnalysisReason } from "./analysis-reason";
-import { analysisRequests, analysisResults } from "./schema";
+import { analysisRequests, analysisResults, analysisScores } from "./schema";
 
 export const MONTHLY_ANALYSIS_CAP = 50;
 
@@ -53,7 +54,7 @@ export interface AnalysisClaim {
 
 export interface CompleteAnalysisInput {
   outcome: AnalysisOutcome;
-  output: StoredAnalysisOutput | ResearchOutput | null;
+  output: StoredAnalysisOutput | ResearchOutput | ForexResearchOutput | null;
   reason: AnalysisReason | null;
   model: string | null;
   inputTokens: number | null;
@@ -283,5 +284,46 @@ export class AnalysesRepository extends UserScopedRepository {
       subjectId: row.subjectId,
       claim: toAnalysisClaim(row),
     }));
+  }
+
+  // docs/adr/0085 "Rename, archive, delete": a deleted paper portfolio takes the analyses of its
+  // operations with it, in the caller's transaction (scores and results first: both reference
+  // the request with no action on delete).
+  async discardForPaperOperations(
+    operationIds: readonly string[],
+    executor: Executor,
+  ): Promise<void> {
+    if (operationIds.length === 0) return;
+    const requestIds = (
+      await executor
+        .select({ id: analysisRequests.id })
+        .from(analysisRequests)
+        .where(
+          and(
+            eq(analysisRequests.userId, this.userId),
+            eq(analysisRequests.subjectKind, "held_operation"),
+            inArray(analysisRequests.subjectId, [...operationIds]),
+          ),
+        )
+    ).map((row) => row.id);
+    if (requestIds.length === 0) return;
+    await executor
+      .delete(analysisScores)
+      .where(
+        and(eq(analysisScores.userId, this.userId), inArray(analysisScores.requestId, requestIds)),
+      );
+    await executor
+      .delete(analysisResults)
+      .where(
+        and(
+          eq(analysisResults.userId, this.userId),
+          inArray(analysisResults.requestId, requestIds),
+        ),
+      );
+    await executor
+      .delete(analysisRequests)
+      .where(
+        and(eq(analysisRequests.userId, this.userId), inArray(analysisRequests.id, requestIds)),
+      );
   }
 }

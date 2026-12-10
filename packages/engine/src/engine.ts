@@ -11,6 +11,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  FillAt,
+  FillAtInput,
   ForexAccountValuation,
   ForexCalendar,
   ForexBacktestRun,
@@ -27,9 +29,11 @@ import type {
   PortfolioValuation,
   PriceForexOperationInput,
   PriceOperationInput,
+  ProposeRebalanceInput,
   ProposeSettlementInput,
   RankCompaniesInput,
   Provenance,
+  RebalanceProposal,
   Result,
   RunBacktestInput,
   RunForexBacktestInput,
@@ -43,6 +47,7 @@ import { capabilities as computeCapabilities } from "./internal/capabilities";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
 import { markForexAccount as computeMarkForexAccount } from "./internal/forex/mark-forex-account";
@@ -51,6 +56,7 @@ import { computeImpliedVolatilityIndex } from "./internal/implied-volatility-ind
 import { computeIndicators } from "./internal/indicators-computation";
 import { markToMarket as computeMarkToMarket } from "./internal/mark-to-market";
 import { priceOperation as computePriceOperation } from "./internal/price-operation";
+import { proposeRebalance as computeProposeRebalance } from "./internal/propose-rebalance";
 import { proposeSettlement as computeProposeSettlement } from "./internal/propose-settlement";
 import { rankCompanies as computeRankCompanies } from "./internal/rank-companies";
 import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
@@ -132,6 +138,17 @@ export const engine: Engine = {
     );
   },
 
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
+    return Promise.resolve(
+      computeProposeRebalance(input, {
+        engineVersion: ENGINE_VERSION,
+        pricingModel: pricingModelKind,
+        dataVersion: null,
+        datasetNotes: [],
+      }),
+    );
+  },
+
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>> {
     return Promise.resolve(computePriceForexOperation(input, provenanceBaseFor(input.view)));
   },
@@ -152,5 +169,16 @@ export const engine: Engine = {
 
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
     return Promise.resolve(computeRankCompanies(input));
+  },
+
+  fillAt(input: FillAtInput): FillAt {
+    const price =
+      input.slippage && input.assetClass === "option"
+        ? slippedOptionPrice(input.reference, input.side, input.costModel.optionSlippageRate)
+        : input.reference;
+    return {
+      price,
+      costs: computeFillCosts(input.costModel, price, input.quantity, input.assetClass),
+    };
   },
 };

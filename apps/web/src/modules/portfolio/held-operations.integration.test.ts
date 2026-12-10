@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { realLedger } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -11,7 +12,7 @@ import { nowInstant } from "@/lib/instant";
 import { user } from "@/modules/auth/schema";
 import { holdingKey } from "./bookkeeping";
 import { planOperation } from "./operation-plan";
-import { PortfolioRepository, type PlanFromFills } from "./portfolio-repository";
+import type { PlanFromFills } from "./portfolio-repository";
 
 let currentUser: CurrentUser | null = null;
 
@@ -216,7 +217,7 @@ describe("heldOperationForScoring", () => {
       };
     };
 
-    const repository = new PortfolioRepository(getDb(), owner);
+    const repository = await realLedger(getDb(), owner);
     const result = await repository.roll(
       operationId,
       fillIds,

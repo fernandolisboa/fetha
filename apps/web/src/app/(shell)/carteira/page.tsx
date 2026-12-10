@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { requireUser } from "@/modules/auth";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
   allowedDecisionKinds,
+  deletePaperPortfolioAction,
   defaultHorizonsForHeldOperations,
   defaultHorizonsForOperations,
   getMyAnalysisUsage,
@@ -29,16 +31,43 @@ import { formatBRL } from "@/lib/format/brl";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
+  backdatedSessionBounds,
+  formFromTarget,
   getMyOperations,
   getMyPortfolio,
+  getMyPortfolios,
+  getMyRebalanceTarget,
+  paperBookingSession,
+  paperEntryWindow,
   PortfolioDashboard,
+  RebalanceHistory,
   resolveRollSessionDefault,
   RollAgendaPanel,
   t,
 } from "@/modules/portfolio";
-import { ImportFillsDialog, RecordFillDialog } from "@/modules/portfolio/client";
-import { ExecutePlanDialog, getMyPlanRulesByOperation, t as plansT } from "@/modules/plans";
-import { sessionBefore, tradingSessionForDate } from "@/modules/market-data";
+import {
+  BackdatedSimulationDialog,
+  EquityCurvePanel,
+  ImportCashEntriesDialog,
+  ImportFillsDialog,
+  PaperMarker,
+  PortfolioSwitcher,
+  RebalanceTargetPanel,
+  RecordFillDialog,
+  SimulateDialog,
+} from "@/modules/portfolio/client";
+import {
+  ExecutePlanDialog,
+  getMyPlanRulesByOperation,
+  simulatePlanAction,
+  t as plansT,
+} from "@/modules/plans";
+import {
+  searchOptionSeriesAction,
+  sessionBefore,
+  tradingSessionForDate,
+} from "@/modules/market-data";
+import { searchInstrumentsAction } from "@/modules/watchlist";
 import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 
 function LatestDecision({ decision }: { decision: DecisionListItem }) {
@@ -52,15 +81,33 @@ function LatestDecision({ decision }: { decision: DecisionListItem }) {
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.portfolio}` };
 export const maxDuration = 120;
 
-export default async function PortfolioPage() {
+// `?carteira=<id>` picks one of the user's portfolios (docs/adr/0085 "Carteira UI"); without it,
+// the real one. An id the user does not own is a 404, never another user's data.
+export default async function PortfolioPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ carteira?: string | string[] }>;
+}) {
   await requireUser();
-  const [portfolio, operations, planRulesByOperation] = await Promise.all([
-    getMyPortfolio(),
+  const { carteira } = await searchParams;
+  const [portfolio, portfolios, operations, planRulesByOperation] = await Promise.all([
+    getMyPortfolio(typeof carteira === "string" ? carteira : null),
+    getMyPortfolios(),
     getMyOperations(),
     getMyPlanRulesByOperation(),
   ]);
+  if (!portfolio) notFound();
+  const rebalance = await getMyRebalanceTarget(portfolio.portfolio.id);
+  const paper = portfolio.portfolio.kind === "paper";
+  const paperPortfolios = portfolios
+    .filter((option) => option.kind === "paper" && !option.archivedAt)
+    .map(({ id, name }) => ({ id, name }));
   const today = todaySaoPauloDate();
   const db = getDb();
+  const entryWindow = await paperEntryWindow(db);
+  const paperWindow = paper ? entryWindow : null;
+  const backdatedBounds = entryWindow ? await backdatedSessionBounds(db, entryWindow) : null;
+  const writablePaper = paper && !portfolio.portfolio.archivedAt;
   const [todaySession, latestOpenedSession] = await Promise.all([
     tradingSessionForDate(db, today),
     sessionBefore(db, today),
@@ -136,20 +183,75 @@ export default async function PortfolioPage() {
             <span className="font-mono tabular-nums">{formatDateTime(new Date(portfolio.at))}</span>
           </>
         }
-        headline={t.dashboard.title}
+        headline={
+          paper ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              {portfolio.portfolio.name}
+              <PaperMarker />
+            </span>
+          ) : (
+            t.dashboard.title
+          )
+        }
         actionsWrapperClassName="flex-wrap items-end gap-3"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/carteira/nova-operacao" className={buttonVariants({ variant: "ghost" })}>
               {t.list.newOperation}
             </Link>
-            <RecordFillDialog today={today} />
-            <ImportFillsDialog />
+            {(!paper || (paperWindow && !portfolio.portfolio.archivedAt)) && (
+              <RecordFillDialog
+                today={today}
+                portfolioId={portfolio.portfolio.id}
+                paperSessions={
+                  paperWindow
+                    ? { latestClosed: paperWindow.latestClosed.date, today: paperWindow.today }
+                    : null
+                }
+              />
+            )}
+            {!paper && <ImportFillsDialog />}
+            {!paper && <ImportCashEntriesDialog />}
+            {backdatedBounds && (paper ? writablePaper : true) && (
+              <BackdatedSimulationDialog
+                source={{
+                  kind: "asset",
+                  search: {
+                    instruments: searchInstrumentsAction,
+                    optionSeries: searchOptionSeriesAction,
+                  },
+                }}
+                paperPortfolios={paperPortfolios}
+                bounds={backdatedBounds}
+                defaultPortfolioId={writablePaper ? portfolio.portfolio.id : undefined}
+              />
+            )}
           </div>
         }
       />
 
-      <RollAgendaPanel />
+      <PortfolioSwitcher
+        portfolios={portfolios.map((option) => ({
+          id: option.id,
+          kind: option.kind,
+          name: option.name,
+          startingCashCentavos: option.startingCashCentavos,
+          archived: option.archivedAt !== null,
+        }))}
+        selectedId={portfolio.portfolio.id}
+        deleteAction={deletePaperPortfolioAction}
+      />
+
+      {!portfolio.portfolio.archivedAt && (
+        <RollAgendaPanel portfolioId={paper ? portfolio.portfolio.id : null} />
+      )}
+
+      {paper && (
+        <EquityCurvePanel
+          portfolioId={portfolio.portfolio.id}
+          revision={`${String(portfolio.fills.length)}:${portfolio.fills.at(-1)?.id ?? ""}`}
+        />
+      )}
 
       <PortfolioDashboard
         model={portfolio}
@@ -157,7 +259,16 @@ export default async function PortfolioPage() {
         analysisSlot={heldOperationAnalysis}
         today={today}
         rollSessionDefault={rollSessionDefault}
+        paperSession={paperWindow ? paperBookingSession(paperWindow) : null}
       />
+
+      <RebalanceTargetPanel
+        key={portfolio.portfolio.id}
+        portfolioId={portfolio.portfolio.id}
+        initial={rebalance?.target ? formFromTarget(rebalance.target) : null}
+        readOnly={portfolio.portfolio.archivedAt !== null}
+      />
+      <RebalanceHistory history={rebalance?.history ?? []} />
 
       <Panel title={t.list.title}>
         {operations.length === 0 ? (
@@ -216,15 +327,23 @@ export default async function PortfolioPage() {
                         {(() => {
                           const planRules = planRulesByOperation.get(operation.id);
                           if (!planRules) return null;
-                          return planRules.operationId ? (
-                            <Link
-                              href={`/carteira/operacoes/${planRules.operationId}`}
-                              className="text-muted-foreground text-xs underline"
-                            >
-                              {plansT.execute.executed}
-                            </Link>
-                          ) : (
-                            <ExecutePlanDialog contemplatedOperationId={operation.id} />
+                          return (
+                            <>
+                              {planRules.operationId ? (
+                                <Link
+                                  href={`/carteira/operacoes/${planRules.operationId}`}
+                                  className="text-muted-foreground text-xs underline"
+                                >
+                                  {plansT.execute.executed}
+                                </Link>
+                              ) : (
+                                <ExecutePlanDialog contemplatedOperationId={operation.id} />
+                              )}
+                              <SimulateDialog
+                                paperPortfolios={paperPortfolios}
+                                simulate={simulatePlanAction.bind(null, operation.id)}
+                              />
+                            </>
                           );
                         })()}
                         <AnalysisDialog

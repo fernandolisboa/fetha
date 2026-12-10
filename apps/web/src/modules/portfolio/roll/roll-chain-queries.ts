@@ -8,6 +8,7 @@ import { requireUser } from "@/modules/auth";
 
 import { cashCentavos } from "../bookkeeping";
 import { PortfolioRepository, type OperationRecord } from "../portfolio-repository";
+import { PortfoliosRepository } from "../portfolios-repository";
 
 import {
   aggregateRollChainByMonth,
@@ -54,7 +55,11 @@ export async function rollChainFor(
   user: ScopedUser,
   operationId: string,
 ): Promise<RollChainRow[]> {
-  const repository = new PortfolioRepository(db, user);
+  const portfolio = await new PortfoliosRepository(db, user).ofOperation(operationId);
+  if (!portfolio) {
+    return [];
+  }
+  const repository = new PortfolioRepository(db, user, portfolio);
   const [operations, fills] = await Promise.all([
     repository.listOperations(),
     repository.listFills(),

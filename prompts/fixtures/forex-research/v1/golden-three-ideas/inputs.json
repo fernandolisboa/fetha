@@ -1,0 +1,139 @@
+{
+  "subject": "forex_research",
+  "facts": {
+    "newestClose": "26/10/2026 14:00",
+    "ideas": [
+      {
+        "pair": "EUR/USD",
+        "side": "buy",
+        "timeframe": "H1",
+        "strategyId": "cruzamento-de-medias",
+        "evidenceLevel": "moderate",
+        "rule": "Compra quando o fechamento fica acima da média móvel de 50 períodos e o RSI de 14 períodos está abaixo de 70.",
+        "session": "26/10/2026 14:00",
+        "indicators": {
+          "sma50": "1,0820",
+          "rsi14": "58,40",
+          "atr20": "35 pips"
+        },
+        "reading": {
+          "trend": "up",
+          "momentum": "neutral"
+        },
+        "pricing": {
+          "entry": "1,0830",
+          "stop": "1,0790",
+          "target": "1,0910",
+          "pips": "80 pips",
+          "units": "10.000",
+          "lots": "0,10 lote",
+          "risk": "40 pips",
+          "reward": "80 pips",
+          "rewardToRisk": "2,00",
+          "margin": "US$ 108,30",
+          "leverage": "30:1",
+          "spread": "1,2 pips",
+          "swapPerNight": "−0,80 pips",
+          "timeLimit": "29/10/2026"
+        },
+        "backtestSummary": null,
+        "record": {
+          "scored": "8",
+          "byReason": { "target": "5", "stop": "2", "timeLimit": "1" },
+          "notFilled": "1",
+          "unscorable": "0",
+          "averageResult": "12 pips"
+        }
+      },
+      {
+        "pair": "USD/JPY",
+        "side": "sell",
+        "timeframe": "H1",
+        "strategyId": "reversao-a-media",
+        "evidenceLevel": "weak",
+        "rule": "Vende quando o RSI de 14 períodos passa de 70 e o fechamento fica abaixo da média móvel de 50 períodos.",
+        "session": "26/10/2026 14:00",
+        "indicators": {
+          "sma50": "151,20",
+          "rsi14": "74,10",
+          "atr20": "28 pips"
+        },
+        "reading": {
+          "trend": "up",
+          "momentum": "overbought"
+        },
+        "pricing": {
+          "entry": "151,00",
+          "stop": "151,70",
+          "target": "150,20",
+          "pips": "80 pips",
+          "units": "10.000",
+          "lots": "0,10 lote",
+          "risk": "70 pips",
+          "reward": "80 pips",
+          "rewardToRisk": "1,14",
+          "margin": "US$ 100,66",
+          "leverage": "20:1",
+          "spread": "1,8 pips",
+          "swapPerNight": "0,30 pips",
+          "timeLimit": "28/10/2026"
+        },
+        "backtestSummary": null,
+        "record": {
+          "scored": "3",
+          "byReason": { "target": "1", "stop": "2" },
+          "notFilled": "0",
+          "unscorable": "0",
+          "averageResult": "−8 pips"
+        }
+      },
+      {
+        "pair": "GBP/USD",
+        "side": "buy",
+        "timeframe": "H4",
+        "strategyId": "cruzamento-de-medias",
+        "evidenceLevel": "strong",
+        "rule": "Compra quando o fechamento fica acima da média móvel de 50 períodos e o RSI de 14 períodos está abaixo de 70.",
+        "session": "26/10/2026 12:00",
+        "indicators": {
+          "sma50": "1,2640",
+          "rsi14": "55,00",
+          "atr20": "60 pips"
+        },
+        "reading": {
+          "trend": "sideways",
+          "momentum": "neutral"
+        },
+        "pricing": {
+          "entry": "1,2655",
+          "stop": "1,2595",
+          "target": "1,2775",
+          "pips": "120 pips",
+          "units": "10.000",
+          "lots": "0,10 lote",
+          "risk": "60 pips",
+          "reward": "120 pips",
+          "rewardToRisk": "2,00",
+          "margin": "US$ 126,55",
+          "leverage": "25:1",
+          "spread": "1,5 pips",
+          "swapPerNight": "−0,50 pips",
+          "timeLimit": "02/11/2026"
+        },
+        "backtestSummary": {
+          "metrics": { "winRate": "61,00%", "profitFactor": "1,80" },
+          "walkForwardWindows": "4 janelas",
+          "operations": "24 operações",
+          "notes": []
+        },
+        "record": {
+          "scored": "24",
+          "byReason": { "target": "15", "stop": "7", "timeLimit": "2" },
+          "notFilled": "0",
+          "unscorable": "0",
+          "averageResult": "22 pips"
+        }
+      }
+    ]
+  }
+}

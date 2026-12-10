@@ -561,8 +561,8 @@ a strategy's own Signal: it carries no proposal and belongs to no strategy versi
 _Avoid_: order, trade alert, trigger
 
 **Held operation**:
-An open operation of the real portfolio whose expiry session has not closed, as the user sees it
-in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
+An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
+has not closed, as the user sees it in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
 hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held.
 _Avoid_: position (one instrument only), open trade
 
@@ -603,13 +603,96 @@ fills on read, never stored (ADR-0021).
 _Avoid_: holding, exposure, custody
 
 **Portfolio**:
-All of a user's open positions and open operations, marked to market with the latest data, plus
-cash.
+A named ledger of one user's fills and operations: its open positions and open operations, marked
+to market with the latest data, plus cash. Every user has exactly one real portfolio and may keep
+paper portfolios beside it (ADR-0085). A fill and its operation always sit in the same portfolio,
+and nothing moves between portfolios.
 _Avoid_: account, wallet, carteira (in code)
+
+**Real portfolio**:
+The portfolio of the user's actual trades, entered by hand or imported from the B3 export. Its
+cash starts from the risk profile's declared capital, and its decisions make the track record.
+It cannot be renamed, archived or deleted. Shown as "Real" in the Carteira's switcher.
+_Avoid_: main portfolio, default account
+
+**Paper portfolio** (pt-BR: _carteira simulada_):
+A portfolio for trying ideas without touching the real one (ADR-0085). It has its own name and
+starting cash, and the risk profile's limits are read as fractions of that cash. Its operations
+are marked, settled and decided on like real ones. Their decisions are scored in their own track
+record, never the real one. Filled by hand at the reference close or by "Simular". It can be
+archived (read-only until restored), restored or deleted for good, at most 10 active per user.
+Marked with the `Simulada` chip in `--paper`. "Simulated" here always qualifies the portfolio or
+its fills (carteira simulada, execução simulada, "Simular"); the bare noun "simulation" stays
+unused, since a backtest run is not one either.
+_Avoid_: simulation (as a bare noun), demo account, virtual portfolio, sandbox
+
+**Reference close**:
+The price a paper fill starts from: the engine's own price for that instrument at the latest
+closed session's close, slipped against the side for an option as the backtester does. It stands
+for a price only while no newer session has opened, and only for a series that traded that
+session; otherwise the user types the price, the last close shown as a hint (ADR-0085). The user
+may always override it; costs then come from the default cost model at the fill's own price.
+_Avoid_: last price, quote, market price
+
+**Simular**:
+Writing a plan's or a suggestion's own stored legs into a paper portfolio as paper fills at the
+reference close (or, once today's session has opened, at the prices the user types), grouped into
+one operation (ADR-0085). The risk limits are checked as advice, never as a block. It sits next to "Executei". Unlike
+"Executei", it never links the plan to the operation, so the plan can still be executed for real.
+_Avoid_: paper trade, backtest, dry run
+
+**Backdated fill** (pt-BR: _execução retroativa_):
+A paper fill dated at a past session, at that session's reference data, never a later one: a
+stock's candle close of that exact session; an option's close that session when it traded, else
+the engine's fair value at that close, flagged (ADR-0092). The user never types its price. A
+backdated simulation writes the entry and an optional exit as one operation in a paper portfolio,
+stored with the `paper_backdated` source.
+_Avoid_: retroactive trade, historical fill, backtest
+
+**Backdated study**:
+An operation holding any backdated fill. Its outcome is known when it is recorded, so it is never
+the origin of a journal decision or an analysis and no track record counts it (ADR-0092).
+_Avoid_: backdated decision, hindsight trade
 
 **Mark to market**:
 Valuing positions and operations at the latest available prices from ingested data.
 _Avoid_: revaluation, current value
+
+**Target allocation** (pt-BR: _carteira-alvo_):
+The weights a portfolio aims at: one per stock, unit, ETF, FII or BDR, plus a cash weight, summing
+to exactly 100% of the targeted sleeve. Options and option operations are outside it (the
+satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086). Each
+portfolio has at most one, with its policy: a calendar (due on the period's first trading
+session), a band, a minimum trade, "vender e comprar" or "só com aportes", and the lot rule
+(ADR-0093).
+_Avoid_: model portfolio, asset allocation (too broad), carteira-alvo (in code)
+
+**Drift**:
+How far an asset's (or cash's) current weight in the targeted sleeve sits from its target weight,
+in absolute weight: current weight minus target weight, signed. Not the drift of a price process
+(the risk-neutral drift in pricing).
+_Avoid_: deviation, tracking error
+
+**Band**:
+The tolerance, in absolute percentage points, a drift may reach before a rebalance is due: a 5 pp
+band on a 30% target tolerates 25% to 35%. A drift equal to the band, as reported (six decimal
+places), is inside it. A calendar-only
+policy is a band of zero checked on the due session (ADR-0086).
+_Avoid_: threshold, corridor, relative band
+
+**Rebalance proposal**:
+The engine's answer to "what trades bring this portfolio back to its target allocation": the
+trades (ticker, buy or sell, integer quantity, round-lot or fractional market, value and costs),
+the weights and drift of every asset and of cash before and after, and the cash left. Sells first
+(unless "só com aportes", which never sells), then buys by largest underweight, never spending
+the cash target. Fetha never sends it as an order (ADR-0003): the user executes it at the broker
+or applies it to a paper portfolio. A proposal can be outside the band and still have no trades
+(sale proceeds a lot rule keeps from reinvesting, an unaffordable lot); that is nothing to act on.
+The nightly run stores at most one per portfolio per due session, only when it has trades, and
+surfaces it in /sinais; it is open until the user applies it (paper, "Aplicar"), records what was
+executed (real, "Executei") or ignores it ("Ignorar"), or a newer proposal supersedes it
+(ADR-0093).
+_Avoid_: order, rebalance order, trade list, recommendation
 
 **Settlement proposal**:
 The engine's proposed outcome for each leg of an operation at its expiry: exercised or assigned
@@ -659,7 +742,9 @@ monthly net gains, plus slippage on option fills.
 _Avoid_: fee schedule, commissions
 
 **Equity curve**:
-The daily series of the simulated portfolio value during a backtest run.
+The daily series of the simulated portfolio value during a backtest run. A paper portfolio has
+one too: each session from its first fill marked from the ledger and the data as they stood at
+that session's close, with CDI and IBOV over the same sessions (ADR-0092).
 _Avoid_: PnL curve, balance history
 
 **Warm-up**:
@@ -886,6 +971,24 @@ evidence behind it (`documented` or `weak`) and the sources it comes from. Its d
 ordinary forex strategy definition (ADR-0089). Not the B3 recipe, which is chosen by the expected
 move and the IV regime it serves.
 _Avoid_: template, preset, recipe (that is the B3 book)
+
+**Forex idea**:
+The `signalAtEnd` of a signal run for one enabled reference strategy on one currency pair, when
+its signal bar is the newest closed candle slot of the strategy's timeframe at the click. Each idea
+is priced at the signal bar's close for the user's study account, stored, and scored by the engine
+at its own exit (ADR-0090). UI word "recomendação".
+_Avoid_: signal, suggestion
+
+**Idea score (forex)**:
+The result of running a forex strategy's exits on an idea from its signal bar forward: the entry at
+the real open after the signal, its size re-computed with spread and slippage, the exit by the first
+of the strategy's own exits or the time limit, and the pnl, realized at that exit (ADR-0090).
+_Avoid_: outcome, result (in the scoring sense)
+
+**Time limit (forex idea)**:
+The time exit added to a forex idea's scoring when its strategy has none of its own: 20 bars of the
+strategy's timeframe (ADR-0090 section 9), so every idea is scored within a bounded horizon.
+_Avoid_: bar limit, expiration, time stop
 
 **Stop-out**:
 The forced closing of every open forex operation when the account's margin level falls to the

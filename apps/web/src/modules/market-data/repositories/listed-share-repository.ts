@@ -1,4 +1,4 @@
-import { asc, max, sql } from "drizzle-orm";
+import { asc, inArray, max, sql } from "drizzle-orm";
 
 import type { Database, Transaction } from "@/db/client";
 import { listedShares } from "../schema";
@@ -49,4 +49,18 @@ export async function allListedShares(db: Database): Promise<ListedShare[]> {
 export async function newestListedShareSession(db: Database): Promise<string | null> {
   const [row] = await db.select({ session: max(listedShares.session) }).from(listedShares);
   return row?.session ?? null;
+}
+
+// Which of `tickers` B3's registry classifies as a company share or unit (docs/adr/0093: the
+// rebalance's round lot and the monthly exemption's "share" both read this).
+export async function listedShareTickersAmong(
+  db: Database,
+  tickers: readonly string[],
+): Promise<Set<string>> {
+  if (tickers.length === 0) return new Set();
+  const rows = await db
+    .select({ ticker: listedShares.ticker })
+    .from(listedShares)
+    .where(inArray(listedShares.ticker, [...new Set(tickers)]));
+  return new Set(rows.map((row) => row.ticker));
 }

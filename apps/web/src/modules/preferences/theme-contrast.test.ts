@@ -34,6 +34,17 @@ describe("theme contrast (DESIGN.md's design gate)", () => {
     }
   });
 
+  it.each(themes)(
+    "the paper marker reads at 4.5:1 on --bg, --surface and --paper-soft in %s",
+    (theme) => {
+      const tokens = parseThemeTokens(css, theme);
+      const paper = tokens["--paper"] ?? "";
+      for (const background of ["--bg", "--surface", "--paper-soft"]) {
+        expect(contrastRatio(paper, tokens[background] ?? "")).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
   it.each(themes)("chart and semantic tokens meet 3:1 on --bg in %s", (theme) => {
     const tokens = parseThemeTokens(css, theme);
     for (const token of semanticTokens) {

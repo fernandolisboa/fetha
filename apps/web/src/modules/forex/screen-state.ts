@@ -23,12 +23,33 @@ export interface ForexScreenInput {
   study: ForexStudySettings;
   pairs: readonly ForexScreenPair[];
   refresh: ForexRefreshState;
+  ideas?: { open: number; new: number } | null;
+  record?: { scored: number } | null;
+}
+
+export interface ForexSetupIncomplete {
+  capitalMissing: boolean;
+  pairsWithoutSpread: ForexPair[];
+}
+
+// Shared by `forexScreenState` and the "Buscar recomendações" button, which disables itself on
+// the same rule and names the same missing item (docs/adr/0090 section 2, "setup incomplete").
+export function forexSetupIncomplete(
+  study: ForexStudySettings,
+  pairs: readonly ForexScreenPair[],
+): ForexSetupIncomplete | null {
+  const capitalMissing = study.capitalMinor === null;
+  const pairsWithoutSpread = pairs
+    .filter(({ pair }) => (study.pairOverrides[pair]?.spreadPips ?? study.spreadPips) === null)
+    .map(({ pair }) => pair);
+  if (!capitalMissing && pairsWithoutSpread.length === 0) return null;
+  return { capitalMissing, pairsWithoutSpread };
 }
 
 export type ForexScreenState =
   | { kind: "no_key" }
   | { kind: "key_unreadable" }
-  | { kind: "setup_incomplete"; capitalMissing: boolean; pairsWithoutSpread: ForexPair[] }
+  | ({ kind: "setup_incomplete" } & ForexSetupIncomplete)
   | { kind: "first_fetch" }
   | { kind: "first_backfill"; pairs: { pair: ForexPair; months: number }[] }
   | { kind: "running" }
@@ -41,7 +62,9 @@ export type ForexScreenState =
       kind: "error";
       pairs: { pair: ForexPair; reason: ProviderFailure }[];
       refresh: "rate_limited" | "unavailable" | null;
-    };
+    }
+  | { kind: "ideas"; open: number; new: number }
+  | { kind: "record"; scored: number };
 
 function refreshStates(refresh: ForexRefreshState): ForexScreenState[] {
   switch (refresh.kind) {
@@ -91,14 +114,8 @@ export function forexScreenState(input: ForexScreenInput): ForexScreenState[] {
   if (!input.keyReadable || refreshed === "key_unreadable") return [{ kind: "key_unreadable" }];
 
   const states: ForexScreenState[] = [];
-  const { study } = input;
-  const capitalMissing = study.capitalMinor === null;
-  const pairsWithoutSpread = input.pairs
-    .filter(({ pair }) => (study.pairOverrides[pair]?.spreadPips ?? study.spreadPips) === null)
-    .map(({ pair }) => pair);
-  if (capitalMissing || pairsWithoutSpread.length > 0) {
-    states.push({ kind: "setup_incomplete", capitalMissing, pairsWithoutSpread });
-  }
+  const setup = forexSetupIncomplete(input.study, input.pairs);
+  if (setup !== null) states.push({ kind: "setup_incomplete", ...setup });
 
   if (!input.pairs.some((row) => row.hasBars)) {
     states.push({ kind: "first_fetch" });
@@ -107,6 +124,17 @@ export function forexScreenState(input: ForexScreenInput): ForexScreenState[] {
       .filter((row) => row.hasBars && !row.history.complete)
       .map((row) => ({ pair: row.pair, months: row.history.months }));
     if (short.length > 0) states.push({ kind: "first_backfill", pairs: short });
+  }
+
+  // docs/adr/0090 section 2: "ideas" and "record" hold beside everything else, from the latest
+  // click's view, not from a stored count that would survive a reload with no data behind it.
+  const ideas = input.ideas ?? null;
+  if (ideas !== null && (ideas.open > 0 || ideas.new > 0)) {
+    states.push({ kind: "ideas", open: ideas.open, new: ideas.new });
+  }
+  const record = input.record ?? null;
+  if (record !== null && record.scored > 0) {
+    states.push({ kind: "record", scored: record.scored });
   }
 
   return [...states, ...refreshStates(refresh)];

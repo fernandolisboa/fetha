@@ -19,6 +19,7 @@ import {
 import type { PairState, QuotaUsage, RefreshPlan } from "./refresh-plan";
 import {
   forexBackfillState,
+  forexBacktestSummaries,
   forexCandles,
   forexInstrumentSpecs,
   forexProviderCalls,
@@ -236,6 +237,16 @@ export class ForexRepository extends UserScopedRepository {
       .where(
         and(eq(forexProviderCalls.userId, this.userId), eq(forexProviderCalls.source, source)),
       );
+    // A summary derived from a source's own cached bars goes with it (docs/adr/0090 section 12,
+    // "kept when a key or pair goes"), same as the backfill state above.
+    await tx
+      .delete(forexBacktestSummaries)
+      .where(
+        and(
+          eq(forexBacktestSummaries.userId, this.userId),
+          eq(forexBacktestSummaries.source, source),
+        ),
+      );
     if (source === "oanda") {
       await tx.delete(forexInstrumentSpecs).where(eq(forexInstrumentSpecs.userId, this.userId));
     }
@@ -316,6 +327,14 @@ export class ForexRepository extends UserScopedRepository {
           and(
             eq(forexInstrumentSpecs.userId, this.userId),
             notInArray(forexInstrumentSpecs.pair, value),
+          ),
+        );
+      await tx
+        .delete(forexBacktestSummaries)
+        .where(
+          and(
+            eq(forexBacktestSummaries.userId, this.userId),
+            notInArray(forexBacktestSummaries.pair, value),
           ),
         );
     });

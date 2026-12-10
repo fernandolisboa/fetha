@@ -133,7 +133,7 @@ export {
 } from "./condition";
 export { exitRuleKinds, exitRuleSchema, type ExitRule } from "./exit-rule";
 export { adjustmentRuleKinds, adjustmentRuleSchema, type AdjustmentRule } from "./adjustment-rule";
-export { costModelSchema, type CostModel } from "./cost-model";
+export { B3_DEFAULT_COST_MODEL, costModelSchema, type CostModel } from "./cost-model";
 export { riskLimits, riskProfileSchema, type RiskProfile } from "./risk-profile";
 export {
   legRoles,
@@ -272,12 +272,24 @@ export {
   researchIdeaPath,
   researchOutputSchema,
   RESEARCH_MAX_OUTPUT_TOKENS,
+  type IdeaVerdictOutput,
   type ResearchAlert,
   type ResearchIdeaOutput,
   type ResearchIdeasCheck,
   type ResearchIdeasProblem,
   type ResearchOutput,
 } from "./research";
+export {
+  forexResearchAlertSchema,
+  forexResearchAlerts,
+  forexResearchIdeaOutputSchema,
+  forexResearchOutputSchema,
+  FOREX_RESEARCH_MAX_OUTPUT_TOKENS,
+  MAX_FOREX_RESEARCH_IDEAS_SENT,
+  type ForexResearchAlert,
+  type ForexResearchIdeaOutput,
+  type ForexResearchOutput,
+} from "./forex-research";
 export {
   aiSettingsModelFamiliesSchema,
   analysisModelFamilyChoices,
@@ -304,6 +316,19 @@ export {
   type FilingTopic,
 } from "./filing-label";
 export {
+  forexBacktestSummarySchema,
+  forexCloseReasonSchema,
+  forexEntrySignalSchema,
+  forexMissedEntryReasonSchema,
+  forexOperationPricingSchema,
+  forexSideSchema,
+  forexSimulatedOperationSchema,
+  type ForexBacktestSummary,
+  type ForexEntrySignal,
+  type ForexOperationPricing,
+  type ForexSimulatedOperation,
+} from "./forex-persisted";
+export {
   companyFundamentalsFlagSchema,
   companyFundamentalsSchema,
   companyFundamentalsStatusSchema,
@@ -317,3 +342,26 @@ export {
   type StatementBasis,
   type StatementForm,
 } from "./company-fundamentals";
+export {
+  lotRuleSchema,
+  MAX_TARGET_ASSETS,
+  rebalanceCalendarSchema,
+  rebalanceModeSchema,
+  rebalanceTargetPolicySchema,
+  rebalanceTargetAssetSchema,
+  rebalanceTargetSchema,
+  rebalanceWeightSchema,
+  storedRebalanceProposalSchema,
+  tradeMarketSchema,
+  weightFromMillionths,
+  weightMillionths,
+  WEIGHT_SCALE,
+  type LotRule,
+  type RebalanceCalendar,
+  type RebalanceMode,
+  type RebalanceTargetPolicy,
+  type RebalanceTarget,
+  type RebalanceWeight,
+  type StoredRebalanceProposal,
+  type TradeMarket,
+} from "./rebalance";

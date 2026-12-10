@@ -17,6 +17,7 @@ export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view"
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
+  firstTradingSession,
   loadMarketView,
   loadMarketViewWithCalendarVersion,
   nthTradingSessionAfter,
@@ -92,6 +93,7 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export {
   exchangeRateSeries,
   latestExchangeRate,
+  latestExchangeRateAt,
   type ExchangeRateRow,
 } from "./repositories/exchange-rate-repository";
 export { companyFilingsForInstrument, type CompanyFilingsView } from "./company-filing-queries";
@@ -109,7 +111,11 @@ export { companyStatementsForSnapshot } from "./repositories/company-statement-r
 export type { CompanySectorEntry, CompanyStatement } from "./adapters/cvm/schema";
 // The Magic Formula's inputs besides statements and candles (docs/adr/0087):
 // shared reference data, read whole by the nightly snapshot.
-export { allListedShares, newestListedShareSession } from "./repositories/listed-share-repository";
+export {
+  allListedShares,
+  listedShareTickersAmong,
+  newestListedShareSession,
+} from "./repositories/listed-share-repository";
 export { buildCompanyFundamentalsView } from "./fundamentals-view";
 export type { ListedShare } from "./adapters/b3-instruments/schema";
 export {
@@ -118,3 +124,10 @@ export {
   type CompanyTickerRow,
 } from "./repositories/company-filing-repository";
 export type { CompanySector, ListedShareClass } from "./schema";
+export type { CashDistributionKind } from "./schema";
+// Proventos (docs/adr/0091): shared, read-only reference data for the paper
+// portfolio and the Carteira panel, both phase 2.
+export {
+  distributionsForTickers,
+  type CashDistributionRecord,
+} from "./repositories/cash-distribution-repository";

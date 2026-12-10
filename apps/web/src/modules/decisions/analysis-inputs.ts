@@ -31,7 +31,8 @@ import {
 export type ObjectAnalysisInputs = AnalysisInputs & { subject: AnalysisObjectKind };
 
 export type AssembleAnalysisInputsResult =
-  { ok: true; inputs: ObjectAnalysisInputs } | { ok: false; reason: "not_found" | "not_ready" };
+  | { ok: true; inputs: ObjectAnalysisInputs }
+  | { ok: false; reason: "not_found" | "not_ready" | "backdated_study" };
 
 async function currentSession(): Promise<string | null> {
   const session = await latestSessionOnOrBefore(getDb(), new Date());
@@ -92,6 +93,10 @@ async function assembleHeldOperationInputs(
   subjectId: string,
 ): Promise<AssembleAnalysisInputsResult> {
   const held = await getMyHeldOperation(subjectId);
+  // docs/adr/0092 "Hindsight": a backdated study's outcome is already known.
+  if (held.backdated) {
+    return { ok: false, reason: "backdated_study" };
+  }
   const [session, pricing] = await Promise.all([
     currentSession(),
     priceOperationNow(

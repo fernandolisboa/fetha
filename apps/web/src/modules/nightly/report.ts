@@ -62,6 +62,14 @@ const planSignalScoringReportSchema = z.object({
   errorCount: z.number().int().nonnegative(),
 });
 
+const rebalancesReportSchema = z.object({
+  portfoliosEvaluated: z.number().int().nonnegative(),
+  portfoliosSkipped: z.number().int().nonnegative(),
+  proposalsWritten: z.number().int().nonnegative(),
+  empty: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+});
+
 const sentimentReportSchema = z.object({
   labels: z.object({
     status: z.enum(["off", "ran", "failed"]),
@@ -124,6 +132,8 @@ const completedReportSchema = z.object({
   researchScoring: researchScoringReportSchema.optional(),
   // Optional: runs stored before ticket #381 have no such field.
   planSignalScoring: planSignalScoringReportSchema.optional(),
+  // Optional: runs stored before docs/adr/0093 have no such field.
+  rebalances: rebalancesReportSchema.optional(),
   // Absent from runs recorded before #310.
   sentiment: sentimentReportSchema.optional(),
   // Absent from runs recorded before #409.
@@ -208,6 +218,13 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
       signalsWritten: outcome.planSignalScoring.signalsWritten,
       signalsCleared: outcome.planSignalScoring.signalsCleared,
       errorCount: outcome.planSignalScoring.errors,
+    },
+    rebalances: {
+      portfoliosEvaluated: outcome.rebalances.portfoliosEvaluated,
+      portfoliosSkipped: outcome.rebalances.portfoliosSkipped,
+      proposalsWritten: outcome.rebalances.proposalsWritten,
+      empty: outcome.rebalances.empty,
+      errorCount: outcome.rebalances.errors,
     },
     sentiment: {
       labels: { ...outcome.sentiment.labels },

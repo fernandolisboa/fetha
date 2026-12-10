@@ -25,6 +25,10 @@ import {
 import { ErrorNotice } from "@/components/error-notice";
 import { Panel } from "@/modules/shell/client";
 
+import {
+  BackdatedSimulationDialog,
+  type BackdatedBounds,
+} from "../components/backdated-simulation-dialog";
 import { loadChainAction, priceOperationAction, saveOperationAction } from "../operations-actions";
 import { t } from "../strings";
 import { GreeksPanel } from "./greeks-panel";
@@ -99,12 +103,14 @@ export function OperationBuilderForm({
   initialUnderlying = "",
   initialStructureId,
   initialLegs = [],
+  backdated = null,
 }: {
   structures: Structure[];
   hasRiskProfile: boolean;
   initialUnderlying?: string;
   initialStructureId?: string;
   initialLegs?: ContemplatedLeg[];
+  backdated?: { paperPortfolios: { id: string; name: string }[]; bounds: BackdatedBounds } | null;
 }) {
   const router = useRouter();
   const [structureId, setStructureId] = useState(
@@ -333,6 +339,7 @@ export function OperationBuilderForm({
     });
   }
 
+  const readyLegs = readyToPrice(legs);
   const showNoRiskProfileChip = pricing
     ? pricing.notes.some((note) => note.code === "no_risk_profile")
     : !hasRiskProfile;
@@ -396,9 +403,26 @@ export function OperationBuilderForm({
           </Link>
         ) : null}
 
-        <Button type="button" onClick={price} disabled={pending} className="ml-auto">
-          {pending ? t.builder.pricing : t.builder.price}
-        </Button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {backdated && (
+            <BackdatedSimulationDialog
+              source={{
+                kind: "legs",
+                legs: (readyLegs ?? []).map(({ ticker, side, quantity }) => ({
+                  ticker,
+                  side,
+                  quantity,
+                })),
+              }}
+              paperPortfolios={backdated.paperPortfolios}
+              bounds={backdated.bounds}
+              disabled={readyLegs === null}
+            />
+          )}
+          <Button type="button" onClick={price} disabled={pending}>
+            {pending ? t.builder.pricing : t.builder.price}
+          </Button>
+        </div>
       </div>
 
       {priceError ? <ErrorNotice>{priceError}</ErrorNotice> : null}

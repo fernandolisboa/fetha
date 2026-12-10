@@ -15,6 +15,8 @@ export function analysisErrorMessage(error: AnalysisErrorCode, cap: number): str
       return errors.not_found;
     case "not_ready":
       return errors.not_ready;
+    case "backdated_study":
+      return errors.backdated_study;
     case "unavailable":
       return errors.unavailable;
     case "own_key_missing":

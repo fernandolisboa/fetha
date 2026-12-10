@@ -427,6 +427,7 @@ describe("ingest", () => {
         "instruments",
         "iv_index",
         "ptax",
+        "proventos",
         "sgs",
       ].sort(),
     );
@@ -803,7 +804,7 @@ describe("ingest", () => {
       .select()
       .from(ingestionRuns)
       .where(and(eq(ingestionRuns.session, TEST_SESSION), eq(ingestionRuns.status, "succeeded")));
-    expect(runs).toHaveLength(8);
+    expect(runs).toHaveLength(9);
   });
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {

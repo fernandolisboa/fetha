@@ -140,6 +140,37 @@ describe("forexScreenState", () => {
     ]);
   });
 
+  it("is 'ideas' when at least one idea is open or new, beside everything else", () => {
+    expect(forexScreenState({ ...ready, ideas: { open: 0, new: 0 } })).toEqual([]);
+    expect(forexScreenState({ ...ready, ideas: { open: 1, new: 0 } })).toEqual([
+      { kind: "ideas", open: 1, new: 0 },
+    ]);
+    expect(forexScreenState({ ...ready, ideas: { open: 0, new: 2 } })).toEqual([
+      { kind: "ideas", open: 0, new: 2 },
+    ]);
+  });
+
+  it("is 'record' when at least one idea was scored, beside everything else", () => {
+    expect(forexScreenState({ ...ready, record: { scored: 0 } })).toEqual([]);
+    expect(forexScreenState({ ...ready, record: { scored: 3 } })).toEqual([
+      { kind: "record", scored: 3 },
+    ]);
+  });
+
+  it("orders ideas and record together, ahead of a running or stopped refresh", () => {
+    const states = forexScreenState({
+      ...ready,
+      ideas: { open: 1, new: 1 },
+      record: { scored: 2 },
+      refresh: { kind: "running" },
+    });
+    expect(states).toEqual([
+      { kind: "ideas", open: 1, new: 1 },
+      { kind: "record", scored: 2 },
+      { kind: "running" },
+    ]);
+  });
+
   it("is 'error' when the refresh itself was refused or failed", () => {
     expect(
       forexScreenState({

@@ -22,6 +22,7 @@ import {
 import {
   OperationsRepository,
   priceOperationNow,
+  realPortfolioFor,
   recordFillsAsOperation,
   type ContemplatedOperation,
   type RawFillInput,
@@ -209,7 +210,14 @@ export async function executePlanAction(input: unknown): Promise<ExecutePlanResu
     let operationId: string;
     try {
       operationId = await db.transaction(async (tx) => {
-        const recorded = await recordFillsAsOperation(db, tx, user, session, rawFills);
+        const recorded = await recordFillsAsOperation(
+          db,
+          tx,
+          user,
+          await realPortfolioFor(db, user, tx),
+          session,
+          rawFills,
+        );
         if (!recorded.ok) {
           throw new ExecutePlanRefusedError(recorded.reason);
         }

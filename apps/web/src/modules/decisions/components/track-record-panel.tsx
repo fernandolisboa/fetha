@@ -287,3 +287,28 @@ function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
     </div>
   );
 }
+
+// The paper portfolios' own record (docs/adr/0085 "Paper decisions are scored apart"): the same
+// figures, in a panel of its own, never folded into the real one above.
+export function PaperTrackRecordPanel({ stats }: { stats: TrackRecordStats }) {
+  return (
+    <Panel title={t.trackRecord.paperTitle} subtitle={t.trackRecord.paperSubtitle}>
+      {stats.claimsScoredCount === 0 ? (
+        <p className="text-muted-foreground text-sm">{t.trackRecord.hitRateEmpty}</p>
+      ) : (
+        <p className="font-mono text-[18px] tabular-nums">
+          {formatPercent(ratio(stats.claimsHeldCount, stats.claimsScoredCount))}{" "}
+          <span className="text-muted-foreground font-sans text-[12px]">
+            {t.trackRecord.hitRateSentence(stats.claimsHeldCount, stats.claimsScoredCount)}
+          </span>
+        </p>
+      )}
+      {stats.meanBrier !== null && (
+        <p className="text-[12px]">
+          {t.trackRecord.meanBrierLabel}:{" "}
+          <span className="font-mono tabular-nums">{formatDecimal(stats.meanBrier, 4)}</span>
+        </p>
+      )}
+    </Panel>
+  );
+}

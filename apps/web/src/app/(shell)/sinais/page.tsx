@@ -15,6 +15,7 @@ import { AnalysisDialog, DecisionBar } from "@/modules/decisions/client";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { getMyPlanSignals, PlanSignalsPanel } from "@/modules/plans";
+import { getMyRebalanceInbox, RebalanceProposalsPanel } from "@/modules/portfolio";
 import {
   evaluationLabel,
   getMyEvaluationLog,
@@ -30,13 +31,19 @@ export const maxDuration = 120;
 
 export default async function SignalsPage() {
   await requireUser();
-  const [signals, evaluationLog, planSignals] = await Promise.all([
+  const [signals, evaluationLog, planSignals, rebalances] = await Promise.all([
     getMySignals(),
     getMyEvaluationLog(),
     getMyPlanSignals(),
+    getMyRebalanceInbox(),
   ]);
 
-  if (signals.length === 0 && evaluationLog.length === 0 && planSignals.length === 0) {
+  if (
+    signals.length === 0 &&
+    evaluationLog.length === 0 &&
+    planSignals.length === 0 &&
+    rebalances.length === 0
+  ) {
     return <EmptyState sentence={shellStrings.emptyStates.signals.sentence} />;
   }
 
@@ -55,6 +62,8 @@ export default async function SignalsPage() {
       <PageHeader overline={t.inbox.overline} headline={t.inbox.title} />
 
       <PlanSignalsPanel signals={planSignals} />
+
+      <RebalanceProposalsPanel entries={rebalances} />
 
       <Panel>
         {signals.length === 0 ? (
