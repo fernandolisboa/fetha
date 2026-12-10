@@ -13,7 +13,7 @@ export const forexPairSchema = z
   .string()
   .regex(/^[A-Z]{6}$/)
   .refine((pair) => pair.slice(0, 3) !== pair.slice(3), {
-    message: "base and quote currency must differ",
+    error: "base and quote currency must differ",
   });
 export type ForexPair = z.infer<typeof forexPairSchema>;
 

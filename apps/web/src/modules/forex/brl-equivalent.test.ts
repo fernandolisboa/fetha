@@ -30,7 +30,7 @@ function emptyView(): MarketView {
 }
 
 const baseInput = {
-  db: {} as Database,
+  db: {} as unknown as Database,
   view: emptyView(),
   pair: "EURUSD" as const,
   at: AT,

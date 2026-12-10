@@ -59,7 +59,7 @@ function storedVerdict(ideaId: string, position: number): StoredForexIdeaVerdict
 
 function deps(overrides: Partial<RequestForexResearchDeps> = {}): RequestForexResearchDeps {
   return {
-    db: {} as RequestForexResearchDeps["db"],
+    db: {} as unknown as RequestForexResearchDeps["db"],
     user: { id: "user-1" },
     model: "claude-opus-5-5",
     family: "opus",

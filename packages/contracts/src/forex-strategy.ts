@@ -266,19 +266,19 @@ export const forexStrategyDefinitionInputSchema = forexStrategyDefinitionSchema
         atrLevelLengths.every((length) => length <= MAX_INDICATOR_LENGTH)
       );
     },
-    { message: "indicator parameters exceed their bounds" },
+    { error: "indicator parameters exceed their bounds" },
   )
   .refine(
     (definition) =>
       [...definedSides(definition).flatMap(sideDecimals), definition.sizing.fraction].every(
         (value) => value.length <= MAX_FOREX_DECIMAL_LENGTH,
       ),
-    { message: `decimal values must be at most ${String(MAX_FOREX_DECIMAL_LENGTH)} characters` },
+    { error: `decimal values must be at most ${String(MAX_FOREX_DECIMAL_LENGTH)} characters` },
   )
   .refine(
     (definition) => !exceedsConditionNodes(definedSides(definition).flatMap(sideConditions)),
     {
-      message: `a forex strategy holds at most ${String(MAX_FOREX_CONDITION_NODES)} condition nodes`,
+      error: `a forex strategy holds at most ${String(MAX_FOREX_CONDITION_NODES)} condition nodes`,
     },
   );
 
@@ -294,7 +294,7 @@ export const forexStrategyReferenceSchema = z.strictObject({
   url: z
     .url({ protocol: /^https$/ })
     .refine((url) => /^https:\/\/[^/?#@\s]+([/?#]|$)/.test(url), {
-      message: "must start with https:// and a host, with no user info",
+      error: "must start with https:// and a host, with no user info",
     })
     .optional(),
   section: z.string().min(1),
@@ -315,6 +315,6 @@ export const forexStrategyCatalogSchema = z
   .array(forexStrategyCatalogEntrySchema)
   .min(1)
   .refine((entries) => new Set(entries.map((entry) => entry.id)).size === entries.length, {
-    message: "forex strategy ids must be unique",
+    error: "forex strategy ids must be unique",
   });
 export type ForexStrategyCatalog = z.infer<typeof forexStrategyCatalogSchema>;

@@ -30,6 +30,7 @@ const inputs: AnalysisInputs = {
       maxGain: "R$ 765,44",
       breakEvens: ["R$ 30,15"],
       riskFreeRate: "10,65% a.a.",
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- `strike` is a fact key, not String.prototype.strike from AnalysisFact's string member
       legs: [{ ticker: "PETRK320", strike: "R$ 32,00", expiry: "16/11/2026", delta: "0,45" }],
     },
     sessionsToExpiry: "28 sessões",

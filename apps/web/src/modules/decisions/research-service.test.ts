@@ -109,7 +109,7 @@ const containing = (value: Record<string, unknown>): unknown => expect.objectCon
 
 function deps(overrides: Partial<RequestResearchDeps> = {}): RequestResearchDeps {
   return {
-    db: {} as RequestResearchDeps["db"],
+    db: {} as unknown as RequestResearchDeps["db"],
     user: { id: "user-1" },
     model: "claude-opus-5-5",
     family: "opus",

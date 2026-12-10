@@ -63,7 +63,7 @@ export const analysisFactSchema: z.ZodType<AnalysisFact> = z.lazy(() =>
 export const analysisFactsSchema = z
   .record(z.string().regex(FACT_KEY), analysisFactSchema)
   .refine((facts) => factDepth(facts) <= MAX_FACT_DEPTH, {
-    message: `facts nest at most ${String(MAX_FACT_DEPTH)} levels`,
+    error: `facts nest at most ${String(MAX_FACT_DEPTH)} levels`,
   });
 export type AnalysisFacts = z.infer<typeof analysisFactsSchema>;
 

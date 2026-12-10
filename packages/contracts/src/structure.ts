@@ -32,7 +32,7 @@ export const structureSchema = z
     legs: z.array(legTemplateSchema).min(1),
   })
   .refine((structure) => strikeRanksAreContiguousFromOne(structure.legs), {
-    message: "strike ranks must be 1..k without gaps",
+    error: "strike ranks must be 1..k without gaps",
     path: ["legs"],
   });
 export type Structure = z.infer<typeof structureSchema>;

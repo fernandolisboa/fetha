@@ -19,7 +19,7 @@ export const recipeSchema = z.strictObject({
   ivRegime: ivRegimeSchema,
   definition: strategyDefinitionInputSchema.refine(
     (definition) => definition.sizing.kind === "fixed_risk",
-    { message: "a recipe sizes by fixed_risk", path: ["sizing"] },
+    { error: "a recipe sizes by fixed_risk", path: ["sizing"] },
   ),
   reference: z.string().min(1),
   notes: z.string().min(1),
@@ -30,5 +30,5 @@ export const recipeBookSchema = z
   .array(recipeSchema)
   .min(1)
   .refine((recipes) => new Set(recipes.map((recipe) => recipe.id)).size === recipes.length, {
-    message: "recipe ids must be unique",
+    error: "recipe ids must be unique",
   });
