@@ -29,10 +29,10 @@ jobs:
         run: node scripts/check-workflow-pins.mjs
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -91,10 +91,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -202,16 +202,19 @@ jobs:
       # arquivos.b3.com.br times out from the runners, so the nightly job replays the instruments
       # registries recorded in the repo instead (docs/adr/0017 addendum 2026-10-16).
       E2E_B3_INSTRUMENTS_DIR: e2e/fixtures/b3-instruments
+      # Forex bars from a synthetic series and a clock cookie, never a provider (docs/adr/0090
+      # section 15); refused against production by `readE2EForexReplay`.
+      E2E_FOREX_REPLAY: "1"
       PLAYWRIGHT_BASE_URL: http://localhost:3000
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm
@@ -248,10 +251,10 @@ jobs:
 
       - name: Start the app and wait for it
         run: |
-          nohup pnpm --filter @fetha/web run start > next-start.log 2>&1 &
+          nohup pnpm --filter @fetha/web run start > apps/web/next-start.log 2>&1 &
           disown
           timeout 60 bash -c 'until curl -sf http://localhost:3000 > /dev/null; do sleep 1; done' \
-            || { cat next-start.log; exit 1; }
+            || { cat apps/web/next-start.log; exit 1; }
 
       - name: Install Playwright browsers
         run: pnpm --filter @fetha/web exec playwright install --with-deps chromium
@@ -324,10 +327,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: pnpm

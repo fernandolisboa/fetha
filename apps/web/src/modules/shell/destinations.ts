@@ -1,12 +1,24 @@
-import { Eye, Bell, TrendingUp, Wallet, BookOpen, Settings, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Eye,
+  Bell,
+  TrendingUp,
+  Wallet,
+  BookOpen,
+  GraduationCap,
+  Settings,
+  type LucideIcon,
+} from "lucide-react";
 
 import { t } from "./strings";
 
 export type DestinationHref =
-  "/" | "/sinais" | "/estrategias" | "/carteira" | "/diario" | "/configuracoes";
+  "/" | "/sinais" | "/estrategias" | "/carteira" | "/diario" | "/aprender" | "/configuracoes";
 
-export interface Destination {
-  href: DestinationHref;
+export type NavigationHref = DestinationHref | "/forex";
+
+export interface Destination<Href extends NavigationHref = DestinationHref> {
+  href: Href;
   label: string;
   icon: LucideIcon;
   showUnreadBadge?: boolean;
@@ -19,14 +31,32 @@ export function destinations(): Destination[] {
     { href: "/estrategias", label: t.destinations.strategies, icon: TrendingUp },
     { href: "/carteira", label: t.destinations.portfolio, icon: Wallet },
     { href: "/diario", label: t.destinations.journal, icon: BookOpen },
+    { href: "/aprender", label: t.destinations.learn, icon: GraduationCap },
     { href: "/configuracoes", label: t.destinations.settings, icon: Settings },
+  ];
+}
+
+// The forex module's entry is for a user with a saved key, on desktop only (docs/adr/0090
+// section 1): the phone tab bar and the guide keep `destinations()`'s seven.
+export function navigationDestinations({
+  forex,
+}: {
+  forex: boolean;
+}): Destination<NavigationHref>[] {
+  const seven: Destination<NavigationHref>[] = destinations();
+  if (!forex) return seven;
+  const at = seven.findIndex((destination) => destination.href === "/estrategias") + 1;
+  return [
+    ...seven.slice(0, at),
+    { href: "/forex", label: t.destinations.forex, icon: ArrowLeftRight },
+    ...seven.slice(at),
   ];
 }
 
 // A destination stays current on its own sub-pages (`/estrategias/<id>`,
 // `/carteira/nova-operacao`); the watchlist at `/` only on itself, or every
 // page would light it.
-export function isActiveDestination(pathname: string, href: DestinationHref): boolean {
+export function isActiveDestination(pathname: string, href: NavigationHref): boolean {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }

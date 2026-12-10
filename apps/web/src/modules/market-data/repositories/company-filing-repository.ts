@@ -1,10 +1,15 @@
-import { and, desc, eq, gt, gte, inArray, max, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, max, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import type { Database, Transaction } from "@/db/client";
-import { companyFilings, companyTickers, type CompanyFilingCategory } from "../schema";
+import {
+  companyFilings,
+  companySectors,
+  companyTickers,
+  type CompanyFilingCategory,
+} from "../schema";
 
-import type { CompanyFiling, CompanyTicker } from "../adapters/cvm/schema";
+import type { CompanyFiling, CompanySectorEntry, CompanyTicker } from "../adapters/cvm/schema";
 
 const CHUNK_SIZE = 500;
 
@@ -64,6 +69,49 @@ export async function upsertCompanyTickers(
     changed += rows.length;
   }
   return changed;
+}
+
+// Same rule as the tickers: an older FCA never rolls a company's activity
+// back (docs/adr/0087). Returns how many companies were new or changed.
+export async function upsertCompanySectors(
+  db: Database | Transaction,
+  sectors: readonly CompanySectorEntry[],
+): Promise<number> {
+  let changed = 0;
+  for (const batch of chunk(sectors, CHUNK_SIZE)) {
+    const rows = await db
+      .insert(companySectors)
+      .values(batch.map((sector) => ({ ...sector })))
+      .onConflictDoUpdate({
+        target: companySectors.cnpj,
+        set: {
+          activity: sql`excluded.activity`,
+          sector: sql`excluded.sector`,
+          referenceDate: sql`excluded.reference_date`,
+        },
+        setWhere: sql`excluded.reference_date >= ${companySectors.referenceDate} and (${companySectors.activity}, ${companySectors.sector}, ${companySectors.referenceDate}) is distinct from (excluded.activity, excluded.sector, excluded.reference_date)`,
+      })
+      .returning({ cnpj: companySectors.cnpj });
+    changed += rows.length;
+  }
+  return changed;
+}
+
+export async function allCompanySectors(db: Database): Promise<CompanySectorEntry[]> {
+  return db.select().from(companySectors).orderBy(asc(companySectors.cnpj));
+}
+
+export interface CompanyTickerRow {
+  ticker: string;
+  cnpj: string;
+}
+
+// The FCA's whole code-to-company map (docs/adr/0060).
+export async function allCompanyTickers(db: Database): Promise<CompanyTickerRow[]> {
+  return db
+    .select({ ticker: companyTickers.ticker, cnpj: companyTickers.cnpj })
+    .from(companyTickers)
+    .orderBy(asc(companyTickers.ticker));
 }
 
 export interface CompanyFilingRow {
@@ -171,11 +219,14 @@ export interface CompanyFilingOfCompany extends CompanyFilingRow {
 }
 
 // Every filing of these companies delivered on or after `since`, each
-// protocol at its highest stored version, newest first.
+// protocol at its highest stored version, newest first. With `before`, only
+// what was delivered on an earlier day, and a later version delivered on or
+// after that day does not hide the one before it.
 export async function filingsOfCompaniesSince(
   db: Database,
   cnpjs: readonly string[],
   since: string,
+  before?: string,
 ): Promise<CompanyFilingOfCompany[]> {
   if (cnpjs.length === 0) {
     return [];
@@ -197,6 +248,7 @@ export async function filingsOfCompaniesSince(
       and(
         inArray(companyFilings.cnpj, [...cnpjs]),
         gte(companyFilings.deliveredOn, since),
+        before === undefined ? undefined : lt(companyFilings.deliveredOn, before),
         notExists(
           db
             .select({ protocol: newerVersion.protocol })
@@ -205,6 +257,7 @@ export async function filingsOfCompaniesSince(
               and(
                 eq(newerVersion.protocol, companyFilings.protocol),
                 gt(newerVersion.version, companyFilings.version),
+                before === undefined ? undefined : lt(newerVersion.deliveredOn, before),
               ),
             ),
         ),

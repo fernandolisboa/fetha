@@ -7,7 +7,11 @@ const e2eSecret = process.env.E2E_SECRET;
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the workstation shell flow.");
 
-test("shell renders after login with the six destinations", async ({ page, baseURL, request }) => {
+test("shell renders after login with the seven destinations", async ({
+  page,
+  baseURL,
+  request,
+}) => {
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
 
   const rail = page.getByRole("navigation", { name: "Navegação principal" });
@@ -17,6 +21,7 @@ test("shell renders after login with the six destinations", async ({ page, baseU
     "Estratégias",
     "Carteira",
     "Diário",
+    "Aprender",
     "Configurações",
   ]) {
     await expect(rail.getByRole("link", { name })).toBeVisible();
@@ -24,7 +29,32 @@ test("shell renders after login with the six destinations", async ({ page, baseU
   await expect(page.getByTestId("market-bar")).toBeVisible();
 });
 
-test("under 768px the rail becomes a bottom tab bar with the six destinations", async ({
+test("a saved forex key adds Forex on desktop and leaves the phone tab bar at seven", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.skip(process.env.E2E_FOREX_REPLAY !== "1", "the key check needs the forex replay provider");
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/configuracoes/forex");
+  const twelveData = page.getByRole("region", { name: "Chave da Twelve Data" });
+  await twelveData
+    .getByRole("textbox", { name: "Chave da Twelve Data" })
+    .fill("e2ereplaykey0123456789abcdefabcd");
+  await twelveData.getByRole("button", { name: "Salvar" }).click();
+  await expect(page.getByTestId("forex-key-twelve_data-status")).toContainText("abcd");
+
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "Navegação principal" });
+  await expect(navigation.getByRole("link", { name: "Forex" })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(navigation).toHaveAttribute("data-tour", "tab-bar");
+  await expect(navigation.getByRole("link")).toHaveCount(7);
+  await expect(navigation.getByRole("link", { name: "Forex" })).toHaveCount(0);
+});
+
+test("under 768px the rail becomes a bottom tab bar with the seven destinations", async ({
   page,
   baseURL,
   request,
@@ -35,7 +65,15 @@ test("under 768px the rail becomes a bottom tab bar with the six destinations", 
   const navigation = page.getByRole("navigation", { name: "Navegação principal" });
   await expect(navigation).toHaveCount(1);
   await expect(navigation).toHaveAttribute("data-tour", "tab-bar");
-  const names = ["Watchlist", "Sinais", "Estratégias", "Carteira", "Diário", "Configurações"];
+  const names = [
+    "Watchlist",
+    "Sinais",
+    "Estratégias",
+    "Carteira",
+    "Diário",
+    "Aprender",
+    "Configurações",
+  ];
   for (const name of names) {
     const link = navigation.getByRole("link", { name });
     await expect(link).toBeVisible();
@@ -214,6 +252,16 @@ test("the palette navigates to an option series page", async ({ page, baseURL, r
   const underlying = ((await underlyingLink.textContent()) ?? "").replace("Ver ", "");
   await underlyingLink.click();
   await expect(page).toHaveURL(new RegExp(`/ativos/${underlying}$`));
+
+  // The palette's first series may never have traded. PETRI512 traded on FROM_SESSION and
+  // TO_SESSION (B3's own COTAHIST for those dates) and the recorded registry lists that ticker
+  // for the EXPIRY_SESSION cycle only, so its page always charts that cycle. The suite does not
+  // require the CDI source to succeed (#289), so the volatility chart is not asserted.
+  await page.goto("/opcoes/PETRI512");
+  await expect(page.getByRole("heading", { level: 1, name: "PETRI512" })).toBeVisible();
+  await expect(page.getByTestId("option-series-history")).toBeVisible();
+  await expect(page.getByTestId("option-series-history-close")).toBeVisible();
+  await expect(page.getByTestId("option-series-history-underlying")).toBeVisible();
 });
 
 test("the palette navigates to a strategy result", async ({ page, baseURL, request }) => {
@@ -472,6 +520,7 @@ test("account menu opens the Como usar guide, one section per destination", asyn
     "Estratégias",
     "Carteira",
     "Diário",
+    "Aprender",
     "Configurações",
   ]) {
     await expect(main.getByRole("heading", { level: 2, name })).toBeVisible();
@@ -593,24 +642,48 @@ test("Como usar lays its sections in two columns on a wide monitor", async ({
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.goto("/como-usar");
   const main = page.getByRole("main");
-  const watchlist = main.getByRole("heading", { level: 2, name: "Watchlist" });
-  const portfolio = main.getByRole("heading", { level: 2, name: "Carteira" });
+
+  // Same split rule as `how-to-use-guide.tsx`'s `sectionColumns`: the first
+  // `ceil(n/2)` sections form the first column, so the first heading of the
+  // second column moves whenever a destination is added or removed, rather
+  // than naming one by hand.
+  const guideSectionNames = [
+    "Watchlist",
+    "Sinais",
+    "Estratégias",
+    "Carteira",
+    "Diário",
+    "Aprender",
+    "Configurações",
+  ];
+  const firstColumnSize = Math.ceil(guideSectionNames.length / 2);
+  const firstOfFirstColumn = guideSectionNames[0];
+  const firstOfSecondColumn = guideSectionNames[firstColumnSize];
+  if (!firstOfFirstColumn || !firstOfSecondColumn) {
+    throw new Error("fixture destination list is too short for a two-column check");
+  }
+
+  const firstColumnHeading = main.getByRole("heading", { level: 2, name: firstOfFirstColumn });
+  const secondColumnHeading = main.getByRole("heading", { level: 2, name: firstOfSecondColumn });
 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect
     .poll(async () => {
-      const watchlistBox = await watchlist.boundingBox();
-      const portfolioBox = await portfolio.boundingBox();
-      return (portfolioBox?.x ?? 0) > (watchlistBox?.x ?? 0) && portfolioBox?.y === watchlistBox?.y;
+      const firstColumnBox = await firstColumnHeading.boundingBox();
+      const secondColumnBox = await secondColumnHeading.boundingBox();
+      return (
+        (secondColumnBox?.x ?? 0) > (firstColumnBox?.x ?? 0) &&
+        secondColumnBox?.y === firstColumnBox?.y
+      );
     })
     .toBe(true);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect
     .poll(async () => {
-      const watchlistBox = await watchlist.boundingBox();
-      const portfolioBox = await portfolio.boundingBox();
-      return (portfolioBox?.y ?? 0) > (watchlistBox?.y ?? 0);
+      const firstColumnBox = await firstColumnHeading.boundingBox();
+      const secondColumnBox = await secondColumnHeading.boundingBox();
+      return (secondColumnBox?.y ?? 0) > (firstColumnBox?.y ?? 0);
     })
     .toBe(true);
 });

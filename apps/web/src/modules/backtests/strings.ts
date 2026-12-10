@@ -176,6 +176,21 @@ const en = {
     candle_less_sessions_excluded: "Some sessions had no candle and were left out of the metrics.",
     warm_up_sessions_excluded:
       "The strategy's warm-up period was left out of the metrics; it never had enough history to trade.",
+    roll_no_series_match:
+      "This strategy's roll rule fired but no option series matched its expiry/strikes selection; the operation was held without rolling.",
+    adjustment_not_applied:
+      "This run predates roll execution: its roll rule was not applied, and the result reflects the operation held without rolling.",
+    roll_refused_limit_breach:
+      "This strategy's roll rule fired, but its successor would have breached a risk-profile limit; the operation was held without rolling.",
+    spread_not_modeled:
+      "Spread left out: the data has no bid and ask, and the pair has no spread set.",
+    swap_not_modeled: "Swap left out: the pair has no financing rates set.",
+    forex_costs_simplified:
+      "Forex costs simplified: no commission or tax, and swap ignores value-date holidays.",
+    intrabar_stop_assumed:
+      "On some bars the price reached both the stop and the target; the stop was assumed to come first.",
+    swap_rounded_to_zero: "Some swap bookings were too small to count and rounded to zero.",
+    missing_bars: "Some bars were missing in the period; orders filled at the next bar available.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Invalid input.",
@@ -413,6 +428,23 @@ const ptBR = {
       "Alguns pregões não tinham candle e ficaram de fora das métricas.",
     warm_up_sessions_excluded:
       "O período de aquecimento da estratégia ficou de fora das métricas; ela ainda não tinha histórico suficiente para operar.",
+    roll_no_series_match:
+      "A regra de rolagem desta estratégia foi acionada, mas nenhuma série correspondeu ao vencimento e aos strikes selecionados pela regra; a operação foi mantida sem rolar.",
+    adjustment_not_applied:
+      "Este backtest é anterior à execução de rolagens: a regra de rolagem não foi aplicada, e o resultado considera a operação mantida sem rolar.",
+    roll_refused_limit_breach:
+      "A regra de rolagem desta estratégia foi acionada, mas a nova operação violaria um limite do perfil de risco; a operação foi mantida sem rolar.",
+    spread_not_modeled:
+      "Spread fora da conta: os dados não trazem compra e venda, e o par não tem spread configurado.",
+    swap_not_modeled: "Swap fora da conta: o par não tem taxas de financiamento configuradas.",
+    forex_costs_simplified:
+      "Custos de forex simplificados: sem comissão nem imposto, e o swap ignora feriados de liquidação.",
+    intrabar_stop_assumed:
+      "Em alguns candles o preço tocou o stop e o alvo; considerou-se que o stop foi atingido primeiro.",
+    swap_rounded_to_zero:
+      "Alguns lançamentos de swap eram pequenos demais e foram arredondados para zero.",
+    missing_bars:
+      "Faltaram candles no período; as ordens foram executadas no candle seguinte disponível.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
     invalid_input: "Entrada inválida.",

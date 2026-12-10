@@ -330,6 +330,153 @@
       "when": 1792684642661,
       "tag": "0046_iv_index_stale",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1793048722833,
+      "tag": "0047_suggestion_sightings",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1793057767091,
+      "tag": "0048_fetha_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795213113196,
+      "tag": "0049_operation_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795226225074,
+      "tag": "0050_roll_chain",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795249593192,
+      "tag": "0051_operation_plan_execution",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795284379678,
+      "tag": "0052_lesson_progress",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795295031415,
+      "tag": "0053_suggestion_density",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796252471093,
+      "tag": "0054_forex_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796255558815,
+      "tag": "0055_cvm_fundamentals",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796261638122,
+      "tag": "0056_news_provider_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796289011694,
+      "tag": "0057_company_fundamentals",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796292478853,
+      "tag": "0058_forex_study_account_and_backfill_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796312901588,
+      "tag": "0059_forex_ideas_and_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796324390245,
+      "tag": "0060_forex_backtest_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796325925091,
+      "tag": "0061_forex_summary_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796334520150,
+      "tag": "0062_paper_portfolios",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796805535064,
+      "tag": "0063_cash_distributions",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796805545497,
+      "tag": "0064_cash_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796810459254,
+      "tag": "0065_paper_backdated_fill_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796852932958,
+      "tag": "0066_forex_idea_verdicts",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796854278650,
+      "tag": "0067_rebalance_targets_and_proposals",
+      "breakpoints": true
     }
   ]
 }

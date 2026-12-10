@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { Condition, IndicatorSpec } from "@fetha/contracts";
 import type {
   EvaluateStrategyInput,
   Evaluation,
@@ -35,16 +36,30 @@ const emptyView: MarketView = {
   impliedVolatilityIndex: [],
 };
 
+const strictWindowIndicators: [IndicatorSpec, ...IndicatorSpec[]] = [
+  { kind: "sma", length: 3 },
+  { kind: "donchian_high", length: 3 },
+  { kind: "bollinger_upper", length: 3, deviations: decimalString("2") },
+];
+
+const closeAbove = (indicator: IndicatorSpec): Condition => ({
+  kind: "compare",
+  left: { kind: "price", field: "close" },
+  comparator: ">",
+  right: { kind: "indicator", indicator },
+});
+
 const strategy: StrategyVersion = {
   id: "v1",
   definition: {
     name: "test",
     timeframe: "D1",
     entry: {
-      kind: "compare",
-      left: { kind: "price", field: "close" },
-      comparator: ">",
-      right: { kind: "indicator", indicator: { kind: "sma", length: 3 } },
+      kind: "or",
+      conditions: [
+        closeAbove(strictWindowIndicators[0]),
+        ...strictWindowIndicators.slice(1).map(closeAbove),
+      ],
     },
     structureId: "stock",
     strikes: [],

@@ -36,6 +36,93 @@ and reached from an instrument through the company's CNPJ (ADR-0060). Shown as "
 recentes" on the asset page; that title is UI copy, not the domain term.
 _Avoid_: news, event, announcement
 
+**Company statement**:
+The curated lines of one financial statement a listed company delivered to the CVM: a quarterly
+ITR or an annual DFP (its form), for one period end and one version (ADR-0083). Consolidated when the company
+files one, else individual; its chart is standard, or financial for banks and insurers, which carry
+no EBIT or working-capital lines. Amounts are exact reais.
+_Avoid_: balance sheet (one part of it), report, filing (that is a company filing)
+
+**Delivery date**:
+The day the CVM received one version of a company statement (`DT_RECEB`). The version is visible
+to every point-in-time read from that day on, never before; a restatement is a new version with
+its own delivery date, and the version it replaces stays visible until then (ADR-0083).
+_Avoid_: publication date, reference date (that is the period end)
+
+**Trailing twelve months**:
+A company's income over the four quarters ending at its newest visible statement, or the year of
+an annual statement when that is the newest; a fiscal year's fourth quarter is its annual
+statement minus the nine months of its third quarterly one (ADR-0083). Balance-sheet lines come
+from the newest statement.
+_Avoid_: LTM, annualized, last year
+
+**Shares outstanding**:
+A company's ON or PN shares issued minus those it holds in treasury. For market capitalization the
+issued count is the class's listed shares, reduced by the treasury share of the newest company
+statement's capital table (ADR-0087). The capital table alone has no unit marker (units or
+thousands); the counts inferred from it against earnings per share (ADR-0083) stay stored and are
+not what a ranking reads.
+_Avoid_: float, free float, shares issued
+
+**Listed shares**:
+The number of shares issued for one share class (ON or PN) as B3's instruments registry reports it
+on a ticker, in units. Every PN-class ticker of a company carries the same PN total, so classes are
+never summed across tickers; a unit's count is a number of units and is never priced as shares
+(ADR-0087).
+_Avoid_: free float, shares in circulation
+
+**Company sector**:
+`financial`, `utility` or `other`, classified from the activity label the company files with the
+CVM (ADR-0087). A company whose newest statement uses the financial chart is financial whatever
+the label says.
+_Avoid_: industry, segment (B3's listing segment is another thing)
+
+**Operating profit (EBIT)**:
+A company's trailing-twelve-month result before financial result and taxes, without the
+equity-method result: profit of the operations its balance sheet consolidates (ADR-0087).
+_Avoid_: EBITDA, operating income as filed (account `3.05` includes the equity-method result)
+
+**Market capitalization** (pt-BR: _valor de mercado_):
+Shares outstanding times the class price, summed over a company's ON and PN classes (ADR-0087).
+_Avoid_: market value of one ticker, size
+
+**Enterprise value** (pt-BR: _valor da firma_, EV):
+Market capitalization plus loans and financing plus non-controlling interests, minus cash and
+short-term investments (ADR-0087).
+_Avoid_: firm price, total value
+
+**Capital employed** (pt-BR: _capital empregado_):
+Net working capital (current assets without cash, minus current liabilities without debt) plus the
+operating long-lived assets: PP&E, investment property, intangibles without goodwill and the
+long-term part of the operating cycle (ADR-0087).
+_Avoid_: invested capital, tangible capital (it includes concession intangibles), equity
+
+**Earnings yield** (pt-BR: _EBIT/EV_):
+Operating profit over enterprise value: how much operating profit a real of the whole company
+buys. Empty when enterprise value is not positive (ADR-0087).
+_Avoid_: dividend yield, P/E (and its inverse)
+
+**Return on capital** (pt-BR: _retorno sobre o capital_, ROC):
+Operating profit over capital employed. Empty when capital employed is not positive (ADR-0087).
+_Avoid_: ROE, ROIC (a tax-adjusted measure Fetha does not compute)
+
+**Average daily traded value** (pt-BR: _liquidez_):
+The average, over the last 42 sessions, of close times traded quantity of a company's most liquid
+ticker; a session without a trade counts zero (ADR-0087).
+_Avoid_: volume (a quantity), turnover
+
+**Magic Formula** (pt-BR: _Magic Formula_):
+Greenblatt's ranking: companies ordered by the sum of their earnings yield rank and their return
+on capital rank, financial companies out (ADR-0087). "Valor" and "Qualidade" are the same
+companies ordered by one of the two ranks.
+_Avoid_: recommendation, score, top picks
+
+**Fundamentals snapshot**:
+The nightly reading of every listed company's fundamentals at the newest session's close, the only
+thing the ranking screen and the asset page's fundamentals panel read (ADR-0087). Each company has
+one status: computed, or the first reason it could not be.
+_Avoid_: cache, live fundamentals
+
 **Filing label**:
 What the AI says one company filing is about, from closed lists: a topic, a tone for a
 shareholder (positive, neutral, negative) and one pt-BR sentence with no figure (ADR-0065). A
@@ -86,10 +173,22 @@ series-level field, named `settlementStyle` precisely to keep the two apart)
 The set of option series listed on one underlying on a given day, with their quotes.
 _Avoid_: option board, grade de opções
 
+**Distance to spot / in, at, out of the money** (pt-BR: _distância_, _dentro / no / fora do
+dinheiro_):
+Display labels in the builder's series picker. Distance is strike / last close − 1, shown as a
+signed percent; a series is at the money when that percent, rounded to two decimals, is under 1%,
+otherwise a call above the close (a put below it) is out of the money. The close is the
+underlying's latest daily candle, withheld when it trails the calendar by more than one session or
+a corporate action falls after it (it would be on the pre-event scale). A preview, not the engine's resolved spot, and unrelated to the `moneyness`
+strike-selection kind.
+_Avoid_: ATM/ITM/OTM in pt-BR copy
+
 **Candle**:
 The open, high, low, close and traded quantity (count of shares or contracts) of an instrument
 over one timeframe interval: a trading session (daily) or an intraday interval of 15, 30 or 60
-minutes. Stored and exchanged in nominal form; the adjusted form is derived.
+minutes. Stored and exchanged in nominal form; the adjusted form is derived. A forex candle is
+the mid price of a currency pair over one forex session, or over a 60- or 240-minute slice of
+it, with the tick volume (or zero) in the place of the traded quantity (ADR-0088).
 _Avoid_: bar, OHLC, quote history, volume (ambiguous between quantity and financial value)
 
 **Restatement**:
@@ -101,8 +200,30 @@ two candles.
 _Avoid_: revision, correction, updated candle
 
 **Timeframe**:
-The interval a candle, an indicator or a strategy is defined on: `15m`, `30m`, `60m` or `D1`.
+The interval a candle, an indicator or a strategy is defined on. The shared vocabulary is `15m`,
+`30m`, `60m`, `240m` and `D1`; a B3 strategy definition takes `15m`, `30m`, `60m` and `D1` only,
+and `240m` exists for forex candles (ADR-0089). The forex module has its own list, `60m`, `240m`
+and `D1` (ADR-0088).
 _Avoid_: resolution, interval, period (reserved for the backtest date range)
+
+**Donchian channel** (pt-BR: _Canal de Donchian_):
+The highest high and the lowest low of the `N` candles before the current one, the current candle
+excluded, so that a close above the upper line can be a breakout. Indicator kinds
+`donchian_high` and `donchian_low`, each with a `length`; `null` with fewer than `N` earlier
+candles (ADR-0089).
+_Avoid_: price channel
+
+**Bollinger bands** (pt-BR: _Bandas de Bollinger_):
+A simple moving average of `N` closes, the middle band (`sma(N)`), with the upper and lower bands
+`k` population standard deviations of those closes above and below it. Indicator kinds
+`bollinger_upper` and `bollinger_lower`, each with a `length` (at least 2) and `deviations`
+(ADR-0089).
+_Avoid_: BB
+
+**ADX**:
+Wilder's average directional index: a 0 to 100 reading of trend strength over `N` candles. It does
+not say whether the trend is up or down. Indicator kind `adx`, with a `length` (ADR-0089).
+_Avoid_: trend direction (the asset reading's up or down label comes from SMA 50/200, not ADX)
 
 **Reference data**:
 Market data shared by all users and read-only to them: daily candles, option series, daily
@@ -121,7 +242,8 @@ with a user's token is cached for that user alone.
 _Avoid_: real-time feed, premium data, live data
 
 **Trading session**:
-One B3 business day according to the trading calendar.
+One B3 business day according to the trading calendar. A forex session (see Forex) has the
+same shape but comes from its own rule, not from the trading calendar.
 _Avoid_: trading day, pregão (in code)
 
 **Trading calendar**:
@@ -222,7 +344,8 @@ A complete, shared, read-only strategy definition (entry, structure, strikes, ex
 exits) chosen by the expected move it serves and the IV regime it enters on (ADR-0064). A user
 copies one into their own strategies in one click from the asset page; the copy is an ordinary
 strategy. The radar and suggestions match recipes, not copies. Shown as "receita".
-_Avoid_: template, preset, reference strategy (that is a catalog entry's default selection)
+_Avoid_: template, preset, reference strategy (in B3 that is a catalog entry's default selection;
+in forex, see Reference strategy (forex))
 
 **Radar** (pt-BR: _Radar_):
 The nightly, shared read of every liquid optionable underlying against the recipes (ADR-0066):
@@ -234,8 +357,10 @@ watchlist page; reference data, never a user's strategy.
 _Avoid_: screener, scanner, ranking, suggestion (that is the priced match, its own entry)
 
 **Suggestion** (pt-BR: _Sugestão_):
-A radar match made concrete and spoken in Fetha's own voice ("Uma trava de alta com calls em
-PETR4 cabe agora.", ADR-0067): the structure one B3 standard lot (100 units per ratio unit)
+A radar match made concrete, titled "<estrutura> em <TICKER>" with Fetha's own voice in the
+payoff sentence under it (e.g. "Você paga R$ 1,98 e ganha até R$ 5,00 se VALE3 fechar entre
+R$ 14,25 e R$ 16,80 em 16/01/2027. Fora dessa faixa, perde até R$ 26,98.", ADR-0067, amended
+2026-11-21): the structure one B3 standard lot (100 units per ratio unit)
 resolves to on the scanned session's closing chain, the engine's pricing of it, a thesis claim
 (`close_above`/`close_below` its single break-even, or `operation_pnl_positive`) and a horizon, the
 options' shared expiry. Exists only when every leg was priced, the max loss is bounded and the
@@ -243,17 +368,74 @@ options share one expiry. Shared reference data written by the nightly scan, the
 user, ordered by traded series, never by a score; a user's risk-profile breaches on it are
 computed when shown. A user answers it with a decision (enter / do not enter), may request an
 analysis of it, test its recipe or open it in the builder. Scored at its horizon like a decision,
-as the lot entered at the engine's prices, with its confidence asserted. The AI never picks or
-ranks suggestions. Open until the radar reads a newer close, then archived (pt-BR: _arquivada_):
+as the lot entered at the engine's prices, with its confidence asserted. The AI never ranks or
+orders suggestions; it gives a verdict only on a research's ideas (below, ADR-0076). Open until the radar reads a newer close, then archived (pt-BR: _arquivada_):
 off today's suggestions, no new decision, still scored (ADR-0073). Archived here follows from the
-radar's next reading alone, never a user action or the date, unlike an archived strategy.
-_Avoid_: recommendation, tip, idea (in code), pick, match (the radar row before pricing)
+radar's next reading alone, never a user action or the date, unlike an archived strategy. Shown
+as a full card by default, or as a one-line **compact row** (pt-BR: _linha compacta_) per a
+per-user Aparência preference ("Sugestões: completas | compactas", ADR-0067, amended
+2026-11-21): the row's title, a short "Arrisca/ganha até" line, the profit zone, a small payoff
+spark and a toggle that opens the same full card inline. The single suggestion's own page always
+shows the full card.
+_Avoid_: recommendation, tip, idea (in code, except the suggestion research's own idea below), pick, match (the radar row before pricing)
 
-**Expected move**:
+**Suggestion research** (pt-BR: _Pesquisa de sugestões_, the button "Obter sugestões"):
+The on-demand, per-user re-check of what the radar found over its last 5 read sessions (ADR-0075).
+Each finding, deduplicated by underlying and recipe with the newest kept, is evaluated again at
+the newest close with the nightly scan's own code and priced for one standard lot against the
+user's risk profile (the risk form's default one when none is declared, said on screen). It
+returns two groups of **ideas**, the re-priced findings (pt-BR: _ideias_): the ones that still
+hold today and the ones whose rule no longer does, each with computed alerts (the rule no longer
+holds, a limit breach, near expiry), plus a count of what was dropped by reason (no price,
+expires in fewer than 5 sessions, max loss above the declared capital). An idea is not a
+suggestion. The engine part is computed on each click, rate limited and never ordered by a score;
+the verdicts on it are **Fetha's research** (below), which is what stores it.
+_Avoid_: screener, scan, new suggestions, recommendation, refresh
+
+**Fetha's research** (pt-BR: _Pesquisa do Fetha_, panel "Pesquisas do Fetha" in the journal):
+The suggestion research plus one AI call, the analysis subject `research`, that gives each idea a
+**research verdict** and a justification (ADR-0076). Stored per user with its ideas when the AI
+answers; counts as one analysis against the monthly analysis cap, though it is of a set of ideas,
+not of one object, and is asked only through "Obter sugestões" (a subject kind that is not an
+object kind). At most 20 ideas are sent, the rest stay engine-only. The model never orders the ideas and writes no number. Shown on the home page
+until the radar reads a newer close. The journal panel scores every idea at its expiry, the
+discarded ones too, so the user sees whether the verdicts age well.
+_Avoid_: AI suggestions, AI picks, analysis (a research is not one object's analysis), report
+
+**Research verdict** (pt-BR: _veredito da pesquisa_): `enter` ("Vale a pena", _Eu entraria_),
+`wait` ("Com ressalva", _Eu esperaria_) or `do_not_enter` ("Descartadas", _Eu não entraria_): the
+closed list the AI answers with for each research idea, always with a justification in words,
+never a rating or a score. Not a decision: the user's own decision on the idea is theirs.
+_Avoid_: rating, score, ranking, recommendation, signal
+
+**Research idea** (pt-BR: _ideia da pesquisa_):
+An idea of a stored research: the lot re-priced at the research's newest close, its engine alerts,
+its verdict, justification and AI alerts, the claim and the horizon (the options' expiry) it is
+scored on. Unlike an unstored idea it has an id, takes a decision (`enter` or `do_not_enter`, once
+per user) and opens the builder. Scored at its horizon like a suggestion, with its confidence
+asserted, whatever its verdict.
+_Avoid_: suggestion (the radar's priced match), recommendation, pick
+
+**Sighting** (pt-BR: _primeira visualização_):
+The first time at least half of a suggestion's card (or half of the screen, for a taller card)
+was on a user's screen while the page was visible, recorded only while that user has the archive
+of seen suggestions on (ADR-0074). One per user and suggestion, never moved by a later view;
+erased when the user turns the option off.
+_Avoid_: view, impression, read (the radar's reading)
+
+**Archived for you** (pt-BR: _arquivada para você_):
+A suggestion taken off one user's "Sugestões de hoje" because they saw it longer ago than the
+delay they chose (ADR-0074). Only that user's panel changes: it is still open, still takes
+decisions and is scored for everyone, unlike an archived suggestion.
+_Avoid_: hidden, dismissed, archived (alone: the radar's archive of ADR-0073)
+
+**Expected move** (UI label "Cenário", ADR-0067 amendment 2026-11-21):
 What the user expects an instrument to do when choosing a recipe: `up`, `down`, `sideways` or
-`big_move` (either way). Stated by the user; a recipe only maps it to a structure.
+`big_move` (either way). Stated by the user; a recipe only maps it to a structure. On a
+suggestion or research idea card it shows as a "Cenário: alta / queda / preço parado / movimento
+forte" chip, never "Aposta"/"bet" (Thesis's avoid-list).
 _Avoid_: view, market view (MarketView is the engine's data snapshot), outlook (an analysis's
-scored claim), thesis
+scored claim), thesis, bet, aposta
 
 **IV regime**:
 The implied-volatility condition a recipe enters on: `low` (the DSL's `iv_rank` over 63
@@ -355,11 +537,57 @@ premium, max loss, max gain, any limit breaches) and the session it was priced i
 an Operation: it carries no lifecycle and no fills, and saving one does not open a position.
 _Avoid_: operation, draft, simulation
 
+**Operation plan**:
+A contemplated operation plus the rules Fetha chose for it: a one-sentence reason, the recipe's
+exit rules (profit target, stop, days before expiry) each resolved to a session, and, for a
+structure that rolls (covered call, credit spreads), a roll rule and its date. Generated
+deterministically (ADR-0079) from a suggestion or from the user's stated view of an underlying
+("sobe / cai / fica de lado / não sei") and the current IV regime; the user may move a strike,
+the lot count or the expiry before saving (drag-to-adjust, #380), but every number shown, before
+or after an edit, still comes from the engine — the user picks which listed series and lot count
+to price, never a number itself. Saving one records both the contemplated operation and an
+`enter` decision in the Diário, so Fetha's original plan is later scored against the user's edits.
+"Executei" (#381) turns a saved plan into a real, held operation: one fill per plan order, the
+user's own corrected prices, grouped into one operation and linked back to the plan, which then
+shows as executed. A plan never executes a roll (#382, #383).
+_Avoid_: strategy, recommendation, trade idea
+
+**Plan signal**:
+A nightly alert (#381) that a saved plan's own rules fired against the real operation "Executei"
+made of it: target hit, stop hit, or roll due (sessions to the held expiry at or past the plan's
+own roll trigger). Read-only — Fetha never sends an order — and shown in its own panel in
+`/sinais`, deduplicated per operation and kind rather than re-alerting every night. Distinct from
+a strategy's own Signal: it carries no proposal and belongs to no strategy version.
+_Avoid_: order, trade alert, trigger
+
 **Held operation**:
-An open operation of the real portfolio whose expiry session has not closed, as the user sees it
-in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
+An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
+has not closed, as the user sees it in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
 hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held.
 _Avoid_: position (one instrument only), open trade
+
+**Roll**:
+Closing a held operation's option legs and opening a new operation at the next monthly expiry's
+nearest strike, leg by leg (ADR-0080): never by inferred structure. The new operation records the
+closed one as `rolledFromOperationId`; a covered call's stock leg carries forward into the new
+operation untouched. Recorded with the user's own execution price and session, never priced or
+executed by Fetha (CLAUDE.md, "no order execution"). `runBacktest` executes a strategy's own roll
+rule the same way on its own, session by session, with no hand on it (#383): a separate code path
+from the Carteira's roll above, it resolves the new legs through the strategy's own `expiry`/
+`strikes` selection rather than ADR-0080's nearest-strike/next-monthly reading.
+_Avoid_: adjust (a decision kind, never journaled by a roll), rollover
+
+**Roll agenda**:
+The list, on `/carteira`, of open operations whose expiry is within its own agenda window,
+each with a suggested action (roll, let it expire, watch, or close now for assignment risk)
+computed from sessions to expiry and each short leg's moneyness (ADR-0080).
+_Avoid_: roll reminders, expiring positions
+
+**Roll chain**:
+The linked list of operations one or more rolls connects, from a position's very first operation
+to its still-open last link, read from any link in the chain. Shown on an operation's own page as
+its roll history, grouped by month with a running total (ADR-0080).
+_Avoid_: roll history (reserved for the screen that shows it), lineage
 
 **Fill**:
 One executed buy or sell of one instrument at one price and quantity, on one date. Fills are the
@@ -375,13 +603,96 @@ fills on read, never stored (ADR-0021).
 _Avoid_: holding, exposure, custody
 
 **Portfolio**:
-All of a user's open positions and open operations, marked to market with the latest data, plus
-cash.
+A named ledger of one user's fills and operations: its open positions and open operations, marked
+to market with the latest data, plus cash. Every user has exactly one real portfolio and may keep
+paper portfolios beside it (ADR-0085). A fill and its operation always sit in the same portfolio,
+and nothing moves between portfolios.
 _Avoid_: account, wallet, carteira (in code)
+
+**Real portfolio**:
+The portfolio of the user's actual trades, entered by hand or imported from the B3 export. Its
+cash starts from the risk profile's declared capital, and its decisions make the track record.
+It cannot be renamed, archived or deleted. Shown as "Real" in the Carteira's switcher.
+_Avoid_: main portfolio, default account
+
+**Paper portfolio** (pt-BR: _carteira simulada_):
+A portfolio for trying ideas without touching the real one (ADR-0085). It has its own name and
+starting cash, and the risk profile's limits are read as fractions of that cash. Its operations
+are marked, settled and decided on like real ones. Their decisions are scored in their own track
+record, never the real one. Filled by hand at the reference close or by "Simular". It can be
+archived (read-only until restored), restored or deleted for good, at most 10 active per user.
+Marked with the `Simulada` chip in `--paper`. "Simulated" here always qualifies the portfolio or
+its fills (carteira simulada, execução simulada, "Simular"); the bare noun "simulation" stays
+unused, since a backtest run is not one either.
+_Avoid_: simulation (as a bare noun), demo account, virtual portfolio, sandbox
+
+**Reference close**:
+The price a paper fill starts from: the engine's own price for that instrument at the latest
+closed session's close, slipped against the side for an option as the backtester does. It stands
+for a price only while no newer session has opened, and only for a series that traded that
+session; otherwise the user types the price, the last close shown as a hint (ADR-0085). The user
+may always override it; costs then come from the default cost model at the fill's own price.
+_Avoid_: last price, quote, market price
+
+**Simular**:
+Writing a plan's or a suggestion's own stored legs into a paper portfolio as paper fills at the
+reference close (or, once today's session has opened, at the prices the user types), grouped into
+one operation (ADR-0085). The risk limits are checked as advice, never as a block. It sits next to "Executei". Unlike
+"Executei", it never links the plan to the operation, so the plan can still be executed for real.
+_Avoid_: paper trade, backtest, dry run
+
+**Backdated fill** (pt-BR: _execução retroativa_):
+A paper fill dated at a past session, at that session's reference data, never a later one: a
+stock's candle close of that exact session; an option's close that session when it traded, else
+the engine's fair value at that close, flagged (ADR-0092). The user never types its price. A
+backdated simulation writes the entry and an optional exit as one operation in a paper portfolio,
+stored with the `paper_backdated` source.
+_Avoid_: retroactive trade, historical fill, backtest
+
+**Backdated study**:
+An operation holding any backdated fill. Its outcome is known when it is recorded, so it is never
+the origin of a journal decision or an analysis and no track record counts it (ADR-0092).
+_Avoid_: backdated decision, hindsight trade
 
 **Mark to market**:
 Valuing positions and operations at the latest available prices from ingested data.
 _Avoid_: revaluation, current value
+
+**Target allocation** (pt-BR: _carteira-alvo_):
+The weights a portfolio aims at: one per stock, unit, ETF, FII or BDR, plus a cash weight, summing
+to exactly 100% of the targeted sleeve. Options and option operations are outside it (the
+satellite): shown beside it at their marked value, never traded by a rebalance (ADR-0086). Each
+portfolio has at most one, with its policy: a calendar (due on the period's first trading
+session), a band, a minimum trade, "vender e comprar" or "só com aportes", and the lot rule
+(ADR-0093).
+_Avoid_: model portfolio, asset allocation (too broad), carteira-alvo (in code)
+
+**Drift**:
+How far an asset's (or cash's) current weight in the targeted sleeve sits from its target weight,
+in absolute weight: current weight minus target weight, signed. Not the drift of a price process
+(the risk-neutral drift in pricing).
+_Avoid_: deviation, tracking error
+
+**Band**:
+The tolerance, in absolute percentage points, a drift may reach before a rebalance is due: a 5 pp
+band on a 30% target tolerates 25% to 35%. A drift equal to the band, as reported (six decimal
+places), is inside it. A calendar-only
+policy is a band of zero checked on the due session (ADR-0086).
+_Avoid_: threshold, corridor, relative band
+
+**Rebalance proposal**:
+The engine's answer to "what trades bring this portfolio back to its target allocation": the
+trades (ticker, buy or sell, integer quantity, round-lot or fractional market, value and costs),
+the weights and drift of every asset and of cash before and after, and the cash left. Sells first
+(unless "só com aportes", which never sells), then buys by largest underweight, never spending
+the cash target. Fetha never sends it as an order (ADR-0003): the user executes it at the broker
+or applies it to a paper portfolio. A proposal can be outside the band and still have no trades
+(sale proceeds a lot rule keeps from reinvesting, an unaffordable lot); that is nothing to act on.
+The nightly run stores at most one per portfolio per due session, only when it has trades, and
+surfaces it in /sinais; it is open until the user applies it (paper, "Aplicar"), records what was
+executed (real, "Executei") or ignores it ("Ignorar"), or a newer proposal supersedes it
+(ADR-0093).
+_Avoid_: order, rebalance order, trade list, recommendation
 
 **Settlement proposal**:
 The engine's proposed outcome for each leg of an operation at its expiry: exercised or assigned
@@ -421,6 +732,8 @@ _Avoid_: snapshot, save state, resume token
 **Universe**:
 The set of instruments a backtest run evaluates the strategy over. The radar's universe (ADR-0066)
 is a different, global set: the liquid optionable underlyings it reads nightly.
+The sentiment universe (ADR-0065) is a third set: the watched tickers plus up to 40 underlyings the
+radar found in its last five read sessions.
 _Avoid_: watchlist (that is the live list), basket
 
 **Cost model**:
@@ -429,7 +742,9 @@ monthly net gains, plus slippage on option fills.
 _Avoid_: fee schedule, commissions
 
 **Equity curve**:
-The daily series of the simulated portfolio value during a backtest run.
+The daily series of the simulated portfolio value during a backtest run. A paper portfolio has
+one too: each session from its first fill marked from the ledger and the data as they stood at
+that session's close, with CDI and IBOV over the same sessions (ADR-0092).
 _Avoid_: PnL curve, balance history
 
 **Warm-up**:
@@ -469,12 +784,15 @@ _Avoid_: benchmark, tournament, optimization
 **Risk profile**:
 A user's declared capital for operations and their limits: max loss per operation, max
 exposure per operation, max open operations, max option premium bought, all as fractions of
-that capital.
+that capital. The suggestion research (ADR-0075) uses a default one (R$ 50.000,00 and the form's
+proposed limits) when the user has declared none: only for that computation, never saved, said on
+screen.
 _Avoid_: risk settings, limits (alone), appetite
 
 **Declared capital**:
 The amount of money a user states they dedicate to the operations modeled in Fetha. It is
-entered and edited by the user; Fetha never reads it from a bank or broker.
+entered and edited by the user; Fetha never reads it from a bank or broker. The suggestion
+research falls back to R$ 50.000,00 when none is declared, for that computation only (ADR-0075).
 _Avoid_: balance, net worth, account value, allocated capital
 
 **Sizing rule**:
@@ -526,6 +844,14 @@ The profit or loss of a structure or operation at expiry as a function of the un
 including the net premium paid or received.
 _Avoid_: P&L diagram, profit curve
 
+**T+0 payoff** (pt-BR: _Resultado hoje_):
+The profit or loss of an operation at the pricing instant as a function of the underlying price:
+each option leg at its model fair value with the underlying moved, a stock leg at the price
+itself, each against its premium in that pricing: the given price (the user's entry in the
+builder), else the market price, else the fair value (ADR-0077). Absent for an operation with no
+option leg, when a leg has no volatility to value it with, and on a mark-to-market valuation.
+_Avoid_: today curve, theoretical P&L
+
 **Max loss / max gain**:
 The worst and best payoff of an operation at expiry over all underlying prices; unbounded when
 the structure has naked exposure.
@@ -534,6 +860,167 @@ _Avoid_: risk, reward, downside, upside
 **Break-even**:
 An underlying price at which the payoff of an operation is zero.
 _Avoid_: zero point, ponto de equilíbrio (in code)
+
+**Probability of profit** (pt-BR: _Chance de lucro_):
+The model-implied probability that an operation's expiry payoff is strictly positive: a lognormal
+terminal price for the underlying under the risk-neutral drift, with one volatility taken from the
+option leg(s) nearest spot (ADR-0082). A property of the pricing model, not a forecast; null with
+no option leg, no leg volatility, legs on different expiries, `T = 0` or a leg with no premium.
+_Avoid_: win rate, chance of winning, probabilidade de acerto (in code)
+
+### Forex
+
+**Currency pair**:
+Two currencies quoted against each other in the spot foreign-exchange market, followed in the
+forex study module. Written as six letters, the base currency then the quote currency
+(`EURUSD`); its price is units of the quote currency per one unit of the base. It travels
+through the engine in the place of a ticker but is not an instrument: nothing in the B3
+universe, the catalog, the radar or the portfolio names one (ADR-0088).
+_Avoid_: symbol, cross (for any pair), FX instrument, par (in code)
+
+**Account currency**:
+The currency a forex study account is kept in: USD, EUR, GBP, CHF, CAD, AUD, NZD, JPY or BRL.
+Every forex money figure is an integer count of that currency's minor unit (cents; whole yen),
+tagged with the currency, never BRL centavos (ADR-0088).
+_Avoid_: home currency, deposit currency, base currency (that is the first currency of a
+pair)
+
+**Forex session**:
+The forex trading day, generated by rule and never ingested: it opens at 17:00 New York on the
+eve and closes at 17:00 New York on its own date, Monday to Friday, except 25 December and 1
+January. A forex daily candle is one forex session; a candle slot is the interval one forex
+candle covers, the session itself or one of its six 4-hour or twenty-four 1-hour slices
+(ADR-0088).
+_Avoid_: trading day, forex day, bar
+
+**Forex operation**:
+One side (buy or sell) of one currency pair at one entry price and one size, contemplated or
+held in a forex study account. Simulated only: Fetha places no order (ADR-0003).
+_Avoid_: trade, position, deal, order
+
+**Pip**:
+The standard unit of a currency pair's price move: 0.0001, or 0.01 when the quote currency is
+the yen, unless the pair's own settings say otherwise. A pipette is a tenth of a pip. The pip
+value is what one pip is worth for a given size, in the account currency.
+_Avoid_: point, tick, pontos
+
+**Lot (forex)**:
+100,000 units of a pair's base currency (a standard lot); a mini lot is 10,000 units and a
+micro lot 1,000. A forex operation's size is an integer number of units, also shown in lots.
+Unrelated to the contract lot of a B3 option.
+_Avoid_: contract, volume
+
+**Leverage**:
+A forex operation's notional divided by the margin it requires (`30` is 1:30). A study
+parameter of the forex module, never a recommendation.
+_Avoid_: gearing, alavancagem (in code)
+
+**Margin (forex)**:
+The share of a forex operation's notional the account must hold to keep it open: the notional
+times the margin rate, the rate being the pair's own rule or, by default, 1:30 leverage for a
+pair of two major currencies and 1:20 for any other (the ESMA retail caps). Used margin is the
+sum over the open operations, marked at the current price; free margin is equity minus used
+margin; the margin level is equity divided by used margin (ADR-0088).
+_Avoid_: collateral, garantia (that is B3 margin), buying power
+
+**Sizing by risk (forex)**:
+Choosing a forex operation's size from a stop: the largest whole multiple of the pair's minimum
+trade size whose loss at the stop, spread included, stays within a stated fraction of a stated
+capital, and whose margin that capital covers. It shares the kind name `fixed_risk` with the
+sizing rule of a B3 strategy, but its capital is the amount given with the request, in the
+account currency, never the user's declared capital (ADR-0088). In a backtest the capital is the
+current equity at the close of the signal candle, never a declared amount, and the cost it covers
+is the round trip, the spread plus two slippages (ADR-0089).
+_Avoid_: lot calculator, position sizing, declared capital (for the forex amount)
+
+**Study account (forex)**:
+The user's own settings that every forex figure is computed for: an account currency, a capital
+in that currency's minor unit, a risk fraction per operation (0.1% to 5%), a leverage (1 to 50),
+a slippage, a spread for every pair and per-pair overrides of the spread and swap, and the
+enabled reference strategies. One per user, on `forex_settings`. Fictitious money for a study:
+no broker holds it and no order uses it (ADR-0090). Without a capital, or a spread for a pair,
+nothing is sized for that pair. UI word "conta de estudo".
+_Avoid_: forex account, broker account, wallet, declared capital (that is the B3 amount)
+
+**Backfill (forex)**:
+Fetching a pair's older hourly bars, one window of at most 290 days per pair per refresh, until
+its cache reaches the 730-day cap or the provider has nothing older. A pair whose page brings no
+bar older than the window's end is **exhausted** for that key: not asked again until a key for
+that source is saved again (ADR-0090). Its history is **complete** once it reaches the cap or is
+exhausted.
+_Avoid_: catch-up (that is forward), history sync, preload
+
+**History restart (forex)**:
+What a refresh does when a pair's forward catch-up window cannot join the cached hours to the
+present (no hour within 96 hours of the newest cached one): the pair's older hours and backfill
+state are dropped and its history starts again from what the provider holds, reported as
+`history_restarted` (ADR-0090).
+_Avoid_: reset, purge (that is removing a key or pair), resync
+
+**Forex strategy**:
+A declarative, versioned decision rule for a currency pair, a second document over the same
+condition language as a B3 strategy: a timeframe (`60m`, `240m` or `D1`), for each side it
+defines (long, short) an entry condition and a list of exits (a stop, an optional target, an
+opposite signal, a time limit, a condition), and sizing by risk on the account's equity. It names
+no pair: the pair is chosen per run. Backtestable by `runForexBacktest`, never code (ADR-0089).
+_Avoid_: system, bot, algorithm, fx strategy (in copy)
+
+**Reference strategy (forex)**:
+A forex strategy shipped in the forex module's catalog file, shared and read-only, with the
+evidence behind it (`documented` or `weak`) and the sources it comes from. Its definition is an
+ordinary forex strategy definition (ADR-0089). Not the B3 recipe, which is chosen by the expected
+move and the IV regime it serves.
+_Avoid_: template, preset, recipe (that is the B3 book)
+
+**Forex idea**:
+The `signalAtEnd` of a signal run for one enabled reference strategy on one currency pair, when
+its signal bar is the newest closed candle slot of the strategy's timeframe at the click. Each idea
+is priced at the signal bar's close for the user's study account, stored, and scored by the engine
+at its own exit (ADR-0090). UI word "recomendação".
+_Avoid_: signal, suggestion
+
+**Idea score (forex)**:
+The result of running a forex strategy's exits on an idea from its signal bar forward: the entry at
+the real open after the signal, its size re-computed with spread and slippage, the exit by the first
+of the strategy's own exits or the time limit, and the pnl, realized at that exit (ADR-0090).
+_Avoid_: outcome, result (in the scoring sense)
+
+**Time limit (forex idea)**:
+The time exit added to a forex idea's scoring when its strategy has none of its own: 20 bars of the
+strategy's timeframe (ADR-0090 section 9), so every idea is scored within a bounded horizon.
+_Avoid_: bar limit, expiration, time stop
+
+**Stop-out**:
+The forced closing of every open forex operation when the account's margin level falls to the
+stop-out level (0.5, that is 50%, unless the account sets another). A backtest applies it at
+each candle's adverse extreme (ADR-0088).
+_Avoid_: margin call (the warning that comes before it), liquidation, close-out
+
+**Spread (forex)**:
+The distance between a pair's ask and its bid, in pips: read from the pair's latest two-sided
+quote, else from the pair's settings, else left out and said so. A round trip pays it whole
+(ADR-0088). In a backtest each fill that pays it pays half: a market fill, and a target's
+limit fill; the closing valuation at the end of the period pays none (ADR-0089).
+_Avoid_: slippage (a separate cost), commission
+
+**Slippage (forex)**:
+The adverse distance, in pips, between a market fill's reference mid and the price it fills at,
+beyond the spread. A backtest charges it on every market fill (entries, exits at an open, stop and
+stop-out fills) and never on a target's limit fill or the closing valuation. Its default is 0.5
+pip, a project default with no published source; each run takes its own value (ADR-0089).
+_Avoid_: spread (a separate cost), commission
+
+**Rollover**:
+The 17:00 New York instant, Monday to Friday, at which an open forex operation is carried to
+the next day and its swap is booked (ADR-0088). Unrelated to a roll of an option operation.
+_Avoid_: roll (reserved for options), rolagem (in code), settlement
+
+**Swap**:
+The overnight financing charged to or credited on a forex operation at each rollover, with its
+own rate for the long and for the short side, given as an annual rate or in pips per night;
+Wednesday's rollover books three nights by default. Never invented: without rates the engine
+leaves it out and says so (ADR-0088).
+_Avoid_: financing fee, carry, overnight interest, rollover fee
 
 ### Decisions
 
@@ -544,7 +1031,7 @@ the analysis that informed it. "Do not enter" is a first-class decision. A decis
 existing operation of the real portfolio (hold, adjust or exit) is scored on the position held
 when it was taken and the fills that followed (ADR-0022). A decision on a suggestion (enter or do
 not enter, one per user per suggestion) snapshots the lot as shown and is scored on it
-(ADR-0067).
+(ADR-0067); the same holds for a decision on a research idea, one per user per idea (ADR-0076).
 _Avoid_: action, choice, trade idea, entry, order
 
 **Thesis**:
@@ -566,7 +1053,8 @@ inputs it used (ADR-0057). Requested on demand, never automatically, up to a mon
 (default 50); every request and its outcome (`accepted`, `rejected` or `failed`) is stored
 append-only with the prompt version and the model that answered. From `analysis@2` on, an
 analysis may carry an outlook, scored at its horizon (ADR-0058); from `analysis@3` on, an
-analysis of a suggestion ends with a verdict (ADR-0067).
+analysis of a suggestion ends with a verdict (ADR-0067). A research (ADR-0076) is the one
+analysis subject of a set rather than an object, with its own contract, `research@1`.
 _Avoid_: recommendation, report, insight, opinion
 
 **Verdict** (pt-BR: _Veredito_):
@@ -574,7 +1062,7 @@ The closing field of an analysis of a suggestion (`analysis@3`, ADR-0067): `ente
 `do_not_enter`, a word from a closed list with a justification in prose, never a number. Required
 on a suggestion's analysis and forbidden on every other subject's; its justification goes through
 the same citation check as the rest of the reply. A verdict is read, not executed: the decision
-stays the user's.
+stays the user's. A research gives one per idea sent, as the **research verdict**.
 _Avoid_: recommendation, rating, score, signal, call
 
 **Model family**:
@@ -685,3 +1173,42 @@ The flow that lets a user set a new password after proving control of their emai
 one-time link, revoking every session that predates the reset (ADR-0018). Completing it also marks
 the account's email verified, since the link reached the mailbox (ADR-0028).
 _Avoid_: forgot password, password recovery
+
+### Learning
+
+**Lesson**:
+One unit of the learning catalog: a level, a topic, a few short text blocks, optional payoff
+examples and a 3-to-5-question quiz (ADR-0081). Carries a `version`, bumped when its quiz
+changes, so a stored score can be told apart from an attempt at an older quiz. A lesson that
+teaches one option structure also carries that structure's id (ADR-0081 addendum); every other
+lesson carries none. pt-BR: "lição".
+_Avoid_: module, course, chapter
+
+**Level**:
+A lesson's place on the Jornada axis, from `first-steps` ("Primeiros passos") through `advanced`
+("Avançado"), fixed display order. Every lesson has exactly one. pt-BR: "nível".
+_Avoid_: tier, stage, track (reserved for "learning track" below)
+
+**Topic**:
+A lesson's subject on the Temas axis (`options-basics`, `pricing`, `structures`, `risk`,
+`b3-rules`, `using-fetha`, `forex`). Never called "theme" in code: `theme` already names the per-user
+visual theme (ADR-0015, ADR-0069). UI copy may still call the Temas view "Temas".
+_Avoid_: theme (in code), category, tag
+
+**Learning track ("Trilha")**:
+The catalog as a whole: one set of lessons, viewable either by level (Jornada) or by topic
+(Temas) without being two different catalogs (ADR-0081). pt-BR: "trilha de aprendizado".
+_Avoid_: curriculum, path
+
+**Jornada**:
+The learning track's by-level view and its default: lessons grouped by level, in level display
+order, each level showing "X de Y" lessons done or "Em breve" with none yet. The source of the
+recommended next lesson (the first not-done lesson in this order).
+_Avoid_: journey (in code; this is the canonical pt-BR name even in English prose about it)
+
+**Estruturas**:
+The learning track's third view (ADR-0081 addendum): one row per option structure the strategy
+catalog's recipes use, grouped by the market view its own recipe expects (alta, baixa, lateral,
+movimento forte), each row linking to that structure's one lesson. Lessons outside the
+structures topic never appear here. Shares Jornada's progress and recommended-next-lesson logic.
+_Avoid_: structures view (in code; this is the canonical pt-BR name even in English prose)

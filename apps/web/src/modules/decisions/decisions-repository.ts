@@ -10,12 +10,13 @@ import {
 } from "@fetha/contracts";
 import { decisionKinds, type DecisionKind } from "@fetha/engine";
 
+import type { Executor } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { journalOriginKinds, type JournalOriginKind } from "./allowed-kinds";
 import { decisionInputsSchema, type DecisionInputs } from "./inputs";
 import { classifyDecisionPersistenceError } from "./pg-error";
-import { decisions } from "./schema";
+import { decisions, decisionScores } from "./schema";
 
 export interface RecordDecisionInput {
   kind: DecisionKind;
@@ -24,6 +25,7 @@ export interface RecordDecisionInput {
   contemplatedOperationId: string | null;
   operationId?: string | null;
   suggestionId?: string | null;
+  researchIdeaId?: string | null;
   strategyVersionId: string | null;
   inputs: DecisionInputs;
   rationale: string;
@@ -61,6 +63,7 @@ export interface DecisionListItem {
   contemplatedOperationId: string | null;
   operationId: string | null;
   suggestionId: string | null;
+  researchIdeaId: string | null;
 }
 
 // Thrown on the unique partial index over (user_id, signal_id): a signal is
@@ -116,6 +119,7 @@ function toDecisionListItem(row: typeof decisions.$inferSelect): DecisionListIte
     contemplatedOperationId: row.contemplatedOperationId,
     operationId: row.operationId,
     suggestionId: row.suggestionId,
+    researchIdeaId: row.researchIdeaId,
     rationale: row.rationale,
     horizon: row.horizon,
     kind: parseDecisionKind(row.kind),
@@ -134,10 +138,12 @@ const JOURNAL_LIMIT = 500;
 // the `decisions_no_update` trigger (0009_green_white_queen.sql), the same
 // belt-and-suspenders pattern strategy_versions and backtest_runs use.
 export class DecisionsRepository extends UserScopedRepository {
-  async record(input: RecordDecisionInput): Promise<{ id: string }> {
+  // `executor` defaults to this repository's own `db`; a caller recording the "enter" decision
+  // a saved plan writes alongside its contemplated operation (ADR-0079) passes the same `tx`.
+  async record(input: RecordDecisionInput, executor: Executor = this.db): Promise<{ id: string }> {
     const inputs = decisionInputsSchema.parse(input.inputs);
     try {
-      const [row] = await this.db
+      const [row] = await executor
         .insert(decisions)
         .values({
           userId: this.userId,
@@ -147,6 +153,7 @@ export class DecisionsRepository extends UserScopedRepository {
           contemplatedOperationId: input.contemplatedOperationId,
           operationId: input.operationId ?? null,
           suggestionId: input.suggestionId ?? null,
+          researchIdeaId: input.researchIdeaId ?? null,
           strategyVersionId: input.strategyVersionId,
           inputs,
           rationale: input.rationale,
@@ -264,6 +271,25 @@ export class DecisionsRepository extends UserScopedRepository {
     return map;
   }
 
+  async findForResearchIdeas(ideaIds: readonly string[]): Promise<Map<string, DecisionListItem>> {
+    if (ideaIds.length === 0) return new Map();
+
+    const rows = await this.db
+      .select()
+      .from(decisions)
+      .where(
+        and(eq(decisions.userId, this.userId), inArray(decisions.researchIdeaId, [...ideaIds])),
+      );
+
+    const map = new Map<string, DecisionListItem>();
+    for (const row of rows) {
+      if (row.researchIdeaId !== null) {
+        map.set(row.researchIdeaId, toDecisionListItem(row));
+      }
+    }
+    return map;
+  }
+
   // The latest decision on each of a page of held operations, the same way:
   // a held operation takes a decision each time the user reassesses it.
   async findLatestForHeldOperations(
@@ -286,5 +312,32 @@ export class DecisionsRepository extends UserScopedRepository {
       }
     }
     return map;
+  }
+
+  // Only for deleting a paper portfolio (docs/adr/0085 "Rename, archive, delete"), inside the
+  // transaction that deletes it: the journal is append-only (no row is ever updated), but a
+  // simulation the user throws away takes its own decisions and their scores with it. Never reached
+  // for a real operation: `deletePaperPortfolio` hands over only the ids of a paper portfolio's
+  // operations.
+  async discardForPaperOperations(
+    operationIds: readonly string[],
+    executor: Executor,
+  ): Promise<void> {
+    if (operationIds.length === 0) return;
+    const owned = and(
+      eq(decisions.userId, this.userId),
+      inArray(decisions.operationId, [...operationIds]),
+    );
+    const ids = (await executor.select({ id: decisions.id }).from(decisions).where(owned)).map(
+      (row) => row.id,
+    );
+    if (ids.length > 0) {
+      await executor
+        .delete(decisionScores)
+        .where(
+          and(eq(decisionScores.userId, this.userId), inArray(decisionScores.decisionId, ids)),
+        );
+    }
+    await executor.delete(decisions).where(owned);
   }
 }

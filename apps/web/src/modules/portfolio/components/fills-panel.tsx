@@ -30,7 +30,10 @@ import {
   groupFillsAction,
   type PortfolioActionResult,
 } from "../portfolio-actions";
+import type { FillSource } from "../schema";
 import { t } from "../strings";
+
+import { RetroactiveMarker } from "./retroactive-marker";
 
 export interface FillRow {
   id: string;
@@ -40,7 +43,7 @@ export interface FillRow {
   quantity: number;
   price: DecimalString;
   costsCentavos: number;
-  source: "manual" | "b3_import" | "settlement";
+  source: FillSource;
   operationLabel: string | null;
 }
 
@@ -52,11 +55,15 @@ export interface OpenOperationOption {
 const labels = t.dashboard.fills;
 
 export function FillsPanel({
+  portfolioId,
   fills,
   openOperations,
+  readOnly = false,
 }: {
+  portfolioId: string;
   fills: FillRow[];
   openOperations: OpenOperationOption[];
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -110,7 +117,7 @@ export function FillsPanel({
             size="sm"
             disabled={pending}
             onClick={() => {
-              run(() => groupFillsAction({ fillIds, operationId: null }));
+              run(() => groupFillsAction({ portfolioId, fillIds, operationId: null }));
             }}
           >
             {labels.groupNew}
@@ -144,7 +151,7 @@ export function FillsPanel({
                 variant="outline"
                 disabled={pending || target === ""}
                 onClick={() => {
-                  run(() => groupFillsAction({ fillIds, operationId: target }));
+                  run(() => groupFillsAction({ portfolioId, fillIds, operationId: target }));
                 }}
               >
                 {labels.addTo}
@@ -175,7 +182,7 @@ export function FillsPanel({
         </TableHeader>
         <TableBody>
           {fills.map((fill) => {
-            const assignable = fill.operationLabel === null;
+            const assignable = !readOnly && fill.operationLabel === null;
             return (
               <TableRow key={fill.id}>
                 <TableCell data-label={assignable ? labels.select : undefined}>
@@ -214,7 +221,11 @@ export function FillsPanel({
                   {fill.costsCentavos === 0 ? "—" : formatBRL(fill.costsCentavos as Centavos)}
                 </TableCell>
                 <TableCell data-label={labels.source} className="text-muted-foreground text-[12px]">
-                  {labels.sources[fill.source]}
+                  {fill.source === "paper_backdated" ? (
+                    <RetroactiveMarker />
+                  ) : (
+                    labels.sources[fill.source]
+                  )}
                 </TableCell>
                 <TableCell
                   data-label={labels.operation}
@@ -230,7 +241,7 @@ export function FillsPanel({
                       variant="ghost"
                       disabled={pending}
                       onClick={() => {
-                        run(() => deleteFillAction(fill.id));
+                        run(() => deleteFillAction({ portfolioId, id: fill.id }));
                       }}
                     >
                       {labels.delete}

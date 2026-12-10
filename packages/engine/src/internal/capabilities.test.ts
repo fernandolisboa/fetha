@@ -5,8 +5,19 @@ import { capabilities } from "./capabilities";
 describe("capabilities", () => {
   it("reports every implemented indicator kind and timeframe", () => {
     const caps = capabilities();
-    expect(caps.indicators).toEqual(["sma", "ema", "rsi", "atr", "iv_rank"]);
-    expect(caps.timeframes).toEqual(["15m", "30m", "60m", "D1"]);
+    expect(caps.indicators).toEqual([
+      "sma",
+      "ema",
+      "rsi",
+      "atr",
+      "iv_rank",
+      "donchian_high",
+      "donchian_low",
+      "bollinger_upper",
+      "bollinger_lower",
+      "adx",
+    ]);
+    expect(caps.timeframes).toEqual(["15m", "30m", "60m", "240m", "D1"]);
   });
 
   it("reports both sizing rules and every exit rule implemented for evaluateStrategy", () => {
@@ -31,9 +42,9 @@ describe("capabilities", () => {
     expect(caps.pricingModels).toEqual(["bsm_continuous_yield"]);
   });
 
-  it("reports the not-yet-implemented adjustmentRules vocabulary as empty", () => {
+  it("reports the implemented adjustmentRules vocabulary", () => {
     const caps = capabilities();
-    expect(caps.adjustmentRules).toEqual([]);
+    expect(caps.adjustmentRules).toEqual(["roll"]);
   });
 
   it("reports every implemented thesis claim kind", () => {

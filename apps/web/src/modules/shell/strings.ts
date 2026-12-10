@@ -12,7 +12,9 @@ const en = {
       optionSeries: "Option series",
       strategies: "Strategies",
       exchangeRates: "Exchange rates",
+      modules: "Modules",
     },
+    forexModule: "Currency pairs for study",
     optionRight: {
       call: "Call",
       put: "Put",
@@ -37,8 +39,10 @@ const en = {
     watchlist: "Watchlist",
     signals: "Signals",
     strategies: "Strategies",
+    forex: "Forex",
     portfolio: "Portfolio",
     journal: "Journal",
+    learn: "Learn",
     settings: "Settings",
   },
   statusBar: {
@@ -84,7 +88,9 @@ const ptBR = {
       optionSeries: "Séries de opção",
       strategies: "Estratégias",
       exchangeRates: "Câmbio",
+      modules: "Módulos",
     },
+    forexModule: "Pares de moedas para estudo",
     optionRight: {
       call: "Call",
       put: "Put",
@@ -109,8 +115,10 @@ const ptBR = {
     watchlist: "Watchlist",
     signals: "Sinais",
     strategies: "Estratégias",
+    forex: "Forex",
     portfolio: "Carteira",
     journal: "Diário",
+    learn: "Aprender",
     settings: "Configurações",
   },
   statusBar: {

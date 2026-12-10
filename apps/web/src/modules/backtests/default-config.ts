@@ -1,4 +1,10 @@
-import type { Centavos, CostModel, DecimalString, RiskProfile } from "@fetha/contracts";
+import {
+  B3_DEFAULT_COST_MODEL,
+  type Centavos,
+  type CostModel,
+  type DecimalString,
+  type RiskProfile,
+} from "@fetha/contracts";
 
 function decimalString(value: string): DecimalString {
   return value as DecimalString;
@@ -8,26 +14,9 @@ function centavos(value: number): Centavos {
   return value as Centavos;
 }
 
-// The B3 defaults ADR-0004 names, with B3's fees as ADR-0040 reads them from B3's published
-// tariff pages for a retail investor, non-day-trade, per side, read 2026-09-27:
-// - shares ("Ações à vista", ADTV up to R$ 3 milhões): Negociação 0,00500% + CCP 0,02240%
-//   + TTA 0,0026% = 0,0300% of the traded value;
-// - option premiums ("Opções de Ações", "Pessoas físicas e demais investidores"): Negociação
-//   0,0370% + Liquidação 0,0275% + Registro 0,0695% = 0,1340% of the premium; an exercise is
-//   charged as shares.
-// Custódia is a monthly charge on the held balance, not a per-trade rate, so it is not modeled.
-// Also zero stock brokerage, a flat per-order option brokerage, a small option slippage, the
-// simplified 15% monthly income tax and the R$ 20.000 monthly stock-sales exemption (income-tax
-// law 11.033/2004 art. 3 II). A run starts from a preset the create-run form lets the owner pick
-// (see COST_MODEL_PRESETS); nothing in v1 lets the owner edit a preset's individual fields.
-export const DEFAULT_COST_MODEL: CostModel = {
-  b3FeeRate: decimalString("0.0003"),
-  b3OptionFeeRate: decimalString("0.00134"),
-  brokerage: { stockPerOrder: centavos(0), optionPerOrder: centavos(99) },
-  optionSlippageRate: decimalString("0.001"),
-  incomeTaxRate: decimalString("0.15"),
-  monthlyStockSalesExemption: centavos(20_000_00),
-};
+// The `b3_default` preset lives in `@fetha/contracts` (docs/adr/0085): `portfolio` prices a paper
+// fill's costs with it too, and `portfolio` cannot depend on this module.
+export const DEFAULT_COST_MODEL: CostModel = B3_DEFAULT_COST_MODEL;
 
 // A second preset, distinct only in brokerage: a discount broker charging
 // per stock order instead of B3's zero-brokerage default, so the form has

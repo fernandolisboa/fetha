@@ -46,6 +46,13 @@ test("create a strategy, edit it into a new version, share it, and copy it as an
   await page.getByRole("combobox", { name: "Estrutura" }).click();
   await page.getByRole("option", { name: "Compra de ação", exact: true }).click();
 
+  // The "Ajustes" section always lets a roll rule be added, regardless of
+  // structure; removed again so this stock-only strategy still saves (a
+  // roll is meaningless for a stock-only structure, strategy-coherence.ts).
+  await page.getByRole("button", { name: "Adicionar ajuste" }).click();
+  await expect(page.getByText("Rolar quando")).toBeVisible();
+  await page.getByRole("button", { name: "Remover ajuste" }).click();
+
   await page.getByRole("button", { name: "Criar estratégia" }).click();
 
   // The regex must not also match /estrategias/nova: "nova" satisfies

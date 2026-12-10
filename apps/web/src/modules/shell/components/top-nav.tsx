@@ -5,13 +5,19 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-import { destinations, formatUnreadCount, isActiveDestination } from "../destinations";
+import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
-// The Studio layout's navigation (ADR-0069): the same six destinations as the
+// The Studio layout's navigation (ADR-0069): the same destinations as the
 // rail, as tabs in the header. Labels show from 1280px; below that the tabs
 // are icons with the label as their accessible name, like the collapsed rail.
-export function TopNav({ unreadSignalCount }: { unreadSignalCount: number }) {
+export function TopNav({
+  unreadSignalCount,
+  forexEntry,
+}: {
+  unreadSignalCount: number;
+  forexEntry: boolean;
+}) {
   const pathname = usePathname();
 
   return (
@@ -20,7 +26,7 @@ export function TopNav({ unreadSignalCount }: { unreadSignalCount: number }) {
       data-tour="top-nav"
       className="flex min-w-0 items-center gap-0.5 max-md:hidden"
     >
-      {destinations().map((destination) => {
+      {navigationDestinations({ forex: forexEntry }).map((destination) => {
         const active = isActiveDestination(pathname, destination.href);
         const unread = destination.showUnreadBadge && unreadSignalCount > 0;
         return (

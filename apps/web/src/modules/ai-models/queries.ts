@@ -14,7 +14,7 @@ import { AiSettingsRepository, type ApiKeyStatus, type OwnApiKey } from "./ai-se
 import { defaultModelCatalog } from "./model-catalog";
 import { resolveListingKey } from "./resolve-analysis-model";
 import { readAnthropicApiKey } from "./server-key";
-import { readBetterAuthSecret } from "./env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 
 export interface AiSettingsView {
   modelFamilies: AiSettingsModelFamilies;

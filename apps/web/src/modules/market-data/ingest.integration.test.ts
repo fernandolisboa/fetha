@@ -12,8 +12,11 @@ import {
   candles,
   exchangeRates,
   companyFilings,
+  companySectors,
   companyTickers,
+  cvmStatementFiles,
   ingestionRuns,
+  listedShares,
   macroPoints,
   optionDailyPrices,
   optionSeries,
@@ -106,6 +109,53 @@ function buildInstrumentsFixture(session: string): string {
   ].join("\n");
 }
 
+const LISTED_TICKER = "ZZZT3";
+const CASH_HEADER =
+  "RptDt;TckrSymb;Asst;SgmtNm;MktNm;SctyCtgyNm;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SpcfctnCd;MktCptlstn";
+
+function buildCashInstrumentsFixture(session: string, shares: string): string {
+  return [
+    "Status do Arquivo: Final",
+    CASH_HEADER,
+    `${session};${LISTED_TICKER};ZZZT;CASH;EQUITY-CASH;SHARES;BRZZZTESTE01;;;;;ON      NM;${shares}`,
+    `${session};${OPTION_TICKER};ZZT3;EQUITY CALL;EQUITY-DERIVATE;OPTION ON EQUITIES;${OPTION_ISIN};2026-10-16;AMER;5,00;Call;;`,
+  ].join("\n");
+}
+
+// Answers the registry of each session with `registry(session)`, or 400 when
+// it returns null, like B3 for the dates it serves no file for.
+function fetchWithRegistries(registry: (session: string) => string | null): typeof fetch {
+  const base = fakeFetch(TEST_SESSION);
+  return ((input: string) => {
+    if (input.includes("requestname")) {
+      const date = new URL(input).searchParams.get("date") ?? "";
+      return Promise.resolve(new Response(JSON.stringify({ token: date }), { status: 200 }));
+    }
+    if (input.includes("api/download")) {
+      const content = registry(new URL(input).searchParams.get("token") ?? "");
+      return Promise.resolve(
+        content === null
+          ? new Response("bad request", { status: 400 })
+          : new Response(content, { status: 200 }),
+      );
+    }
+    return base(input as unknown as RequestInfo);
+  }) as unknown as typeof fetch;
+}
+
+async function recordSucceededInstrumentsRun(session: string): Promise<void> {
+  await getDb()
+    .insert(ingestionRuns)
+    .values({
+      source: "instruments",
+      session,
+      status: "succeeded",
+      startedAt: new Date(`${session}T22:00:00.000Z`),
+      finishedAt: new Date(`${session}T22:01:00.000Z`),
+      rowCount: 1,
+    });
+}
+
 function buildSgsFixture(url: string): string {
   const params = new URL(url).searchParams;
   const finalDate = params.get("dataFinal");
@@ -143,13 +193,21 @@ const CVM_FIXTURE_CNPJS = ["33000167000101", "33592510000154", "00070698000111",
 const CVM_FIXTURE_TICKERS = ["PETR3", "PETR4", "VALE3", "TGMA3", "ENGI11"];
 
 // The recorded CVM samples, served under whichever year's name was asked.
+// The statements files (cvm_fundamentals) answer as not generated yet; their
+// own source has its own integration test.
 function cvmFixtureResponse(input: string): Response {
+  if (input.includes("/ITR/") || input.includes("/DFP/")) {
+    return new Response("not found", { status: 404 });
+  }
   const year = /_(\d{4})\.zip$/.exec(input)?.[1] ?? "";
-  const [entry, fixture] = input.includes("/IPE/")
-    ? [`ipe_cia_aberta_${year}.csv`, "ipe-sample.csv"]
-    : [`fca_cia_aberta_valor_mobiliario_${year}.csv`, "fca-valor-mobiliario-sample.csv"];
-  const bytes = new Uint8Array(readFileSync(path.join(CVM_FIXTURES, fixture)));
-  return new Response(zipSync({ [entry]: bytes }), { status: 200 });
+  const bytes = (fixture: string) => new Uint8Array(readFileSync(path.join(CVM_FIXTURES, fixture)));
+  const entries = input.includes("/IPE/")
+    ? { [`ipe_cia_aberta_${year}.csv`]: bytes("ipe-sample.csv") }
+    : {
+        [`fca_cia_aberta_valor_mobiliario_${year}.csv`]: bytes("fca-valor-mobiliario-sample.csv"),
+        [`fca_cia_aberta_geral_${year}.csv`]: bytes("fca-geral-sample.csv"),
+      };
+  return new Response(zipSync(entries), { status: 200 });
 }
 
 function fakeFetch(session: string): typeof fetch {
@@ -242,6 +300,9 @@ async function cleanup(): Promise<void> {
   await db.delete(exchangeRates).where(lte(exchangeRates.date, TEST_SESSION));
   await db.delete(companyFilings).where(inArray(companyFilings.cnpj, CVM_FIXTURE_CNPJS));
   await db.delete(companyTickers).where(inArray(companyTickers.ticker, CVM_FIXTURE_TICKERS));
+  await db.delete(companySectors);
+  await db.delete(cvmStatementFiles);
+  await db.delete(listedShares);
   // `indexes` floors its first-ever backfill at SGS_DEFAULT_SINCE (2024-01-01), well outside
   // WINDOW_FLOOR/TEST_SESSION, and must never leak a succeeded run into another test's own
   // backfill decision.
@@ -361,10 +422,12 @@ describe("ingest", () => {
         "calendar",
         "cotahist",
         "cvm_filings",
+        "cvm_fundamentals",
         "indexes",
         "instruments",
         "iv_index",
         "ptax",
+        "proventos",
         "sgs",
       ].sort(),
     );
@@ -741,7 +804,7 @@ describe("ingest", () => {
       .select()
       .from(ingestionRuns)
       .where(and(eq(ingestionRuns.session, TEST_SESSION), eq(ingestionRuns.status, "succeeded")));
-    expect(runs).toHaveLength(7);
+    expect(runs).toHaveLength(9);
   });
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {
@@ -826,7 +889,7 @@ describe("ingest", () => {
     expect(secondRun.session).toBe(TEST_SESSION);
   }, 120_000);
 
-  it("downloads the CVM files once for every drained gap and keeps a CVM failure out of ok", async () => {
+  it("downloads the CVM files once for every drained gap and keeps a CVM outage out of ok", async () => {
     const db = getDb();
     const urls: string[] = [];
     const base = fakeFetchAnySession();
@@ -845,7 +908,9 @@ describe("ingest", () => {
     ).toEqual(["https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_2026.zip"]);
     expect(result.sources.find((s) => s.source === "cvm_filings")?.error).toBeUndefined();
 
-    await db.delete(ingestionRuns).where(eq(ingestionRuns.source, "cvm_filings"));
+    await db
+      .delete(ingestionRuns)
+      .where(inArray(ingestionRuns.source, ["cvm_filings", "cvm_fundamentals"]));
     const failing = ((input: string, init?: RequestInit) =>
       input.includes("dados.cvm.gov.br")
         ? Promise.resolve(new Response("down", { status: 503 }))
@@ -860,7 +925,72 @@ describe("ingest", () => {
     expect(failed.sources.find((s) => s.source === "cvm_filings")?.error).toMatch(
       /CVM fetch failed/,
     );
+    expect(failed.sources.find((s) => s.source === "cvm_fundamentals")?.error).toMatch(
+      /CVM fetch failed/,
+    );
   }, 120_000);
+
+  it("backfills one past year of CVM statements only when the owner's trigger asks (#408)", async () => {
+    const db = getDb();
+    const urls: string[] = [];
+    const base = fakeFetch(TEST_SESSION);
+    const counting = ((input: string, init?: RequestInit) => {
+      urls.push(input);
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    const backfillUrls = () =>
+      urls.filter(
+        (url) => /_(2019|2020|2021|2022|2023|2024)\.zip$/.test(url) && /\/(ITR|DFP)\//.test(url),
+      );
+
+    await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: counting,
+    });
+    expect(backfillUrls()).toEqual([]);
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T23:00:00.000Z`),
+      fetchImpl: counting,
+      backfillCvmFundamentals: true,
+    });
+    expect(backfillUrls()).toEqual([
+      "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/ITR/DADOS/itr_cia_aberta_2024.zip",
+      "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/DFP/DADOS/dfp_cia_aberta_2024.zip",
+    ]);
+    expect(result.sources.find((s) => s.source === "cvm_fundamentals")?.error).toBeUndefined();
+    expect(result.ok).toBe(true);
+  }, 120_000);
+
+  it("defers the CVM statements, without downloading them, once their start budget has elapsed", async () => {
+    const db = getDb();
+    const urls: string[] = [];
+    const base = fakeFetch(TEST_SESSION);
+    const counting = ((input: string, init?: RequestInit) => {
+      urls.push(input);
+      return base(input, init);
+    }) as unknown as typeof fetch;
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: counting,
+      cvmFundamentalsBudgetMs: 0,
+      backfillCvmFundamentals: true,
+    });
+
+    expect(urls.some((url) => /\/(ITR|DFP)\//.test(url))).toBe(false);
+    expect(result.sources.find((s) => s.source === "cvm_fundamentals")).toEqual({
+      source: "cvm_fundamentals",
+      skipped: false,
+      rowCount: 0,
+      pending: true,
+      deferred: 1,
+    });
+    expect(result.ok).toBe(true);
+  });
 
   it("defers the CVM filings, without downloading them, once their start budget has elapsed", async () => {
     const db = getDb();
@@ -878,7 +1008,7 @@ describe("ingest", () => {
       cvmBudgetMs: 0,
     });
 
-    expect(urls.some((url) => url.includes("dados.cvm.gov.br"))).toBe(false);
+    expect(urls.some((url) => /dados\.cvm\.gov\.br.*\/(IPE|FCA)\//.test(url))).toBe(false);
     expect(result.sources.find((s) => s.source === "cvm_filings")).toEqual({
       source: "cvm_filings",
       skipped: false,
@@ -999,6 +1129,94 @@ describe("ingest", () => {
     } finally {
       await rm(recordings, { recursive: true, force: true });
     }
+  });
+
+  it("writes the registry's listed shares beside its option series", async () => {
+    const db = getDb();
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: fetchWithRegistries((session) => buildCashInstrumentsFixture(session, "1000")),
+    });
+
+    const instruments = result.sources.find((s) => s.source === "instruments");
+    expect(instruments).toMatchObject({ skipped: false, rowCount: 2 });
+    expect(instruments?.error).toBeUndefined();
+    expect(await db.select().from(listedShares)).toEqual([
+      { ticker: LISTED_TICKER, shareClass: "on", shares: "1000", session: TEST_SESSION },
+    ]);
+    const [series] = await db.select().from(optionSeries).where(eq(optionSeries.isin, OPTION_ISIN));
+    expect(series?.ticker).toBe(OPTION_TICKER);
+  });
+
+  it("fills an empty listed_shares from the newest session already ingested while B3 serves no new file", async () => {
+    const db = getDb();
+    await recordSucceededInstrumentsRun(OLDER_SESSION);
+    const registryDates: string[] = [];
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: fetchWithRegistries((session) => {
+        registryDates.push(session);
+        return session === OLDER_SESSION ? buildCashInstrumentsFixture(session, "1000") : null;
+      }),
+    });
+
+    expect(registryDates).toEqual([TEST_SESSION, OLDER_SESSION]);
+    const instruments = result.sources.find((s) => s.source === "instruments");
+    expect(instruments?.error).toMatch(/download failed/);
+    expect(instruments?.rowCount).toBe(1);
+    expect(await db.select().from(listedShares)).toEqual([
+      { ticker: LISTED_TICKER, shareClass: "on", shares: "1000", session: OLDER_SESSION },
+    ]);
+  });
+
+  it("reads no registry for listed shares once the table has rows", async () => {
+    const db = getDb();
+    await recordSucceededInstrumentsRun(OLDER_SESSION);
+    await db
+      .insert(listedShares)
+      .values({ ticker: "ZZZA3", shareClass: "on", shares: "1", session: OLDER_SESSION });
+    const registryDates: string[] = [];
+
+    await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: fetchWithRegistries((session) => {
+        registryDates.push(session);
+        return null;
+      }),
+    });
+
+    expect(registryDates).toEqual([TEST_SESSION]);
+  });
+
+  it("reports a failed listed-shares fill on the instruments outcome without undoing the session's read", async () => {
+    const db = getDb();
+    let downloads = 0;
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: fetchWithRegistries((session) => {
+        downloads += 1;
+        return downloads === 1 ? buildInstrumentsFixture(session) : null;
+      }),
+    });
+
+    expect(downloads).toBe(2);
+    const instruments = result.sources.find((s) => s.source === "instruments");
+    expect(instruments?.error).toMatch(/download failed/);
+    const [run] = await db
+      .select()
+      .from(ingestionRuns)
+      .where(and(eq(ingestionRuns.source, "instruments"), eq(ingestionRuns.session, TEST_SESSION)));
+    expect(run?.status).toBe("succeeded");
+    const [series] = await db.select().from(optionSeries).where(eq(optionSeries.isin, OPTION_ISIN));
+    expect(series?.ticker).toBe(OPTION_TICKER);
+    expect(await db.select().from(listedShares)).toEqual([]);
   });
 
   it("still starts the sole (newest) iv_index session once its ordinary 40% start budget has elapsed, since only the 60% hard stop gates it", async () => {

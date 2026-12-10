@@ -31,3 +31,26 @@ export function formatSessionDate(session: string): string {
   const [year = "", month = "", day = ""] = session.split("-");
   return `${day}/${month}/${year}`;
 }
+
+const SHORT_MONTHS_PT_BR = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
+
+// "mmm/yyyy" grouping label for a session date, read the same way `formatSessionDate` is (plain
+// string parts, never `Date`): the Carteira "Proventos" panel groups credits by month.
+export function formatSessionMonth(session: string): string {
+  const [year = "", month = ""] = session.split("-");
+  const label = SHORT_MONTHS_PT_BR[Number(month) - 1] ?? month;
+  return `${label}/${year}`;
+}

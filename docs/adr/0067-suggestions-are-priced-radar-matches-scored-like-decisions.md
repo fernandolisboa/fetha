@@ -166,3 +166,91 @@ decision (item 5); its page shows no decision bar (item 8).
 ADR-0073 replaces ADR-0072's window: a suggestion is archived once the radar reads a newer close,
 never by the date; while ingestion lags, the panel keeps the newest read session's suggestions
 with a warning of how many closes are overdue.
+
+## Amendment (2026-10-26, ADR-0074)
+
+Each user may have "Sugestões de hoje" drop the suggestions they have already seen, a delay they
+choose after the first sighting (off by default). The sightings are user data in
+`suggestion_sightings`, so `radar` now owns one user-scoped table. This does not change the
+archiving above: a suggestion taken off one user's panel still takes decisions while open and is
+scored for everyone.
+
+## Amendment (2026-10-26, ADR-0075)
+
+Item 1's one-lot pricing also runs on demand for the signed-in user, with their risk profile (or
+the risk form's defaults when none is declared) and their open-operation count passed to the
+engine. Nothing is stored, and the declared capital only drops an idea whose max loss exceeds it:
+it never sizes the lot, which stays `SUGGESTION_LOT`. See docs/adr/0075.
+
+## Amendment (2026-10-27, ADR-0076)
+
+Item 6 changes: the AI now **picks by a closed verdict** (`enter` | `wait` | `do_not_enter`) on the
+ideas of an "Obter sugestões" research, still never ranking, ordering or scoring them. Those ideas
+take decisions (origin `research_idea`) and are scored like a suggestion, in `research_idea_scores`.
+See docs/adr/0076.
+
+## Amendment (2026-11-20, #378)
+
+Item 7's ordering (traded series, ticker, recipe id) stayed exactly as it was, but with
+`call-butterfly` the only recipe with no IV filter until ADR-0064's addendum fixed that, it
+crowded "Sugestões de hoje" with one structure. The panel now shows at most 2 suggestions of a
+given structure at the top, in the item's own order; a structure's later suggestions move, in
+that same order, behind a "Mais de &lt;estrutura&gt; (N)" disclosure (`Collapsible`, the
+primitive the app already uses elsewhere; never hand-rolled), named per structure since more than
+one can overflow on the same screen. The cap is a pure function, `groupSuggestionsByStructureCap`
+in the `radar` module. `TodaySuggestions` (`apps/web/src/app/(shell)/_suggestions/`) groups the
+full day's suggestions first and only then takes its watchlist-tab card limit from the grouped,
+varied order, so a structure that floods the close does not crowd out the others on that
+narrower view; the radar tab, with no limit, sees every suggestion either way.
+`SuggestionList`, which both the watchlist tab and the radar tab render, applies the same
+grouping again to split what it is given into the capped top and the per-structure overflow
+sections — a no-op on the watchlist tab's already-grouped list, the real split on the radar tab's
+full one and on the single-suggestion page (where it never has anything to move). Collapsed
+overflow cards stay mounted (`keepMounted` on `CollapsibleContent`) so `SeenTracker` (ADR-0074)
+still finds their `[data-suggestion-id]` node and counts them once the viewer opens the
+disclosure and the card crosses its visibility threshold; a hidden card is never counted while
+still collapsed. `RadarPanel`'s own rows (ADR-0066 item 7) are unaffected: the cap is a
+`TodaySuggestions`/`SuggestionList` concern, not a radar-wide one.
+
+## Amendment (2026-11-21, PR #397, owner request)
+
+Item 7's direct-voice headline ("Uma trava de alta com calls em PETR4 cabe agora.") is replaced by
+a plainer title, "<estrutura> em <TICKER>", and Fetha's own voice now lives one line below it in a
+single payoff sentence computed in the radar module (`summarizePayoff`/`payoffSummarySentence`,
+`apps/web/src/modules/radar/payoff-summary.ts`) from the engine's own expiry payoff and
+break-evens: what the viewer pays or receives, where the
+profit zone sits and what the other side of it costs, e.g. "Você paga R$ 1,98 e ganha até R$ 5,00
+se VALE3 fechar entre R$ 14,25 e R$ 16,80 em 16/01/2027. Fora dessa faixa, perde até R$ 26,98." The
+card's anatomy below the title is unchanged in kind: a scenario chip (the move the recipe needs,
+re-labelled "Cenário" per the Thesis glossary's avoid-list on "Aposta"/"bet"), an expiry chip, a
+debit/credit chip shown only when the lot carries a real premium, three figures (Arrisca / Ganha
+até / Ganho ÷ risco, now a shared `PayoffFigures` component so the suggestion and research cards
+never drift apart on them), the payoff chart, "Por que agora", the lot as a table and a
+closed-by-default "Detalhes" with the greeks and the recipe's own track record. "Por que agora"
+now pairs each condition with the figure that matched it today instead of repeating a separate
+facts list beside it. None of this changes items 1–6, 8–10 or the terms; it is presentation only.
+
+## Amendment (2026-11-21, PR #399)
+
+A per-user Aparência preference, `preferences.suggestion_density` (`full` | `compact`, default
+`full`, migration 0053, next to `theme` and `layout`, set from Configurações › Aparência with
+`setSuggestionDensityAction`), switches "Sugestões de hoje" and the radar tab's list between the
+card above (card A) and a one-line **compact row** (card B) per suggestion, for sweeping a long
+list: the title and scenario chip, "Arrisca `<valor>` · ganha até `<valor>`" (gain in `--up`, "sem
+limite" when unbounded), the profit zone the curve's own shape reads as ("Lucro entre X e Y" /
+"Lucro acima de X" / "Lucro abaixo de X" / "Lucro abaixo de X ou acima de Y", omitted when the
+shape is unclassified) followed by "vence `<data>`", a small payoff spark (plain SVG, the engine's
+own expiry payoff split at zero into `--up`/`--down` areas, with a zero line) and an "Abrir ▾" /
+"Fechar ▴" toggle. A container query switches the row from stacked (phone: text left, a 96px spark
+right) to one line (`title | numbers | zone | spark 120px | open 72px`) at 44rem, the same
+breakpoint card A's own grid already uses. Opening a row mounts card A inline below it
+(`Collapsible`, never hand-rolled, `aria-expanded` on the row's own trigger) rather than a second
+rendering of the same numbers; rows start collapsed. The zone phrase and the spark are both read
+from exactly the numbers card A already computes (`summarizePayoff`'s own classification, the
+engine's own payoff points) — nothing is computed twice or differently for the compact row. The
+single suggestion's own page (`/sugestoes/[id]`) always renders the full card, never the row,
+matching how it already ignores the structure-cap grouping. "Obter sugestões" keeps its own,
+differently-shaped card (`ResearchIdeaCard`) unchanged: card B only replaces `SuggestionCard`
+where `SuggestionList` already toggles behaviour on `onPage`. ADR-0074's seen-suggestions archive
+is unchanged by the density: a collapsed compact row on screen still counts as seen, since it
+already shows the risk, gain, zone and expiry the full card would.

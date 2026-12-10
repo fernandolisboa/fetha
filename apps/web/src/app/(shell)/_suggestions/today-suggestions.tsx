@@ -1,20 +1,42 @@
 import Link from "next/link";
 
 import { formatSessionDate } from "@/lib/format/date-time";
-import { getTodaySuggestions, t } from "@/modules/radar";
+import { getMyCurrentResearch } from "@/modules/decisions";
+import { ResearchPanel } from "@/modules/decisions/client";
+import { archiveDelayText, settingsTabHref, type SuggestionArchive } from "@/modules/preferences";
+import {
+  getMyTodaySuggestions,
+  pickVariedSuggestions,
+  suggestionHeadline,
+  t,
+  type SuggestionView,
+} from "@/modules/radar";
 import { Panel } from "@/modules/shell";
 
 import { SuggestionList } from "./suggestion-list";
 
 // "Sugestões de hoje" (docs/adr/0067): on the watchlist tab the first `limit` cards with a link
 // to the rest; on the radar tab all of them. They stay until the radar reads a newer close, with
-// a note when that close is overdue (docs/adr/0073).
+// a note when that close is overdue (docs/adr/0073). The ones the viewer saw longer ago than
+// their chosen delay are listed apart, as links to their pages (docs/adr/0074). Under them,
+// "Obter sugestões" with the viewer's latest stored research (docs/adr/0076).
 export async function TodaySuggestions({ limit }: { limit?: number }) {
-  const today = await getTodaySuggestions();
-  if (today.kind === "none") return null;
+  const [today, research] = await Promise.all([getMyTodaySuggestions(), getMyCurrentResearch()]);
+  if (today.kind === "none") {
+    return (
+      <Panel title={t.suggestions.title}>
+        <p className="text-muted-foreground text-xs text-pretty" data-testid="today-suggestions">
+          {t.suggestions.none}
+        </p>
+        <ResearchPanel stored={research} />
+      </Panel>
+    );
+  }
 
-  const { suggestions, session, overdueSessions } = today;
-  const shown = limit === undefined ? suggestions : suggestions.slice(0, limit);
+  const { suggestions, session, overdueSessions, archivedSeen, archive } = today;
+  // #378: on the watchlist tab's narrower limit, the varied, per-structure-capped order is
+  // picked from first, so one structure flooding the close does not fill the limit on its own.
+  const shown = limit === undefined ? suggestions : pickVariedSuggestions(suggestions, limit);
 
   return (
     <Panel
@@ -27,7 +49,13 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
         </p>
       )}
       <div className="flex flex-col gap-3" data-testid="today-suggestions">
-        <SuggestionList suggestions={shown} />
+        {shown.length > 0 ? (
+          <SuggestionList suggestions={shown} />
+        ) : (
+          <p className="text-muted-foreground text-xs text-pretty">
+            {t.suggestions.seenArchive.allArchived}
+          </p>
+        )}
       </div>
       {shown.length < suggestions.length && (
         <Link
@@ -37,7 +65,56 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
           {t.suggestions.more(suggestions.length)}
         </Link>
       )}
+      {archivedSeen.length > 0 && <ArchivedSeen suggestions={archivedSeen} />}
       <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.footnote}</p>
+      <ArchiveSetting archive={archive} />
+      <ResearchPanel stored={research} />
     </Panel>
+  );
+}
+
+function ArchivedSeen({ suggestions }: { suggestions: SuggestionView[] }) {
+  return (
+    <section
+      aria-label={t.suggestions.seenArchive.archivedTitle}
+      className="flex flex-col gap-1"
+      data-testid="archived-seen-suggestions"
+    >
+      <h3 className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+        {t.suggestions.seenArchive.archivedTitle}
+      </h3>
+      <ul className="flex flex-col gap-1 text-xs">
+        {suggestions.map((suggestion) => (
+          <li key={suggestion.id}>
+            <Link
+              href={`/sugestoes/${suggestion.id}`}
+              className="underline-offset-4 hover:underline"
+            >
+              {suggestionHeadline(suggestion)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ArchiveSetting({ archive }: { archive: SuggestionArchive }) {
+  const sentence = archive.enabled
+    ? t.suggestions.seenArchive.on(archiveDelayText(archive.afterMinutes))
+    : t.suggestions.seenArchive.off;
+  return (
+    <p
+      className="text-muted-foreground text-xs text-pretty"
+      data-testid="suggestion-archive-setting"
+    >
+      {sentence}{" "}
+      <Link
+        href={`${settingsTabHref("aparencia")}#sugestoes`}
+        className="text-primary underline-offset-4 hover:underline"
+      >
+        {t.suggestions.seenArchive.adjust}
+      </Link>
+    </p>
   );
 }

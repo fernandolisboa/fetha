@@ -3,7 +3,7 @@ status: accepted
 date: 2026-09-09
 ---
 
-# The engine public interface: eleven methods over one market view, frozen
+# The engine public interface: seventeen methods over one market view, frozen
 
 ## Context
 
@@ -18,8 +18,9 @@ tickets.
 
 ## Decision
 
-The engine exposes one `Engine` interface with exactly ten methods (eleven since the `assetReading`
-addendum below), one constant
+The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
+ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
+addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -64,9 +65,18 @@ import type {
   DecimalString,
   ExitRule,
   ExpirySelection,
+  ForexAccount,
+  ForexAccountCurrency,
+  ForexInstrument,
+  ForexPair,
+  ForexSize,
+  ForexStrategyDefinition,
+  ForexTimeframe,
+  ForexUnits,
   IndicatorSpec,
   Instant,
   LegTemplate,
+  MinorUnits,
   Quantity,
   RiskProfile,
   SessionDate,
@@ -80,7 +90,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.17.0";
+export const ENGINE_VERSION = "0.21.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -153,7 +163,19 @@ export type NoteCode =
   | "option_strike_unadjusted_across_corporate_action"
   | "option_strike_derived_across_corporate_action"
   | "candle_less_sessions_excluded"
-  | "warm_up_sessions_excluded";
+  | "warm_up_sessions_excluded"
+  // Retired by #383: a stored `backtest_runs` row from before 0.20.0 can still carry this code
+  // (ADR-0013's #383 addendum), so it stays parseable; `runBacktest` never emits it from 0.20.0
+  // on, having replaced it with the narrower `roll_no_series_match` below.
+  | "adjustment_not_applied"
+  | "roll_no_series_match"
+  | "roll_refused_limit_breach"
+  | "spread_not_modeled"
+  | "swap_not_modeled"
+  | "forex_costs_simplified"
+  | "intrabar_stop_assumed"
+  | "swap_rounded_to_zero"
+  | "missing_bars";
 export const noteCodes = [
   "european_pricing",
   "dividend_yield_defaulted",
@@ -183,6 +205,15 @@ export const noteCodes = [
   "option_strike_derived_across_corporate_action",
   "candle_less_sessions_excluded",
   "warm_up_sessions_excluded",
+  "adjustment_not_applied",
+  "roll_no_series_match",
+  "roll_refused_limit_breach",
+  "spread_not_modeled",
+  "swap_not_modeled",
+  "forex_costs_simplified",
+  "intrabar_stop_assumed",
+  "swap_rounded_to_zero",
+  "missing_bars",
 ] as const satisfies readonly NoteCode[];
 
 export type Note = { code: NoteCode; message: string };
@@ -436,6 +467,12 @@ export type LegValuation = {
 
 export type PayoffPoint = { underlying: DecimalString; pnl: Centavos };
 
+export type ProbabilityOfProfit = {
+  probability: DecimalString;
+  volatility: DecimalString;
+  volatilityFrom: Ticker[];
+};
+
 export type OperationPricing = {
   at: Instant;
   underlying: Ticker;
@@ -446,7 +483,17 @@ export type OperationPricing = {
   netPremium: Centavos;
   greeks: Greeks;
   payoff: PayoffPoint[];
+  // ADR-0077: the P&L at `at` (mark-to-model) over the expiry curve's samples plus a grid one
+  // percent of spot apart from 0.8x to 1.2x spot and on to the farthest of them; null with no
+  // option leg or when one has no volatility to value it with. Absent from `markToMarket`'s
+  // pricing and from pricing stored before 0.18.0.
+  payoffNow?: PayoffPoint[] | null;
   breakEvens: DecimalString[];
+  // ADR-0082: model-implied P(expiry payoff > 0), lognormal with the risk-neutral drift and the
+  // sigma of the option leg(s) nearest spot; null with no option leg, no leg sigma, T = 0, legs
+  // on different expiries or a leg with no premium. Absent from `markToMarket`'s pricing and
+  // from pricing stored before 0.21.0.
+  probabilityOfProfit?: ProbabilityOfProfit | null;
   maxLoss: Centavos | "unbounded";
   maxGain: Centavos | "unbounded";
   limitBreaches: LimitBreach[];
@@ -917,6 +964,245 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type RebalanceMode = "sell_and_buy" | "buy_only";
+export const rebalanceModes = [
+  "sell_and_buy",
+  "buy_only",
+] as const satisfies readonly RebalanceMode[];
+
+export type LotRule = "round_lot_and_fractional" | "round_lot_only";
+export const lotRules = [
+  "round_lot_and_fractional",
+  "round_lot_only",
+] as const satisfies readonly LotRule[];
+
+export type TradeMarket = "round_lot" | "fractional";
+export const tradeMarkets = ["round_lot", "fractional"] as const satisfies readonly TradeMarket[];
+
+export type RebalanceTrade = {
+  ticker: Ticker;
+  side: Side;
+  market: TradeMarket;
+  quantity: Quantity;
+  price: DecimalString;
+  value: Centavos;
+  costs: Centavos;
+};
+
+export type AllocationDrift = {
+  targetWeight: DecimalString;
+  weightBefore: DecimalString;
+  weightAfter: DecimalString;
+  driftBefore: DecimalString;
+  driftAfter: DecimalString;
+  outsideBand: boolean;
+};
+
+export type RebalanceLine = AllocationDrift & {
+  ticker: Ticker;
+  // Integer share counts, not money; zero is allowed, so not a Quantity.
+  heldBefore: number;
+  heldAfter: number;
+};
+
+export type RebalanceProposal = {
+  outsideBand: boolean;
+  trades: RebalanceTrade[];
+  assets: RebalanceLine[];
+  cash: AllocationDrift & { before: Centavos; after: Centavos };
+  valueBefore: Centavos;
+  valueAfter: Centavos;
+  costs: Centavos;
+  provenance: Provenance;
+};
+
+export type CompanySector = "financial" | "utility" | "other";
+export const companySectors = [
+  "financial",
+  "utility",
+  "other",
+] as const satisfies readonly CompanySector[];
+
+export type ShareClass = "on" | "pn" | "unit";
+export const shareClasses = ["on", "pn", "unit"] as const satisfies readonly ShareClass[];
+
+export type StatementForm = "quarterly" | "annual";
+export const statementForms = ["quarterly", "annual"] as const satisfies readonly StatementForm[];
+
+export type StatementBasis = "consolidated" | "individual";
+export const statementBases = [
+  "consolidated",
+  "individual",
+] as const satisfies readonly StatementBasis[];
+
+export type StatementChart = "standard" | "financial";
+export const statementCharts = [
+  "standard",
+  "financial",
+] as const satisfies readonly StatementChart[];
+
+export type CompanyListing = {
+  company: string;
+  sector: CompanySector;
+  tickers: { ticker: Ticker; shareClass: ShareClass }[];
+};
+
+export type StatementIncome = {
+  ebit: DecimalString | null;
+  equityMethodIncome: DecimalString | null;
+};
+
+export type StatementBalance = {
+  totalAssets: DecimalString | null;
+  currentAssets: DecimalString | null;
+  cash: DecimalString | null;
+  shortTermInvestments: DecimalString | null;
+  longTermReceivables: DecimalString | null;
+  longTermInventories: DecimalString | null;
+  longTermBiologicalAssets: DecimalString | null;
+  investmentProperty: DecimalString | null;
+  propertyPlantEquipment: DecimalString | null;
+  intangibles: DecimalString | null;
+  goodwill: DecimalString | null;
+  currentLiabilities: DecimalString | null;
+  shortTermDebt: DecimalString | null;
+  longTermDebt: DecimalString | null;
+  nonControllingInterest: DecimalString | null;
+};
+
+// ADR-0087: counts as filed in the CVM capital table, whose unit (shares or thousands) is not
+// known; only ratios between them are ever read, so the unit cancels.
+export type FiledShareCapital = { capital: number; treasury: number };
+
+export type CompanyStatement = {
+  company: string;
+  form: StatementForm;
+  periodEnd: SessionDate;
+  version: number;
+  asOf: Instant;
+  basis: StatementBasis;
+  chart: StatementChart;
+  fiscalYearStart: SessionDate;
+  quarterStart: SessionDate | null;
+  quarter: StatementIncome | null;
+  yearToDate: StatementIncome;
+  balance: StatementBalance;
+  filedCapital: { on: FiledShareCapital; pn: FiledShareCapital } | null;
+};
+
+export type ListedShareCount = {
+  ticker: Ticker;
+  shares: number;
+  session: SessionDate;
+  asOf: Instant;
+};
+
+export type CompanyFundamentalsStatus =
+  | "computed"
+  | "financial"
+  | "no_statement"
+  | "stale_statement"
+  | "incomplete_statement"
+  | "no_price"
+  | "no_share_count";
+export const companyFundamentalsStatuses = [
+  "computed",
+  "financial",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+] as const satisfies readonly CompanyFundamentalsStatus[];
+
+export type CompanyFundamentalsFlag =
+  "priced_at_other_class" | "unlisted_class_estimated" | "share_count_unconfirmed";
+export const companyFundamentalsFlags = [
+  "priced_at_other_class",
+  "unlisted_class_estimated",
+  "share_count_unconfirmed",
+] as const satisfies readonly CompanyFundamentalsFlag[];
+
+export const companyFundamentalsThresholds = {
+  maxStatementAgeDays: 200,
+  maxShareCountAgeDays: 100,
+  liquidityWindowSessions: 42,
+  shareCountAgreementLow: "0.8",
+  shareCountAgreementHigh: "1.25",
+  ratioDecimalPlaces: 6,
+} as const;
+
+export type CompanyFundamentalsThresholds = typeof companyFundamentalsThresholds;
+
+export type CompanyFundamentals = {
+  company: string;
+  sector: CompanySector;
+  status: CompanyFundamentalsStatus;
+  ticker: Ticker | null;
+  statement: {
+    form: StatementForm;
+    periodEnd: SessionDate;
+    version: number;
+    basis: StatementBasis;
+    asOf: Instant;
+  } | null;
+  ebit: Centavos | null;
+  marketCap: Centavos | null;
+  enterpriseValue: Centavos | null;
+  capitalEmployed: Centavos | null;
+  earningsYield: DecimalString | null;
+  returnOnCapital: DecimalString | null;
+  evToEbit: DecimalString | null;
+  averageDailyTradedValue: Centavos;
+  flags: CompanyFundamentalsFlag[];
+};
+
+export type CompanyFundamentalsReading = {
+  session: SessionDate;
+  companies: CompanyFundamentals[];
+  thresholds: CompanyFundamentalsThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type CompanyRankingSpec = {
+  minAverageDailyTradedValue: Centavos;
+  excludeUtilities: boolean;
+};
+
+export type CompanyRankingExclusion =
+  | Exclude<CompanyFundamentalsStatus, "computed">
+  | "utility"
+  | "non_positive_ebit"
+  | "non_positive_enterprise_value"
+  | "non_positive_capital"
+  | "below_liquidity";
+export const companyRankingExclusions = [
+  "financial",
+  "utility",
+  "no_statement",
+  "stale_statement",
+  "incomplete_statement",
+  "no_price",
+  "no_share_count",
+  "non_positive_ebit",
+  "non_positive_enterprise_value",
+  "non_positive_capital",
+  "below_liquidity",
+] as const satisfies readonly CompanyRankingExclusion[];
+
+export type RankedCompany = {
+  company: string;
+  rank: number;
+  earningsYieldRank: number;
+  returnOnCapitalRank: number;
+};
+
+export type CompanyRanking = {
+  ranked: RankedCompany[];
+  excluded: { company: string; reason: CompanyRankingExclusion }[];
+};
+
 export type Capabilities = {
   engineVersion: string;
   timeframes: Timeframe[];
@@ -943,6 +1229,260 @@ export const capabilityVocabularies = [
   "pricingModels",
 ] as const satisfies readonly CapabilityVocabulary[];
 
+// ADR-0088 section 1: a forex calendar is generated by rule, never ingested, so it is
+// synchronous like `dataWindow` and shares its `TradingSession` shape unchanged — a view never
+// mixes B3 and forex rows, and no existing type changes.
+export type ForexCandleSlot = { session: SessionDate; open: Instant; close: Instant };
+export type ForexCalendarInput = { from: SessionDate; to: SessionDate; timeframe: ForexTimeframe };
+export type ForexCalendar = {
+  timeframe: ForexTimeframe;
+  sessions: TradingSession[];
+  slots: ForexCandleSlot[];
+};
+
+// ADR-0088 sections 2 to 6. A forex amount is an integer count of the account currency's minor
+// unit, never BRL centavos; every forex price, pip and ratio scale is that ADR's section 3.
+export type AccountMoney = { currency: ForexAccountCurrency; minorUnits: MinorUnits };
+
+export type ForexConversionStep = {
+  pair: ForexPair;
+  price: DecimalString;
+  inverted: boolean;
+  stale: { session: SessionDate } | null;
+};
+
+export type ForexMarginSource = "leverage" | "rate" | "esma_default";
+export const forexMarginSources = [
+  "leverage",
+  "rate",
+  "esma_default",
+] as const satisfies readonly ForexMarginSource[];
+
+export type ForexSpreadSource = "quote" | "settings";
+export const forexSpreadSources = [
+  "quote",
+  "settings",
+] as const satisfies readonly ForexSpreadSource[];
+
+export type ForexSizeLimit = "risk" | "margin";
+export const forexSizeLimits = ["risk", "margin"] as const satisfies readonly ForexSizeLimit[];
+
+export type ForexMargin = {
+  required: AccountMoney;
+  leverage: DecimalString;
+  rate: DecimalString;
+  source: ForexMarginSource;
+};
+
+export type ForexSpread = { pips: DecimalString; source: ForexSpreadSource; cost: AccountMoney };
+
+export const forexDefaults = {
+  pipSize: "0.0001",
+  jpyQuotedPipSize: "0.01",
+  standardLotUnits: 100000,
+  minimumTradeSize: 1000,
+  majorCurrencies: ["USD", "EUR", "JPY", "GBP", "CAD", "CHF"],
+  majorPairLeverage: "30",
+  otherPairLeverage: "20",
+  stopOutLevel: "0.5",
+  rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
+  swapDayCount: 365,
+  slippagePips: "0.5",
+  sessionsPerYear: 260,
+} as const;
+
+export type ForexOperationPricing = {
+  at: Instant;
+  pair: ForexPair;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  entry: DecimalString;
+  entrySource: PriceSource;
+  stale: { session: SessionDate } | null;
+  stop: DecimalString | null;
+  target: DecimalString | null;
+  pipSize: DecimalString;
+  stopPips: DecimalString | null;
+  targetPips: DecimalString | null;
+  pipValue: AccountMoney;
+  notional: AccountMoney;
+  margin: ForexMargin;
+  spread: ForexSpread | null;
+  swapPerNight: AccountMoney | null;
+  risk: AccountMoney | null;
+  reward: AccountMoney | null;
+  rewardToRisk: DecimalString | null;
+  sizing: { fraction: DecimalString; capital: AccountMoney; limitedBy: ForexSizeLimit } | null;
+  conversion: ForexConversionStep[];
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type ForexOperation = {
+  id: string;
+  instrument: ForexInstrument;
+  side: Side;
+  units: ForexUnits;
+  entry: DecimalString;
+  openedAt: Instant;
+};
+
+export type ForexSwapAccrual = { nights: number; amount: AccountMoney | null };
+
+export type ForexOperationValuation = {
+  id: string;
+  pair: ForexPair;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  entry: DecimalString;
+  price: DecimalString | null;
+  priceSource: PriceSource | null;
+  stale: { session: SessionDate } | null;
+  pips: DecimalString | null;
+  pipValue: AccountMoney | null;
+  notional: AccountMoney | null;
+  margin: ForexMargin | null;
+  pricePnl: AccountMoney | null;
+  swap: ForexSwapAccrual | null;
+  unrealizedPnl: AccountMoney | null;
+  conversion: ForexConversionStep[];
+  notes: Note[];
+};
+
+export type ForexAccountValuation = {
+  at: Instant;
+  currency: ForexAccountCurrency;
+  operations: ForexOperationValuation[];
+  totals: {
+    cash: AccountMoney;
+    unrealizedPnl: AccountMoney | null;
+    equity: AccountMoney | null;
+    usedMargin: AccountMoney | null;
+    freeMargin: AccountMoney | null;
+    marginLevel: DecimalString | null;
+  };
+  stopOutLevel: DecimalString;
+  stopOut: boolean | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+export type ForexStrategyVersion = { id: string; definition: ForexStrategyDefinition };
+export type ForexBacktestConfig = {
+  strategy: ForexStrategyVersion;
+  instrument: ForexInstrument;
+  account: ForexAccount;
+  period: { from: SessionDate; to: SessionDate };
+  initialCapital: MinorUnits;
+  slippagePips: DecimalString;
+  walkForward: { windowSessions: number } | null;
+};
+export type RunForexBacktestInput = { view: MarketView; config: ForexBacktestConfig };
+
+export type ForexCloseReason =
+  "stop" | "target" | "condition" | "opposite_signal" | "time" | "stop_out" | "period_end";
+export const forexCloseReasons = [
+  "stop",
+  "target",
+  "condition",
+  "opposite_signal",
+  "time",
+  "stop_out",
+  "period_end",
+] as const satisfies readonly ForexCloseReason[];
+
+export type ForexMissedEntryReason = "conflicting_sides" | "levels_crossed" | "unsizeable";
+export const forexMissedEntryReasons = [
+  "conflicting_sides",
+  "levels_crossed",
+  "unsizeable",
+] as const satisfies readonly ForexMissedEntryReason[];
+export type ForexMissedEntry = {
+  signalAt: Instant;
+  side: Side | null;
+  reason: ForexMissedEntryReason;
+};
+
+export type ForexSimulatedOperation = {
+  id: string;
+  side: Side;
+  units: ForexUnits;
+  lots: DecimalString;
+  signalAt: Instant;
+  openedAt: Instant;
+  entryReference: DecimalString;
+  entry: DecimalString;
+  stop: DecimalString;
+  target: DecimalString | null;
+  risk: AccountMoney;
+  limitedBy: ForexSizeLimit;
+  closedAt: Instant;
+  exitReference: DecimalString;
+  exit: DecimalString;
+  closeReason: ForexCloseReason;
+  pricePnl: AccountMoney;
+  swap: ForexSwapAccrual | null;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  pnl: AccountMoney;
+};
+export type ForexEquityPoint = {
+  session: SessionDate;
+  at: Instant;
+  equity: AccountMoney;
+  cash: AccountMoney;
+  drawdown: DecimalString;
+};
+export type ForexBacktestMetrics = {
+  sessions: number;
+  operations: number;
+  totalReturn: DecimalString;
+  cagr: DecimalString | null;
+  maxDrawdown: DecimalString;
+  sharpe: DecimalString | null;
+  winRate: DecimalString | null;
+  profitFactor: DecimalString | null;
+  exposure: DecimalString;
+  stopOuts: number;
+  spread: AccountMoney;
+  slippage: AccountMoney;
+  swap: AccountMoney;
+};
+export type ForexWalkForwardWindow = {
+  from: SessionDate;
+  to: SessionDate;
+  metrics: ForexBacktestMetrics;
+};
+export type ForexSignalLevelKind = "distance" | "level";
+export const forexSignalLevelKinds = [
+  "distance",
+  "level",
+] as const satisfies readonly ForexSignalLevelKind[];
+export type ForexSignalLevel =
+  { kind: "distance"; distance: DecimalString } | { kind: "level"; price: DecimalString };
+export type ForexEntrySignal = {
+  side: Side;
+  at: Instant;
+  session: SessionDate;
+  stop: ForexSignalLevel;
+  target: ForexSignalLevel | null;
+  indicators: IndicatorReading[];
+};
+export type ForexBacktestRun = {
+  config: ForexBacktestConfig;
+  operations: ForexSimulatedOperation[];
+  missedEntries: ForexMissedEntry[];
+  equityCurve: ForexEquityPoint[];
+  metrics: ForexBacktestMetrics;
+  walkForward: ForexWalkForwardWindow[] | null;
+  signalAtEnd: ForexEntrySignal | null;
+  notes: Note[];
+  provenance: Provenance;
+};
+export const MAX_FOREX_BACKTEST_BARS = 20000;
+
 export type DataWindowInput = {
   strategy: StrategyVersion;
   instruments: Ticker[];
@@ -958,6 +1498,7 @@ export type IndicatorsInput = {
   indicators: IndicatorSpec[];
   at: Instant;
   form?: CandleForm;
+  instrument?: ForexInstrument;
 };
 
 export type PriceOperationInput = {
@@ -1013,9 +1554,77 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type RebalanceAsset = {
+  ticker: Ticker;
+  // An integer share count, not money; zero is allowed, so not a Quantity.
+  held: number;
+  price: DecimalString;
+  roundLot: Quantity;
+  targetWeight: DecimalString;
+};
+
+export type RebalancePolicy = {
+  band: DecimalString;
+  minimumTrade: Centavos;
+  mode: RebalanceMode;
+  lots: LotRule;
+};
+
+export type ProposeRebalanceInput = {
+  assets: RebalanceAsset[];
+  cash: Centavos;
+  cashWeight: DecimalString;
+  policy: RebalancePolicy;
+  costModel: CostModel;
+};
+
+export type CompanyFundamentalsInput = {
+  view: MarketView;
+  companies: CompanyListing[];
+  statements: CompanyStatement[];
+  shareCounts: ListedShareCount[];
+  at: Instant;
+};
+
+export type RankCompaniesInput = { companies: CompanyFundamentals[]; spec: CompanyRankingSpec };
+
+export type PriceForexOperationInput = {
+  view: MarketView;
+  at: Instant;
+  account: ForexAccount;
+  instrument: ForexInstrument;
+  side: Side;
+  size: ForexSize;
+  entry?: DecimalString;
+  stop?: DecimalString;
+  target?: DecimalString;
+};
+
+export type MarkForexAccountInput = {
+  view: MarketView;
+  at: Instant;
+  account: ForexAccount;
+  cash: MinorUnits;
+  operations: ForexOperation[];
+};
+
+export type FillAtInput = {
+  costModel: CostModel;
+  assetClass: "stock" | "option";
+  side: Side;
+  reference: DecimalString;
+  quantity: Quantity;
+  // True for a fill the engine prices from a reference (ADR-0013 "Fills": an option's reference
+  // slipped by `optionSlippageRate` against the side); false for a price someone actually paid.
+  slippage: boolean;
+};
+
+export type FillAt = { price: DecimalString; costs: Centavos };
+
 export interface Engine {
   capabilities(): Capabilities;
   dataWindow(input: DataWindowInput): DataWindow;
+  forexCalendar(input: ForexCalendarInput): Result<ForexCalendar>;
   indicators(input: IndicatorsInput): Promise<Result<IndicatorSeries>>;
   priceOperation(input: PriceOperationInput): Promise<Result<OperationPricing>>;
   evaluateStrategy(input: EvaluateStrategyInput): Promise<Result<Evaluation>>;
@@ -1027,6 +1636,13 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
+  priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
+  markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
+  runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
+  companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
+  rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  fillAt(input: FillAtInput): FillAt;
 }
 ```
 
@@ -1534,11 +2150,13 @@ from` for every candle in it.
 ### Error union
 
 `EngineError` is the complete list of whole-call failures: `invalid_input` (semantic, after Zod),
-`unsupported` (a `kind` the contracts allow but the engine does not implement; see
-`capabilities()`), `missing_instrument`, `insufficient_data` (naming the `DataWindow` that would
-suffice), `no_series_matches`, `degenerate_strikes`, `unsizeable`, `checkpoint_mismatch`. Anything
-else that can go wrong is a `null` field with a `Note` on the item or a `Note` on the artifact. A
-thrown exception from the engine is a bug.
+`unsupported` (a `kind` the contracts allow but the engine does not implement, when the call
+cannot produce a result at all without it; see `capabilities()` and, for the one call that can
+still produce a result while ignoring such a kind, the #377 addendum below), `missing_instrument`,
+`insufficient_data` (naming the `DataWindow` that would suffice), `no_series_matches`,
+`degenerate_strikes`, `unsizeable`, `checkpoint_mismatch`. Anything else that can go wrong is a
+`null` field with a `Note` on the item or a `Note` on the artifact. A thrown exception from the
+engine is a bug.
 
 ### Ordering constraints
 
@@ -1595,7 +2213,9 @@ and landing with the first implementation ticket that makes it testable.
 - **I5 Numeric discipline** (`i5-numeric-discipline.property.test.ts`): every `Centavos`,
   `Quantity`, `SignedQuantity` and `tradedQuantity` in an artifact is an integer, `Quantity`
   positive and `SignedQuantity` non-zero; every `DecimalString` is
-  canonical at ADR-0001 scales (prices 2, greeks, volatilities and ratios 6);
+  canonical at ADR-0001 scales (prices 2, greeks, volatilities and ratios 6, probabilities 4
+  per the ADR-0082 addendum below; forex prices, pips, lots and leverage at the ADR-0088
+  section 3 scales, with every `MinorUnits` an integer, per the ADR-0088 addendum below);
   `JSON.parse(JSON.stringify(x))` is the identity on every artifact.
 - **I6 Provenance** (`i6-provenance.test.ts`): every artifact carries `provenance.engineVersion`
   equal to `ENGINE_VERSION`, the pricing model, the truncation report, the view's `dataVersion`
@@ -3323,3 +3943,399 @@ which the strike epochs of ADR-0056 already carry. Their fair value is the `q = 
 `apps/web` fills no `dividendYields`. `resolveDividendYield` and its `dividend_yield_defaulted`
 note are unchanged, and the note now reads as the model's choice, not a missing input. The
 collection stays in the interface for an unprotected option, should the app ever price one.
+
+## Addendum: a T+0 payoff curve; `ENGINE_VERSION` bumped to `0.18.0` (2026-10-31, see ADR-0077)
+
+`OperationPricing` gains `payoffNow?: PayoffPoint[] | null`: the operation's P&L at `at`,
+mark-to-model, each option leg at the Black-Scholes value its own fair value used with the
+underlying moved to the sample, a stock leg at the sample itself, each against the leg's premium
+in that pricing (its given price, else its market price, else its fair value). It is sampled at
+every underlying `payoff` samples plus a grid one percent of spot apart over 0.8x to 1.2x of spot,
+extended to the farthest strike or break-even with a step that widens past that core so the grid
+stays within 120 points. It is `null` for an operation with no option leg and when any option leg
+has no model value (no volatility, a solve that did not converge, or an expiry already passed).
+The field is optional because pricing stored before this change lacks it and because
+`markToMarket` leaves it off (its legs' premiums are the current marks, not the user's entries, and
+nothing reads it there); every other pricing the engine returns carries it.
+Signals' proposals are persisted, so `ENGINE_VERSION` moves from `"0.17.0"` to `"0.18.0"`. The four
+backtest goldens change only by that version and, in `catch-up-evaluation.json`, the new field on
+each proposal (`null`: those proposals are stock-only).
+
+## Addendum: `adjustment_not_applied`; `ENGINE_VERSION` bumped to `0.19.0` (2026-11-20, #377, part 1 of #376)
+
+`unsupportedAdjustmentRuleKinds` (`roll`) and `capabilities().adjustmentRules = []` already say a
+roll rule is not implemented, but `runBacktest` never read `StrategyDefinition.adjustments` at all:
+a strategy that declared one backtested silently as if it had never been rolled, and the report
+read as though the roll had been exercised. `createStrategyEvaluator`'s own coherence check (a
+roll is meaningless for a stock-only structure) and `unsupportedAdjustmentRuleKinds` are both
+unchanged — rolling itself still needs its own settlement-and-reopen semantics, tracked separately
+— this addendum only makes the gap visible.
+
+`NoteCode` gains `adjustment_not_applied` (`notes.ts`'s `ADJUSTMENT_NOT_APPLIED_NOTE`, mirrored by
+`noteCodeSchema`). `runBacktest` pushes it onto `BacktestRun.notes` exactly once, after every other
+note, when `config.strategy.definition.adjustments.length > 0` — regardless of how many rules the
+strategy declares, the same one-note-per-run shape every other run-wide note in this file already
+has. `evaluateStrategy` (daily/intraday evaluation, the signal inbox) is untouched: the note is a
+property of a _run report_, not of a single evaluation instant, and the issue scoped it to
+`runBacktest` alone.
+
+- **`runBacktest` does not refuse with `unsupported` (`adjustmentRules`, `roll`), unlike
+  `markToMarket`/`proposeSettlement` (the #21 addendum above).** `unsupported` is reserved for a
+  call that cannot produce a result at all without the unimplemented kind, the same reading the
+  #16 addendum above gives `timeframe !== "D1"` (a restriction this ticket imposes, not grounds
+  for `unsupported`, "the wrong code here"). A roll rule is different again from both: it is a
+  genuine, capabilities-reported gap (`capabilities().adjustmentRules = []`), but `runBacktest` can
+  still produce a result without applying it — a valid run of the declared structure, held without
+  rolling, same as before this issue, just no longer silent about it. Refusing outright would also
+  stop every already-saved strategy that carries a roll rule from backtesting at all, for a gap
+  the strategy's other rules (entry, exit, sizing) have nothing to do with. `markToMarket` and
+  `proposeSettlement` have no such "held as is" fallback — a roll is the entire ask of those two
+  calls — so `unsupported` is the right code there and stays unchanged; `runBacktest` instead
+  degrades to a note, the shape this file's "Anything else that can go wrong is a `null` field with
+  a `Note`" sentence (Error union, above) already describes for every other partial, non-fatal gap.
+
+A run whose strategy declares no adjustment is bit-for-bit unchanged (none of the four backtest
+goldens carries an `adjustments` rule, so none of their `notes` arrays gains the new code; they
+still change by `ENGINE_VERSION` alone, `"0.18.0"` to `"0.19.0"`, same as every prior version-only
+addendum above). A run whose strategy does declare one now carries one more note than it used to:
+the only persisted-artifact shape change this addendum makes.
+
+## Addendum: `runBacktest` executes `roll`; `ENGINE_VERSION` bumped to `0.20.0` (2026-11-21, #383, part 7 of #376)
+
+The #377 addendum above made the gap visible; this one closes it. `runBacktest` now reads a roll
+rule's own `when`/`expiry`/`strikes` fields (`AdjustmentRule`, already shipped by the contracts
+schema — nothing here needed a new field on it) the same way it already reads an exit rule's:
+evaluated per open operation, per session, against that session's own visible data. Firing closes
+the operation (fills, costs, slippage, B3 fees, exactly the path an exit already takes) and opens a
+new one at the series `resolveLegSelection` picks for the rule's `expiry`/`strikes` at that same
+session, using the strategy's structure for role/side/ratio — the same function and the same
+leg-selection rule the strategy's own entry already uses, just pointed at the roll rule's own
+selection instead of the definition's. The closed operation's `closeReason` is
+`{ kind: "rolled", toOperationId }`; the new operation's `rolledFrom` is the closed operation's id.
+Both fields were already part of `Operation`/`CloseReason` (added, unused, by #377 part 1) —
+reserved exactly for this.
+
+- **`evaluateStrategy` itself now emits `adjust` signals, not just `runBacktest`'s own report.**
+  A roll rule's `when` is evaluated by `evaluateStrategy` for every open operation passed to it,
+  the same per-session, per-operation evaluation its exit rules already get; firing produces a
+  `Signal` of kind `"adjust"` carrying the resolved successor's legs, the same shape an `"entry"`
+  signal's own `proposal` already takes. `runBacktest` is simply the first caller that acts on it
+  by actually filling the roll; the inbox-facing signal exists independently of that, the same way
+  an `"exit"` signal already does.
+- **Target resolution mirrors ADR-0080, not the real-portfolio roll it describes.** ADR-0080 rolls
+  a real position leg by leg to the next monthly expiry, nearest strike, by hand. A backtested
+  roll has no hand on it: it resolves the new legs by calling `resolveLegSelection` with the roll
+  rule's own `expiry`/`strikes`, the same call `evaluateStrategy`'s entry path and its exit-rule
+  bases already make for the strategy's own `strikes`/`expiry` fields. Same right, same side, same
+  ratio per leg, because the structure is unchanged by a roll — only the series each option leg
+  resolves to changes. A stock leg is never closed or reopened by a roll; it carries forward with
+  its cost basis and quantity rebased by whatever corporate-action factor applies between the two
+  sessions (the same rebasing convention every other stale-leg carry-forward in this engine already
+  uses, ADR-0014 Q51), exactly as ADR-0080 already states for the manual case. If no series matches
+  the rule's own selection at that session (an empty expiry window, or every candidate collapsing
+  onto a degenerate strike), the operation is held without rolling and the run carries a new note,
+  `roll_no_series_match` (`ROLL_NO_SERIES_MATCH_NOTE`) — never a silent skip, never a hard refusal;
+  `runBacktest` still produces a valid run of the declared structure, same as the #377 addendum's
+  own "held as is" reading of a roll gap.
+- **A rolled-into operation's exit-rule bases are its own entry, not inherited from the operation
+  it replaced (ADR-0014 Q50 extended).** The new operation is primed through the same entry-fill
+  path as any other open; its `profit_target`/`stop_loss` bases are computed against its own entry
+  price the first time an exit rule reads them, never against the closed operation's. A roll is a
+  fresh position economically (a new series, usually a new strike), so a base carried over from the
+  old one would compare today's premium against a price that was never paid for what is now held.
+  The carried-forward stock leg is the one deliberate exception: its own cost basis moves into the
+  successor's `entryCosts` unchanged, not reset to zero, because the
+  covered call's stock leg never actually re-entered — a profit_target or stop_loss on the
+  successor still measures against the whole position's own combined basis, stock and option leg
+  together, the same single-position reading ADR-0080 already gives a hand-rolled covered call.
+- **Roll beats settlement when both are live on the same session; otherwise settlement wins.** A
+  roll's own `when` (typically `days_before_expiry`) fires before expiry by construction, so in the
+  ordinary case there is nothing left to settle once it fires — the operation is already closed and
+  reopened days before its series would ever reach expiry. The two can still coincide at the edges:
+  a `when` that fires at `businessDays: 1` queues a roll on the session right before expiry, whose
+  fill attempt (`resolvePendingRollFills`) then lands on the expiry session itself, immediately
+  after pending exits and strictly before expiring operations are settled
+  (`resolveExpiringOperations`) — the same ordering the loop already gives exits over settlement,
+  so the roll wins the race and the operation never reaches settlement at all. A `when` of
+  `businessDays: 0`, by contrast, never races anything: `queueNextSignals` (where a roll's own
+  `when` is ever evaluated) runs after `resolveExpiringOperations` within the same session, so an
+  operation whose series expires that same session is already gone from `openOperations` by the
+  time a `businessDays: 0` rule would have fired for it — settlement wins by construction, not by
+  resolving a tie. A rule that never fires before its own series actually expires settles the same
+  way, for the unrelated reason that no pending roll was ever queued for it to fill.
+- **`capabilities().adjustmentRules` now reports `roll`; `unsupportedAdjustmentRuleKinds` is empty.**
+  `implementedAdjustmentRuleKinds`/`unsupportedAdjustmentRuleKinds` in `vocabularies.ts` follow the
+  same split `implementedExitRuleKinds`/`unsupportedExitRuleKinds` already established, and the
+  same conformance test (`capabilities.conformance.test.ts`) now asserts the adjustment pair
+  together covers every `AdjustmentRule["kind"]` the contracts schema declares, exactly as it
+  already does for exit rules.
+- **`NoteCode` gains `roll_no_series_match` and `roll_refused_limit_breach`, and retires
+  `adjustment_not_applied`.** The #377 note had no reason to keep firing once `runBacktest`
+  actually executes a roll when one is possible; keeping it emitted would have meant two codes
+  answering the same "was my roll rule honored" question, one of them now almost always
+  misleading. It is retired, not dropped: `runBacktest` never emits it from `0.20.0` on, but the
+  code stays in `NoteCode`/`noteCodes` (the frozen block's own comment on it) so a `backtest_runs`
+  row persisted before this version still parses — the additive path the change policy already
+  gives a shape nothing stops emitting outright but stops being the shape new rows take.
+  `roll_no_series_match` is strictly narrower: it fires only for the two gaps rolling itself
+  cannot paper over — an empty selection, or a corporate-action factor that groups a leg below
+  one effective unit (the next bullet) — at the session the rule's `when` fired, the same shape
+  every other partial, non-fatal gap in this file already degrades to a note for.
+- **A grouping that leaves a leg under one effective unit holds the operation without rolling,
+  never `invalid_input`.** Checked for every leg (stock or option) at both the signal
+  (`evaluateStrategy`'s own `resolveRollTarget`) and the fill (`runBacktest`'s
+  `resolvePendingRollFills`, before either loop that would otherwise start moving cash for the
+  close or the open): a factor this aggressive is not a corrupt factor, only one too aggressive
+  for this leg's own size to survive a roll, the same `roll_no_series_match` degrade an empty
+  selection already gets, never a path naming `openOperations[?]`, which a backtest's own pending
+  roll never actually has. `invalid_input` stays reserved for a genuinely corrupt factor — one
+  that overflows a safe integer or a safe centavos amount outright, not merely one that rounds a
+  leg to zero.
+  `roll_refused_limit_breach` (`ROLL_REFUSED_LIMIT_BREACH_NOTE`) is new for this addendum too: under
+  `limits: "enforce"`, a roll whose successor would breach the risk profile is refused the same way
+  an entry already is, and the held operation carries this note rather than rolling into a breach
+  (ADR-0014 Q39 extended, below). The breach itself is checkpointed on the pending roll, not only on
+  the run-wide note: `PendingRoll.limitBreaches: LimitBreach[]` carries the successor's own breaches
+  (same shape a pending entry's `limitBreaches` already does) from the signal that queued the roll
+  through to the fill that actually rolls onto `BacktestRun.limitBreaches` with the fill's own
+  session and ticker, the same two-step roll a pending entry's own breach already takes.
+- **The enforce check runs at the signal that queues the roll, not at the fill that executes it**,
+  matching a pending entry's own breach check. A risk profile is read off the
+  session the roll's `when` fires, against that session's own equity; if the operation's own equity
+  or the underlying's price has moved by the fill session, the successor's actual fill is never
+  re-checked against the risk profile a second time — the same timing a pending entry's own
+  `limit_breach` refusal already has (`queueNextSignals` above, not `resolvePendingEntryFills`).
+- **A roll's own `expiry` window excludes the held operation's current expiry.**
+  `resolveRollTarget` filters `view.optionSeries` to `series.expiry > heldExpiry` before ever
+  calling `resolveLegSelection`, so a roll rule never rolls an operation into itself or into the
+  past every session its `when` keeps firing: a roll rule whose own `expiry`
+  window would otherwise admit the operation's own series, or an earlier one, is restricted to a
+  strictly later one. A roll rule written to roll into the _same_ expiry at a different strike
+  (a strike-only roll with no calendar move) is therefore never satisfiable — `no_series_match`
+  every time it fires, by this filter alone, never by the strike selection itself finding nothing.
+  The strategy author's own remedy is the same one two different-but-coincident expiries already
+  need: declare the roll's `expiry` window to start strictly after the held structure's, even by
+  one session.
+
+A run whose strategy declares no adjustment, or whose roll rule's `when` never fires inside the
+backtested period, is bit-for-bit unchanged by this addendum (the four pinned backtest goldens
+carry no `adjustments` rule, so they change by `ENGINE_VERSION` alone, `"0.19.0"` to `"0.20.0"`,
+same as every prior version-only addendum above). A run whose roll does fire now carries two closed
+operations and one open one where it used to carry a single operation straight through to
+settlement or period end — the shape change this addendum makes, exercised by a new golden fixture
+(`runBacktest — roll adjustments executed (#383)`, `run-backtest.test.ts`) with hand-verified fills,
+costs, slippage and taxes; by two property tests of its own (`roll-adjustment.property.test.ts`)
+checking the roll obeys the engine's no-look-ahead invariant and that its cash flows scale linearly
+with the strategy's sizing capital; and by roll-specific cases added to the three existing
+invariant property suites (`i1-future-blind.property.test.ts`, `i2-chunk-invariance.property.test.ts`
+and `i7-prefix-consistency.property.test.ts`, via a shared `rollBacktestFixtureArbitrary`) checking
+the roll obeys no-look-ahead, chunk-invariance and prefix-consistency the same way every other
+fixture in those suites already must.
+
+## Addendum: a model-implied probability of profit; `ENGINE_VERSION` bumped to `0.21.0` (2026-11-21, ADR-0082)
+
+`OperationPricing` gains `probabilityOfProfit?: ProbabilityOfProfit | null`: the model-implied
+probability that the operation's expiry payoff is strictly positive, under a lognormal terminal
+price for the underlying with the risk-neutral drift (`r` from the CDI, `q` the dividend yield,
+both already on the artifact) and one `sigma` taken from the option leg(s) whose strike sits
+nearest spot (an average when tied, the next-nearest leg with a model when the nearest one has
+none). `ProbabilityOfProfit.probability` is reported at a new `PROBABILITY_SCALE = 4`, the
+precision its break-even inputs (rounded to the cent) support — I5's scale list above is amended
+to add it. `volatility` is the sigma used (`RATIO_SCALE`) and `volatilityFrom` the tickers it came
+from, de-duplicated and sorted ascending.
+
+The field is `null` with no option leg, when no option leg carries a model, when the option legs'
+`timeToExpiryYears` differ, at `T = 0`, or when any leg's premium defaulted to zero for want of a
+price or a fair value. It is computed and omitted exactly where `payoffNow` already is (the
+ADR-0077 addendum above, `ENGINE_VERSION` 0.18.0): carried by every `priceOperation` result and
+every entry/adjust signal's proposal, omitted from `markToMarket`'s pricing (marks, not entries)
+and from `evaluateStrategy`'s own internal exit-rule and roll-target pricing. ADR-0082 is the full
+account, including the model, the reference values it was tested against and the UI consequence.
+
+`suggestions.pricing`, the research ideas' `pricing` and `signals.proposal` persist
+`OperationPricing` as `jsonb`, so this is a shape change to a persisted artifact: `ENGINE_VERSION`
+moves from `"0.20.0"` to `"0.21.0"`. The four backtest goldens change only by that version and, in
+`catch-up-evaluation.json`, the new field on each stock-only proposal (`null`).
+
+## Addendum: forex rules: `forexCalendar`, `priceForexOperation`, `markForexAccount` (2026-12-02, #413, see ADR-0088)
+
+Three methods join `Engine`, so its eleven methods become fourteen:
+`forexCalendar(input: ForexCalendarInput): Result<ForexCalendar>`, synchronous and in-process for
+the reason `dataWindow` is, with no provenance because it reads no data;
+`priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>`;
+and `markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>`.
+ADR-0088 holds the rules, their references and the reasons behind them.
+
+New types: `ForexCandleSlot`, `ForexCalendarInput`, `ForexCalendar`, `AccountMoney` (an integer
+`MinorUnits` count of the account currency's minor unit, never `Centavos`), `ForexConversionStep`,
+`ForexMargin`, `ForexSpread`, `PriceForexOperationInput`, `ForexOperationPricing`,
+`ForexOperation`, `MarkForexAccountInput`, `ForexSwapAccrual`, `ForexOperationValuation` and
+`ForexAccountValuation`, plus three closed vocabularies with their `as const` arrays:
+`ForexMarginSource`/`forexMarginSources`, `ForexSpreadSource`/`forexSpreadSources` and
+`ForexSizeLimit`/`forexSizeLimits`. The vocabulary a user or a provider configures (`ForexPair`,
+`ForexAccountCurrency`, `ForexInstrument`, `ForexAccount`, `ForexSize` and the rest) is Zod in
+`packages/contracts/src/forex.ts`, and `api.ts` imports its types only. Every forex default lives
+once, in the `forexDefaults` const, the way `assetReadingThresholds` does. `NoteCode` gains
+`spread_not_modeled` and `swap_not_modeled`, appended at the end of `noteCodes` and mirrored in
+contracts' `noteCodeSchema` and the web's note strings; `stale_price` and `no_market_price` are
+reused with their existing meaning. `Capabilities` is unchanged.
+
+The two view-reading methods follow the frozen shape: one `MarketView`, an `at`, the
+`row.asOf <= at` visibility rule (a swap booking at rollover `r` reads `row.asOf <= r`), `null`
+plus a `Note` for a per-item gap, and `Provenance` on the artifact, whose `truncated` reports the
+view's candles and quotes against the referenced instruments of ADR-0088 section 5. They never
+read `view.calendar`: sessions, stale readings and rollovers come from the rule of ADR-0088
+section 1, so a wrong or empty calendar cannot bend a forex figure. A repeated candle
+`(ticker, timeframe, asOf)` or quote `(ticker, asOf)` is `invalid_input`, which keeps I3. I1, I3
+and I4 are asserted for both methods in `forex-view-invariants.property.test.ts`.
+
+`ENGINE_VERSION` stays `0.21.0`. Nothing checkpointed or persisted changes shape, which is the only
+thing a bump tracks under the change policy above, and `assetReading` set the precedent for a new
+method. No B3 path reads anything new, so the B3 goldens and any paused backtest are untouched.
+
+I5 gains the forex scales of ADR-0088 section 3 (amended in the list above): every `MinorUnits` is
+an integer; a forex price is reported at its instrument's pipette scale, or at its own scale when
+finer, and is never rounded to `PRICE_SCALE`; pips at scale 1 and lots at scale 2, or their own
+scale when finer; leverage at scale 2; every other forex ratio (margin rate, margin level,
+reward-to-risk, fraction, stop-out level) at `RATIO_SCALE`. The forex half of I5 is asserted in
+`forex-view-invariants.property.test.ts`.
+
+## Addendum: forex indicators at the pair's scale: `IndicatorsInput.instrument` (2026-12-03, #414, see ADR-0089)
+
+`IndicatorsInput` gains an optional `instrument?: ForexInstrument`. When present, its `pair` must
+equal `ticker` (else `invalid_input` at `instrument.pair`), the pair's visible candles are held to
+ADR-0088's candle rule through `forexViewError` at the input's `at`, `iv_rank` is `invalid_input`
+(a pair has no implied-volatility index), and every price-unit output is rounded to the pair's
+pipette scale instead of `PRICE_SCALE`; `rsi` and `adx` keep `RATIO_SCALE`. Without it nothing
+changes, byte for byte. The method count and `ENGINE_VERSION` are unchanged, and the forex half of
+I5 is asserted for `indicators` in `forex-view-invariants.property.test.ts`.
+
+## Addendum: the forex backtest: `runForexBacktest` (2026-12-03, #414, see ADR-0089)
+
+A fifteenth method joins `Engine`:
+`runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>`, one call
+over one `MarketView` that walks a pair's bars at a forex strategy's timeframe (section 5 of
+ADR-0089) and returns the whole run. It has no checkpoint and no `seed`: a run is bounded by an
+indicator work budget, a period bound and `MAX_FOREX_BACKTEST_BARS` (all engine-enforced, ADR-0089
+section 5) instead of chunked, since chunking would add resume state to this interface for a run
+the budget keeps under the route's `maxDuration`; and the loop draws no random number. ADR-0089 holds
+the rules, their references and the reasons behind them.
+
+New types, spelled as ADR-0089 section 4 gives them: `ForexStrategyVersion`,
+`ForexBacktestConfig`, `RunForexBacktestInput`, `ForexMissedEntry`, `ForexSimulatedOperation`,
+`ForexEquityPoint`, `ForexBacktestMetrics`, `ForexWalkForwardWindow`, `ForexSignalLevel`,
+`ForexEntrySignal` and `ForexBacktestRun`, plus three closed vocabularies with their `as const`
+arrays: `ForexCloseReason`/`forexCloseReasons`, `ForexMissedEntryReason`/`forexMissedEntryReasons`
+and `ForexSignalLevelKind`/`forexSignalLevelKinds`. The strategy document itself (`ForexStrategyDefinition`)
+is Zod in `packages/contracts/src/forex-strategy.ts`, and `api.ts` imports its type only; the
+engine mirrors its coherence rules and the schema bounds it cannot trust, refusing them as
+`invalid_input` at the path the schema reports. `NoteCode` gains `forex_costs_simplified`,
+`intrabar_stop_assumed`, `swap_rounded_to_zero` and `missing_bars`, appended at the end of
+`noteCodes` and mirrored in contracts' `noteCodeSchema` and the web's note strings.
+`forexDefaults` gains `slippagePips: "0.5"` and `sessionsPerYear: 260`; the latter is public
+because #415's report states the annualization basis beside the annualized return and Sharpe. `Capabilities` gains
+nothing beyond the indicator kinds and `240m` ADR-0089 already added.
+
+`MAX_FOREX_BACKTEST_BARS` (20,000) is the first numeric bound the frozen interface exports. Every
+earlier bound stays internal because only the engine enforces it; this one the web also needs,
+since it caps a request before fetching bars, and the one copy lives where it is enforced. A run
+handed more bars than that is `invalid_input`. The bound caps the bars a call is handed, not its
+cost; the work budget and the period bound (`READING_WORK_BUDGET` and the slot limit) stay
+engine-internal, since only the engine knows each indicator's warm-up window. The budget counts
+the bars a run walks, from the period's first bar to its end, times each reading's window weighted
+by kind (`bollinger_*` 12); warm-up bars are read, not walked. Measured on one core of the
+development machine, the slowest admitted run is `rsi(1..21)` over 20,000 walked `60m` bars, 85 s,
+and the three reference strategies at 20,000 walked bars take 8.8 s, 7.9 s and 66.1 s (ADR-0089
+section 5).
+
+The method follows the frozen view-reading shape: the `row.asOf <= at` visibility rule with the
+run's end instant as `at`, `Provenance` on the artifact whose `truncated` reports the view's
+candles and quotes against the pair and its conversion candidates (ADR-0088 section 5), and no
+read of `view.calendar`. I1 (with only `provenance.truncated` changing), I3, I4, I5 and I7 (prefix
+consistency up to a session `D`) are asserted for it in
+`forex-backtest-invariants.property.test.ts`.
+
+`ENGINE_VERSION` stays `0.21.0` (ADR-0089 section 13): the run is not persisted by #414, nothing
+checkpointed changes shape, and no B3 path reads anything new, so the B3 goldens are untouched.
+
+## Addendum: `companyFundamentals` and `rankCompanies` (2026-12-03, #409, see ADR-0087)
+
+Two more methods, so the fifteen become seventeen, read Greenblatt's Magic Formula off CVM
+statements, B3's registry share counts and the view's daily candles (ADR-0087 has every definition,
+threshold and precedence):
+
+- `companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>`
+  reads one `CompanyFundamentals` per listed company at the newest calendar session whose close is
+  at or before `at`: status, representative ticker, the statement used, trailing-twelve-month
+  EBIT, market cap, enterprise value, capital employed and average daily traded value in centavos,
+  earnings yield, return on capital and EV/EBIT as decimal strings (half-even, six places), and
+  flags. It does the point-in-time selection (each period's newest version among the statements
+  visible at `at`) and the trailing twelve months that `apps/web`'s `fundamentalsAsOf` and
+  `trailingTwelveMonths` did (ADR-0083); statements, share counts, candles and corporate actions
+  all follow the `asOf <= at` rule.
+- `rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>`, pure over the
+  first method's output, ranks the eligible companies by earnings yield, return on capital and
+  their rank sum, and gives every other company exactly one exclusion reason.
+
+New types: `CompanyFundamentalsInput`, `CompanyListing`, `CompanyStatement`, `StatementIncome`,
+`StatementBalance`, `FiledShareCapital`, `ListedShareCount`, `CompanyFundamentals`,
+`CompanyFundamentalsReading`, `CompanyFundamentalsThresholds` with the
+`companyFundamentalsThresholds` const, `RankCompaniesInput`, `CompanyRankingSpec`,
+`RankedCompany` and `CompanyRanking`. New vocabularies with their `as const` arrays:
+`CompanySector`/`companySectors`, `ShareClass`/`shareClasses`, `StatementForm`/`statementForms`,
+`StatementBasis`/`statementBases`, `StatementChart`/`statementCharts`,
+`CompanyFundamentalsStatus`/`companyFundamentalsStatuses`,
+`CompanyFundamentalsFlag`/`companyFundamentalsFlags` and
+`CompanyRankingExclusion`/`companyRankingExclusions`. Nothing is thrown past a safe integer of
+centavos (the #344 addendum), and one company's bad source data never costs the others their
+reading: an EBIT, capital employed or enterprise value out of range reads that company
+`incomplete_statement`, a market cap out of range reads it `no_share_count`, each unless an earlier
+status applies. Only an average daily traded value out of range, read from the shared candles, is
+`invalid_input` (`companies[i]`) for the whole reading.
+
+`apps/web` persists each `CompanyFundamentals` as `jsonb` behind `companyFundamentalsSchema`, a
+contracts-side mirror under the "persisted engine artifacts" addendum above; the sector, form,
+basis, status and flag vocabularies are mirrored by value and
+`company-fundamentals.contracts.test.ts` pins the two shapes both ways at compile time. The
+artifact is new and nothing checkpointed reads it, so no stored shape changes and
+`ENGINE_VERSION` does not move.
+
+## Addendum: `proposeRebalance` (2026-12-03, #407, see ADR-0086)
+
+One more method, `proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>`,
+turns a portfolio's holdings, cash and target allocation into the trades that bring it back to
+target under a policy (tolerance band, minimum trade, `sell_and_buy` or `buy_only`, round lots
+with or without the fractional market) and a `CostModel`, costed per trade exactly as
+`runBacktest` costs a stock fill (`fillCosts`, ADR-0040). Unlike every other method that
+returns a `Promise<Result<...>>`, it takes no `MarketView`: the edge hands it one price per
+ticker (the session close it marks the portfolio at), so there is no visibility rule to apply
+and its provenance carries `dataVersion: null`, no dataset notes and no truncation. New types:
+`ProposeRebalanceInput`, `RebalanceAsset`, `RebalancePolicy`, `RebalanceProposal`,
+`RebalanceTrade`, `RebalanceLine`, `AllocationDrift`, and three vocabularies with their
+`as const` arrays — `RebalanceMode`/`rebalanceModes`, `LotRule`/`lotRules`,
+`TradeMarket`/`tradeMarkets`. A proposal's `trades` are trades Fetha proposes, never orders it
+sends (ADR-0003). Every input is validated whole and refused as `invalid_input` (weights or a
+band finer than six places or not summing to exactly 1, a price finer than a centavo, negative
+cash, a duplicated ticker, an unsafe total, ...); nothing is defaulted, so the artifact carries
+no `notes`. ADR-0086 has the algorithm, its invariants and a worked example.
+
+This is a new method and a new artifact, not a change to the shape of any artifact already
+checkpointed or persisted, so under the change policy above `ENGINE_VERSION` does not move (the
+`assetReading` addendum is the precedent for a new method). A stored proposal records the
+version that computed it in `provenance.engineVersion`; a later change to `RebalanceProposal`'s
+shape is what would bump it.
+
+## Addendum: `fillAt` (2026-12-02, #405, see ADR-0085)
+
+A nineteenth method, `fillAt(input: FillAtInput): FillAt`, synchronous, returns where a fill at a
+reference price lands and what it costs under a cost model: `price`, the reference itself, or for
+an option with `slippage: true` the reference moved against the side by the cost model's
+`optionSlippageRate` (the same adjustment, rounded to the price scale, that `runBacktest` applies
+to its option fills); and `costs`, the model's per-fill charge at that price (ADR-0040: the B3 fee
+by instrument class on the gross traded value, rounded half-up to centavos, plus the order's
+brokerage) that `runBacktest` and `score` already apply internally. A paper fill's default price
+and costs come from it (ADR-0085 "Paper fills"), so `apps/web` never re-derives a fee or a
+slippage. New types:
+`FillAtInput` (`costModel`, `assetClass`, `side`, `reference`, `quantity`, `slippage`) and `FillAt`
+(`price`, `costs`). Nothing it returns is checkpointed or persisted by the engine, so
+`ENGINE_VERSION` does not move.

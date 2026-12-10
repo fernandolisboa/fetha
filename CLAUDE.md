@@ -87,7 +87,8 @@ Handlers.
   second adapter. Greeks and IV are always computed by the engine.
 - **AI**: `@anthropic-ai/sdk`. Opus for thesis/counter-thesis and strategy critique; Sonnet for
   routine reports. Prompts under `prompts/` with versions and fixture tests.
-- **Hosting**: Vercel on the owner's Pro team (`feuxs-projects`), `*.vercel.app` domain. Pro is used for
+- **Hosting**: Vercel on the owner's Pro team (`flisboa-projects`), production at `fetha.filx.app`
+  (`fetha.vercel.app` redirects there, ADR-0078). Pro is used for
   `maxDuration` on backtests and ingestion, never for per-minute crons (ADR-0010). Builds consume
   the team's included credit: keep preview builds lean.
 
@@ -231,7 +232,7 @@ Canonical values live in `DESIGN.md`; this is the summary `/design` and `/design
 - Direction: dense, data-first workstation; dark by default; tabular monospaced numerals;
   hairlines, one action accent, a separate reserved color for risk. Not a fintech landing page.
 - Structure (not themeable; Workspace, the default layout, see Layouts below): header 48px with command search and market bar; left rail 200px /
-  56px collapsed, six destinations; page = overline + headline + chips + actions; content grid
+  56px collapsed, seven destinations plus Forex on desktop for a user with a saved forex key; page = overline + headline + chips + actions; content grid
   `minmax(0,1fr) 320px`; hairline panels and table rows (height by `--density`), one decision
   bar per screen.
 - Themes (per-user, `data-theme`, ADR-0015, ADR-0069): `instrumento` (default) · `terminal` ·
@@ -240,7 +241,7 @@ Canonical values live in `DESIGN.md`; this is the summary `/design` and `/design
   `studio` (header tabs, bottom status bar with the market bar, compact page header) · `dock`
   (ADR-0071: floating left menu over the page, labels on hover; floating tab bar on phones).
   Tokens: `--bg --surface --surface-2 --line --line-soft --ink --muted --faint --accent
---accent-hover --accent-ink --accent-soft --up --down --warning --danger --greek-delta
+--accent-hover --accent-ink --accent-soft --up --down --warning --danger --paper --paper-soft --greek-delta
 --greek-gamma --greek-theta --greek-vega --font-display --font-body --font-mono --radius
 --elevation --density --chart-stroke --series-1 --series-2 --series-3`.
 - Instrumento: bg `#0f1115`, surface `#151922`, ink `#e6e8ee`, muted `#8d97a8`, accent

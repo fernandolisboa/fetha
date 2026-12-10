@@ -4,13 +4,20 @@ export {
   sessionDateToDisplayDate,
   type CloseFreshness,
 } from "./close-freshness";
-export { ingest, type IngestOptions, type IngestOutcome, type SourceOutcome } from "./ingest";
+export {
+  ingest,
+  isOffCriticalPathSource,
+  type IngestOptions,
+  type IngestOutcome,
+  type SourceOutcome,
+} from "./ingest";
 export { loadCandleSeries } from "./candle-series";
 export { loadAssetReading } from "./asset-reading";
 export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
+  firstTradingSession,
   loadMarketView,
   loadMarketViewWithCalendarVersion,
   nthTradingSessionAfter,
@@ -26,6 +33,7 @@ export {
 export {
   candleSessionBoundsInRange,
   latestCandle,
+  recentDailyCloses,
   searchInstruments,
   type CandleRow,
   type InstrumentSearchResult,
@@ -57,9 +65,15 @@ export { buildPortfolioMarketView } from "./portfolio-view";
 export {
   countSessionsClosedAfter,
   latestSessionOnOrBefore,
+  nthSessionBefore,
+  sessionBefore,
 } from "./repositories/calendar-repository";
+export { filterToMonthlyExpiries, isB3MonthlyExpiry } from "./monthly-expiry";
+export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
 export { searchOptionSeriesAction, type SearchOptionSeriesResult } from "./actions";
 export { OptionSeriesPricesTable } from "./components/option-series-prices-table";
+export { OptionSeriesHistoryCharts } from "./components/option-series-history-charts";
+export { optionSeriesHistory, type OptionSeriesHistoryPoint } from "./option-series-history";
 export {
   recordCorporateActionFactorAction,
   type RecordCorporateActionFactorResult,
@@ -79,6 +93,7 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export {
   exchangeRateSeries,
   latestExchangeRate,
+  latestExchangeRateAt,
   type ExchangeRateRow,
 } from "./repositories/exchange-rate-repository";
 export { companyFilingsForInstrument, type CompanyFilingsView } from "./company-filing-queries";
@@ -92,3 +107,27 @@ export {
   type CompanyFilingOfCompany,
   type CompanyOfTicker,
 } from "./repositories/company-filing-repository";
+export { companyStatementsForSnapshot } from "./repositories/company-statement-repository";
+export type { CompanySectorEntry, CompanyStatement } from "./adapters/cvm/schema";
+// The Magic Formula's inputs besides statements and candles (docs/adr/0087):
+// shared reference data, read whole by the nightly snapshot.
+export {
+  allListedShares,
+  listedShareTickersAmong,
+  newestListedShareSession,
+} from "./repositories/listed-share-repository";
+export { buildCompanyFundamentalsView } from "./fundamentals-view";
+export type { ListedShare } from "./adapters/b3-instruments/schema";
+export {
+  allCompanySectors,
+  allCompanyTickers,
+  type CompanyTickerRow,
+} from "./repositories/company-filing-repository";
+export type { CompanySector, ListedShareClass } from "./schema";
+export type { CashDistributionKind } from "./schema";
+// Proventos (docs/adr/0091): shared, read-only reference data for the paper
+// portfolio and the Carteira panel, both phase 2.
+export {
+  distributionsForTickers,
+  type CashDistributionRecord,
+} from "./repositories/cash-distribution-repository";

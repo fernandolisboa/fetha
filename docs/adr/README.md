@@ -78,3 +78,23 @@ supersedes or amends them and says so.
 | 0071 | A third layout, Dock, floats the navigation over the page (amends 0069)                                                                                                     |
 | 0072 | A suggestion is open through the next trading day, then archived (amends 0067; superseded by 0073)                                                                          |
 | 0073 | A suggestion is archived when the radar reads a newer close (supersedes 0072)                                                                                               |
+| 0074 | A suggestion the user has seen leaves their panel after a delay they choose (amends 0066, 0067)                                                                             |
+| 0075 | "Obter sugestões" re-validates the radar's recent findings on demand (#356, amends 0066, 0067)                                                                              |
+| 0076 | Fetha gives a closed verdict on each researched idea; the research is stored and each idea scored (#358, amends 0009, 0057, 0058, 0065, 0067, 0075)                         |
+| 0077 | The engine computes a "today" (T+0) payoff curve next to the expiry curve (amends 0013)                                                                                     |
+| 0078 | Production runs at `fetha.filx.app` and sends mail from `filx.app`                                                                                                          |
+| 0079 | An operation plan is a contemplated operation plus its own rules table (#379)                                                                                               |
+| 0080 | A roll chain is a linked list of operations, not a new table (#382, amends 0021)                                                                                            |
+| 0081 | Learning tracks are one catalog of lessons, grouped by level and topic (amends 0059)                                                                                        |
+| 0082 | The engine computes a probability of profit at expiry for a priced operation (amends 0013, 0067)                                                                            |
+| 0083 | Company fundamentals come from the CVM's DFP and ITR statements, stored point in time (#408, amends 0017, 0060)                                                             |
+| 0084 | Forex data is fetched on demand with each user's own provider key (amends 0007, 0068)                                                                                       |
+| 0085 | A portfolio is a named ledger; paper portfolios sit beside the real one (amends 0013, 0021, 0022, 0027)                                                                     |
+| 0086 | The engine proposes a rebalance toward a target allocation (#407, amends 0013)                                                                                              |
+| 0087 | The Magic Formula ranks companies on engine-computed earnings yield and return on capital (#409, amends 0013, 0017, 0060, 0083)                                             |
+| 0088 | Forex rules: a rule-generated 24/5 calendar behind `TradingSession`, account-currency money and three engine methods (#413, amends 0001, 0013)                              |
+| 0089 | Forex strategies as data: a forex definition over the shared condition language, five indicators and `runForexBacktest` (#414, amends 0004, 0008, 0013, 0050, 0088)         |
+| 0090 | The forex screen: recommendations on demand, each idea stored and scored by the engine at its own exit (#415, amends 0084, 0088, 0089)                                      |
+| 0091 | Cash distributions (proventos) come from B3's listed-company service and credit portfolio cash (#410, amends 0007, 0021)                                                    |
+| 0092 | Backdated paper fills and a per-session equity curve (#406, amends 0013, 0021, 0022, 0085)                                                                                  |
+| 0093 | Rebalance targets, nightly proposals and applying them (#407, amends 0027, 0079, 0085)                                                                                      |

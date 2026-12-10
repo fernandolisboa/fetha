@@ -7,8 +7,12 @@ import { AuthDataExport } from "@/modules/auth";
 import { AiSettingsDataExport } from "@/modules/ai-models";
 import { BacktestsDataExport } from "@/modules/backtests";
 import { DecisionsDataExport } from "@/modules/decisions";
+import { ForexDataExport } from "@/modules/forex";
+import { LessonProgressDataExport } from "@/modules/learning";
+import { PlanRulesDataExport } from "@/modules/plans";
 import { PortfolioDataExport } from "@/modules/portfolio";
 import { PreferencesDataExport } from "@/modules/preferences";
+import { RadarDataExport } from "@/modules/radar";
 import { StrategiesDataExport } from "@/modules/strategies";
 import { WatchlistDataExport } from "@/modules/watchlist";
 
@@ -23,10 +27,14 @@ const SOURCES: readonly DataExportSource[] = [
   AuthDataExport,
   AuditDataExport,
   AiSettingsDataExport,
+  ForexDataExport,
   PreferencesDataExport,
+  LessonProgressDataExport,
   WatchlistDataExport,
+  RadarDataExport,
   StrategiesDataExport,
   PortfolioDataExport,
+  PlanRulesDataExport,
   BacktestsDataExport,
   DecisionsDataExport,
 ];

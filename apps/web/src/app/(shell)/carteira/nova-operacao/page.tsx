@@ -2,8 +2,16 @@ import type { Metadata } from "next";
 import { tickerSchema } from "@fetha/contracts";
 
 import { requireUser } from "@/modules/auth";
+import { getMyResearchIdeaLot } from "@/modules/decisions";
 import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
-import { getCurrentRiskProfile, t } from "@/modules/portfolio";
+import { getDb } from "@/db/client";
+import {
+  backdatedSessionBounds,
+  getCurrentRiskProfile,
+  getMyPortfolios,
+  paperEntryWindow,
+  t,
+} from "@/modules/portfolio";
 import { OperationBuilderForm } from "@/modules/portfolio/client";
 import { getSuggestion, SuggestionNotFoundError } from "@/modules/radar";
 import { getStructures } from "@/modules/strategies";
@@ -13,22 +21,34 @@ export const metadata: Metadata = { title: `Fetha · ${t.builder.title}` };
 export default async function NewOperationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ticker?: string | string[]; sugestao?: string | string[] }>;
+  searchParams: Promise<{
+    ticker?: string | string[];
+    sugestao?: string | string[];
+    pesquisa?: string | string[];
+  }>;
 }) {
   await requireUser();
-  const { ticker: rawTicker, sugestao } = await searchParams;
-  const [structures, riskProfile, suggestion] = await Promise.all([
-    getStructures(),
-    getCurrentRiskProfile(),
-    typeof sugestao === "string"
-      ? getSuggestion(sugestao).catch((error: unknown) => {
-          if (error instanceof SuggestionNotFoundError) return null;
-          throw error;
-        })
-      : null,
-  ]);
+  const { ticker: rawTicker, sugestao, pesquisa } = await searchParams;
+  const [structures, riskProfile, suggestion, ideaLot, portfolios, entryWindow] = await Promise.all(
+    [
+      getStructures(),
+      getCurrentRiskProfile(),
+      typeof sugestao === "string"
+        ? getSuggestion(sugestao).catch((error: unknown) => {
+            if (error instanceof SuggestionNotFoundError) return null;
+            throw error;
+          })
+        : null,
+      typeof pesquisa === "string" ? getMyResearchIdeaLot(pesquisa) : null,
+      getMyPortfolios(),
+      paperEntryWindow(getDb()),
+    ],
+  );
+  const bounds = entryWindow ? await backdatedSessionBounds(getDb(), entryWindow) : null;
   const ticker = tickerSchema.safeParse(
-    suggestion?.underlying ?? (typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined),
+    suggestion?.underlying ??
+      ideaLot?.underlying ??
+      (typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined),
   );
 
   if (structures.length === 0) {
@@ -42,13 +62,25 @@ export default async function NewOperationPage({
         structures={structures}
         hasRiskProfile={riskProfile !== null}
         initialUnderlying={ticker.success ? ticker.data : ""}
-        initialStructureId={suggestion?.structure.id}
-        initialLegs={suggestion?.entryLegs.map(({ role, side, ticker: leg, quantity }) => ({
-          role,
-          side,
-          ticker: leg,
-          quantity,
-        }))}
+        initialStructureId={suggestion?.structure.id ?? ideaLot?.structureId}
+        backdated={
+          bounds
+            ? {
+                bounds,
+                paperPortfolios: portfolios
+                  .filter((option) => option.kind === "paper" && !option.archivedAt)
+                  .map(({ id, name }) => ({ id, name })),
+              }
+            : null
+        }
+        initialLegs={(suggestion?.entryLegs ?? ideaLot?.legs)?.map(
+          ({ role, side, ticker: leg, quantity }) => ({
+            role,
+            side,
+            ticker: leg,
+            quantity,
+          }),
+        )}
       />
     </div>
   );

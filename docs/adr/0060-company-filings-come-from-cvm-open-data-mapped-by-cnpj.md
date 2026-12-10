@@ -95,3 +95,20 @@ garbled row cannot become the newest filing the cutoff and the freshness line re
 
 The sentiment step downloads the filing's document from the same RAD host to have it labelled
 (topic, tone, a one-sentence summary). The document is never stored, only the label.
+
+## Addendum: the same publisher's financial statements (2026-12-02, #408, ADR-0083)
+
+The CVM's DFP and ITR statements are read the same way, under the same ODbL attribution, into
+`company_statements` by a separate source, `cvm_fundamentals`. Their zips are larger than this
+ADR's 32 MB cap allows (ITR 2024 is 32.7 MB), so their own fetch caps a zip at 64 MB and streams
+the needed entries instead of inflating them whole; the 256 MB entry cap and the 20 malformed
+in-scope rows rule are unchanged. The filings' own fetch keeps its 32 MB cap. ADR-0083 has the
+full decision.
+
+## Addendum: the FCA's general table gives each company's sector (2026-12-03, #409, ADR-0087)
+
+`cvm_filings` also reads `fca_cia_aberta_geral_<year>.csv` from the FCA zip it already downloads,
+under the same caps and per-row rules, and keeps each company's `Setor_Atividade` classified as
+`financial`, `utility` or `other` in `company_sectors`. A zip without that entry fails the source.
+The FCA lists only some of a company's tickers, so a ranking takes a company's other tickers from
+B3's registry by their four-character root (ADR-0087).

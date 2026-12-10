@@ -11,15 +11,31 @@ const purgeExpiredNightlyRunsMock = vi.hoisted(() => vi.fn());
 const runSentimentJobMock = vi.hoisted(() => vi.fn());
 const scanRadarMock = vi.hoisted(() => vi.fn());
 const scoreDueSuggestionsMock = vi.hoisted(() => vi.fn());
+const scoreDueResearchMock = vi.hoisted(() => vi.fn());
+const evaluatePlanSignalsMock = vi.hoisted(() => vi.fn());
+const evaluateRebalancesMock = vi.hoisted(() => vi.fn());
+const computeFundamentalsSnapshotMock = vi.hoisted(() => vi.fn());
 const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
+const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
 vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
+vi.mock("@/modules/portfolio", () => ({
+  heldTickersOfAnyUser: heldTickersOfAnyUserMock,
+  evaluateRebalances: evaluateRebalancesMock,
+}));
+vi.mock("@/modules/watchlist", () => ({ watchedTickersOfAnyUser: watchedTickersOfAnyUserMock }));
 vi.mock("@/modules/strategies", () => ({ evaluateSignalsForSession: evaluateSignalsMock }));
 vi.mock("@/modules/decisions", () => ({
   scoreDueDecisions: scoreDueDecisionsMock,
   scoreDueAnalyses: scoreDueAnalysesMock,
+  scoreDueResearch: scoreDueResearchMock,
 }));
 vi.mock("@/modules/sentiment", () => ({ runSentimentJob: runSentimentJobMock }));
+vi.mock("@/modules/plans", () => ({ evaluatePlanSignals: evaluatePlanSignalsMock }));
+vi.mock("@/modules/fundamentals", () => ({
+  computeFundamentalsSnapshot: computeFundamentalsSnapshotMock,
+}));
 vi.mock("@/modules/radar", () => ({
   scanRadar: scanRadarMock,
   scoreDueSuggestions: scoreDueSuggestionsMock,
@@ -68,7 +84,41 @@ describe("runNightlyJob", () => {
         errors: 0,
       }),
     );
+    computeFundamentalsSnapshotMock
+      .mockReset()
+      .mockImplementation((_db: unknown, input: { session: string }) =>
+        Promise.resolve({
+          session: input.session,
+          status: "ok",
+          companies: 3,
+          computed: 2,
+          error: null,
+        }),
+      );
     scoreDueSuggestionsMock
+      .mockReset()
+      .mockImplementation((_db: unknown, asOfSession: string) =>
+        Promise.resolve({ asOfSession, scored: 0, skipped: 0, errors: 0 }),
+      );
+    evaluatePlanSignalsMock.mockReset().mockImplementation(() =>
+      Promise.resolve({
+        usersEvaluated: 0,
+        usersSkipped: 0,
+        signalsWritten: 0,
+        signalsCleared: 0,
+        errors: 0,
+      }),
+    );
+    evaluateRebalancesMock.mockReset().mockImplementation(() =>
+      Promise.resolve({
+        portfoliosEvaluated: 0,
+        portfoliosSkipped: 0,
+        proposalsWritten: 0,
+        empty: 0,
+        errors: 0,
+      }),
+    );
+    scoreDueResearchMock
       .mockReset()
       .mockImplementation((_db: unknown, asOfSession: string) =>
         Promise.resolve({ asOfSession, scored: 0, skipped: 0, errors: 0 }),
@@ -111,14 +161,36 @@ describe("runNightlyJob", () => {
   it("runs ingestion with the given session", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     const outcome = await runNightlyJob(fakeDb, { session: "2026-09-08" });
-    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { session: "2026-09-08" });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      session: "2026-09-08",
+      cashDistributionCandidateTickers: [],
+    });
     expect(outcome.ok).toBe(true);
+  });
+
+  it("asks ingestion for a CVM statements backfill only when the caller does", async () => {
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      backfillCvmFundamentals: true,
+      cashDistributionCandidateTickers: [],
+    });
+  });
+
+  it("never backfills CVM statements in the e2e suite, which replays recordings", async () => {
+    readE2EInstrumentsRecordingsDirectoryMock.mockReturnValue("e2e/fixtures/b3-instruments");
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb, { backfillCvmFundamentals: true });
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
+      instrumentsRecordingsDirectory: "e2e/fixtures/b3-instruments",
+      cashDistributionCandidateTickers: [],
+    });
   });
 
   it("runs ingestion with no session when none is given", async () => {
     const { runNightlyJob } = await import("./run-nightly-job");
     await runNightlyJob(fakeDb);
-    expect(ingestMock).toHaveBeenCalledWith(fakeDb, {});
+    expect(ingestMock).toHaveBeenCalledWith(fakeDb, { cashDistributionCandidateTickers: [] });
   });
 
   it("replays the recorded instruments registries when a recordings directory is configured", async () => {
@@ -128,7 +200,34 @@ describe("runNightlyJob", () => {
     expect(ingestMock).toHaveBeenCalledWith(fakeDb, {
       session: "2026-09-08",
       instrumentsRecordingsDirectory: "e2e/fixtures/b3-instruments",
+      cashDistributionCandidateTickers: [],
     });
+  });
+
+  it("hands ingest() the deduped union of watched and held tickers (docs/adr/0091)", async () => {
+    watchedTickersOfAnyUserMock.mockResolvedValueOnce(["PETR4", "HGLG11"]);
+    heldTickersOfAnyUserMock.mockResolvedValueOnce(["HGLG11", "ITUB4"]);
+    const { runNightlyJob } = await import("./run-nightly-job");
+    await runNightlyJob(fakeDb);
+    const [, options] = ingestMock.mock.calls[0] as [
+      unknown,
+      { cashDistributionCandidateTickers: string[] },
+    ];
+    expect(new Set(options.cashDistributionCandidateTickers)).toEqual(
+      new Set(["PETR4", "HGLG11", "ITUB4"]),
+    );
+  });
+
+  it("degrades the cash distribution universe to empty, instead of failing the run, when gathering it throws", async () => {
+    watchedTickersOfAnyUserMock.mockRejectedValueOnce(new Error("watchlist query failed"));
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(outcome.ok).toBe(true);
+    const [, options] = ingestMock.mock.calls[0] as [
+      unknown,
+      { cashDistributionCandidateTickers: string[] },
+    ];
+    expect(options.cashDistributionCandidateTickers).toEqual([]);
   });
 
   it("runs every retention purge before ingestion", async () => {
@@ -281,6 +380,96 @@ describe("runNightlyJob", () => {
     expect(asOfSession).toBe("2026-09-08");
     expect(typeof options.deadlineAt).toBe("number");
     expect(outcome.suggestionScoring).toMatchObject({ scored: 3 });
+  });
+
+  it("scores the ideas of the users' researches right after suggestions, on the same session and deadline", async () => {
+    const order: string[] = [];
+    scoreDueSuggestionsMock.mockImplementationOnce((_db: unknown, asOfSession: string) => {
+      order.push("suggestions");
+      return Promise.resolve({ asOfSession, scored: 0, skipped: 0, errors: 0 });
+    });
+    scoreDueResearchMock.mockImplementationOnce((_db: unknown, asOfSession: string) => {
+      order.push("research");
+      return Promise.resolve({ asOfSession, scored: 2, skipped: 1, errors: 0 });
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(order).toEqual(["suggestions", "research"]);
+    const [db, asOfSession, options] = scoreDueResearchMock.mock.calls[0] as [
+      unknown,
+      string,
+      { deadlineAt?: unknown },
+    ];
+    expect(db).toBe(fakeDb);
+    expect(asOfSession).toBe("2026-09-08");
+    expect(typeof options.deadlineAt).toBe("number");
+    expect(outcome.researchScoring).toMatchObject({ scored: 2, skipped: 1 });
+  });
+
+  it("evaluates plan signals right after research, on the same session and deadline", async () => {
+    const order: string[] = [];
+    scoreDueResearchMock.mockImplementationOnce((_db: unknown, asOfSession: string) => {
+      order.push("research");
+      return Promise.resolve({ asOfSession, scored: 0, skipped: 0, errors: 0 });
+    });
+    evaluatePlanSignalsMock.mockImplementationOnce(() => {
+      order.push("planSignals");
+      return Promise.resolve({
+        usersEvaluated: 1,
+        usersSkipped: 0,
+        signalsWritten: 2,
+        signalsCleared: 0,
+        errors: 0,
+      });
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(order).toEqual(["research", "planSignals"]);
+    const [db, asOfSession, options] = evaluatePlanSignalsMock.mock.calls[0] as [
+      unknown,
+      string,
+      { deadlineAt?: unknown },
+    ];
+    expect(db).toBe(fakeDb);
+    expect(asOfSession).toBe("2026-09-08");
+    expect(typeof options.deadlineAt).toBe("number");
+    expect(outcome.planSignalScoring).toMatchObject({ usersEvaluated: 1, signalsWritten: 2 });
+  });
+
+  it("evaluates rebalances right after plan signals, on the same session and deadline", async () => {
+    const order: string[] = [];
+    evaluatePlanSignalsMock.mockImplementationOnce(() => {
+      order.push("planSignals");
+      return Promise.resolve({
+        usersEvaluated: 0,
+        usersSkipped: 0,
+        signalsWritten: 0,
+        signalsCleared: 0,
+        errors: 0,
+      });
+    });
+    evaluateRebalancesMock.mockImplementationOnce(() => {
+      order.push("rebalances");
+      return Promise.resolve({
+        portfoliosEvaluated: 2,
+        portfoliosSkipped: 0,
+        proposalsWritten: 1,
+        empty: 1,
+        errors: 0,
+      });
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+    const outcome = await runNightlyJob(fakeDb);
+    expect(order).toEqual(["planSignals", "rebalances"]);
+    const [db, asOfSession, options] = evaluateRebalancesMock.mock.calls[0] as [
+      unknown,
+      string,
+      { deadlineAt?: unknown },
+    ];
+    expect(db).toBe(fakeDb);
+    expect(asOfSession).toBe("2026-09-08");
+    expect(typeof options.deadlineAt).toBe("number");
+    expect(outcome.rebalances).toMatchObject({ portfoliosEvaluated: 2, proposalsWritten: 1 });
   });
 
   it("passes an empty okSessions to scoring when this run drains nothing new, letting it resolve its own fallback", async () => {
@@ -460,5 +649,65 @@ describe("runNightlyJob", () => {
 
     expect(scanRadarMock).not.toHaveBeenCalled();
     expect(outcome.radar).toBeNull();
+  });
+
+  it("snapshots fundamentals on the newest session after plan signals and before the radar", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: ["2026-09-08", "2026-09-09"],
+      ok: true,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 10 }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    const evaluationDeadline: number = (
+      evaluateSignalsMock.mock.calls[0]?.[2] as { deadlineAt: number }
+    ).deadlineAt;
+    expect(computeFundamentalsSnapshotMock).toHaveBeenCalledWith(fakeDb, {
+      session: "2026-09-09",
+      deadlineAt: evaluationDeadline,
+    });
+    const order = computeFundamentalsSnapshotMock.mock.invocationCallOrder[0] ?? 0;
+    expect(order).toBeGreaterThan(evaluatePlanSignalsMock.mock.invocationCallOrder[0] ?? 0);
+    expect(order).toBeLessThan(scanRadarMock.mock.invocationCallOrder[0] ?? 0);
+    expect(outcome.fundamentals).toEqual({
+      session: "2026-09-09",
+      status: "ok",
+      companies: 3,
+      computed: 2,
+      error: null,
+    });
+  });
+
+  it("skips the fundamentals snapshot when cotahist failed", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: [],
+      ok: false,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 0, error: "boom" }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    expect(computeFundamentalsSnapshotMock).not.toHaveBeenCalled();
+    expect(outcome.fundamentals).toBeNull();
+  });
+
+  it("skips the fundamentals snapshot when the run has no session", async () => {
+    ingestMock.mockResolvedValue({
+      session: null,
+      okSessions: [],
+      ok: true,
+      sources: [{ source: "cotahist", skipped: true, rowCount: 0 }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    expect(computeFundamentalsSnapshotMock).not.toHaveBeenCalled();
+    expect(outcome.fundamentals).toBeNull();
   });
 });

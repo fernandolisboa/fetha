@@ -1,0 +1,3484 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > backtest-hygiene 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um backtest fácil de enganar é pior do que nenhum backtest: ele transforma uma ideia errada numa ideia confiante. Quatro jeitos diferentes de um backtest mentir, e o que o próprio motor da Fetha faz contra cada um.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Look-ahead: usar uma informação que uma decisão real, tomada naquele momento, ainda não teria. O motor da Fetha torna isso impossível por construção — um sinal calculado no fechamento do pregão D só pode ser executado no pregão D+1, e o avaliador de estratégia só recebe uma visão dos dados truncada em D, nunca uma espiada mais adiante.",
+        "Custos: ações são executadas na abertura do pregão seguinte, opções no preço médio negociado do próprio pregão seguinte mais o slippage fixo do próprio preset de custo; uma série sem negócios naquele dia não gera execução, registrada como uma entrada perdida em vez de uma inventada. As próprias taxas da B3 e um imposto de renda simplificado são sempre cobrados; a corretagem por ordem depende do preset de custo escolhido — o preset padrão da B3 cobra zero de corretagem em ações, só uma corretagem fixa em opções.",
+        "Os limites do próprio perfil de risco de um backtest começam em "Só avisar" (só avisa, nunca recusa uma operação por conta própria) até o proprietário mudar esse controle para aplicar.",
+        "Walk-forward: dividir um teste em janelas consecutivas (21, 63, 126 ou 252 pregões) e ler as métricas de cada janela ao lado das do período inteiro, em vez de um único número agregado que pode esconder um teste que só funcionou num trecho específico dos dados. Uma operação pertence à janela em que foi aberta; isso não é um teste fora da amostra nem uma otimização, só uma leitura de estabilidade ao longo do tempo.",
+        "Viés de sobrevivência: uma base de dados que descarta, sem avisar, instrumentos que deixaram de ser negociados faz uma estratégia só-compra parecer melhor do que de fato foi. O próprio histórico de preços da Fetha mantém instrumentos deslistados na base, e toda base que ela usa documenta as próprias propriedades de sobrevivência, em vez de deixar a pergunta sem resposta.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "Um backtest concluído é imutável: a mesma versão de estratégia, universo, período, capital, modelo de custo e regra de dimensionamento sobre os mesmos dados sempre produzem as mesmas operações, curva de patrimônio e métricas. Nada no relatório é recalculado em silêncio depois do fato.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Nada disso substitui julgamento: um backtest limpo sobre um período curto ou atípico ainda pode enganar, e uma estratégia que só pareceu boa em retrospecto, numa única base, é uma falha diferente que essas regras não resolvem por si só. O que a higiene garante é poder confiar que o número na tela não é um vazamento — a própria estratégia ainda precisa merecer o resultado.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Look-ahead é usar uma informação futura que uma decisão tomada naquele ponto do tempo não poderia de fato ter.",
+      "options": [
+        "Rodar um backtest sobre um período bem mais curto do que o necessário",
+        "Usar uma informação que a decisão, naquele momento, ainda não teria",
+        "Deixar a corretagem e as taxas da B3 fora do custo de cada operação",
+      ],
+      "prompt": "O viés de look-ahead, num backtest, significa:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Uma execução só pode acontecer no pregão seguinte ao do cálculo do sinal, o que torna o look-ahead no mesmo dia impossível por construção.",
+      "options": [
+        "Pode ser executado no mesmo pregão, naquele mesmo fechamento",
+        "É executado na hora em que o relatório é aberto",
+        "Só pode ser executado no pregão seguinte ao do cálculo, D+1",
+      ],
+      "prompt": "No motor da Fetha, um sinal calculado no fechamento do pregão D:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O walk-forward divide o teste em janelas consecutivas e reporta as métricas de cada uma, revelando instabilidade que um número agregado isolado poderia esconder.",
+      "options": [
+        "Mostram, lado a lado, as métricas de cada janela e as do período inteiro",
+        "Otimizam automaticamente os parâmetros da própria estratégia em cada janela",
+        "Testam a estratégia em dados históricos de um ativo diferente",
+      ],
+      "prompt": "As janelas de walk-forward num backtest da Fetha:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Descartar instrumentos deslistados de uma base faz uma estratégia só-compra parecer melhor do que de fato foi, já que os perdedores somem sem avisar.",
+      "options": [
+        "Cobrar pouca corretagem e taxas da B3",
+        "Descartar os próprios instrumentos deslistados da base",
+        "Rodar o mesmo backtest mais de uma vez em seguida",
+      ],
+      "prompt": "O viés de sobrevivência numa base de backtest vem de:",
+    },
+  ],
+  "summary": "Look-ahead, custos, slippage, walk-forward e viés de sobrevivência — e como o backtester da Fetha é construído para tornar a versão desonesta de cada um deles impossível, não só desencorajada.",
+  "title": "Higiene de backtest",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > bear-call-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma trava de baixa com calls para uma visão de baixa a neutra, quando vender prêmio encaixa melhor do que comprar — ela precisa só que a ação se mantenha abaixo de um nível, não que caia com força. Encaixa com IV rank alto: opções mais caras do que o normal recente deste ativo significam um crédito maior para os mesmos strikes.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Venda de uma call no strike mais baixo.",
+        "Compra de uma call no strike mais alto, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Venda da call de R$ 20,00 e compra da call de R$ 22,00, ação a R$ 20,00.",
+      "exampleId": "bear-call-spread",
+      "type": "payoff-example",
+    },
+    {
+      "text": "O ganho máximo é o crédito líquido recebido, R$ 0,73 por ação (×100 por lote), mantido por completo no strike vendido ou abaixo dele; subindo a partir daí, ele encolhe até zero exatamente no break-even de R$ 20,73, e então se torna uma perda crescente. A perda máxima é travada em R$ 1,27 por ação assim que a ação chega ao strike mais alto — a distância entre os dois strikes menos o crédito recebido.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A call vendida costuma ser do estilo americano, então carrega risco de atribuição antecipada se ficar bem dentro do dinheiro; na B3, porém, um provento em dinheiro ajusta o próprio strike, então uma data de dividendo por si só raramente torna vantajoso exercer antecipadamente. Dimensione pela perda máxima, não pelo crédito — aqui R$ 1,27 por ação contra um crédito de R$ 0,73 por ação; uma alta forte e rápida pode romper o break-even antes de dar tempo de reagir.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Trava de baixa com calls”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "Vender a call de strike mais baixo por mais do que custa a call de strike mais alto comprada dá um crédito líquido na entrada, o máximo que essa trava pode ganhar.",
+      "options": [
+        "Na entrada, como o crédito líquido",
+        "Só se a ação cair a zero",
+        "Do corretor como juros",
+      ],
+      "prompt": "O ganho máximo de uma trava de baixa com calls é recebido:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "No strike vendido ou abaixo dele, nenhuma das calls tem valor intrínseco e o crédito inteiro fica como lucro; acima dele, o crédito começa a ser consumido pelo valor intrínseco crescente da call vendida, chegando a zero exatamente no break-even.",
+      "options": [
+        "Acima do strike mais alto",
+        "No strike mais baixo ou abaixo",
+        "No break-even ou abaixo",
+      ],
+      "prompt": "Essa estrutura mantém o ganho máximo inteiro enquanto a ação terminar:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Opções mais caras, de IV rank alto, significam um crédito maior ao vender os mesmos strikes.",
+      "options": [
+        "Baixa em relação ao normal recente deste ativo",
+        "Alta em relação ao normal recente deste ativo",
+        "Nunca importa aqui",
+      ],
+      "prompt": "Uma trava de baixa com calls encaixa melhor com a volatilidade implícita:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "A maioria das calls sobre ações da B3 pode ser exercida em qualquer momento até o vencimento, então uma call vendida bem dentro do dinheiro pode ser atribuída antes do vencimento.",
+      "options": [
+        "Toda opção é do estilo europeu",
+        "Calls nunca podem ser atribuídas",
+        "A maioria das calls sobre ações é do estilo americano",
+      ],
+      "prompt": "A call vendida numa trava de baixa com calls carrega risco de atribuição antecipada porque, na B3:",
+    },
+  ],
+  "summary": "Um crédito recebido na entrada, mantido por completo se a ação ficar abaixo do strike vendido.",
+  "title": "Trava de baixa com calls",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > bear-put-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma trava de baixa com puts para a mesma visão de baixa da put comprada, quando abrir mão do ganho abaixo do strike mais baixo é aceitável por um prêmio líquido menor. Encaixa com IV rank baixo, como a put comprada: a perna comprada fica mais perto do dinheiro do que a vendida, então o vega dela costuma pesar mais, deixando o vega líquido da trava positivo como o de uma put comprada — confira o vega de cada perna em vez de supor pelos strikes.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma put no strike mais alto.",
+        "Venda de uma put no strike mais baixo, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da put de R$ 20,00 e venda da put de R$ 19,00, ação a R$ 20,00.",
+      "exampleId": "bear-put-spread",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o débito líquido pago, R$ 0,49 por ação (×100 por lote), mantida por completo no strike comprado ou acima dele; caindo a partir daí, ela encolhe até zero exatamente no break-even de R$ 19,51, e então se torna um ganho crescente. O ganho máximo é travado em R$ 0,51 por ação assim que a ação chega ao strike mais baixo — a distância entre os dois strikes menos o que foi pago pela trava.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A put vendida costuma ser do estilo europeu nas ações da B3 (confira a série), então com pouco risco de atribuição antecipada, mas abrir mão dos ganhos abaixo do strike mais baixo desperdiça potencial se a ação despencar bem mais; encerrar as duas pernas de uma vez ainda depende de as duas terem liquidez real, não só a comprada.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Trava de baixa com puts”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O ganho máximo é alcançado quando a ação cai até o strike mais baixo ou além — queda adicional não aumenta mais.",
+      "options": [
+        "Sobe acima do strike mais alto",
+        "Cai até o strike mais baixo ou abaixo",
+        "Fica exatamente no strike mais alto",
+      ],
+      "prompt": "Uma trava de baixa com puts dá mais lucro quando a ação:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Vender a put mais baixa financia parte do prêmio da put comprada, baixando o custo mas travando o ganho no strike mais baixo.",
+      "options": [
+        "Custa mais e não tem teto no ganho",
+        "Custa menos, mas trava o ganho máximo",
+        "Tem risco e retorno idênticos",
+      ],
+      "prompt": "Comparada a uma put comprada direto, uma trava de baixa com puts:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Só o vega líquido da trava carrega o sinal positivo da put comprada — o vega da própria perna vendida é negativo; opções baratas (IV rank baixo) ainda servem bem para a posição como um todo, como na put comprada.",
+      "options": [
+        "Baixa em relação ao normal recente deste ativo",
+        "Alta em relação ao normal recente deste ativo",
+        "Nunca importa aqui",
+      ],
+      "prompt": "Uma trava de baixa com puts encaixa melhor com a volatilidade implícita:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Acima do strike mais alto, as duas puts vencem sem valor e a posição perde exatamente o débito líquido pago.",
+      "options": [
+        "Termina no strike mais alto ou acima",
+        "Cai a zero",
+        "Termina exatamente entre os dois strikes",
+      ],
+      "prompt": "A perda máxima numa trava de baixa com puts acontece quando a ação:",
+    },
+  ],
+  "summary": "Uma aposta de baixa mais barata e travada: vende uma put mais baixa para pagar a que você compra.",
+  "title": "Trava de baixa com puts",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > bull-call-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma trava de alta com calls para a mesma visão de alta da call comprada, quando abrir mão do potencial sem limite acima do strike mais alto é uma troca aceitável por um prêmio líquido menor. Ainda funciona melhor com IV rank baixo, como a call comprada: a perna comprada fica mais perto do dinheiro do que a vendida, então o vega dela costuma pesar mais, deixando o vega líquido da trava positivo — confira o vega de cada perna em vez de supor pelos strikes.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma call no strike mais baixo.",
+        "Venda de uma call no strike mais alto, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da call de R$ 20,00 e venda da call de R$ 22,00, ação a R$ 20,00.",
+      "exampleId": "bull-call-spread",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o débito líquido pago, R$ 0,73 por ação (×100 por lote), mantida por completo no strike comprado ou abaixo dele; subindo a partir daí, ela encolhe até zero exatamente no break-even de R$ 20,73, e então se torna um ganho crescente. O ganho máximo é travado em R$ 1,27 por ação assim que a ação chega ao strike mais alto — a distância entre os dois strikes menos o que foi pago pela trava.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A call vendida é do estilo americano na maioria das ações da B3, então pode ser atribuída antes do vencimento se ficar bem dentro do dinheiro; na B3, porém, um provento em dinheiro ajusta o próprio strike, então uma data de dividendo por si só raramente torna vantajoso exercer antecipadamente. A liquidez da call comprada, não só da trava, importa ao encerrar as duas pernas de uma vez; abrir mão dos ganhos acima do strike mais alto significa que uma alta bem mais forte vira potencial perdido.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrar a posição antes, se faltar mais tempo perto do vencimento.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Trava de alta com calls”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Vender a call mais alta financia parte do prêmio da call comprada, baixando o custo mas travando o potencial no strike mais alto.",
+      "options": [
+        "Custa menos, mas trava o ganho máximo",
+        "Custa mais e deixa o ganho sem limite",
+        "Tem exatamente o mesmo risco e retorno",
+      ],
+      "prompt": "Comparada a uma call comprada, uma trava de alta com calls:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "A maioria das calls sobre ações da B3 é do estilo americano, então a perna vendida carrega risco de atribuição antecipada se ficar bem dentro do dinheiro — o ajuste de strike que a própria B3 faz para proventos em dinheiro faz com que uma data de dividendo por si só raramente seja o motivo.",
+      "options": [
+        "Convertida em put automaticamente",
+        "Nunca atribuída antes do vencimento",
+        "Atribuída antes do vencimento, já que calls sobre ações costumam ser do estilo americano",
+      ],
+      "prompt": "A perna vendida de uma trava de alta com calls, na maioria das ações da B3, pode ser:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Além do strike mais alto, a call vendida compensa os ganhos adicionais da call comprada, então o payoff fica reto.",
+      "options": [
+        "Alcança ou passa o strike mais alto",
+        "Cai a zero",
+        "Fica exatamente no strike mais baixo",
+      ],
+      "prompt": "O ganho máximo de uma trava de alta com calls é alcançado quando a ação:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Rolar troca uma operação por outra, mais adiante no tempo, mantendo a posição aberta do início ao fim.",
+      "options": [
+        "Mudar os strikes sem mudar o vencimento",
+        "Levar a trava inteira para um vencimento mais distante sem encerrá-la antes",
+        "Remover todo o risco da operação",
+      ],
+      "prompt": "O Rolar da Fetha, para essa estrutura, permite:",
+    },
+  ],
+  "summary": "Uma aposta de alta mais barata e travada: vende uma call mais alta para pagar a que você compra.",
+  "title": "Trava de alta com calls",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > bull-put-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma trava de alta com puts para a mesma visão de alta, quando vender prêmio em vez de comprar encaixa melhor — ela precisa só que a ação se mantenha acima de um nível, não que suba com força. Encaixa com IV rank alto: opções mais caras do que o normal recente deste ativo significam um crédito maior para os mesmos strikes.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma put no strike mais baixo.",
+        "Venda de uma put no strike mais alto, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da put de R$ 19,00 e venda da put de R$ 20,00, ação a R$ 20,00.",
+      "exampleId": "bull-put-spread",
+      "type": "payoff-example",
+    },
+    {
+      "text": "O ganho máximo é o crédito líquido recebido, R$ 0,49 por ação (×100 por lote), mantido por completo no strike vendido ou acima dele; caindo a partir daí, ele encolhe até zero exatamente no break-even de R$ 19,51, e então se torna uma perda crescente. A perda máxima é travada em R$ 0,51 por ação se a ação cair até o strike mais baixo ou abaixo — a distância entre os dois strikes menos o crédito recebido.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A put vendida costuma ser do estilo europeu nas ações da B3, então sem risco de atribuição antecipada antes do vencimento, mas uma queda rápida da ação ainda apaga o crédito rapidamente; dimensione a posição pela perda máxima, não pelo crédito — aqui R$ 0,51 por ação contra um crédito de R$ 0,49 por ação; baixa liquidez em qualquer perna encarece encerrar antes do vencimento.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Trava de alta com puts”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Vender a put de strike mais alto por mais do que custa a put de strike mais baixo comprada dá um crédito líquido na entrada, que é o máximo que essa trava pode ganhar.",
+      "options": [
+        "Só no vencimento, nunca antes",
+        "Na entrada, como o crédito líquido",
+        "Do corretor como juros",
+      ],
+      "prompt": "O ganho máximo de uma trava de alta com puts é recebido:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Opções mais caras, de IV rank alto, significam um crédito maior ao vender os mesmos strikes.",
+      "options": [
+        "Alta em relação ao normal recente deste ativo",
+        "Baixa em relação ao normal recente deste ativo",
+        "Nunca importa aqui",
+      ],
+      "prompt": "Uma trava de alta com puts encaixa melhor com a volatilidade implícita:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A distância entre os strikes menos o crédito, R$ 0,51 por ação aqui contra um crédito de R$ 0,49 por ação, é o que de fato está em risco; dimensionar só pelo crédito subestima isso sempre que a perda máxima acaba sendo maior.",
+      "options": [
+        "No crédito recebido, já que é o dinheiro recolhido na entrada",
+        "Na perda máxima, não no crédito recebido",
+        "Só no delta da opção",
+      ],
+      "prompt": "O tamanho da posição numa trava de crédito deveria se basear:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A maioria das puts sobre ações da B3 é do estilo europeu, então essa perna não carrega risco de atribuição antecipada antes do vencimento — confira o estilo da própria série antes de contar com isso.",
+      "options": [
+        "Do estilo europeu, então sem atribuição antecipada antes do vencimento",
+        "Sempre atribuída no dia seguinte à venda",
+        "Do estilo americano, atribuível a qualquer momento",
+      ],
+      "prompt": "Na B3, a put vendida numa trava de alta com puts costuma ser:",
+    },
+  ],
+  "summary": "Um crédito recebido na entrada, mantido por completo se a ação ficar acima do strike vendido.",
+  "title": "Trava de alta com puts",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > buying-vs-writing 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Quem compra paga o prêmio e fica com um direito. Por mais que a ação se mova, o pior resultado é a opção vencer sem valor: uma perda travada no prêmio pago, R$ 1,51 na call desta lição.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quem lança recebe o prêmio e assume uma obrigação em vez de um direito. Vender uma call a descoberto — sem ter a ação por trás dela — significa que a perda cresce junto com a alta da ação, sem um teto natural.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "Comprando a call: perda travada no prêmio de R$ 1,51, ganho sem limite acima do ponto de equilíbrio.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "caption": "Lançando a mesma call a descoberto: a imagem espelhada. Ganho travado no prêmio recebido de R$ 1,51 por ação (×100 por lote), perda sem limite acima do ponto de equilíbrio.",
+      "exampleId": "short-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "Lançamento coberto vs. a descoberto, numa frase: lançar uma call tendo a ação (coberto) trava a perda na própria queda da ação e abre mão da alta acima do strike; lançar sem ter a ação (a descoberto) é a posição de perda sem limite acima.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "Comprar uma opção arrisca, no pior caso, só o que foi pago por ela.",
+      "options": [
+        "O prêmio pago",
+        "Sem limite",
+        "O preço integral da ação-objeto",
+      ],
+      "prompt": "A perda máxima possível de quem compra a opção é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A perda de uma call vendida a descoberto cresce conforme a ação sobe além do ponto de equilíbrio, sem um teto próprio.",
+      "options": [
+        "Uma perda travada no prêmio recebido",
+        "Uma perda que cresce com a alta da ação, sem um teto natural",
+        "Nenhum risco",
+      ],
+      "prompt": "Lançar (vender) uma call a descoberto expõe quem lança a:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O máximo que uma call vendida pode ganhar é o prêmio pelo qual foi vendida, se a ação ficar no strike ou abaixo dele.",
+      "options": [
+        "Um valor sem limite superior",
+        "O preço do strike",
+        "R$ 1,51 por ação, o prêmio recebido",
+      ],
+      "prompt": "No exemplo desta lição, lançar a call a descoberto trava o ganho em:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Ter a ação por trás da call vendida transforma a perda sem limite do lançamento a descoberto na própria queda da ação, ao custo de abrir mão dos ganhos acima do strike.",
+      "options": [
+        "Trava a perda na própria queda da ação, em vez de deixá-la sem limite",
+        "Remove todo risco de lançar a call",
+        "Dobra o prêmio recebido",
+      ],
+      "prompt": "Um lançamento coberto — lançar uma call tendo a ação por trás — comparado a um a descoberto:",
+    },
+  ],
+  "summary": "O risco de quem compra para no prêmio; o de quem lança pode ser grande.",
+  "title": "Comprar vs. lançar",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > call-butterfly 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma borboleta com calls para uma visão de lateralização centrada num preço específico: ela paga mais se a ação ficar perto do strike do meio no vencimento, e perde só um débito pequeno e fixo em qualquer outro caso. Encaixa com IV rank alto — opções mais caras do que o normal recente deste ativo deixam as duas calls vendidas do meio mais valiosas, baixando o débito líquido.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma call no strike mais baixo.",
+        "Venda de duas calls no strike do meio, mesmo vencimento.",
+        "Compra de uma call no strike mais alto, mesmo vencimento, com a mesma distância do meio que o strike mais baixo.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra das calls de R$ 18,00 e R$ 22,00, venda de duas calls de R$ 20,00, ação a R$ 20,00.",
+      "exampleId": "call-butterfly",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o débito líquido pago, R$ 0,41 por ação (×100 por lote), mantida por completo no strike externo ou além dele, de qualquer lado; voltando em direção ao meio, ela encolhe até zero exatamente no break-even mais próximo (R$ 18,41 ou R$ 21,59), e então se torna um ganho crescente. O ganho máximo, R$ 1,59 por ação, só é alcançado se a ação terminar exatamente no strike do meio.",
+      "type": "paragraph",
+    },
+    {
+      "text": "As calls vendidas do meio costumam ser do estilo americano, então carregam seu próprio risco de atribuição antecipada; três séries — as duas externas mais a do meio, dobrada — precisam de liquidez real para abrir e encerrar direito em quatro contratos de opção, e o spread de cada série vai somando; o ganho máximo inteiro só aparece com o fechamento bem travado no strike do meio — um pouco fora dele já entrega bem menos.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita, então um encerramento manual confuso perto do vencimento não é a única saída.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Borboleta com calls”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "As duas calls vendidas no strike do meio valem mais contra as pontas exatamente quando a ação trava ali no vencimento.",
+      "options": [
+        "Abaixo do strike mais baixo",
+        "Exatamente no strike do meio",
+        "Acima do strike mais alto",
+      ],
+      "prompt": "Uma borboleta com calls paga o ganho máximo quando a ação termina:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Uma borboleta com calls compra o strike mais baixo e o mais alto uma vez cada e vende o strike do meio duas vezes, na mesma série — três séries distintas, quatro contratos de opção no total.",
+      "options": [
+        "Quatro, uma por opção comprada ou vendida",
+        "Duas",
+        "Três — o strike do meio é vendido duas vezes, na mesma série",
+      ],
+      "prompt": "Uma borboleta com calls negocia quantas séries de opção?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A perda de uma borboleta é sempre definida e travada no que custou para montar, dos dois lados dos break-evens.",
+      "options": [
+        "Continua crescendo sem limite",
+        "É sem limite só de um lado",
+        "Fica travada no débito líquido pago",
+      ],
+      "prompt": "Fora dos dois break-evens, a perda de uma borboleta com calls:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Três séries carregam cada uma seu próprio spread de compra e venda, então entrar e sair de uma borboleta custa mais, relativamente, do que uma posição de uma ou duas pernas.",
+      "options": [
+        "Nada extra — mais séries não muda nada",
+        "Custo de liquidez, já que cada série precisa cruzar seu próprio spread",
+        "Perda sem limite",
+      ],
+      "prompt": "Com três séries em vez de uma ou duas, uma borboleta com calls fica mais exposta a:",
+    },
+  ],
+  "summary": "Uma aposta barata e de risco definido de que a ação feche perto do strike do meio no vencimento.",
+  "title": "Borboleta com calls",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > calls-and-puts 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Existem só dois tipos de opção. A call dá a quem a compra o direito de comprar a ação por um preço fixo. A put dá o direito de vender por um preço fixo. Todo o resto — estruturas, estratégias, o catálogo inteiro — combina calls e puts, compradas ou vendidas, em strikes e quantidades diferentes.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "Call comprada em EXMP3, com o ativo a R$ 20,00 e strike em R$ 20,00: a posição só fica no lucro depois que a ação passa o ponto de equilíbrio de R$ 21,51, o strike mais o prêmio de R$ 1,51 pago.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "caption": "Put comprada em EXMP3, com o ativo a R$ 20,00 e strike em R$ 20,00: fica no lucro abaixo do ponto de equilíbrio de R$ 18,49, o strike menos o prêmio de R$ 1,51 pago.",
+      "exampleId": "long-put",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A call premia a ação subindo além do seu ponto de equilíbrio; a put premia a ação caindo além do dela. Nas duas, a perda de quem comprou para no prêmio pago.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O nome call vem do inglês “to call away”: quem compra pode “chamar” a ação de quem vendeu, pelo strike.",
+      "options": [
+        "Comprar a ação-objeto por um preço fixo",
+        "Vender a ação-objeto por um preço fixo",
+      ],
+      "prompt": "Uma opção de call dá a quem a compra o direito de:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O nome put vem do inglês “to put to someone”: quem compra pode “colocar” a ação em quem vendeu, pelo strike.",
+      "options": [
+        "Comprar a ação-objeto por um preço fixo",
+        "Vender a ação-objeto por um preço fixo",
+      ],
+      "prompt": "Uma opção de put dá a quem a compra o direito de:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O ponto de equilíbrio é onde o resultado da posição cruza o zero; na call comprada, ele fica acima do strike, pela distância do prêmio pago.",
+      "options": [
+        "Strike",
+        "Prêmio",
+        "Ponto de equilíbrio",
+      ],
+      "prompt": "Nos exemplos desta lição, a call comprada precisa da ação acima de R$ 21,51 para dar lucro. Como esse valor é chamado?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A call ganha conforme a ação sobe além do ponto de equilíbrio; comprá-la é a aposta direcional de que isso vai acontecer.",
+      "options": [
+        "Subir",
+        "Cair",
+        "Ficar exatamente no strike",
+      ],
+      "prompt": "Comprar uma call em vez de uma put é uma aposta de que a ação vai, de forma geral:",
+    },
+  ],
+  "summary": "A call é o direito de comprar; a put é o direito de vender, ambas por um preço fixo.",
+  "title": "Calls e puts",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > chart-methods-and-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. O Fetha deixa esses métodos fora do catálogo por um motivo específico e testável, não por causa de onde vêm: as próprias regras costumam não ser públicas ou não são precisas o bastante para um backtest aplicar da mesma forma duas vezes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Além disso, normalmente não existe evidência publicada por trás do método de um curso — nenhum estudo que qualquer outra pessoa possa checar, reproduzir ou contestar, diferente das referências acadêmicas por trás do trend following, do carry ou do momentum cross-sectional.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O catálogo do Fetha só guarda estratégias cujas regras vêm de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quem acredita num método específico não fica impedido de usá-lo. Quando as estratégias de forex chegarem, numa versão futura do módulo, escrever as regras dele com precisão vai transformá-lo numa estratégia privada do usuário, testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "É questão de testabilidade: as regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar da mesma forma.",
+      "options": [
+        "O preço dos cursos, alto demais para o Fetha licenciar o conteúdo",
+        "A B3 não permite que eles sejam testados",
+        "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar",
+      ],
+      "prompt": "O Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Diferente de trend following ou carry, um método típico de curso não tem evidência publicada que se possa checar.",
+      "options": [
+        "Exatamente a mesma evidência publicada e revisada por pares",
+        "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir",
+        "Evidência mais forte, por ser testada em tempo real por mais traders",
+      ],
+      "prompt": "Comparado a trend following ou carry, um método gráfico típico de curso normalmente tem:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Escrever as regras com precisão o transforma na estratégia do próprio usuário, testável com a mesma higiene de qualquer outra quando as estratégias de forex chegarem.",
+      "options": [
+        "Escrever as regras e testá-lo quando houver estratégias de forex",
+        "Pedir que o Fetha compre o curso e copie o conteúdo para o catálogo",
+        "Só usá-lo à mão, porque estratégias de usuário não podem ser testadas",
+      ],
+      "prompt": "Quem acredita num método gráfico que não está no catálogo do Fetha pode:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Estratégias de forex ainda não fazem parte do catálogo do Fetha; chegam numa versão futura do módulo.",
+      "options": [
+        "Já disponíveis, limitadas a trend following e carry",
+        "Disponíveis só para usuários que importam as próprias regras de um curso",
+        "Ainda não disponíveis; chegam numa versão futura do módulo",
+      ],
+      "prompt": "Hoje, as estratégias de forex no catálogo do Fetha estão:",
+    },
+  ],
+  "summary": "O catálogo de estratégias do Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá.",
+  "title": "Métodos gráficos de cursos e por que não estão no catálogo do Fetha",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > corporate-events-on-b3 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Na data-ex de um provento em dinheiro — dividendo, juros sobre capital próprio (JCP) ou outro rendimento —, a B3 reduz o strike de toda opção listada daquele ativo pelo valor do provento, arredondado ao centavo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O ajuste é construído para acompanhar a queda esperada da ação naquela data, então quem detém a opção fica, em boa parte, livre do efeito do próprio pagamento: é o strike que se move para absorvê-lo, não o resultado de quem detém a opção.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O movimento real da ação naquele dia, porém, é definido pelo mercado, não obrigado a bater com o provento centavo a centavo, então a diferença entre strike e ação pode deslizar um pouco — raramente o bastante para virar uma série já bem perto do dinheiro, mas possível. A opção é protegida contra dividendos, não congelada na própria condição de moneyness.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Isso é o contrário da heurística clássica de mercados americanos: como a B3 ajusta o strike, raramente há motivo para exercer uma call antes do vencimento só para capturar um dividendo — motivo em que essa heurística se apoia, e que não vale aqui.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Um split ou uma bonificação (distribuição gratuita de ações) funciona diferente, e de forma mecânica em vez de aproximada: strike e quantidade se movem pela mesma proporção, em direções opostas, de modo que strike vezes quantidade — e o valor total da posição — permanece igual, a menos do centavo em que o strike é arredondado.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um split de 2 para 1, por exemplo, reduz o strike à metade e dobra a quantidade; uma bonificação de 1 para 2 (uma ação nova para cada duas já em carteira, elevando a quantidade de ações em metade) reduz o strike em um terço e eleva a quantidade em metade, em vez disso.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A própria ação se move nessa mesma proporção, então a condição de moneyness é preservada aqui por construção, diferente da aproximação de um dividendo — os dois lados da diferença entre strike e ação se ajustam juntos, não por um movimento de mercado que só tende a bater.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "O ajuste de um split ou bonificação é mecânico: strike e ação escalam pela mesma proporção exata, então a condição de moneyness de uma série quase não muda — só até o ponto que o arredondamento do strike ao centavo permite. O ajuste de um dividendo só acompanha a queda esperada da ação na data-ex, que o mercado define e não precisa bater centavo a centavo, então uma série já bem perto do dinheiro pode, vez ou outra, terminar do outro lado. O que vale observar, nos dois casos, é o próprio número do strike no pregão seguinte.",
+        "O código da série cotada nunca muda por conta própria em nenhum dos dois casos; só o strike (e, num split ou bonificação, a quantidade) se ajusta por baixo dele.",
+        "A Fetha lê o strike de uma série a partir dos próprios dados da B3, pontuais no tempo — nunca de um número digitado à mão. Uma proporção de split ou bonificação, por outro lado, é digitada pelo próprio proprietário a partir do comunicado público da empresa, já que a B3 ainda não publica uma fonte automática desses eventos: um evento perdido ou tardio é lido, por um indicador ou um backtest, como um salto de preço comum até ser digitado. O motor marca um strike que não consegue confirmar contra uma proporção conhecida como não confirmado, em vez de supor que está correto.",
+      ],
+      "type": "list",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "A B3 reduz o strike pelo valor da própria distribuição, arredondado ao centavo, para proteger quem detém a opção da própria queda da ação na data-ex.",
+      "options": [
+        "Encerra as opções abertas daquele ativo e devolve o prêmio inteiro",
+        "Reduz o strike de cada opção pelo valor do provento",
+        "Dobra o prêmio das opções negociadas naquele dia",
+      ],
+      "prompt": "Na data-ex de um provento em dinheiro, a B3:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A proteção contra dividendos remove o motivo usual para exercer antes do vencimento: o próprio strike já absorve o provento.",
+      "options": [
+        "Raramente a jogada racional, já que a B3 já ajustou o strike",
+        "Normalmente a melhor jogada para quem detém a opção",
+        "Impossível, já que a B3 não permite exercício antes do vencimento",
+      ],
+      "prompt": "Como a B3 ajusta o strike num provento em dinheiro, exercer uma call antes do vencimento só para capturar o dividendo é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Strike e quantidade se movem pela mesma proporção em direções opostas — num split de 2 para 1, o strike cai à metade e a quantidade dobra — então strike vezes quantidade, e o valor total da posição, permanece igual.",
+      "options": [
+        "Se movem pela mesma proporção, na mesma direção, como num provento em dinheiro",
+        "Cancelam a opção em vez disso, devolvendo o prêmio inteiro pago",
+        "Se movem ao contrário: strike cai à metade, quantidade dobra",
+      ],
+      "prompt": "Num split de 2 para 1, diferente de um provento em dinheiro, o strike e a quantidade de uma opção aberta:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O strike se move pelo valor do próprio provento, mas a queda real da ação na data-ex é definida pelo mercado e só aproxima esse valor, então uma série já bem perto do dinheiro pode, vez ou outra, terminar do outro lado.",
+      "options": [
+        "Acompanha a queda esperada, então uma série perto do dinheiro pode, vez ou outra, virar de lado",
+        "Diz que uma série não pode ir de fora do dinheiro para dentro do dinheiro",
+        "Dá à série afetada um ticker novo, já que o próprio código muda com ela",
+      ],
+      "prompt": "O ajuste de strike por um dividendo, na prática:",
+    },
+  ],
+  "summary": "Na B3, um provento em dinheiro move o próprio strike de uma opção, e um split ou bonificação move o strike para um lado e a quantidade para o lado contrário — construídos para deixar em paz a condição de moneyness e o ganho ou a perda de quem detém a opção.",
+  "title": "Eventos corporativos na B3: dividendos, JCP, splits e bonificações",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > covered-call 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use um lançamento coberto numa ação que você já tem, com uma visão neutra a levemente otimista: vender a call traz renda, abrindo mão dos ganhos além do strike, em troca de baixar o break-even da posição. Encaixa com IV rank alto, quando a call vendida está cara em relação ao normal recente deste ativo.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Ter a ação (a perna que “cobre” a operação).",
+        "Vender uma call acima do preço atual da ação, na mesma proporção das ações que você tem.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Ação a R$ 20,00, com venda de uma call de strike R$ 22,00. A proporção de 1 para 1 aqui é a mesma da B3 na prática: uma opção cobre uma ação, então um lote de 100 ações pede 100 calls vendidas contra ele, um lote de cada.",
+      "exampleId": "covered-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "O ganho máximo é travado em R$ 2,78 por ação (×100 por lote) assim que a ação chega ao strike — a call vendida trava-o ali, prêmio incluído. A perda máxima, R$ 19,22 por ação, é a própria queda da ação até zero, amortecida um pouco pelo prêmio recebido; o break-even fica em R$ 19,22, abaixo do preço de entrada da própria ação exatamente por esse prêmio.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A call vendida costuma ser do estilo americano, então pode ser atribuída antes do vencimento se ficar bem dentro do dinheiro; na B3, porém, um provento em dinheiro ajusta o próprio strike, então uma data de dividendo por si só raramente é motivo para quem comprou exercer antecipadamente — a atribuição, se acontecer, simplesmente entrega a ação pelo strike, abrindo mão de qualquer alta adicional. A queda da própria ação não é coberta pelo prêmio, só amortecida por ele.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para a perna de call, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite rolar a call para outro strike ou vencimento, mantendo a posição na ação intocada.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Lançamento coberto”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O prêmio da call só baixa um pouco o break-even; a queda da própria ação até zero ainda é a perda máxima.",
+      "options": [
+        "Removida por completo",
+        "O mesmo risco da ação, amortecido um pouco pelo prêmio recebido",
+        "Dobrada",
+      ],
+      "prompt": "A queda de um lançamento coberto, comparada a só ter a ação sozinha, é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "A call vendida compensa qualquer alta adicional além do strike, então o ganho trava ali.",
+      "options": [
+        "Continua crescendo sem limite",
+        "Fica travado ali, prêmio incluído",
+        "Cai a zero",
+      ],
+      "prompt": "Quando a ação chega ao strike vendido, o ganho de um lançamento coberto:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A própria B3 ajusta o strike por um provento em dinheiro, então exercer antes do vencimento só para capturá-lo raramente dá alguma vantagem a quem comprou — diferente de bolsas que deixam o strike intocado.",
+      "options": [
+        "Raramente vantajoso, já que a B3 ajusta o strike pelo provento",
+        "Sempre vantajoso, como numa bolsa americana",
+        "Impossível, já que toda opção da B3 é do estilo europeu",
+      ],
+      "prompt": "Na B3, um provento em dinheiro torna o exercício antecipado de uma call bem dentro do dinheiro, só para capturá-lo:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Rolar troca a call vendida por outra, mais adiante ou num strike diferente, enquanto a posição na ação permanece como está.",
+      "options": [
+        "A perna de call, para outro strike ou vencimento",
+        "A própria posição na ação",
+        "Nada — lançamentos cobertos não podem ser rolados",
+      ],
+      "prompt": "O Rolar da Fetha, num lançamento coberto, rola:",
+    },
+  ],
+  "summary": "Tenha a ação, venda uma call contra ela, receba um prêmio em troca de abrir mão dos ganhos acima do strike.",
+  "title": "Lançamento coberto",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > delta-and-gamma 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Delta é a grega que mede quanto o valor justo de uma opção muda para cada real de movimento na ação, tudo o mais mantido igual — reais de valor justo por real que a ação se move, para uma opção. O delta de uma call fica entre 0 e 1; o de uma put, entre −1 e 0.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um delta de 0,5378, como o desta call comprada da lição, significa que o valor justo de uma única opção se move cerca de 0,5378 reais para cada real que a ação se move. O card de sugestão da própria Fetha conta o mesmo número de outro jeito, como um lote de 100 dessas opções se comportando como cerca de 54 ações compradas (delta ×100) — a "equivalência em ações" que o delta de um lote representa.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "A put comprada desta lição, mesmo strike da call comprada acima, ação a R$ 20,00: o delta dela é −0,4623 — negativo, já que uma put ganha valor conforme a ação cai.",
+      "exampleId": "long-put",
+      "type": "payoff-example",
+    },
+    {
+      "items": [
+        "O delta positivo de uma call significa que o valor dela sobe quando a ação sobe e cai quando a ação cai.",
+        "O delta negativo de uma put significa o contrário: o valor dela sobe quando a ação cai.",
+        "Bem dentro do dinheiro, o delta de uma call se aproxima de 1 e o de uma put, de −1 — a opção passa a acompanhar a ação quase ponto a ponto.",
+        "Bem fora do dinheiro, o delta de qualquer uma das duas se aproxima de 0 — a opção reage pouco a um movimento pequeno.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O delta em si não é fixo: ele muda conforme a ação se move, e o gama é a grega que mede essa mudança — quanto o próprio delta se move para cada real que a ação se move, na mesma unidade do delta. A call e a put comprada desta lição, no mesmo strike, compartilham o mesmo gama, 0,1048 — uma propriedade de serem precificadas a partir do mesmo strike e da mesma volatilidade, não uma coincidência deste par.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um gama positivo significa que o delta sobe conforme a ação sobe e cai conforme a ação cai, tanto para uma call comprada quanto para uma put comprada. Num lote, essa mesma variação (gama ×100) é a linha "a cada R$ 1 de alta, o delta sobe cerca de 10 ações" do card de sugestão.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O gama é maior numa opção no dinheiro e cai para perto de zero bem dentro ou bem fora do dinheiro — o mesmo formato que a aceleração do theta segue perto do vencimento. Uma posição com muitas opções compradas no dinheiro carrega o maior gama, e a maior sensibilidade a quão rápido o próprio delta pode oscilar.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma call ganha valor conforme a ação sobe, que é exatamente o que um delta positivo significa.",
+      "options": [
+        "Ela tende a vencer dentro do dinheiro",
+        "O valor da call sobe se o preço da ação sobe",
+        "O próprio theta geralmente é negativo",
+      ],
+      "prompt": "O delta de uma call é positivo porque:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Uma put ganha valor conforme a ação cai, então se move ao contrário da ação — um delta negativo.",
+      "options": [
+        "O valor dela sobe quando a ação também sobe",
+        "O gama é negativo para uma put, não o delta",
+        "O valor da própria put sobe quando a ação cai",
+      ],
+      "prompt": "O delta de uma put é negativo porque:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O gama é a taxa de variação do próprio delta conforme o preço da ação se move.",
+      "options": [
+        "O próprio preço do strike da opção",
+        "Quão rápido o delta muda com a ação",
+        "Quanto o valor do tempo corrói por pregão",
+      ],
+      "prompt": "O gama mede:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O gama é maior perto do dinheiro e cai para perto de zero bem dentro ou bem fora do dinheiro.",
+      "options": [
+        "Bem dentro do dinheiro",
+        "Bem fora do dinheiro",
+        "No dinheiro",
+      ],
+      "prompt": "O gama é maior numa opção que está:",
+    },
+  ],
+  "summary": "Delta diz como o valor de uma opção se move com a ação agora; gama diz quão rápido o próprio delta muda conforme a ação se move.",
+  "title": "Delta e gama: direção e como ela muda",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > exercise-on-b3 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Exercer uma opção significa usar o direito que ela dá: quem comprou uma call e a exerce compra a ação pelo strike; quem comprou uma put e a exerce vende a ação pelo strike. Exercer só faz sentido quando é favorável para quem tem a opção — ninguém exerce um direito que dá um resultado pior do que simplesmente negociar a ação direto no mercado.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O estilo de exercício diz quando o exercício é permitido. Na B3, a maioria das calls sobre ações é do estilo americano (pode ser exercida em qualquer momento até o vencimento), enquanto a maioria das puts sobre ações é do estilo europeu (só pode ser exercida no vencimento). Essa é a regra geral, não uma garantia para toda e qualquer série — confira o estilo da própria série antes de contar com isso.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Uma opção de estilo europeu só pode ser exercida na própria data de vencimento, nunca antes. No vencimento, a B3 exerce automaticamente uma opção que está dentro do dinheiro depois que ela passa de uma margem mínima que a própria B3 define; abaixo dessa margem, quem detém a opção precisa pedir o exercício manualmente. No caso automático, quem detém a opção pode pedir que ela não seja exercida.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A atribuição é o outro lado do exercício: quando quem detém a opção exerce, a B3 atribui a obrigação correspondente a um lançador daquela mesma série. Quem lançou uma call pode ser atribuído à obrigação de entregar (vender) a ação pelo strike; quem lançou uma put, à obrigação de comprá-la.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O direito da call é de comprar; exercê-la significa comprar a ação-objeto pelo strike.",
+      "options": [
+        "Comprar a ação-objeto pelo strike",
+        "Vender a ação-objeto pelo strike",
+        "Cancelar o contrato",
+      ],
+      "prompt": "Exercer uma call significa:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A maioria das calls sobre ações da B3 é do estilo americano; sempre confira a série específica antes de supor isso.",
+      "options": [
+        "Europeu (só no vencimento)",
+        "Americano (em qualquer momento até o vencimento)",
+      ],
+      "prompt": "Na B3, qual estilo de exercício é mais comum nas calls sobre ações?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A maioria das puts sobre ações da B3 é do estilo europeu, só exercível no vencimento; de novo, confira a série específica.",
+      "options": [
+        "Americano (em qualquer momento até o vencimento)",
+        "Europeu (só no vencimento)",
+      ],
+      "prompt": "Na B3, qual estilo de exercício é mais comum nas puts sobre ações?",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "A B3 atribui o exercício a um lançador daquela mesma série; esse lançador é dito “atribuído”.",
+      "options": [
+        "Todo lançador de toda série daquele ativo",
+        "A própria B3",
+        "Um lançador daquela mesma série, atribuído pela B3",
+      ],
+      "prompt": "Quando quem detém a opção exerce, quem recebe a obrigação correspondente?",
+    },
+  ],
+  "summary": "O que é exercício, o estilo americano vs. europeu, e a atribuição para quem lançou.",
+  "title": "Exercício na B3",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > expiry-and-exercise-risk-on-b3 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A lição de primeiros passos sobre exercício já nomeou a regra: no vencimento, a B3 exerce automaticamente uma opção dentro do dinheiro depois que ela passa de uma margem mínima que a própria B3 define, e atribui a obrigação correspondente a um lançador daquela mesma série.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Para uma única perna comprada ou vendida, essa é a história inteira. Uma estrutura com várias pernas perto do vencimento soma dois riscos próprios.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Risco de pin é a ação terminando exatamente no strike, ou bem perto dele, no vencimento, deixando incerto, até a regra de exercício automático de fato se aplicar, se uma perna naquele strike termina dentro ou fora do dinheiro. Uma trava com uma perna vendida no pino do próprio strike pode terminar com uma posição em ação inesperada no pregão seguinte, em vez do resultado zerado e totalmente encerrado que um trader talvez esperasse.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "A atribuição de uma perna vendida não deixa, necessariamente, o resto de uma estrutura exposto — deixa precisando de ação. Veja uma trava de alta com calls: se a call vendida (strike mais alto) for atribuída — raro antes do vencimento na B3, já que o ajuste de strike por dividendo remove, em boa parte, o motivo usual para exercício antecipado, mas alcançável bem no vencimento pela regra de exercício automático —, o trader fica vendido na ação pelo strike mais alto.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A call comprada no strike mais baixo ainda protege isso: exercê-la compra a mesma ação de volta pelo strike mais baixo, travando exatamente o ganho máximo da trava.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O que a atribuição de fato exige é logística de liquidação (cobrir a posição vendida na ação, geralmente exercendo a perna comprada antes do próprio prazo) e alguém notar e agir dentro de uma janela curta — não uma posição se desmontando sozinha.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A tela de carteira da Fetha acompanha isso diretamente: a "Agenda de rolagem" de uma operação aberta oferece "Encerrar agora — risco de exercício" assim que qualquer perna vendida fica dentro do dinheiro, ou a até 1% do preço da ação em qualquer direção, com uma sessão ou menos faltando para o vencimento — cobrindo exatamente o risco de exercício e de pin que esta lição nomeou, junto com Rolar, Deixar virar pó e Acompanhar.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Encerrar antes desse ponto, em vez de esperar para descobrir como o exercício ou o pin se resolveriam, custa corretagem, taxas da B3 e o spread de compra e venda em cada perna — um custo real, trocado por certeza, não uma ação de graça.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O risco de pin é a incerteza sobre se uma perna exatamente no próprio strike de fato termina dentro ou fora do dinheiro.",
+      "options": [
+        "A ação terminando bem no strike no vencimento, deixando incerto o resultado da perna",
+        "Uma afirmação de que uma perna no próprio strike vence sem valor",
+        "Uma taxa extra que a B3 cobra por exercer uma opção antes do vencimento",
+      ],
+      "prompt": "Risco de pin é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O próprio valor da call comprada ainda trava o ganho máximo da trava contra a posição vendida na ação atribuída; o risco real é a logística de liquidação e a necessidade de agir dentro de uma janela curta, não uma posição sem proteção.",
+      "options": [
+        "A Fetha encerra as duas pernas automaticamente, na hora",
+        "A call comprada protege, mas alguém precisa agir a tempo",
+        "A operação inteira é desfeita e todo o prêmio devolvido",
+      ],
+      "prompt": "Se a perna vendida (strike mais alto) de uma trava de alta com calls for atribuída e a perna comprada não:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": ""Encerrar agora — risco de exercício" dispara exatamente nessa condição — uma perna vendida dentro do dinheiro ou a até 1% do spot, uma sessão ou menos até o vencimento —, cobrindo risco de exercício e de pin, não um aviso genérico de perna bem dentro do dinheiro.",
+      "options": [
+        "Uma perna vendida está dentro do dinheiro ou a até 1% do spot, uma sessão ou menos até o vencimento",
+        "Toda operação da tela, independente da distância do próprio strike",
+        "Só operações que já venceram do lado perdedor",
+      ],
+      "prompt": "A tela de carteira da Fetha oferece "Encerrar agora — risco de exercício" especificamente quando:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Encerrar antes ainda custa corretagem, taxas da B3 e o spread em cada perna, um custo real trocado por não precisar descobrir como o risco de pin ou de exercício teria se resolvido.",
+      "options": [
+        "Reduz o custo de cada perna da estrutura a zero",
+        "Troca custos reais por remover o risco de pin e de exercício",
+        "É algo que a B3 não deixa um trader fazer antes do vencimento",
+      ],
+      "prompt": "Encerrar uma estrutura com várias pernas antes do vencimento, em vez de esperar para ver o que fica no pino ou é atribuído:",
+    },
+  ],
+  "summary": "O que muda perto do vencimento numa estrutura com várias pernas: risco de pin, atribuição de uma perna com a outra ficando aberta, e o caso de encerrar antes de chegar lá.",
+  "title": "Risco de vencimento e exercício na B3",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-backtest-costs 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda entrada e toda saída em forex cruza o spread, a diferença entre o preço em que se vende (bid) e o preço em que se compra (ask). Um backtest que executa operações num único preço médio, ignorando essa diferença, está, sem avisar, dando à estratégia uma execução melhor do que ela jamais conseguiria de fato.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Manter uma posição aberta durante a noite cobra ou credita swap, também chamado de rolagem — o custo (ou, dependendo do par e da direção, o crédito) de carregar aquela posição além do próprio fechamento do dia forex. Um backtest que deixa o swap de fora trata manter a posição durante a noite como gratuito, o que nunca é.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A maioria das corretoras cobra swap triplo numa noite da semana — normalmente a de quarta-feira — para compensar o fim de semana em que o mercado fica fechado; um backtest que aplica o mesmo swap toda noite, sem a noite tripla, subestima o custo real de manter a posição naquele trecho da semana.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Uma estratégia que opera com frequência paga o spread com frequência, então ela pode parecer rentável antes dos custos e perder dinheiro depois deles — a diferença entre os dois é exatamente o que uma modelagem honesta de custos serve para expor. Candles de bid/ask importam pelo mesmo motivo: um candle construído só com o preço médio esconde o spread por completo, então um backtest que só lê dados de preço médio consegue cobrar apenas um spread suposto, nunca o que foi de fato cotado.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O backtester do Fetha ainda não modela spread nem swap de forex, e hoje não roda estratégias de forex: os dois chegam junto com as estratégias de forex, numa versão futura do módulo. Até lá, leia esta lição como o que exigir de qualquer backtest de forex, inclusive o do Fetha.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Pular a diferença entre bid e ask, no preço médio, subestima o custo real de cada entrada e saída.",
+      "options": [
+        "Cobra exatamente o mesmo custo que um trader real pagaria",
+        "Uma execução melhor do que a real, por ignorar o spread",
+        "Só importa para pares que incluem uma moeda de mercado emergente",
+      ],
+      "prompt": "Um backtest que executa operações de forex num único preço médio:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O swap se aplica a cada noite mantida além do fechamento do dia forex, e pode ser uma cobrança ou um crédito, dependendo do par e da direção.",
+      "options": [
+        "Em toda noite em que a posição passa do fechamento do dia forex",
+        "Só uma vez, no momento em que a posição é aberta, e nunca mais",
+        "Só nas posições que terminam fechando com prejuízo no fim da operação",
+      ],
+      "prompt": "O swap (rolagem) em forex é cobrado ou creditado:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O swap triplo, normalmente na quarta, compensa o fim de semana fechado que a posição ainda atravessa.",
+      "options": [
+        "Punir as estratégias que abrem e fecham posições com frequência demais",
+        "Cobrir a taxa de plataforma da corretora",
+        "Compensar o fim de semana em que o mercado fica fechado",
+      ],
+      "prompt": "A noite de swap triplo costuma existir para:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Só dados de bid/ask preservam o spread de fato cotado; em candles de preço médio, um backtest só consegue cobrar um spread suposto.",
+      "options": [
+        "Eles carregam mais rápido e ocupam menos espaço que candles de preço médio",
+        "O candle de preço médio esconde o spread, que só pode ser suposto",
+        "Eles são exigidos pelas próprias regras de negociação da B3 para moedas",
+      ],
+      "prompt": "Por que candles de bid/ask importam, especificamente, para um backtest de forex?",
+    },
+  ],
+  "summary": "Um backtest de forex que pula o spread em cada entrada e saída, ou o swap cobrado em cada noite mantida, pode transformar uma estratégia perdedora num ganhador só no papel.",
+  "title": "Por que um backtest de forex precisa cobrar spread e swap",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-regulation-in-brazil 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A CVM (Comissão de Valores Mobiliários), o regulador do mercado de capitais no Brasil, responde isso na pergunta "Mercado FOREX: qual o posicionamento da CVM a respeito?" das suas perguntas frequentes (gov.br/cvm/pt-br/acesso-a-informacao-cvm/perguntas-frequentes-da-cvm, consultado em 02/12/2026): contratos de forex são derivativos e, por isso, valores mobiliários; oferta feita por quem não tem registro na CVM é irregular; e um intermediário estrangeiro precisa ter registro ou atuar por uma instituição brasileira registrada.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O alerta da CVM "CFD e Forex" (Série Alertas, 2024, gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf, consultado em 02/12/2026) acrescenta que não há oferta de CFD ou forex registrada na CVM nem corretora autorizada por ela nesse mercado. Por isso, qualquer oferta desse tipo feita no Brasil é irregular, inclusive a de uma instituição estrangeira pela internet. A licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O mesmo alerta lista os riscos: fraude, dinheiro difícil de recuperar de um ofertante baseado no exterior, e nenhuma das proteções que as regras brasileiras dão. Um alerta separado da CVM sobre a OANDA Global Markets Ltd (2022, gov.br/cvm/pt-br/assuntos/noticias/2022/cvm-alerta-para-atuacao-irregular-de-oanda-global-markets-ltd-no-mercado-forex, consultado em 02/12/2026) afirma que essa empresa não é autorizada a intermediar valores mobiliários no Brasil. A fonte opcional da OANDA no Fetha é a API de cotações da OANDA, lida com o token do próprio usuário: o Fetha só lê preços e nunca envia uma ordem à OANDA nem a qualquer outro lugar.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Um residente no Brasil ainda pode investir no exterior, seguindo as próprias regras da Receita Federal e do Banco Central sobre remessa de dinheiro e sobre impostos. Para exposição ao dólar especificamente, a via regulada em solo brasileiro é o próprio futuro de dólar da B3 — o contrato cheio (DOL) e o minicontrato (WDO) —, negociados numa bolsa regulada, diferente de uma oferta de forex não registrada.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O alerta da CVM afirma que nenhuma oferta desse tipo é registrada ou autorizada, nem quando uma instituição estrangeira a oferece pela internet.",
+      "options": [
+        "Autorizada sempre que a corretora tiver licença de algum regulador estrangeiro",
+        "Irregular só quando o ofertante está baseado no Brasil, não no exterior",
+        "Irregular, esteja o ofertante aqui ou no exterior, inclusive pela internet",
+      ],
+      "prompt": "Segundo a CVM, uma oferta de forex ou CFD de varejo feita a residentes no Brasil é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O alerta da CVM afirma que a licença de um regulador estrangeiro não autoriza oferecer a residentes no Brasil.",
+      "options": [
+        "Não autoriza oferecer forex ou CFDs a residentes no Brasil",
+        "Se estende automaticamente para cobrir ofertas feitas também no Brasil",
+        "Substitui a necessidade de qualquer registro na CVM",
+      ],
+      "prompt": "Uma licença de um regulador estrangeiro, por si só:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "DOL e WDO, os futuros de dólar da B3, são a via regulada para exposição ao dólar em solo brasileiro.",
+      "options": [
+        "Uma corretora de forex no exterior registrada lá fora",
+        "O futuro de dólar da B3, cheio (DOL) ou mini (WDO)",
+        "Um CFD sobre um par de moedas oferecido por uma plataforma estrangeira",
+      ],
+      "prompt": "A via regulada para exposição ao dólar em solo brasileiro é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O Fetha usa a OANDA só como fonte de dados opcional, com o token do próprio usuário, e não envia ordens à OANDA nem a ninguém.",
+      "options": [
+        "O Fetha envia ordens reais à OANDA em nome do usuário, pela conta dele",
+        "O Fetha é registrado na CVM e por isso pode oferecer o forex da OANDA aqui",
+        "O Fetha só lê cotações da OANDA com o token do usuário e não envia ordens",
+      ],
+      "prompt": "A relação do Fetha com a OANDA, alvo de um alerta da CVM, é:",
+    },
+  ],
+  "summary": "O que a CVM diz sobre forex e CFDs de varejo oferecidos a residentes no Brasil, os riscos de uma corretora estrangeira não regulada, e a via regulada para exposição ao dólar na B3.",
+  "title": "A regulação do forex no Brasil",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > forex-strategy-evidence 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Trend following, também chamado de momentum de série temporal, aposta que a direção recente de um par de moedas tende a continuar por um tempo. O artigo "Time series momentum", de Moskowitz, Ooi e Pedersen (Journal of Financial Economics, 2012), documenta esse padrão em vários mercados, o forex entre eles.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Carry aposta na moeda do lado de maior juro de um par, financiada pela de menor juro. O artigo "Common risk factors in currency markets", de Lustig, Roussanov e Verdelhan (Review of Financial Studies, 2011), liga o retorno do carry a um fator de risco, e "Carry trades and currency crashes", de Brunnermeier, Nagel e Pedersen (NBER Macroeconomics Annual, 2008), documenta como essa mesma operação pode se desfazer de forma brusca, toda de uma vez.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O momentum cross-sectional de moedas ranqueia moedas umas contra as outras, em vez de contra o próprio passado, com evidência em "Currency momentum strategies", de Menkhoff, Sarno, Schmeling e Schrimpf (Journal of Financial Economics, 2012). A reversão à média — apostar que o movimento de um par vai se inverter — tem evidência publicada mais fraca e menos consistente do que qualquer uma das três famílias acima.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um retorno publicado costuma ser medido antes de boa parte dos custos reais que quem opera de fato paga, e estratégias já conhecidas tendem a render menos depois que o artigo que as documenta sai — um padrão que pesquisadores chamam de enfraquecimento após a publicação. Estratégias de forex ainda não estão no catálogo do Fetha: chegam numa versão futura do módulo.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O trend following, ou momentum de série temporal, aposta na continuidade da direção recente do próprio par, como documentam Moskowitz, Ooi e Pedersen (2012).",
+      "options": [
+        "A direção recente do próprio par tende a continuar por um tempo",
+        "Um par sempre reverte para a própria média de longo prazo em poucos dias",
+        "Só o anúncio de um banco central pode mover o preço de um par",
+      ],
+      "prompt": "O trend following em forex aposta que:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O carry se financia na moeda de menor juro para manter a de maior juro, um retorno que Lustig, Roussanov e Verdelhan ligam a um fator de risco.",
+      "options": [
+        "Na moeda cujo banco central se reúne mais perto",
+        "Na moeda que mais se moveu no pregão anterior",
+        "Na moeda de maior juro de um par, financiada pela de menor juro",
+      ],
+      "prompt": "O carry trade, como estudado por Lustig, Roussanov e Verdelhan (2011), aposta:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O estudo deles documenta que o carry pode quebrar de forma brusca e de uma vez, não só se desgastar aos poucos.",
+      "options": [
+        "Deixa de perder quando é diversificado entre vários pares",
+        "Pode se desfazer de forma brusca, de uma vez só, em vez de só derreter lentamente",
+        "Só existe em pares que incluem o dólar americano",
+      ],
+      "prompt": "O estudo de Brunnermeier, Nagel e Pedersen sobre quebras do carry documenta que o carry trade:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A evidência publicada da reversão à média é mais fraca e menos consistente do que a de trend following, carry ou momentum cross-sectional.",
+      "options": [
+        "Mais fraca e menos consistente",
+        "Exatamente tão forte, só documentada em menos artigos",
+        "Mais forte, por ser a mais antiga das quatro famílias",
+      ],
+      "prompt": "Comparada a trend following, carry e momentum cross-sectional, a evidência publicada para a reversão à média em forex é:",
+    },
+  ],
+  "summary": "Tendência (trend following), carry e momentum cross-sectional têm evidência acadêmica publicada por trás; a de reversão à média é mais fraca, e um retorno publicado é medido antes de muitos custos reais.",
+  "title": "Famílias de estratégias de forex e suas evidências",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > implied-volatility-and-iv-rank 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Volatilidade implícita é a volatilidade que, colocada no modelo de precificação, reproduz o preço de mercado de uma opção. Não é uma medida histórica de quanto a ação de fato se moveu — é a expectativa do próprio mercado, extraída do que as pessoas estão pagando pela opção agora.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um número de volatilidade implícita sozinho é difícil de julgar: 30% é alto para uma ação e baixo para outra. A Fetha lê o índice de volatilidade implícita de cada ativo contra o próprio histórico recente dele e rotula isso como baixa, normal ou alta — essa leitura é o IV rank.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O IV rank, na Fetha, é um percentil: diz qual fração das leituras recentes do próprio ativo ficou estritamente abaixo da volatilidade implícita de hoje — não uma escala de mínimo a máximo das leituras da janela, que é um cálculo diferente, mais comum em outros lugares, e que lê de outro jeito perto dos extremos.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "items": [
+        "IV rank alto: as opções estão mais caras do que o normal recente deste ativo — uma receita que vende prêmio (uma trava de alta com puts, um condor de ferro) procura por isso.",
+        "IV rank baixo: as opções estão mais baratas do que o normal — uma receita que compra prêmio (uma compra de call, um straddle comprado) procura por isso em vez disso.",
+        "As receitas nunca leem um percentual bruto de volatilidade implícita direto; leem esse rank relativo ao próprio ativo, então a mesma receita faz sentido em ações bem diferentes.",
+      ],
+      "type": "list",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "A volatilidade implícita é extraída do preço de mercado, não medida do movimento passado da ação.",
+      "options": [
+        "A volatilidade que o mercado está precificando no preço atual da opção",
+        "Uma medida de quanto a ação de fato se moveu no passado",
+        "O preço do strike da opção",
+      ],
+      "prompt": "Volatilidade implícita é melhor descrita como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O IV rank, na Fetha, é um percentil contra o próprio histórico recente do ativo, não uma escala mínimo-máximo e não um índice de mercado como o VIX.",
+      "options": [
+        "Uma escala de mínimo a máximo das leituras da janela",
+        "Um percentil das próprias leituras recentes de volatilidade implícita deste ativo",
+        "O índice VIX",
+      ],
+      "prompt": "O IV rank da Fetha é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Vender prêmio compensa mais quando as opções estão mais caras do que o normal — IV rank alto.",
+      "options": [
+        "Um preço de ação em queda",
+        "IV rank alto",
+        "IV rank baixo",
+      ],
+      "prompt": "Uma receita que vende prêmio direto (uma trava de alta com puts, por exemplo) tende a procurar por:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um rank lê a volatilidade implícita relativa ao próprio histórico do ativo, então a mesma receita faz sentido em ações bem diferentes.",
+      "options": [
+        "O mesmo percentual bruto pode ser alto para uma ação e baixo para outra",
+        "Um percentual bruto não pode ser calculado a partir da cadeia de opções",
+        "O IV rank é sempre zero",
+      ],
+      "prompt": "Por que a Fetha lê o IV rank em vez de um percentual bruto de volatilidade implícita?",
+    },
+  ],
+  "summary": "A volatilidade que o mercado está precificando numa opção, e como a Fetha lê isso como alta, normal ou baixa para este ativo.",
+  "title": "Volatilidade implícita e IV rank",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > intrinsic-and-time-value 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Valor intrínseco é o que uma opção valeria se vencesse agora mesmo: para uma call, o preço da ação menos o strike, travado em zero; para uma put, o strike menos o preço da ação, travado em zero. Uma opção fora do dinheiro sempre tem valor intrínseco zero.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Valor do tempo é tudo o que sobra no prêmio além disso: a chance de a ação ainda se mover mais a favor de quem comprou, antes do vencimento. Ele é maior com mais tempo até o vencimento e mais movimento esperado, e derrete até zero no vencimento — assunto da lição de theta desta trilha.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "A call desta lição, com strike R$ 20,00 e a ação a R$ 20,00, está no dinheiro: seu valor intrínseco é zero, então o prêmio inteiro de R$ 1,51 é valor do tempo.",
+        "Uma call mais funda, com strike abaixo da ação, também carrega valor intrínseco — o prêmio então se divide entre os dois, intrínseco mais o que sobrar de valor do tempo.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "Bem dentro do dinheiro, o prêmio de uma opção fica perto do valor intrínseco puro, porque sobra pouco espaço para ela se mover ainda mais a favor de quem comprou; bem fora do dinheiro, fica perto do valor do tempo puro em cima de um piso intrínseco zero — e muitas vezes perto de zero também.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O valor intrínseco de uma call é o preço da ação menos o strike, nunca negativo.",
+      "options": [
+        "O preço da ação menos o strike, travado em zero",
+        "O prêmio pago por ela",
+        "O strike menos o preço da ação, travado em zero",
+      ],
+      "prompt": "O valor intrínseco de uma call é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Fora do dinheiro, exercer agora não valeria nada, então o valor intrínseco é zero.",
+      "options": [
+        "Igual ao prêmio inteiro",
+        "Zero",
+        "Negativo",
+      ],
+      "prompt": "O valor intrínseco de uma opção fora do dinheiro é sempre:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "No dinheiro, o valor intrínseco é zero por definição, então o prêmio inteiro é valor do tempo.",
+      "options": [
+        "Metade intrínseco, metade valor do tempo",
+        "Zero intrínseco, tudo valor do tempo",
+        "Tudo intrínseco, zero valor do tempo",
+      ],
+      "prompt": "A call no dinheiro desta lição, prêmio R$ 1,51, se divide entre intrínseco e valor do tempo como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Bem dentro do dinheiro sobra pouco espaço para se mover mais a favor de quem comprou, então o valor do tempo encolhe e o prêmio fica majoritariamente intrínseco.",
+      "options": [
+        "Valor do tempo puro",
+        "Zero",
+        "Valor intrínseco puro",
+      ],
+      "prompt": "Um prêmio bem dentro do dinheiro fica mais perto de:",
+    },
+  ],
+  "summary": "Todo prêmio se divide no que valeria exercer agora, mais todo o resto.",
+  "title": "Valor intrínseco vs. valor do tempo",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > iron-condor 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use um condor de ferro para uma visão de lateralização com uma faixa confortável mais larga do que o ponto único de uma borboleta: ele mantém o crédito inteiro enquanto a ação fica entre os dois strikes vendidos, e trava a perda de qualquer lado se ela romper a faixa. Encaixa com IV rank alto — opções mais caras deixam as duas pernas vendidas mais valiosas, para um crédito líquido maior.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma put no strike mais baixo de todos.",
+        "Venda de uma put num strike mais alto, abaixo da ação.",
+        "Venda de uma call num strike acima da ação, mesmo vencimento.",
+        "Compra de uma call no strike mais alto de todos, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da put de R$ 18,00 e da call de R$ 22,00, venda da put de R$ 19,00 e da call de R$ 21,00, ação a R$ 20,00.",
+      "exampleId": "iron-condor",
+      "type": "payoff-example",
+    },
+    {
+      "text": "O ganho máximo é o crédito líquido recebido, R$ 0,68 por ação (×100 por lote), mantido por completo entre os dois strikes vendidos. Passando qualquer um deles, ele encolhe até zero exatamente no break-even mais próximo (R$ 18,32 ou R$ 21,68), e então se torna uma perda crescente. A perda máxima, R$ 0,32 por ação, é travada de qualquer lado — a largura de qual ponta for rompida, menos o crédito recebido.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A call vendida costuma ser do estilo americano e carrega seu próprio risco de atribuição antecipada se ficar bem dentro do dinheiro; na B3, porém, um provento em dinheiro ajusta o próprio strike, então uma data de dividendo por si só raramente é o motivo. Quatro strikes distintos significam quatro séries, e quatro spreads de compra e venda para cruzar na entrada e na saída; um movimento forte e repentino além de qualquer strike vendido vira a posição contra si mesma rápido, com pouco tempo para reagir perto do vencimento.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as quatro pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar o condor inteiro para um vencimento mais distante sem encerrá-lo antes.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Condor de ferro”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma trava de alta com puts abaixo da ação e uma trava de baixa com calls acima dela, combinadas, formam um condor de ferro.",
+      "options": [
+        "Quatro calls, sem puts",
+        "Uma trava de puts mais uma de calls",
+        "Uma call comprada e uma put comprada",
+      ],
+      "prompt": "Um condor de ferro é montado com:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Entre os dois strikes vendidos, as duas travas vencem sem valor e o crédito inteiro fica como lucro.",
+      "options": [
+        "Sobe além do strike mais alto",
+        "Fica entre os dois strikes vendidos",
+        "Cai a zero",
+      ],
+      "prompt": "Um condor de ferro mantém o ganho máximo inteiro enquanto a ação:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Opções mais caras, de IV rank alto, deixam as duas pernas vendidas mais valiosas, para um crédito líquido maior.",
+      "options": [
+        "Nunca importa aqui",
+        "Baixa em relação ao normal recente deste ativo",
+        "Alta em relação ao normal recente deste ativo",
+      ],
+      "prompt": "Um condor de ferro encaixa melhor com a volatilidade implícita:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Um movimento rápido além de qualquer strike vendido perto do vencimento deixa pouco espaço para ajustar antes de a perda máxima daquele lado se realizar.",
+      "options": [
+        "Vira contra a posição rápido, com pouco tempo para reagir",
+        "Não é afetado, já que a perda máxima nunca muda",
+        "Rola a si mesmo automaticamente",
+      ],
+      "prompt": "Se a ação romper com força um strike vendido perto do vencimento, um condor de ferro:",
+    },
+  ],
+  "summary": "Um crédito recebido por apostar que a ação fica dentro de uma faixa, montado com uma trava de puts e uma de calls.",
+  "title": "Condor de ferro",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > leverage-and-margin 1`] = `
+{
+  "blocks": [
+    {
+      "text": "A alavancagem permite controlar uma posição maior que o caixa colocado como margem. A precificação de forex do Fetha usa por padrão os limites de varejo do tipo ESMA: 30:1 para um par principal, 20:1 para os demais — uma taxa de margem de 3,33% e 5%, respectivamente.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A margem exigida é a exposição notional multiplicada por essa taxa. Um lote padrão de EUR/USD (cotado a 1,10000) é um par principal, então precisa de US$ 3.666,67 de margem na alavancagem padrão.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um par fora da lista de principais, como o AUD/USD (cotado a 0,66000), recebe a alavancagem padrão menor e uma taxa de margem maior: um lote padrão precisa de US$ 3.300,00.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Alavancagem mais alta significa que um movimento adverso menor apaga uma parcela maior da conta — a próxima lição trabalha isso em detalhes.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Um par principal usa por padrão alavancagem de 30:1, o limite de varejo do tipo ESMA.",
+      "options": [
+        "20:1",
+        "30:1",
+        "1:1",
+      ],
+      "prompt": "A alavancagem padrão que a precificação de forex do Fetha aplica a um par principal é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um par fora da lista de principais usa por padrão alavancagem de 20:1 e uma taxa de margem de 5%.",
+      "options": [
+        "3,33%",
+        "5%",
+        "0%",
+      ],
+      "prompt": "O AUD/USD, fora da lista de principais, usa por padrão uma taxa de margem de:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A margem exigida é a exposição notional da posição multiplicada pela sua taxa de margem.",
+      "options": [
+        "A exposição notional multiplicada pela taxa de margem",
+        "Um valor fixo que a CVM define para todo par",
+        "O spread multiplicado pela quantidade de lotes",
+      ],
+      "prompt": "A margem exigida é calculada como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Na alavancagem padrão, um lote padrão de EUR/USD precisa de US$ 3.666,67 em margem.",
+      "options": [
+        "US$ 3.300,00",
+        "US$ 10,00",
+        "US$ 3.666,67",
+      ],
+      "prompt": "Um lote padrão de EUR/USD no exemplo desta lição precisa de quanta margem na alavancagem padrão?",
+    },
+  ],
+  "summary": "Como a alavancagem permite que uma posição exceda o caixa por trás dela, e como a precificação de forex do Fetha calcula a margem que uma corretora exigiria, nos padrões de varejo do tipo ESMA.",
+  "title": "Alavancagem e margem",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > long-call 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma compra de call quando a visão é de que a ação sobe, e sobe mais do que o prêmio custa — não só “provavelmente sobe um pouco”. Funciona melhor quando as opções estão baratas em relação ao normal recente deste ativo (IV rank baixo): uma alta de volatilidade depois, além da alta de preço, só ajuda.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Uma perna: compra de uma call.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra de uma call com strike R$ 20,00 e a ação a R$ 20,00.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o prêmio pago, R$ 1,51 por ação (×100 por lote), se a ação terminar no strike ou abaixo. O ganho máximo é sem limite acima do break-even de R$ 21,51. Não há piso de perda além do próprio prêmio — essa é a vantagem toda de comprar em vez de lançar.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O theta trabalha contra essa posição todo pregão em que a ação fica parada (a lição de fundamentos sobre theta); uma queda na volatilidade implícita depois da entrada machuca mesmo que a ação não faça nada; uma série pouco negociada pode ser difícil de encerrar a um preço justo sem mexer nele.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Uma call comprada raramente é rolada do jeito que uma posição vendida é — não há obrigação para administrar. O Montar plano da Fetha ainda define alvo de lucro, stop e saída por dias até o vencimento a partir dos padrões da própria receita, então sair da posição é uma regra, não um palpite.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Compra de call”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Comprar uma opção arrisca, no pior caso, só o que foi pago por ela.",
+      "options": [
+        "O prêmio pago",
+        "Sem limite",
+        "O preço do strike",
+      ],
+      "prompt": "A perda máxima de uma call comprada é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Opções baratas, por IV rank baixo, significam um prêmio menor em risco e espaço para a própria volatilidade subir depois.",
+      "options": [
+        "Em qualquer nível, nunca importa",
+        "Baixa em relação ao normal recente deste ativo",
+        "Alta em relação ao normal recente deste ativo",
+      ],
+      "prompt": "Uma call comprada encaixa melhor quando a visão espera a ação subir e a volatilidade implícita está:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O theta de uma call comprada é negativo: o valor do tempo corrói a cada pregão em que a ação não se move.",
+      "options": [
+        "Ajuda a call comprada",
+        "Não tem efeito sobre a call comprada",
+        "Trabalha contra a call comprada",
+      ],
+      "prompt": "Todo pregão em que a ação fica parada, o theta:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Acima do break-even, o valor intrínseco da call supera o prêmio pago, e a posição passa a ter lucro.",
+      "options": [
+        "Cair até esse preço para a posição lucrar",
+        "Subir acima desse preço para a posição lucrar",
+        "Ficar exatamente nesse preço para sempre",
+      ],
+      "prompt": "No exemplo desta lição, o break-even da call é R$ 21,51. Isso significa que a ação precisa:",
+    },
+  ],
+  "summary": "A aposta de alta mais simples: paga um prêmio por um potencial de alta sem limite, arriscando só esse prêmio.",
+  "title": "Compra de call",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > long-put 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma compra de put quando a visão é de que a ação cai, e cai mais do que o prêmio custa. Como a call comprada, funciona melhor com opções baratas em relação ao normal recente deste ativo (IV rank baixo) — uma alta de volatilidade depois, comum quando uma ação de fato cai, só ajuda.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Uma perna: compra de uma put.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra de uma put com strike R$ 20,00 e a ação a R$ 20,00.",
+      "exampleId": "long-put",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o prêmio pago, R$ 1,51 por ação (×100 por lote), se a ação terminar no strike ou acima. O ganho máximo é travado, não sem limite — uma ação só pode cair até zero — em R$ 18,49 por ação, alcançado só se a ação cair até R$ 0,00.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O theta corrói essa posição do mesmo jeito que corrói a call comprada; uma queda na volatilidade implícita depois da entrada machuca por conta própria; uma ação que cai devagar, sem nunca romper o break-even antes do vencimento, ainda pode perder o prêmio inteiro.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "Como na call comprada, não há obrigação de rolar uma put comprada. O Montar plano da Fetha ainda define o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, então a decisão de saída já está escrita antes mesmo de a posição abrir.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Compra de put”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O valor intrínseco de uma put para de crescer quando a ação chega a zero, então o ganho máximo dela é um valor finito, não sem limite.",
+      "options": [
+        "Sem limite",
+        "Travado, porque a ação só pode cair até zero",
+        "O prêmio pago",
+      ],
+      "prompt": "O ganho máximo de uma put comprada é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O theta corrói o valor do tempo de uma opção comprada a cada pregão, seja ela call ou put.",
+      "options": [
+        "Vega",
+        "Theta",
+        "Delta",
+      ],
+      "prompt": "Uma put comprada, como a call comprada, perde valor todo pregão em que a ação fica parada por causa do:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Comprar uma put direto fica mais barato, e deixa espaço para a volatilidade subir, quando o IV rank está baixo.",
+      "options": [
+        "Baixa em relação ao normal recente deste ativo",
+        "Alta em relação ao normal recente deste ativo",
+        "Nunca importa para uma put comprada",
+      ],
+      "prompt": "Uma put comprada faz mais sentido com a volatilidade implícita:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O payoff de uma put cresce conforme a ação cai, então ela só dá lucro abaixo do break-even.",
+      "options": [
+        "Acima do break-even de R$ 18,49",
+        "Exatamente no strike",
+        "Abaixo do break-even de R$ 18,49",
+      ],
+      "prompt": "Para essa posição dar lucro, a ação precisa terminar:",
+    },
+  ],
+  "summary": "A aposta de baixa mais simples: paga um prêmio por uma queda, arriscando só esse prêmio.",
+  "title": "Compra de put",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > long-straddle 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use um straddle comprado quando a visão é de que a ação faz um movimento grande, mas a direção é de fato incerta — um resultado trimestral, uma votação, uma decisão judicial. Encaixa com IV rank baixo: comprar duas opções direto é caro, então opções baratas em relação ao normal recente deste ativo importam ainda mais aqui do que numa única call ou put comprada.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma call num strike.",
+        "Compra de uma put no mesmo strike, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da call de R$ 20,00 e da put de R$ 20,00, ação a R$ 20,00.",
+      "exampleId": "long-straddle",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o prêmio combinado pago, R$ 3,02 por ação (×100 por lote), se a ação terminar exatamente no strike. O ganho máximo é sem limite para qualquer lado, passando os break-evens de R$ 16,98 na queda e R$ 23,02 na alta — a ação precisa romper um desses dois, não só se mover um pouco.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Duas pernas compradas significam que o theta corrói duas vezes mais rápido do que numa única opção comprada, a cada pregão em que nada acontece; um evento que se resolve de forma calma pode gerar um IV crush — a volatilidade implícita despenca logo depois da notícia, o que machuca até um straddle que acertou a direção; as duas pernas precisam de liquidez real, já que as duas são abertas e encerradas juntas.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita — útil aqui, já que um IV crush pode transformar rápido um acerto de direção numa perda mesmo assim.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Straddle comprado”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "Um straddle compra uma call e uma put no mesmo strike, apostando num movimento para qualquer lado.",
+      "options": [
+        "Uma call comprada e uma put vendida",
+        "Uma call comprada e uma put comprada, mesmo strike",
+        "Duas calls compradas",
+      ],
+      "prompt": "As duas pernas de um straddle comprado são:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Um movimento pequeno não basta — a ação precisa passar de um dos dois break-evens para cobrir o prêmio combinado pago.",
+      "options": [
+        "Fica exatamente no strike",
+        "Rompe um dos dois break-evens",
+        "Se move por qualquer valor",
+      ],
+      "prompt": "Um straddle comprado só dá lucro quando a ação:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Os prêmios das duas pernas estavam precificando a incerteza do evento; depois que ele se resolve, essa incerteza — e o prêmio junto com ela — evapora rápido.",
+      "options": [
+        "A volatilidade implícita despenca, levando o valor do tempo com ela mesmo se a direção estava certa",
+        "O strike muda",
+        "A data de vencimento muda para antes",
+      ],
+      "prompt": "Um IV crush, logo depois de um evento se resolver de forma calma, machuca um straddle comprado porque:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Cada perna carrega seu próprio theta negativo; com duas pernas compradas, a corrosão combinada aproximadamente dobra a de uma única opção comprada.",
+      "options": [
+        "Não se aplica",
+        "Trabalha a favor da posição",
+        "Corrói valor cerca de duas vezes mais rápido do que uma única opção comprada",
+      ],
+      "prompt": "Com duas pernas compradas em vez de uma, o theta num straddle comprado:",
+    },
+  ],
+  "summary": "Uma aposta num movimento grande, para qualquer lado, comprando uma call e uma put no mesmo strike.",
+  "title": "Straddle comprado",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > long-strangle 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use um strangle comprado para a mesma visão de movimento grande e direção incerta do straddle comprado, quando um custo menor importa mais do que uma faixa de break-even mais estreita. Encaixa com IV rank baixo pelo mesmo motivo do straddle — comprar duas opções direto se beneficia de prêmios baratos em relação ao normal recente deste ativo.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma put abaixo da ação.",
+        "Compra de uma call acima da ação, mesmo vencimento.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra da put de R$ 19,00 e da call de R$ 21,00, ação a R$ 20,00.",
+      "exampleId": "long-strangle",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o prêmio combinado pago, R$ 2,11 por ação (×100 por lote), entre os dois strikes. O ganho máximo é sem limite para qualquer lado, passando os break-evens de R$ 16,89 na queda e R$ 23,11 na alta — mais distantes do que os de um straddle, já que a ação precisa primeiro passar de um strike fora do dinheiro, não só do preço atual.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Mais barato do que um straddle vem com uma troca: a ação precisa de um movimento maior para só então empatar; o mesmo risco de IV crush logo depois de um evento se resolver de forma calma também se aplica aqui; as duas pernas ainda precisam de liquidez real, abertas e encerradas juntas.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, igual ao do straddle.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Strangle comprado”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Um straddle usa o mesmo strike para as duas pernas; num strangle elas ficam em strikes diferentes, um de put abaixo da ação e um de call acima.",
+      "options": [
+        "A call e a put ficam em strikes diferentes, fora do dinheiro",
+        "Só compra uma call",
+        "Vende as duas pernas",
+      ],
+      "prompt": "Um strangle comprado difere de um straddle comprado principalmente porque:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Opções fora do dinheiro são mais baratas do que as no dinheiro, então o prêmio combinado de um strangle é menor do que o de um straddle.",
+      "options": [
+        "Exatamente o mesmo",
+        "Mais",
+        "Menos",
+      ],
+      "prompt": "Comparado a um straddle na mesma ação, um strangle costuma custar:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Partindo de strikes fora do dinheiro já abaixo e acima da ação, a ação precisa se mover ainda mais para passar de cada break-even.",
+      "options": [
+        "Idênticos aos de um straddle",
+        "Mais distantes — um movimento maior é preciso para lucrar",
+        "Mais próximos",
+      ],
+      "prompt": "Pagando menos que um straddle, os break-evens de um strangle são:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "As duas pernas ainda compraram prêmio precificando a incerteza do evento, então o mesmo colapso de volatilidade também atinge um strangle.",
+      "options": [
+        "Nunca, só straddles ficam expostos a isso",
+        "Do mesmo jeito que machuca um straddle comprado",
+        "Só a perna de put, nunca a de call",
+      ],
+      "prompt": "Um IV crush logo depois de um evento se resolver de forma calma machuca um strangle comprado:",
+    },
+  ],
+  "summary": "Uma versão mais barata do straddle: compra uma call e uma put fora do dinheiro, em vez do mesmo strike.",
+  "title": "Strangle comprado",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > lots-in-forex 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um lote é o tamanho padrão em que uma posição de forex é mensurada. O lote padrão é 100.000 unidades da moeda base; o minilote é 10.000; o microlote é 1.000.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Lote padrão: 100.000 unidades = 1,00 lote",
+        "Lote mini: 10.000 unidades = 0,10 lote",
+        "Lote micro: 1.000 unidades = 0,01 lote",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "Lotes menores existem para dimensionar uma posição sem precisar da exposição completa de um lote padrão — útil para gerenciar o risco numa conta pequena, assunto de uma lição mais adiante.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Essas quantidades de unidades e tamanhos de lote vêm da precificação de forex do motor do Fetha sobre um exemplo fixo, não de uma conta real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Um lote padrão é 100.000 unidades da moeda base.",
+      "options": [
+        "100.000",
+        "10.000",
+        "1.000",
+      ],
+      "prompt": "Quantas unidades compõem um lote padrão?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um lote micro é 1.000 unidades, um décimo de um lote mini.",
+      "options": [
+        "100.000",
+        "1.000",
+        "10.000",
+      ],
+      "prompt": "Um lote micro tem quantas unidades?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "10.000 unidades = 0,10 lote na notação do motor do Fetha.",
+      "options": [
+        "1,00 lote",
+        "0,10 lote",
+        "0,01 lote",
+      ],
+      "prompt": "Comprar 10.000 unidades de EUR/USD é, na notação de lotes do motor do Fetha:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Lotes menores permitem dimensionar uma posição a um orçamento de risco, não só para uma quantidade redonda de lotes.",
+      "options": [
+        "Porque a CVM exige lotes menores numa primeira conta",
+        "Porque um lote mini paga um spread menor que um lote padrão",
+        "Para dimensionar uma posição sem precisar da exposição completa de um lote padrão",
+      ],
+      "prompt": "Por que um operador usaria um lote mini ou micro em vez de um lote padrão?",
+    },
+  ],
+  "summary": "Os tamanhos de lote padrão, mini e micro em que uma posição de forex é mensurada, e como uma quantidade de unidades se converte numa quantidade de lotes.",
+  "title": "Lotes no forex",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > margin-level-and-stop-out 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O margin level (nível de margem) é o patrimônio dividido pela margem usada, expresso em porcentagem; é a distância da conta até um stop-out, o fechamento forçado de posições pela corretora para se proteger. A precificação de forex do Fetha usa por padrão um nível de stop-out de 50% de margin level.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Considere uma conta pequena: US$ 1.000,00 em caixa, comprando 27.000 unidades de EUR/USD a 1,10000 — US$ 29.700,00 de exposição notional — com alavancagem padrão de 30:1 exigindo US$ 990,00 em margem.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No fim de semana seguinte, o mercado salta para 1,07000 já na abertura de segunda-feira, um movimento de 300,0 pips — raro para um fim de semana num par principal, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa −US$ 810,00 nesta posição, uma perda muito maior do que o movimento de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de US$ 29.700,00 com que a posição foi aberta.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Na marcação de segunda-feira, o notional da posição é reprecificado para US$ 28.890,00 e a margem usada para US$ 963,00. O patrimônio cai para US$ 190,00 e o margin level para 19,73% (US$ 190,00 ÷ US$ 963,00) — abaixo do nível de stop-out de 50%, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde. Numa queda contínua em vez de um salto de fim de semana, a corretora já teria disparado o stop-out mais cedo, no instante em que o margin level tocasse 50%, sem nunca esperar chegar a 19,73%.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Isso é um exemplo ilustrativo e fictício, nunca uma conta real ou uma ordem real. A lição é válida do mesmo jeito: numa alavancagem alta, um movimento percentual pequeno pode apagar a maior parte do patrimônio de uma conta pequena.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O margin level é o patrimônio da conta dividido pela margem que ela usa, expresso em porcentagem.",
+      "options": [
+        "O patrimônio dividido pela margem usada",
+        "O spread dividido pelo valor do pip",
+        "A própria razão de alavancagem da conta",
+      ],
+      "prompt": "O margin level é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um stop-out é o fechamento forçado de posições pela corretora quando o margin level cai até o seu piso, para limitar sua própria perda.",
+      "options": [
+        "Uma taxa que a corretora cobra sobre posições perdedoras",
+        "O fechamento forçado de posições pela corretora quando o margin level cai até o piso dela",
+        "Uma multa da CVM por alavancagem excessiva",
+      ],
+      "prompt": "Um stop-out é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Esse movimento sozinho derruba o patrimônio para US$ 190,00 e o margin level abaixo do nível de stop-out, acionando-o.",
+      "options": [
+        "Não teve efeito na conta, já que a posição estava protegida (hedge)",
+        "Quase não mudou o margin level da conta",
+        "Derrubou o patrimônio da conta para US$ 190,00, disparando um stop-out",
+      ],
+      "prompt": "No exemplo trabalhado desta lição, um movimento adverso de 300,0 pips:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A alavancagem amplifica um dado movimento de preço por toda a exposição notional que ela controla, não só pelo caixa colocado como margem.",
+      "options": [
+        "Porque o movimento é ampliado por toda a exposição notional que a alavancagem controla",
+        "Porque as corretoras cobram uma taxa oculta em toda operação perdedora",
+        "Porque o spread aumenta automaticamente depois de toda operação perdedora se liquidar, uma regra definida pela corretora",
+      ],
+      "prompt": "Por que um movimento de preço modesto pode causar uma perda desproporcional numa alavancagem alta?",
+    },
+  ],
+  "summary": "Um exemplo prático de como um movimento adverso modesto pode apagar a maior parte do patrimônio de uma conta pequena e muito alavancada, disparando um stop-out.",
+  "title": "Margin level e stop-out",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > moneyness 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Uma call está dentro do dinheiro quando a ação negocia acima do strike (exercê-la significaria comprar abaixo do preço de mercado), no dinheiro quando a ação está exatamente no strike, e fora do dinheiro quando a ação negocia abaixo dele.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A put é o espelho: está dentro do dinheiro quando a ação negocia abaixo do strike, no dinheiro no strike, fora do dinheiro acima dele.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Com a ação a R$ 20,00, uma call com strike R$ 18,00 está dentro do dinheiro.",
+        "Com a ação a R$ 20,00, uma call com strike R$ 20,00 está no dinheiro.",
+        "Com a ação a R$ 20,00, uma call com strike R$ 22,00 está fora do dinheiro.",
+        "Os mesmos três strikes, lidos numa put, se invertem: R$ 18,00 fica fora do dinheiro, R$ 20,00 no dinheiro, R$ 22,00 dentro do dinheiro.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "A moneyness muda a cada pregão conforme a ação se move — não é um rótulo fixo de uma série, é só uma leitura de onde a ação está em relação ao strike daquela série, agora.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Uma call está dentro do dinheiro sempre que a ação negocia acima do strike.",
+      "options": [
+        "Dentro do dinheiro",
+        "No dinheiro",
+        "Fora do dinheiro",
+      ],
+      "prompt": "Com a ação negociando acima do strike de uma call, essa call está:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Uma put está dentro do dinheiro sempre que a ação negocia abaixo do strike — o espelho da call.",
+      "options": [
+        "Fora do dinheiro",
+        "No dinheiro",
+        "Dentro do dinheiro",
+      ],
+      "prompt": "Com a ação negociando abaixo do strike de uma put, essa put está:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "R$ 22,00 está acima do spot de R$ 20,00, então uma call ali está fora do dinheiro.",
+      "options": [
+        "Dentro do dinheiro",
+        "Fora do dinheiro",
+        "No dinheiro",
+      ],
+      "prompt": "Com a ação a R$ 20,00, uma call com strike R$ 22,00 está:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Moneyness só compara o preço de hoje da ação com o strike, então ela muda a cada pregão.",
+      "options": [
+        "Uma leitura que muda a cada pregão conforme o preço da ação se move",
+        "Um rótulo fixo que a série mantém a vida toda",
+        "A mesma coisa que o prêmio",
+      ],
+      "prompt": "Moneyness é melhor descrita como:",
+    },
+  ],
+  "summary": "Moneyness compara o strike da opção com o preço atual da ação, para uma call e para uma put.",
+  "title": "Dentro, no e fora do dinheiro",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > pip-and-pipette 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um pip é o menor incremento de preço padrão em que a maioria dos pares de moedas é cotada. Para um par como EUR/USD, isso é a 4ª casa decimal, 0,0001: uma cotação que sai de 1,1000 para 1,1001 se movimentou um pip.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Pares cotados contra o iene japonês são a exceção: como o iene não tem um equivalente de centavo nessa escala, o pip fica duas casas antes, na 2ª decimal. O tamanho do pip do USD/JPY no exemplo fixo desta lição (cotado a 154,010) é 0,01.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um pipette é um décimo de um pip, o incremento mais fino que algumas corretoras e provedores de dados oferecem. O pipette do EUR/USD aqui é 0,00001; o do USD/JPY é 0,001.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Fetha nunca envia ordens a nenhum mercado. Todo número desta lição vem de um exemplo fixo e fictício, calculado pelo próprio motor do Fetha, não de uma cotação em tempo real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O pip do EUR/USD é a 4ª casa decimal dele, 0,0001.",
+      "options": [
+        "A 2ª casa decimal",
+        "A 4ª casa decimal",
+        "A 1ª casa decimal",
+      ],
+      "prompt": "Num par como EUR/USD, em que casa decimal fica um pip?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A menor unidade do iene fica duas casas decimais antes do centavo de um dólar, então a convenção de pip do USD/JPY segue isso.",
+      "options": [
+        "Porque o iene não tem um equivalente de centavo nessa escala, então a convenção do par se desloca duas casas para cima",
+        "Porque a CVM define uma regra diferente para pares em iene",
+        "Porque o USD/JPY sempre negoceia com um spread maior que o EUR/USD",
+      ],
+      "prompt": "Por que o pip do USD/JPY fica duas casas decimais antes do pip do EUR/USD?",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Um pipette é um incremento mais fino que um pip: um décimo dele.",
+      "options": [
+        "Dez pips",
+        "A mesma coisa que um pip, só com outro nome",
+        "Um décimo de um pip",
+      ],
+      "prompt": "Um pipette é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O pipette do USD/JPY é um décimo do pip dele, 0,001.",
+      "options": [
+        "0,01, o mesmo valor do pip dele",
+        "0,001",
+        "0,0001, o tamanho do pip do EUR/USD",
+      ],
+      "prompt": "O pipette do USD/JPY nesse exemplo fixo desta lição é:",
+    },
+  ],
+  "summary": "Os menores incrementos de preço em que uma cotação de forex é expressa, e por que o pip de um par cotado em iene fica duas casas decimais antes.",
+  "title": "Pip e pipette",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > pip-value-bid-ask-and-spread 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Uma corretora cota dois preços para um par: o bid (o que ela paga para comprar a moeda base de você) e o ask (o que ela cobra para vendê-la para você). No exemplo fixo desta lição, o EUR/USD cota bid 1,09995 e ask 1,10005; o motor do Fetha precifica uma entrada a mercado na média entre eles, 1,10000.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O spread é a diferença entre o bid e o ask — aqui, 1,0 pip. Num lote padrão, esse spread custa US$ 10,00 no momento em que a posição abre, antes mesmo de o mercado se mover.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O valor de um pip em dinheiro depende do tamanho da posição e da moeda da conta. Numa conta em dólares, um lote padrão de EUR/USD vale US$ 10,00 por pip; um lote mini, US$ 1,00; um lote micro, US$ 0,10.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quando a moeda de cotação do par não é a moeda da conta, o valor do pip precisa de conversão. Um lote padrão de USD/JPY (cotado a 154,010) vale US$ 6,49 por pip numa conta em dólares, convertido pela taxa JPY/USD do par.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um par em que nenhuma das pontas é a moeda da conta precisa de um par de conversão totalmente diferente. O EUR/JPY (cotado a 169,411) não tem uma ponta em dólares; com o USDJPY cotado a 154,010, o valor do pip de um lote padrão se converte para US$ 6,49 numa conta em dólares — o mesmo valor do USD/JPY, já que os dois compartilham o mesmo pip em iene e a mesma taxa de conversão aqui.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Fetha nunca envia ordens a nenhuma corretora; esse bid, ask e spread vêm de um exemplo ilustrativo fixo, não de um feed em tempo real.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O spread é a diferença entre o bid e o ask de uma corretora para um par.",
+      "options": [
+        "Uma taxa que a CVM cobra em toda operação de forex",
+        "A diferença entre o preço de bid e de ask de uma corretora",
+        "A mesma coisa que um pip",
+      ],
+      "prompt": "O spread é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O valor de um pip se converte para a moeda da conta sempre que a moeda de cotação do par é diferente dela; aqui, o iene não é o dólar.",
+      "options": [
+        "Porque a moeda de cotação dele, o JPY, não é a moeda da própria conta",
+        "Porque pares em JPY sempre custam mais para operar",
+        "Porque a CVM exige um aviso de conversão de moeda",
+      ],
+      "prompt": "Por que o valor do pip do USD/JPY precisa de uma conversão numa conta em dólar?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Nenhuma das moedas do EUR/JPY é o dólar da conta, então o USD/JPY converte o seu valor de pip.",
+      "options": [
+        "EUR/USD",
+        "USD/JPY",
+        "GBP/USD",
+      ],
+      "prompt": "O EUR/JPY precisa de qual par de conversão para precificar o valor do pip dele numa conta em dólar, no exemplo desta lição?",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O spread de um lote padrão custa US$ 10,00 neste exemplo, antes de qualquer movimento.",
+      "options": [
+        "US$ 1,00",
+        "US$ 3.666,67",
+        "US$ 10,00",
+      ],
+      "prompt": "Num lote padrão, o spread do exemplo desta lição custa, logo quando a posição abre:",
+    },
+  ],
+  "summary": "Como uma corretora cota dois preços para um par, quanto custa a diferença entre eles, e como um pip se transforma em dinheiro na moeda da conta — incluindo um par que precisa de conversão.",
+  "title": "Bid, ask, spread e o valor de um pip",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > portfolio-greeks 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda grega que esta trilha cobriu — delta, gama, theta, vega — é aditiva. A exposição líquida de uma estrutura com várias pernas, ou das pernas de uma carteira no mesmo ativo, é simplesmente a soma da grega de cada perna: uma comprada soma a própria, uma vendida subtrai.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O motor da Fetha faz exatamente essa soma sempre que precifica uma operação. As gregas da estrutura, mostradas uma vez, já são o líquido entre todas as pernas — nunca a leitura de uma perna isolada confundida com a da posição inteira.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Delta e gama são, os dois, por ação, não em dinheiro. Somar qualquer um dos dois direto entre duas ações diferentes ignora que um real de movimento de uma ação não é um real de movimento da outra. Delta se converte em delta em reais (delta vezes o preço da ação vezes o multiplicador) ou num valor ponderado por beta contra um mesmo índice de referência; gama tem a própria conversão, que a Fetha não mostra.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Theta e vega, ao contrário, já são dinheiro — reais por pregão, reais por ponto de volatilidade — então somam entre ativos diferentes como estão. Somar vega assim ainda é uma leitura aproximada: só vale exatamente se a volatilidade implícita de cada um desses ativos se mover pela mesma quantidade, o que o mercado real raramente faz.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "O condor de ferro desta lição, quatro pernas, ação a R$ 20,00: delta líquido 0,0063 por ação, gama líquido −0,0212, vega líquido valendo −R$ 0,58 por lote, por ponto de volatilidade implícita, theta líquido valendo R$ 0,39 por lote por pregão — cada um já a soma entre as quatro pernas, não a grega isolada de nenhuma delas.",
+      "exampleId": "iron-condor",
+      "type": "payoff-example",
+    },
+    {
+      "text": "Ler essa exposição líquida conta uma história que as pernas isoladas, por si só, não contariam. Um delta tão perto de zero significa que o valor justo da estrutura reage pouco a um movimento pequeno da ação, em qualquer direção — ela é, mais ou menos, delta-neutra, mesmo que cada uma das quatro pernas tenha o próprio delta, bem maior.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um gama líquido negativo diz que essa neutralidade não dura muito: um movimento maior em qualquer direção vira o delta contra a posição mais rápido do que um movimento pequeno viraria.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um theta líquido positivo diz que o tempo passando com a ação parada ajuda a posição, a recompensa da própria estrutura de crédito pelo risco que ela carrega.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Um vega líquido negativo — dinheiro perdido por ponto de volatilidade implícita que sobe — diz que uma alta na volatilidade implícita a machuca, a mesma aposta que a lição de vega nomeou como "short volatility".",
+      "type": "paragraph",
+    },
+    {
+      "text": "Uma carteira real com várias operações abertas no mesmo ativo ao mesmo tempo soma do mesmo jeito, entre todas as pernas de todas essas operações juntas. Uma segunda estrutura que por acaso está comprada onde a primeira está vendida pode cancelar uma exposição que o trader nunca escolheu cancelar de forma explícita, para o bem ou para o mal — ler as gregas líquidas nesse nível, não só por operação, é o único jeito de notar isso. Entre ativos diferentes, delta e gama continuam por ação: delta exige a conversão nomeada acima, gama a própria, que a Fetha não mostra; theta e vega, já em dinheiro, seguem somando como estão.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "As gregas são aditivas: a exposição líquida soma a grega de cada perna, com uma perna vendida contribuindo com o sinal contrário de uma comprada.",
+      "options": [
+        "Só a grega da maior perna, com o resto ignorado",
+        "A soma da grega de cada perna, comprada soma e vendida subtrai",
+        "Tipicamente zero numa estrutura com mais de uma perna",
+      ],
+      "prompt": "A grega líquida de uma estrutura, entre as pernas, é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Um delta líquido perto de zero só diz que os deltas próprios das pernas se cancelam entre si; cada perna ainda pode carregar um delta bem maior isoladamente.",
+      "options": [
+        "Ainda pode ter pernas com deltas grandes que se cancelam",
+        "Significa que o delta de cada perna também é zero",
+        "Também significa que o gama líquido fica em zero",
+      ],
+      "prompt": "Uma estrutura com delta líquido perto de zero:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Gama negativo significa que a neutralidade é local: um movimento maior a erode mais rápido do que um pequeno erodiria.",
+      "options": [
+        "Mantém a estrutura delta-neutra pelo resto da vida dela",
+        "Um movimento maior vira o delta contra ela mais rápido",
+        "Significa que o theta também precisa ser negativo",
+      ],
+      "prompt": "Um gama líquido negativo numa estrutura quase delta-neutra significa:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "As gregas seguem somando entre todas as pernas de todas as operações abertas no mesmo ativo, então uma segunda estrutura pode cancelar, sem intenção, a exposição da primeira; entre ativos diferentes, delta precisa primeiro ser convertido para delta em reais ou ponderado por beta, gama tem a própria conversão que a Fetha não mostra, enquanto theta e vega, já em dinheiro, seguem somando como estão.",
+      "options": [
+        "São lidas operação por operação, cada uma à parte",
+        "Só valem para a operação aberta mais recentemente",
+        "Somam entre todas as pernas, podendo cancelar exposição nunca escolhida",
+      ],
+      "prompt": "Em várias operações abertas no mesmo ativo ao mesmo tempo, as gregas líquidas de uma carteira real:",
+    },
+  ],
+  "summary": "As gregas de uma estrutura já somam as pernas — ler essa exposição líquida, em vez de cada perna isolada, é o que diferencia uma posição com várias pernas de uma opção só.",
+  "title": "Gregas da carteira: exposição líquida entre pernas",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > position-sizing-by-max-loss 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda estrutura que esta trilha cobriu tem uma perda máxima: uma call ou put comprada perde no máximo o prêmio pago; uma trava de crédito ou um condor de ferro perde no máximo a largura das pontas menos o crédito recebido; a queda de um lançamento coberto é a da própria ação, menos o prêmio recolhido.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Esse número, isolado, não significa nada — só importa diante de quanto capital está por trás da decisão.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Dimensionar pela perda máxima significa fixar, antes de qualquer operação específica, a maior fração do capital declarado que uma operação pode arriscar — e então ajustar o número de lotes para que a perda máxima da estrutura, nesse tamanho, fique dentro dessa fração.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Quem nunca fixa essa regra tende a dimensionar pela quantidade de lotes que "parece certa", o que deixa passar, sem perceber, uma estrutura ruim ou uma trava larga arriscando muito mais do que qualquer outra.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O perfil de risco da Fetha (Configurações › Risco, "Capital declarado e limites") guarda exatamente isso: um capital declarado e um limite de "Perda máxima por operação", definido como um percentual desse capital. Toda operação que o simulador precifica, e toda sugestão que o radar traz, confere a própria perda máxima contra esse limite e aponta quando ele é rompido, em vez de ficar em silêncio sobre isso.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "O condor de ferro desta lição, ação a R$ 20,00: a perda máxima é R$ 0,32 por ação, R$ 32,00 por lote. Contra o perfil que a Fetha propõe antes de alguém declarar o próprio — R$ 50.000,00 de capital e um limite de 2% de perda máxima por operação —, o teto da perda de uma única operação é R$ 1.000,00, e é por essa perda por lote deste condor que esse teto se divide em 31 lotes, arredondados para baixo até um lote inteiro.",
+      "exampleId": "iron-condor",
+      "type": "payoff-example",
+    },
+    {
+      "text": "Uma estrutura com perda máxima sem limite (uma call vendida a descoberto, por exemplo) não pode ser dimensionada assim enquanto não for travada — comprar uma opção num strike mais fora do dinheiro a transforma numa trava com um pior cenário conhecido, que é exatamente por que as receitas da Fetha nunca deixam uma perna a descoberto por conta própria.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O dimensionamento pela perda máxima fixa primeiro uma fração de risco por operação, e depois ajusta os lotes para o pior cenário da estrutura caber dentro dela.",
+      "options": [
+        "Ajustar os lotes para a perda máxima caber numa fração fixa do capital",
+        "Operar o mesmo número de lotes, independente da estrutura",
+        "Apostar a maior parte do capital declarado numa operação",
+      ],
+      "prompt": "Dimensionar pela perda máxima significa:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O perfil de risco, em Configurações › Risco, guarda o capital declarado e todos os limites do perfil de risco, incluindo a perda máxima por operação.",
+      "options": [
+        "O diário de decisões",
+        "Configurações › Risco",
+        "O diagrama de payoff de cada operação",
+      ],
+      "prompt": "Na Fetha, o capital declarado e o limite de perda máxima por operação ficam em:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma perda máxima sem limite não dá ao dimensionamento nenhum pior cenário para dividir o capital, até que uma perna, como uma opção comprada num strike mais fora do dinheiro, a trave numa trava com limite.",
+      "options": [
+        "Pode ser dimensionada do mesmo jeito, uma vez estimada a perda máxima",
+        "Não pode ser dimensionada até outra perna travar o pior caso",
+        "Carrega pouco risco enquanto a ação não se move muito",
+      ],
+      "prompt": "Uma estrutura com perda máxima sem limite, como uma call vendida a descoberto:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Sem uma regra fixa de risco por operação, uma estrutura com pior cenário mais largo arrisca, sem aviso, mais capital do que outra dimensionada por sensação do mesmo jeito.",
+      "options": [
+        "Deixar uma estrutura ruim ou trava larga arriscar muito mais, sem perceber",
+        "Arriscar cerca do mesmo valor de capital, independente da estrutura",
+        "Tornar o capital declarado menos relevante para a decisão",
+      ],
+      "prompt": "Dimensionar lotes por "quantos parecem certos" em vez de pela perda máxima tende a:",
+    },
+  ],
+  "summary": "Dimensionar uma operação pelo que ela pode custar, declarado como uma fração do seu próprio capital, antes de qualquer número de uma receita importar.",
+  "title": "Dimensionamento pela perda máxima",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > put-butterfly 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Use uma borboleta com puts para a mesma visão de lateralização da borboleta com calls, centrada num preço específico, quando as puts precificam os três strikes de forma mais conveniente do que as calls. Encaixa com IV rank alto do mesmo jeito: opções mais caras deixam as duas puts vendidas do meio mais valiosas, baixando o débito líquido.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Compra de uma put no strike mais baixo.",
+        "Venda de duas puts no strike do meio, mesmo vencimento.",
+        "Compra de uma put no strike mais alto, mesmo vencimento, com a mesma distância do meio que o strike mais baixo.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Compra das puts de R$ 18,00 e R$ 22,00, venda de duas puts de R$ 20,00, ação a R$ 20,00.",
+      "exampleId": "put-butterfly",
+      "type": "payoff-example",
+    },
+    {
+      "text": "A perda máxima é o débito líquido pago, R$ 0,41 por ação (×100 por lote), mantida por completo no strike externo ou além dele, de qualquer lado; voltando em direção ao meio, ela encolhe até zero exatamente no break-even mais próximo (R$ 18,41 ou R$ 21,59), e então se torna um ganho crescente. O ganho máximo, R$ 1,59 por ação, só é alcançado se a ação terminar exatamente no strike do meio — o mesmo formato de payoff da borboleta com calls, só que com puts.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Na B3, puts sobre ações costumam ser do estilo europeu, então com menos risco de atribuição antecipada do que a versão com calls, mas três séries — as duas externas mais a do meio, dobrada — ainda precisam de liquidez real para abrir e encerrar direito em quatro contratos de opção; como na borboleta com calls, o ganho máximo inteiro só aparece com o fechamento bem travado no strike do meio.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "O Montar plano da Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita.",
+      "type": "paragraph",
+    },
+    {
+      "text": "No Fetha: essa é a receita “Borboleta com puts”.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Comprar as pontas e vender o dobro no strike do meio dá o mesmo formato de perda travada e ganho em pico, seja montado com calls ou com puts.",
+      "options": [
+        "O espelho, invertido de cabeça para baixo",
+        "O mesmo formato",
+        "Sem limite dos dois lados",
+      ],
+      "prompt": "O formato do payoff de uma borboleta com puts, comparado ao de uma borboleta com calls nos mesmos strikes, é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A maioria das puts sobre ações da B3 é do estilo europeu, exercível só no vencimento, diferente das calls americanas da borboleta com calls.",
+      "options": [
+        "Sempre atribuídas no pregão seguinte",
+        "Do estilo europeu, com menos risco de atribuição antecipada que calls",
+        "Do estilo americano só nessa estrutura",
+      ],
+      "prompt": "Na B3, as puts vendidas no meio dessa estrutura costumam ser:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Igual à borboleta com calls: a posição alcança o pico exatamente no strike do meio, onde as duas puts vendidas valem mais contra as pontas.",
+      "options": [
+        "Exatamente no strike do meio",
+        "No strike mais baixo",
+        "No strike mais alto",
+      ],
+      "prompt": "O ganho máximo numa borboleta com puts é alcançado quando a ação termina:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Mais séries significam mais custo de liquidez na entrada e na saída — aqui três, contra as duas de uma trava de duas pernas.",
+      "options": [
+        "Sempre menor",
+        "Exatamente o mesmo",
+        "Relativamente maior, já que cada série extra soma seu próprio spread de compra e venda",
+      ],
+      "prompt": "Comparado a uma trava de duas séries, o custo de abrir e encerrar uma borboleta de três séries é:",
+    },
+  ],
+  "summary": "A mesma aposta de lateralização e risco definido da borboleta com calls, montada com puts.",
+  "title": "Borboleta com puts",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > reading-a-fetha-suggestion 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Toda noite, depois do fechamento, o radar da Fetha lê cada ativo com opções líquidas contra as receitas prontas e traz à tona aquelas em que uma receita encontrou uma entrada. Cada uma vira um card de sugestão — nunca uma ordem, nunca uma promessa, só uma leitura que o radar encontrou naquela noite, para revisar com a própria receita.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Um resumo em linguagem simples lidera o card: qual receita encontrou uma entrada, em qual ativo, e o formato da aposta (um crédito para uma visão de lateralização, um débito para uma direcional, por exemplo).",
+        "Os números "Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem nenhum julgamento de probabilidade embutido. Um quarto número, "Chance de lucro" — exibido só quando a Fetha consegue calculá-la —, é a própria probabilidade do modelo de preços de terminar em lucro no vencimento, descrita como "Pelo modelo de preços, no vencimento. Não é previsão.": um resultado de modelo lido junto dos outros três, não uma promessa sobre o que a ação de fato vai fazer.",
+        ""Por que agora" conta a leitura que fez a receita disparar naquela noite — a condição de indicador ou de volatilidade implícita que ela checou, não uma previsão.",
+        ""Detalhes" abre as gregas do lote, cada uma contada como uma frase simples (direção, aceleração, tempo, volatilidade), além da calibração da própria receita quando ela já tem sugestões vencidas avaliadas — quantas das próprias sugestões passadas, já vencidas, de fato se confirmaram.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O card também confere o lote contra o perfil de risco do próprio usuário, quando um está declarado, e diz claramente se o lote fica dentro dos próprios limites — nunca em silêncio.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "A partir daí, "Ver receita" abre a definição da própria receita, e "Montar no simulador" carrega as pernas no simulador para explorar antes de se comprometer com qualquer coisa. "Montar plano" é o passo seguinte de fato, para uma sugestão que o usuário decide seguir.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Ele guarda as pernas como uma operação contemplada, com seu próprio alvo de lucro, stop e saída por vencimento, e registra automaticamente uma decisão de "Entrar" no diário (para toda receita menos a rara que não tem horizonte para datá-lo), avaliada depois contra o que de fato aconteceu.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O plano só passa a ser acompanhado e gerar alertas quando o "Executei" o liga, depois, aos preenchimentos que o usuário de fato conseguiu — esse passo não registra uma nova decisão própria, já que é o usuário agindo sobre a que já foi registrada.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma sugestão é uma leitura que o radar traz à tona todas as noites para revisão, nunca uma ordem e nunca uma promessa de resultado.",
+      "options": [
+        "Uma ordem já enviada direto à corretora, esperando para ser executada",
+        "Uma leitura que o radar encontrou naquela noite, nunca uma promessa",
+        "Uma pista forte de que a receita tem boa chance de se confirmar",
+      ],
+      "prompt": "Um card de sugestão da Fetha é melhor entendido como:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": ""Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem probabilidade embutida; "Chance de lucro", exibida só quando a Fetha consegue calculá-la, soma a probabilidade do próprio modelo de terminar em lucro no vencimento, descrita como resultado de modelo, não como previsão.",
+      "options": [
+        "Uma pista forte de que a sugestão tem boa chance de dar certo",
+        "O tamanho de lote recomendado pela própria Fetha para aquela sugestão",
+        "A probabilidade do próprio modelo de lucro no vencimento, não uma previsão",
+      ],
+      "prompt": "No card, "Arrisca", "Ganha até" e "Ganho ÷ risco" são tamanhos de resultados; "Chance de lucro", o quarto número, é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O "Por que agora" nomeia a leitura que disparou a receita naquela noite, não uma previsão do que vem a seguir.",
+      "options": [
+        "Uma previsão firme de para onde a ação vai a seguir",
+        "A leitura que fez a receita disparar naquela noite",
+        "As próprias decisões passadas do usuário naquele mesmo ativo",
+      ],
+      "prompt": "O "Por que agora" de um card de sugestão conta:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "O Montar plano guarda as pernas da sugestão como uma operação contemplada, com saídas próprias, e registra automaticamente uma decisão de "Entrar" no diário para ser avaliada depois; o acompanhamento e os alertas só começam quando o "Executei" liga o plano a preenchimentos reais.",
+      "options": [
+        "O Montar plano, que guarda as pernas e registra um "Entrar" no diário",
+        "Editar a definição da própria receita direto, ali mesmo no card",
+        "Nada em especial — a sugestão só fica ali, do jeito que chegou",
+      ],
+      "prompt": "Decidir seguir uma sugestão, na Fetha, passa por:",
+    },
+  ],
+  "summary": "O que um card de sugestão de fato mostra, e o que fazer depois que ele fizer sentido.",
+  "title": "Lendo uma sugestão da Fetha",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > reading-a-payoff-diagram 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Um gráfico de payoff mostra o lucro ou a perda (eixo vertical) contra onde a ação-objeto poderia estar (eixo horizontal). A linha mais grossa é o payoff no vencimento: o que a posição vale no último dia, para cada preço possível da ação.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "A call comprada desta lição. A linha mais grossa é o payoff no vencimento; a linha mais fina é o T+0 (“hoje”) — o que a posição já vale agora, pelo modelo, antes de chegar o vencimento.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "Numa opção comprada isolada com valor do tempo positivo, como a call desta lição, a linha de T+0 fica acima da linha de vencimento: ela ainda carrega valor do tempo que não derreteu ainda, então vale mais hoje do que seu valor intrínseco puro no vencimento (as lições de valor intrínseco vs. valor do tempo, e de theta, explicam o porquê). Conforme o vencimento se aproxima, as duas linhas se aproximam; no próprio vencimento, T+0 e a linha de vencimento são a mesma coisa. Numa estrutura com várias pontas, a ordem entre as duas linhas pode variar conforme o preço da ação, já que o valor do tempo de cada ponta derrete no seu próprio ritmo — e uma opção europeia bem dentro do dinheiro, onde exercer antecipadamente valeria algo se fosse possível, pode até ver sua linha de T+0 cair abaixo.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Break-even: onde a linha de vencimento cruza o zero. Nesta call é R$ 21,51.",
+        "Perda máxima: o pior ponto da linha de vencimento. Aqui ela está travada no prêmio pago, R$ 1,51 por ação (×100 por lote).",
+        "Ganho máximo: o melhor ponto da linha de vencimento — sem limite para cima nesta call comprada, já que a ação não tem teto.",
+      ],
+      "type": "list",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "O eixo horizontal percorre todo preço possível da ação; o eixo vertical lê o lucro ou perda em cada um.",
+      "options": [
+        "Onde a ação-objeto poderia estar",
+        "O tempo até o vencimento",
+        "A volatilidade implícita",
+      ],
+      "prompt": "No gráfico de payoff, o eixo horizontal representa:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Essa call comprada ainda carrega valor do tempo, valendo mais hoje do que seu valor puro no vencimento, então a linha de T+0 dela fica acima da linha de vencimento até esse valor do tempo acabar — nem toda posição se comporta assim (uma opção europeia bem dentro do dinheiro pode ter as duas linhas se cruzando).",
+      "options": [
+        "Abaixo dela",
+        "Exatamente em cima",
+        "Acima dela, enquanto o valor do tempo ainda não derreteu",
+      ],
+      "prompt": "Para a call comprada desta lição, a linha de T+0, comparada à linha de vencimento, fica:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Break-even é o preço da ação no qual o payoff de vencimento é exatamente zero.",
+      "options": [
+        "Onde a linha de vencimento cruza o zero",
+        "O preço do strike",
+        "O ponto mais alto da linha de vencimento",
+      ],
+      "prompt": "Break-even, no gráfico, é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Todo o valor do tempo já derreteu no vencimento, então o valor de T+0 e o payoff de vencimento se tornam a mesma linha.",
+      "options": [
+        "Estão sempre bem separadas",
+        "São a mesma coisa",
+        "Deixam de existir",
+      ],
+      "prompt": "No próprio vencimento, a linha de T+0 e a linha de vencimento:",
+    },
+  ],
+  "summary": "A linha de vencimento, a linha mais fina de hoje (T+0), e o que break-even, ganho máximo e perda máxima significam no gráfico.",
+  "title": "Lendo um gráfico de payoff",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > reading-the-series-code 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O ticker de uma série de opção é formado pela raiz do próprio ativo, geralmente com quatro letras (o EXMP3 fictício usado nos exemplos deste módulo tem raiz EXMP), seguida de uma letra que codifica o tipo da opção (call ou put) e o mês de vencimento, seguida de um número.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "As letras de A a L marcam uma call, uma letra por mês: A para janeiro, B para fevereiro, e assim até L para dezembro.",
+        "As letras de M a X marcam uma put, do mesmo jeito: M para janeiro até X para dezembro.",
+        "Uma série semanal (nos ativos que têm uma) acrescenta um sufixo de W1 a W5 dizendo em qual semana do mês ela vence, além do mesmo formato de letra e número.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "As duas séries fictícias de fevereiro deste módulo são EXMPB105 (letra B, uma call) e EXMPN105 (letra N, uma put) — mesma raiz EXMP, mesmo mês, letra de tipo diferente.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O número no final do ticker não é o preço de strike: ele só parece um. É um identificador que a B3 atribui para diferenciar séries do mesmo ativo, tipo e mês entre si, e ele nunca acompanha um evento corporativo que ajusta o strike — o strike em si é sempre um campo separado nos dados da própria opção, nunca algo para ler direto do ticker.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "c",
+      "explanation": "Uma única letra carrega duas informações ao mesmo tempo: se é call ou put, e em que mês vence.",
+      "options": [
+        "O tipo da opção (call ou put) e o mês de vencimento",
+        "O preço de strike",
+        "O setor do ativo",
+      ],
+      "prompt": "A letra no código de uma série de opção codifica:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "As letras de A a L (12, uma por mês) marcam uma call; B é a segunda letra, logo fevereiro. As letras de M a X marcam uma put do mesmo jeito.",
+      "options": [
+        "Uma put que vence em fevereiro",
+        "Uma call que vence em fevereiro",
+      ],
+      "prompt": "A série EXMPB105 deste módulo, de letra B, é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Ler esse número como strike é um erro comum; o strike sempre vem dos dados da própria opção, e só esse campo muda quando um evento corporativo o ajusta.",
+      "options": [
+        "O preço de strike, em reais",
+        "O dia do mês em que vence",
+        "Um identificador para diferenciar séries, que pode parecer um strike, mas não é",
+      ],
+      "prompt": "O número no final do código de uma série é:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Uma série semanal mantém o mesmo formato de letra e número de uma mensal e só acrescenta um sufixo de W1 a W5 para a semana em que vence.",
+      "options": [
+        "Uma segunda letra indicando o ano de vencimento",
+        "Um sufixo de W1 a W5 dizendo em qual semana do mês ela vence",
+        "O dígito de classe do próprio ativo",
+      ],
+      "prompt": "O ticker de uma série semanal, além da letra e do número usuais, acrescenta:",
+    },
+  ],
+  "summary": "A raiz do ticker, a letra de tipo e mês, e o número que não é o strike.",
+  "title": "Lendo o código de uma série de opção",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > rolling-a-position 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Rolar significa encerrar as pernas de opção de uma operação aberta e abrir uma nova operação parecida ao mesmo tempo, em vez de tratar o encerramento e a reabertura como duas decisões separadas. É uma ferramenta de gestão de posição, não uma estrutura nova: o trader mantém a mesma visão de mercado, mas muda o tempo ou os strikes em que essa visão é expressa.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Rolar para fora leva a um vencimento mais distante, nos mesmos strikes ou nos mais próximos disponíveis — mais tempo para a visão se confirmar.",
+        "Rolar para cima ou para baixo leva a novos strikes no mesmo vencimento (ou num novo) — ajustando onde ficam os próprios break-evens e o ganho máximo da estrutura conforme a ação se move.",
+        "Rolar para fora, no mesmo strike ou num próximo, segue se o tempo passando ajuda ou prejudica a posição, não só o lado dela. Um theta positivo — o tempo ajuda, geralmente numa posição vendida líquida ou a crédito — costuma rolar a crédito, já que a nova opção vendida, com vencimento mais distante, costuma custar mais do que a que acabou de ser encerrada. Um theta negativo — o tempo prejudica, geralmente numa posição comprada líquida ou a débito, mas também numa trava a crédito depois que a ação se moveu o bastante para o próprio theta virar negativo — costuma rolar a débito.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O Rolar da Fetha, hoje, leva as pernas de opção de uma operação para o próximo vencimento mensal, escolhendo para cada perna o strike negociado mais próximo do que acabou de ser encerrado — não necessariamente o mesmo strike, e uma perna isolada não tem nenhuma garantia contra terminar num strike mais baixo ou mais alto. A falta de um vencimento mensal posterior, ou a falta de qualquer série negociada do tipo (call ou put) de uma perna naquele vencimento, impede a rolagem de chegar a um plano.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "De um plano que de fato se forma, a rolagem inteira só é recusada quando duas pernas terminariam no mesmo ticker ou quando a largura entre os strikes das pernas mudaria — qualquer um dos dois transformaria, em silêncio, a estrutura mantida em outra diferente. Separadamente, a rolagem ainda pode sair impossível de precificar contra os dados do dia. A Fetha nunca monta nem envia uma ordem (ela não tem conexão com corretora): o Rolar registra, como uma única rolagem, as execuções de encerramento e de abertura que o usuário já fez em outro lugar.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Na tela de carteira, a "Agenda de rolagem" de uma operação aberta aponta uma decisão se aproximando do vencimento com uma de algumas ações: Rolar, Deixar virar pó (deixar uma opção vencer sem valor), Acompanhar (sem ação ainda) ou "Encerrar agora — risco de exercício" (quando uma perna vendida está dentro do dinheiro, ou a até 1% do preço da ação, faltando uma sessão ou menos).",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Rolar ali registra as execuções de encerramento e de abertura juntas como uma única rolagem, com seu próprio crédito ou débito líquido antes de custos.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O Montar plano, por outro lado, define de antemão o alvo de lucro, o stop e a saída por dias até o vencimento de uma receita, para todas as pernas juntas — ele decide se uma posição deve ser gerida. A rolagem é o que acontece quando essa decisão diz "mantenha a visão, mude o tempo ou os strikes", em vez de "encerre".",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma rolagem encerra as pernas de opção atuais e abre uma operação nova e parecida no mesmo movimento, em vez de tratar o encerramento e a reabertura como decisões separadas.",
+      "options": [
+        "Dobrar o número de lotes mantidos, na hora",
+        "Encerrar as pernas e abrir uma parecida ao mesmo tempo",
+        "Deixar as opções vencerem sem reagir a isso",
+      ],
+      "prompt": "Rolar uma posição significa:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Um theta positivo costuma vender uma opção mais distante que vale mais do que a que acabou de ser encerrada, um crédito; um theta negativo costuma pagar pelo valor do tempo extra, um débito — vendida líquida/crédito e comprada líquida/débito são os casos comuns, mas o theta de uma trava a crédito pode virar negativo depois que a ação se move o bastante.",
+      "options": [
+        "Se o theta é positivo (crédito) ou negativo (débito)",
+        "Geralmente um crédito, independente do tipo de posição",
+        "Geralmente um débito, independente do tipo de posição",
+      ],
+      "prompt": "Rolar uma posição para fora, nos mesmos strikes ou em strikes próximos, costuma trazer um crédito ou pagar um débito dependendo de:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Cada perna rola para o próprio strike negociado mais próximo no próximo vencimento mensal; a falta de um vencimento posterior ou de uma série negociada impede um plano de se formar; um plano que se forma só é recusado por uma mudança de largura entre os strikes das pernas ou por um ticker duplicado; e até um plano sem recusa ainda pode sair impossível de precificar contra os dados do dia — então uma perna isolada ainda pode terminar num strike diferente.",
+      "options": [
+        "Uma escolha livre de novos strikes e um novo vencimento",
+        "Uma rolagem para o próximo vencimento, no strike mais próximo, que ainda pode falhar ou ser recusada",
+        "Algo que acontece automaticamente, sem o usuário escolher nada",
+      ],
+      "prompt": "O Rolar da Fetha, hoje, é melhor descrito como:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O Montar plano define saídas de antemão para as pernas de uma receita; a rolagem é o que acontece quando o plano pede para manter a visão e mudar o tempo ou os strikes, em vez de encerrar.",
+      "options": [
+        "A mesma funcionalidade, só mostrada com dois nomes diferentes",
+        "O Montar plano existe principalmente para estruturas raramente roladas",
+        "O Montar plano decide se a posição é gerida; o Rolar age quando ela mantém a mesma visão",
+      ],
+      "prompt": "O Montar plano e o Rolar se relacionam assim:",
+    },
+  ],
+  "summary": "Encerrar uma posição e reabrir uma parecida mais adiante, em vez de simplesmente encerrar ou simplesmente deixar correr — e o que o Rolar da Fetha faz e não faz.",
+  "title": "Rolagem de uma posição",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > strike-expiry-premium 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O strike é o preço travado no contrato: é por ele que a call deixa comprar, ou a put deixa vender. No exemplo desta lição, o strike é R$ 20,00, com a ação cotada a R$ 20,00.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "O vencimento é o dia em que o contrato deixa de existir. Na B3, as opções sobre ações vencem uma vez por mês, geralmente na terceira sexta-feira (ou no pregão útil anterior, se cair em feriado).",
+        "A B3 também lista séries semanais entre as mensais, nos ativos líquidos que as têm; funcionam do mesmo jeito, só com um vencimento mais curto, de uma semana.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O prêmio é o preço da opção: R$ 1,51 por ação, pela call do exemplo desta lição, pago por quem compra a quem vende, na abertura da posição. Na B3 uma opção negocia em lotes de 100 opções (uma por ação), então o valor em dinheiro de fato é o prêmio cotado vezes 100 (e de novo vezes quantos lotes a posição tiver).",
+      "type": "paragraph",
+    },
+    {
+      "text": "De forma simples: uma call está “dentro do dinheiro” quando a ação negocia acima do strike, “no dinheiro” exatamente no strike, e “fora do dinheiro” abaixo dele (a put, ao contrário). É uma etiqueta inicial útil, não o quadro completo — Fundamentos entra mais a fundo no que isso significa para o valor do prêmio.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O strike é o preço de exercício; o prêmio é o custo, e o vencimento é a data.",
+      "options": [
+        "O preço travado no contrato",
+        "O custo da opção",
+        "O dia em que o contrato vence",
+      ],
+      "prompt": "O strike é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O ciclo mensal vence perto da terceira sexta-feira (um pregão antes, se cair em feriado); alguns ativos líquidos também têm séries semanais.",
+      "options": [
+        "Todo dia",
+        "Uma vez por mês, em torno da terceira sexta-feira",
+        "Só uma vez por ano",
+      ],
+      "prompt": "Na B3, as opções sobre ações costumam vencer:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O prêmio muda de mãos uma única vez, de quem compra para quem vende, no momento da negociação — R$ 1,51 na call desta lição.",
+      "options": [
+        "Por quem vende a quem compra, no vencimento",
+        "À B3, como uma taxa",
+        "Por quem compra a quem vende, na abertura da posição",
+      ],
+      "prompt": "O prêmio é pago:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O strike é igual ao preço do ativo neste exemplo, então a call está exatamente no dinheiro.",
+      "options": [
+        "No dinheiro (ativo no strike)",
+        "Bem dentro do dinheiro",
+        "Bem fora do dinheiro",
+      ],
+      "prompt": "Com a ação a R$ 20,00 e o strike da call em R$ 20,00, essa call está, de forma simples:",
+    },
+  ],
+  "summary": "Os três números que definem qualquer opção, e uma primeira olhada em dentro/no/fora do dinheiro.",
+  "title": "Strike, vencimento e prêmio",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > swap-and-sizing-by-risk 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Manter uma posição de forex durante a noite acumula swap (também chamado rollover): um pequeno débito ou crédito baseado na diferença de taxa de juros entre as duas moedas. No exemplo fixo desta lição, uma posição comprada de um lote padrão de EUR/USD acumula −US$ 7,10 numa noite comum — um débito aqui, embora o mesmo mecanismo credite o outro lado da operação.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Como uma operação de forex à vista se liquida dois dias úteis depois, as corretoras lançam 3 noites de swap simultaneamente no rollover de quarta-feira para cobrir a liquidação do fim de semana que fica no meio. Os padrões do Fetha seguem essa mesma convenção; neste exemplo, isso é −US$ 21,30 em vez de −US$ 7,10 de uma noite comum.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Dimensionar uma operação pelo risco significa escolher suas unidades a partir de quanto dinheiro um stop loss custaria, não de uma quantidade redonda de lotes. O dimensionamento fixed_risk do Fetha recebe uma fração do capital informado e uma distância de stop, e retorna as unidades que arriscam no máximo essa fração — incluindo o custo do próprio spread, já que a perda real de um stop também o paga — arredondando para baixo até o tamanho negociável mais próximo, de forma que o risco realizado costuma ficar um pouco abaixo da fração pedida, nunca acima.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Arriscar 1% de US$ 10.000,00 no EUR/USD com um stop de 30,0 pips e um spread de 1,0 pip dimensiona a posição em 32.000 unidades (0,32 lote), arriscando US$ 99,20 — spread incluído — se o stop for acionado, pouco abaixo da fração pedida por causa do arredondamento para baixo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O backtester do Fetha ainda não executa estratégias de forex; esse dimensionamento e essa precificação de swap estão disponíveis hoje para um plano manual, não para um backtest automatizado.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O swap é o débito ou crédito noturno que uma posição mantida acumula a partir da diferença de taxa de juros entre as duas moedas dela.",
+      "options": [
+        "Um débito ou crédito por manter uma posição durante a noite, vindo da diferença de taxa de juros entre as duas moedas",
+        "Uma taxa única cobrada só quando uma posição abre",
+        "Um imposto que a própria CVM cobra diretamente de toda corretora em cada operação de forex que ela chega a executar",
+      ],
+      "prompt": "O swap (rollover) é:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "A liquidação de dois dias de uma operação à vista cai no fim de semana, então o rollover de quarta-feira lança três noites simultaneamente para cobrir isso.",
+      "options": [
+        "Porque quarta-feira sempre tem o triplo da diferença de taxa de juros",
+        "Para cobrir a liquidação do fim de semana da operação à vista",
+        "Porque as corretoras arredondam para cima todas as cobranças que incidem nas quartas-feiras",
+      ],
+      "prompt": "Por que um rollover de quarta-feira costuma lançar três noites de swap de uma vez?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O fixed_risk dimensiona uma posição a partir de uma fração do capital informado e de uma distância de stop para que a perda no stop fique dentro dessa fração.",
+      "options": [
+        "Uma quantidade redonda de lotes padrão",
+        "Uma fração do capital informado e a distância do stop",
+        "Apenas o tamanho mínimo de operação estabelecido pela própria corretora para o par",
+      ],
+      "prompt": "O dimensionamento de uma operação pelo risco (fixed_risk) escolhe as unidades a partir de:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Essa fração e distância de stop dimensionam a posição em 32.000 unidades = 0,32 lote.",
+      "options": [
+        "32.000 unidades (0,32 lote)",
+        "100.000 unidades (1,00 lote)",
+        "1.000 unidades (0,01 lote)",
+      ],
+      "prompt": "No exemplo desta lição, arriscar 1% de US$ 10.000,00 com um stop de 30,0 pips dimensiona a posição em:",
+    },
+  ],
+  "summary": "O débito ou crédito que uma posição de forex mantida acumula durante a noite, por que o rollover de quarta-feira lança três noites simultaneamente, e como dimensionar uma posição a partir de uma fração de risco e de uma distância de stop em vez de uma quantidade redonda de lotes.",
+  "title": "Swap, a quarta-feira tripla e dimensionamento pelo risco",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > the-decision-journal-and-scoring 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Uma decisão não registrada é uma decisão que a própria memória de um trader pode reescrever depois, geralmente a seu favor. O Diário da Fetha registra toda decisão de um usuário como exatamente um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o que se sabia naquele momento, para que exista um histórico independente de como o resultado é lembrado depois.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Salvar um plano (Montar plano) guarda suas pernas e regras de saída e registra automaticamente um Entrar, para toda receita menos a rara que não tem horizonte para datá-lo; o plano só passa a ser acompanhado e gerar alertas quando o "Executei" o liga aos preenchimentos que o usuário de fato conseguiu.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Confirmar uma rolagem não registra nenhuma decisão própria, já que uma rolagem é a Fetha registrando preenchimentos que o usuário já executou em outro lugar, não uma decisão nova; e deixar uma operação vencer sem valor não é, por si só, um tipo de decisão.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Uma análise de IA entra no mesmo diário quando carrega uma previsão checável: uma afirmação que nomeia uma direção (o ativo fechando acima ou abaixo de algum nível — o próprio spot, um break-even, um ponto do próprio payoff) e um horizonte (uma semana, um mês, três meses ou o vencimento). O modelo nunca escreve o número em si; ele só nomeia qual fato já calculado quer dizer e o quanto, em palavras, julga provável aquela direção.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Uma crítica sem essa previsão — a maioria das críticas de backtest, por exemplo — ainda é guardada e exibida, só nunca avaliada como confirmada ou não.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A probabilidade declarada da previsão mapeia para uma confiança fixa (0,60, 0,75 ou 0,90); na própria sessão de horizonte da previsão, o motor confere se o ativo de fato fechou do lado afirmado e calcula um escore de Brier contra essa confiança. Um único escore de Brier não distingue habilidade de sorte — uma previsão confiante ainda pode acertar por acaso uma vez.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "Só a média do escore de Brier entre muitas previsões avaliadas, lida ao lado do painel de "calibração da IA" abaixo, diz se uma probabilidade declarada de fato vem acompanhando a taxa de acerto realizada. A IA nunca avalia a si mesma: só o motor lê o resultado realizado, depois do fato, contra o que a previsão já tinha dito antes dele.",
+      "tone": "info",
+      "type": "callout",
+    },
+    {
+      "text": "O histórico mantém as avaliações de decisões e as de análises separadas de propósito: taxa de acerto, calibração e resultado financeiro ficam sobre as próprias decisões do usuário, enquanto um painel separado de "calibração da IA" mostra a taxa de acerto e o escore de Brier médio das análises, detalhados por probabilidade declarada contra a taxa de acerto de fato naquela probabilidade.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Ler o próprio histórico, não a descrição abstrata de uma receita, é o que diz se o hábito de seguir um certo tipo de sugestão de fato vem compensando.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O diário registra toda decisão, como um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o próprio contexto daquele momento.",
+      "options": [
+        "Toda decisão, com o que se sabia naquele momento",
+        "Só as operações que terminaram com lucro",
+        "Só análises de IA, não as próprias decisões do usuário",
+      ],
+      "prompt": "O diário de decisões da Fetha registra:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O modelo nomeia uma direção, um horizonte e o caminho de um fato já existente; ele nunca escreve um número próprio.",
+      "options": [
+        "Um resultado certo, afirmado com alta confiança",
+        "Uma direção e um horizonte nomeando um fato já calculado",
+        "Um preço-alvo digitado à mão que o próprio modelo inventa",
+      ],
+      "prompt": "A previsão checável de uma análise de IA é escrita como:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Só o motor avalia uma previsão, depois do fato, contra o resultado realizado no próprio horizonte da previsão; a IA nunca avalia a si mesma.",
+      "options": [
+        "O próprio modelo de IA que escreveu a análise originalmente",
+        "Ninguém — as análises simplesmente não são avaliadas",
+        "O motor, lendo o resultado depois do fato",
+      ],
+      "prompt": "Quem confere se a previsão de uma análise de fato se confirmou no próprio horizonte?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O histórico mantém os dois tipos de avaliação separados de propósito, com a calibração da própria IA exibida no próprio painel.",
+      "options": [
+        "Separadas: taxa de acerto e resultado para decisões, painel próprio para a IA",
+        "Fundidas numa única taxa de acerto, com pouca distinção",
+        "Geralmente idênticas, já que uma supostamente causa a outra",
+      ],
+      "prompt": "No histórico, as avaliações de decisões e de análises são:",
+    },
+  ],
+  "summary": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como a Fetha avalia cada uma contra o que de fato aconteceu.",
+  "title": "O diário de decisões e a avaliação",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > the-forex-week 1`] = `
+{
+  "blocks": [
+    {
+      "text": "O forex fica aberto 24 horas, 5 dias: a negociação roda sem parar do domingo à noite até a sexta à noite, horário de Nova York, porque, enquanto um centro financeiro fecha o dia, outro está só começando em algum lugar do mundo.",
+      "type": "paragraph",
+    },
+    {
+      "text": "O módulo de forex do Fetha trata as 17h de Nova York como a linha entre um dia de negociação e o seguinte: o candle diário de um par se fecha nesse horário e o próximo já abre logo depois, igual a qualquer virada de pregão no app.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Sydney abre a semana, o primeiro pregão relevante depois da pausa do fim de semana.",
+        "Tóquio vem a seguir, somando a liquidez do próprio pregão asiático principal.",
+        "Londres vem depois, normalmente o pregão isoladamente mais ativo.",
+        "Nova York fecha o dia, e sua sobreposição com o próprio fim de pregão de Londres costuma ser o trecho mais líquido do dia inteiro.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O mercado fica fechado no fim de semana: não há negociação da sexta à noite até o domingo à noite, horário de Nova York. Notícias ainda podem acontecer nessa pausa, então um par pode abrir no domingo num preço bem diferente de onde fechou na sexta — um gap, sem negociação no meio para suavizá-lo. O módulo de forex do Fetha também trata 25 de dezembro e 1º de janeiro como dias fechados, então o gráfico não tem barras nessas duas datas.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "O Fetha data o candle diário de forex pela convenção do dia forex, fechando às 17h de Nova York.",
+      "options": [
+        "À meia-noite de Nova York",
+        "Às 17h de Nova York",
+        "Quando o pregão de Londres fecha",
+      ],
+      "prompt": "O módulo de forex do Fetha considera que o dia de negociação termina:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O fim do pregão de Londres se sobrepõe ao começo do de Nova York, normalmente o trecho mais líquido do dia.",
+      "options": [
+        "Sydney",
+        "Tóquio",
+        "Londres",
+      ],
+      "prompt": "Qual pregão costuma se sobrepor a Nova York no trecho mais líquido do dia?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Enquanto o pregão de um centro financeiro termina, outro está abrindo em outro lugar, então a semana roda sem intervalo do domingo à noite até a sexta à noite, horário de Nova York.",
+      "options": [
+        "Sem interrupção do domingo à noite até a sexta à noite, horário de Nova York",
+        "Só durante o horário comercial local de cada região, com intervalos entre eles",
+        "Num horário fixo definido por uma única bolsa central",
+      ],
+      "prompt": "A negociação de forex, ao longo da semana, roda:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Notícias podem acontecer no fim de semana fechado, sem negociação para suavizá-las, então a abertura de domingo pode dar um gap em relação ao fechamento de sexta.",
+      "options": [
+        "Ficar parado, porque o preço é congelado",
+        "Dar um gap para um nível bem diferente, já que não houve negociação no meio",
+        "Só se mover se um banco central intervier diretamente",
+      ],
+      "prompt": "Como o mercado fica fechado no fim de semana, o preço de um par entre o fechamento de sexta e a abertura de domingo pode:",
+    },
+  ],
+  "summary": "O forex opera o tempo todo, do domingo à noite até a sexta à noite, horário de Nova York; os pregões que formam essa semana, e por que o fim de semana pode deixar um gap no preço.",
+  "title": "A semana do forex",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > theta-and-time-decay 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Theta é a grega que mede quanto o valor justo de uma opção muda por pregão, tudo o mais mantido igual — o preço da ação, a volatilidade, as taxas. Para uma opção comprada, theta é negativo: cada pregão que passa sem mais nada se mover corrói, em silêncio, um pouco do valor do tempo — exatamente o que a divisão intrínseco vs. tempo da lição anterior está contando para trás.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "A call comprada desta lição, a cerca de sete semanas do vencimento: a linha mais fina de T+0 já fica acima da linha grossa de vencimento mesmo com a ação parada em R$ 20,00 — essa diferença é valor do tempo, e o theta vai corroendo essa diferença, pregão a pregão.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "No instante de hoje, o theta desta call diz que um lote inteiro (100 opções) perde cerca de R$ 2,09 de valor justo só para o próximo pregão, com a ação parada em R$ 20,00 e nada mais mudando. Isso é uma leitura do modelo num instante, não uma promessa — o theta real do próximo pregão depende de onde a ação e a volatilidade dela estiverem até lá.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A corrosão não é uma linha reta: é lenta com meses ainda pela frente e acelera nas últimas semanas antes do vencimento, mais rápida numa opção que está no dinheiro. Quanto mais perto do vencimento, mais o theta trabalha contra uma posição comprada que ainda não se moveu.",
+      "tone": "warning",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Theta isola a passagem do tempo, mantendo fixos o preço da ação, a volatilidade e as taxas.",
+      "options": [
+        "Quanto o valor justo de uma opção muda por pregão, tudo o mais mantido igual",
+        "Quanto a ação se move por pregão",
+        "O preço do strike da opção",
+      ],
+      "prompt": "Theta mede:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Uma opção comprada perde valor do tempo conforme os pregões passam sem nada mais se mover, então o theta dela é negativo.",
+      "options": [
+        "Zero",
+        "Positivo",
+        "Negativo",
+      ],
+      "prompt": "Para uma opção comprada, o theta geralmente é:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A corrosão do tempo não é linear: acelera nas últimas semanas antes do vencimento, principalmente numa opção no dinheiro.",
+      "options": [
+        "Acelerar, mais rápido no dinheiro",
+        "Ficar perfeitamente constante",
+        "Desacelerar e parar",
+      ],
+      "prompt": "A corrosão pelo theta, conforme o vencimento se aproxima, tende a:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "O theta é uma fotografia num instante de precificação; a corrosão real do próximo pregão depende de onde a ação e a volatilidade de fato ficarem.",
+      "options": [
+        "Uma perda garantida para todo pregão futuro",
+        "Uma leitura do modelo só para o próximo pregão, com o preço da ação e a volatilidade de hoje mantidos fixos",
+        "O prêmio inteiro da opção",
+      ],
+      "prompt": "Uma leitura de theta do modelo hoje, como o R$ 2,09 desta lição, é melhor entendida como:",
+    },
+  ],
+  "summary": "Todo dia que passa sem a ação se mover custa, para uma opção comprada, um pouco do seu valor do tempo.",
+  "title": "Theta: o tempo comendo o prêmio",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > vega-and-iv-changes 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Vega é a grega que mede quanto o valor justo de uma opção muda para cada ponto de volatilidade implícita, mantidos iguais o preço da ação e o tempo. Diferente de delta, que esta trilha mostrou como uma razão pura (gama mede a rapidez com que essa razão muda), vega é dinheiro — reais por lote, por ponto de volatilidade implícita.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Toda opção comprada, call ou put, tem vega positivo: uma volatilidade implícita mais rica deixa a opção mais valiosa, uma mais barata a deixa menos valiosa.",
+      "type": "paragraph",
+    },
+    {
+      "caption": "A call comprada desta lição, ação a R$ 20,00: o vega dela é R$ 3,00 por lote, por ponto de volatilidade implícita, positivo — uma opção comprada é uma aposta de que a volatilidade implícita, não só a ação, se move a seu favor.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "Vender uma opção inverte o sinal: o vega de uma call vendida é o da call comprada, com o sinal trocado — −R$ 3,00 por lote, por ponto aqui. Uma posição montada em boa parte com opções vendidas é "short volatility": ela lucra conforme a volatilidade implícita cai, mesmo com a ação parada, e uma alta repentina na volatilidade implícita a machuca do mesmo jeito que um movimento da ação contra o strike vendido machucaria.",
+      "type": "paragraph",
+    },
+    {
+      "text": ""IV crush" nomeia uma queda forte na volatilidade implícita logo depois que o evento que a estava precificando — um resultado trimestral, um anúncio esperado — se resolve, com a ação se movendo ou não. Uma opção comprada antes desse evento pode perder valor só pela queda na volatilidade, mesmo que a aposta direcional na ação se confirme; quem vendeu o prêmio, por outro lado, está posicionado justamente para essa queda.",
+      "tone": "warning",
+      "type": "callout",
+    },
+    {
+      "text": "É a mesma leitura relativa que a lição de IV rank já nomeou: uma receita que compra prêmio direto (uma compra de call, um straddle comprado) quer IV rank baixo, um vega mais barato para assumir; uma receita que vende prêmio (uma trava de alta com puts, um condor de ferro) quer IV rank alto, já que uma volatilidade implícita mais rica é exatamente o que ela está posicionada para ver cair.",
+      "type": "paragraph",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "O vega isola a sensibilidade à volatilidade implícita, mantendo fixos o preço da ação e o tempo.",
+      "options": [
+        "Quanto a ação precisa se mover para alcançar o strike",
+        "Mudança no valor justo por ponto de volatilidade implícita",
+        "O próprio tempo restante até o vencimento da opção",
+      ],
+      "prompt": "O vega mede:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Uma opção comprada ganha valor conforme a volatilidade implícita sobe, o que é um vega positivo.",
+      "options": [
+        "Positivo",
+        "Zero",
+        "Negativo",
+      ],
+      "prompt": "Uma call ou put comprada tem vega geralmente:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "O IV crush é a volatilidade implícita despencando depois que o evento incerto que ela precificava já passou, independentemente de onde a ação em si termina.",
+      "options": [
+        "Uma alta forte e súbita no preço da ação logo depois de um resultado",
+        "Uma queda forte na volatilidade implícita após o evento se resolver",
+        "Uma alta forte e súbita na própria taxa livre de risco",
+      ],
+      "prompt": ""IV crush" nomeia:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Vender prêmio compensa mais quando a volatilidade implícita está rica em relação ao normal recente deste ativo, e posicionada para cair.",
+      "options": [
+        "IV rank baixo",
+        "Volatilidade implícita abaixo do normal da ação",
+        "IV rank alto",
+      ],
+      "prompt": "Uma receita que vende prêmio direto, como um condor de ferro, tende a procurar por:",
+    },
+  ],
+  "summary": "Vega diz quanto o valor justo de uma opção muda quando a volatilidade implícita se move, não a ação em si — e por que comprar e vender prêmio são apostas opostas nisso.",
+  "title": "Vega: quando a própria volatilidade implícita se move",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > what-is-an-option 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Uma opção é um contrato entre duas partes sobre uma ação: quem compra paga um prêmio pelo direito de fazer algo mais tarde (comprar ou vender aquela ação por um preço fixo), e quem vende recebe esse prêmio em troca da obrigação correspondente, caso quem comprou decida exercer o direito.",
+      "type": "paragraph",
+    },
+    {
+      "text": "A comparação de sempre é com um seguro: você paga um prêmio hoje por uma proteção que talvez nunca use. Se o que você segurou nunca acontece, o prêmio simplesmente se perde — e é exatamente assim que funciona uma opção comprada que vence sem valor.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Quem compra (titular) paga o prêmio e fica com um direito: exercer ou deixar vencer.",
+        "Quem vende (lançador) recebe o prêmio e assume uma obrigação: atender ao exercício de quem comprou, se ele acontecer.",
+      ],
+      "type": "list",
+    },
+    {
+      "caption": "Uma call comprada no fictício EXMP3, cotado a R$ 20,00: pagando um prêmio de R$ 1,51 pelo direito de comprar depois. Não importa o quanto a ação caia, a perda para no prêmio pago.",
+      "exampleId": "long-call",
+      "type": "payoff-example",
+    },
+    {
+      "text": "O prêmio acima é um preço inventado, de um mercado fictício criado para esta lição, nunca uma cotação real. Já o ponto de equilíbrio, a perda máxima e o gráfico não são inventados: o motor de cálculo da própria Fetha os calcula a partir desse prêmio.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "b",
+      "explanation": "Quem compra paga um prêmio por um direito, nunca por uma obrigação; a obrigação é de quem vendeu a opção.",
+      "options": [
+        "Um direito, que pode ser exercido ou não",
+        "Uma obrigação de comprar ou vender a ação",
+        "A posse da ação-objeto",
+      ],
+      "prompt": "O que uma opção dá a quem a compra?",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Quem vende (lançador) recebe o prêmio de quem compra, na abertura da posição, em troca de assumir a obrigação.",
+      "options": [
+        "Quem compra (titular)",
+        "Quem vende (lançador)",
+        "A B3, como uma taxa",
+      ],
+      "prompt": "Quem recebe o prêmio?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "Assim como o prêmio de um seguro, ele não é devolvido: fica com quem vendeu desde a abertura da posição, exercendo ou não quem comprou.",
+      "options": [
+        "Ele é devolvido",
+        "Ele é transferido para o próximo contrato",
+        "Ele fica com quem o recebeu",
+      ],
+      "prompt": "Na comparação com seguro, o que acontece com o prêmio se o evento segurado nunca ocorre?",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "A perda de uma opção comprada para no prêmio pago, não importa o quanto a ação se mova contra a posição.",
+      "options": [
+        "R$ 1,51, o prêmio pago",
+        "Um valor sem limite superior",
+        "O valor integral da ação-objeto",
+      ],
+      "prompt": "Comprando a call do exemplo desta lição, qual é o máximo que se pode perder?",
+    },
+  ],
+  "summary": "Um contrato que dá um direito, não uma obrigação, pago com um prêmio.",
+  "title": "O que é uma opção",
+}
+`;
+
+exports[`the lesson catalog and its content files > pins every lesson's resolved pt-BR content, so drift in text or numbers fails the test > what-is-forex 1`] = `
+{
+  "blocks": [
+    {
+      "text": "Forex é o mercado em que uma moeda é negociada contra outra. Um par como EUR/USD tem uma moeda base (EUR) e uma moeda de cotação (USD); o preço diz quantas unidades da moeda de cotação compram uma unidade da moeda base.",
+      "type": "paragraph",
+    },
+    {
+      "text": "Comprar um par significa comprar a moeda base e vender a moeda de cotação ao mesmo tempo; vender o par faz o contrário. As duas pontas se movem juntas numa única decisão — o preço de um par nunca é sobre apenas uma das duas moedas isolada.",
+      "type": "paragraph",
+    },
+    {
+      "items": [
+        "Bancos e outras instituições financeiras, que negociam e liquidam fluxos de moeda para os próprios clientes e entre si.",
+        "Empresas com uma conta a pagar ou a receber em outra moeda, que operam forex principalmente para proteger essa exposição, não para especular com ela.",
+        "Fundos e outros investidores profissionais, tomando uma visão direcional ou relativa entre moedas.",
+        "Bancos centrais, administrando a própria moeda como parte da política monetária.",
+        "Investidores de varejo, que chegam ao mercado de forma indireta, por meio de uma corretora, não diretamente.",
+      ],
+      "type": "list",
+    },
+    {
+      "text": "O forex é descentralizado: não tem uma bolsa única nem um preço oficial único. A negociação acontece diretamente entre as partes, no mercado de balcão, e cada corretora cota o próprio preço para um par — por isso duas corretoras podem mostrar preços um pouco diferentes para o mesmo par, no mesmo momento.",
+      "tone": "info",
+      "type": "callout",
+    },
+  ],
+  "quiz": [
+    {
+      "correctOptionId": "a",
+      "explanation": "A moeda base do par EUR/USD é o EUR; o preço diz quantas unidades da moeda de cotação (USD) compram uma unidade dela.",
+      "options": [
+        "Moeda base",
+        "Moeda de cotação",
+        "Moeda de liquidação",
+      ],
+      "prompt": "Num par como EUR/USD, o EUR é a:",
+    },
+    {
+      "correctOptionId": "b",
+      "explanation": "Comprar um par significa comprar a moeda base e vender a moeda de cotação na mesma decisão, não em duas operações separadas.",
+      "options": [
+        "Vender a moeda base e comprar a moeda de cotação",
+        "Comprar a moeda base e vender a moeda de cotação, ao mesmo tempo",
+        "Apostar na própria taxa de juros da moeda de cotação, sem nenhuma moeda sendo de fato negociada",
+      ],
+      "prompt": "Comprar um par significa:",
+    },
+    {
+      "correctOptionId": "c",
+      "explanation": "Empresas normalmente usam o forex para proteger um fluxo futuro conhecido em outra moeda, não para especular com ele.",
+      "options": [
+        "Registrar esse recebível numa bolsa de valores",
+        "Especular sobre a próxima decisão de política do banco central",
+        "Proteger o risco de moeda daquele recebimento futuro",
+      ],
+      "prompt": "Uma empresa que vai receber um pagamento em outra moeda normalmente opera forex para:",
+    },
+    {
+      "correctOptionId": "a",
+      "explanation": "De balcão significa que a negociação acontece direto entre as partes, sem uma bolsa central, então a cotação de cada corretora pode diferir um pouco da de outra.",
+      "options": [
+        "Não existe uma bolsa única nem um preço oficial; cada corretora cota o próprio preço",
+        "Só bancos centrais têm permissão para definir um preço para ele",
+        "As operações só podem ser encerradas num balcão dentro de uma agência bancária",
+      ],
+      "prompt": "O forex ser "de balcão" significa que:",
+    },
+  ],
+  "summary": "O mercado em que moedas são negociadas umas contra as outras, quem participa dele, e por que não existe um preço oficial único.",
+  "title": "O que é o mercado forex",
+}
+`;

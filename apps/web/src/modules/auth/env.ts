@@ -63,6 +63,16 @@ export function readE2EInstrumentsRecordingsDirectory(
   return readOptionalEnvValue(env, "E2E_B3_INSTRUMENTS_DIR")?.trim() || undefined;
 }
 
+// CI's e2e job serves forex bars from a synthetic series and lets a cookie set the forex clock
+// (docs/adr/0090 section 15). Never against production, by deployment or by database: a replayed
+// series would fill a real user's cache and a cookie would move a real user's clock.
+export function readE2EForexReplay(env: AuthEnv = process.env): boolean {
+  if (isProductionDeployment(env) || isProductionDatabaseHost(env)) {
+    return false;
+  }
+  return readOptionalEnvValue(env, "E2E_FOREX_REPLAY") === "1";
+}
+
 // The manual ingestion trigger's allowlist (#51): comma-separated, trimmed
 // and lower-cased so "Owner@Example.com, other@example.com" and
 // "owner@example.com,other@example.com" mean the same thing. Unset or empty

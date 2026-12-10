@@ -11,6 +11,7 @@ const timeframeMinutes: Record<Timeframe, number | null> = {
   "15m": 15,
   "30m": 30,
   "60m": 60,
+  "240m": 240,
   D1: null,
 };
 

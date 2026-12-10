@@ -45,7 +45,7 @@ const en = {
     options: {
       workspace: {
         label: "Workspace",
-        description: "Side rail with the six destinations, market bar in the header.",
+        description: "Side rail with the destinations, market bar in the header.",
       },
       studio: {
         label: "Studio",
@@ -59,6 +59,55 @@ const en = {
       },
     },
   },
+  suggestionDensityPicker: {
+    title: "Suggestions",
+    subtitle: "How Today's suggestions and the radar list show each suggestion.",
+    options: {
+      full: {
+        label: "Full",
+        description: "One card per suggestion, with its chart and lot open at a glance.",
+      },
+      compact: {
+        label: "Compact",
+        description:
+          "One line per suggestion, with a small chart; open a row to see its full card.",
+      },
+    },
+  },
+  suggestionArchive: {
+    title: "Seen suggestions",
+    subtitle:
+      "Take a suggestion off Today's suggestions, for you only, once you have seen it for a while.",
+    toggle: "Archive the suggestions I have already seen",
+    toggleHint: "The delay counts from the first time a suggestion shows on your screen.",
+    delayLabel: "Take a suggestion off the panel after",
+    amountLabel: "How many",
+    unitLabel: "Unit",
+    units: { minutes: "minutes", hours: "hours", days: "days", weeks: "weeks" },
+    unitsOne: { minutes: "minute", hours: "hour", days: "day", weeks: "week" },
+    duration: {
+      minutes: (amount: string, one: boolean) => `${amount} ${one ? "minute" : "minutes"}`,
+      hours: (amount: string, one: boolean) => `${amount} ${one ? "hour" : "hours"}`,
+      days: (amount: string, one: boolean) => `${amount} ${one ? "day" : "days"}`,
+      weeks: (amount: string, one: boolean) => `${amount} ${one ? "week" : "weeks"}`,
+    },
+    presetsLabel: "Shortcuts",
+    save: "Save",
+    saving: "Saving…",
+    saved: "Saved.",
+    invalidAmount: "Use a whole number, 1 or more.",
+    tooLong: "The longest is 1 year.",
+    exampleLabel: "Example",
+    seenNow: "Seen now",
+    leaves: "Leaves the panel",
+    stays: "Stays on the panel",
+    noDelay: "no delay",
+    at: (day: string, time: string) => `${day} at ${time}`,
+    privacy:
+      "While this is on, Fetha records when each suggestion first shows on your screen; turning it off erases that record. An archived suggestion keeps its own page, and you can still decide on it while it is open.",
+    off: "Off: every open suggestion stays on the panel, and nothing about what you see is recorded.",
+    failed: "Could not save. Try again.",
+  },
   settings: {
     title: "Settings",
     overline: "Account",
@@ -67,6 +116,7 @@ const en = {
       aparencia: "Appearance",
       risco: "Risk",
       ia: "AI",
+      forex: "Forex",
       conta: "Account",
       administracao: "Administration",
     },
@@ -122,7 +172,7 @@ const ptBR = {
     options: {
       workspace: {
         label: "Workspace",
-        description: "Barra lateral com os seis destinos, barra de mercado no cabeçalho.",
+        description: "Barra lateral com os destinos, barra de mercado no cabeçalho.",
       },
       studio: {
         label: "Studio",
@@ -136,6 +186,54 @@ const ptBR = {
       },
     },
   },
+  suggestionDensityPicker: {
+    title: "Sugestões",
+    subtitle: "Como as sugestões de hoje e a lista do radar mostram cada sugestão.",
+    options: {
+      full: {
+        label: "Completas",
+        description: "Um card por sugestão, com o gráfico e o lote já abertos.",
+      },
+      compact: {
+        label: "Compactas",
+        description:
+          "Uma linha por sugestão, com um gráfico pequeno; abra a linha para ver o card completo.",
+      },
+    },
+  },
+  suggestionArchive: {
+    title: "Sugestões já vistas",
+    subtitle: "Tira de Sugestões de hoje, só para você, a sugestão que você já viu há algum tempo.",
+    toggle: "Arquivar as sugestões que eu já vi",
+    toggleHint: "O prazo conta da primeira vez que a sugestão aparece na sua tela.",
+    delayLabel: "Tirar a sugestão do quadro depois de",
+    amountLabel: "Quantos",
+    unitLabel: "Unidade",
+    units: { minutes: "minutos", hours: "horas", days: "dias", weeks: "semanas" },
+    unitsOne: { minutes: "minuto", hours: "hora", days: "dia", weeks: "semana" },
+    duration: {
+      minutes: (amount: string, one: boolean) => `${amount} ${one ? "minuto" : "minutos"}`,
+      hours: (amount: string, one: boolean) => `${amount} ${one ? "hora" : "horas"}`,
+      days: (amount: string, one: boolean) => `${amount} ${one ? "dia" : "dias"}`,
+      weeks: (amount: string, one: boolean) => `${amount} ${one ? "semana" : "semanas"}`,
+    },
+    presetsLabel: "Atalhos",
+    save: "Salvar",
+    saving: "Salvando…",
+    saved: "Salvo.",
+    invalidAmount: "Use um número inteiro, de 1 para cima.",
+    tooLong: "O máximo é 1 ano.",
+    exampleLabel: "Exemplo",
+    seenNow: "Vista agora",
+    leaves: "Sai do quadro",
+    stays: "Continua no quadro",
+    noDelay: "sem prazo",
+    at: (day: string, time: string) => `${day} às ${time}`,
+    privacy:
+      "Com a opção ligada, o Fetha guarda quando cada sugestão apareceu na sua tela pela primeira vez; desligar apaga esse registro. A sugestão arquivada continua com a página dela, e você ainda pode decidir sobre ela enquanto estiver aberta.",
+    off: "Desligado: toda sugestão aberta continua no quadro, e nada do que você vê é guardado.",
+    failed: "Não deu para salvar. Tente de novo.",
+  },
   settings: {
     title: "Configurações",
     overline: "Conta",
@@ -144,6 +242,7 @@ const ptBR = {
       aparencia: "Aparência",
       risco: "Risco",
       ia: "IA",
+      forex: "Forex",
       conta: "Conta",
       administracao: "Administração",
     },

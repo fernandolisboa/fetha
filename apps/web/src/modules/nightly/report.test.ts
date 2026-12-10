@@ -35,8 +35,24 @@ function baseOutcome(): NightlyJobOutcome {
       decisionsSkipped: 0,
       errors: [{ decisionId: "someone-elses-decision-id", kind: "engine_error:boom" }],
     },
+    fundamentals: null,
     radar: null,
     suggestionScoring: { asOfSession: "2026-09-08", scored: 1, skipped: 2, errors: 1 },
+    researchScoring: { asOfSession: "2026-09-08", scored: 4, skipped: 0, errors: 2 },
+    planSignalScoring: {
+      usersEvaluated: 1,
+      usersSkipped: 0,
+      signalsWritten: 2,
+      signalsCleared: 1,
+      errors: 0,
+    },
+    rebalances: {
+      portfoliosEvaluated: 3,
+      portfoliosSkipped: 1,
+      proposalsWritten: 1,
+      empty: 1,
+      errors: 1,
+    },
     analysisScoring: {
       asOfSession: "2026-09-08",
       usersScored: 0,
@@ -118,9 +134,25 @@ describe("buildNightlyRunReport", () => {
         decisionsSkipped: 0,
         errorCount: 1,
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: { analysesScored: 0, usersSkipped: 0, analysesSkipped: 0, errorCount: 1 },
       suggestionScoring: { scored: 1, skipped: 2, errorCount: 1 },
+      researchScoring: { scored: 4, skipped: 0, errorCount: 2 },
+      planSignalScoring: {
+        usersEvaluated: 1,
+        usersSkipped: 0,
+        signalsWritten: 2,
+        signalsCleared: 1,
+        errorCount: 0,
+      },
+      rebalances: {
+        portfoliosEvaluated: 3,
+        portfoliosSkipped: 1,
+        proposalsWritten: 1,
+        empty: 1,
+        errorCount: 1,
+      },
       sentiment: {
         labels: {
           status: "ran",
@@ -175,6 +207,20 @@ describe("buildNightlyRunReport", () => {
 
     expect(report).toMatchObject({
       sources: [{ source: "sgs", status: "pending", rowCount: 0 }],
+    });
+    expect(nightlyRunReportSchema.safeParse(report).success).toBe(true);
+  });
+
+  it("shows the CVM statements source with its rows and skipped rows (#408)", () => {
+    const outcome = baseOutcome();
+    outcome.sources = [
+      { source: "cvm_fundamentals", skipped: false, rowCount: 2758, skippedRows: 1 },
+    ];
+
+    const report = buildNightlyRunReport(outcome);
+
+    expect(report).toMatchObject({
+      sources: [{ source: "cvm_fundamentals", status: "ok", rowCount: 2758, skippedRows: 1 }],
     });
     expect(nightlyRunReportSchema.safeParse(report).success).toBe(true);
   });
@@ -263,5 +309,68 @@ describe("buildNightlyRunReport radar step", () => {
         errorCount: 2,
       },
     });
+  });
+});
+
+describe("buildNightlyRunReport fundamentals step", () => {
+  it("keeps the snapshot's status, counts and closed-vocabulary error (#409)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      fundamentals: {
+        session: "2026-09-08",
+        status: "failed",
+        companies: 0,
+        computed: 0,
+        error: "invalid_input",
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      fundamentals: { status: "failed", companies: 0, computed: 0, error: "invalid_input" },
+    });
+  });
+
+  it("records a snapshot kept because a newer one is stored (#409)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      fundamentals: {
+        session: "2026-09-08",
+        status: "superseded",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      fundamentals: { status: "superseded", error: null },
+    });
+  });
+
+  it("records an empty reading as a failure with its own error (#409)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      fundamentals: {
+        session: "2026-09-08",
+        status: "failed",
+        companies: 0,
+        computed: 0,
+        error: "empty_universe",
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      fundamentals: { status: "failed", error: "empty_universe" },
+    });
+  });
+
+  it("still parses a run recorded before the step existed", () => {
+    const older = Object.fromEntries(
+      Object.entries(buildNightlyRunReport(baseOutcome())).filter(
+        ([key]) => key !== "fundamentals",
+      ),
+    );
+
+    expect(nightlyRunReportSchema.safeParse(older).success).toBe(true);
   });
 });

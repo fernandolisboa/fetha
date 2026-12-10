@@ -20,7 +20,7 @@ import {
   testAnthropicApiKeyAction,
 } from "./actions";
 import { AiSettingsRepository } from "./ai-settings-repository";
-import { readBetterAuthSecret } from "./env";
+import { readBetterAuthSecret } from "@/lib/secret-box";
 
 const createdEmails: string[] = [];
 

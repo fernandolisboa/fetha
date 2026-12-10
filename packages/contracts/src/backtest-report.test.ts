@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backtestCheckpointSchema, backtestRunSchema } from "./backtest-report";
+import { backtestCheckpointSchema, backtestRunSchema, noteCodeSchema } from "./backtest-report";
 
 function centavos(value: number) {
   return value;
@@ -185,6 +185,26 @@ describe("backtestRunSchema", () => {
       },
     };
     expect(backtestRunSchema.parse(withNotes)).toEqual(withNotes);
+  });
+
+  // #383: a row persisted by an engine before 0.20.0 can carry
+  // `adjustment_not_applied` (#377); the engine never emits it from 0.20.0 on, but the code
+  // stays in the schema's own vocabulary so such a row still parses.
+  it("parses a stored run carrying the retired adjustment_not_applied note code", () => {
+    const withLegacyNote = {
+      ...run,
+      notes: [{ code: "adjustment_not_applied", message: "x" }],
+    };
+    expect(backtestRunSchema.parse(withLegacyNote)).toEqual(withLegacyNote);
+  });
+
+  it.each([
+    "forex_costs_simplified",
+    "intrabar_stop_assumed",
+    "swap_rounded_to_zero",
+    "missing_bars",
+  ])("knows the forex backtest note code %s (ADR-0089)", (code) => {
+    expect(noteCodeSchema.parse(code)).toBe(code);
   });
 
   it("rejects an operation with an unknown status", () => {

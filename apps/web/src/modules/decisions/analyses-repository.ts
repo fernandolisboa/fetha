@@ -1,23 +1,26 @@
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import {
   analysisInputsSchema,
-  analysisSubjectKindSchema,
+  analysisObjectKindSchema,
   confidenceSchema,
   storedAnalysisOutputSchema,
   analysisOutlookClaimSchema,
   type AnalysisInputs,
+  type AnalysisObjectKind,
   type AnalysisSubjectKind,
   type Confidence,
+  type ForexResearchOutput,
+  type ResearchOutput,
   type SessionDate,
   type StoredAnalysisOutput,
   type AnalysisOutlookClaim,
 } from "@fetha/contracts";
 
-import type { Database, Transaction } from "@/db/client";
+import type { Database, Executor, Transaction } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import type { AnalysisReason } from "./analysis-reason";
-import { analysisRequests, analysisResults } from "./schema";
+import { analysisRequests, analysisResults, analysisScores } from "./schema";
 
 export const MONTHLY_ANALYSIS_CAP = 50;
 
@@ -51,7 +54,7 @@ export interface AnalysisClaim {
 
 export interface CompleteAnalysisInput {
   outcome: AnalysisOutcome;
-  output: StoredAnalysisOutput | null;
+  output: StoredAnalysisOutput | ResearchOutput | ForexResearchOutput | null;
   reason: AnalysisReason | null;
   model: string | null;
   inputTokens: number | null;
@@ -70,7 +73,7 @@ export interface LatestAcceptedAnalysis {
 
 // An accepted analysis as the journal lists it (docs/adr/0058).
 export interface JournalAnalysis extends LatestAcceptedAnalysis {
-  subjectKind: AnalysisSubjectKind;
+  subjectKind: AnalysisObjectKind;
   subjectId: string;
   claim: AnalysisClaim | null;
 }
@@ -152,8 +155,14 @@ export class AnalysesRepository extends UserScopedRepository {
     });
   }
 
-  async complete(requestId: string, result: CompleteAnalysisInput): Promise<void> {
-    await this.db.insert(analysisResults).values({
+  // `executor` lets a caller write the result in a transaction of its own, so a research's rows
+  // and its result land together or not at all (docs/adr/0076).
+  async complete(
+    requestId: string,
+    result: CompleteAnalysisInput,
+    executor: Database | Transaction = this.db,
+  ): Promise<void> {
+    await executor.insert(analysisResults).values({
       userId: this.userId,
       requestId,
       outcome: result.outcome,
@@ -198,7 +207,7 @@ export class AnalysesRepository extends UserScopedRepository {
   }
 
   async latestAccepted(
-    subjectKind: AnalysisSubjectKind,
+    subjectKind: AnalysisObjectKind,
     subjectIds: readonly string[],
   ): Promise<Map<string, LatestAcceptedAnalysis>> {
     if (subjectIds.length === 0) return new Map();
@@ -257,15 +266,64 @@ export class AnalysesRepository extends UserScopedRepository {
           eq(analysisResults.userId, this.userId),
         ),
       )
-      .where(and(eq(analysisRequests.userId, this.userId), eq(analysisResults.outcome, "accepted")))
+      .where(
+        and(
+          eq(analysisRequests.userId, this.userId),
+          eq(analysisResults.outcome, "accepted"),
+          // A research is not an analysis of one object: the journal shows it in its own panel
+          // (docs/adr/0076).
+          ne(analysisRequests.subjectKind, "research"),
+        ),
+      )
       .orderBy(desc(analysisRequests.requestedAt))
       .limit(JOURNAL_ANALYSIS_LIMIT);
 
     return rows.map((row) => ({
       ...toLatestAccepted(row),
-      subjectKind: analysisSubjectKindSchema.parse(row.subjectKind),
+      subjectKind: analysisObjectKindSchema.parse(row.subjectKind),
       subjectId: row.subjectId,
       claim: toAnalysisClaim(row),
     }));
+  }
+
+  // docs/adr/0085 "Rename, archive, delete": a deleted paper portfolio takes the analyses of its
+  // operations with it, in the caller's transaction (scores and results first: both reference
+  // the request with no action on delete).
+  async discardForPaperOperations(
+    operationIds: readonly string[],
+    executor: Executor,
+  ): Promise<void> {
+    if (operationIds.length === 0) return;
+    const requestIds = (
+      await executor
+        .select({ id: analysisRequests.id })
+        .from(analysisRequests)
+        .where(
+          and(
+            eq(analysisRequests.userId, this.userId),
+            eq(analysisRequests.subjectKind, "held_operation"),
+            inArray(analysisRequests.subjectId, [...operationIds]),
+          ),
+        )
+    ).map((row) => row.id);
+    if (requestIds.length === 0) return;
+    await executor
+      .delete(analysisScores)
+      .where(
+        and(eq(analysisScores.userId, this.userId), inArray(analysisScores.requestId, requestIds)),
+      );
+    await executor
+      .delete(analysisResults)
+      .where(
+        and(
+          eq(analysisResults.userId, this.userId),
+          inArray(analysisResults.requestId, requestIds),
+        ),
+      );
+    await executor
+      .delete(analysisRequests)
+      .where(
+        and(eq(analysisRequests.userId, this.userId), inArray(analysisRequests.id, requestIds)),
+      );
   }
 }

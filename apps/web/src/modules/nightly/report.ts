@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { safeDbErrorMessage } from "@/db/pg-error";
+import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
@@ -47,6 +48,28 @@ const suggestionScoringReportSchema = z.object({
   errorCount: z.number().int().nonnegative(),
 });
 
+const researchScoringReportSchema = z.object({
+  scored: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+});
+
+const planSignalScoringReportSchema = z.object({
+  usersEvaluated: z.number().int().nonnegative(),
+  usersSkipped: z.number().int().nonnegative(),
+  signalsWritten: z.number().int().nonnegative(),
+  signalsCleared: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+});
+
+const rebalancesReportSchema = z.object({
+  portfoliosEvaluated: z.number().int().nonnegative(),
+  portfoliosSkipped: z.number().int().nonnegative(),
+  proposalsWritten: z.number().int().nonnegative(),
+  empty: z.number().int().nonnegative(),
+  errorCount: z.number().int().nonnegative(),
+});
+
 const sentimentReportSchema = z.object({
   labels: z.object({
     status: z.enum(["off", "ran", "failed"]),
@@ -63,12 +86,19 @@ const sentimentReportSchema = z.object({
     deferred: z.number().int().nonnegative(),
   }),
   provider: z.object({
-    status: z.enum(["off", "ran", "rate_limited", "failed"]),
+    status: z.enum(["off", "ran", "budget_spent", "rate_limited", "failed"]),
     refreshed: z.number().int().nonnegative(),
     articles: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
     deferred: z.number().int().nonnegative(),
   }),
+});
+
+const fundamentalsReportSchema = z.object({
+  status: z.enum(["ok", "deadline", "superseded", "failed"]),
+  companies: z.number().int().nonnegative(),
+  computed: z.number().int().nonnegative(),
+  error: z.enum(fundamentalsSnapshotErrors).nullable(),
 });
 
 const radarReportSchema = z.object({
@@ -98,8 +128,16 @@ const completedReportSchema = z.object({
   analysisScoring: analysisScoringReportSchema,
   // Optional: runs stored before docs/adr/0067 have no such field.
   suggestionScoring: suggestionScoringReportSchema.optional(),
+  // Optional: runs stored before docs/adr/0076 have no such field.
+  researchScoring: researchScoringReportSchema.optional(),
+  // Optional: runs stored before ticket #381 have no such field.
+  planSignalScoring: planSignalScoringReportSchema.optional(),
+  // Optional: runs stored before docs/adr/0093 have no such field.
+  rebalances: rebalancesReportSchema.optional(),
   // Absent from runs recorded before #310.
   sentiment: sentimentReportSchema.optional(),
+  // Absent from runs recorded before #409.
+  fundamentals: fundamentalsReportSchema.nullable().optional(),
   radar: radarReportSchema.nullable(),
 });
 
@@ -169,11 +207,38 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
       skipped: outcome.suggestionScoring.skipped,
       errorCount: outcome.suggestionScoring.errors,
     },
+    researchScoring: {
+      scored: outcome.researchScoring.scored,
+      skipped: outcome.researchScoring.skipped,
+      errorCount: outcome.researchScoring.errors,
+    },
+    planSignalScoring: {
+      usersEvaluated: outcome.planSignalScoring.usersEvaluated,
+      usersSkipped: outcome.planSignalScoring.usersSkipped,
+      signalsWritten: outcome.planSignalScoring.signalsWritten,
+      signalsCleared: outcome.planSignalScoring.signalsCleared,
+      errorCount: outcome.planSignalScoring.errors,
+    },
+    rebalances: {
+      portfoliosEvaluated: outcome.rebalances.portfoliosEvaluated,
+      portfoliosSkipped: outcome.rebalances.portfoliosSkipped,
+      proposalsWritten: outcome.rebalances.proposalsWritten,
+      empty: outcome.rebalances.empty,
+      errorCount: outcome.rebalances.errors,
+    },
     sentiment: {
       labels: { ...outcome.sentiment.labels },
       newsTone: { ...outcome.sentiment.newsTone },
       provider: { ...outcome.sentiment.provider },
     },
+    fundamentals: outcome.fundamentals
+      ? {
+          status: outcome.fundamentals.status,
+          companies: outcome.fundamentals.companies,
+          computed: outcome.fundamentals.computed,
+          error: outcome.fundamentals.error,
+        }
+      : null,
     radar: outcome.radar
       ? {
           status: outcome.radar.status,

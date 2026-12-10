@@ -1,0 +1,162 @@
+{
+  "id": "leverage-and-margin",
+  "version": 1,
+  "minutes": 4,
+  "title": {
+    "en": "Leverage and margin",
+    "pt": "Alavancagem e margem"
+  },
+  "summary": {
+    "en": "How leverage lets a position exceed the cash behind it, and how Fetha's forex pricing computes the margin a broker would require, at the ESMA-style retail defaults.",
+    "pt": "Como a alavancagem permite que uma posição exceda o caixa por trás dela, e como a precificação de forex do Fetha calcula a margem que uma corretora exigiria, nos padrões de varejo do tipo ESMA."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Leverage lets a trader control a position larger than the cash put up as margin. Fetha's forex pricing defaults to the ESMA-style retail caps: {{forex.leverageMajor}}:1 for a major pair, {{forex.leverageOther}}:1 for others — a margin rate of {{forex.marginRateMajor}} and {{forex.marginRateOther}} respectively.",
+        "pt": "A alavancagem permite controlar uma posição maior que o caixa colocado como margem. A precificação de forex do Fetha usa por padrão os limites de varejo do tipo ESMA: {{forex.leverageMajor}}:1 para um par principal, {{forex.leverageOther}}:1 para os demais — uma taxa de margem de {{forex.marginRateMajor}} e {{forex.marginRateOther}}, respectivamente."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Required margin is the notional exposure times that rate. A standard lot of EUR/USD (entered at {{forex.eurusdEntry}}) is a major pair, so it needs {{forex.marginRequiredEurUsdStandard}} of margin at the default leverage.",
+        "pt": "A margem exigida é a exposição notional multiplicada por essa taxa. Um lote padrão de EUR/USD (cotado a {{forex.eurusdEntry}}) é um par principal, então precisa de {{forex.marginRequiredEurUsdStandard}} de margem na alavancagem padrão."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "A pair outside the major list, such as AUD/USD (entered at {{forex.audusdEntry}}), gets the lower default leverage and a higher margin rate: a standard lot needs {{forex.marginRequiredAudUsdStandard}}.",
+        "pt": "Um par fora da lista de principais, como o AUD/USD (cotado a {{forex.audusdEntry}}), recebe a alavancagem padrão menor e uma taxa de margem maior: um lote padrão precisa de {{forex.marginRequiredAudUsdStandard}}."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "text": {
+        "en": "Higher leverage means a smaller adverse move wipes a larger share of the account — the next lesson works through exactly that.",
+        "pt": "Alavancagem mais alta significa que um movimento adverso menor apaga uma parcela maior da conta — a próxima lição trabalha isso em detalhes."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "The default leverage Fetha's forex pricing applies to a major pair is:",
+        "pt": "A alavancagem padrão que a precificação de forex do Fetha aplica a um par principal é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": { "en": "{{forex.leverageOther}}:1", "pt": "{{forex.leverageOther}}:1" }
+        },
+        {
+          "id": "b",
+          "text": { "en": "{{forex.leverageMajor}}:1", "pt": "{{forex.leverageMajor}}:1" }
+        },
+        { "id": "c", "text": { "en": "1:1", "pt": "1:1" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "A major pair defaults to {{forex.leverageMajor}}:1 leverage, the ESMA-style retail cap.",
+        "pt": "Um par principal usa por padrão alavancagem de {{forex.leverageMajor}}:1, o limite de varejo do tipo ESMA."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "AUD/USD, not on the major list, defaults to a margin rate of:",
+        "pt": "O AUD/USD, fora da lista de principais, usa por padrão uma taxa de margem de:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": { "en": "{{forex.marginRateMajor}}", "pt": "{{forex.marginRateMajor}}" }
+        },
+        {
+          "id": "b",
+          "text": { "en": "{{forex.marginRateOther}}", "pt": "{{forex.marginRateOther}}" }
+        },
+        { "id": "c", "text": { "en": "0%", "pt": "0%" } }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "A pair outside the major list defaults to the {{forex.leverageOther}}:1 leverage, a margin rate of {{forex.marginRateOther}}.",
+        "pt": "Um par fora da lista de principais usa por padrão alavancagem de {{forex.leverageOther}}:1 e uma taxa de margem de {{forex.marginRateOther}}."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "Required margin is computed as:",
+        "pt": "A margem exigida é calculada como:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "The notional exposure times the margin rate",
+            "pt": "A exposição notional multiplicada pela taxa de margem"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "A fixed amount the CVM sets for every pair",
+            "pt": "Um valor fixo que a CVM define para todo par"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "The spread times the number of lots",
+            "pt": "O spread multiplicado pela quantidade de lotes"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Required margin is the position's own notional exposure times its margin rate.",
+        "pt": "A margem exigida é a exposição notional da posição multiplicada pela sua taxa de margem."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "A standard lot of EUR/USD in this lesson's example needs how much margin at the default leverage?",
+        "pt": "Um lote padrão de EUR/USD no exemplo desta lição precisa de quanta margem na alavancagem padrão?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "{{forex.marginRequiredAudUsdStandard}}",
+            "pt": "{{forex.marginRequiredAudUsdStandard}}"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "{{forex.pipValueEurUsdStandard}}",
+            "pt": "{{forex.pipValueEurUsdStandard}}"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "{{forex.marginRequiredEurUsdStandard}}",
+            "pt": "{{forex.marginRequiredEurUsdStandard}}"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "At the default leverage, a standard lot of EUR/USD needs {{forex.marginRequiredEurUsdStandard}} of margin.",
+        "pt": "Na alavancagem padrão, um lote padrão de EUR/USD precisa de {{forex.marginRequiredEurUsdStandard}} em margem."
+      }
+    }
+  ]
+}

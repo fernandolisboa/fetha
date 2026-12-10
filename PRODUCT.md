@@ -38,8 +38,10 @@ strategy read-only with every registered user, who copies it to use it.
 A shared book of recipes (complete strategy definitions chosen by the move the user expects) can
 be started on any asset in one click. Every night the radar reads every liquid optionable
 underlying against those recipes, and each match the engine can price for one standard lot
-becomes a suggestion, in Fetha's own voice: "Uma trava de alta com calls em PETR4 cabe agora."
-Suggestions are the same for every user, ordered by a market fact (traded series), never by a
+becomes a suggestion, titled "Trava de alta com calls em PETR4" with Fetha's own voice right
+under it: "Você paga R$ 1,98 e ganha até R$ 5,00 se VALE3 fechar entre R$ 14,25 e R$ 16,80 em
+16/01/2027. Fora dessa faixa, perde até R$ 26,98." Suggestions are the same for every user,
+ordered by a market fact (traded series), never by a
 score; each can be answered with a decision, analysed, tested or opened in the builder, and is
 scored at expiry so the user sees how Fetha's own suggestions age. A suggestion can be wrong.
 
@@ -53,7 +55,9 @@ are the primary reading surface; numbers and charts share one visual language.
 On demand, one object at a time (a signal, an operation, a strategy with its backtest, a
 suggestion), reasoning over engine outputs only: thesis, counter-thesis, key risks, max loss,
 break-evens, invalidation conditions, confidence with justification and, for a suggestion, a
-verdict in words (enter, wait, do not enter). The AI never picks or ranks suggestions. Every
+verdict in words (enter, wait, do not enter). The AI never ranks or orders suggestions. The
+exception to "one object at a time" is a research, the one call behind "Obter sugestões": it reads
+the set of ideas the engine re-checked and gives each a closed verdict, nothing else. Every
 analysis and every recorded decision goes to a journal that is scored at its horizon (outcome,
 thesis accuracy, counterfactual for "do not enter"), so the user sees their own track record, the
 AI's calibration and how Fetha's suggestions aged.
@@ -63,6 +67,30 @@ AI's calibration and how Fetha's suggestions aged.
 Fills entered by hand or imported from the spreadsheet B3's investor area exports, grouped into
 operations, marked to market, with exercise and expiry outcomes proposed on expiry dates. No
 broker connection, no order execution.
+
+## Forex study module
+
+An optional module for studying currency pairs (EUR/USD, USD/JPY...) with the same honesty as the
+B3 side. The user brings their own data key (Twelve Data's free plan, or an OANDA demo or live
+token for two-sided prices and each pair's rules); without one the module only explains itself.
+Hourly bars are fetched on demand, never by a nightly job, within the provider's quota, and the
+history grows to 24 months per pair over a few refreshes. Twelve Data's free data feeds
+computations only and is never charted.
+
+The desk at `/forex` shows, per pair, the latest close, the day's change and a reading (trend, RSI,
+ATR in pips); a study account the user sets (account currency, capital, risk per operation,
+leverage, slippage, spreads); the reference strategies (trend following, Donchian breakout, mean
+reversion), each with its rules, its sources, its evidence ("evidência fraca" said in words) and
+where it departs from the source; and a risk notice that is always on screen: leveraged forex
+loses money for most retail traders (ESMA, 2018), and no forex or CFD offer is registered with
+the CVM. "Buscar recomendações" runs signal checks for each enabled strategy × pair and shows the
+sized ideas; each idea is stored and scored by the engine at its own exit, and a record shows how
+they aged, with a count per reason and an average pnl per idea (ADR-0090). An optional AI verdict
+on the ideas is a next step.
+
+What it is not: no order, no broker connection, no real money. The study account is fictitious
+and every figure is the engine's. On desktop a "Forex" entry joins the navigation once the user
+has saved a key; the command search and the forex lessons in Aprender link to it for everyone.
 
 ## Core screens
 
@@ -83,6 +111,8 @@ broker connection, no order execution.
 8. Decision journal with scores and calibration.
 9. Settings: declared capital and risk profile, provider token, layout (Workspace or
    Studio) and theme (Instrumento, Terminal, Amplo, Grafite, Ouro Negro, Fósforo, Papel), sharing, data export, account deletion.
+10. Forex desk (`/forex`): pairs with their readings, the study account, the reference strategies
+    and their pages, the risk notice.
 
 Later: strategy comparison, fills import from brokerage notes, audit log view.
 

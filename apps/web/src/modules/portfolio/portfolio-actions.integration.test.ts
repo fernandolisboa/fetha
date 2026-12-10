@@ -4,6 +4,7 @@ import path from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -48,6 +49,11 @@ vi.mock("@/modules/auth", async () => {
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
+async function realId(): Promise<string> {
+  if (!currentUser) throw new Error("test setup: no session");
+  return (await realPortfolio(getDb(), currentUser)).id;
+}
+
 const {
   confirmSettlementAction,
   deleteFillAction,
@@ -57,7 +63,6 @@ const {
   ungroupOperationAction,
 } = await import("./portfolio-actions");
 const { countLiveOpenOperations, loadPortfolio } = await import("./portfolio-service");
-const { PortfolioRepository } = await import("./portfolio-repository");
 
 const createdEmails: string[] = [];
 const seededUnderlyings: string[] = [];
@@ -291,7 +296,7 @@ describe("importFillsAction", () => {
     const form = new FormData();
     form.set("file", fixtureFile());
     await importFillsAction(form);
-    const repository = new PortfolioRepository(getDb(), owner);
+    const repository = await realLedger(getDb(), owner);
     const pending = (await repository.listFills()).find((fill) => fill.ticker === "PETRJ320");
     expect(pending?.expiry).toBeNull();
 
@@ -355,6 +360,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
 
     expect(
       await recordFillAction({
+        portfolioId: await realId(),
         ticker: "zzzz9",
         side: "buy",
         quantity: 100,
@@ -365,6 +371,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     ).toEqual({ status: "error", error: "unknown_instrument" });
     expect(
       await recordFillAction({
+        portfolioId: await realId(),
         ticker: market.underlying,
         side: "buy",
         quantity: 100,
@@ -394,6 +401,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     ]);
     expect(
       await recordFillAction({
+        portfolioId: await realId(),
         ticker: "IBOV11",
         side: "buy",
         quantity: 1,
@@ -408,33 +416,66 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       { ticker: market.call, side: "sell", price: "1,50", costs: "" },
       { ticker: market.otherCall, side: "sell", price: "1,50", costs: "" },
     ]) {
-      expect(await recordFillAction({ ...input, quantity: 100, session: tradeDay })).toEqual({
+      expect(
+        await recordFillAction({
+          portfolioId: await realId(),
+          ...input,
+          quantity: 100,
+          session: tradeDay,
+        }),
+      ).toEqual({
         status: "ok",
       });
     }
 
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     const stock = fills.find((fill) => fill.ticker === market.underlying);
     const call = fills.find((fill) => fill.ticker === market.call);
     const otherCall = fills.find((fill) => fill.ticker === market.otherCall);
     if (!stock || !call || !otherCall) throw new Error("fills not recorded");
     expect(call).toMatchObject({ assetClass: "option", expiry: market.expiry });
 
-    expect(await groupFillsAction({ fillIds: [stock.id, call.id], operationId: null })).toEqual({
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: [stock.id, call.id],
+        operationId: null,
+      }),
+    ).toEqual({
       status: "ok",
     });
 
-    const beforeOpening = await loadPortfolio(getDb(), owner, closeOf(market.sessions[1] ?? ""));
+    const beforeOpening = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[1] ?? ""),
+    );
     expect(beforeOpening.valuation).toMatchObject({ ok: true });
     expect(beforeOpening.operations[0]?.valuation).toBeNull();
 
-    const beforeExpiry = await loadPortfolio(getDb(), owner, closeOf(market.sessions[4] ?? ""));
-    expect(await countLiveOpenOperations(getDb(), owner, closeOf(market.sessions[4] ?? ""))).toBe(
-      1,
+    const beforeExpiry = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[4] ?? ""),
     );
-    expect(await countLiveOpenOperations(getDb(), owner, closeOf(market.sessions[8] ?? ""))).toBe(
-      0,
-    );
+    expect(
+      await countLiveOpenOperations(
+        getDb(),
+        owner,
+        await realPortfolio(getDb(), owner),
+        closeOf(market.sessions[4] ?? ""),
+      ),
+    ).toBe(1);
+    expect(
+      await countLiveOpenOperations(
+        getDb(),
+        owner,
+        await realPortfolio(getDb(), owner),
+        closeOf(market.sessions[8] ?? ""),
+      ),
+    ).toBe(0);
     expect(beforeExpiry.cash).toBe(-300_000 - 500 + 15_000 + 15_000);
     expect(beforeExpiry.valuation).toMatchObject({ ok: true });
     expect(beforeExpiry.positions.map((row) => row.holding.ticker).sort()).toEqual(
@@ -452,13 +493,25 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     expect(stale?.valuation?.stale).toEqual({ session: tradeDay });
     expect(stale?.fairValue).not.toBeNull();
     expect(beforeExpiry.operations[0]?.valuation).not.toBeNull();
+    // The payoff at expiry against the entry prices: bought at 30,00, call sold at 1,50 on strike
+    // 32, so at most (32 − 30 + 1,50) × 100 and even at 28,50.
+    const payoff = beforeExpiry.operations[0]?.entryPayoff;
+    if (payoff?.kind !== "priced") throw new Error("expected the entry payoff to be priced");
+    expect(payoff.pricing.maxGain).toBe(35_000);
+    expect(payoff.pricing.breakEvens.map(Number)).toEqual([28.5]);
+    expect(beforeOpening.operations[0]?.entryPayoff).toEqual({ kind: "unpriced" });
     expect(beforeExpiry.pendingSettlements).toEqual([]);
     if (!beforeExpiry.valuation?.ok || !beforeExpiry.greeks) throw new Error("expected greeks");
     const engineTotals = beforeExpiry.valuation.value.totals.greeks;
     expect(Number(beforeExpiry.greeks.delta)).toBeLessThan(Number(engineTotals.delta));
     expect(Number(beforeExpiry.greeks.vega)).toBeLessThan(Number(engineTotals.vega));
 
-    const afterExpiry = await loadPortfolio(getDb(), owner, closeOf(market.sessions[8] ?? ""));
+    const afterExpiry = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[8] ?? ""),
+    );
     expect(afterExpiry.expiredHoldings.map((entry) => entry.holding.ticker)).toEqual([
       market.otherCall,
     ]);
@@ -473,6 +526,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
 
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [
           {
@@ -488,6 +542,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     ).toEqual({ status: "error", error: "invalid_choice" });
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [
           {
@@ -503,6 +558,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     ).toEqual({ status: "ok" });
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [
           {
@@ -517,7 +573,12 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       }),
     ).toEqual({ status: "error", error: "not_found" });
 
-    const settled = await loadPortfolio(getDb(), owner, closeOf(market.sessions[9] ?? ""));
+    const settled = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[9] ?? ""),
+    );
     expect(settled.operations[0]?.operation).toMatchObject({
       status: "expired",
       closedAt: market.expiry,
@@ -527,15 +588,27 @@ describe("the portfolio from fills to a confirmed settlement", () => {
 
     const expired = settled.expiredHoldings[0];
     if (!expired) throw new Error("expected the ungrouped expired call");
-    expect(await groupFillsAction({ fillIds: expired.fillIds, operationId: null })).toEqual({
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: expired.fillIds,
+        operationId: null,
+      }),
+    ).toEqual({
       status: "ok",
     });
-    const regrouped = await loadPortfolio(getDb(), owner, closeOf(market.sessions[9] ?? ""));
+    const regrouped = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[9] ?? ""),
+    );
     const worthless = regrouped.pendingSettlements[0];
     if (!worthless?.proposal) throw new Error("expected a second proposal");
     expect(worthless.proposal.legs[0]?.outcome).toBe("expired_worthless");
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: worthless.operation.id,
         choices: [
           {
@@ -549,7 +622,12 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         ],
       }),
     ).toEqual({ status: "ok" });
-    const done = await loadPortfolio(getDb(), owner, closeOf(market.sessions[9] ?? ""));
+    const done = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(market.sessions[9] ?? ""),
+    );
     expect(done.expiredHoldings).toEqual([]);
     expect(done.pendingSettlements).toEqual([]);
   });
@@ -633,6 +711,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
 
     expect(
       await recordFillAction({
+        portfolioId: await realId(),
         ticker: optionTicker,
         side: "buy",
         quantity: 1,
@@ -642,14 +721,25 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       }),
     ).toEqual({ status: "ok" });
 
-    const fills = await new PortfolioRepository(db, owner).listFills();
+    const fills = await (await realLedger(db, owner)).listFills();
     const openingFill = fills.find((fill) => fill.ticker === optionTicker);
     if (!openingFill) throw new Error("expected the opening fill");
-    expect(await groupFillsAction({ fillIds: [openingFill.id], operationId: null })).toEqual({
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: [openingFill.id],
+        operationId: null,
+      }),
+    ).toEqual({
       status: "ok",
     });
 
-    const afterExpiry = await loadPortfolio(db, owner, closeOf(expiry));
+    const afterExpiry = await loadPortfolio(
+      db,
+      owner,
+      await realPortfolio(db, owner),
+      closeOf(expiry),
+    );
     const [pending] = afterExpiry.pendingSettlements;
     if (!pending?.proposal) throw new Error("expected a settlement proposal");
     const leg = pending.proposal.legs.find((candidate) => candidate.leg.ticker === optionTicker);
@@ -657,12 +747,15 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     expect(leg?.cashSettlementValue).toBe(2000);
     expect(leg?.fills).toEqual([]);
 
-    const beforeCash = (await loadPortfolio(db, owner, closeOf(expiry))).cash;
+    const beforeCash = (
+      await loadPortfolio(db, owner, await realPortfolio(db, owner), closeOf(expiry))
+    ).cash;
     // ADR-0062: the same conflict guard as the quantity one (#271 review round 1 item 8), for a
     // cash-settled leg's own cash flow: a stale figure (as if the dialog read a different
     // close) is refused rather than settled against.
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [
           {
@@ -678,6 +771,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     ).toEqual({ status: "error", error: "conflict" });
     expect(
       await confirmSettlementAction({
+        portfolioId: await realId(),
         operationId: pending.operation.id,
         choices: [
           {
@@ -692,7 +786,12 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       }),
     ).toEqual({ status: "ok" });
 
-    const settled = await loadPortfolio(db, owner, closeOf(sessions[4] ?? expiry));
+    const settled = await loadPortfolio(
+      db,
+      owner,
+      await realPortfolio(db, owner),
+      closeOf(sessions[4] ?? expiry),
+    );
     expect(settled.positions.map((row) => row.holding.ticker)).toEqual([]);
     // The opening premium (R$ 193,05) was already booked by the recorded fill; the
     // settlement itself adds only the R$ 20,00 cash-settlement value, never a stock fill.
@@ -706,6 +805,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     const other = await seedMarket();
     for (const ticker of [market.underlying, other.underlying]) {
       await recordFillAction({
+        portfolioId: await realId(),
         ticker,
         side: "buy",
         quantity: 100,
@@ -714,19 +814,36 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         costs: "",
       });
     }
-    const fills = await new PortfolioRepository(getDb(), owner).listFills();
+    const fills = await (await realLedger(getDb(), owner)).listFills();
     expect(
-      await groupFillsAction({ fillIds: fills.map((fill) => fill.id), operationId: null }),
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
     ).toEqual({ status: "error", error: "mixed_underlyings" });
 
     const [first] = fills;
     if (!first) throw new Error("fixture setup failed");
-    expect(await groupFillsAction({ fillIds: [first.id], operationId: null })).toEqual({
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: [first.id],
+        operationId: null,
+      }),
+    ).toEqual({
       status: "ok",
     });
-    expect(await deleteFillAction(first.id)).toEqual({ status: "error", error: "not_found" });
-    const [operation] = await new PortfolioRepository(getDb(), owner).listOperations();
-    expect(await ungroupOperationAction(operation?.id)).toEqual({ status: "ok" });
-    expect(await deleteFillAction(first.id)).toEqual({ status: "ok" });
+    expect(await deleteFillAction({ portfolioId: await realId(), id: first.id })).toEqual({
+      status: "error",
+      error: "not_found",
+    });
+    const [operation] = await (await realLedger(getDb(), owner)).listOperations();
+    expect(
+      await ungroupOperationAction({ portfolioId: await realId(), id: operation?.id }),
+    ).toEqual({ status: "ok" });
+    expect(await deleteFillAction({ portfolioId: await realId(), id: first.id })).toEqual({
+      status: "ok",
+    });
   });
 });

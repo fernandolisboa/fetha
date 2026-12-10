@@ -61,6 +61,10 @@ export const heldOperationDecisionInputsSchema = z.strictObject({
   openedAt: sessionDateSchema,
   legs: z.array(contemplatedLegSchema.extend({ entryPrice: decimalStringSchema })).min(1),
   fillIds: z.array(z.string().min(1)).min(1),
+  // docs/adr/0085 "Paper decisions are scored apart": a decision on a paper operation is scored
+  // like any other but kept out of the real track record. Absent on decisions recorded before paper
+  // portfolios existed, which were all on the real portfolio.
+  portfolioKind: z.enum(["real", "paper"]).optional(),
 });
 export type HeldOperationDecisionInputs = z.infer<typeof heldOperationDecisionInputsSchema>;
 
@@ -81,10 +85,18 @@ export const suggestionDecisionInputsSchema = z.strictObject({
 });
 export type SuggestionDecisionInputs = z.infer<typeof suggestionDecisionInputsSchema>;
 
+// docs/adr/0076: the research idea as the user saw it, one standard lot at the engine's own leg
+// prices at the research's newest close (`session`), which scoring reads as the entry.
+export const researchIdeaDecisionInputsSchema = suggestionDecisionInputsSchema.extend({
+  originKind: z.literal("research_idea"),
+});
+export type ResearchIdeaDecisionInputs = z.infer<typeof researchIdeaDecisionInputsSchema>;
+
 export const decisionInputsSchema = z.discriminatedUnion("originKind", [
   signalDecisionInputsSchema,
   operationDecisionInputsSchema,
   heldOperationDecisionInputsSchema,
   suggestionDecisionInputsSchema,
+  researchIdeaDecisionInputsSchema,
 ]);
 export type DecisionInputs = z.infer<typeof decisionInputsSchema>;

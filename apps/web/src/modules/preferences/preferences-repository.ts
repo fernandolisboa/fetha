@@ -4,6 +4,12 @@ import { preferences } from "./schema";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { layoutSchema, type Layout } from "./layout";
+import {
+  DEFAULT_ARCHIVE_MINUTES,
+  storedSuggestionArchive,
+  type SuggestionArchive,
+} from "./suggestion-archive";
+import { suggestionDensitySchema, type SuggestionDensity } from "./suggestion-density";
 import { themeSchema, type Theme } from "./theme";
 
 export interface Preferences {
@@ -12,6 +18,8 @@ export interface Preferences {
   railCollapsed: boolean;
   tourDismissed: boolean;
   assetTourDismissed: boolean;
+  suggestionArchive: SuggestionArchive;
+  suggestionDensity: SuggestionDensity;
 }
 
 const defaults: Preferences = {
@@ -20,6 +28,8 @@ const defaults: Preferences = {
   railCollapsed: false,
   tourDismissed: false,
   assetTourDismissed: false,
+  suggestionArchive: { enabled: false, afterMinutes: DEFAULT_ARCHIVE_MINUTES },
+  suggestionDensity: suggestionDensitySchema.parse(undefined),
 };
 
 export class PreferencesRepository extends UserScopedRepository {
@@ -28,9 +38,12 @@ export class PreferencesRepository extends UserScopedRepository {
       .select({
         theme: preferences.theme,
         layout: preferences.layout,
+        suggestionDensity: preferences.suggestionDensity,
         railCollapsed: preferences.railCollapsed,
         tourDismissedAt: preferences.tourDismissedAt,
         assetTourDismissedAt: preferences.assetTourDismissedAt,
+        suggestionArchiveEnabled: preferences.suggestionArchiveEnabled,
+        suggestionArchiveAfterMinutes: preferences.suggestionArchiveAfterMinutes,
       })
       .from(preferences)
       .where(eq(preferences.userId, this.userId))
@@ -42,12 +55,20 @@ export class PreferencesRepository extends UserScopedRepository {
 
     const parsedTheme = themeSchema.safeParse(row.theme);
     const parsedLayout = layoutSchema.safeParse(row.layout);
+    const parsedSuggestionDensity = suggestionDensitySchema.safeParse(row.suggestionDensity);
     return {
       theme: parsedTheme.success ? parsedTheme.data : defaults.theme,
       layout: parsedLayout.success ? parsedLayout.data : defaults.layout,
+      suggestionDensity: parsedSuggestionDensity.success
+        ? parsedSuggestionDensity.data
+        : defaults.suggestionDensity,
       railCollapsed: row.railCollapsed,
       tourDismissed: row.tourDismissedAt !== null,
       assetTourDismissed: row.assetTourDismissedAt !== null,
+      suggestionArchive: storedSuggestionArchive(
+        row.suggestionArchiveEnabled,
+        row.suggestionArchiveAfterMinutes,
+      ),
     };
   }
 
@@ -57,6 +78,17 @@ export class PreferencesRepository extends UserScopedRepository {
 
   async setLayout(layout: Layout): Promise<void> {
     await this.upsert({ layout });
+  }
+
+  async setSuggestionDensity(suggestionDensity: SuggestionDensity): Promise<void> {
+    await this.upsert({ suggestionDensity });
+  }
+
+  async setSuggestionArchive({ enabled, afterMinutes }: SuggestionArchive): Promise<void> {
+    await this.upsert({
+      suggestionArchiveEnabled: enabled,
+      suggestionArchiveAfterMinutes: afterMinutes,
+    });
   }
 
   async setRailCollapsed(railCollapsed: boolean): Promise<void> {
@@ -94,7 +126,12 @@ export class PreferencesRepository extends UserScopedRepository {
   }
 
   private async upsert(
-    patch: Partial<Pick<Preferences, "theme" | "layout" | "railCollapsed">>,
+    patch: Partial<
+      Pick<Preferences, "theme" | "layout" | "railCollapsed" | "suggestionDensity"> & {
+        suggestionArchiveEnabled: boolean;
+        suggestionArchiveAfterMinutes: number;
+      }
+    >,
   ): Promise<void> {
     await this.db
       .insert(preferences)

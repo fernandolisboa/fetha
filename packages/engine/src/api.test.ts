@@ -12,6 +12,10 @@ import {
   candleForms,
   capabilityVocabularies,
   closeReasonKinds,
+  companyFundamentalsFlags,
+  companyFundamentalsStatuses,
+  companyRankingExclusions,
+  companySectors,
   decisionKinds,
   decisionOriginKinds,
   ENGINE_VERSION,
@@ -20,24 +24,39 @@ import {
   evaluationReasons,
   exerciseStyles,
   fillSources,
+  forexCloseReasons,
+  forexDefaults,
+  forexSignalLevelKinds,
+  forexMarginSources,
+  forexMissedEntryReasons,
+  forexSizeLimits,
+  forexSpreadSources,
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
+  lotRules,
   macroSeriesKinds,
+  MAX_FOREX_BACKTEST_BARS,
   marketViewCollections,
   missedEntryReasons,
   momentumLabels,
   noteCodes,
   optionLiquidityLabels,
   optionRights,
+  tradeMarkets,
   priceSources,
   pricingModels,
   rangeLabels,
+  rebalanceModes,
   scoreSubjects,
   settlementOutcomes,
   settlementStyles,
+  shareClasses,
   signalKinds,
   simulatedOperationStatuses,
+  statementBases,
+  statementCharts,
+  statementForms,
   trendLabels,
   truncationReasons,
   unsizeableReasons,
@@ -46,9 +65,16 @@ import {
   type BacktestProgress,
   type BacktestProgressStatus,
   type Capabilities,
+  type FillAt,
   type CapabilityVocabulary,
   type CandleForm,
   type CloseReasonKind,
+  type CompanyFundamentalsFlag,
+  type CompanyFundamentalsReading,
+  type CompanyFundamentalsStatus,
+  type CompanyRanking,
+  type CompanyRankingExclusion,
+  type CompanySector,
   type DataWindow,
   type DecisionKind,
   type DecisionOriginKind,
@@ -60,6 +86,16 @@ import {
   type ExerciseStyle,
   type Fill,
   type FillSource,
+  type ForexAccountValuation,
+  type ForexBacktestRun,
+  type ForexCalendar,
+  type ForexCloseReason,
+  type ForexSignalLevelKind,
+  type ForexMarginSource,
+  type ForexMissedEntryReason,
+  type ForexOperationPricing,
+  type ForexSizeLimit,
+  type ForexSpreadSource,
   type ImpliedVolatilityIndex,
   type ImpliedVolatilityIndexMethod,
   type ImpliedVolatilityLabel,
@@ -67,6 +103,7 @@ import {
   type LegRole,
   type LegSettlement,
   type LimitMode,
+  type LotRule,
   type MacroSeriesKind,
   type MarketView,
   type MarketViewCollection,
@@ -77,12 +114,15 @@ import {
   type OperationPricing,
   type OptionLiquidityLabel,
   type OptionRight,
+  type TradeMarket,
   type PortfolioValuation,
   type Position,
   type PriceSource,
   type PricingModel,
   type ProposeSettlementInput,
   type RangeLabel,
+  type RebalanceMode,
+  type RebalanceProposal,
   type Result,
   type Score,
   type ScoreInput,
@@ -90,10 +130,15 @@ import {
   type SettlementOutcome,
   type SettlementProposal,
   type SettlementStyle,
+  type ShareClass,
   type Side,
   type SignalKind,
   type SimulatedOperation,
   type SimulatedOperationStatus,
+  type StatementBasis,
+  type StatementChart,
+  type StatementForm,
+  type TradingSession,
   type TrendLabel,
   type TruncationReason,
   type UnsizeableReason,
@@ -107,10 +152,11 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the eleven frozen methods", () => {
+  it("exposes exactly the nineteen frozen methods (ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
+      | "forexCalendar"
       | "indicators"
       | "priceOperation"
       | "evaluateStrategy"
@@ -120,15 +166,24 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "proposeRebalance"
+      | "priceForexOperation"
+      | "markForexAccount"
+      | "runForexBacktest"
+      | "companyFundamentals"
+      | "rankCompanies"
+      | "fillAt"
     >();
   });
 
-  it("keeps capabilities and dataWindow synchronous", () => {
+  it("keeps capabilities, dataWindow, forexCalendar and fillAt synchronous", () => {
     expectTypeOf<ReturnType<Engine["capabilities"]>>().toEqualTypeOf<Capabilities>();
     expectTypeOf<ReturnType<Engine["dataWindow"]>>().toEqualTypeOf<DataWindow>();
+    expectTypeOf<ReturnType<Engine["forexCalendar"]>>().toEqualTypeOf<Result<ForexCalendar>>();
+    expectTypeOf<ReturnType<Engine["fillAt"]>>().toEqualTypeOf<FillAt>();
   });
 
-  it("makes every one of the eight computations async and wrapped in a Result", () => {
+  it("makes every computation async and wrapped in a Result", () => {
     expectTypeOf<ReturnType<Engine["indicators"]>>().toEqualTypeOf<
       Promise<Result<IndicatorSeries>>
     >();
@@ -153,6 +208,24 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["assetReading"]>>().toEqualTypeOf<
       Promise<Result<AssetReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["proposeRebalance"]>>().toEqualTypeOf<
+      Promise<Result<RebalanceProposal>>
+    >();
+    expectTypeOf<ReturnType<Engine["priceForexOperation"]>>().toEqualTypeOf<
+      Promise<Result<ForexOperationPricing>>
+    >();
+    expectTypeOf<ReturnType<Engine["markForexAccount"]>>().toEqualTypeOf<
+      Promise<Result<ForexAccountValuation>>
+    >();
+    expectTypeOf<ReturnType<Engine["runForexBacktest"]>>().toEqualTypeOf<
+      Promise<Result<ForexBacktestRun>>
+    >();
+    expectTypeOf<ReturnType<Engine["companyFundamentals"]>>().toEqualTypeOf<
+      Promise<Result<CompanyFundamentalsReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["rankCompanies"]>>().toEqualTypeOf<
+      Promise<Result<CompanyRanking>>
     >();
   });
 
@@ -187,6 +260,19 @@ describe("branded scalars at the seam", () => {
     expectTypeOf<string>().not.toExtend<ScoreInput["confidence"]>();
     expectTypeOf<DecimalString>().not.toExtend<ScoreInput["confidence"]>();
     expectTypeOf<ScoreInput["confidence"]>().toExtend<DecimalString>();
+  });
+});
+
+describe("forex calendar (ADR-0088 section 1)", () => {
+  it("shares the existing TradingSession shape and carries a candle slot's own session", () => {
+    expectTypeOf<ForexCalendar["sessions"][number]>().toEqualTypeOf<TradingSession>();
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("session");
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("open");
+    expectTypeOf<ForexCalendar["slots"][number]>().toHaveProperty("close");
+  });
+
+  it("errors are a plain Result, not a Promise, unlike the other two forex methods", () => {
+    expectTypeOf<ReturnType<Engine["forexCalendar"]>>().not.toExtend<Promise<unknown>>();
   });
 });
 
@@ -289,6 +375,15 @@ describe("closed vocabularies", () => {
       "option_strike_derived_across_corporate_action",
       "candle_less_sessions_excluded",
       "warm_up_sessions_excluded",
+      "adjustment_not_applied",
+      "roll_no_series_match",
+      "roll_refused_limit_breach",
+      "spread_not_modeled",
+      "swap_not_modeled",
+      "forex_costs_simplified",
+      "intrabar_stop_assumed",
+      "swap_rounded_to_zero",
+      "missing_bars",
     ]);
   });
 
@@ -452,6 +547,107 @@ describe("closed vocabularies", () => {
     expect(optionLiquidityLabels).toEqual(["liquid", "thin", "none"]);
   });
 
+  it("enumerates the rebalance proposal's vocabularies (ADR-0086)", () => {
+    expectTypeOf<(typeof rebalanceModes)[number]>().toEqualTypeOf<RebalanceMode>();
+    expect(rebalanceModes).toEqual(["sell_and_buy", "buy_only"]);
+    expectTypeOf<(typeof lotRules)[number]>().toEqualTypeOf<LotRule>();
+    expect(lotRules).toEqual(["round_lot_and_fractional", "round_lot_only"]);
+    expectTypeOf<(typeof tradeMarkets)[number]>().toEqualTypeOf<TradeMarket>();
+    expect(tradeMarkets).toEqual(["round_lot", "fractional"]);
+  });
+
+  it("enumerates the forex vocabularies and defaults (ADR-0088)", () => {
+    expectTypeOf<(typeof forexMarginSources)[number]>().toEqualTypeOf<ForexMarginSource>();
+    expect(forexMarginSources).toEqual(["leverage", "rate", "esma_default"]);
+    expectTypeOf<(typeof forexSpreadSources)[number]>().toEqualTypeOf<ForexSpreadSource>();
+    expect(forexSpreadSources).toEqual(["quote", "settings"]);
+    expectTypeOf<(typeof forexSizeLimits)[number]>().toEqualTypeOf<ForexSizeLimit>();
+    expect(forexSizeLimits).toEqual(["risk", "margin"]);
+    expect(forexDefaults).toEqual({
+      pipSize: "0.0001",
+      jpyQuotedPipSize: "0.01",
+      standardLotUnits: 100000,
+      minimumTradeSize: 1000,
+      majorCurrencies: ["USD", "EUR", "JPY", "GBP", "CAD", "CHF"],
+      majorPairLeverage: "30",
+      otherPairLeverage: "20",
+      stopOutLevel: "0.5",
+      rolloverNights: { monday: 1, tuesday: 1, wednesday: 3, thursday: 1, friday: 1 },
+      swapDayCount: 365,
+      slippagePips: "0.5",
+      sessionsPerYear: 260,
+    });
+  });
+
+  it("enumerates the forex backtest vocabularies and bound (ADR-0089)", () => {
+    expectTypeOf<(typeof forexCloseReasons)[number]>().toEqualTypeOf<ForexCloseReason>();
+    expect(forexCloseReasons).toEqual([
+      "stop",
+      "target",
+      "condition",
+      "opposite_signal",
+      "time",
+      "stop_out",
+      "period_end",
+    ]);
+    expectTypeOf<
+      (typeof forexMissedEntryReasons)[number]
+    >().toEqualTypeOf<ForexMissedEntryReason>();
+    expect(forexMissedEntryReasons).toEqual(["conflicting_sides", "levels_crossed", "unsizeable"]);
+    expectTypeOf<(typeof forexSignalLevelKinds)[number]>().toEqualTypeOf<ForexSignalLevelKind>();
+    expect(forexSignalLevelKinds).toEqual(["distance", "level"]);
+    expect(MAX_FOREX_BACKTEST_BARS).toBe(20000);
+  });
+
+  it("enumerates the company fundamentals vocabularies (ADR-0087)", () => {
+    expectTypeOf<(typeof companySectors)[number]>().toEqualTypeOf<CompanySector>();
+    expect(companySectors).toEqual(["financial", "utility", "other"]);
+    expectTypeOf<(typeof shareClasses)[number]>().toEqualTypeOf<ShareClass>();
+    expect(shareClasses).toEqual(["on", "pn", "unit"]);
+    expectTypeOf<(typeof statementForms)[number]>().toEqualTypeOf<StatementForm>();
+    expect(statementForms).toEqual(["quarterly", "annual"]);
+    expectTypeOf<(typeof statementBases)[number]>().toEqualTypeOf<StatementBasis>();
+    expect(statementBases).toEqual(["consolidated", "individual"]);
+    expectTypeOf<(typeof statementCharts)[number]>().toEqualTypeOf<StatementChart>();
+    expect(statementCharts).toEqual(["standard", "financial"]);
+    expectTypeOf<
+      (typeof companyFundamentalsStatuses)[number]
+    >().toEqualTypeOf<CompanyFundamentalsStatus>();
+    expect(companyFundamentalsStatuses).toEqual([
+      "computed",
+      "financial",
+      "no_statement",
+      "stale_statement",
+      "incomplete_statement",
+      "no_price",
+      "no_share_count",
+    ]);
+    expectTypeOf<
+      (typeof companyFundamentalsFlags)[number]
+    >().toEqualTypeOf<CompanyFundamentalsFlag>();
+    expect(companyFundamentalsFlags).toEqual([
+      "priced_at_other_class",
+      "unlisted_class_estimated",
+      "share_count_unconfirmed",
+    ]);
+    expectTypeOf<
+      (typeof companyRankingExclusions)[number]
+    >().toEqualTypeOf<CompanyRankingExclusion>();
+    expect(companyRankingExclusions).toEqual([
+      "financial",
+      "utility",
+      "no_statement",
+      "stale_statement",
+      "incomplete_statement",
+      "no_price",
+      "no_share_count",
+      "non_positive_ebit",
+      "non_positive_enterprise_value",
+      "non_positive_capital",
+      "below_liquidity",
+    ]);
+  });
+
   it.each([
     ["engineErrorCodes", engineErrorCodes],
     ["unsizeableReasons", unsizeableReasons],
@@ -486,6 +682,23 @@ describe("closed vocabularies", () => {
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],
     ["optionLiquidityLabels", optionLiquidityLabels],
+    ["rebalanceModes", rebalanceModes],
+    ["lotRules", lotRules],
+    ["tradeMarkets", tradeMarkets],
+    ["forexMarginSources", forexMarginSources],
+    ["forexSpreadSources", forexSpreadSources],
+    ["forexSizeLimits", forexSizeLimits],
+    ["forexCloseReasons", forexCloseReasons],
+    ["forexMissedEntryReasons", forexMissedEntryReasons],
+    ["forexSignalLevelKinds", forexSignalLevelKinds],
+    ["companySectors", companySectors],
+    ["shareClasses", shareClasses],
+    ["statementForms", statementForms],
+    ["statementBases", statementBases],
+    ["statementCharts", statementCharts],
+    ["companyFundamentalsStatuses", companyFundamentalsStatuses],
+    ["companyFundamentalsFlags", companyFundamentalsFlags],
+    ["companyRankingExclusions", companyRankingExclusions],
   ] as const)("%s has no duplicate members", (_name, members) => {
     expect(new Set(members).size).toBe(members.length);
   });

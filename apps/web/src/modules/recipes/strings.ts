@@ -88,6 +88,16 @@ const en = {
         "Buys calls 5% below and 5% above and sells two at today's price. Gains most if the stock ends near where it is.",
       maxLoss: "Max loss: what you pay to set it up.",
     },
+    "put-butterfly": {
+      summary:
+        "Buys puts 5% below and 5% above and sells two at today's price. The put version of the call butterfly: gains most if the stock ends near where it is.",
+      maxLoss: "Max loss: what you pay to set it up.",
+    },
+    "iron-condor": {
+      summary:
+        "Sells a put 5% below and a call 5% above today's price, both bought back further out at 10%. Keeps the credit if the stock stays between the two sold strikes.",
+      maxLoss: "Max loss: the distance to the farther strikes minus what you received.",
+    },
     "long-straddle-low-iv": {
       summary:
         "Buys a call and a put at today's price. Gains if the stock moves a lot, up or down.",
@@ -126,8 +136,16 @@ const en = {
       rsi: (length: number) => `RSI ${String(length)}`,
       atr: (length: number) => `ATR ${String(length)}`,
       iv_rank: (sessions: number) => `IV rank (${String(sessions)} sessions)`,
+      donchian_high: (length: number) => `Donchian channel high (${String(length)} sessions)`,
+      donchian_low: (length: number) => `Donchian channel low (${String(length)} sessions)`,
+      bollinger_upper: (length: number, deviations: string) =>
+        `Upper Bollinger band (${String(length)} sessions, ${deviations} deviations)`,
+      bollinger_lower: (length: number, deviations: string) =>
+        `Lower Bollinger band (${String(length)} sessions, ${deviations} deviations)`,
+      adx: (length: number) => `ADX ${String(length)}`,
     },
     comparators: { ">": ">", ">=": "≥", "<": "<", "<=": "≤", "==": "=", "!=": "≠" },
+    reading: (name: string, value: string) => `${name} at ${value}`,
     profitTarget: (percent: string) => `the gain reaches ${percent} of the premium`,
     stopLoss: (percent: string) => `the loss reaches ${percent} of the max loss`,
     daysBeforeExpiry: (days: number) =>
@@ -226,6 +244,16 @@ const ptBR = {
         "Compra calls 5% abaixo e 5% acima e vende duas no preço atual. Ganha mais se o ativo terminar perto de onde está.",
       maxLoss: "Perda máxima: o que você paga para montar.",
     },
+    "put-butterfly": {
+      summary:
+        "Compra puts 5% abaixo e 5% acima e vende duas no preço atual. A versão com puts da borboleta com calls: ganha mais se o ativo terminar perto de onde está.",
+      maxLoss: "Perda máxima: o que você paga para montar.",
+    },
+    "iron-condor": {
+      summary:
+        "Vende uma put 5% abaixo e uma call 5% acima do preço atual, as duas recompradas mais longe, a 10%. Fica com o valor recebido se o ativo ficar entre os dois strikes vendidos.",
+      maxLoss: "Perda máxima: a distância até os strikes mais distantes menos o que você recebeu.",
+    },
     "long-straddle-low-iv": {
       summary:
         "Compra uma call e uma put no preço atual. Ganha se o ativo andar bastante, para cima ou para baixo.",
@@ -264,8 +292,16 @@ const ptBR = {
       rsi: (length: number) => `RSI ${String(length)}`,
       atr: (length: number) => `ATR ${String(length)}`,
       iv_rank: (sessions: number) => `Ranking de IV (${String(sessions)} sessões)`,
+      donchian_high: (length: number) => `Canal de Donchian (máxima de ${String(length)} sessões)`,
+      donchian_low: (length: number) => `Canal de Donchian (mínima de ${String(length)} sessões)`,
+      bollinger_upper: (length: number, deviations: string) =>
+        `Banda de Bollinger superior (${String(length)} sessões, ${deviations} desvios)`,
+      bollinger_lower: (length: number, deviations: string) =>
+        `Banda de Bollinger inferior (${String(length)} sessões, ${deviations} desvios)`,
+      adx: (length: number) => `ADX ${String(length)}`,
     },
     comparators: { ">": ">", ">=": "≥", "<": "<", "<=": "≤", "==": "=", "!=": "≠" },
+    reading: (name: string, value: string) => `${name} em ${value}`,
     profitTarget: (percent: string) => `o ganho chega a ${percent} do prêmio`,
     stopLoss: (percent: string) => `a perda chega a ${percent} da perda máxima`,
     daysBeforeExpiry: (days: number) =>

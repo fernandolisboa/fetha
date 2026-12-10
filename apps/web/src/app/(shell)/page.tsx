@@ -6,6 +6,9 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
 import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
+import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
+import { getMyPortfolios, RollAgendaPanel } from "@/modules/portfolio";
+import { CreateTargetFromRankingDialog } from "@/modules/portfolio/client";
 import { RadarPanel } from "@/modules/radar";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
@@ -14,6 +17,8 @@ import {
   getMyWatchlist,
   RemoveFromWatchlistButton,
   t,
+  watchlistTabOf,
+  WatchlistSparkline,
   WatchlistTabs,
 } from "@/modules/watchlist";
 
@@ -22,16 +27,21 @@ import { TodaySuggestions } from "./_suggestions/today-suggestions";
 // The watchlist tab shows the most liquid few; the radar tab lists every suggestion.
 const WATCHLIST_SUGGESTIONS = 3;
 
+// "Obter sugestões" runs as a Server Action of this page: the engine stops itself at 45 s
+// (modules/radar/research-actions.ts) and the model call at 100 s (modules/decisions/
+// analysis-model.ts); 180 s leaves 35 s for the rest (docs/adr/0076).
+export const maxDuration = 180;
+
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.watchlist}` };
 
 export default async function WatchlistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ aba?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requireUser();
-  const { aba } = await searchParams;
-  const tab = aba === "radar" ? "radar" : "watchlist";
+  const params = await searchParams;
+  const tab = watchlistTabOf(params.aba);
 
   return (
     <div className="flex flex-1 flex-col gap-8 px-5 py-8">
@@ -40,10 +50,35 @@ export default async function WatchlistPage({
         headline={t.page.title}
         actions={<AddInstrumentCombobox />}
       />
+      <RollAgendaPanel />
       <TodaySuggestions limit={tab === "radar" ? undefined : WATCHLIST_SUGGESTIONS} />
       <WatchlistTabs tab={tab} />
-      {tab === "radar" ? <RadarPanel /> : <WatchlistTable />}
+      {tab === "radar" ? (
+        <RadarPanel />
+      ) : tab === "fundamentals" ? (
+        <FundamentalsRanking settings={rankingSettingsFrom(params)} />
+      ) : (
+        <WatchlistTable />
+      )}
     </div>
+  );
+}
+
+async function FundamentalsRanking({
+  settings,
+}: {
+  settings: ReturnType<typeof rankingSettingsFrom>;
+}) {
+  const portfolios = (await getMyPortfolios())
+    .filter((portfolio) => portfolio.archivedAt === null)
+    .map(({ id, name }) => ({ id, name }));
+  return (
+    <FundamentalsRankingPanel
+      settings={settings}
+      createTarget={(tickers) => (
+        <CreateTargetFromRankingDialog tickers={tickers} portfolios={portfolios} />
+      )}
+    />
   );
 }
 
@@ -77,6 +112,9 @@ async function WatchlistTable() {
                 {t.table.columns.lastClose}
               </th>
               <th className="py-2 pr-4 text-right font-normal whitespace-nowrap">
+                {t.table.columns.trend}
+              </th>
+              <th className="py-2 pr-4 text-right font-normal whitespace-nowrap">
                 {t.table.columns.session}
               </th>
               <th className="py-2 font-normal" />
@@ -105,6 +143,9 @@ async function WatchlistTable() {
                       ? formatDecimal(item.lastClose.close)
                       : formatPriceBRL(item.lastClose.close)
                     : t.table.noClose}
+                </td>
+                <td className="py-2 pr-4 text-right" data-label={t.table.columns.trend}>
+                  <WatchlistSparkline ticker={item.ticker} sparkline={item.sparkline} />
                 </td>
                 <td
                   className="text-muted-foreground py-2 pr-4 text-right font-mono whitespace-nowrap tabular-nums"

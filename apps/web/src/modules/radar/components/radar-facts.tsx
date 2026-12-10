@@ -1,21 +1,42 @@
-import type { DecimalString, IndicatorSpec } from "@fetha/contracts";
+import { Decimal } from "decimal.js";
+import {
+  indicatorSpecKey,
+  type DecimalString,
+  type IndicatorSpec,
+  type Operand,
+} from "@fetha/contracts";
 
 import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { sessionDateToDisplayDate } from "@/modules/market-data";
+import { sessionDateToDisplayDate } from "@/modules/market-data/client";
 
-import type { RadarFacts, RadarLeg } from "../match";
+import { type RadarFacts, type RadarLeg } from "../match";
 import { t } from "../strings";
 
 export function displayDate(session: string): string {
   return formatDate(sessionDateToDisplayDate(session));
 }
 
-function indicatorName(spec: IndicatorSpec): string {
-  return spec.kind === "iv_rank"
-    ? t.facts.iv_rank(spec.lookbackSessions)
-    : t.facts[spec.kind](spec.length);
+export function indicatorName(spec: IndicatorSpec): string {
+  switch (spec.kind) {
+    case "iv_rank":
+      return t.facts.iv_rank(spec.lookbackSessions);
+    case "bollinger_upper":
+    case "bollinger_lower":
+      return t.facts[spec.kind](
+        spec.length,
+        formatDecimal(spec.deviations, Math.min(new Decimal(spec.deviations).decimalPlaces(), 4)),
+      );
+    case "sma":
+    case "ema":
+    case "rsi":
+    case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "adx":
+      return t.facts[spec.kind](spec.length);
+  }
 }
 
 function indicatorValue(spec: IndicatorSpec, value: DecimalString | null): string {
@@ -24,12 +45,32 @@ function indicatorValue(spec: IndicatorSpec, value: DecimalString | null): strin
     case "sma":
     case "ema":
     case "atr":
+    case "donchian_high":
+    case "donchian_low":
+    case "bollinger_upper":
+    case "bollinger_lower":
       return formatPriceBRL(value);
     case "rsi":
+    case "adx":
       return formatDecimal(value, 1);
     case "iv_rank":
       return formatDecimal(value, 0);
   }
+}
+
+// What a condition operand actually read today, so "Por que agora" can show each side of a
+// comparison next to the figure that made it true instead of a full facts list beside it.
+export function observeOperand(operand: Operand, facts: RadarFacts): string | null {
+  if (operand.kind === "price" && operand.field === "close") {
+    return formatPriceBRL(facts.close);
+  }
+  if (operand.kind === "indicator") {
+    const match = facts.indicators.find(
+      (entry) => indicatorSpecKey(entry.indicator) === indicatorSpecKey(operand.indicator),
+    );
+    return match ? indicatorValue(match.indicator, match.value) : null;
+  }
+  return null;
 }
 
 export function Facts({ facts }: { facts: RadarFacts }) {

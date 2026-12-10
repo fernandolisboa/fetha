@@ -12,6 +12,7 @@ import {
   lt,
   lte,
   min,
+  or,
   sql,
 } from "drizzle-orm";
 import {
@@ -91,7 +92,10 @@ function strikeEpochKey(epoch: StrikeEpoch): string {
 // `as_of` moves only backward on conflict (`LEAST`) — the same monotonic
 // rule ADR-0017 uses for `option_series.as_of` itself, so a re-ingested
 // older snapshot can never erase a newer epoch a later run already recorded.
-async function upsertStrikeEpochs(db: Database, epochs: StrikeEpoch[]): Promise<void> {
+async function upsertStrikeEpochs(
+  db: Database | Transaction,
+  epochs: StrikeEpoch[],
+): Promise<void> {
   const deduped = dedupeByKey(epochs, strikeEpochKey);
   if (deduped.length === 0) {
     return;
@@ -140,7 +144,7 @@ export async function boundOptionStrikeEpochs(
 // registry snapshot can never erase a newer as_of a later run already
 // recorded, while ticker/underlying/right/strike/expiry/style stay current.
 export async function upsertOptionSeries(
-  db: Database,
+  db: Database | Transaction,
   asOf: Date,
   rows: InstrumentOptionSeries[],
 ): Promise<number> {
@@ -298,7 +302,7 @@ export interface ChainSeries {
   strike: string;
   expiry: string;
   style: string;
-  lastPrice: { value: string; session: string } | null;
+  lastPrice: { value: string; session: string; trades: number } | null;
   // The strike `lastPrice` was actually recorded under, set only when it
   // differs from `strike` (the current registry strike this chain always
   // displays): on a corporate-action session the registry and COTAHIST can
@@ -384,6 +388,7 @@ export async function optionChainForUnderlying(
             strike: optionDailyPrices.strike,
             average: optionDailyPrices.average,
             close: optionDailyPrices.close,
+            trades: optionDailyPrices.trades,
           })
           .from(optionDailyPrices)
           .where(
@@ -441,7 +446,7 @@ export async function optionChainForUnderlying(
         strike,
         expiry,
         style,
-        lastPrice: { value, session: priceRow.session },
+        lastPrice: { value, session: priceRow.session, trades: priceRow.trades },
         lastPriceStrike: priceRow.strike !== strike ? priceRow.strike : null,
       };
     });
@@ -844,7 +849,7 @@ const epochColumns = {
 export async function optionSeriesInWindow(
   db: Database,
   underlyings: readonly string[],
-  window: { expiryFloor: string; asOfCeiling: Date },
+  window: { expiryFloor: string; asOfCeiling: Date; tickers?: readonly string[] | undefined },
   cap: number,
 ): Promise<CappedQueryResult<OptionSeriesEpochRow>> {
   const tickerRows = await db
@@ -856,6 +861,7 @@ export async function optionSeriesInWindow(
         inArray(optionSeries.underlying, [...underlyings]),
         gte(optionSeries.expiry, window.expiryFloor),
         epochAsOfCondition(window.asOfCeiling),
+        ...(window.tickers ? [inArray(optionSeries.ticker, [...window.tickers])] : []),
       ),
     )
     .limit(cap + 1);
@@ -906,6 +912,36 @@ export async function optionPricesInSessionRange(
   return capped(rows, cap);
 }
 
+// Each given series' newest day-price row before `beforeSession`, keyed by its own cycle's expiry:
+// a reused ticker's earlier cycle is a different series (ADR-0017) and never its mark. What a series
+// that has not traded since is marked from (docs/adr/0092 "Implementation notes").
+export async function lastOptionPricesBefore(
+  db: Database,
+  series: readonly { ticker: string; expiry: string }[],
+  beforeSession: string,
+): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
+  if (series.length === 0) return [];
+  return db
+    .selectDistinctOn([optionDailyPrices.ticker, optionDailyPrices.expiry])
+    .from(optionDailyPrices)
+    .where(
+      and(
+        or(
+          ...series.map(({ ticker, expiry }) =>
+            and(eq(optionDailyPrices.ticker, ticker), eq(optionDailyPrices.expiry, expiry)),
+          ),
+        ),
+        lt(optionDailyPrices.session, beforeSession),
+        gte(optionDailyPrices.expiry, beforeSession),
+      ),
+    )
+    .orderBy(
+      asc(optionDailyPrices.ticker),
+      asc(optionDailyPrices.expiry),
+      desc(optionDailyPrices.session),
+    );
+}
+
 // One underlying's chain as `buildOperationMarketView` sees it at `at`, bounded below by the
 // calendar floor so it does not accumulate every ticker the underlying has ever listed. One row
 // per strike epoch (ADR-0056), not per ticker.
@@ -926,6 +962,37 @@ export async function optionSeriesForUnderlyingAt(
         ...(expiryFloor ? [gte(optionSeries.expiry, expiryFloor)] : []),
       ),
     );
+}
+
+// Every strike epoch of one listing cycle (ticker and expiry), with no `as_of` ceiling: the
+// series page replays the cycle's whole history, so each session's pricing reads the epoch
+// visible at its own close and the engine, not this query, does the point-in-time cut.
+export async function optionSeriesEpochsForCycle(
+  db: Database,
+  ticker: string,
+  expiry: string,
+): Promise<OptionSeriesEpochRow[]> {
+  return db
+    .select(epochColumns)
+    .from(optionSeries)
+    .leftJoin(optionSeriesStrikes, epochJoin())
+    .where(and(eq(optionSeries.ticker, ticker), eq(optionSeries.expiry, expiry)));
+}
+
+// The newest `limit` day-price rows of one listing cycle, newest first; the expiry keeps a
+// reused ticker's earlier cycle out (ADR-0017).
+export async function optionPricesForCycle(
+  db: Database,
+  ticker: string,
+  expiry: string,
+  limit: number,
+): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
+  return db
+    .select()
+    .from(optionDailyPrices)
+    .where(and(eq(optionDailyPrices.ticker, ticker), eq(optionDailyPrices.expiry, expiry)))
+    .orderBy(desc(optionDailyPrices.session))
+    .limit(limit);
 }
 
 // `optionSeriesForUnderlyingAt` narrowed for the IV index (#334): only the tickers with a

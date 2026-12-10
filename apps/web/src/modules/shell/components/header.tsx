@@ -12,12 +12,14 @@ import { t } from "../strings";
 export function Header({
   email,
   search,
+  forexPairs,
   usdBrl,
   ibov,
   navigation,
 }: {
   email: string;
   search: SearchSources;
+  forexPairs: readonly string[];
   usdBrl: UsdBrlMarketBarQuote | null;
   ibov: IbovMarketBarQuote | null;
   navigation?: ReactNode;
@@ -28,10 +30,10 @@ export function Header({
       {navigation}
       {navigation ? (
         <span className="flex min-w-0 shrink md:ml-auto">
-          <CommandSearch search={search} />
+          <CommandSearch search={search} forexPairs={forexPairs} />
         </span>
       ) : (
-        <CommandSearch search={search} />
+        <CommandSearch search={search} forexPairs={forexPairs} />
       )}
       <span className={navigation ? "contents md:hidden" : "contents"}>
         <MarketBar usdBrl={usdBrl} ibov={ibov} />

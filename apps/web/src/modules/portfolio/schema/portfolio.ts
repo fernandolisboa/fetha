@@ -15,13 +15,21 @@ import {
 
 import { user } from "../../auth/schema";
 
+import { portfolios } from "./portfolios";
+
 export const fillSides = ["buy", "sell"] as const;
 export type FillSide = (typeof fillSides)[number];
 
 export const assetClasses = ["stock", "option"] as const;
 export type AssetClass = (typeof assetClasses)[number];
 
-export const fillSources = ["manual", "b3_import", "settlement"] as const;
+export const fillSources = [
+  "manual",
+  "b3_import",
+  "settlement",
+  "paper",
+  "paper_backdated",
+] as const;
 export type FillSource = (typeof fillSources)[number];
 
 export const operationStatuses = ["open", "closed", "expired"] as const;
@@ -40,18 +48,45 @@ export const operations = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    portfolioId: text("portfolio_id").notNull(),
     underlying: text("underlying").notNull(),
     status: text("status").$type<OperationStatus>().notNull(),
     expiry: date("expiry", { mode: "string" }),
     openedAt: date("opened_at", { mode: "string" }).notNull(),
     closedAt: date("closed_at", { mode: "string" }),
+    // #382: the operation this one rolled from, same user and portfolio, set once at the roll that
+    // created it and never after. A self-referencing composite foreign key, the same pattern
+    // `operation_plan_rules` uses against `contemplated_operations` (docs/adr/0080): the
+    // database, not the repository, keeps a roll from ever pointing at another user's operation
+    // or at another portfolio's (docs/adr/0085).
+    rolledFromOperationId: text("rolled_from_operation_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index("operations_user_id_status_idx").on(table.userId, table.status),
-    // Target of the fills' composite foreign key below: a fill's user_id is
-    // bound to its operation's user_id by the database, not by discipline.
+    index("operations_portfolio_id_status_idx").on(table.portfolioId, table.status),
+    // Target of `decisions` and `operation_plan_rules`' composite foreign keys.
     uniqueIndex("operations_id_user_id_idx").on(table.id, table.userId),
+    // Target of the fills' composite foreign key below: a fill's user and portfolio are bound to
+    // its operation's by the database, not by discipline (docs/adr/0085).
+    uniqueIndex("operations_id_portfolio_id_user_id_idx").on(
+      table.id,
+      table.portfolioId,
+      table.userId,
+    ),
+    foreignKey({
+      name: "operations_portfolio_id_user_id_fk",
+      columns: [table.portfolioId, table.userId],
+      foreignColumns: [portfolios.id, portfolios.userId],
+    }).onDelete("cascade"),
+    // Unique, not a plain index (#382): a source operation can be the parent of at most one
+    // roll, so the chain stays a linked list rather than a tree.
+    uniqueIndex("operations_rolled_from_operation_id_idx").on(table.rolledFromOperationId),
+    foreignKey({
+      name: "operations_rolled_from_same_portfolio_fk",
+      columns: [table.rolledFromOperationId, table.portfolioId, table.userId],
+      foreignColumns: [table.id, table.portfolioId, table.userId],
+    }),
     check("operations_status_check", sql`${table.status} in (${inList(operationStatuses)})`),
     check(
       "operations_closed_at_check",
@@ -69,6 +104,7 @@ export const fills = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    portfolioId: text("portfolio_id").notNull(),
     // Insertion order breaks ties between fills of the same session, which
     // decides average cost when a session's fills cross zero (ADR-0021).
     seq: integer("seq").generatedAlwaysAsIdentity().notNull(),
@@ -87,13 +123,20 @@ export const fills = pgTable(
   },
   (table) => [
     index("fills_user_id_session_idx").on(table.userId, table.session),
+    index("fills_portfolio_id_session_idx").on(table.portfolioId, table.session),
     index("fills_operation_id_idx").on(table.operationId),
     uniqueIndex("fills_user_id_import_key_idx")
       .on(table.userId, table.importKey)
       .where(sql`${table.importKey} is not null`),
     foreignKey({
-      columns: [table.operationId, table.userId],
-      foreignColumns: [operations.id, operations.userId],
+      name: "fills_portfolio_id_user_id_fk",
+      columns: [table.portfolioId, table.userId],
+      foreignColumns: [portfolios.id, portfolios.userId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fills_operation_same_portfolio_fk",
+      columns: [table.operationId, table.portfolioId, table.userId],
+      foreignColumns: [operations.id, operations.portfolioId, operations.userId],
     }),
     check("fills_side_check", sql`${table.side} in (${inList(fillSides)})`),
     check("fills_asset_class_check", sql`${table.assetClass} in (${inList(assetClasses)})`),

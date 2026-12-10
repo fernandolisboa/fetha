@@ -8,11 +8,13 @@ import {
   type Ticker,
 } from "@fetha/contracts";
 
+import type { Database, Transaction } from "@/db/client";
 import { postgresErrorOf } from "@/db/pg-error";
-import { UserScopedRepository } from "@/lib/user-scoped-repository";
+import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
 import type { GroupRefusal } from "./operation-plan";
+import type { PortfolioRef } from "./portfolios-repository";
 import {
   fills,
   operations,
@@ -37,6 +39,7 @@ export interface OperationRecord {
   expiry: SessionDate | null;
   openedAt: SessionDate;
   closedAt: SessionDate | null;
+  rolledFromOperationId: string | null;
 }
 
 export interface NewFill {
@@ -68,9 +71,31 @@ export type PlanFromFills = (
 
 export type GroupResult =
   | { ok: true; operationId: string }
-  | { ok: false; reason: "fills_unavailable" | "operation_unavailable" | GroupRefusal };
+  | {
+      ok: false;
+      reason: "fills_unavailable" | "operation_unavailable" | "mixed_backdated" | GroupRefusal;
+    };
+
+// docs/adr/0092 "Backdated studies stay studies": backdated fills join only an operation that is
+// already a study. A forward operation may carry decisions, which a study never can; a forward
+// fill joining a study leaves it a study, so an open study can still be closed going forward.
+function addsBackdatedToForward(
+  current: readonly { source: FillSource }[],
+  selected: readonly { source: FillSource }[],
+): boolean {
+  const isBackdated = (row: { source: FillSource }) => row.source === "paper_backdated";
+  return current.length > 0 && selected.some(isBackdated) && !current.some(isBackdated);
+}
 
 export type WriteResult = { ok: true } | { ok: false; reason: "not_found" | "conflict" };
+
+// A roll (#382) replaces one open operation with another: the closing fills settle every leg of
+// the source operation to zero, and the opening fills form a brand new operation that carries
+// `rolledFromOperationId` back to the source. `conflict` also covers the closing fills not
+// actually closing the source operation (the proposal the caller priced no longer matches it).
+export type RollResult =
+  | { ok: true; newOperationId: string }
+  | { ok: false; reason: "not_found" | "conflict" | GroupRefusal };
 
 // A journal decision references the operation (ADR-0022 item 2): the
 // database refuses the delete, so the append-only journal never points at an
@@ -131,15 +156,40 @@ function toOperationRecord(row: typeof operations.$inferSelect): OperationRecord
     expiry: row.expiry,
     openedAt: row.openedAt,
     closedAt: row.closedAt,
+    rolledFromOperationId: row.rolledFromOperationId,
   };
 }
 
+// Thrown inside `roll`'s transaction on every post-write refusal, so Postgres rolls every write
+// of that attempt back instead of committing a half-executed roll (#382):
+// returning `{ ok: false }` from a Drizzle transaction callback still commits whatever the
+// callback already wrote.
+class RollRefusal extends Error {
+  constructor(public readonly reason: Exclude<RollResult, { ok: true }>["reason"]) {
+    super(`roll refused: ${reason}`);
+  }
+}
+
+// One portfolio's ledger (docs/adr/0085): every read and write is scoped by the session user and
+// by a portfolio that user's own `PortfoliosRepository` resolved, never a raw id.
 export class PortfolioRepository extends UserScopedRepository {
+  constructor(
+    db: Database,
+    user: ScopedUser,
+    private readonly portfolio: PortfolioRef,
+  ) {
+    super(db, user);
+  }
+
+  private get portfolioId(): string {
+    return this.portfolio.id;
+  }
+
   async listFills(): Promise<FillRecord[]> {
     const rows = await this.db
       .select(FILL_COLUMNS)
       .from(fills)
-      .where(eq(fills.userId, this.userId))
+      .where(and(eq(fills.userId, this.userId), eq(fills.portfolioId, this.portfolioId)))
       .orderBy(asc(fills.session), asc(fills.seq));
     return rows.map(toFillRecord);
   }
@@ -148,37 +198,54 @@ export class PortfolioRepository extends UserScopedRepository {
     const rows = await this.db
       .select()
       .from(operations)
-      .where(eq(operations.userId, this.userId))
+      .where(and(eq(operations.userId, this.userId), eq(operations.portfolioId, this.portfolioId)))
       .orderBy(asc(operations.openedAt), asc(operations.createdAt));
     return rows.map(toOperationRecord);
   }
 
   // Idempotent for import-keyed fills (ADR-0021 item 7): a key this user
-  // already has is skipped, never duplicated or overwritten.
-  async insertFills(newFills: readonly NewFill[]): Promise<{ inserted: number }> {
+  // already has is skipped, never duplicated or overwritten. Without a
+  // `tx`, this chunked insert opens and commits its own transaction; a
+  // caller already inside its own `db.transaction`
+  // (`recordFillsAsOperation`, which inserts fills, groups them and lets
+  // its own caller link a plan, all in one transaction) passes that `tx`
+  // instead, so this runs inside it rather than opening a nested one — a
+  // statically typed `Transaction` parameter, not a runtime
+  // `Database | Transaction` union, so no cast is ever needed to tell the
+  // two apart (#381).
+  async insertFills(
+    newFills: readonly NewFill[],
+    tx?: Transaction,
+  ): Promise<{ inserted: number; ids: string[] }> {
     if (newFills.length === 0) {
-      return { inserted: 0 };
+      return { inserted: 0, ids: [] };
     }
     // Postgres caps one statement at 65,535 bind parameters (~13 per fill).
-    return this.db.transaction(async (tx) => {
-      let inserted = 0;
+    const insertChunks = async (
+      executor: Transaction | Database,
+    ): Promise<{ inserted: number; ids: string[] }> => {
+      const ids: string[] = [];
       for (let start = 0; start < newFills.length; start += INSERT_CHUNK) {
-        const rows = await tx
+        const rows = await executor
           .insert(fills)
           .values(
             newFills
               .slice(start, start + INSERT_CHUNK)
-              .map((fill) => ({ ...fill, userId: this.userId })),
+              .map((fill) => ({ ...fill, userId: this.userId, portfolioId: this.portfolioId })),
           )
           .onConflictDoNothing({
             target: [fills.userId, fills.importKey],
             where: sql`${fills.importKey} is not null`,
           })
           .returning({ id: fills.id });
-        inserted += rows.length;
+        ids.push(...rows.map((row) => row.id));
       }
-      return { inserted };
-    });
+      return { inserted: ids.length, ids };
+    };
+    if (tx) {
+      return insertChunks(tx);
+    }
+    return this.db.transaction(insertChunks);
   }
 
   // An option fill imported before its series reached the reference data is
@@ -188,14 +255,28 @@ export class PortfolioRepository extends UserScopedRepository {
       await this.db
         .update(fills)
         .set({ expiry })
-        .where(and(eq(fills.id, id), eq(fills.userId, this.userId), isNull(fills.expiry)));
+        .where(
+          and(
+            eq(fills.id, id),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+            isNull(fills.expiry),
+          ),
+        );
     }
   }
 
   async deleteUnassignedFill(id: string): Promise<WriteResult> {
     const deleted = await this.db
       .delete(fills)
-      .where(and(eq(fills.id, id), eq(fills.userId, this.userId), isNull(fills.operationId)))
+      .where(
+        and(
+          eq(fills.id, id),
+          eq(fills.userId, this.userId),
+          eq(fills.portfolioId, this.portfolioId),
+          isNull(fills.operationId),
+        ),
+      )
       .returning({ id: fills.id });
     return deleted.length === 1 ? { ok: true } : { ok: false, reason: "not_found" };
   }
@@ -203,16 +284,19 @@ export class PortfolioRepository extends UserScopedRepository {
   // Assigns unassigned fills to a new operation (operationId null) or to an
   // open one, re-planning the operation from its whole fill set under row
   // locks so a concurrent grouping cannot take the same fill twice.
+  // `insertFills`'s own pattern: without a `tx`, opens a fresh
+  // transaction; with one, runs inside a caller's own.
   async group(
     operationId: string | null,
     fillIds: readonly string[],
     plan: PlanFromFills,
+    outerTx?: Transaction,
   ): Promise<GroupResult> {
     const ids = [...new Set(fillIds)];
     if (ids.length === 0) {
       return { ok: false, reason: "fills_unavailable" };
     }
-    return this.db.transaction(async (tx) => {
+    const run = async (tx: Transaction): Promise<GroupResult> => {
       if (operationId) {
         const [existing] = await tx
           .select({ id: operations.id })
@@ -221,6 +305,7 @@ export class PortfolioRepository extends UserScopedRepository {
             and(
               eq(operations.id, operationId),
               eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
               eq(operations.status, "open"),
             ),
           )
@@ -233,7 +318,12 @@ export class PortfolioRepository extends UserScopedRepository {
         .select(FILL_COLUMNS)
         .from(fills)
         .where(
-          and(inArray(fills.id, ids), eq(fills.userId, this.userId), isNull(fills.operationId)),
+          and(
+            inArray(fills.id, ids),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+            isNull(fills.operationId),
+          ),
         )
         .for("update");
       if (selected.length !== ids.length) {
@@ -243,10 +333,19 @@ export class PortfolioRepository extends UserScopedRepository {
         ? await tx
             .select(FILL_COLUMNS)
             .from(fills)
-            .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)))
+            .where(
+              and(
+                eq(fills.operationId, operationId),
+                eq(fills.userId, this.userId),
+                eq(fills.portfolioId, this.portfolioId),
+              ),
+            )
             .for("update")
         : [];
 
+      if (addsBackdatedToForward(current, selected)) {
+        return { ok: false, reason: "mixed_backdated" };
+      }
       const planned = plan([...current, ...selected].map(toFillRecord));
       if (!planned.ok) {
         return { ok: false, reason: planned.reason };
@@ -257,11 +356,17 @@ export class PortfolioRepository extends UserScopedRepository {
         await tx
           .update(operations)
           .set(planned.state)
-          .where(and(eq(operations.id, targetId), eq(operations.userId, this.userId)));
+          .where(
+            and(
+              eq(operations.id, targetId),
+              eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
+            ),
+          );
       } else {
         const [created] = await tx
           .insert(operations)
-          .values({ ...planned.state, userId: this.userId })
+          .values({ ...planned.state, userId: this.userId, portfolioId: this.portfolioId })
           .returning({ id: operations.id });
         targetId = created?.id ?? null;
       }
@@ -271,9 +376,19 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(fills)
         .set({ operationId: targetId })
-        .where(and(inArray(fills.id, ids), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            inArray(fills.id, ids),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true, operationId: targetId };
-    });
+    };
+    if (outerTx) {
+      return run(outerTx);
+    }
+    return this.db.transaction(run);
   }
 
   async ungroup(operationId: string): Promise<UngroupResult> {
@@ -296,6 +411,7 @@ export class PortfolioRepository extends UserScopedRepository {
           and(
             eq(operations.id, operationId),
             eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
             eq(operations.status, "open"),
           ),
         )
@@ -306,10 +422,22 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(fills)
         .set({ operationId: null })
-        .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            eq(fills.operationId, operationId),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       await tx
         .delete(operations)
-        .where(and(eq(operations.id, operationId), eq(operations.userId, this.userId)));
+        .where(
+          and(
+            eq(operations.id, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true };
     });
   }
@@ -331,6 +459,7 @@ export class PortfolioRepository extends UserScopedRepository {
           and(
             eq(operations.id, operationId),
             eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
             eq(operations.status, "open"),
           ),
         )
@@ -341,7 +470,13 @@ export class PortfolioRepository extends UserScopedRepository {
       const current = await tx
         .select({ id: fills.id })
         .from(fills)
-        .where(and(eq(fills.operationId, operationId), eq(fills.userId, this.userId)));
+        .where(
+          and(
+            eq(fills.operationId, operationId),
+            eq(fills.userId, this.userId),
+            eq(fills.portfolioId, this.portfolioId),
+          ),
+        );
       const expected = new Set(expectedFillIds);
       if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
         return { ok: false, reason: "conflict" };
@@ -351,6 +486,7 @@ export class PortfolioRepository extends UserScopedRepository {
           settlementFills.map((fill) => ({
             ...fill,
             userId: this.userId,
+            portfolioId: this.portfolioId,
             operationId,
             source: "settlement" as const,
             importKey: null,
@@ -360,8 +496,173 @@ export class PortfolioRepository extends UserScopedRepository {
       await tx
         .update(operations)
         .set({ status: "expired", closedAt })
-        .where(and(eq(operations.id, operationId), eq(operations.userId, this.userId)));
+        .where(
+          and(
+            eq(operations.id, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
       return { ok: true };
     });
   }
+
+  // Records a roll (#382): closes the source operation with `closingFills`, then groups
+  // `openingFills` into a brand new operation that points back at it. `expectedFillIds` guards
+  // the same way `settle`'s does, against the source operation having changed since the
+  // proposal was priced. A covered call's stock leg is never closed: its fills carry forward,
+  // `operationId` reassigned to the new operation, so the cost basis is kept (ADR-0080).
+  async roll(
+    operationId: string,
+    expectedFillIds: readonly string[],
+    closingFills: readonly NewFill[],
+    openingFills: readonly NewFill[],
+    rolledAt: SessionDate,
+    plan: PlanFromFills,
+  ): Promise<RollResult> {
+    if (openingFills.length === 0) {
+      return { ok: false, reason: "empty" };
+    }
+    try {
+      const newOperationId = await this.db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select({ id: operations.id })
+          .from(operations)
+          .where(
+            and(
+              eq(operations.id, operationId),
+              eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
+              eq(operations.status, "open"),
+            ),
+          )
+          .for("update");
+        if (!existing) {
+          throw new RollRefusal("not_found");
+        }
+        const current = await tx
+          .select(FILL_COLUMNS)
+          .from(fills)
+          .where(
+            and(
+              eq(fills.operationId, operationId),
+              eq(fills.userId, this.userId),
+              eq(fills.portfolioId, this.portfolioId),
+            ),
+          )
+          .for("update");
+        const expected = new Set(expectedFillIds);
+        if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
+          throw new RollRefusal("conflict");
+        }
+
+        const stockFills = current.filter((row) => row.assetClass === "stock");
+        const nonStockFills = current.filter((row) => row.assetClass !== "stock");
+
+        const insertedClosing =
+          closingFills.length > 0
+            ? await tx
+                .insert(fills)
+                .values(
+                  closingFills.map((fill) => ({
+                    ...fill,
+                    userId: this.userId,
+                    portfolioId: this.portfolioId,
+                    operationId,
+                  })),
+                )
+                .returning(FILL_COLUMNS)
+            : [];
+        const closedPlan = plan([...nonStockFills, ...insertedClosing].map(toFillRecord));
+        if (!closedPlan.ok) {
+          throw new RollRefusal(closedPlan.reason);
+        }
+        if (closedPlan.state.status !== "closed") {
+          throw new RollRefusal("conflict");
+        }
+
+        const insertedOpening = await tx
+          .insert(fills)
+          .values(
+            openingFills.map((fill) => ({
+              ...fill,
+              userId: this.userId,
+              portfolioId: this.portfolioId,
+            })),
+          )
+          .returning(FILL_COLUMNS);
+        const openedPlan = plan([...stockFills, ...insertedOpening].map(toFillRecord));
+        if (!openedPlan.ok) {
+          throw new RollRefusal(openedPlan.reason);
+        }
+        if (openedPlan.state.status !== "open") {
+          throw new RollRefusal("conflict");
+        }
+
+        await tx
+          .update(operations)
+          .set({ status: "closed", closedAt: rolledAt })
+          .where(
+            and(
+              eq(operations.id, operationId),
+              eq(operations.userId, this.userId),
+              eq(operations.portfolioId, this.portfolioId),
+            ),
+          );
+
+        const [created] = await tx
+          .insert(operations)
+          .values({
+            ...openedPlan.state,
+            userId: this.userId,
+            portfolioId: this.portfolioId,
+            rolledFromOperationId: operationId,
+          })
+          .returning({ id: operations.id });
+        if (!created) {
+          throw new Error("failed to create rolled operation");
+        }
+        const carriedIds = [
+          ...stockFills.map((row) => row.id),
+          ...insertedOpening.map((row) => row.id),
+        ];
+        await tx
+          .update(fills)
+          .set({ operationId: created.id })
+          .where(
+            and(
+              inArray(fills.id, carriedIds),
+              eq(fills.userId, this.userId),
+              eq(fills.portfolioId, this.portfolioId),
+            ),
+          );
+        return created.id;
+      });
+      return { ok: true, newOperationId };
+    } catch (error) {
+      if (error instanceof RollRefusal) {
+        return { ok: false, reason: error.reason };
+      }
+      throw error;
+    }
+  }
+}
+
+// A system read for the nightly proventos step (docs/adr/0091): which stock
+// tickers anyone holds a fill of, never who holds them — the same shape as
+// watchlist's `watchedTickersOfAnyUser`. Option tickers are excluded by the
+// `assetClass` filter itself, not left for the caller to work out.
+export async function heldTickersOfAnyUser(db: Database): Promise<Ticker[]> {
+  const rows = await db
+    .selectDistinct({ ticker: fills.ticker })
+    .from(fills)
+    .where(eq(fills.assetClass, "stock"))
+    .orderBy(fills.ticker);
+  // A single row that somehow fails the schema (never expected; `fills.ticker` is written only
+  // through `tickerSchema`-validated input) must not throw away every other user's ticker, so
+  // this filters rather than parses (docs/adr/0091).
+  return rows.flatMap((row) => {
+    const parsed = tickerSchema.safeParse(row.ticker);
+    return parsed.success ? [parsed.data] : [];
+  });
 }

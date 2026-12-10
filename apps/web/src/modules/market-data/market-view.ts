@@ -30,6 +30,7 @@ import type { Database } from "@/db/client";
 import {
   calendarWindowThroughExpiry,
   calendarWindowWithFuture,
+  firstSession,
   latestSessionOnOrBefore,
   nthSessionAfter,
   sessionBefore,
@@ -54,6 +55,7 @@ import {
   DEFAULT_OPTION_CHAIN_TICKER_CAP,
   DEFAULT_OPTION_PRICE_ROW_CAP,
   latestOptionPricesAt,
+  lastOptionPricesBefore,
   optionPricesInSessionRange,
   optionSeriesForUnderlyingAt,
   optionSeriesForUnderlyingThroughExpiryAfter,
@@ -185,12 +187,24 @@ function maxAsOf(instants: Iterable<Instant>): Instant | undefined {
   return max;
 }
 
+export interface HeldOptionSeries {
+  ticker: string;
+  expiry: string;
+}
+
 export interface LoadMarketViewCaps {
   // Overridable only for tests that need a tractable number of seeded rows
   // to cross it; every production caller gets DEFAULT_OPTION_CHAIN_TICKER_CAP.
   optionChainTickerCap?: number;
   // Same test-only shape, for DEFAULT_OPTION_PRICE_ROW_CAP.
   optionPriceRowCap?: number;
+  // Only these series of the instruments' chains: a caller that marks known positions (the paper
+  // equity curve, docs/adr/0092) needs their own series, never the whole chain of a liquid
+  // underlying over hundreds of sessions, which the caps above would refuse. Each one also
+  // carries its last price row from before the window, its mark until it trades again. Keyed by
+  // cycle: a reused ticker's other cycles are other series (ADR-0017), and the engine resolves
+  // prices by ticker alone.
+  optionSeries?: readonly HeldOptionSeries[];
 }
 
 // The market-data module's "data view" for a batch of instruments
@@ -246,6 +260,11 @@ export async function loadMarketViewWithCalendarVersion(
 
   const fromDate = new Date(from);
   const toDate = new Date(to);
+  const held = caps.optionSeries;
+  const heldKeys = held && new Set(held.map(({ ticker, expiry }) => `${ticker}|${expiry}`));
+  const isHeld = (row: { ticker: string; expiry: string }) =>
+    !heldKeys || heldKeys.has(`${row.ticker}|${row.expiry}`);
+  const heldTickers = held && [...new Set(held.map(({ ticker }) => ticker))];
 
   const sessions = await sessionsInRange(db, fromDate, toDate);
   const fromSession = sessions[0]?.date;
@@ -278,11 +297,11 @@ export async function loadMarketViewWithCalendarVersion(
           )
         : Promise.resolve([]),
       wantMacro ? macroPointsInRange(db, fromSession, toSession) : Promise.resolve([]),
-      wantOptionSeries || wantOptionPrices
+      (wantOptionSeries || wantOptionPrices) && caps.optionSeries?.length !== 0
         ? optionSeriesInWindow(
             db,
             instruments,
-            { expiryFloor: fromSession, asOfCeiling: toDate },
+            { expiryFloor: fromSession, asOfCeiling: toDate, tickers: heldTickers },
             optionChainTickerCap,
           )
         : Promise.resolve({ ok: true as const, rows: [] }),
@@ -297,7 +316,7 @@ export async function loadMarketViewWithCalendarVersion(
       `option chain for this universe and period lists more than ${String(optionChainTickerCap)} series`,
     );
   }
-  const seriesRows = seriesResult.rows;
+  const seriesRows = seriesResult.rows.filter(isHeld);
 
   const candleView = candleRows.map(toEngineCandle);
 
@@ -342,22 +361,20 @@ export async function loadMarketViewWithCalendarVersion(
     : [];
 
   const seriesTickers = [...new Set(seriesRows.map((row) => row.ticker))];
-  const priceResult =
-    wantOptionPrices && seriesTickers.length > 0
-      ? await optionPricesInSessionRange(
-          db,
-          seriesTickers,
-          { fromSession, toSession },
-          optionPriceRowCap,
-        )
-      : { ok: true as const, rows: [] };
+  const wantPrices = wantOptionPrices && seriesTickers.length > 0;
+  const [priceResult, lookbackRows] = await Promise.all([
+    wantPrices
+      ? optionPricesInSessionRange(db, seriesTickers, { fromSession, toSession }, optionPriceRowCap)
+      : { ok: true as const, rows: [] },
+    wantPrices && held ? lastOptionPricesBefore(db, held, fromSession) : [],
+  ]);
 
   if (!priceResult.ok) {
     throw new MarketViewTooLargeError(
       `option day-price rows for this universe and period exceed ${String(optionPriceRowCap)}`,
     );
   }
-  const priceRows = priceResult.rows;
+  const priceRows = [...lookbackRows, ...priceResult.rows.filter(isHeld)];
 
   const optionPrices: OptionDayPrice[] = priceRows.map((row) => ({
     ticker: tickerSchema.parse(row.ticker),
@@ -440,6 +457,12 @@ export async function tradingSessionForDate(
   return row ? toTradingSession(row) : undefined;
 }
 
+// The first ingested trading session, engine-shaped (docs/adr/0092 "History depth").
+export async function firstTradingSession(db: Database): Promise<TradingSession | undefined> {
+  const row = await firstSession(db);
+  return row ? toTradingSession(row) : undefined;
+}
+
 // The first trading session on or after `date`, engine-shaped:
 // `decisions/score-input.ts`'s own resolution of a stored horizon
 // that may not itself be a trading session.
@@ -496,7 +519,7 @@ function isEarlierOnExactTie(a: SeriesRow, b: SeriesRow): boolean {
   return a.ticker < b.ticker;
 }
 
-function latestSeriesRowByTicker(
+export function latestSeriesRowByTicker(
   rows: readonly OptionSeriesEpochRow[],
 ): Map<string, OptionSeriesEpochRow> {
   const latest = new Map<string, OptionSeriesEpochRow>();
@@ -511,6 +534,13 @@ function latestSeriesRowByTicker(
     }
   }
   return latest;
+}
+
+export function priceMatchesEpoch(
+  price: { expiry: string; strike: string },
+  epoch: { expiry: string; strike: string } | undefined,
+): boolean {
+  return epoch !== undefined && price.expiry === epoch.expiry && price.strike === epoch.strike;
 }
 
 function furthestExpiry(seriesExpiries: readonly string[]): string | null {
@@ -681,8 +711,7 @@ async function assembleOperationMarketView(
   // (ADR-0017), so the expiry check still matters on its own.
   const optionPricesByTicker = new Map<string, (typeof priceRows)[number]>();
   for (const row of priceRows) {
-    const series = latestSeriesByTicker.get(row.ticker);
-    if (!series || row.expiry !== series.expiry || row.strike !== series.strike) {
+    if (!priceMatchesEpoch(row, latestSeriesByTicker.get(row.ticker))) {
       continue;
     }
     optionPricesByTicker.set(row.ticker, row);

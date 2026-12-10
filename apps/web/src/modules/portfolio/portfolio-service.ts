@@ -5,6 +5,7 @@ import {
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
+  type Centavos,
   type Instant,
   type RiskProfile,
   type SessionDate,
@@ -22,35 +23,61 @@ import {
   type SettlementProposal,
 } from "@fetha/engine";
 
-import type { Database } from "@/db/client";
+import type { Database, Transaction } from "@/db/client";
+import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import {
   buildOperationMarketView,
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
+  distributionsForTickers,
   optionSeriesForFills,
   seriesKey,
   tradingSessionForDate,
+  type CashDistributionRecord,
 } from "@/modules/market-data";
 
 import {
   cashCentavos,
+  cashEntriesCentavos,
   holdingKey,
   holdingsFromFills,
   type Holding,
   type LedgerFill,
 } from "./bookkeeping";
+import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import {
+  creditPaperDistributions,
+  paperDistributionCreditsCentavos,
+  type PaperDistributionCredit,
+} from "./paper-distributions";
 import {
   heldExpiry,
   planOperation,
   toEngineOperation,
+  type GroupRefusal,
   type OperationState,
   type SeriesByHolding,
   type SeriesFacts,
 } from "./operation-plan";
-import { PortfolioRepository, type FillRecord, type OperationRecord } from "./portfolio-repository";
+import { entryPayoff, type EntryPayoff } from "./entry-payoff";
+import {
+  entrySourceFor,
+  parseFillAmounts,
+  resolveFillInstrument,
+  type RawFillInput,
+  type ResolveFillInstrumentInput,
+} from "./fill-validation";
+import {
+  PortfolioRepository,
+  type FillRecord,
+  type NewFill,
+  type OperationRecord,
+} from "./portfolio-repository";
+import { riskProfileFor, startingCashFor } from "./portfolio-capital";
+import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { closingQuantities } from "./settlement-plan";
 
@@ -59,7 +86,7 @@ export interface PositionRow {
   series: SeriesFacts | null;
   valuation: PortfolioValuation["positions"][number] | null;
   fairValue: LegValuation["fairValue"];
-  // #271 review round 1 item 3: this holding's forward rebase to today's basis was refused (a
+  // #271: this holding's forward rebase to today's basis was refused (a
   // non-integer or non-positive factor); the figures above are shown exactly as recorded.
   corporateActionNormalizationSkipped: boolean;
 }
@@ -80,6 +107,7 @@ export interface OperationRow {
   state: OperationState | null;
   heldExpiry: SessionDate | null;
   valuation: OperationValuation | null;
+  entryPayoff: EntryPayoff;
   pendingSettlement: boolean;
 }
 
@@ -90,6 +118,9 @@ export interface ExpiredHolding {
 
 export interface PortfolioReadModel {
   at: Instant;
+  portfolio: PortfolioRef;
+  // The profile as this portfolio reads it: a paper portfolio's limits are fractions of its own
+  // starting cash (docs/adr/0085 "Risk limits").
   riskProfile: RiskProfile | null;
   cash: number;
   valuation: Result<PortfolioValuation> | null;
@@ -100,13 +131,21 @@ export interface PortfolioReadModel {
   operations: OperationRow[];
   pendingSettlements: PendingSettlement[];
   fills: FillRecord[];
+  // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
+  // "Proventos" panel (docs/adr/0091).
+  distributions: PaperDistributionCredit[];
 }
+
+// Everything `seriesByHolding` reads off a fill: a stored `FillRecord` or a not-yet-inserted
+// `NewFill` share exactly this shape, so `recordFillsAsOperation` resolves series facts for a
+// fresh set of fills without faking a `FillRecord` (review round 2, #381).
+type SeriesLookupFill = Pick<FillRecord, "ticker" | "assetClass" | "expiry" | "session">;
 
 // Facts for every option fill's series, keyed by `holdingKey(ticker,
 // expiry)`: the expiry resolved when the fill was written (ADR-0021 item 3).
 export async function seriesByHolding(
   db: Database,
-  fills: readonly FillRecord[],
+  fills: readonly SeriesLookupFill[],
 ): Promise<Map<string, SeriesFacts>> {
   const optionFills = fills.filter((fill) => fill.assetClass === "option" && fill.expiry);
   const resolved = await optionSeriesForFills(db, optionFills);
@@ -153,10 +192,11 @@ async function expiredBy(
 export async function countLiveOpenOperations(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   at: Instant,
   excludeOperationId?: string,
 ): Promise<number> {
-  const open = (await new PortfolioRepository(db, user).listOperations()).filter(
+  const open = (await new PortfolioRepository(db, user, portfolio).listOperations()).filter(
     (operation) => operation.status === "open" && operation.id !== excludeOperationId,
   );
   const expired = await expiredBy(
@@ -205,6 +245,7 @@ export async function proposeSettlementFor(
   id: string,
   state: OperationState,
   expiry: SessionDate,
+  rolledFromOperationId: string | null = null,
 ): Promise<SettlementProposal | null> {
   const session = await tradingSessionForDate(db, expiry);
   if (!session) {
@@ -213,7 +254,7 @@ export async function proposeSettlementFor(
   const view = await buildOperationMarketView(db, state.underlying, session.close);
   const proposal = await engine.proposeSettlement({
     view,
-    operation: toEngineOperation(id, state),
+    operation: toEngineOperation(id, state, rolledFromOperationId),
   });
   return proposal.ok ? proposal.value : null;
 }
@@ -260,19 +301,37 @@ function addGreeks(all: readonly Greeks[]): Greeks {
   };
 }
 
-// Everything the portfolio page reads, valued by the engine at `at`
-// (ADR-0021 items 3, 5 and 6).
+// Everything the portfolio page reads for one portfolio, valued by the engine at `at`
+// (ADR-0021 items 3, 5 and 6; docs/adr/0085).
+// Every dated distribution of a stock the ledger ever held: what a paper portfolio is credited
+// from, read once by `loadPortfolio` and by the equity curve alike.
+export async function datedDistributionsOfStocks(
+  db: Database,
+  fills: readonly LedgerFill[],
+): Promise<CashDistributionRecord[]> {
+  const stockTickers = [
+    ...new Set(fills.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker)),
+  ];
+  if (stockTickers.length === 0) return [];
+  return (await distributionsForTickers(db, stockTickers)).filter(
+    (distribution) => distribution.paymentDate !== null,
+  );
+}
+
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
+  portfolio: PortfolioRef,
   at: Instant,
 ): Promise<PortfolioReadModel> {
-  const repository = new PortfolioRepository(db, user);
-  const [fills, operations, riskProfile] = await Promise.all([
+  const repository = new PortfolioRepository(db, user, portfolio);
+  const [fills, operations, declaredProfile, cashEntries] = await Promise.all([
     repository.listFills(),
     repository.listOperations(),
     new RiskProfileRepository(db, user).current(),
+    new CashEntriesRepository(db, user, portfolio).list(),
   ]);
+  const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
   const underlyingOfFill = (fill: LedgerFill): string | null =>
     fill.assetClass === "stock"
@@ -282,7 +341,7 @@ export async function loadPortfolio(
     ...operations.map((operation) => operation.underlying),
     ...fills.map(underlyingOfFill),
   ]);
-  // #271 review round 1 item 3: a bare position (never grouped into an operation) has no
+  // #271: a bare position (never grouped into an operation) has no
   // Operation for the engine to forward-rebase at mark time, so each (ticker, expiry) holding is
   // rebased forward to today's basis here instead (`normalizeFillsForHoldingsBasis`) — a pre-split
   // holding combines with a post-split fill of the same series at the real, current quantity.
@@ -346,7 +405,13 @@ export async function loadPortfolio(
     }
     const openOption = state.legs.some((leg) => leg.role !== "stock");
     if (openOption && state.expiry && expired.has(state.expiry)) {
-      const proposal = await proposeSettlementFor(db, operation.id, state, state.expiry);
+      const proposal = await proposeSettlementFor(
+        db,
+        operation.id,
+        state,
+        state.expiry,
+        operation.rolledFromOperationId,
+      );
       const closing = proposal
         ? closingQuantities(
             operation.openedAt,
@@ -378,7 +443,27 @@ export async function loadPortfolio(
     }
   }
 
-  const cash = cashCentavos(riskProfile?.declaredCapital ?? 0, fills);
+  // docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited
+  // amount (the record of proventos actually paid, never reference data); a paper portfolio's
+  // derived cash instead adds the credit `creditPaperDistributions` computes for it from
+  // reference data, since it has no import of its own.
+  let paperCredits: PaperDistributionCredit[] = [];
+  if (portfolio.kind === "paper") {
+    const distributions = await datedDistributionsOfStocks(db, fills);
+    paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
+  }
+  const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
+    cashEntriesCentavos(cashEntries) +
+    paperDistributionCreditsCentavos(paperCredits)) as Centavos;
+  const distributions: PaperDistributionCredit[] =
+    portfolio.kind === "paper"
+      ? paperCredits
+      : cashEntries.map((entry) => ({
+          ticker: entry.ticker,
+          kind: entry.kind,
+          creditedOn: entry.creditedOn,
+          amountCentavos: entry.amountCentavos,
+        }));
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -391,20 +476,36 @@ export async function loadPortfolio(
   let valuation: Result<PortfolioValuation> | null = null;
   let greeks: Greeks | null = null;
   const fairValues = new Map<string, LegValuation["fairValue"]>();
+  const entryPayoffs = new Map<string, EntryPayoff>();
   if (underlyings.length > 0) {
     const view = await buildPortfolioMarketView(db, underlyings, at);
     valuation = await engine.markToMarket({
       view,
       at,
       positions: liveHoldings.map((holding) => holding.position),
-      operations: liveOperations.map(({ record, state }) => toEngineOperation(record.id, state)),
+      operations: liveOperations.map(({ record, state }) =>
+        toEngineOperation(record.id, state, record.rolledFromOperationId),
+      ),
       cash,
       ...(riskProfile ? { riskProfile } : {}),
     });
     const standalone = holdingsFromFills(unassigned).filter(
       (holding) => holding.assetClass === "option" && !isExpiredSeries(holding),
     );
-    const [, standaloneGreeks] = await Promise.all([
+    const [, , standaloneGreeks] = await Promise.all([
+      Promise.all(
+        liveOperations.map(async ({ record, state }) => {
+          entryPayoffs.set(
+            record.id,
+            await entryPayoff(
+              view,
+              at,
+              toEngineOperation(record.id, state, record.rolledFromOperationId),
+              asOf,
+            ),
+          );
+        }),
+      ),
       Promise.all(
         liveHoldings.map(async (holding) => {
           const pricing = await priceOneLeg(view, at, holding, series);
@@ -426,6 +527,7 @@ export async function loadPortfolio(
   const valued = valuation?.ok ? valuation.value : null;
   return {
     at,
+    portfolio,
     riskProfile,
     cash,
     valuation,
@@ -453,6 +555,7 @@ export async function loadPortfolio(
         // decision action refuses that operation anyway.
         heldExpiry: state ? heldExpiry(state) : null,
         valuation: valued?.operations.find((entry) => entry.operation.id === operation.id) ?? null,
+        entryPayoff: entryPayoffs.get(operation.id) ?? { kind: "unpriced" },
         pendingSettlement: pendingSettlements.some(
           (pending) => pending.operation.id === operation.id,
         ),
@@ -460,5 +563,184 @@ export async function loadPortfolio(
     }),
     pendingSettlements,
     fills,
+    distributions,
   };
+}
+
+function underlyingOfNewFill(fill: SeriesLookupFill, series: SeriesByHolding): string | null {
+  return fill.assetClass === "stock"
+    ? fill.ticker
+    : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+}
+
+export type RecordFillsAsOperationResult =
+  | { ok: true; operationId: string }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "not_a_session"
+        | "unknown_instrument"
+        | "index_stock_leg"
+        | "fills_unavailable"
+        | "operation_unavailable"
+        | "mixed_backdated"
+        | GroupRefusal;
+    };
+
+// Portfolio's one entry point for turning a user's own raw leg input — ticker, side, quantity,
+// and each price/costs still as the pt-BR string the user typed — into one new operation (review
+// round 2, #381): validates every leg the same way `recordFillAction` validates its own one fill
+// (`resolveFillInstrument`, so a stock leg gets the same unknown-instrument and market-index
+// checks an option leg's series lookup already gave it, never a caller's own guess at asset
+// class), then resolves series and corporate-action facts, inserts the fills and groups them into
+// a new operation, all inside the caller's own transaction. "Executei" is the only caller today,
+// and it reaches none of `PortfolioRepository`, `planOperation`, `seriesByHolding` or
+// `resolveFillInstrument` directly anymore — this function is the seam.
+export async function recordFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  rawFills: readonly RawFillInput[],
+): Promise<RecordFillsAsOperationResult> {
+  const parsed: ResolveFillInstrumentInput[] = [];
+  for (const rawFill of rawFills) {
+    const amounts = parseFillAmounts(rawFill);
+    if (!amounts) return { ok: false, reason: "invalid_input" };
+    parsed.push({ ...rawFill, ...amounts });
+  }
+  return recordParsedFillsAsOperation(db, tx, user, portfolio, session, parsed);
+}
+
+// `recordFillsAsOperation` past the parsing of the user's own strings: "Simular" (docs/adr/0085)
+// starts from the engine's reference close and the cost model's costs, already typed.
+export async function recordParsedFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordFillsAsOperationResult> {
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  return groupNewFillsAsOperation(db, tx, user, portfolio, validated.fills);
+}
+
+export interface BackdatedFillInput {
+  session: SessionDate;
+  fill: ResolveFillInstrumentInput;
+}
+
+// docs/adr/0092 "Backdated fills": entry and exit fills of one simulation, each on its own past
+// session, written as `paper_backdated` and grouped into one operation inside the caller's
+// transaction. The caller has already checked every session against the calendar.
+export async function recordBackdatedFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  inputs: readonly BackdatedFillInput[],
+): Promise<RecordFillsAsOperationResult> {
+  if (portfolio.kind !== "paper") return { ok: false, reason: "invalid_input" };
+  const newFills: NewFill[] = [];
+  for (const { session, fill } of inputs) {
+    const resolved = await resolveFillInstrument(db, session, fill, "paper_backdated");
+    if (!resolved.ok) return resolved;
+    newFills.push(resolved.fill);
+  }
+  return groupNewFillsAsOperation(db, tx, user, portfolio, newFills);
+}
+
+async function groupNewFillsAsOperation(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  newFills: readonly NewFill[],
+): Promise<RecordFillsAsOperationResult> {
+  if (newFills.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
+  const series = await seriesByHolding(db, newFills);
+  const corporateActions = await corporateActionsByUnderlying(
+    db,
+    newFills.map((fill) => underlyingOfNewFill(fill, series)),
+  );
+  const repository = new PortfolioRepository(db, user, portfolio);
+  const { ids } = await repository.insertFills(newFills, tx);
+  return repository.group(
+    null,
+    ids,
+    (fillRows) => {
+      const plan = planOperation(fillRows, series, corporateActions);
+      if (!plan.ok) return plan;
+      const { underlying, expiry, openedAt, status, closedAt } = plan.state;
+      return { ok: true, state: { underlying, expiry, openedAt, status, closedAt } };
+    },
+    tx,
+  );
+}
+
+type ValidatedNewFills =
+  | { ok: true; fills: NewFill[] }
+  | {
+      ok: false;
+      reason:
+        | "invalid_input"
+        | "not_a_session"
+        | "unknown_instrument"
+        | "index_stock_leg"
+        | "fills_unavailable";
+    };
+
+async function validatedNewFills(
+  db: Database,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<ValidatedNewFills> {
+  if (inputs.length === 0) {
+    return { ok: false, reason: "fills_unavailable" };
+  }
+  if (session > todaySaoPauloDate()) {
+    return { ok: false, reason: "invalid_input" };
+  }
+  // A fill dated on a day the market has not opened yet (recordFillAction's own guard): it would
+  // open an operation after the mark session, which the engine refuses outright.
+  const tradingSession = await tradingSessionForDate(db, session);
+  if (!tradingSession || new Date(tradingSession.open) > new Date(nowInstant())) {
+    return { ok: false, reason: "not_a_session" };
+  }
+  const fills: NewFill[] = [];
+  for (const input of inputs) {
+    const resolved = await resolveFillInstrument(db, session, input, entrySourceFor(portfolio));
+    if (!resolved.ok) return resolved;
+    fills.push(resolved.fill);
+  }
+  return { ok: true, fills };
+}
+
+export type RecordStandaloneFillsResult =
+  { ok: true; ids: string[] } | Extract<ValidatedNewFills, { ok: false }>;
+
+// Fills that form no operation (docs/adr/0093: a rebalance spans several underlyings), validated
+// exactly as `recordParsedFillsAsOperation` validates its own, inside the caller's transaction.
+export async function recordStandaloneFills(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  session: SessionDate,
+  inputs: readonly ResolveFillInstrumentInput[],
+): Promise<RecordStandaloneFillsResult> {
+  const validated = await validatedNewFills(db, portfolio, session, inputs);
+  if (!validated.ok) return validated;
+  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(
+    validated.fills,
+    tx,
+  );
+  return { ok: true, ids };
 }

@@ -1,0 +1,193 @@
+{
+  "id": "margin-level-and-stop-out",
+  "version": 1,
+  "minutes": 5,
+  "title": {
+    "en": "Margin level and stop-out",
+    "pt": "Margin level e stop-out"
+  },
+  "summary": {
+    "en": "A worked example of how a modest adverse move can wipe most of a small, highly leveraged account's equity and trigger a stop-out.",
+    "pt": "Um exemplo prático de como um movimento adverso modesto pode apagar a maior parte do patrimônio de uma conta pequena e muito alavancada, disparando um stop-out."
+  },
+  "blocks": [
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Margin level is equity divided by used margin, read as a percentage; it is the account's own distance from a stop-out, a broker closing positions by force to protect itself. Fetha's forex pricing defaults the stop-out level to {{forex.stopOutLevelPercent}} of margin level.",
+        "pt": "O margin level (nível de margem) é o patrimônio dividido pela margem usada, expresso em porcentagem; é a distância da conta até um stop-out, o fechamento forçado de posições pela corretora para se proteger. A precificação de forex do Fetha usa por padrão um nível de stop-out de {{forex.stopOutLevelPercent}} de margin level."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Take a small account: {{forex.marginAccountCash}} in cash, buying {{forex.marginUnits}} units of EUR/USD at {{forex.marginEntryPrice}} — {{forex.marginEntryNotional}} of notional exposure — the default {{forex.leverageMajor}}:1 leverage requiring {{forex.marginEntryUsed}} of margin.",
+        "pt": "Considere uma conta pequena: {{forex.marginAccountCash}} em caixa, comprando {{forex.marginUnits}} unidades de EUR/USD a {{forex.marginEntryPrice}} — {{forex.marginEntryNotional}} de exposição notional — com alavancagem padrão de {{forex.leverageMajor}}:1 exigindo {{forex.marginEntryUsed}} em margem."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "Over the following weekend, the market gaps to {{forex.marginAdverseLast}} by Monday's own open, a move of {{forex.marginAdversePipsAbs}} pips — rare for a weekend on a major pair, but a gap no stop order could have caught in between. That move alone costs {{forex.marginPnl}} on this position, a loss far larger than the price move alone suggests, because leverage scales it up with the full {{forex.marginEntryNotional}} of notional exposure the position opened with.",
+        "pt": "No fim de semana seguinte, o mercado salta para {{forex.marginAdverseLast}} já na abertura de segunda-feira, um movimento de {{forex.marginAdversePipsAbs}} pips — raro para um fim de semana num par principal, mas um salto que nenhuma ordem de stop teria capturado no meio do caminho. Só esse movimento custa {{forex.marginPnl}} nesta posição, uma perda muito maior do que o movimento de preço sozinho sugere, porque a alavancagem a amplifica com toda a exposição notional de {{forex.marginEntryNotional}} com que a posição foi aberta."
+      }
+    },
+    {
+      "type": "paragraph",
+      "text": {
+        "en": "At Monday's own mark, the position's notional re-prices to {{forex.marginNotional}} and its used margin to {{forex.marginUsed}}. Equity drops to {{forex.marginEquity}} and margin level to {{forex.marginLevelPercent}} ({{forex.marginEquity}} ÷ {{forex.marginUsed}}) — below the {{forex.stopOutLevelPercent}} stop-out level, so the account is stopped out: positions get force-closed before the loss grows further. On a continuous fall instead of a weekend gap, the broker would have stopped the account out earlier, the moment margin level first touched {{forex.stopOutLevelPercent}}, never waiting for it to reach {{forex.marginLevelPercent}}.",
+        "pt": "Na marcação de segunda-feira, o notional da posição é reprecificado para {{forex.marginNotional}} e a margem usada para {{forex.marginUsed}}. O patrimônio cai para {{forex.marginEquity}} e o margin level para {{forex.marginLevelPercent}} ({{forex.marginEquity}} ÷ {{forex.marginUsed}}) — abaixo do nível de stop-out de {{forex.stopOutLevelPercent}}, então a conta sofre stop-out: as posições são fechadas forçadamente antes que a perda se aprofunde. Numa queda contínua em vez de um salto de fim de semana, a corretora já teria disparado o stop-out mais cedo, no instante em que o margin level tocasse {{forex.stopOutLevelPercent}}, sem nunca esperar chegar a {{forex.marginLevelPercent}}."
+      }
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "text": {
+        "en": "This is an illustrative, fictitious example, never a real account or a real order. The lesson's point stands regardless: at high leverage, a small percentage move can erase most of a small account's equity.",
+        "pt": "Isso é um exemplo ilustrativo e fictício, nunca uma conta real ou uma ordem real. A lição é válida do mesmo jeito: numa alavancagem alta, um movimento percentual pequeno pode apagar a maior parte do patrimônio de uma conta pequena."
+      }
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "prompt": {
+        "en": "Margin level is:",
+        "pt": "O margin level é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Equity divided by used margin",
+            "pt": "O patrimônio dividido pela margem usada"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "The spread divided by the pip value",
+            "pt": "O spread dividido pelo valor do pip"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "The account's own leverage ratio",
+            "pt": "A própria razão de alavancagem da conta"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Margin level is the account's equity divided by its used margin, read as a percentage.",
+        "pt": "O margin level é o patrimônio da conta dividido pela margem que ela usa, expresso em porcentagem."
+      }
+    },
+    {
+      "id": "q2",
+      "prompt": {
+        "en": "A stop-out is:",
+        "pt": "Um stop-out é:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "A broker-set tax on losing positions",
+            "pt": "Uma taxa que a corretora cobra sobre posições perdedoras"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "The broker force-closing positions once margin level falls to its own floor",
+            "pt": "O fechamento forçado de posições pela corretora quando o margin level cai até o piso dela"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "A CVM fine for excessive leverage",
+            "pt": "Uma multa da CVM por alavancagem excessiva"
+          }
+        }
+      ],
+      "correctOptionId": "b",
+      "explanation": {
+        "en": "A stop-out is the broker closing positions by force once margin level falls to its own floor, to limit its own loss.",
+        "pt": "Um stop-out é o fechamento forçado de posições pela corretora quando o margin level cai até o seu piso, para limitar sua própria perda."
+      }
+    },
+    {
+      "id": "q3",
+      "prompt": {
+        "en": "In this lesson's worked example, a {{forex.marginAdversePipsAbs}}-pip adverse move:",
+        "pt": "No exemplo trabalhado desta lição, um movimento adverso de {{forex.marginAdversePipsAbs}} pips:"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Had no effect on the account, since the position was hedged",
+            "pt": "Não teve efeito na conta, já que a posição estava protegida (hedge)"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Barely moved the account's own margin level",
+            "pt": "Quase não mudou o margin level da conta"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Dropped the account's equity to {{forex.marginEquity}}, triggering a stop-out",
+            "pt": "Derrubou o patrimônio da conta para {{forex.marginEquity}}, disparando um stop-out"
+          }
+        }
+      ],
+      "correctOptionId": "c",
+      "explanation": {
+        "en": "That move alone drops equity to {{forex.marginEquity}} and margin level below the stop-out level, triggering it.",
+        "pt": "Esse movimento sozinho derruba o patrimônio para {{forex.marginEquity}} e o margin level abaixo do nível de stop-out, acionando-o."
+      }
+    },
+    {
+      "id": "q4",
+      "prompt": {
+        "en": "Why can a modest price move cause an outsized loss at high leverage?",
+        "pt": "Por que um movimento de preço modesto pode causar uma perda desproporcional numa alavancagem alta?"
+      },
+      "options": [
+        {
+          "id": "a",
+          "text": {
+            "en": "Because the move is scaled up by the full notional exposure the leverage controls",
+            "pt": "Porque o movimento é ampliado por toda a exposição notional que a alavancagem controla"
+          }
+        },
+        {
+          "id": "b",
+          "text": {
+            "en": "Because brokers charge a hidden fee on every losing trade",
+            "pt": "Porque as corretoras cobram uma taxa oculta em toda operação perdedora"
+          }
+        },
+        {
+          "id": "c",
+          "text": {
+            "en": "Because the spread automatically widens after every single losing trade settles, a broker-set rule",
+            "pt": "Porque o spread aumenta automaticamente depois de toda operação perdedora se liquidar, uma regra definida pela corretora"
+          }
+        }
+      ],
+      "correctOptionId": "a",
+      "explanation": {
+        "en": "Leverage scales a given price move by the full notional exposure it controls, not just by the cash put up as margin.",
+        "pt": "A alavancagem amplifica um dado movimento de preço por toda a exposição notional que ela controla, não só pelo caixa colocado como margem."
+      }
+    }
+  ]
+}

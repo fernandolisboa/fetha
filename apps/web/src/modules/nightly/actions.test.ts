@@ -32,6 +32,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [{ decisionId: "someone-elses-decision", kind: "engine_error:boom" }],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -111,7 +112,10 @@ describe("triggerNightlyJobAction", () => {
 
     const result = await triggerNightlyJobAction({ session: "2026-09-08" });
 
-    expect(runNightlyJobMock).toHaveBeenCalledWith({}, "manual", { session: "2026-09-08" });
+    expect(runNightlyJobMock).toHaveBeenCalledWith({}, "manual", {
+      session: "2026-09-08",
+      backfillCvmFundamentals: true,
+    });
     expect(recordAccessMock).toHaveBeenCalledWith("nightly_triggered");
     expect(result).toEqual({
       status: "ok",
@@ -122,6 +126,7 @@ describe("triggerNightlyJobAction", () => {
         signalsWritten: 3,
         decisionsScored: 2,
         analysesScored: 0,
+        fundamentals: null,
         radar: null,
         evaluationErrorCount: 0,
         scoringErrorCount: 1,
@@ -158,6 +163,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "",
@@ -220,6 +226,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "",
@@ -283,6 +290,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -332,6 +340,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -386,6 +395,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -436,6 +446,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -486,6 +497,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -539,6 +551,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsSkipped: 0,
         errors: [],
       },
+      fundamentals: null,
       radar: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
@@ -694,6 +707,24 @@ describe("triggerNightlyJobAction", () => {
     expect(result).toMatchObject({ status: "ok", summary: { ok: true } });
   });
 
+  it("does not log a run whose only leftover is a deferred CVM statements read (#408)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      sources: [
+        ...(run.sources as unknown[]),
+        { source: "cvm_fundamentals", skipped: false, rowCount: 0, pending: true, deferred: 1 },
+      ],
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "ok", summary: { ok: true } });
+  });
+
   it("logs the full outcome server-side when a sentiment step failed (#310)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({
@@ -762,6 +793,79 @@ describe("triggerNightlyJobAction", () => {
     });
   });
 
+  it("summarizes the fundamentals snapshot and logs a failed one server-side (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "failed",
+        companies: 0,
+        computed: 0,
+        error: "invalid_input",
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "failed", companies: 0, computed: 0 } },
+    });
+    expect(JSON.stringify(result)).not.toContain("invalid_input");
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not log a fundamentals snapshot kept because a newer one is stored (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "superseded",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "superseded" } },
+    });
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not log a fundamentals snapshot the deadline left unstarted (#409)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      fundamentals: {
+        session: "2026-09-08",
+        status: "deadline",
+        companies: 0,
+        computed: 0,
+        error: null,
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { fundamentals: { status: "deadline" } },
+    });
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
   it("rejects a second call while a run is already in progress", async () => {
     isOwnerMock.mockResolvedValue(true);
     let resolveJob: (() => void) | undefined;
@@ -782,6 +886,7 @@ describe("triggerNightlyJobAction", () => {
               decisionsSkipped: 0,
               errors: [],
             },
+            fundamentals: null,
             radar: null,
             analysisScoring: {
               asOfSession: "2026-09-08",

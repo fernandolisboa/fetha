@@ -15,15 +15,18 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
 
 - **App shell**: a CSS grid with named areas (header, nav, content). Header 48px: wordmark,
   command search (`Ctrl K`: instrument, option series or strategy; a series opens its own page,
-  `/opcoes/<ticker>`), market bar (IBOV, CDI, the focused instrument's last price and change, data
+  `/opcoes/<ticker>`; a "Módulos" group offers Forex by name or by a pair in the user's list), market bar (IBOV, CDI, the focused instrument's last price and change, data
   freshness: "14:32 · cotação com atraso de 5 min" or "fechamento de ontem"), account menu. Nav: a
   left rail, 200px with icons and labels, 56px collapsed with icons only, state remembered per
-  user; six destinations: Watchlist, Sinais (with an unread count), Estratégias, Carteira, Diário,
-  Configurações; declared capital at the rail foot. The radar (ADR-0066) is a tab of the
-  Watchlist page (`/?aba=radar`), never a seventh destination. Configurações is split into tabs, each with its own URL
+  user; seven destinations: Watchlist, Sinais (with an unread count), Estratégias, Carteira, Diário,
+  Aprender, Configurações, plus Forex after Estratégias on desktop (rail, Studio's header tabs,
+  Dock) for a user with a saved forex key (ADR-0090); declared capital at the rail foot. The radar (ADR-0066) is a tab of the
+  Watchlist page (`/?aba=radar`), never its own destination. Configurações is split into tabs, each with its own URL
   (`/configuracoes/<aba>`): Aparência, Risco, IA, Conta and, for the owner only, Administração;
   `/configuracoes` opens Aparência and links about a missing risk profile open Risco. Under 1024px the rail collapses; under 768px
-  it becomes a 56px bottom tab bar (rare: desktop first): six equal icon-only cells, like the
+  it becomes a 56px bottom tab bar (rare: desktop first): seven equal icon-only cells (never
+  Forex: eight cells at 320px would fall under 44px; phones reach it from the search and
+  Aprender), like the
   collapsed rail, the active one in `--accent` with a 2px top line, Sinais' unread count as a
   small accent pill; it is fixed to the viewport bottom and the page keeps a gutter its height.
   Installed on a notched phone (`viewport-fit=cover`), the page is inset by
@@ -59,12 +62,12 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   theme. A theme changes color, type, radius, elevation, density and `color-scheme`; every
   component keeps its anatomy (ADR-0015).
 - **Layouts** are per-user too (`data-layout` on `<html>`, chosen in Aparência, ADR-0069). The
-  shell above is **Workspace** (default). **Studio**, from 768px up, puts the six destinations in
+  shell above is **Workspace** (default). **Studio**, from 768px up, puts the destinations in
   the header as tabs (icon and label from 1280px, icon only below, the active one boxed in
   `--accent` on `--accent-soft`, Sinais' unread count as a pill), renders no rail, moves the market
   bar into a 28px status bar fixed to the bottom (unread-signal count on the left, market bar on
   the right; the page keeps a gutter its height) and sets the page's overline and headline on one
-  line, the headline at 18px. **Dock** (ADR-0071), from 768px up, floats the six destinations in
+  line, the headline at 18px. **Dock** (ADR-0071), from 768px up, floats the destinations in
   a panel over the page's left edge instead of a rail column: 12px below the header and from the
   left edge, radius twice `--radius`, hairline border plus `--shell-float-shadow` (the one shadow
   in the shell: a surface over the page must read as above it), 50px wide with icons at rest; it
@@ -100,6 +103,8 @@ uppercase or metadata and meets 4.5:1 on `--bg` and `--surface`.
 | `--down`         | `#e0524f`                                            | sell side, losses, down candles, payoff below   |
 | `--warning`      | `#e0a83a`                                            | risk-profile warnings, stale data, late signals |
 | `--danger`       | `#f0665f`                                            | destructive actions, errors                     |
+| `--paper`        | `#c792ea`                                            | paper (simulated) portfolio marker, text/border |
+| `--paper-soft`   | `#2a2140`                                            | paper marker background                         |
 | `--greek-delta`  | `#3fb8c8`                                            | delta series and labels                         |
 | `--greek-gamma`  | `#b688e6`                                            | gamma                                           |
 | `--greek-theta`  | `#e0a83a`                                            | theta                                           |
@@ -131,7 +136,7 @@ the same way Terminal and Amplo do today.
 `--down #ff5c5c` · `--warning #e0a83a` · `--danger #ff5c5c` · greeks delta `#e0a83a`, gamma
 `#b0b6c0`, theta `#f0bd5c`, vega `#7d8794` · display, body and mono `"JetBrains Mono"` · radius
 0 · elevation none · density: body 12px, row 32px, panel padding 8px 10px · `--chart-stroke
---ink` (the accent is reserved for the primary action and risk).
+--ink` (the accent is reserved for the primary action and risk) · `--paper #c4a0d8` · `--paper-soft #22182a`.
 
 ### Amplo
 
@@ -142,7 +147,7 @@ the same way Terminal and Amplo do today.
 `#b494cf`, theta `#e0b46b`, vega `#7fa3c2` · display `"Source Serif 4", Georgia, serif` · body
 `"Source Sans 3", "Segoe UI", system-ui, sans-serif` · mono `"Source Code Pro", Consolas,
 monospace` · radius 8px · elevation none · density: body 14px, row 40px, panel padding 12px 14px ·
-`--chart-stroke --ink`.
+`--chart-stroke --ink` · `--paper #c3a2e0` · `--paper-soft #2c2438`.
 
 ### Grafite
 
@@ -151,7 +156,7 @@ Bardo's Graphite. `--bg #0f1113` · `--surface #16191c` · `--surface-2 #1e2226`
 · `--accent-hover #f5b661` · `--accent-ink #1a1206` · `--accent-soft #2c2416` · `--up #4cc38a` ·
 `--down #f0716a` · `--warning #e5c454` · `--danger #f0716a` · greeks delta `#f2a33a`, gamma
 `#b688e6`, theta `#e5c454`, vega `#6cb2f5` · display and body `"Segoe UI", system-ui, sans-serif` ·
-mono `"IBM Plex Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent`.
+mono `"IBM Plex Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `--paper #c9a2f2` · `--paper-soft #2a2236`.
 
 ### Ouro Negro
 
@@ -160,7 +165,7 @@ Bardo's Black Gold. `--bg #0d0d0d` · `--surface #121212` · `--surface-2 #1d1a1
 #8f846e` · `--accent #d4af37` · `--accent-hover #dfc05a` · `--accent-ink #0d0d0d` · `--accent-soft
 #282003` · `--up #a3c46b` · `--down #e06c6c` · `--warning #f59e0b` · `--danger #e06c6c` · greeks
 delta `#d4af37`, gamma `#b4a6d6`, theta `#f59e0b`, vega `#8db8d0` · display, body and mono
-`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink`.
+`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink` · `--paper #c8a6ea` · `--paper-soft #231a2d`.
 
 ### Fósforo
 
@@ -169,7 +174,7 @@ Bardo's Phosphor. `--bg #040a06` · `--surface #08110b` · `--surface-2 #0f2216`
 · `--accent-hover #6cf89a` · `--accent-ink #02100a` · `--accent-soft #0b2c16` · `--up #5fe0d0`
 (teal: green is the action accent) · `--down #ff6b78` · `--warning #e8d35a` · `--danger #ff6b78` ·
 greeks delta `#3df57a`, gamma `#c59bf0`, theta `#e8d35a`, vega `#6cc8ff` · display, body and mono
-`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink`.
+`"JetBrains Mono"` · radius 0 · density as Terminal · `--chart-stroke --ink` · `--paper #e59bf0` · `--paper-soft #2b1233`.
 
 ### Papel (light)
 
@@ -179,7 +184,7 @@ Bardo's Paper. `--bg #f2f2ef` · `--surface #ffffff` · `--surface-2 #ecece8` ·
 #7f4800` · `--accent-ink #ffffff` · `--accent-soft #fbead0` · `--up #1c7a3d` · `--down #bf2f28` ·
 `--warning #7f5b00` · `--danger #bf2f28` · greeks delta `#9a5800`, gamma `#7b4bb8`, theta
 `#7f5b00`, vega `#1f5fb0` · display and body `"Segoe UI", system-ui, sans-serif` · mono `"IBM Plex
-Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `color-scheme: light`.
+Mono"` · radius 6px · density as Instrumento · `--chart-stroke --accent` · `color-scheme: light` · `--paper #6f3aa3` · `--paper-soft #f1e6fb`.
 
 ### Type scale (px, Instrumento values)
 
@@ -210,7 +215,18 @@ Follow the dataviz method. Candles: `--up` and `--down` bodies with wicks in `--
 bars in `--surface-2`; overlays (SMA, EMA) in `--greek-vega` and `--greek-gamma`; indicator panes
 below the price with their own y scale. Payoff: line in `--chart-stroke`, gain area `--up` at 12%
 opacity, loss area `--down` at 12%, zero line dashed `--muted`, spot as a dotted vertical rule in
-`--ink`, break-evens as hollow markers with labels, max loss and max gain labeled in their color.
+`--ink`, break-evens as hollow markers with labels (a crowded label drops below the zero line),
+max loss and max gain as dotted rules labeled in their color. When the engine returns a T+0
+curve (P&L today, ADR-0077) it is drawn under the expiry line as a thinner (1px) solid `--muted`
+line with no area, never in `--up`/`--down` (it is a second reading of the same P&L, not a gain or
+a loss) and never dashed (the zero line is). The x window frames the strikes, break-evens and spot
+with a margin of three quarters of their span, at least 5% of spot, and never leaves the engine's
+sampled range (0.8x–1.2x of spot plus every strike and break-even); the pointer read-out snaps to
+the engine's expiry samples and never prints an interpolated value, adding "Hoje: R$ …" with a
+`--muted` marker on the T+0 line when that curve has a sample at the same price. A legend names
+the expiry line and, when drawn, the T+0 line ("Resultado hoje"); away from the builder
+(suggestion cards) it also names the spot and the break-even mark. Pricing stored before the T+0
+curve existed draws the expiry line alone.
 Equity curve in `--chart-stroke` with drawdown as a `--down` area below; distribution of returns
 as `--surface-2` bars with the zero bin marked. Greeks by their tokens, never by `--up`/`--down`.
 Risk bands: within limit `--up`, near limit (≥ 80%) `--warning`, breach `--down`. Grid recessive
@@ -259,6 +275,9 @@ card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Pró
 - **Limit breach**: RiskNotice in `--warning` border, the breached limit named with both values;
   decisions stay enabled and the breach is recorded (ADR-0004, ADR-0014).
 - **No risk profile**: pricing proceeds with a `sem perfil de risco` chip linking to Configurações.
+- **Paper portfolio**: chip `Simulada` in `--paper` text and border on `--paper-soft`, beside the
+  page headline and the portfolio switcher, on every screen that shows a paper portfolio's
+  figures (ADR-0085). Never a risk color: a simulated ledger is not a warning.
 - **Approximation notes**: every note code from the engine (`european_pricing`,
   `intraday_option_fill_at_fair_value`, `short_window_not_annualized`, ...) renders as a
   `--muted` line under the affected number, never hidden.

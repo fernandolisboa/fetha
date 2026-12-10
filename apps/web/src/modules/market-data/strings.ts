@@ -112,6 +112,16 @@ const en = {
       noTrades: "no trades",
       empty: "No session recorded for this series yet.",
     },
+    history: {
+      title: "Price and volatility history",
+      subtitle: (sessions: number) =>
+        `${sessions === 1 ? "The last session" : `Last ${String(sessions)} sessions`} with a record. Implied volatility is solved by the engine from each session's close (Black-Scholes).`,
+      seriesClose: "Series close",
+      underlyingClose: (underlying: string) => `${underlying} close`,
+      impliedVolatility: "Implied volatility",
+      noValue: "no value",
+      volatilityUnavailable: "Not enough data to solve the implied volatility on these sessions.",
+    },
   },
   exchangeRate: {
     overline: "Exchange rate",
@@ -144,6 +154,10 @@ const en = {
       `${String(sharesBefore)} to ${String(sharesAfter)}`,
     factorColumn: "Factor",
     recordedAtColumn: "Recorded at",
+  },
+  companyStatements: {
+    attribution:
+      "Financial statements (DFP and ITR) filed with the CVM. Source: CVM open data (ODbL).",
   },
   companyFilings: {
     title: "Recent events",
@@ -292,6 +306,17 @@ const ptBR = {
       noTrades: "sem negócios",
       empty: "Ainda não há pregão registrado para esta série.",
     },
+    history: {
+      title: "Histórico de preço e volatilidade",
+      subtitle: (sessions: number) =>
+        `${sessions === 1 ? "Último pregão" : `Últimos ${String(sessions)} pregões`} com registro. A volatilidade implícita é calculada pelo motor a partir do fechamento de cada pregão (Black-Scholes).`,
+      seriesClose: "Fechamento da série",
+      underlyingClose: (underlying: string) => `Fechamento de ${underlying}`,
+      impliedVolatility: "Volatilidade implícita",
+      noValue: "sem valor",
+      volatilityUnavailable:
+        "Não há dados suficientes para calcular a volatilidade implícita nestes pregões.",
+    },
   },
   exchangeRate: {
     overline: "Câmbio",
@@ -324,6 +349,10 @@ const ptBR = {
       `${String(sharesBefore)} para ${String(sharesAfter)}`,
     factorColumn: "Fator",
     recordedAtColumn: "Registrado em",
+  },
+  companyStatements: {
+    attribution:
+      "Demonstrações financeiras (DFP e ITR) entregues à CVM. Fonte: dados abertos da CVM (ODbL).",
   },
   companyFilings: {
     title: "Eventos recentes",

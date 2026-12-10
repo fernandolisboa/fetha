@@ -40,7 +40,9 @@ Every project depends on `setup` (`owner.setup.ts`), which runs first and does t
   GitHub's runners (504 on the token request), so the job sets `E2E_B3_INSTRUMENTS_DIR` to
   `e2e/fixtures/b3-instruments` and the nightly job replays those recordings instead: one
   `<session>.csv` per fixed session, B3's own `InstrumentsConsolidatedFile` for that date cut down
-  to its PETR4 option rows and the columns the parser reads. A session with no recording (the
+  to the option rows of PETR4 (every session) and of ITUB4, BBAS3 and BBDC4 (2026-09-09 and
+  2026-09-18; B3 refused the 2026-09-08 download when they were added for #378's per-structure
+  cap, which needs several suggestions of one structure) and the columns the parser reads. A session with no recording (the
   recent session signals and decisions ingest) replays the newest one before it, so that session's
   PETR4 chain and IV index only see the strikes listed by then; no spec asserts either. The
   variable is ignored in production and against the production database. COTAHIST still comes live from `bvmf.bmfbovespa.com.br`. To record a new
@@ -57,7 +59,7 @@ Every project depends on `setup` (`owner.setup.ts`), which runs first and does t
 The whole suite runs from one IP, and every auth endpoint keeps its real rate limits. Sign-ups are
 spaced by `throttleSignUp` and retried after the window (`e2e/support.ts`); a magic-link send or
 open that is answered with a rate limit waits the window out and retries (`requestMagicLink`,
-`openMagicLink`).
+`openMagicLink`); a password sign-in answered with a rate limit does the same (`signIn`).
 
 ## Manual run
 
@@ -92,6 +94,11 @@ Environment variables:
   `extraHTTPHeaders` on every request; unset (e.g. a local run against `pnpm dev`), no bypass
   headers are sent. Generate the value under the project's Vercel dashboard → Settings →
   Deployment Protection → Protection Bypass for Automation.
+- `E2E_FOREX_REPLAY`: `1` only where the app under test is a local or CI production build. The
+  app then answers forex keys with a synthetic series instead of a provider and reads its forex
+  clock from the `fetha-e2e-forex-now` cookie (docs/adr/0090 section 15); production refuses it.
+  Set it for both the app and Playwright: the forex tests in `forex.spec.ts` and `shell.spec.ts`
+  that save a key skip without it.
 
 `registration.spec.ts` registers a fresh account, reads the verification link back through the
 E2E-only route `/api/e2e/verification-link`, opens it and sets the password there (the link
