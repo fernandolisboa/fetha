@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { z } from "zod";
 
 import {
   lessonCatalogSchema,
@@ -9,7 +10,7 @@ import {
 
 const localized = { en: "english text", pt: "texto em português" };
 
-function makeQuestion(overrides: Partial<Parameters<typeof quizQuestionSchema.parse>[0]> = {}) {
+function makeQuestion(overrides: Partial<z.input<typeof quizQuestionSchema>> = {}) {
   return {
     id: "q1",
     prompt: localized,
@@ -100,7 +101,7 @@ describe("lessonSchema", () => {
   });
 });
 
-function makeCatalog(overrides: Partial<Parameters<typeof lessonCatalogSchema.parse>[0]> = {}) {
+function makeCatalog(overrides: Partial<z.input<typeof lessonCatalogSchema>> = {}) {
   return {
     levels: [{ id: "first-steps", title: localized, description: localized }],
     topics: [{ id: "options-basics", title: localized }],

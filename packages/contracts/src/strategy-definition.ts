@@ -28,7 +28,7 @@ export const strategyDefinitionSchema = z
     adjustments: z.array(adjustmentRuleSchema).max(5),
   })
   .refine((definition) => definition.strikes.length === 0 || definition.expiry !== undefined, {
-    message: "expiry is required when the strategy selects strikes",
+    error: "expiry is required when the strategy selects strikes",
     path: ["expiry"],
   });
 export type StrategyDefinition = z.infer<typeof strategyDefinitionSchema>;
@@ -107,17 +107,17 @@ export const strategyDefinitionInputSchema = strategyDefinitionSchema
   .refine(
     (definition) => !exceedsConditionNodes(definitionConditions(definition), MAX_CONDITION_NODES),
     {
-      message: `a strategy holds at most ${String(MAX_CONDITION_NODES)} condition nodes`,
+      error: `a strategy holds at most ${String(MAX_CONDITION_NODES)} condition nodes`,
       abort: true,
     },
   )
   .refine((definition) => definitionIndicators(definition).every(isWithinIndicatorBounds), {
-    message: "indicator parameters exceed their bounds",
+    error: "indicator parameters exceed their bounds",
   })
   .refine(
     (definition) =>
       definitionDecimals(definition).every((value) => value.length <= MAX_STRATEGY_DECIMAL_LENGTH),
     {
-      message: `decimal values must be at most ${String(MAX_STRATEGY_DECIMAL_LENGTH)} characters`,
+      error: `decimal values must be at most ${String(MAX_STRATEGY_DECIMAL_LENGTH)} characters`,
     },
   );

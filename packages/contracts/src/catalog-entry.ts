@@ -14,7 +14,7 @@ export const catalogEntrySchema = z.strictObject({
       expiry: expirySelectionSchema.optional(),
     })
     .refine((defaults) => defaults.strikes.length === 0 || defaults.expiry !== undefined, {
-      message: "expiry is required when the defaults select strikes",
+      error: "expiry is required when the defaults select strikes",
       path: ["expiry"],
     }),
   reference: z.string().min(1),
@@ -27,5 +27,5 @@ export const catalogSchema = z
   .min(1)
   .refine(
     (entries) => new Set(entries.map((entry) => entry.structure.id)).size === entries.length,
-    { message: "structure ids must be unique" },
+    { error: "structure ids must be unique" },
   );

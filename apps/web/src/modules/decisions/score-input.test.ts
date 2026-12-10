@@ -27,7 +27,7 @@ function invalidInputsRow(overrides: Partial<DueDecisionRow> = {}): DueDecisionR
 }
 
 describe("buildScoreInput — invalid stored inputs", () => {
-  const db = {} as Database;
+  const db = {} as unknown as Database;
 
   it("returns invalid_inputs instead of throwing when the stored inputs no longer parse", async () => {
     const result = await buildScoreInput(db, { id: "user-1" }, invalidInputsRow(), []);
