@@ -40,15 +40,15 @@ const answered: ChatExchange = {
     reply: "Fechou em R$ 38,42.",
     model: "claude-sonnet-5-6",
     reads: [{ tool: "read_asset", ticker: "PETR4" }],
-    session: null,
-    builderHref: null,
+    sessions: [],
+    builder: null,
   },
 };
 
 const conversation = (id: string, exchanges: ChatExchange[]): ChatConversation => ({
   ...summary(id, id === "vale" ? vale : petr),
   exchanges,
-  estimatedCostUsd: "0.030000",
+  cost: { estimatedUsd: "0.030000", partial: false },
   modelOptionId: "anthropic:opus",
 });
 
@@ -146,13 +146,13 @@ describe("asking a question", () => {
       {
         type: "settled",
         exchange: answered,
-        estimatedCostUsd: "0.030000",
+        cost: { estimatedUsd: "0.030000", partial: false },
         quota: { used: 13, cap: 300 },
       },
     ]);
 
     expect(state.exchanges).toEqual([answered]);
-    expect(state.estimatedCostUsd).toBe("0.030000");
+    expect(state.cost).toEqual({ estimatedUsd: "0.030000", partial: false });
     expect(state.quota).toEqual({ used: 13, cap: 300 });
     expect(panelView(state).pending).toBe(false);
   });
@@ -166,13 +166,13 @@ describe("asking a question", () => {
       {
         type: "settled",
         exchange: answered,
-        estimatedCostUsd: "0.030000",
+        cost: { estimatedUsd: "0.030000", partial: false },
         quota: { used: 13, cap: 300 },
       },
     ]);
 
     expect(state.exchanges).toEqual([]);
-    expect(state.estimatedCostUsd).toBeNull();
+    expect(state.cost).toBeNull();
     expect(state.quota?.used).toBe(13);
   });
 
@@ -202,17 +202,16 @@ describe("asking a question", () => {
     expect(state.notice).toBe("send_failed");
   });
 
-  it("marks a dropped question as interrupted and puts it back on retry", () => {
-    const state = run([
-      ...open,
-      ...ask,
-      accepted,
-      { type: "interrupted", exchangeId: "e1" },
-      { type: "retry", question: "Como está?" },
-    ]);
+  it("keeps a question whose answer could not be read back pending, not failed", () => {
+    const lost = run([...open, ...ask, accepted, { type: "lost", exchangeId: "e1" }]);
 
-    expect(state.exchanges[0]?.state).toEqual({ status: "failed", reason: "interrupted" });
-    expect(state.draft).toBe("Como está?");
+    expect(lost.lost.e1).toBe(true);
+    expect(lost.exchanges[0]?.state).toEqual({ status: "pending" });
+    expect(run([{ type: "following", exchangeId: "e1" }], lost).lost.e1).toBeUndefined();
+  });
+
+  it("puts a failed question back on retry", () => {
+    expect(run([...open, { type: "retry", question: "Como está?" }]).draft).toBe("Como está?");
   });
 
   it("merges a refetched conversation only when it is the one on screen", () => {
@@ -304,15 +303,19 @@ describe("limits and cost", () => {
   });
 
   it.each([
-    ["0.030000", "≈ US$ 0,03"],
-    ["1.256000", "≈ US$ 1,26"],
-    ["0.004000", "menos de US$ 0,01"],
-    ["0", "≈ US$ 0,00"],
-  ])("shows %s as %s", (value, shown) => {
-    expect(panelView({ ...run(open), estimatedCostUsd: value }).cost).toBe(shown);
+    ["0.030000", false, "≈ US$ 0,03"],
+    ["1.256000", false, "≈ US$ 1,26"],
+    ["0.004000", false, "menos de US$ 0,01"],
+    ["0", false, "≈ US$ 0,00"],
+    ["0.038000", true, "pelo menos US$ 0,03"],
+    ["0.004000", true, null],
+    [null, true, null],
+    [null, false, null],
+  ])("shows %s (partial: %s) as %s", (estimatedUsd, partial, shown) => {
+    expect(panelView({ ...run(open), cost: { estimatedUsd, partial } }).cost).toBe(shown);
   });
 
-  it("shows no cost when none is known", () => {
+  it("shows no cost before any question", () => {
     expect(panelView(run(open)).cost).toBeNull();
   });
 

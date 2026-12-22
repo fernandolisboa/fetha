@@ -1,12 +1,13 @@
-import type { AnalysisFact } from "@fetha/contracts";
+import { sessionDateSchema, type AnalysisFact, type SessionDate } from "@fetha/contracts";
 import { z } from "zod";
 
-import { chatToolNames, type ChatToolName } from "./types";
+import { chatToolNames, type ChatReadSession, type ChatToolName } from "./types";
 
 // What one successful tool call put in front of the model, as stored for replay.
 export interface StoredRead {
   tool: ChatToolName;
   ticker: string;
+  session: SessionDate | null;
   facts: AnalysisFact;
 }
 
@@ -24,8 +25,32 @@ const storedFactSchema: z.ZodType<AnalysisFact> = z.lazy(() =>
 const storedReadSchema = z.strictObject({
   tool: z.enum(chatToolNames),
   ticker: z.string(),
+  session: sessionDateSchema.nullable(),
   facts: storedFactSchema,
 });
+
+// Postgres refuses a NUL and a lone surrogate in jsonb, and third-party text can carry either.
+export function storableText(text: string): string {
+  return text.toWellFormed().replaceAll("\u0000", "");
+}
+
+export function storableFact(fact: AnalysisFact): AnalysisFact {
+  if (fact === null) return null;
+  if (typeof fact === "string") return storableText(fact);
+  if (isFactList(fact)) return fact.map(storableFact);
+  return Object.fromEntries(Object.entries(fact).map(([key, value]) => [key, storableFact(value)]));
+}
+
+function isFactList(fact: AnalysisFact): fact is readonly AnalysisFact[] {
+  return Array.isArray(fact);
+}
+
+const readSessionSchema = z.strictObject({ ticker: z.string(), session: sessionDateSchema });
+
+export function parseReadSessions(value: unknown): ChatReadSession[] {
+  const parsed = z.array(readSessionSchema).safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
 
 export function parseStoredReads(value: unknown): StoredRead[] {
   if (!Array.isArray(value)) return [];

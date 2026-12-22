@@ -3,13 +3,12 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 
 import { loadChatPanelAction, openChatConversationAction } from "../actions";
+import { followExchange } from "../follow";
 import { initialPanelState, panelReducer, panelView } from "../panel-state";
 import { askChatQuestion, readChatStream } from "../stream-reader";
 import type { ChatSubject } from "../types";
 
-const REFETCH_DELAYS_MS = [3_000, 6_000, 12_000];
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function useChat(screen: ChatSubject) {
   const [state, dispatch] = useReducer(panelReducer, screen, initialPanelState);
@@ -27,7 +26,7 @@ export function useChat(screen: ChatSubject) {
 
   async function load() {
     try {
-      dispatch({ type: "panel_loaded", data: await loadChatPanelAction(screen) });
+      dispatch({ type: "panel_loaded", data: await loadChatPanelAction() });
     } catch {
       dispatch({ type: "panel_failed" });
     }
@@ -41,29 +40,29 @@ export function useChat(screen: ChatSubject) {
     }
   }
 
-  // The route keeps working after a dropped connection and stores what it settled, so the
-  // answer is read back from the conversation.
-  async function follow(conversationId: string, exchangeId: string) {
+  async function follow(conversationId: string, exchangeId: string, immediately = false) {
     following.current.add(exchangeId);
-    for (const delay of REFETCH_DELAYS_MS) {
-      await wait(delay);
-      if (!mounted.current) return;
-      try {
-        const result = await openChatConversationAction(conversationId);
-        if (result.status !== "ok") break;
-        const exchange = result.conversation.exchanges.find((item) => item.id === exchangeId);
-        if (exchange && exchange.state.status !== "pending") {
-          following.current.delete(exchangeId);
-          dispatch({ type: "refetched", conversation: result.conversation });
-          void load();
-          return;
-        }
-      } catch {
-        continue;
-      }
-    }
+    dispatch({ type: "following", exchangeId });
+    const result = await followExchange(
+      { conversationId, exchangeId, immediately },
+      { open: openChatConversationAction, wait, alive: () => mounted.current },
+    );
     following.current.delete(exchangeId);
-    dispatch({ type: "interrupted", exchangeId });
+    switch (result.kind) {
+      case "settled":
+        dispatch({ type: "refetched", conversation: result.conversation });
+        void load();
+        break;
+      case "lost":
+        dispatch({ type: "lost", exchangeId });
+        break;
+      case "gone":
+        dispatch({ type: "deleted", id: conversationId });
+        void load();
+        break;
+      case "stopped":
+        break;
+    }
   }
 
   async function send() {
@@ -147,6 +146,9 @@ export function useChat(screen: ChatSubject) {
     send,
     load,
     openConversation,
+    reload: (exchangeId: string) => {
+      if (state.conversationId) void follow(state.conversationId, exchangeId, true);
+    },
   };
 }
 

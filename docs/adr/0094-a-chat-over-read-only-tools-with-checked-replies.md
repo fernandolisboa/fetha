@@ -20,8 +20,8 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 1. **A new `chat` module.** `decisions` stays about scored records: a chat reply is not an analysis,
    makes no claim, is never scored and does not count towards the 50 analyses a month. `chat`
    depends on the read models of `market-data`, `sentiment`, `fundamentals`, `portfolio` and
-   `strategies`, on `ai-models` for the key and the model, and on `decisions` for the one fact
-   formatter they share (`pricingFacts`). Nothing depends on `chat` but the pages, the route handler
+   `strategies`, on `ai-models` for the key and the model, and on `decisions` for the two fact
+   formatters they share (`pricingFacts`, `readingFacts`). Nothing depends on `chat` but the pages, the route handler
    and the account export.
 
 2. **The model behind a provider-neutral interface.** `ChatModelClient.open(request)` returns a
@@ -47,14 +47,18 @@ may be stored or cross the model interface; operations (#455), chart readings (#
    the tool facts this very request showed the model, (b) the context block the app writes (today,
    the newest close, the session a past exchange was read at) or (c) what the user typed. The check
    is ADR-0057's `checkProseCitations`, over exactly what the model was shown and nothing else. A
-   tool error carries no figure into that set. A reply that fails gets one correction naming the
+   tool error carries no figure into that set, and figures in text a third party wrote (news titles,
+   filing summaries) are masked before they become facts, so a planted one is not citable. A reply that fails gets one correction naming the
    figures; a second failure ends the question as `unverified`. The rejected text is neither shown,
    nor stored, nor logged.
 
-6. **Facts expire with the close they were read at.** Each exchange stores the newest close of its
-   underlying when it was asked. Once a newer close exists, replay leaves that exchange's facts out
-   and says so: its figures are no longer in the checked set, so the model has to read again before
-   quoting anything. The app, not the model, prints the session under every reply that read data.
+6. **Facts expire with the close they were read at, and the app states the date.** Every read keeps
+   the session of the prices it used, and each exchange the newest session Fetha had data for when it
+   was asked. Its facts are replayed only while that is still the newest one and none of its reads is
+   older; otherwise they are left out and the context says so, their figures leave the checked set,
+   and the model has to read again before quoting anything. The app, not the model, prints under a
+   reply the session of the data behind it, per ticker when they differ, taken from what was read and
+   not from the subject on the screen.
 
 7. **Progress, then the checked reply.** `POST /api/chat/questions` streams newline-delimited JSON:
    what Fetha is reading, then the settled exchange. The text never streams as it is written, since
@@ -63,11 +67,11 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 
 8. **Limits.** 300 questions a month (America/Sao_Paulo) and 10 a minute per account; at most 6
    rounds of tools and 16 calls a question; at most 30 questions a conversation, one in flight at a
-   time; 2.000 characters a question; 240 seconds in all, 100 for one model call. A question counts
-   once the provider answered at least one call of it (it was paid), or while it is in flight. The
+   time and three per account; 2.000 characters a question; 240 seconds in all, 100 for one model call. A question counts
+   once the provider answered at least one call of it (it was paid), when a call timed out (it may have been), or while it is in flight. The
    estimated cost in dollars, from the reported token usage and the published prices, is stored per
-   question and shown per conversation; it is an estimate, and a model without a known price shows
-   none.
+   question and shown per conversation; it is an estimate, and a call without a
+   known price leaves the total marked as partial.
 
 9. **Storage.** `chat_conversations` (subject, title), `chat_exchanges` (question, facts read,
    reply or failure) and `chat_usage` (time, model, tokens, cost, no text). All three are
@@ -128,5 +132,8 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 
 - The check proves a figure exists, not that the sentence uses it well, and a figure the user typed
   can come back in the reply. The prompt asks for whose number it is; the page says to verify.
+- `compute_indicators` reads a window long enough for any indicator, so a recursive one can differ in
+  the last decimals from the asset reading, which uses ADR-0048's windows.
+- The panel lists the newest 500 conversations.
 - A long conversation costs more per question, since its history is sent again; read from the cache,
   it costs a twentieth of the input price on Opus and Sonnet and a tenth on Haiku.

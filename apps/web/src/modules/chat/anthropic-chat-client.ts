@@ -18,7 +18,6 @@ import type {
   ChatModelTurn,
 } from "./model-client";
 
-export const CHAT_CALL_TIMEOUT_MS = 100_000;
 // Thinking included.
 const MAX_OUTPUT_TOKENS = 16_000;
 const END_TURN_STOP_REASONS = new Set(["end_turn", "stop_sequence"]);
@@ -43,7 +42,7 @@ export interface AnthropicMessagesApi {
 
 function usageOf(message: BetaMessage): ChatCallUsage {
   const tokens = {
-    inputTokens: message.usage.input_tokens,
+    uncachedInputTokens: message.usage.input_tokens,
     cachedInputTokens: message.usage.cache_read_input_tokens ?? 0,
     cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
     outputTokens: message.usage.output_tokens,
@@ -63,8 +62,11 @@ const STABLE = { type: "ephemeral", ttl: "1h" } as const;
 
 // The last past reply carries the breakpoint: the question after it is rendered differently once
 // it is itself history, so nothing from there on can be read by a later question.
-function toMessages(history: ChatModelRequest["messages"]): BetaMessageParam[] {
-  const lastPastReply = history.length - 2;
+function toMessages(
+  history: ChatModelRequest["messages"],
+  { markHistory }: { markHistory: boolean },
+): BetaMessageParam[] {
+  const lastPastReply = markHistory ? history.length - 2 : -1;
   return history.map(({ role, text }, index) => ({
     role,
     content: [
@@ -128,7 +130,7 @@ export function createAnthropicChatClient(
 ): ChatModelClient {
   return {
     open(request: ChatModelRequest): ChatModelTurn {
-      const messages = toMessages(request.messages);
+      const messages = toMessages(request.messages, { markHistory: true });
       const tools = request.tools.map((tool) => ({
         name: tool.name,
         description: tool.description,
@@ -155,13 +157,22 @@ export function createAnthropicChatClient(
               ? {}
               : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
           },
-          { timeout: Math.min(CHAT_CALL_TIMEOUT_MS, timeoutMs), maxRetries: 0 },
+          { timeout: timeoutMs, maxRetries: 0 },
         );
 
       return {
         async next(input, { timeoutMs }): Promise<ChatModelStep> {
           if (input.kind !== "start") messages.push(userContent(input));
-          if (input.kind === "tool_results" && input.finalAnswer) toolsWithheld = true;
+          if (input.kind === "tool_results" && input.finalAnswer) {
+            toolsWithheld = true;
+            // A changed `tool_choice` leaves the messages uncached, so writing the history for
+            // an hour here would be paid for and read by nobody.
+            messages.splice(
+              0,
+              request.messages.length,
+              ...toMessages(request.messages, { markHistory: false }),
+            );
+          }
 
           let message: BetaMessage;
           try {

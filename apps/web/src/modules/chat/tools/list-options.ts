@@ -63,7 +63,7 @@ export const listOptionsTool = defineTool({
     const date = (value: string) => formatSessionDate(sessionDateSchema.parse(value));
     const price = (value: string) => priceText(underlying, decimalStringSchema.parse(value));
 
-    return marketFacts(underlying, {
+    return marketFacts(underlying, candle.session, {
       underlying,
       spot: {
         session: formatSessionDate(candle.session),
@@ -83,6 +83,9 @@ export const listOptionsTool = defineTool({
         lastPrice: price(lastPrice.value),
         session: date(lastPrice.session),
         trades: `${String(lastPrice.trades)} negócios`,
+        ...(series.lastPriceStrike === null
+          ? {}
+          : { tradedAtStrike: price(series.lastPriceStrike) }),
       })),
     });
   },

@@ -2,7 +2,7 @@ import { sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
-import { latestCandle, optionSeriesDetail } from "@/modules/market-data";
+import { latestCandle, latestIngestedSession, optionSeriesDetail } from "@/modules/market-data";
 
 import type { ChatSubjectData } from "./chat-service";
 import type { ChatSubject } from "./types";
@@ -20,10 +20,11 @@ export async function readChatSubject(
       ? ticker
       : (await optionSeriesDetail(db, ticker, todaySaoPauloDate(now), 1))?.underlying;
   if (underlying === undefined) return null;
-  const candle = await latestCandle(db, underlying);
-  if (subject.kind === "asset" && !candle) return null;
+  if (subject.kind === "asset" && !(await latestCandle(db, ticker))) return null;
+  // The market's, not the subject's: what a later question compares its replayed facts with.
+  const newest = await latestIngestedSession(db);
   return {
     subject: { kind: subject.kind, ticker, underlying },
-    newestClose: candle ? sessionDateSchema.parse(candle.session) : null,
+    newestClose: newest === null ? null : sessionDateSchema.parse(newest),
   };
 }

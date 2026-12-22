@@ -6,7 +6,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { AVERAGE_WINDOW_DAYS, sentimentForInstrument, t } from "@/modules/sentiment";
 
-import { assetCandle, clipped, defineTool, failed, UNKNOWN_TICKER } from "./shared";
+import { assetCandle, defineTool, failed, thirdPartyText, UNKNOWN_TICKER } from "./shared";
 
 const MAX_ITEMS = 5;
 
@@ -26,7 +26,7 @@ export const readFilingsAndNewsTool = defineTool({
     return {
       ok: true,
       ticker,
-      readsMarketData: false,
+      session: null,
       structure: null,
       facts: {
         ticker,
@@ -43,7 +43,7 @@ export const readFilingsAndNewsTool = defineTool({
           date: formatSessionDate(filing.deliveredOn),
           topic: t.filings.topic[filing.topic],
           tone: t.filings.tone[filing.tone],
-          summary: clipped(filing.summary),
+          summary: thirdPartyText(filing.summary),
         })),
         newsTone: newsTone.average && {
           averageTone: formatDecimal(newsTone.average.tone),
@@ -52,7 +52,7 @@ export const readFilingsAndNewsTool = defineTool({
         },
         news: provider.articles.slice(0, MAX_ITEMS).map((article) => ({
           date: formatSessionDate(todaySaoPauloDate(article.publishedAt)),
-          title: clipped(article.title),
+          title: thirdPartyText(article.title),
           sentiment: formatDecimal(article.sentiment),
         })),
       },

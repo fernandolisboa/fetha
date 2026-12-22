@@ -88,7 +88,7 @@ const readAsset: ChatToolDefinition = {
       ok: true,
       ticker: "PETR4",
       facts: { close: "R$ 38,42" },
-      readsMarketData: true,
+      session: sessionDateSchema.parse("2026-12-21"),
       structure: null,
     }),
 };
@@ -111,17 +111,16 @@ const answer = (text: string) => ({
   content: [{ type: "text", text }],
 });
 
-// Three questions, each reading twice before it answers, ten minutes apart.
-async function conversation() {
+// Three questions ten minutes apart, each reading `rounds` times before it answers.
+async function conversation(rounds = [2, 2, 2]) {
   const cache = new PromptCache();
   const calls: { question: number; blocks: Block[]; read: number }[] = [];
   const history: PastAnsweredExchange[] = [];
   let clock = Date.parse("2026-12-22T15:00:00Z");
   let question = 0;
-  const replies = [1, 2, 3].flatMap((n) => [
-    toolRound,
-    toolRound,
-    answer(`Resposta ${"abc"[n - 1] ?? ""}: R$ 38,42.`),
+  const replies = rounds.flatMap((count, index) => [
+    ...Array.from({ length: count }, () => toolRound),
+    answer(`Resposta ${"abc"[index] ?? ""}: R$ 38,42.`),
   ]);
   const api: AnthropicMessagesApi = {
     beta: {
@@ -156,6 +155,7 @@ async function conversation() {
     },
     answeredExchanges: () => Promise.resolve([...history]),
     recordCall: () => Promise.resolve(),
+    recordTimeout: () => Promise.resolve(),
     settle: (input) => {
       if (input.status !== "answered") throw new Error(`failed: ${input.reason}`);
       history.push({ question: asked, reply: input.reply, newestClose, reads: input.facts });
@@ -183,7 +183,7 @@ async function conversation() {
     question: "",
     modelId: "anthropic:sonnet",
   };
-  for (const text of ["Como fechou?", "E agora?", "E o risco?"]) {
+  for (const text of ["Como fechou?", "E agora?", "E o risco?"].slice(0, rounds.length)) {
     question += 1;
     await askChat(deps, { ...body, question: text }, () => undefined);
     clock += 10 * 60 * 1000;
@@ -211,6 +211,16 @@ describe("prompt cache layout", () => {
         expect(call.read).toBe(previous.blocks.length);
       }
     });
+  });
+
+  it("does not write the history for an hour on a call with the tools withheld", async () => {
+    const calls = await conversation([2, 6]);
+    const last = calls.at(-1);
+    expect(last?.blocks.flatMap((block) => (block.ttl === null ? [] : [block.ttl]))).toEqual([
+      "1h",
+      "5m",
+    ]);
+    expect(last?.read).toBe(STABLE_BLOCKS);
   });
 
   it("never puts a 1-hour breakpoint after a 5-minute one", async () => {

@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { z } from "zod";
-import type { AnalysisFacts, DecimalString } from "@fetha/contracts";
+import type { AnalysisFacts, DecimalString, SessionDate } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import { formatPriceBRL } from "@/lib/format/brl";
@@ -16,7 +16,7 @@ export const UNKNOWN_TICKER = "Unknown ticker: Fetha holds no data for it.";
 export const UNAVAILABLE = "Fetha cannot compute this with the data it holds.";
 
 export const CONTRACT_SIZE = 100;
-export const MAX_THIRD_PARTY_TEXT = 200;
+export const MAX_FACT_TEXT = 200;
 
 export function defineTool<Input>(definition: {
   name: ChatToolName;
@@ -46,10 +46,11 @@ export function failed(error: string): ChatToolOutcome {
 
 export function marketFacts(
   ticker: string,
+  session: SessionDate | null,
   facts: AnalysisFacts,
   structure: PricedStructure | null = null,
 ): ChatToolOutcome {
-  return { ok: true, ticker, facts, readsMarketData: true, structure };
+  return { ok: true, ticker, facts, session, structure };
 }
 
 // The newest candle is what makes a ticker an asset Fetha knows; option series have none.
@@ -67,8 +68,35 @@ export function changeText(from: DecimalString, to: DecimalString): string | nul
   return formatPercent(new Decimal(to).minus(base).dividedBy(base).toFixed(6) as DecimalString);
 }
 
-export function clipped(text: string): string {
-  return text.length <= MAX_THIRD_PARTY_TEXT
-    ? text
-    : `${text.slice(0, MAX_THIRD_PARTY_TEXT - 1).trimEnd()}…`;
+// Cut between code points, never inside a surrogate pair, to at most `max` UTF-16 units (what the
+// facts schema counts).
+export function clipped(text: string, max: number = MAX_FACT_TEXT): string {
+  if (text.length <= max) return text;
+  let kept = "";
+  for (const point of text) {
+    if (kept.length + point.length > max - 1) break;
+    kept += point;
+  }
+  return `${kept.trimEnd()}…`;
+}
+
+const DIGIT_RUN = /\d(?:[\d.,/]*\d)?/g;
+const LETTER_OR_DIGIT = /[\p{L}\p{N}_]/u;
+
+// The same runs the figure check reads as figures (contracts `figuresIn`): "PETR4" is a name.
+function masked(text: string): string {
+  return text.replace(DIGIT_RUN, (run: string, start: number) =>
+    LETTER_OR_DIGIT.test(text.charAt(start - 1)) ||
+    LETTER_OR_DIGIT.test(text.charAt(start + run.length))
+      ? run
+      : "[número]",
+  );
+}
+
+// Text written outside Fetha must never make a figure a trusted fact (docs/adr/0094 section 5).
+// It is masked after being cut, since a cut can separate digits from the letters that made them
+// part of a name.
+export function thirdPartyText(text: string): string {
+  const safe = masked(clipped(text));
+  return safe.length <= MAX_FACT_TEXT ? safe : masked(clipped(safe, MAX_FACT_TEXT - 20));
 }

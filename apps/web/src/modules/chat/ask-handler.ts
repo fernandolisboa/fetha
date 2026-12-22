@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getDb } from "@/db/client";
+import { postgresErrorOf } from "@/db/pg-error";
 import { resolveChatModelForCurrentUser } from "@/modules/ai-models";
 import {
   AccountRateLimitExceededError,
@@ -132,7 +133,17 @@ async function streamAnswer(
     onFirstEvent();
   });
 
-  const first = await Promise.race([firstEvent, work]);
+  let first: Awaited<typeof firstEvent> | Awaited<typeof work>;
+  try {
+    first = await Promise.race([firstEvent, work]);
+  } catch (error) {
+    // A database error's message carries the bound values, the question among them.
+    console.error(
+      "chat question failed to start",
+      postgresErrorOf(error)?.code ?? (error instanceof Error ? error.name : "Unknown"),
+    );
+    return NextResponse.json({}, { status: 500, headers: { "cache-control": "no-store" } });
+  }
   if (first !== "started" && first.status === "refused") return refusal(first.code);
 
   const keepAlive = setInterval(() => {

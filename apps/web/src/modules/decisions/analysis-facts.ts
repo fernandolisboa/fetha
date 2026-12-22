@@ -27,6 +27,7 @@ import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
+import { sampleEvenly } from "@/lib/sample-evenly";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 
 const UNBOUNDED_LOSS = "ilimitada";
@@ -97,7 +98,7 @@ export function pricingFacts(
     breakEvens: pricing.breakEvens.map((price) => formatPriceBRL(price)),
     greeks: greeksFacts(pricing.greeks),
     legs: pricing.legs.map((leg) => legFacts(leg)),
-    payoff: samplePayoff(pricing.payoff, maxPayoffPoints).map((point) => ({
+    payoff: sampleEvenly(pricing.payoff, maxPayoffPoints).map((point) => ({
       underlying: formatPriceBRL(point.underlying),
       pnl: money(point.pnl),
     })),
@@ -109,20 +110,6 @@ export function pricingFacts(
 const MAX_PAYOFF_POINTS = 21;
 // A research sends up to twenty ideas in one request (docs/adr/0076), so each carries fewer points.
 export const MAX_RESEARCH_PAYOFF_POINTS = 9;
-
-// Evenly sampled, first and last kept, at most `maxPoints` points
-// (docs/adr/0057): a payoff with more points than that is thinned by index,
-// not by value, so the sampled curve still spans the same range.
-export function samplePayoff<T>(points: readonly T[], maxPoints: number = MAX_PAYOFF_POINTS): T[] {
-  if (points.length <= maxPoints) {
-    return [...points];
-  }
-  const step = (points.length - 1) / (maxPoints - 1);
-  return Array.from({ length: maxPoints }, (_, index) => {
-    const sourceIndex = Math.round(index * step);
-    return points[Math.min(sourceIndex, points.length - 1)] as T;
-  });
-}
 
 export function indicatorReadingFacts(readings: readonly IndicatorReading[]): AnalysisFact[] {
   return readings.map((reading) => ({

@@ -74,7 +74,7 @@ describe("createAnthropicChatClient", () => {
     const { api, sent } = stub(message({}));
     await open(api).next({ kind: "start" }, wait);
     expect(sent[0]).toEqual({
-      options: { timeout: 100_000, maxRetries: 0 },
+      options: { timeout: 240_000, maxRetries: 0 },
       params: {
         model: "claude-sonnet-5-6",
         max_tokens: 16_000,
@@ -111,7 +111,7 @@ describe("createAnthropicChatClient", () => {
     });
   });
 
-  it("asks Haiku for no fallback and shortens the timeout to what is left", async () => {
+  it("asks Haiku for no fallback and uses the timeout it is given", async () => {
     const { api, sent } = stub(message({}));
     await open(api, { model: "claude-haiku-5-5", family: "haiku" }).next(
       { kind: "start" },
@@ -150,8 +150,15 @@ describe("createAnthropicChatClient", () => {
     await turn.next({ kind: "correction", text: "reescreva" }, wait);
 
     const [one, two, three] = sent.map((call) => call.params);
+    const unmarked = structuredClone(one?.messages ?? []).map((message) => ({
+      ...message,
+      content: (message.content as { type: "text"; text: string }[]).map(({ type, text }) => ({
+        type,
+        text,
+      })),
+    }));
     expect(two?.messages).toEqual([
-      ...(one?.messages ?? []),
+      ...unmarked,
       { role: "assistant", content: first },
       {
         role: "user",
@@ -169,6 +176,10 @@ describe("createAnthropicChatClient", () => {
     expect(one).not.toHaveProperty("tool_choice");
     expect(two?.tool_choice).toEqual({ type: "none" });
     expect(three?.tool_choice).toEqual({ type: "none" });
+    // With the messages uncached anyway, only the instructions are still written for an hour.
+    expect(JSON.stringify(one?.messages)).toContain('"ttl":"1h"');
+    expect(JSON.stringify(two?.messages)).not.toContain("cache_control");
+    expect(JSON.stringify(three?.messages)).not.toContain("cache_control");
     for (const later of [two, three]) {
       expect(later?.tools).toEqual(one?.tools);
       expect(later?.system).toEqual(one?.system);
@@ -197,7 +208,7 @@ describe("createAnthropicChatClient", () => {
       text: "Respondi.",
       usage: {
         model: "claude-opus-5-5",
-        inputTokens: 1_000_000,
+        uncachedInputTokens: 1_000_000,
         cachedInputTokens: 1_000_000,
         cacheWriteTokens: 1_000_000,
         outputTokens: 1_000_000,

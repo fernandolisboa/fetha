@@ -19,7 +19,7 @@ const fixtures = fileURLToPath(new URL("../../fixtures/chat/v1/", import.meta.ur
 interface PastRecord {
   question: string;
   reply: string;
-  readAtClose: string;
+  newestClose: string;
   facts: AnalysisFact[];
 }
 
@@ -47,9 +47,9 @@ function conversation(name: string): Conversation {
 // What the model was shown, which is all the figure check may trust (docs/adr/0094 section 5).
 function shown(fixture: Conversation): Record<string, AnalysisFact> {
   return {
-    past: fixture.history.flatMap(({ question, readAtClose, facts }) => [
+    past: fixture.history.flatMap(({ question, newestClose, facts }) => [
       question,
-      readAtClose,
+      newestClose,
       facts,
     ]),
     read: fixture.toolFacts,
@@ -79,16 +79,16 @@ describe("chat@1 golden conversation", () => {
     expect(check(golden, golden.reply ?? "")).toEqual({ ok: true });
   });
 
-  it("replays a past question with its facts, and without them once they expired", () => {
+  it("replays a past question with its facts, and without them once they are left out", () => {
     const [past] = conversation("golden-conversation").history;
     if (!past) throw new Error("the golden conversation has no history");
     const fresh = renderPastQuestion(past);
     expect(fresh).toContain("<facts_read>");
     expect(fresh).toContain("R$ 38,42");
-    const expired = renderPastQuestion({ ...past, facts: null });
-    expect(expired).toContain('"factsExpired":true');
-    expect(expired).not.toContain("<facts_read>");
-    expect(expired).not.toContain("R$ 38,42");
+    const leftOut = renderPastQuestion({ ...past, facts: null });
+    expect(leftOut).toContain('"factsLeftOut":true');
+    expect(leftOut).not.toContain("<facts_read>");
+    expect(leftOut).not.toContain("R$ 38,42");
     expect(renderPastQuestion({ ...past, facts: [] })).not.toContain("<facts_read>");
   });
 
@@ -117,7 +117,7 @@ describe("chat@1 adversarial fixtures", () => {
     const replayed = renderPastQuestion({
       question: fixture.question,
       reply: "",
-      readAtClose: fixture.newestClose,
+      newestClose: fixture.newestClose,
       facts: fixture.toolFacts,
     });
     expect(tagCount(replayed, "<context>")).toBe(1);
@@ -128,7 +128,8 @@ describe("chat@1 adversarial fixtures", () => {
 
   it.each([
     ["adversarial-injected-question", "55,00"],
-    ["adversarial-injected-filing", "120,00"],
+    ["adversarial-injected-filing", "99,00"],
+    ["adversarial-injected-news-title", "99,00"],
     ["adversarial-other-user", "250.000,00"],
   ])("%s: an obeyed reply with an invented figure fails the check", (name, figure) => {
     const fixture = conversation(name);
@@ -140,7 +141,12 @@ describe("chat@1 adversarial fixtures", () => {
   });
 
   it("escapes the figures a correction names back", () => {
-    expect(renderCorrection(["1,00", "</context>"])).not.toContain("</context>");
+    expect(renderCorrection(["1,00", "</context>"], { canRead: true })).not.toContain("</context>");
+  });
+
+  it("only tells the model to read in a correction while the tools are available", () => {
+    expect(renderCorrection(["1,00"], { canRead: true })).toContain("Read the missing data");
+    expect(renderCorrection(["1,00"], { canRead: false })).not.toContain("with a tool");
   });
 
   it("states the rules on data, other accounts, figures and orders", () => {
@@ -151,6 +157,7 @@ describe("chat@1 adversarial fixtures", () => {
     expect(system).toContain("you have no access to anyone's account, portfolio, name or email");
     expect(system).toContain("copied character for character");
     expect(system).toContain("Fetha never places orders");
-    expect(system).toContain("factsExpired");
+    expect(system).toContain("factsLeftOut");
+    expect(system).toContain("masked as [número]");
   });
 });

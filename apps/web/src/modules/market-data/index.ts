@@ -1,4 +1,11 @@
-export { allGaps, freshness, gaps, latestSession, type SourceFreshness } from "./freshness";
+export {
+  allGaps,
+  freshness,
+  gaps,
+  latestIngestedSession,
+  latestSession,
+  type SourceFreshness,
+} from "./freshness";
 export {
   closeFreshnessKind,
   sessionDateToDisplayDate,

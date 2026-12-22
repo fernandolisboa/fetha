@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { estimateCostUsd } from "./estimate-cost";
 
 const million = {
-  inputTokens: 1_000_000,
+  uncachedInputTokens: 1_000_000,
   cachedInputTokens: 1_000_000,
   cacheWriteTokens: 1_000_000,
   cacheWrite1hTokens: 0,
@@ -26,7 +26,7 @@ describe("estimateCostUsd", () => {
     ["claude-haiku-5-5", "1"],
   ])("prices a 1-hour cache write of %s at twice the input price", (model, expected) => {
     const written = {
-      inputTokens: 0,
+      uncachedInputTokens: 0,
       cachedInputTokens: 0,
       cacheWriteTokens: 1_000_000,
       cacheWrite1hTokens: 1_000_000,
@@ -37,7 +37,7 @@ describe("estimateCostUsd", () => {
 
   it("prices a short Haiku prompt's 1-hour write, and splits a mixed write", () => {
     const mixed = {
-      inputTokens: 0,
+      uncachedInputTokens: 0,
       cachedInputTokens: 0,
       cacheWriteTokens: 50_000,
       cacheWrite1hTokens: 40_000,
@@ -48,14 +48,14 @@ describe("estimateCostUsd", () => {
 
   it("prices Haiku 5.5 by the size of the whole prompt, cached tokens included", () => {
     const atLimit = {
-      inputTokens: 50_000,
+      uncachedInputTokens: 50_000,
       cachedInputTokens: 30_000,
       cacheWriteTokens: 20_000,
       cacheWrite1hTokens: 0,
       outputTokens: 0,
     };
     expect(estimateCostUsd("claude-haiku-5-5", atLimit)).toBe("0.0078");
-    expect(estimateCostUsd("claude-haiku-5-5", { ...atLimit, inputTokens: 50_001 })).toBe(
+    expect(estimateCostUsd("claude-haiku-5-5", { ...atLimit, uncachedInputTokens: 50_001 })).toBe(
       "0.0390005",
     );
   });

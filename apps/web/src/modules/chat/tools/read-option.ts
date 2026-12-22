@@ -45,7 +45,7 @@ export const readOptionTool = defineTool({
     ]);
     const historyBySession = new Map(history.map((point) => [point.session, point]));
 
-    return marketFacts(ticker, {
+    return marketFacts(ticker, series.lastTrade?.session ?? null, {
       ticker,
       underlying,
       right: series.right,

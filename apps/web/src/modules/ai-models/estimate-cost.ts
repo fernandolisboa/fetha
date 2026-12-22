@@ -3,7 +3,7 @@ import { Decimal } from "decimal.js";
 import { matchModelId } from "./model-id";
 
 export interface BilledTokens {
-  inputTokens: number;
+  uncachedInputTokens: number;
   cachedInputTokens: number;
   // All cache writes; `cacheWrite1hTokens` is the part of them written for one hour.
   cacheWriteTokens: number;
@@ -72,11 +72,11 @@ function priceOf(model: string, promptTokens: number): Price | null {
 export function estimateCostUsd(model: string, usage: BilledTokens): string | null {
   const price = priceOf(
     model,
-    usage.inputTokens + usage.cachedInputTokens + usage.cacheWriteTokens,
+    usage.uncachedInputTokens + usage.cachedInputTokens + usage.cacheWriteTokens,
   );
   if (!price) return null;
   return new Decimal(price.input)
-    .times(usage.inputTokens)
+    .times(usage.uncachedInputTokens)
     .plus(new Decimal(price.output).times(usage.outputTokens))
     .plus(new Decimal(price.cacheRead).times(usage.cachedInputTokens))
     .plus(new Decimal(price.cacheWrite5m).times(usage.cacheWriteTokens - usage.cacheWrite1hTokens))

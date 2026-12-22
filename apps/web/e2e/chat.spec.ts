@@ -121,3 +121,32 @@ test("open the chat on an option page, keep the page usable and close with Esc",
   await expect(panel).toBeHidden();
   await expect(page.getByRole("button", { name: "Perguntar ao Fetha" })).toBeFocused();
 });
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("open the panel full screen, ask and close it", async ({ page }) => {
+    const question = `Como está ${TICKER} no telefone, rodada ${String(Date.now())}`;
+
+    await page.goto(`/ativos/${TICKER}`);
+    const panel = await openChat(page);
+    // Polled: the panel slides in.
+    await expect
+      .poll(async () => {
+        const box = await panel.boundingBox();
+        return box && [box.x, box.y, box.width, box.height].map(Math.round);
+      })
+      .toEqual([0, 0, 390, 844]);
+
+    await panel.getByLabel("Sua pergunta").fill(question);
+    await panel.getByRole("button", { name: "Enviar" }).click();
+    const answer = panel.getByRole("log").getByRole("article").filter({ hasText: question });
+    await expect(answer.getByText(/^Dados do pregão de/)).toBeVisible({ timeout: 30_000 });
+
+    await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+    await page.getByRole("button", { name: `Excluir ${question}` }).click();
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await panel.getByRole("button", { name: "Fechar" }).click();
+    await expect(panel).toBeHidden();
+  });
+});

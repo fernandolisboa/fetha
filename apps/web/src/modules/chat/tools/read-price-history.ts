@@ -3,7 +3,7 @@ import { z } from "zod";
 import { tickerSchema, type DecimalString, type SessionDate } from "@fetha/contracts";
 
 import { formatSessionDate } from "@/lib/format/date-time";
-import { samplePayoff } from "@/modules/decisions";
+import { sampleEvenly } from "@/lib/sample-evenly";
 import { loadCandleSeries } from "@/modules/market-data";
 
 import {
@@ -45,7 +45,7 @@ export const readPriceHistoryTool = defineTool({
       close: priceText(ticker, candle.close),
     });
 
-    return marketFacts(ticker, {
+    return marketFacts(ticker, last.session, {
       ticker,
       requestedWindow: `${sessions} pregões`,
       sessionsInWindow: `${String(window.length)} pregões`,
@@ -54,7 +54,7 @@ export const readPriceHistoryTool = defineTool({
       highest: point(extreme((a, b) => a.greaterThan(b))),
       lowest: point(extreme((a, b) => a.lessThan(b))),
       change: changeText(first.close, last.close),
-      sampledCloses: samplePayoff(window, MAX_POINTS).map(point),
+      sampledCloses: sampleEvenly(window, MAX_POINTS).map(point),
     });
   },
 });

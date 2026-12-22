@@ -1,4 +1,4 @@
-import type { AnalysisFact, ContemplatedLeg } from "@fetha/contracts";
+import type { AnalysisFact, ContemplatedLeg, SessionDate } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { ChatToolName } from "../types";
@@ -12,6 +12,8 @@ export interface ChatToolContext {
 export interface PricedStructure {
   underlying: string;
   structureId: string;
+  // The catalog name, shown on the link to the builder.
+  name: string;
   legs: ContemplatedLeg[];
 }
 
@@ -23,7 +25,8 @@ export type ChatToolOutcome =
       ok: true;
       ticker: string;
       facts: AnalysisFact;
-      readsMarketData: boolean;
+      // The session of the prices or figures read; null when it read no market data.
+      session: SessionDate | null;
       structure: PricedStructure | null;
     }
   | { ok: false; error: string };

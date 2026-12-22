@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   legSides,
   quantitySchema,
+  sessionDateSchema,
   tickerSchema,
   type ContemplatedLeg,
   type DecimalString,
@@ -89,11 +90,19 @@ export const priceStructureTool = defineTool({
     if (!pricing) return failed(UNAVAILABLE);
     const match = matchStructure(await getStructures(), known);
 
+    // The oldest price used dates the whole read.
+    const session = sessionDateSchema.parse(
+      [candle.session, ...pricing.legs.flatMap((leg) => (leg.stale ? [leg.stale.session] : []))]
+        .sort()
+        .at(0),
+    );
+
     return marketFacts(
       underlying,
+      session,
       {
         underlying,
-        session: formatSessionDate(candle.session),
+        session: formatSessionDate(session),
         structure: match?.structure.name ?? null,
         contractSize: String(CONTRACT_SIZE),
         optionSeries: known.flatMap((leg) =>
@@ -112,6 +121,7 @@ export const priceStructureTool = defineTool({
       match && {
         underlying,
         structureId: match.structure.id,
+        name: match.structure.name,
         legs: match.legs.map(contemplated),
       },
     );

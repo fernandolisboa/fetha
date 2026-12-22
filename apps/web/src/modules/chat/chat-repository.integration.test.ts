@@ -26,6 +26,8 @@ import { getMyChatStructureLot } from "./queries";
 import { chatConversations, chatExchanges, chatUsage } from "./schema";
 
 const NOW = new Date("2026-12-22T15:00:00Z");
+const SESSION = sessionDateSchema.parse("2026-12-21");
+const STRUCTURE = { underlying: "PETR4", structureId: "stock", name: "Ação", legs: [] };
 const createdEmails: string[] = [];
 
 afterEach(async () => {
@@ -75,7 +77,7 @@ function ok(result: ReserveQuestionResult) {
 
 const call = (estimatedCostUsd: string | null) => ({
   model: "claude-sonnet-5-6",
-  inputTokens: 10,
+  uncachedInputTokens: 10,
   cachedInputTokens: 20,
   cacheWriteTokens: 30,
   outputTokens: 5,
@@ -91,12 +93,12 @@ async function answer(
   return repository.settle({
     exchangeId: reserved.exchangeId,
     usageId: reserved.usageId,
-    facts: [{ tool: "read_asset", ticker: "PETR4", facts: { close: "R$ 1,00" } }],
-    readMarketData: true,
+    facts: [{ tool: "read_asset", ticker: "PETR4", session: SESSION, facts: { close: "R$ 1,00" } }],
+    sessions: [{ ticker: "PETR4", session: SESSION }],
     now: NOW,
     status: "answered",
     reply: "Resposta.",
-    structure: { underlying: "PETR4", structureId: "stock", legs: [] },
+    structure: STRUCTURE,
   });
 }
 
@@ -121,15 +123,18 @@ describe("ChatRepository", () => {
     await answer(repository, reserved);
 
     const stored = await repository.getConversation(reserved.conversation.id, NOW);
-    expect(stored?.estimatedCostUsd).toBe("0.01");
+    expect(stored?.cost).toEqual({ estimatedUsd: "0.01", partial: false });
     expect(stored?.lastModelOptionId).toBe("anthropic:sonnet");
     expect(stored?.exchanges[0]?.state).toEqual({
       status: "answered",
       reply: "Resposta.",
       model: "Claude Sonnet 5.6",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
-      session: "2026-12-21",
-      builderHref: `/carteira/nova-operacao?conversa=${reserved.exchangeId}`,
+      sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+      builder: {
+        href: `/carteira/nova-operacao?conversa=${reserved.exchangeId}`,
+        structure: "Ação",
+      },
     });
     expect(await repository.answeredExchanges(reserved.conversation.id)).toHaveLength(1);
   });
@@ -144,10 +149,11 @@ describe("ChatRepository", () => {
         {
           tool: "read_asset",
           ticker: "PETR4",
+          session: SESSION,
           facts: { session: "21/12/2026", close: "R$ 1,00", nested: { zz: "a", b: ["c"] } },
         },
       ],
-      readMarketData: true,
+      sessions: [],
       now: NOW,
       status: "answered",
       reply: "Resposta.",
@@ -157,7 +163,7 @@ describe("ChatRepository", () => {
       JSON.stringify(await repository.answeredExchanges(reserved.conversation.id));
     const first = await read();
     await expect(read()).resolves.toBe(first);
-    expect(first).toContain('"tool":"read_asset","ticker":"PETR4","facts":');
+    expect(first).toContain('"tool":"read_asset","ticker":"PETR4","session":"2026-12-21","facts":');
   });
 
   it("settles an exchange only once", async () => {
@@ -169,7 +175,7 @@ describe("ChatRepository", () => {
         exchangeId: reserved.exchangeId,
         usageId: reserved.usageId,
         facts: [],
-        readMarketData: false,
+        sessions: [],
         now: NOW,
         status: "failed",
         reason: "timeout",
@@ -179,7 +185,7 @@ describe("ChatRepository", () => {
     expect(stored?.exchanges[0]?.state.status).toBe("answered");
   });
 
-  it("adds every billed call to the usage, with no cost once one has no price", async () => {
+  it("adds every billed call to the usage, keeping the known cost beside an unknown one", async () => {
     const { owner, repository } = await repositoryOfNewUser();
     const reserved = ok(await repository.reserve(question()));
     await repository.recordCall(reserved.usageId, call("0.02"));
@@ -188,15 +194,44 @@ describe("ChatRepository", () => {
       (await getDb().select().from(chatUsage).where(eq(chatUsage.userId, owner.id)))[0];
     expect(await read()).toMatchObject({
       modelReplies: 2,
-      inputTokens: 20,
+      uncachedInputTokens: 20,
       cachedInputTokens: 40,
       cacheWriteTokens: 60,
       outputTokens: 10,
       estimatedCostUsd: "0.05",
+      costPartial: false,
     });
     await repository.recordCall(reserved.usageId, call(null));
     await repository.recordCall(reserved.usageId, call("0.01"));
-    expect((await read())?.estimatedCostUsd).toBeNull();
+    expect(await read()).toMatchObject({ estimatedCostUsd: "0.06", costPartial: true });
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.cost).toEqual({ estimatedUsd: "0.06", partial: true });
+  });
+
+  it("counts a timed-out question, at an unknown cost", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await repository.recordTimeout(reserved.usageId);
+    await repository.settle({
+      exchangeId: reserved.exchangeId,
+      usageId: reserved.usageId,
+      facts: [],
+      sessions: [],
+      now: NOW,
+      status: "failed",
+      reason: "timeout",
+    });
+    await expect(repository.quota(NOW)).resolves.toMatchObject({ used: 1 });
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.cost).toEqual({ estimatedUsd: null, partial: true });
+  });
+
+  it("refuses a fourth question in flight on the account, in whatever conversation", async () => {
+    const { repository } = await repositoryOfNewUser();
+    for (let i = 0; i < 3; i += 1) ok(await repository.reserve(question()));
+    await expect(repository.reserve(question())).resolves.toEqual({ status: "busy" });
+    const later = new Date(NOW.getTime() + PENDING_TTL_MS + 1000);
+    ok(await repository.reserve(question({ now: later })));
   });
 
   it("refuses a second question while one is in flight, until it is ten minutes old", async () => {
@@ -293,7 +328,7 @@ describe("chat tenant isolation", () => {
         exchangeId: theirs.exchangeId,
         usageId: theirs.usageId,
         facts: [],
-        readMarketData: false,
+        sessions: [],
         now: NOW,
         status: "answered",
         reply: "de outra pessoa",
@@ -325,6 +360,7 @@ describe("chat tenant isolation", () => {
     await expect(getMyChatStructureLot(theirs.exchangeId)).resolves.toEqual({
       underlying: "PETR4",
       structureId: "stock",
+      name: "Ação",
       legs: [],
     });
   });

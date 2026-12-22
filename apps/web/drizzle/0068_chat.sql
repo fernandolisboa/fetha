@@ -21,7 +21,7 @@ CREATE TABLE "chat_exchanges" (
 	"reply" text,
 	"failure_reason" text,
 	"newest_close" date,
-	"read_market_data" boolean DEFAULT false NOT NULL,
+	"sessions" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"prompt_version" text NOT NULL,
 	"model_option_id" text NOT NULL,
 	"structure" jsonb,
@@ -40,14 +40,15 @@ CREATE TABLE "chat_usage" (
 	"asked_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"model" text,
-	"input_tokens" integer DEFAULT 0 NOT NULL,
+	"uncached_input_tokens" integer DEFAULT 0 NOT NULL,
 	"cached_input_tokens" integer DEFAULT 0 NOT NULL,
 	"cache_write_tokens" integer DEFAULT 0 NOT NULL,
 	"output_tokens" integer DEFAULT 0 NOT NULL,
 	"model_replies" integer DEFAULT 0 NOT NULL,
 	"estimated_cost_usd" numeric,
+	"cost_partial" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "chat_usage_status_check" CHECK ("chat_usage"."status" in ('pending', 'answered', 'failed')),
-	CONSTRAINT "chat_usage_counts_check" CHECK ("chat_usage"."input_tokens" >= 0 and "chat_usage"."cached_input_tokens" >= 0 and "chat_usage"."cache_write_tokens" >= 0 and "chat_usage"."output_tokens" >= 0 and "chat_usage"."model_replies" >= 0)
+	CONSTRAINT "chat_usage_counts_check" CHECK ("chat_usage"."uncached_input_tokens" >= 0 and "chat_usage"."cached_input_tokens" >= 0 and "chat_usage"."cache_write_tokens" >= 0 and "chat_usage"."output_tokens" >= 0 and "chat_usage"."model_replies" >= 0)
 );--> statement-breakpoint
 CREATE UNIQUE INDEX "chat_conversations_id_user_id_idx" ON "chat_conversations" USING btree ("id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "chat_usage_id_user_id_idx" ON "chat_usage" USING btree ("id","user_id");--> statement-breakpoint

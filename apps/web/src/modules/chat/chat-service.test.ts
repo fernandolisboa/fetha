@@ -26,7 +26,7 @@ const NOW = new Date("2026-12-22T15:00:00Z");
 
 const usage: ChatCallUsage = {
   model: "claude-sonnet-5-6",
-  inputTokens: 10,
+  uncachedInputTokens: 10,
   cachedInputTokens: 0,
   cacheWriteTokens: 0,
   outputTokens: 5,
@@ -52,12 +52,18 @@ function tool(
   };
 }
 
-const read = (facts: AnalysisFact, structure: PricedStructure | null = null): ChatToolOutcome => ({
-  ok: true,
-  ticker: "PETR4",
-  facts,
-  readsMarketData: true,
-  structure,
+const read = (
+  facts: AnalysisFact,
+  structure: PricedStructure | null = null,
+  from = "2026-12-21",
+  ticker = "PETR4",
+): ChatToolOutcome => ({ ok: true, ticker, facts, session: session(from), structure });
+
+const structureOf = (name: string, ...options: string[]): PricedStructure => ({
+  underlying: "PETR4",
+  structureId: name,
+  name,
+  legs: options.map((ticker) => ({ role: "call", side: "buy", ticker, quantity: 100 })) as never,
 });
 
 const readAsset = tool("read_asset", () => read({ close: "R$ 38,42", session: "21/12/2026" }));
@@ -71,6 +77,7 @@ interface Setup {
   subjectKnown?: boolean;
   modelStatus?: "own_key_missing" | "own_key_unreadable" | "model_unavailable";
   clock?: () => Date;
+  failingSettles?: number;
 }
 
 function setup(options: Setup = {}) {
@@ -80,6 +87,8 @@ function setup(options: Setup = {}) {
   const recorded: ChatCallUsage[] = [];
   const logged: string[] = [];
   const settled: Parameters<ChatRepositoryPort["settle"]>[0][] = [];
+  const timeouts: number[] = [];
+  const allowed: number[] = [];
   const steps = [...(options.steps ?? [reply("Tudo certo.")])];
   const summary = {
     id: "conversation-1",
@@ -111,15 +120,21 @@ function setup(options: Setup = {}) {
       recorded.push(call);
       return Promise.resolve();
     },
+    recordTimeout: () => {
+      timeouts.push(1);
+      return Promise.resolve();
+    },
     settle: (input) => {
       settled.push(input);
-      return Promise.resolve(true);
+      return settled.length <= (options.failingSettles ?? 0)
+        ? Promise.reject(new Error("jsonb refused the facts"))
+        : Promise.resolve(true);
     },
     getConversation: () =>
       Promise.resolve({
         summary,
         exchanges: [exchange()],
-        estimatedCostUsd: "0.01",
+        cost: { estimatedUsd: "0.01", partial: false },
         lastModelOptionId: null,
       }),
     quota: () => Promise.resolve({ used: 1, cap: 300 }),
@@ -146,8 +161,9 @@ function setup(options: Setup = {}) {
                 open(request) {
                   requests.push(request);
                   return {
-                    next(input) {
+                    next(input, { timeoutMs }) {
                       inputs.push(input);
+                      allowed.push(timeoutMs);
                       const step = steps.shift();
                       if (!step) throw new Error("the script ran out of steps");
                       return Promise.resolve(typeof step === "function" ? step() : step);
@@ -178,14 +194,33 @@ function setup(options: Setup = {}) {
     if (!only || settled.length !== 1) throw new Error("expected exactly one settle");
     return only;
   };
-  return { ask, requests, inputs, events, recorded, logged, settled, outcome, reserve };
+  return {
+    ask,
+    requests,
+    inputs,
+    events,
+    recorded,
+    logged,
+    settled,
+    outcome,
+    reserve,
+    timeouts,
+    allowed,
+  };
 }
 
 const past = (overrides: Partial<PastAnsweredExchange> = {}): PastAnsweredExchange => ({
   question: "Como fechou?",
   reply: "Fechou a R$ 38,42. Talvez chegue a R$ 41,00.",
   newestClose: session("2026-12-21"),
-  reads: [{ tool: "read_asset", ticker: "PETR4", facts: { close: "R$ 38,42" } }],
+  reads: [
+    {
+      tool: "read_asset",
+      ticker: "PETR4",
+      session: session("2026-12-21"),
+      facts: { close: "R$ 38,42" },
+    },
+  ],
   ...overrides,
 });
 
@@ -206,7 +241,7 @@ describe("askChat: a checked answer", () => {
     expect(run.outcome()).toMatchObject({
       status: "answered",
       reply: "A PETR4 fechou a R$ 38,42 em 21/12/2026.",
-      readMarketData: true,
+      sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
       structure: null,
       facts: [{ tool: "read_asset", ticker: "PETR4" }],
     });
@@ -257,7 +292,23 @@ describe("askChat: a checked answer", () => {
     expect(first?.text).toContain("Como fechou?");
     expect(second).toEqual({ role: "assistant", text: past().reply });
     expect(third?.text).toContain("E agora?");
-    expect(run.outcome()).toMatchObject({ status: "answered", facts: [], readMarketData: false });
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      facts: [],
+      sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+    });
+  });
+
+  it("claims no replayed session for a reply that did not need the replayed facts", async () => {
+    const run = setup({
+      history: [past()],
+      tools: [tool("read_asset", () => read({ close: "R$ 9,00" }, null, "2026-08-03", "XPTO3"))],
+      steps: [callTools(["read_asset", {}]), reply("A XPTO3 fechou a R$ 9,00.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({
+      sessions: [{ ticker: "XPTO3", session: "2026-08-03" }],
+    });
   });
 
   it("accepts a figure the user typed in this or an earlier question", async () => {
@@ -269,21 +320,40 @@ describe("askChat: a checked answer", () => {
     expect(run.outcome().status).toBe("answered");
   });
 
-  it("keeps the structure of the last structure priced", async () => {
-    const structure: PricedStructure = { underlying: "PETR4", structureId: "stock", legs: [] };
+  it.each([
+    ["names the first one's series", "Prefiro PETRA30 com PETRA32.", "alta"],
+    ["names neither", "Prefiro a primeira.", "baixa"],
+    ["names a longer ticker only", "Veja PETRA300 e PETRA320.", "baixa"],
+  ])("stores the structure priced when the reply %s", async (_name, text, expected) => {
+    const priced = [
+      structureOf("alta", "PETRA30", "PETRA32"),
+      structureOf("baixa", "PETRM30", "PETRM28"),
+    ];
     const run = setup({
-      tools: [
-        tool("price_structure", (input) =>
-          read({ max: "R$ 1,00" }, (input as { n: number }).n === 1 ? null : structure),
-        ),
-      ],
+      tools: [tool("price_structure", (input) => read({}, priced[(input as { n: number }).n]))],
       steps: [
-        callTools(["price_structure", { n: 1 }], ["price_structure", { n: 2 }]),
-        reply("Ok."),
+        callTools(["price_structure", { n: 0 }], ["price_structure", { n: 1 }]),
+        reply(text.replace(/(\d{3})\b/g, "$1")),
+        reply("Sem números."),
       ],
     });
     await run.ask();
-    expect(run.outcome()).toMatchObject({ structure });
+    const settled = run.outcome();
+    expect(settled.status === "answered" && settled.structure?.structureId).toBe(expected);
+  });
+
+  it("stores only well-formed facts, the ones the model was shown", async () => {
+    const run = setup({
+      tools: [tool("read_asset", () => read({ news: ["a\u0000b\ud800"] }))],
+      steps: [callTools(["read_asset", {}]), reply("Ok\u0000.")],
+    });
+    await run.ask();
+    expect(run.outcome()).toMatchObject({
+      reply: "Ok.",
+      facts: [{ facts: { news: ["ab\ufffd"] } }],
+    });
+    const sent = run.inputs[1];
+    expect(sent?.kind === "tool_results" && sent.results[0]?.content).toBe('{"news":["ab\ufffd"]}');
   });
 });
 
@@ -322,18 +392,66 @@ describe("askChat: the figure check", () => {
     expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
   });
 
-  it("drops the facts of an exchange once a newer close exists", async () => {
+  const staleRead = (ticker: string, from: string) => ({
+    tool: "read_asset" as const,
+    ticker,
+    session: session(from),
+    facts: { close: "R$ 9,00" },
+  });
+
+  it.each([
+    ["the market closed again", {}, "2026-12-22"],
+    ["a series had not traded", { reads: [...past().reads, staleRead("PETRA30", "2026-08-03")] }],
+    ["another ticker was behind", { reads: [...past().reads, staleRead("XPTO3", "2026-12-18")] }],
+    ["its close is unknown", { newestClose: null }],
+  ] as const)(
+    "leaves the facts out when %s",
+    async (_name, overrides, market: string = "2026-12-21") => {
+      const run = setup({
+        history: [past(overrides as Partial<PastAnsweredExchange>)],
+        newestClose: market,
+        steps: [reply("Fechou a R$ 38,42."), reply("Fechou a R$ 38,42.")],
+      });
+      await run.ask({ conversationId: "conversation-1" });
+
+      const [first] = run.requests[0]?.messages ?? [];
+      expect(first?.text).toContain('"factsLeftOut":true');
+      expect(first?.text).not.toContain("<facts_read>");
+      expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
+    },
+  );
+
+  it("keeps the facts of an exchange that also read something with no session", async () => {
     const run = setup({
-      history: [past()],
-      newestClose: "2026-12-22",
-      steps: [reply("Fechou a R$ 38,42."), reply("Fechou a R$ 38,42.")],
+      history: [
+        past({
+          reads: [
+            ...past().reads,
+            { tool: "read_filings_and_news", ticker: "PETR4", session: null, facts: {} },
+          ],
+        }),
+      ],
+      steps: [reply("Fechou a R$ 38,42.")],
     });
     await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome().status).toBe("answered");
+  });
 
-    const [first] = run.requests[0]?.messages ?? [];
-    expect(first?.text).toContain('"factsExpired":true');
-    expect(first?.text).not.toContain("<facts_read>");
-    expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
+  it("stops telling the model to read in a correction once the tools are withheld", async () => {
+    const texts = async (rounds: number) => {
+      const run = setup({
+        steps: [
+          ...Array.from({ length: rounds }, () => callTools(["read_asset", {}])),
+          reply("Vale R$ 99,00."),
+          reply("Não sei."),
+        ],
+      });
+      await run.ask();
+      const correction = run.inputs.at(-1);
+      return correction?.kind === "correction" ? correction.text : "";
+    };
+    expect(await texts(1)).toContain("Read the missing data with a tool");
+    expect(await texts(6)).not.toContain("with a tool");
   });
 });
 
@@ -341,7 +459,14 @@ describe("replayHistory", () => {
   const sized = (mark: string, length: number) =>
     past({
       question: mark,
-      reads: [{ tool: "read_asset", ticker: "PETR4", facts: { text: "a".repeat(length) } }],
+      reads: [
+        {
+          tool: "read_asset",
+          ticker: "PETR4",
+          session: session("2026-12-21"),
+          facts: { text: "a".repeat(length) },
+        },
+      ],
     });
   const replay = (history: PastAnsweredExchange[]) => replayHistory(history, session("2026-12-21"));
   const withFacts = (history: PastAnsweredExchange[]) =>
@@ -353,11 +478,11 @@ describe("replayHistory", () => {
     const history = ["um", "dois", "três", "quatro", "cinco"].map((mark) => sized(mark, 25_000));
     expect(withFacts(history.slice(0, 4))).toEqual([true, true, true, true]);
     expect(withFacts(history)).toEqual([false, false, false, true, true]);
-    const { messages, known } = replay(history);
+    const { messages, facts } = replay(history);
     expect(messages.reduce((sum, message) => sum + message.text.length, 0)).toBeLessThanOrEqual(
       MAX_REPLAY_CHARS / 2,
     );
-    expect(known.filter((entry) => Array.isArray(entry))).toHaveLength(2);
+    expect(facts).toHaveLength(2);
   });
 
   it("keeps the earlier messages identical as the conversation grows, except at a drop", () => {
@@ -405,6 +530,47 @@ describe("askChat: failures", () => {
     await run.ask();
     expect(run.outcome()).toMatchObject({ status: "failed", reason: "timeout" });
     expect(run.recorded).toHaveLength(1);
+  });
+
+  it("counts a call that timed out, which may have been billed", async () => {
+    const run = setup({ steps: [{ kind: "error", reason: "timeout" }] });
+    await run.ask();
+    expect(run.timeouts).toHaveLength(1);
+    const busy = setup({ steps: [{ kind: "error", reason: "busy" }] });
+    await busy.ask();
+    expect(busy.timeouts).toHaveLength(0);
+  });
+
+  it("gives each call at most 100 s, and no more than what is left", async () => {
+    let elapsed = 0;
+    const run = setup({
+      clock: () => new Date(NOW.getTime() + elapsed),
+      steps: [
+        () => {
+          elapsed = QUESTION_DEADLINE_MS - 5_000;
+          return callTools(["read_asset", {}]);
+        },
+        reply("Ok."),
+      ],
+    });
+    await run.ask();
+    expect(run.allowed).toEqual([100_000, 5_000]);
+  });
+
+  it("does not leave the exchange pending when storing the answer fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const run = setup({
+      failingSettles: 1,
+      steps: [callTools(["read_asset", {}]), reply("Fechou a R$ 38,42.")],
+    });
+    await expect(run.ask()).resolves.toEqual({ status: "settled" });
+    expect(run.settled[1]).toMatchObject({
+      status: "failed",
+      reason: "provider_error",
+      facts: [],
+      sessions: [],
+    });
+    expect(run.events.at(-1)?.type).toBe("settled");
   });
 
   it("settles as provider_error when something throws", async () => {

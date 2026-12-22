@@ -17,7 +17,13 @@ import { sql } from "drizzle-orm";
 import { user } from "../auth/schema";
 
 import type { PricedStructure } from "./tools/tool";
-import { chatFailureReasons, chatSubjectKinds, MAX_QUESTION_CHARS, MAX_TITLE_CHARS } from "./types";
+import {
+  chatFailureReasons,
+  chatSubjectKinds,
+  MAX_QUESTION_CHARS,
+  MAX_TITLE_CHARS,
+  type ChatReadSession,
+} from "./types";
 import type { StoredRead } from "./stored-read";
 
 export const chatStatuses = ["pending", "answered", "failed"] as const;
@@ -69,12 +75,14 @@ export const chatUsage = pgTable(
     askedAt: timestamp("asked_at", { withTimezone: true }).defaultNow().notNull(),
     status: text("status").$type<ChatStatus>().notNull().default("pending"),
     model: text("model"),
-    inputTokens: integer("input_tokens").notNull().default(0),
+    uncachedInputTokens: integer("uncached_input_tokens").notNull().default(0),
     cachedInputTokens: integer("cached_input_tokens").notNull().default(0),
     cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     modelReplies: integer("model_replies").notNull().default(0),
     estimatedCostUsd: numeric("estimated_cost_usd", { mode: "string" }),
+    // A billed call is missing from the estimate: no known price, or no answer to read it from.
+    costPartial: boolean("cost_partial").notNull().default(false),
   },
   (table) => [
     index("chat_usage_user_id_asked_at_idx").on(table.userId, table.askedAt),
@@ -82,7 +90,7 @@ export const chatUsage = pgTable(
     check("chat_usage_status_check", sql`${table.status} in (${quoted(chatStatuses)})`),
     check(
       "chat_usage_counts_check",
-      sql`${table.inputTokens} >= 0 and ${table.cachedInputTokens} >= 0 and ${table.cacheWriteTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.modelReplies} >= 0`,
+      sql`${table.uncachedInputTokens} >= 0 and ${table.cachedInputTokens} >= 0 and ${table.cacheWriteTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.modelReplies} >= 0`,
     ),
   ],
 );
@@ -104,8 +112,9 @@ export const chatExchanges = pgTable(
     facts: jsonb("facts").$type<StoredRead[]>().notNull().default([]),
     reply: text("reply"),
     failureReason: text("failure_reason"),
+    // The newest session in the market when asked, and the sessions behind the reply.
     newestClose: date("newest_close", { mode: "string" }),
-    readMarketData: boolean("read_market_data").notNull().default(false),
+    sessions: jsonb("sessions").$type<ChatReadSession[]>().notNull().default([]),
     promptVersion: text("prompt_version").notNull(),
     modelOptionId: text("model_option_id").notNull(),
     structure: jsonb("structure").$type<PricedStructure | null>(),

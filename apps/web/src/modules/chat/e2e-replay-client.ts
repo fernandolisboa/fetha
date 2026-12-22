@@ -17,7 +17,7 @@ const INVENTED_REPLY = "Sem fonte nenhuma, eu diria que vale R$ 987.654,32.";
 
 const usage: ChatCallUsage = {
   model: E2E_CHAT_MODEL_OPTION.label,
-  inputTokens: 0,
+  uncachedInputTokens: 0,
   cachedInputTokens: 0,
   cacheWriteTokens: 0,
   outputTokens: 0,
@@ -44,17 +44,24 @@ function quote({ close, session }: z.infer<typeof assetFactsSchema>): string {
   return `fechamento de ${close} no pregão de ${session}`;
 }
 
-function laterReply(request: ChatModelRequest): string {
-  const [first] = request.messages;
-  if (!first) return "Ainda não li nada nesta conversa.";
-  const asked = `Antes você perguntou: "${questionOf(first.text)}".`;
-  const reads = replayedReadsSchema.safeParse(blockOf(first.text, "facts_read"));
-  const asset = reads.success
-    ? assetFactsSchema.safeParse(reads.data.find((read) => read.tool === "read_asset")?.facts)
-    : null;
-  return asset?.success
-    ? `${asked} O que eu li continua valendo: ${quote(asset.data)}.`
-    : `${asked} Não tenho mais os números daquela resposta.`;
+function replayedAsset(message: string): z.infer<typeof assetFactsSchema> | null {
+  const reads = replayedReadsSchema.safeParse(blockOf(message, "facts_read"));
+  if (!reads.success) return null;
+  const asset = assetFactsSchema.safeParse(
+    reads.data.find((read) => read.tool === "read_asset")?.facts,
+  );
+  return asset.success ? asset.data : null;
+}
+
+function readSubjectAsset(current: string): ChatModelStep {
+  const context = contextSchema.safeParse(blockOf(current, "context"));
+  if (!context.success) return { kind: "unusable", usage };
+  const ticker = context.data.subject.underlying;
+  return {
+    kind: "tool_calls",
+    calls: [{ id: "replay-read", name: "read_asset", input: { ticker } }],
+    usage,
+  };
 }
 
 function stepFor(request: ChatModelRequest, input: ChatModelInput): ChatModelStep {
@@ -62,18 +69,15 @@ function stepFor(request: ChatModelRequest, input: ChatModelInput): ChatModelSte
   if (questionOf(current).toLowerCase().includes("sem fonte")) {
     return { kind: "reply", text: INVENTED_REPLY, usage };
   }
-  if (request.messages.length > 1) {
-    return { kind: "reply", text: laterReply(request), usage };
-  }
+  const [first] = request.messages;
+  const followsUp = request.messages.length > 1 && first !== undefined;
+  const asked = followsUp ? `Antes você perguntou: "${questionOf(first.text)}". ` : "";
   if (input.kind === "start") {
-    const context = contextSchema.safeParse(blockOf(current, "context"));
-    if (!context.success) return { kind: "unusable", usage };
-    const ticker = context.data.subject.underlying;
-    return {
-      kind: "tool_calls",
-      calls: [{ id: "replay-read", name: "read_asset", input: { ticker } }],
-      usage,
-    };
+    const replayed = followsUp ? replayedAsset(first.text) : null;
+    // With the facts left out (a newer close, or another session's prices), it reads again.
+    return replayed
+      ? { kind: "reply", text: `${asked}O que eu li continua valendo: ${quote(replayed)}.`, usage }
+      : readSubjectAsset(current);
   }
   const content = input.kind === "tool_results" ? input.results[0] : undefined;
   if (!content || content.isError) {
@@ -81,7 +85,7 @@ function stepFor(request: ChatModelRequest, input: ChatModelInput): ChatModelSte
   }
   const asset = assetFactsSchema.safeParse(JSON.parse(content.content));
   return asset.success
-    ? { kind: "reply", text: `Pelo que li, o ${quote(asset.data)}.`, usage }
+    ? { kind: "reply", text: `${asked}Pelo que li, o ${quote(asset.data)}.`, usage }
     : { kind: "unusable", usage };
 }
 

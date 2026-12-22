@@ -24,8 +24,10 @@ const exchangeSchema = z.object({
       reply: z.string(),
       model: z.string(),
       reads: z.array(z.object({ tool: z.enum(chatToolNames), ticker: z.string() })),
-      session: sessionDateSchema.nullable(),
-      builderHref: z.string().startsWith("/carteira/").nullable(),
+      sessions: z.array(z.object({ ticker: z.string(), session: sessionDateSchema })),
+      builder: z
+        .object({ href: z.string().startsWith("/carteira/"), structure: z.string() })
+        .nullable(),
     }),
     z.object({ status: z.literal("failed"), reason: z.enum(chatFailureReasons) }),
   ]),
@@ -50,7 +52,7 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("settled"),
     exchange: exchangeSchema,
-    estimatedCostUsd: z.string().nullable(),
+    cost: z.object({ estimatedUsd: z.string().nullable(), partial: z.boolean() }),
     quota: z.object({ used: z.number(), cap: z.number() }),
   }),
 ]);

@@ -12,11 +12,5 @@ export { resolveAnalysisModelForCurrentUser } from "./resolve-analysis-model";
 export { withPinnedFallback } from "./pinned-fallback";
 export { AiModelSettingsPanel } from "./components/ai-model-settings-panel";
 export { t } from "./strings";
-export {
-  chatModelOptions,
-  listChatModelsForCurrentUser,
-  resolveChatModelForCurrentUser,
-  type ChatModelChoices,
-  type ChatModelResolution,
-} from "./chat-models";
-export { estimateCostUsd, type BilledTokens } from "./estimate-cost";
+export { listChatModelsForCurrentUser, resolveChatModelForCurrentUser } from "./chat-models";
+export { estimateCostUsd } from "./estimate-cost";

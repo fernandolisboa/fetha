@@ -6,6 +6,7 @@ import {
   MAX_QUESTION_CHARS,
   type ChatConversation,
   type ChatConversationSummary,
+  type ChatCost,
   type ChatExchange,
   type ChatModelOption,
   type ChatPanelData,
@@ -36,7 +37,9 @@ export interface PanelState {
   title: string | null;
   subject: ChatSubject;
   exchanges: ChatExchange[];
-  estimatedCostUsd: string | null;
+  cost: ChatCost | null;
+  // Pending exchanges whose answer could not be read back.
+  lost: Partial<Record<string, true>>;
   progress: Partial<Record<string, ProgressLine[]>>;
   opening: string | null;
   draft: string;
@@ -66,13 +69,14 @@ export type PanelEvent =
   | {
       type: "settled";
       exchange: ChatExchange;
-      estimatedCostUsd: string | null;
+      cost: ChatCost;
       quota: ChatQuota;
     }
   | { type: "refetched"; conversation: ChatConversation }
   | { type: "refused"; localId: string; code: ChatRefusalCode }
   | { type: "send_failed"; localId: string }
-  | { type: "interrupted"; exchangeId: string }
+  | { type: "lost"; exchangeId: string }
+  | { type: "following"; exchangeId: string }
   | { type: "retry"; question: string };
 
 export function initialPanelState(screen: ChatSubject): PanelState {
@@ -89,7 +93,8 @@ export function initialPanelState(screen: ChatSubject): PanelState {
     title: null,
     subject: screen,
     exchanges: [],
-    estimatedCostUsd: null,
+    cost: null,
+    lost: {},
     progress: {},
     opening: null,
     draft: "",
@@ -105,7 +110,7 @@ function blankConversation(state: PanelState): PanelState {
     title: null,
     subject: state.screen,
     exchanges: [],
-    estimatedCostUsd: null,
+    cost: null,
     opening: null,
     draft: "",
     notice: null,
@@ -184,7 +189,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
         title: conversation.title,
         subject: conversation.subject,
         exchanges: conversation.exchanges,
-        estimatedCostUsd: conversation.estimatedCostUsd,
+        cost: conversation.cost,
         modelId: offered ? conversation.modelOptionId : state.modelId,
       };
     }
@@ -260,7 +265,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       const shown = state.exchanges.some((exchange) => exchange.id === event.exchange.id);
       return {
         ...replaceExchange(state, event.exchange.id, () => event.exchange),
-        estimatedCostUsd: shown ? event.estimatedCostUsd : state.estimatedCostUsd,
+        cost: shown ? event.cost : state.cost,
         quota: event.quota,
       };
     }
@@ -269,7 +274,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
         ? {
             ...state,
             exchanges: event.conversation.exchanges,
-            estimatedCostUsd: event.conversation.estimatedCostUsd,
+            cost: event.conversation.cost,
           }
         : state;
     case "refused": {
@@ -280,12 +285,10 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
     }
     case "send_failed":
       return withoutExchange(state, event.localId, "send_failed");
-    case "interrupted":
-      return replaceExchange(state, event.exchangeId, (exchange) =>
-        isPending(exchange)
-          ? { ...exchange, state: { status: "failed", reason: "interrupted" } }
-          : exchange,
-      );
+    case "lost":
+      return { ...state, lost: { ...state.lost, [event.exchangeId]: true } };
+    case "following":
+      return { ...state, lost: { ...state.lost, [event.exchangeId]: undefined } };
     case "retry":
       return { ...state, draft: event.question, notice: null };
   }
@@ -293,10 +296,18 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
 
 export type ChatBlock = ChatSetup | "cap_reached" | "conversation_full";
 
-function formatCost(value: string): string {
-  const cost = new Decimal(value);
+const dollars = (cost: Decimal, rounding: Decimal.Rounding) =>
+  `US$ ${cost.toFixed(2, rounding).replace(".", ",")}`;
+
+function formatCost({ estimatedUsd, partial }: ChatCost): string | null {
+  if (estimatedUsd === null) return null;
+  const cost = new Decimal(estimatedUsd);
+  // A partial sum is a floor, so it rounds down, and a floor of zero says nothing.
+  if (partial) {
+    return cost.lessThan("0.01") ? null : t.costAtLeast(dollars(cost, Decimal.ROUND_DOWN));
+  }
   if (cost.greaterThan(0) && cost.lessThan("0.01")) return t.costBelowCent;
-  return t.costAbout(`US$ ${cost.toFixed(2, Decimal.ROUND_HALF_UP).replace(".", ",")}`);
+  return t.costAbout(dollars(cost, Decimal.ROUND_HALF_UP));
 }
 
 export function panelView(state: PanelState) {
@@ -318,7 +329,7 @@ export function panelView(state: PanelState) {
       ...state.conversations.filter((item) => !onScreen(item)),
     ],
     foreignTicker: state.subject.ticker === state.screen.ticker ? null : state.subject.ticker,
-    cost: state.estimatedCostUsd === null ? null : formatCost(state.estimatedCostUsd),
+    cost: state.cost === null ? null : formatCost(state.cost),
     canSend:
       state.load === "ready" &&
       state.opening === null &&

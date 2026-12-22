@@ -31,6 +31,7 @@ const en = {
   model: "Model",
   cost: "Estimated cost",
   costAbout: (value: string) => `≈ ${value}`,
+  costAtLeast: (value: string) => `at least ${value}`,
   costBelowCent: "less than US$ 0.01",
   quota: (used: number, cap: number) => `${String(used)} of ${String(cap)} questions this month`,
   otherSubject: (conversation: string, screen: string) =>
@@ -43,9 +44,12 @@ const en = {
   you: "You asked",
   fetha: "Fetha",
   session: (date: string) => `Data from the ${date} trading session`,
+  tickerSession: (ticker: string, date: string) => `${ticker}: ${date} trading session`,
   read: (what: string) => `Read: ${what}`,
   answeredBy: (model: string) => `Model: ${model}`,
-  openBuilder: "Build in the simulator",
+  openBuilder: (structure: string) =>
+    `Build in the simulator: ${structure.charAt(0).toLowerCase()}${structure.slice(1)}`,
+  lost: "Couldn't load the answer.",
   retry: "Try again",
   suggestionsTitle: "Some questions to start",
   suggestions: {
@@ -163,6 +167,7 @@ const ptBR: typeof en = {
   model: "Modelo",
   cost: "Custo estimado",
   costAbout: (value) => `≈ ${value}`,
+  costAtLeast: (value) => `pelo menos ${value}`,
   costBelowCent: "menos de US$ 0,01",
   quota: (used, cap) => `${String(used)} de ${String(cap)} perguntas neste mês`,
   otherSubject: (conversation, screen) =>
@@ -175,9 +180,12 @@ const ptBR: typeof en = {
   you: "Você perguntou",
   fetha: "Fetha",
   session: (date) => `Dados do pregão de ${date}`,
+  tickerSession: (ticker, date) => `${ticker}: pregão de ${date}`,
   read: (what) => `Consultou: ${what}`,
   answeredBy: (model) => `Modelo: ${model}`,
-  openBuilder: "Montar no simulador",
+  openBuilder: (structure) =>
+    `Montar no simulador: ${structure.charAt(0).toLocaleLowerCase("pt-BR")}${structure.slice(1)}`,
+  lost: "Não deu para carregar a resposta.",
   retry: "Tentar de novo",
   suggestionsTitle: "Algumas perguntas para começar",
   suggestions: {

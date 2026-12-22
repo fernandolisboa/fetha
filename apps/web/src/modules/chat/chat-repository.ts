@@ -8,7 +8,7 @@ import { modelDisplayName } from "@/modules/ai-models/client";
 
 import type { ChatCallUsage } from "./model-client";
 import { chatConversations, chatExchanges, chatUsage } from "./schema";
-import { parseStoredReads, type StoredRead } from "./stored-read";
+import { parseReadSessions, parseStoredReads, type StoredRead } from "./stored-read";
 import type { PricedStructure } from "./tools/tool";
 import {
   chatFailureReasons,
@@ -16,17 +16,20 @@ import {
   MAX_CONVERSATION_EXCHANGES,
   MAX_TITLE_CHARS,
   type ChatConversationSummary,
+  type ChatCost,
   type ChatExchange,
   type ChatExchangeState,
   type ChatFailureReason,
   type ChatQuota,
   type ChatReadLabel,
+  type ChatReadSession,
   type ChatSubject,
 } from "./types";
 
 export const MONTHLY_QUESTION_CAP = 300;
 export const PENDING_TTL_MS = 10 * 60 * 1000;
-export const MAX_LISTED_CONVERSATIONS = 100;
+export const MAX_PENDING_QUESTIONS = 3;
+export const MAX_LISTED_CONVERSATIONS = 500;
 
 export interface ReserveQuestionInput {
   // Null creates a conversation about `subject`; otherwise the stored subject stands.
@@ -52,7 +55,7 @@ export type SettleQuestionInput = {
   exchangeId: string;
   usageId: string;
   facts: StoredRead[];
-  readMarketData: boolean;
+  sessions: ChatReadSession[];
   now: Date;
 } & (
   | { status: "answered"; reply: string; structure: PricedStructure | null }
@@ -69,7 +72,7 @@ export interface PastAnsweredExchange {
 export interface StoredConversation {
   summary: ChatConversationSummary;
   exchanges: ChatExchange[];
-  estimatedCostUsd: string | null;
+  cost: ChatCost;
   lastModelOptionId: string | null;
 }
 
@@ -119,11 +122,10 @@ function toState(
         reply: row.reply ?? "",
         model: modelDisplayName(model ?? ""),
         reads: readLabels(parseStoredReads(row.facts)),
-        session:
-          row.readMarketData && row.newestClose !== null
-            ? sessionDateSchema.parse(row.newestClose)
-            : null,
-        builderHref: row.structure ? `/carteira/nova-operacao?conversa=${row.id}` : null,
+        sessions: parseReadSessions(row.sessions),
+        builder: row.structure
+          ? { href: `/carteira/nova-operacao?conversa=${row.id}`, structure: row.structure.name }
+          : null,
       };
   }
 }
@@ -159,6 +161,7 @@ export class ChatRepository extends UserScopedRepository {
         exchange: chatExchanges,
         model: chatUsage.model,
         estimatedCostUsd: chatUsage.estimatedCostUsd,
+        costPartial: chatUsage.costPartial,
       })
       .from(chatExchanges)
       .innerJoin(
@@ -178,10 +181,13 @@ export class ChatRepository extends UserScopedRepository {
         askedAt: exchange.askedAt,
         state: toState(exchange, model, now),
       })),
-      estimatedCostUsd:
-        costs.length === 0
-          ? null
-          : costs.reduce((sum, cost) => sum.plus(cost), new Decimal(0)).toFixed(),
+      cost: {
+        estimatedUsd:
+          costs.length === 0
+            ? null
+            : costs.reduce((sum, cost) => sum.plus(cost), new Decimal(0)).toFixed(),
+        partial: rows.some((row) => row.costPartial),
+      },
       lastModelOptionId: rows.at(-1)?.exchange.modelOptionId ?? null,
     };
   }
@@ -212,17 +218,17 @@ export class ChatRepository extends UserScopedRepository {
     return this.db.transaction(async (tx) => {
       await this.lockUserScope(tx, "chat");
       let position = 0;
+      const pendingSince = new Date(input.now.getTime() - PENDING_TTL_MS);
       if (input.conversationId !== null) {
         if (!(await this.findConversation(input.conversationId, tx))) {
           return { status: "not_found" };
         }
-        const pendingSince = new Date(input.now.getTime() - PENDING_TTL_MS).toISOString();
         const [held] = await tx
           .select({
             count: sql<number>`count(*)::int`,
             next: sql<number>`coalesce(max(${chatExchanges.position}) + 1, 0)::int`,
             pending: sql<number>`count(*) filter (where ${chatExchanges.status} = 'pending'
-              and ${chatExchanges.askedAt} > ${pendingSince}::timestamptz)::int`,
+              and ${chatExchanges.askedAt} > ${pendingSince.toISOString()}::timestamptz)::int`,
           })
           .from(chatExchanges)
           .where(
@@ -237,6 +243,17 @@ export class ChatRepository extends UserScopedRepository {
         }
         position = held?.next ?? 0;
       }
+      const [inFlight] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(chatUsage)
+        .where(
+          and(
+            eq(chatUsage.userId, this.userId),
+            eq(chatUsage.status, "pending"),
+            gt(chatUsage.askedAt, pendingSince),
+          ),
+        );
+      if ((inFlight?.count ?? 0) >= MAX_PENDING_QUESTIONS) return { status: "busy" };
       const quota = await this.quota(input.now, tx);
       if (quota.used >= quota.cap) return { status: "cap_reached" };
 
@@ -295,17 +312,26 @@ export class ChatRepository extends UserScopedRepository {
       .update(chatUsage)
       .set({
         model: call.model,
-        inputTokens: sql`${chatUsage.inputTokens} + ${call.inputTokens}`,
+        uncachedInputTokens: sql`${chatUsage.uncachedInputTokens} + ${call.uncachedInputTokens}`,
         cachedInputTokens: sql`${chatUsage.cachedInputTokens} + ${call.cachedInputTokens}`,
         cacheWriteTokens: sql`${chatUsage.cacheWriteTokens} + ${call.cacheWriteTokens}`,
         outputTokens: sql`${chatUsage.outputTokens} + ${call.outputTokens}`,
         modelReplies: sql`${chatUsage.modelReplies} + 1`,
-        estimatedCostUsd:
-          cost === null
-            ? null
-            : sql`case when ${chatUsage.modelReplies} = 0 then ${cost}::numeric else ${chatUsage.estimatedCostUsd} + ${cost}::numeric end`,
+        ...(cost === null
+          ? { costPartial: true }
+          : {
+              estimatedCostUsd: sql`coalesce(${chatUsage.estimatedCostUsd}, 0) + ${cost}::numeric`,
+            }),
       })
-      .where(and(eq(chatUsage.id, usageId), eq(chatUsage.userId, this.userId)));
+      .where(this.ownUsage(usageId));
+  }
+
+  // A call that timed out may have been billed: the question counts, at an unknown cost.
+  async recordTimeout(usageId: string): Promise<void> {
+    await this.db
+      .update(chatUsage)
+      .set({ modelReplies: sql`${chatUsage.modelReplies} + 1`, costPartial: true })
+      .where(this.ownUsage(usageId));
   }
 
   // Once: both updates only touch a row still pending.
@@ -326,7 +352,7 @@ export class ChatRepository extends UserScopedRepository {
         .set({
           status: input.status,
           facts: input.facts,
-          readMarketData: input.readMarketData,
+          sessions: input.sessions,
           settledAt: input.now,
           ...(input.status === "answered"
             ? { reply: input.reply, structure: input.structure }
@@ -396,6 +422,10 @@ export class ChatRepository extends UserScopedRepository {
       )
       .limit(1);
     return row?.structure ?? null;
+  }
+
+  private ownUsage(id: string) {
+    return and(eq(chatUsage.id, id), eq(chatUsage.userId, this.userId));
   }
 
   private ownConversation(id: string) {

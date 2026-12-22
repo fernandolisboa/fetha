@@ -21,11 +21,14 @@ const settled = {
       reply: "Fechou em R$ 38,42.",
       model: "claude-sonnet-5-6",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
-      session: "2026-12-21",
-      builderHref: null,
+      sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+      builder: {
+        href: "/carteira/nova-operacao?conversa=e1",
+        structure: "Trava de alta com calls",
+      },
     },
   },
-  estimatedCostUsd: "0.030000",
+  cost: { estimatedUsd: "0.030000", partial: true },
   quota: { used: 12, cap: 300 },
 };
 
@@ -81,6 +84,15 @@ describe("readChatStream", () => {
     expect(last?.type === "settled" && last.exchange.askedAt).toEqual(
       new Date("2026-12-22T13:00:00.000Z"),
     );
+  });
+
+  it("keeps the sessions, the builder link and the cost of a settled question", async () => {
+    const [event] = await read(split(JSON.stringify(settled), 32));
+
+    expect(event).toEqual({
+      ...settled,
+      exchange: { ...settled.exchange, askedAt: new Date(settled.exchange.askedAt) },
+    });
   });
 
   it("reads a last line that has no newline", async () => {

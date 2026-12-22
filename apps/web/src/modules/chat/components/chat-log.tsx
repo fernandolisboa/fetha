@@ -5,21 +5,16 @@ import { useEffect, useRef, type RefObject } from "react";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { formatSessionDate } from "@/lib/format/date-time";
-import { modelDisplayName } from "@/modules/ai-models/client";
 
 import type { ProgressLine } from "../panel-state";
 import { t } from "../strings";
-import type { ChatExchange, ChatReadLabel } from "../types";
+import type { ChatExchange } from "../types";
+import { AnswerFooter } from "./answer-footer";
 import { ReplyText } from "./markdown";
 import type { Chat } from "./use-chat";
 
 function progressText({ step, ticker }: ProgressLine): string {
   return t.progress[step](ticker ?? "");
-}
-
-function readsText(reads: ChatReadLabel[]): string {
-  return [...new Set(reads.map(({ tool, ticker }) => t.reads[tool](ticker)))].join(", ");
 }
 
 export function ChatLog({
@@ -29,7 +24,7 @@ export function ChatLog({
   chat: Chat;
   composerRef: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const { exchanges, progress } = chat.state;
+  const { exchanges, progress, lost } = chat.state;
   const last = useRef<HTMLElement>(null);
   const lastId = exchanges.at(-1)?.id;
   const lastStatus = exchanges.at(-1)?.state.status;
@@ -55,6 +50,10 @@ export function ChatLog({
           <Answer
             exchange={exchange}
             progress={progress[exchange.id] ?? []}
+            lost={lost[exchange.id] ?? false}
+            onReload={() => {
+              chat.reload(exchange.id);
+            }}
             onRetry={() => {
               chat.dispatch({ type: "retry", question: exchange.question });
               composerRef.current?.focus();
@@ -69,15 +68,29 @@ export function ChatLog({
 function Answer({
   exchange,
   progress,
+  lost,
+  onReload,
   onRetry,
 }: {
   exchange: ChatExchange;
   progress: ProgressLine[];
+  lost: boolean;
+  onReload: () => void;
   onRetry: () => void;
 }) {
   const { state } = exchange;
   switch (state.status) {
     case "pending": {
+      if (lost) {
+        return (
+          <div className="flex flex-col items-start gap-2">
+            <ErrorNotice live={false}>{t.lost}</ErrorNotice>
+            <Button variant="outline" size="sm" className="max-md:h-11" onClick={onReload}>
+              {t.retry}
+            </Button>
+          </div>
+        );
+      }
       const lines = progress.length > 0 ? progress.map(progressText) : [t.progress.thinking()];
       return (
         <ul aria-live="off" className="text-muted-foreground flex flex-col gap-1 text-xs">
@@ -124,21 +137,7 @@ function Answer({
         <div className="flex flex-col items-start gap-2">
           <span className="sr-only">{`${t.fetha}: `}</span>
           <ReplyText text={state.reply} />
-          <footer className="border-line-soft text-muted-foreground flex w-full flex-col gap-0.5 border-t pt-2 text-xs">
-            {state.session !== null ? (
-              <p className="tabular-nums">{t.session(formatSessionDate(state.session))}</p>
-            ) : null}
-            {state.reads.length > 0 ? <p>{t.read(readsText(state.reads))}</p> : null}
-            <p>{t.answeredBy(modelDisplayName(state.model))}</p>
-          </footer>
-          {state.builderHref !== null ? (
-            <Link
-              href={state.builderHref}
-              className={buttonVariants({ variant: "outline", className: "max-md:h-11" })}
-            >
-              {t.openBuilder}
-            </Link>
-          ) : null}
+          <AnswerFooter state={state} />
         </div>
       );
   }

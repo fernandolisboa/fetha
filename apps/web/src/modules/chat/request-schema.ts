@@ -12,7 +12,7 @@ const storableText = (max: number) =>
     .max(max)
     .refine((value) => !value.includes("\u0000"));
 
-export const chatIdSchema = z.string().min(1).max(100);
+export const chatIdSchema = z.uuid();
 export const chatTitleSchema = storableText(MAX_TITLE_CHARS);
 
 export const askChatBodySchema = z.strictObject({

@@ -62,6 +62,11 @@ export interface ChatReadLabel {
   ticker: string;
 }
 
+export interface ChatReadSession {
+  ticker: string;
+  session: SessionDate;
+}
+
 export type ChatExchangeState =
   | { status: "pending" }
   | {
@@ -69,11 +74,11 @@ export type ChatExchangeState =
       reply: string;
       model: string;
       reads: ChatReadLabel[];
-      // The newest close behind the reply; null when it read no market data.
-      session: SessionDate | null;
-      // `/carteira/nova-operacao?conversa=<exchange id>` when the last structure priced maps to a
-      // catalog structure the builder can open.
-      builderHref: string | null;
+      // The sessions of the market data behind the reply, what it read now and what it took from
+      // earlier questions; empty when it used none.
+      sessions: ChatReadSession[];
+      // Opens the structure the reply priced, when it is a catalog structure.
+      builder: { href: string; structure: string } | null;
     }
   | { status: "failed"; reason: ChatFailureReason };
 
@@ -84,10 +89,16 @@ export interface ChatExchange {
   state: ChatExchangeState;
 }
 
+export interface ChatCost {
+  // Decimal string in US$, null when no question has a known price.
+  estimatedUsd: string | null;
+  // Some billed call is not in it, for want of a known price or of an answer.
+  partial: boolean;
+}
+
 export interface ChatConversation extends ChatConversationSummary {
   exchanges: ChatExchange[];
-  // Decimal string in US$, null when no question of it has a known price.
-  estimatedCostUsd: string | null;
+  cost: ChatCost;
   // The model option its last question used, when still offered.
   modelOptionId: string | null;
 }
@@ -136,6 +147,6 @@ export type ChatStreamEvent =
   | {
       type: "settled";
       exchange: ChatExchange;
-      estimatedCostUsd: string | null;
+      cost: ChatCost;
       quota: ChatQuota;
     };

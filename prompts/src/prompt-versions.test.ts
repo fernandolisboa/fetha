@@ -127,7 +127,7 @@ describe("released prompt versions", () => {
   it("chat@1 is frozen", () => {
     expect(chatV1.version).toBe("chat@1");
     const subject = { kind: "asset", ticker: "PETR4", underlying: "PETR4" } as const;
-    const past = { question: "p", reply: "r", readAtClose: "21/12/2026" };
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
     const rendered = [
       chatV1.renderQuestion({
         question: "q <&>",
@@ -139,13 +139,14 @@ describe("released prompt versions", () => {
       chatV1.renderPastQuestion({ ...past, facts: [] }),
       chatV1.renderPastQuestion({ ...past, facts: null }),
       chatV1.renderToolFacts({ close: "<R$ 1,00>" }),
-      chatV1.renderCorrection(["1,00", "<2>"]),
+      chatV1.renderCorrection(["1,00", "<2>"], { canRead: true }),
+      chatV1.renderCorrection(["1,00"], { canRead: false }),
     ];
     expect(
       createHash("sha256")
         .update([chatV1.system, ...rendered].join("\n\u0000\n"))
         .digest("hex"),
-    ).toBe("d6ceb7964429820c9ebdf54475650c644614d7a0cf5b6a0e1197cfd289e649d4");
+    ).toBe("c6944057ea1bbdc027c01000cc33f673495e12018a08239aea0900f6e6b6a2ad");
   });
 
   it("new chat questions use chat@1", () => {

@@ -1,5 +1,5 @@
 {
-  "id": "be309d61-1731-45cc-939f-833e22abec41",
+  "id": "e93bc2d8-e195-4461-bd17-248ed015c230",
   "prevId": "7d2c4080-125a-4b9a-a3fb-391f67da8416",
   "version": "7",
   "dialect": "postgresql",
@@ -1270,12 +1270,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "read_market_data": {
-          "name": "read_market_data",
-          "type": "boolean",
+        "sessions": {
+          "name": "sessions",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'[]'::jsonb"
         },
         "prompt_version": {
           "name": "prompt_version",
@@ -1465,8 +1465,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "input_tokens": {
-          "name": "input_tokens",
+        "uncached_input_tokens": {
+          "name": "uncached_input_tokens",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1505,6 +1505,13 @@
           "type": "numeric",
           "primaryKey": false,
           "notNull": false
+        },
+        "cost_partial": {
+          "name": "cost_partial",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -1576,7 +1583,7 @@
         },
         "chat_usage_counts_check": {
           "name": "chat_usage_counts_check",
-          "value": "\"chat_usage\".\"input_tokens\" >= 0 and \"chat_usage\".\"cached_input_tokens\" >= 0 and \"chat_usage\".\"cache_write_tokens\" >= 0 and \"chat_usage\".\"output_tokens\" >= 0 and \"chat_usage\".\"model_replies\" >= 0"
+          "value": "\"chat_usage\".\"uncached_input_tokens\" >= 0 and \"chat_usage\".\"cached_input_tokens\" >= 0 and \"chat_usage\".\"cache_write_tokens\" >= 0 and \"chat_usage\".\"output_tokens\" >= 0 and \"chat_usage\".\"model_replies\" >= 0"
         }
       },
       "isRLSEnabled": false

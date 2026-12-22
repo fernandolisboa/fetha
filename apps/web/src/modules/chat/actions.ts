@@ -6,8 +6,8 @@ import { forCurrentUser, readE2EChatReplay, withAuthenticatedAction } from "@/mo
 
 import { ChatRepository, type StoredConversation } from "./chat-repository";
 import { E2E_CHAT_MODEL_OPTION } from "./e2e-replay-client";
-import { askChatBodySchema, chatIdSchema, chatTitleSchema } from "./request-schema";
-import type { ChatConversation, ChatPanelData, ChatSubject } from "./types";
+import { chatIdSchema, chatTitleSchema } from "./request-schema";
+import type { ChatConversation, ChatPanelData } from "./types";
 
 export type OpenChatConversationResult =
   { status: "ok"; conversation: ChatConversation } | { status: "not_found" };
@@ -26,9 +26,8 @@ async function offeredModels(): ReturnType<typeof listChatModelsForCurrentUser> 
   return listChatModelsForCurrentUser();
 }
 
-// Every conversation of the user, whatever is on screen: the panel orders them by `subject`.
-export async function loadChatPanelAction(subject: ChatSubject): Promise<ChatPanelData> {
-  askChatBodySchema.shape.subject.parse(subject);
+// Every conversation of the user, whatever is on screen: the panel orders them itself.
+export async function loadChatPanelAction(): Promise<ChatPanelData> {
   return withAuthenticatedAction(async () => {
     const repository = await forCurrentUser(getDb(), ChatRepository);
     const [conversations, quota, models] = await Promise.all([
@@ -44,11 +43,11 @@ function toConversation(
   stored: StoredConversation,
   offered: readonly { id: string }[],
 ): ChatConversation {
-  const { summary, exchanges, estimatedCostUsd, lastModelOptionId } = stored;
+  const { summary, exchanges, cost, lastModelOptionId } = stored;
   return {
     ...summary,
     exchanges,
-    estimatedCostUsd,
+    cost,
     modelOptionId: offered.some((model) => model.id === lastModelOptionId)
       ? lastModelOptionId
       : null,

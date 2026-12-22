@@ -35,7 +35,8 @@ export interface ChatToolResult {
 // model that answered has no known price.
 export interface ChatCallUsage {
   model: string;
-  inputTokens: number;
+  // The three input counts are disjoint: what was neither read from the cache nor written to it.
+  uncachedInputTokens: number;
   cachedInputTokens: number;
   cacheWriteTokens: number;
   outputTokens: number;
@@ -44,7 +45,8 @@ export interface ChatCallUsage {
 
 export type ChatModelInput =
   | { kind: "start" }
-  // `finalAnswer` withholds the tools: the model has to answer with what it read.
+  // `finalAnswer` withholds the tools for the rest of the turn, a correction included: the model
+  // has to answer with what it read.
   | { kind: "tool_results"; results: readonly ChatToolResult[]; finalAnswer: boolean }
   | { kind: "correction"; text: string };
 
@@ -57,7 +59,8 @@ export type ChatModelStep =
   | { kind: "truncated"; usage: ChatCallUsage }
   // A reply that came back unusable for any other reason; paid all the same.
   | { kind: "unusable"; usage: ChatCallUsage }
-  // No reply came back, so nothing was billed.
+  // No reply came back. Nothing was billed, except perhaps for a `timeout`: the provider may have
+  // kept generating, so it counts as a question asked, at an unknown cost.
   | { kind: "error"; reason: ChatModelErrorReason };
 
 // One question's exchange with the model. Holds in memory whatever the provider needs back

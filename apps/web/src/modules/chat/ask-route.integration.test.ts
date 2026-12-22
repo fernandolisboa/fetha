@@ -29,8 +29,9 @@ import { signUp } from "@/modules/auth/service";
 import { CURRENT_TERMS_VERSION } from "@/modules/auth/terms";
 import { testRequestHeaders, uniqueTestIp } from "@/modules/auth/test-support";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
+import { latestIngestedSession } from "@/modules/market-data";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
-import { candles } from "@/modules/market-data/schema";
+import { candles, ingestionRuns } from "@/modules/market-data/schema";
 
 import {
   deleteChatConversationAction,
@@ -38,18 +39,37 @@ import {
   openChatConversationAction,
   renameChatConversationAction,
 } from "./actions";
+import { ChatRepository } from "./chat-repository";
 import { chatExchanges } from "./schema";
 import type { AskChatBody, ChatStreamEvent } from "./types";
 
+let marketSession = "";
 const TICKER = tickerSchema.parse(`ZCH${crypto.randomUUID().slice(0, 5).toUpperCase()}3`);
 const subject = { kind: "asset", ticker: TICKER } as const;
 const createdEmails: string[] = [];
 
+// Replayed facts only stand when read at the market's newest ingested session, so the candle is
+// seeded on whichever that is in this database, or on one of its own when there is none.
+let seededRun: string | null = null;
 beforeAll(async () => {
-  await upsertDailyCandles(getDb(), "2026-09-25", new Date("2026-09-25T20:00:00.000Z"), [
+  const ingested = await latestIngestedSession(getDb());
+  marketSession = ingested ?? "2026-12-21";
+  if (ingested === null) {
+    const [run] = await getDb()
+      .insert(ingestionRuns)
+      .values({
+        source: "cotahist",
+        session: marketSession,
+        status: "succeeded",
+        startedAt: new Date(),
+      })
+      .returning({ id: ingestionRuns.id });
+    seededRun = run?.id ?? null;
+  }
+  await upsertDailyCandles(getDb(), marketSession, new Date(`${marketSession}T20:00:00.000Z`), [
     cotahistStockRowSchema.parse({
       kind: "stock",
-      session: "2026-09-25",
+      session: marketSession,
       ticker: TICKER,
       open: "38.00",
       high: "39.00",
@@ -64,6 +84,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await getDb().delete(candles).where(eq(candles.ticker, TICKER));
+  if (seededRun) await getDb().delete(ingestionRuns).where(eq(ingestionRuns.id, seededRun));
 });
 
 beforeEach(() => {
@@ -188,7 +209,7 @@ describe("POST /api/chat/questions", () => {
     const answered = settledOf(first).exchange.state;
     expect(answered).toMatchObject({
       status: "answered",
-      session: "2026-09-25",
+      sessions: [{ ticker: TICKER, session: marketSession }],
       model: "Claude Sonnet 5.6",
       reads: [{ tool: "read_asset", ticker: TICKER }],
     });
@@ -199,17 +220,22 @@ describe("POST /api/chat/questions", () => {
         await post(body({ conversationId: accepted.conversation.id, question: "E agora?" })),
       ),
     );
-    expect(second.exchange.state).toMatchObject({ status: "answered", session: null });
+    expect(second.exchange.state).toMatchObject({
+      status: "answered",
+      reads: [],
+      sessions: [{ ticker: TICKER, session: marketSession }],
+    });
     expect(second.exchange.state.status === "answered" && second.exchange.state.reply).toMatch(
       /38,42/,
     );
     expect(second.quota).toEqual({ used: 2, cap: 300 });
-    expect(Number(second.estimatedCostUsd)).toBeGreaterThan(0);
+    expect(Number(second.cost.estimatedUsd)).toBeGreaterThan(0);
+    expect(second.cost.partial).toBe(false);
     const replay = JSON.stringify(sent.at(-1)?.messages);
     expect(replay).toContain("Como fechou?");
     expect(replay).toContain("facts_read");
 
-    const panel = await loadChatPanelAction(subject);
+    const panel = await loadChatPanelAction();
     expect(panel).toMatchObject({
       status: "ready",
       defaultModelId: "anthropic:sonnet",
@@ -248,6 +274,19 @@ describe("POST /api/chat/questions", () => {
     });
   });
 
+  it("answers a bare 500 and never logs the question when the start fails", async () => {
+    await signedInUser();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(ChatRepository.prototype, "reserve").mockRejectedValue(
+      new Error("Failed query: insert params: minha pergunta secreta"),
+    );
+    const response = await post(body({ question: "minha pergunta secreta" }));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({});
+    expect(log).toHaveBeenCalledWith("chat question failed to start", "Error");
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secreta");
+  });
+
   it("settles the question even when nobody reads the answer", async () => {
     const { id } = await signedInUser();
     fakeModel();
@@ -268,6 +307,14 @@ describe("POST /api/chat/questions", () => {
     ["an unknown key", signedInUser, { ...body(), userId: "x" }, {}, 400, "invalid"],
     ["an empty question", signedInUser, body({ question: "  " }), {}, 400, "invalid"],
     ["a long question", signedInUser, body({ question: "a".repeat(2001) }), {}, 400, "invalid"],
+    [
+      "a conversation id that is no uuid",
+      signedInUser,
+      body({ conversationId: "abc" }),
+      {},
+      400,
+      "invalid",
+    ],
     ["an oversized body", signedInUser, "a".repeat(17 * 1024), {}, 413, "invalid"],
     [
       "an unknown ticker",

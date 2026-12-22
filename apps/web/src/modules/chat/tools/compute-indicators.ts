@@ -7,7 +7,7 @@ import {
   type DecimalString,
   type IndicatorSpec,
 } from "@fetha/contracts";
-import { engine, type MarketView } from "@fetha/engine";
+import { engine } from "@fetha/engine";
 
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -25,10 +25,12 @@ import {
 
 const MAX_INDICATORS = 4;
 const MAX_LENGTH = 200;
-const OFFSETS = [0, 5, 20] as const;
-// docs/adr/0048: a recursive indicator is read over the trailing six lengths of candles, so it
-// reads the same here as in the asset reading and the signals.
-const RECURSIVE_WARM_UP = 6;
+// Positions from the end: the latest candle, 5 and 20 sessions before it.
+const POSITIONS = [-1, -6, -21] as const;
+const POSITIONS_SPAN = 21;
+// Candles per session of the longest length, plus the span of the positions: enough for every
+// indicator here, the slowest to settle being the ADX, to have a value at all three.
+const WINDOW_PER_LENGTH = 12;
 
 const [lengthSpec, bollingerSpec] = indicatorSpecSchema.options;
 const priceSpecSchema = z.union([lengthSpec, bollingerSpec]);
@@ -44,22 +46,6 @@ const NEEDS_HIGH_LOW: ReadonlySet<IndicatorSpec["kind"]> = new Set([
 const NO_HIGH_LOW =
   "A market index has no daily highs and lows, so this indicator cannot be computed for it.";
 const INSUFFICIENT = "sem dados suficientes";
-
-function candlesNeeded(spec: PriceSpec): number {
-  switch (spec.kind) {
-    case "ema":
-    case "rsi":
-    case "atr":
-    case "adx":
-      return spec.length * RECURSIVE_WARM_UP;
-    case "sma":
-    case "donchian_high":
-    case "donchian_low":
-    case "bollinger_upper":
-    case "bollinger_lower":
-      return spec.length;
-  }
-}
 
 function indicatorName(spec: PriceSpec): string {
   const length = `${String(spec.length)} pregões`;
@@ -92,32 +78,6 @@ function valueText(ticker: string, spec: PriceSpec, value: DecimalString | null)
     : priceText(ticker, value);
 }
 
-async function reading(
-  view: MarketView,
-  ticker: string,
-  spec: PriceSpec,
-  offset: number,
-  now: Date,
-) {
-  const end = view.candles.length - offset;
-  const window = view.candles.slice(Math.max(0, end - candlesNeeded(spec)), Math.max(0, end));
-  const last = window.at(-1);
-  if (!last) return { session: null, value: INSUFFICIENT };
-  const result = await engine.indicators({
-    view: { ...view, candles: window },
-    ticker: tickerSchema.parse(ticker),
-    timeframe: "D1",
-    indicators: [spec],
-    at: instantSchema.parse(now.toISOString()),
-    form: "adjusted",
-  });
-  if (!result.ok) return null;
-  return {
-    session: formatSessionDate(last.session),
-    value: valueText(ticker, spec, result.value.series[0]?.values.at(-1) ?? null),
-  };
-}
-
 export const computeIndicatorsTool = defineTool({
   name: "compute_indicators",
   description:
@@ -142,30 +102,41 @@ export const computeIndicatorsTool = defineTool({
     const view = await loadCandleView(
       db,
       ticker,
-      Math.max(...indicators.map(candlesNeeded)) + Math.max(...OFFSETS),
+      Math.max(...indicators.map((spec) => spec.length)) * WINDOW_PER_LENGTH + POSITIONS_SPAN,
     );
-
-    const computed = await Promise.all(
-      indicators.map(async (spec) => {
-        const [latest, fiveBefore, twentyBefore] = await Promise.all(
-          OFFSETS.map((offset) => reading(view, ticker, spec, offset, now)),
-        );
-        if (!latest || !fiveBefore || !twentyBefore) return null;
-        return {
-          name: indicatorName(spec),
-          latest,
-          fiveSessionsBefore: { label: "5 pregões antes", ...fiveBefore },
-          twentySessionsBefore: { label: "20 pregões antes", ...twentyBefore },
-        };
-      }),
-    );
-    const results = computed.filter((result) => result !== null);
-    if (results.length !== indicators.length) return failed(UNAVAILABLE);
-    return marketFacts(ticker, {
+    const result = await engine.indicators({
+      view,
       ticker,
-      session: formatSessionDate(candle.session),
-      close: priceText(ticker, candle.close),
-      indicators: results,
+      timeframe: "D1",
+      indicators,
+      at: instantSchema.parse(now.toISOString()),
+      form: "adjusted",
+    });
+    if (!result.ok) return failed(UNAVAILABLE);
+    const { candles, series } = result.value;
+    const last = candles.at(-1);
+    if (!last) return failed(UNAVAILABLE);
+
+    const computed = indicators.map((spec, index) => {
+      const [latest, fiveBefore, twentyBefore] = POSITIONS.map((position) => {
+        const candle = candles.at(position);
+        return {
+          session: candle ? formatSessionDate(candle.session) : null,
+          value: valueText(ticker, spec, series[index]?.values.at(position) ?? null),
+        };
+      });
+      return {
+        name: indicatorName(spec),
+        latest: latest ?? null,
+        fiveSessionsBefore: { label: "5 pregões antes", ...fiveBefore },
+        twentySessionsBefore: { label: "20 pregões antes", ...twentyBefore },
+      };
+    });
+    return marketFacts(ticker, last.session, {
+      ticker,
+      session: formatSessionDate(last.session),
+      close: priceText(ticker, last.close),
+      indicators: computed,
     });
   },
 });

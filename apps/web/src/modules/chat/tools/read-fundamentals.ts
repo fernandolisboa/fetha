@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { tickerSchema } from "@fetha/contracts";
+import { sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
 import { formatSessionDate } from "@/lib/format/date-time";
 import {
@@ -11,7 +11,15 @@ import {
   t,
 } from "@/modules/fundamentals";
 
-import { assetCandle, clipped, defineTool, failed, marketFacts, UNKNOWN_TICKER } from "./shared";
+import {
+  assetCandle,
+  clipped,
+  defineTool,
+  failed,
+  marketFacts,
+  thirdPartyText,
+  UNKNOWN_TICKER,
+} from "./shared";
 
 export const readFundamentalsTool = defineTool({
   name: "read_fundamentals",
@@ -25,12 +33,12 @@ export const readFundamentalsTool = defineTool({
     if (!(await assetCandle(db, ticker))) return failed(UNKNOWN_TICKER);
     const company = await loadTickerFundamentals(db, ticker);
     if (!company) {
-      return marketFacts(ticker, { ticker, available: "não há dados de fundamentos" });
+      return marketFacts(ticker, null, { ticker, available: "não há dados de fundamentos" });
     }
     const { reading } = company;
-    return marketFacts(ticker, {
+    return marketFacts(ticker, sessionDateSchema.parse(company.session), {
       ticker,
-      companyName: company.companyName && clipped(company.companyName),
+      companyName: company.companyName && thirdPartyText(company.companyName),
       referenceDate: formatSessionDate(company.session),
       statement: statementText(reading.statement),
       statusNote: reading.status === "computed" ? null : clipped(t.panel.status[reading.status]),
