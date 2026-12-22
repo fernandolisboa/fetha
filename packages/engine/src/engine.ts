@@ -3,6 +3,10 @@ import type {
   AssetReadingInput,
   BacktestProgress,
   Capabilities,
+  ChartReadingOutcomes,
+  ChartReadingOutcomesInput,
+  ChartReadings,
+  ChartReadingsInput,
   CompanyFundamentalsInput,
   CompanyFundamentalsReading,
   CompanyRanking,
@@ -44,6 +48,8 @@ import type {
 import { ENGINE_VERSION, pricingModels } from "./api";
 import { computeAssetReading } from "./internal/asset-reading";
 import { capabilities as computeCapabilities } from "./internal/capabilities";
+import { computeChartReadingOutcomes } from "./internal/chart/chart-reading-outcomes";
+import { computeChartReadings } from "./internal/chart/chart-readings";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
@@ -136,6 +142,14 @@ export const engine: Engine = {
     return Promise.resolve(
       computeAssetReading(input.view, input.ticker, input.at, provenanceBaseFor(input.view)),
     );
+  },
+
+  chartReadings(input: ChartReadingsInput): Promise<Result<ChartReadings>> {
+    return Promise.resolve(computeChartReadings(input, provenanceBaseFor(input.view)));
+  },
+
+  chartReadingOutcomes(input: ChartReadingOutcomesInput): Promise<Result<ChartReadingOutcomes>> {
+    return Promise.resolve(computeChartReadingOutcomes(input, provenanceBaseFor(input.view)));
   },
 
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {

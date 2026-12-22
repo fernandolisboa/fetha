@@ -7,7 +7,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "lcov"],
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.{test,spec,bench}.ts"],
+      exclude: ["src/**/*.{test,spec,bench,calibration}.ts"],
       thresholds: {
         lines: 95,
         branches: 95,

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { engine } from "./engine";
 import type {
   AssetReadingInput,
+  ChartReadingOutcomesInput,
+  ChartReadingsInput,
   DataWindowInput,
   Engine,
   EvaluateStrategyInput,
@@ -19,6 +21,7 @@ import type {
 } from "./api";
 import type { ForexUnits, MinorUnits } from "@fetha/contracts";
 import { ENGINE_VERSION } from "./api";
+import { randomWalkMarket, sessionAt } from "./test/chart-fixture";
 import { centavos, confidence, decimalString, quantity } from "./test/support";
 
 const emptyView: IndicatorsInput["view"] = {
@@ -479,6 +482,35 @@ describe("engine", () => {
       path: "config.period",
       message: "no calendar session falls inside the requested period",
     });
+  });
+
+  it("reads a chart and its outcomes end to end through the Engine interface, provenance stamped", async () => {
+    const { view, tickers } = randomWalkMarket({ seed: 1, tickers: 1, sessions: 200 });
+    const stamped = { ...view, dataVersion: "v1", datasetNotes: ["b3-cotahist-2024"] };
+    const at = sessionAt(view.calendar, -1).close;
+    const [ticker] = tickers;
+    if (ticker === undefined) throw new Error("fixture");
+    const provenance = {
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "v1",
+      datasetNotes: ["b3-cotahist-2024"],
+    };
+    const readings = await engine.chartReadings({
+      view: stamped,
+      ticker,
+      at,
+    } satisfies ChartReadingsInput);
+    expect(readings.ok && readings.value.lookback?.sessions).toBe(120);
+    expect(readings.ok && readings.value.provenance).toEqual(provenance);
+    const outcomes = await engine.chartReadingOutcomes({
+      view: stamped,
+      tickers,
+      at,
+    } satisfies ChartReadingOutcomesInput);
+    expect(outcomes.ok && outcomes.value.coverage).toMatchObject([{ ticker, sessions: 26 }]);
+    expect(outcomes.ok && outcomes.value.provenance).toEqual(provenance);
   });
 
   it("computes an asset reading end to end through the Engine interface, provenance stamped", async () => {
