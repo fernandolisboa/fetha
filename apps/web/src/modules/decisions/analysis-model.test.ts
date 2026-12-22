@@ -55,17 +55,20 @@ describe("replyFromMessage", () => {
     );
   });
 
-  it.each(["pause_turn", "model_context_window_exceeded", "tool_use", "compaction"])(
-    "reads stop reason %s as incomplete",
-    (stopReason) => {
-      expect(replyFromMessage(message(stopReason, [{ type: "text", text: "{}" }]))).toEqual({
-        kind: "incomplete",
-        stopReason,
-        model: "claude-opus-5-5",
-        usage: { inputTokens: 1200, outputTokens: 300 },
-      });
-    },
-  );
+  it.each([
+    "pause_turn",
+    "model_context_window_exceeded",
+    "tool_use",
+    "compaction",
+    "schema_enforcement_failed",
+  ])("reads stop reason %s as incomplete", (stopReason) => {
+    expect(replyFromMessage(message(stopReason, [{ type: "text", text: "{}" }]))).toEqual({
+      kind: "incomplete",
+      stopReason,
+      model: "claude-opus-5-5",
+      usage: { inputTokens: 1200, outputTokens: 300 },
+    });
+  });
 
   it("reads a stop_sequence stop reason as a parsed reply", () => {
     expect(

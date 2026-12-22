@@ -11,9 +11,9 @@ packages/contracts   Zod schemas and derived types shared by everything (strateg
 packages/engine      Pure TypeScript, zero I/O. Its public interface (`api.ts`) is frozen by
                      ADR-0013 and is the only thing the web app may import (ADR-0006).
 prompts              Versioned AI prompts (`analysisPrompt`, `defaultAnalysisFamilies`,
-                     `filingLabelPrompt`, `filingLabelFamily`, `pinnedModels`) and their fixture
-                     tests (ADR-0057, ADR-0065, ADR-0068). No I/O: the web app resolves a model,
-                     renders a prompt and calls it.
+                     `filingLabelPrompt`, `filingLabelFamily`, `pinnedModels`, `retryModels`) and
+                     their fixture tests (ADR-0057, ADR-0065, ADR-0068). No I/O: the web app
+                     resolves a model, renders a prompt and calls it.
 apps/web             The product: one Next.js app, organized in vertical slices.
 ```
 

@@ -12,7 +12,7 @@ describe("ModelCatalog", () => {
   it("answers pinned when no listing key is given, without ever fetching", async () => {
     const fetchModels = vi.fn();
     const catalog = new ModelCatalog(fetchModels);
-    expect(await catalog.resolveModel("opus", undefined)).toBe("claude-opus-5-5");
+    expect(await catalog.resolveModel("opus", undefined)).toBe("claude-opus-5-6");
     expect(fetchModels).not.toHaveBeenCalled();
   });
 
@@ -42,7 +42,7 @@ describe("ModelCatalog", () => {
     let now = 0;
     const catalog = new ModelCatalog(fetchModels, () => now);
 
-    expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-5-5");
+    expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-5-6");
 
     now += 5 * 60 * 1000;
     await catalog.resolveModel("opus", "sk-ant-key");
@@ -60,7 +60,7 @@ describe("ModelCatalog", () => {
       .mockResolvedValueOnce([]);
     const catalog = new ModelCatalog(fetchModels);
     expect(await catalog.resolveModel("opus", "key-a")).toBe("claude-opus-6");
-    expect(await catalog.resolveModel("opus", "key-b")).toBe("claude-opus-5-5");
+    expect(await catalog.resolveModel("opus", "key-b")).toBe("claude-opus-5-6");
     expect(fetchModels).toHaveBeenCalledTimes(2);
   });
 
@@ -99,13 +99,13 @@ describe("ModelCatalog", () => {
   it("skips a model markRejected named, until the listing is refetched", async () => {
     const fetchModels = vi
       .fn()
-      .mockResolvedValue([at("claude-opus-6", "2026-11-01"), at("claude-opus-5-6", "2026-09-01")]);
+      .mockResolvedValue([at("claude-opus-6", "2026-11-01"), at("claude-opus-5-7", "2026-09-01")]);
     let now = 0;
     const catalog = new ModelCatalog(fetchModels, () => now);
 
     expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-6");
     catalog.markRejected("sk-ant-key", "claude-opus-6");
-    expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-5-6");
+    expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-5-7");
     expect(fetchModels).toHaveBeenCalledTimes(1);
 
     now += 7 * 60 * 60 * 1000;

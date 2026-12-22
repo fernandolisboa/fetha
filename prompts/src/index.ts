@@ -67,11 +67,21 @@ export const forexResearchPrompt: ForexResearchPrompt = {
   maxOutputTokens: FOREX_RESEARCH_MAX_OUTPUT_TOKENS,
 };
 
-// The 5.5-generation id of each family: the floor `apps/web`'s model
-// resolver never returns anything older than, and what every call falls
-// back to when the Models API is unreachable or no key is configured
-// (docs/adr/0068).
+// The newest id of each family this repository was checked against: the
+// floor `apps/web`'s model resolver never returns anything older than, and
+// what a call uses when the Models API is unreachable or no key is
+// configured (docs/adr/0068).
 export const pinnedModels: Record<ModelFamily, string> = {
+  haiku: "claude-haiku-5-5",
+  sonnet: "claude-sonnet-5-6",
+  opus: "claude-opus-5-6",
+};
+
+// What a 400 or 404 on the resolved model is retried on, once. One
+// generation behind the floor where there is one, because a key's own
+// organization can lack the floor model: Opus 5.6 answers a 400 under zero
+// data retention (docs/adr/0068, amendment of 2026-12-22).
+export const retryModels: Record<ModelFamily, string> = {
   haiku: "claude-haiku-5-5",
   sonnet: "claude-sonnet-5-5",
   opus: "claude-opus-5-5",
