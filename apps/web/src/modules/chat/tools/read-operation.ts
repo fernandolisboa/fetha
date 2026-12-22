@@ -1,11 +1,12 @@
 import { z } from "zod";
+import type { OperationLeg } from "@fetha/engine";
 import type { AnalysisFacts, ContemplatedLeg, PlanRules } from "@fetha/contracts";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
 import { genericFact } from "@/modules/decisions";
 import { getMyPlanRulesByOperation, planRulesFor } from "@/modules/plans";
-import { getMyRollChain, type EntryPayoff } from "@/modules/portfolio";
+import { getMyRollChain, type EntryPayoff, type HeldOperation } from "@/modules/portfolio";
 
 import { operationSubject, readSubject, type OperationSubject } from "./operation-subject";
 import {
@@ -87,19 +88,33 @@ async function rollFacts(operationId: string): Promise<AnalysisFacts[] | null> {
   }));
 }
 
+function planFacts(rules: PlanRules | undefined): AnalysisFacts | null {
+  return rules ? { summary: summaryParts(rules.summary), ...rulesFacts(rules) } : null;
+}
+
+// Stored legs stay on the opening's scale (ADR-0014 Q51), and after a split the name says so.
+function heldLegFacts(held: HeldOperation, leg: OperationLeg, adjusted: boolean): AnalysisFacts {
+  const price = priceText(held.underlying, leg.entryPrice);
+  const quantity = String(leg.quantity);
+  const names = { role: leg.role, side: leg.side, ticker: leg.ticker };
+  return adjusted
+    ? { ...names, quantityAtOpening: quantity, entryPriceAtOpening: price }
+    : { ...names, quantity, entryPrice: price };
+}
+
 async function kindFacts(
   operation: OperationSubject,
   resolved: readonly ResolvedLeg[] | null,
+  adjusted: boolean,
 ): Promise<AnalysisFacts> {
   switch (operation.kind) {
     case "held_operation": {
       const { held } = operation;
+      const plans = [...(await getMyPlanRulesByOperation()).values()];
       return {
         openedAt: formatSessionDate(held.openedAt),
-        legs: held.legs.map((leg) => ({
-          ...legFacts(leg),
-          entryPrice: priceText(held.underlying, leg.entryPrice),
-        })),
+        legs: held.legs.map((leg) => heldLegFacts(held, leg, adjusted)),
+        rules: planFacts(plans.find((plan) => plan.operationId === held.id)?.rules),
         rolls: await rollFacts(held.id),
       };
     }
@@ -108,7 +123,7 @@ async function kindFacts(
       return {
         savedAt: formatDate(operation.operation.createdAt),
         legs: operation.legs.map(legFacts),
-        rules: rules ? { summary: summaryParts(rules.summary), ...rulesFacts(rules) } : null,
+        rules: planFacts(rules),
       };
     }
     case "suggestion": {
@@ -189,7 +204,7 @@ export const readOperationTool = defineTool({
         prices: priceListFacts(underlying, reading.prices),
         pricing: withoutPriceSource(operationPricingFacts(reading)),
         probabilityOfProfit: probabilityFact(reading),
-        ...(await kindFacts(operation, resolved)),
+        ...(await kindFacts(operation, resolved, held?.atEntry.kind === "adjusted")),
         ...(held
           ? {
               resultSoFar: held.unrealizedPnl === null ? null : formatBRL(held.unrealizedPnl),

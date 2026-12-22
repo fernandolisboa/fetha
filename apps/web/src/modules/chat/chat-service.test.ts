@@ -116,6 +116,8 @@ interface Setup {
   // The subject the conversation was stored with.
   stored?: ChatSubject;
   asked?: string[];
+  // What `readSubject` says the tools would read about the subject now.
+  state?: string;
 }
 
 function setup(options: Setup = {}) {
@@ -199,6 +201,7 @@ function setup(options: Setup = {}) {
                   subject.kind === "asset" || subject.kind === "option" ? subject.ticker : null,
                 underlying: subject.ticker,
               },
+              state: options.state ?? null,
               newestClose: session(options.newestClose ?? "2026-12-21"),
             },
       );
@@ -277,6 +280,7 @@ const past = (overrides: Partial<PastAnsweredExchange> = {}): PastAnsweredExchan
     },
   ],
   assumedPrices: [],
+  subjectState: null,
   ...overrides,
 });
 
@@ -622,7 +626,8 @@ describe("replayHistory", () => {
         },
       ],
     });
-  const replay = (history: PastAnsweredExchange[]) => replayHistory(history, session("2026-12-21"));
+  const replay = (history: PastAnsweredExchange[]) =>
+    replayHistory(history, { newestClose: session("2026-12-21"), state: null });
   const withFacts = (history: PastAnsweredExchange[]) =>
     replay(history)
       .messages.filter((message) => message.role === "user")
@@ -1009,21 +1014,41 @@ describe("askChat: assumed prices", () => {
     });
   });
 
-  it("carries the replayed ones a reply leans on, for the tickers it names", async () => {
-    const run = setup({
-      stored: held,
-      history: [
-        past({ assumedPrices: [assumed("PETR4", "30")] }),
-        replayedTyped,
-        past({ assumedPrices: [] }),
+  const exchangeAt = (close: string, ...prices: ChatAssumedPrice[]) =>
+    past({
+      reads: [
+        {
+          tool: "read_operation",
+          ticker: "PETR4",
+          sessions: [at("PETR4", "2026-12-21")],
+          facts: { price: close },
+          assumedPrices: prices,
+        },
       ],
-      steps: [reply("Com a PETR4 nesse preço, nada muda.")],
+      assumedPrices: prices,
     });
-    await run.ask({ conversationId: "conversation-1" });
-    expect(run.outcome()).toMatchObject({
-      status: "answered",
-      assumedPrices: [assumed("PETR4", "38.2")],
-    });
+  const typedThenReread = [
+    exchangeAt("R$ 38,20", assumed("PETR4", "38.2")),
+    exchangeAt("R$ 37,50"),
+  ];
+  const twoScenarios = [
+    exchangeAt("R$ 38,20", assumed("PETR4", "38.2")),
+    exchangeAt("R$ 39,00", assumed("PETR4", "39")),
+  ];
+  const [at382, at39] = [assumed("PETR4", "38.2"), assumed("PETR4", "39")];
+
+  it.each([
+    ["the reread close, after a typed price", typedThenReread, "A PETR4 fica em R$ 37,50.", []],
+    ["the typed scenario before a reread", typedThenReread, "Fica em R$ 38,20.", [at382]],
+    ["no figure, after a reread at the close", typedThenReread, "Nada muda na PETR4.", []],
+    ["the older of two scenarios", twoScenarios, "Ali eram R$ 38,20.", [at382]],
+    ["the newer of two scenarios", twoScenarios, "Ali eram R$ 39,00.", [at39]],
+    ["both scenarios", twoScenarios, "De R$ 38,20 a R$ 39,00.", [at382, at39]],
+    ["no figure, after two scenarios", twoScenarios, "Nada muda.", [at39]],
+  ])("prints the prices behind a reply on %s", async (_name, history, text, expected) => {
+    const run = setup({ stored: held, history, steps: [reply(text)] });
+    await run.ask({ conversationId: "conversation-1", question: "E agora?" });
+    expect(run.outcome()).toMatchObject({ status: "answered", assumedPrices: expected });
   });
 
   it("carries none for a reply that rests on its own reads", async () => {
@@ -1046,5 +1071,58 @@ describe("askChat: assumed prices", () => {
     });
     await run.ask({ conversationId: "conversation-1" });
     expect(run.outcome()).toMatchObject({ assumedPrices: [] });
+  });
+});
+
+describe("askChat: facts of a subject that changed", () => {
+  const draftSubject = draftOf("PETR4", 200);
+  const before = past({
+    subjectState: "before",
+    reads: [
+      {
+        tool: "read_operation",
+        ticker: "PETR4",
+        sessions: [at("PETR4", "2026-12-21")],
+        facts: { maxLoss: "R$ 85,00" },
+        assumedPrices: [assumed("PETR4", "38.2")],
+      },
+    ],
+    assumedPrices: [assumed("PETR4", "38.2")],
+  });
+
+  it.each([
+    ["a draft whose legs changed on the screen", draftOf("PETR4", 100), draftSubject],
+    ["a held operation partly closed in the session", held, held],
+  ])("does not replay what was read for %s", async (_name, stored, onScreen) => {
+    const run = setup({
+      stored,
+      state: "after",
+      history: [before],
+      steps: [reply("A perda máxima é de R$ 85,00."), reply("A perda máxima é de R$ 85,00.")],
+    });
+    await run.ask({ conversationId: "conversation-1", subject: onScreen });
+    const [first] = run.requests[0]?.messages ?? [];
+    expect(first?.text).toContain('"factsLeftOut":true');
+    expect(first?.text).not.toContain("<facts_read>");
+    expect(run.outcome()).toMatchObject({
+      status: "failed",
+      reason: "unverified",
+      assumedPrices: [],
+    });
+  });
+
+  it("keeps replaying while the subject is unchanged, and stores what it read", async () => {
+    const run = setup({
+      stored: held,
+      state: "before",
+      history: [before],
+      steps: [reply("A perda máxima é de R$ 85,00.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      assumedPrices: [assumed("PETR4", "38.2")],
+    });
+    expect(run.reserve.mock.calls[0]?.[0].subjectState).toBe("before");
   });
 });

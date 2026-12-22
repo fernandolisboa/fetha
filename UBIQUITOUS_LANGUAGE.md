@@ -1133,7 +1133,8 @@ _Avoid_: fair value (the model price at the close), current price
 
 **Exchange**:
 One question of a conversation and what came of it: the facts the tools read and the reply, or the
-reason there is none. Written once when asked, settled once.
+reason there is none, with the typed and estimated prices behind the reply. Written once when asked,
+settled once.
 _Avoid_: turn (the model side of one question, in code), message, prompt
 
 **Chat tool**:

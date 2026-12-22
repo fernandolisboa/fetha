@@ -97,8 +97,13 @@ function market(code: string): Market {
 
 const PLAIN = market("OR");
 const SPLIT = market("OS");
+// Its options last traded before the ex-date, its shares after it.
+const BEFORE = market("OT");
 
-async function seedMarket({ underlying, callLow, callHigh }: Market): Promise<void> {
+async function seedMarket(
+  { underlying, callLow, callHigh }: Market,
+  optionSession = lastSession,
+): Promise<void> {
   const db = getDb();
   for (const session of traded) {
     await upsertDailyCandles(db, session, new Date(`${session}T20:00:00.000Z`), [
@@ -132,12 +137,12 @@ async function seedMarket({ underlying, callLow, callHigh }: Market): Promise<vo
       asOf: new Date(`${tradedAgo(traded.length)}T13:00:00.000Z`),
     })),
   );
-  await ensureMonthlyPartition(db, "option_daily_prices", lastSession);
+  await ensureMonthlyPartition(db, "option_daily_prices", optionSession);
   await db.insert(optionDailyPrices).values(
     series.map(({ ticker, strike, price }) => ({
       ticker,
-      session: lastSession,
-      asOf: new Date(`${lastSession}T20:00:00.000Z`),
+      session: optionSession,
+      asOf: new Date(`${optionSession}T20:00:00.000Z`),
       right: "call" as const,
       strike,
       expiry,
@@ -216,7 +221,7 @@ const typedAll = ({ underlying, callLow, callHigh }: Market) => [
 
 async function marketRows(): Promise<number[]> {
   const db = getDb();
-  const tickers = [PLAIN, SPLIT].flatMap((m) => [m.underlying, m.callLow, m.callHigh]);
+  const tickers = [PLAIN, SPLIT, BEFORE].flatMap((m) => [m.underlying, m.callLow, m.callHigh]);
   return [
     (await db.select().from(candles).where(inArray(candles.ticker, tickers))).length,
     (await db.select().from(optionDailyPrices).where(inArray(optionDailyPrices.ticker, tickers)))
@@ -242,18 +247,21 @@ beforeAll(async () => {
   await seedMarket(PLAIN);
   await seedMarket(SPLIT);
   const exDate = tradedAgo(2);
-  await db.insert(corporateActionFactors).values({
-    ticker: SPLIT.underlying,
-    exDate,
-    asOf: new Date(`${exDate}T13:00:00.000Z`),
-    factor: "0.50000000",
-  });
+  await seedMarket(BEFORE, tradedAgo(3));
+  for (const { underlying } of [SPLIT, BEFORE]) {
+    await db.insert(corporateActionFactors).values({
+      ticker: underlying,
+      exDate,
+      asOf: new Date(`${exDate}T13:00:00.000Z`),
+      factor: "0.50000000",
+    });
+  }
 }, 120_000);
 
 afterAll(async () => {
   const db = getDb();
   for (const email of emails) await deleteTestUser(db, email);
-  for (const { underlying, callLow, callHigh } of [PLAIN, SPLIT]) {
+  for (const { underlying, callLow, callHigh } of [PLAIN, SPLIT, BEFORE]) {
     await db
       .delete(optionDailyPrices)
       .where(inArray(optionDailyPrices.ticker, [callLow, callHigh]));
@@ -386,5 +394,31 @@ describe("typed prices on stored market data", () => {
     expect(result.reading.pricing.legs.map((leg) => leg.leg.quantity)).toEqual([200, 200]);
     expect(result.atEntry).toEqual({ kind: "adjusted" });
     expect(result.unrealizedPnl).not.toBeNull();
+  });
+
+  it("after a split, asks for option prices closed before the ex-date and takes typed ones", async () => {
+    currentUser = await newUser();
+    const id = await holdSpread(currentUser, BEFORE);
+    const held = await getMyHeldOperation(id);
+    const spot = { ticker: BEFORE.underlying, price: decimal("15.5") };
+
+    const spotOnly = await readHeldOperationNow({ operation: held, typed: [spot] });
+    const all = await readHeldOperationNow({
+      operation: held,
+      typed: [
+        spot,
+        { ticker: BEFORE.callLow, price: decimal("1") },
+        { ticker: BEFORE.callHigh, price: decimal("0.4") },
+      ],
+    });
+
+    expect(spotOnly).toEqual({ status: "option_price_needed" });
+    if (all.status !== "ok") throw new Error(all.status);
+    expect(all.reading.pricing.legs.map((leg) => [leg.leg.quantity, leg.price])).toEqual([
+      [200, "1"],
+      [200, "0.4"],
+    ]);
+    // Entries 1,20 and 0,60 become 0,60 and 0,30 on 200: (1 - 0,6) 200 - (0,4 - 0,3) 200.
+    expect(all.unrealizedPnl).toBe(6000);
   });
 });

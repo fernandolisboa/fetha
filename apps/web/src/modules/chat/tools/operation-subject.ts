@@ -1,4 +1,10 @@
-import { tickerSchema, type Centavos, type ContemplatedLeg, type Ticker } from "@fetha/contracts";
+import {
+  tickerSchema,
+  type Centavos,
+  type ContemplatedLeg,
+  type Instant,
+  type Ticker,
+} from "@fetha/contracts";
 
 import {
   ContemplatedOperationNotFoundError,
@@ -78,6 +84,15 @@ async function load(subject: ChatToolContext["subject"]): Promise<OperationSubje
   }
 }
 
+// An operation that is closed, deleted or another user's, whichever module owns it.
+export function isOperationNotFound(error: unknown): boolean {
+  return (
+    error instanceof HeldOperationNotFoundError ||
+    error instanceof ContemplatedOperationNotFoundError ||
+    error instanceof SuggestionNotFoundError
+  );
+}
+
 export async function operationSubject(
   context: ChatToolContext,
 ): Promise<{ ok: true; operation: OperationSubject } | { ok: false; error: string }> {
@@ -85,13 +100,7 @@ export async function operationSubject(
     const operation = await load(context.subject);
     return operation ? { ok: true, operation } : { ok: false, error: NOT_AN_OPERATION };
   } catch (error) {
-    if (
-      error instanceof HeldOperationNotFoundError ||
-      error instanceof ContemplatedOperationNotFoundError ||
-      error instanceof SuggestionNotFoundError
-    ) {
-      return { ok: false, error: OPERATION_GONE };
-    }
+    if (isOperationNotFound(error)) return { ok: false, error: OPERATION_GONE };
     throw error;
   }
 }
@@ -108,9 +117,14 @@ export type SubjectReading =
 export async function readSubject(
   operation: OperationSubject,
   typed: readonly ToolPrice[],
+  at?: Instant,
 ): Promise<SubjectReading> {
   if (operation.kind === "held_operation") {
-    const result = await readHeldOperationNow({ operation: operation.held, typed });
+    const result = await readHeldOperationNow({
+      operation: operation.held,
+      typed,
+      ...(at ? { at } : {}),
+    });
     if (result.status !== "ok") return result;
     const { reading, unrealizedPnl, atEntry } = result;
     return { status: "ok", reading, held: { unrealizedPnl, atEntry } };
@@ -119,6 +133,7 @@ export async function readSubject(
     underlying: operation.underlying,
     legs: operation.legs,
     typed,
+    ...(at ? { at } : {}),
   });
   return result.status === "ok" ? { ...result, held: null } : result;
 }

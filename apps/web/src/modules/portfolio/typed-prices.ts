@@ -46,7 +46,7 @@ function withQuotes(view: MarketView, at: Instant, prices: readonly TypedPrice[]
 }
 
 // The engine's own "session of `at`": the latest one already open.
-function sessionOf(view: MarketView, at: Instant): SessionDate | null {
+export function sessionOf(view: MarketView, at: Instant): SessionDate | null {
   const instant = Date.parse(at);
   return (
     view.calendar.reduce<{ date: SessionDate; open: number } | null>((latest, session) => {
@@ -55,6 +55,43 @@ function sessionOf(view: MarketView, at: Instant): SessionDate | null {
         ? { date: session.date, open }
         : latest;
     }, null)?.date ?? null
+  );
+}
+
+// The volatility each option's close implied when it closed: priced at that instant, so that the
+// time which passed since is decay and not volatility (docs/adr/0097 section 5).
+async function volatilitiesAtClose(
+  view: MarketView,
+  at: Instant,
+  session: SessionDate,
+  legs: readonly Leg[],
+  closes: readonly TypedPrice[],
+): Promise<Map<Ticker, DecimalString>> {
+  const close = view.calendar.find((candidate) => candidate.date === session)?.close;
+  if (!close) return new Map();
+  const [first, ...rest] = legs;
+  if (!first) return new Map();
+  const instant = Date.parse(close);
+  // A series listed for us only after that close still traded in it: its record as of now is
+  // read at the close, or the engine would not know the strike its price was for.
+  const unlisted = legs.flatMap((leg) => {
+    const rows = view.optionSeries.filter(
+      (row) => row.ticker === leg.ticker && Date.parse(row.asOf) <= Date.parse(at),
+    );
+    if (rows.some((row) => Date.parse(row.asOf) <= instant)) return [];
+    const [latest] = rows.sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf));
+    return latest ? [{ ...latest, asOf: close }] : [];
+  });
+  const priced = await engine.priceOperation({
+    view: withQuotes({ ...view, optionSeries: [...view.optionSeries, ...unlisted] }, close, closes),
+    at: close,
+    legs: legInputs([first, ...rest], new Map()),
+  });
+  if (!priced.ok) return new Map();
+  return new Map(
+    priced.value.legs.flatMap(({ leg, impliedVolatility }) =>
+      impliedVolatility ? [[leg.ticker, impliedVolatility] as const] : [],
+    ),
   );
 }
 
@@ -95,7 +132,9 @@ export async function overlayTypedPrices(
         {
           role: valuation.leg.role,
           close: valuation.price && session ? { price: valuation.price, session } : null,
-          impliedVolatility: valuation.impliedVolatility,
+          acrossAction: valuation.notes.some(
+            (note) => note.code === "stale_price_across_corporate_action",
+          ),
         },
       ];
     }),
@@ -110,13 +149,23 @@ export async function overlayTypedPrices(
     ? options.filter((ticker) => !typedByTicker.has(ticker))
     : [];
   if (toEstimate.length > 0) {
-    for (const ticker of toEstimate) {
+    if (!spotSession) return { status: "option_price_needed" };
+    const estimatedLegs = legs.filter((leg) => toEstimate.includes(leg.ticker));
+    const closes: TypedPrice[] = [];
+    for (const ticker of [underlying, ...toEstimate]) {
       const leg = reference.get(ticker);
-      // A volatility solved from another session's price against this spot is not that day's.
-      if (!leg?.impliedVolatility || leg.close?.session !== spotSession) {
+      // A price of another session against this spot, or from before an ex-date, says nothing
+      // about that session's volatility.
+      if (!leg?.close || leg.close.session !== spotSession || leg.acrossAction) {
         return { status: "option_price_needed" };
       }
-      volatilities.set(ticker, leg.impliedVolatility);
+      closes.push({ ticker, price: leg.close.price });
+    }
+    const solved = await volatilitiesAtClose(view, at, spotSession, estimatedLegs, closes);
+    for (const ticker of toEstimate) {
+      const volatility = solved.get(ticker);
+      if (!volatility) return { status: "option_price_needed" };
+      volatilities.set(ticker, volatility);
     }
     const moved = await engine.priceOperation({
       view: withQuotes(view, at, typed),

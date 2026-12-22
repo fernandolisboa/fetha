@@ -72,6 +72,7 @@ const en = {
   assumedPrice: (ticker: string, price: string, close: string) => `${ticker} ${price} (${close})`,
   closeOf: (date: string, price: string) => `close of ${date}: ${price}`,
   noClose: "no close in Fetha",
+  points: (value: string) => `${value} points`,
   openBuilder: (structure: string) =>
     `Build in the simulator: ${structure.charAt(0).toLowerCase()}${structure.slice(1)}`,
   lost: "Couldn't load the answer.",
@@ -261,6 +262,7 @@ const ptBR: typeof en = {
   assumedPrice: (ticker, price, close) => `${ticker} ${price} (${close})`,
   closeOf: (date, price) => `fechamento de ${date}: ${price}`,
   noClose: "sem fechamento no Fetha",
+  points: (value) => `${value} pontos`,
   openBuilder: (structure) =>
     `Montar no simulador: ${structure.charAt(0).toLocaleLowerCase("pt-BR")}${structure.slice(1)}`,
   lost: "Não deu para carregar a resposta.",

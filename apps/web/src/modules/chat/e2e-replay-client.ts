@@ -7,6 +7,7 @@ import type {
   ChatModelRequest,
   ChatModelStep,
 } from "./model-client";
+import { chatStoredSubjectKinds } from "./types";
 
 // The scripted model of the e2e run, where no provider key exists (`readE2EChatReplay`). It
 // answers from what it is shown, so the real tools, the figure check and the replay of history
@@ -28,13 +29,9 @@ const contextSchema = z.object({
   subject: z.object({ kind: z.string(), underlying: z.string() }),
 });
 const assetFactsSchema = z.object({ close: z.string(), session: z.string() });
-const OPERATION_KINDS = [
-  "held_operation",
-  "contemplated_operation",
-  "suggestion",
-  "draft_operation",
-];
-const WRITTEN_PRICE = /\b([A-Z][A-Z0-9]{3,11}) a (?:R\$ )?(\d{1,6}(?:,\d{1,4})?)(?![\d,])/g;
+const OPERATION_KINDS: readonly string[] = [...chatStoredSubjectKinds, "draft_operation"];
+const WRITTEN_PRICE =
+  /\b([A-Z][A-Z0-9]{3,11}) (?:está )?a (?:R\$ )?(\d{1,6}(?:,\d{1,4})?)(?!,?\d)/g;
 const WRITTEN_LEG = /\b(compra|venda) (\d+) ([A-Z][A-Z0-9]{3,11})\b/gi;
 
 const pricingSchema = z.object({ maxLoss: z.string() });

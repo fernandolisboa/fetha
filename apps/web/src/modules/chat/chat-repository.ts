@@ -44,6 +44,7 @@ export interface ReserveQuestionInput {
   subject: ChatSubject;
   question: string;
   newestClose: SessionDate | null;
+  subjectState: string | null;
   promptVersion: string;
   modelOptionId: string;
   now: Date;
@@ -74,6 +75,7 @@ export interface PastAnsweredExchange {
   question: string;
   reply: string;
   newestClose: SessionDate | null;
+  subjectState: string | null;
   reads: StoredRead[];
   assumedPrices: ChatAssumedPrice[];
 }
@@ -215,6 +217,7 @@ export class ChatRepository extends UserScopedRepository {
       question: row.question,
       reply: row.reply ?? "",
       newestClose: row.newestClose === null ? null : sessionDateSchema.parse(row.newestClose),
+      subjectState: row.subjectState,
       reads: parseStoredReads(row.facts),
       assumedPrices: parseAssumedPrices(row.assumedPrices),
     }));
@@ -319,6 +322,7 @@ export class ChatRepository extends UserScopedRepository {
           position,
           question: input.question,
           newestClose: input.newestClose,
+          subjectState: input.subjectState,
           promptVersion: input.promptVersion,
           modelOptionId: input.modelOptionId,
           askedAt: input.now,

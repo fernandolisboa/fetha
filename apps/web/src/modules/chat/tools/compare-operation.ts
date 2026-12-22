@@ -3,6 +3,7 @@ import type { AnalysisFacts, Centavos } from "@fetha/contracts";
 
 import { formatBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
+import { nowInstant } from "@/lib/instant";
 import {
   mixesMoments,
   readOperationNow,
@@ -85,12 +86,15 @@ export const compareOperationTool = defineTool({
       return failed(OTHER_PRICES_NEEDED);
     }
 
+    const at = nowInstant(context.now);
     const current = await readSubject(
       operation,
       typed.filter((price) => currentTickers.includes(price.ticker)),
+      at,
     );
     if (current.status !== "ok") return failed(readingError(current.status));
     const variation = await readOperationNow({
+      at,
       underlying,
       legs: known.map(contemplated),
       typed: typed.filter((price) => variationTickers.includes(price.ticker)),

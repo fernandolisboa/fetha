@@ -171,6 +171,7 @@ async function conversation(
         question: asked,
         reply: input.reply,
         newestClose,
+        subjectState: null,
         reads: input.facts,
         assumedPrices: input.assumedPrices,
       });
@@ -190,6 +191,7 @@ async function conversation(
       Promise.resolve({
         subject,
         facts: { kind: subject.kind, ticker: subject.ticker, underlying: "PETR4" },
+        state: null,
         newestClose,
       }),
     openModel: () => Promise.resolve({ status: "ok", client }),

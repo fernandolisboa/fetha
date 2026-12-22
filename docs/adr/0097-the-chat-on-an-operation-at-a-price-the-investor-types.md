@@ -20,12 +20,16 @@ decision recorded from the chat points back to the conversation.
    kept by id and read again, for every question, through the entry point of the module that owns
    them, which takes the user from the session; an id that is not the user's, or an operation closed
    since, answers like one that does not exist. A draft carries its legs, checked against the listed
-   series like the model's own, and the one on the screen replaces the stored one at each question.
+   series like the model's own, and the one on the screen replaces the stored one at each question. Each exchange keeps a digest of
+   the operation as it was read, and once the legs or the draft's recipe differ, its facts and
+   assumed prices are left out like expired ones.
 
 2. **The operation tools take no id.** `read_operation` and `compare_operation` act on the subject
    of the conversation, which the server puts in the tool context. The model never sees an id
    (ADR-0057) and has none to try. On an asset or an option both answer that there is no operation;
-   the tool list stays the same for every subject, because it is part of the cached prefix.
+   the tool list stays the same for every subject, because it is part of the cached prefix. Besides
+   the two fact formatters of ADR-0095, `chat` takes `genericFact` from `decisions` for the rules it
+   reads.
 
 3. **A typed price enters as a quote in the market view.** The engine already prefers a quote over
    a close, for the spot, a stock leg and an option leg, in `priceOperation` and in `markToMarket`.
@@ -40,7 +44,8 @@ decision recorded from the chat points back to the conversation.
 
 5. **Prices of two moments are not mixed in silence.**
    - The investor moves the underlying and leaves an option out: that option is worth what the
-     engine gives at the new spot with the implied volatility of its last close. It is labelled as an
+     engine gives at the new spot with the implied volatility of its last close, solved as of that
+     close so that the time since counts as decay. It is labelled as an
      estimate in the facts and under the reply. With no volatility to use, the tool asks for the
      option's price instead of keeping the old one.
    - The investor gives an option and leaves the underlying out: unless every leg was given (in a

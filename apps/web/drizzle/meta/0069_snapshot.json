@@ -1,5 +1,5 @@
 {
-  "id": "3e8d1741-53f4-4d13-89b4-0188d3db3be0",
+  "id": "b0e1fb73-67d7-436b-b61c-fae3329bc6fc",
   "prevId": "e93bc2d8-e195-4461-bd17-248ed015c230",
   "version": "7",
   "dialect": "postgresql",
@@ -1287,6 +1287,12 @@
         "newest_close": {
           "name": "newest_close",
           "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_state": {
+          "name": "subject_state",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

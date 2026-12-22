@@ -23,6 +23,7 @@ import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-re
 import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
 import {
   candles,
+  corporateActionFactors,
   optionDailyPrices,
   optionSeries,
   tradingSessions,
@@ -30,7 +31,7 @@ import {
 import { PlanRulesRepository } from "@/modules/plans/plan-rules-repository";
 import { OperationsRepository } from "@/modules/portfolio/operations-repository";
 import { RiskProfileRepository } from "@/modules/portfolio/risk-profile-repository";
-import { operations } from "@/modules/portfolio/schema";
+import { contemplatedOperations, operations } from "@/modules/portfolio/schema";
 import { catalog } from "@/modules/strategies/catalog";
 import { structures } from "@/modules/strategies/schema";
 
@@ -90,6 +91,7 @@ let stranger: CurrentUser;
 let subjects: Record<"held" | "rolled" | "contemplated" | "suggestion" | "draft", ChatSubject>;
 let suggestion: SeededSuggestion;
 let secrets: string[];
+let heldId: string;
 
 async function newUser(label: string): Promise<CurrentUser> {
   const email = `fetha-operation-tools-${label}-${crypto.randomUUID()}@example.com`;
@@ -211,6 +213,7 @@ beforeAll(async () => {
   stranger = await newUser("stranger");
   const held = await hold(owner);
   const successor = await hold(owner);
+  heldId = successor.operationId;
   await db
     .update(operations)
     .set({ rolledFromOperationId: held.operationId })
@@ -279,6 +282,38 @@ afterAll(async () => {
     await db.delete(tradingSessions).where(inArray(tradingSessions.date, seededSessions));
   }
 });
+
+async function planRules(person: CurrentUser, summary: string, operationId: string) {
+  const db = getDb();
+  const { id } = await new OperationsRepository(db, person).save({
+    structureId: "bull-call-spread",
+    underlying: UNDERLYING,
+    legs: LEGS,
+    session: lastSession,
+    netPremiumCentavos: -8000 as never,
+    maxLossCentavos: 8000 as never,
+    maxGainCentavos: 12000 as never,
+    breachedLimits: [],
+  });
+  const repository = new PlanRulesRepository(db, person);
+  await repository.save({
+    contemplatedOperationId: id,
+    recipeId: "bull-call-spread-low-iv",
+    rules: planRulesSchema.parse({
+      recipeId: "bull-call-spread-low-iv",
+      summary,
+      exitRules: [{ rule: { kind: "days_before_expiry", businessDays: 5 }, session: expiry }],
+      roll: { applies: false, session: null },
+    }),
+  });
+  const linked = await repository.linkOperation(id, operationId);
+  if (!linked.ok) throw new Error("test setup: plan not linked");
+  return {
+    remove: async () => {
+      await db.delete(contemplatedOperations).where(eq(contemplatedOperations.id, id));
+    },
+  };
+}
 
 async function run(
   name: ChatToolName,
@@ -435,6 +470,78 @@ describe("read_operation", () => {
     );
 
     expect(read.rules).toBeNull();
+  });
+
+  it("carries the rules of the plan a held operation was executed from, never another user's", async () => {
+    const theirs = await hold(stranger);
+    const foreign = await planRules(stranger, "Regras de outra pessoa.", theirs.operationId);
+    currentUser = owner;
+    const before = await facts("read_operation", subjects.held, {});
+    const executed = await planRules(owner, "Sair antes do vencimento.", heldId);
+    try {
+      const after = await facts("read_operation", subjects.held, {});
+
+      expect(before.facts.rules).toBeNull();
+      expect(after.facts.rules).toMatchObject({
+        summary: ["Sair antes do vencimento."],
+        exitRules: [{ rule: { kind: "days_before_expiry" } }],
+        roll: { applies: "não" },
+      });
+    } finally {
+      await executed.remove();
+      await foreign.remove();
+    }
+  });
+
+  it("names a held operation's legs as at the opening after a split", async () => {
+    currentUser = owner;
+    const exDate = tradedAgo(2);
+    await getDb()
+      .insert(corporateActionFactors)
+      .values({
+        ticker: UNDERLYING,
+        exDate,
+        asOf: new Date(`${exDate}T13:00:00.000Z`),
+        factor: "0.50000000",
+      });
+    try {
+      const { facts: read } = await facts("read_operation", subjects.held, {});
+
+      expect(read.legs).toEqual([
+        {
+          role: "call",
+          side: "buy",
+          ticker: CALL_LOW,
+          quantityAtOpening: "100",
+          entryPriceAtOpening: "R$ 1,20",
+        },
+        {
+          role: "call",
+          side: "sell",
+          ticker: CALL_HIGH,
+          quantityAtOpening: "100",
+          entryPriceAtOpening: "R$ 0,60",
+        },
+      ]);
+      expect(read).toMatchObject({ pricing: { legs: [{ quantity: "200" }, { quantity: "200" }] } });
+    } finally {
+      await getDb()
+        .delete(corporateActionFactors)
+        .where(eq(corporateActionFactors.ticker, UNDERLYING));
+    }
+  });
+
+  it("names the risk limits a priced operation breaches", async () => {
+    currentUser = owner;
+
+    const { facts: read } = await facts("read_operation", subjects.held, {});
+    const { facts: compared } = await facts("compare_operation", subjects.held, VARIATION);
+
+    const breaching = {
+      pricing: { limitBreaches: expect.arrayContaining(["maxPremiumBought"]) as string[] },
+    };
+    expect(read).toMatchObject(breaching);
+    expect(compared).toMatchObject({ current: breaching, variation: breaching });
   });
 
   it("answers an error, never a throw, for a suggestion it can no longer price", async () => {

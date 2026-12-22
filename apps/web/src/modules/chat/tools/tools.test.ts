@@ -38,14 +38,27 @@ vi.mock("@/modules/market-data", async () => ({
   MarketViewTooLargeError: class extends Error {},
 }));
 const getMyHeldOperation = vi.hoisted(() => vi.fn());
+const getMyOperation = vi.hoisted(() => vi.fn());
+const readInstants = vi.hoisted(() => [] as unknown[]);
 vi.mock("@/modules/portfolio", () => ({
   priceOperationNow,
   getMyHeldOperation,
+  getMyOperation,
+  mixesMoments: () => false,
   HeldOperationNotFoundError: class extends Error {},
   ContemplatedOperationNotFoundError: class extends Error {},
   // The pricing the tests set for the builder's path, read as the operation reading: the typed
   // prices themselves are the integration test's.
-  readOperationNow: async ({ underlying, legs }: { underlying: string; legs: unknown[] }) => {
+  readOperationNow: async ({
+    underlying,
+    legs,
+    at,
+  }: {
+    underlying: string;
+    legs: unknown[];
+    at?: string;
+  }) => {
+    readInstants.push(at);
     const pricing = (await priceOperationNow(underlying, legs)) as OperationPricing | null;
     if (!pricing) return { status: "unavailable" };
     if (pricing.notes.some((note) => note.code === "no_market_price")) {
@@ -250,6 +263,56 @@ describe("operation tools", () => {
       "Only a price the investor wrote in this conversation can be used. Ask for it.",
     );
     expect(priceOperationNow).not.toHaveBeenCalled();
+  });
+
+  it("compare_operation reads both sides at one instant", async () => {
+    const legs = [{ role: "stock", side: "buy", ticker: "PETR4", quantity: 100 }];
+    getMyOperation.mockResolvedValue({ underlying: "PETR4", legs });
+    market.latestCandle.mockResolvedValue(CANDLE);
+    priceOperationNow.mockResolvedValue(PRICING);
+    readInstants.length = 0;
+
+    await tool("compare_operation").run(
+      { ...context, subject: { kind: "contemplated_operation", ticker: "PETR4", id: "x" } },
+      VALID_INPUTS.compare_operation,
+    );
+
+    expect(readInstants).toEqual(["2026-12-22T15:00:00.000Z", "2026-12-22T15:00:00.000Z"]);
+  });
+
+  it.each(["135.000", "1.234", "1.155", "38,000"])(
+    "refuses %s, which reads as a thousands separator",
+    async (price) => {
+      const outcome = await tool("price_structure").run(context, {
+        ...VALID_INPUTS.price_structure,
+        prices: [{ ticker: "PETR4", price }],
+      });
+
+      expect(errorOf(outcome)).toBe("Invalid input for this tool. Follow its input schema.");
+    },
+  );
+
+  it.each(["135000", "38.20", "1,155", "0.155"])("takes %s as a plain decimal", async (price) => {
+    const seen: string[] = [];
+
+    await tool("price_structure").run(
+      {
+        ...context,
+        wroteFigure: (value) => {
+          seen.push(value);
+          return false;
+        },
+      },
+      { ...VALID_INPUTS.price_structure, prices: [{ ticker: "PETR4", price }] },
+    );
+
+    expect(seen).toEqual([String(Number(price.replace(",", ".")))]);
+  });
+
+  it("tells the model how to write a price", () => {
+    expect(JSON.stringify(tool("price_structure").inputSchema)).toContain(
+      "no thousands separator, e.g. 135000 or 38.20",
+    );
   });
 
   it("refuses a written price for a ticker outside the operation", async () => {

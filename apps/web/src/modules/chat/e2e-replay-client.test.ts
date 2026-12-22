@@ -68,6 +68,12 @@ describe("the scripted model on an operation", () => {
     ]);
   });
 
+  it("passes a price written with a verb before it", async () => {
+    await expect(callOf("PETR4 está a 38,20, saio?")).resolves.toEqual([
+      { name: "read_operation", input: { prices: [{ ticker: "PETR4", price: "38,20" }] } },
+    ]);
+  });
+
   it("compares a variation written in the question", async () => {
     await expect(
       callOf("Que variação? E se fosse compra 100 PETRX123 e venda 100 PETR4?"),

@@ -5,8 +5,10 @@ import type { DecimalString } from "@fetha/contracts";
 
 import { buttonVariants } from "@/components/ui/button";
 import { formatSessionDate } from "@/lib/format/date-time";
+import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { modelDisplayName } from "@/modules/ai-models/client";
+import { isMarketIndex } from "@/modules/market-data/client";
 
 import { t } from "../strings";
 import type { ChatAssumedPrice, ChatExchangeState, ChatReadLabel, ChatReadSession } from "../types";
@@ -28,11 +30,16 @@ function sessionsText(sessions: ChatReadSession[]): string | null {
   ].join(" · ");
 }
 
-// A typed price may carry up to four decimals, which rounding to centavos would rewrite.
-function priceText(price: DecimalString): string {
+// A typed price may carry up to four decimals, which rounding to centavos would rewrite. An
+// index level is in points, as in the facts. Non-breaking, so a figure never leaves its unit.
+function priceText(ticker: string, price: DecimalString): string {
+  if (isMarketIndex(ticker)) return t.points(formatDecimal(price)).replaceAll(" ", "\u00a0");
   const value = new Decimal(price);
-  if (value.decimalPlaces() <= 2) return formatPriceBRL(price);
-  return `R$ ${value.toFixed(Math.min(value.decimalPlaces(), 4)).replace(".", ",")}`;
+  const reais =
+    value.decimalPlaces() <= 2
+      ? formatPriceBRL(price)
+      : `R$ ${value.toFixed(Math.min(value.decimalPlaces(), 4)).replace(".", ",")}`;
+  return reais.replaceAll(" ", "\u00a0");
 }
 
 function assumedText(prices: ChatAssumedPrice[]): string {
@@ -40,8 +47,10 @@ function assumedText(prices: ChatAssumedPrice[]): string {
     .map(({ ticker, price, close }) =>
       t.assumedPrice(
         ticker,
-        priceText(price),
-        close ? t.closeOf(formatSessionDate(close.session), priceText(close.price)) : t.noClose,
+        priceText(ticker, price),
+        close
+          ? t.closeOf(formatSessionDate(close.session), priceText(ticker, close.price))
+          : t.noClose,
       ),
     )
     .join("; ");

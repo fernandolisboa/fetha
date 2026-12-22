@@ -27,6 +27,17 @@ describe("writtenFigures", () => {
     expect(writtenFigures([question])(price(value))).toBe(false);
   });
 
+  it.each([
+    ["135.000", "135000", true],
+    ["135.000", "135", false],
+    ["38,20", "38.2", true],
+    ["38.20", "38.2", true],
+    ["1.234,56", "1234.56", true],
+    ["1.234", "1.234", false],
+  ])("reads %s as %s: %s", (written, value, expected) => {
+    expect(writtenFigures([`a ação está a ${written}`])(price(value))).toBe(expected);
+  });
+
   it("looks in every question it is given, and in nothing else", () => {
     const wrote = writtenFigures(["PETR4 a 38,20", "a opção a 1,15"]);
     expect([wrote(price("38.2")), wrote(price("1.15")), wrote(price("2"))]).toEqual([

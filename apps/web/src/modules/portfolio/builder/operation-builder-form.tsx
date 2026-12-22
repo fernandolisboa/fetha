@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorNotice } from "@/components/error-notice";
+import type { OperationChatButton } from "@/components/operation-chat-button";
 import { Panel } from "@/modules/shell/client";
 
 import {
@@ -36,7 +37,7 @@ import { LegsTable } from "./legs-table";
 import { PayoffChart } from "./payoff-chart";
 import { RiskNotice } from "./risk-notice";
 import { StatBlocks } from "./stat-blocks";
-import type { BuilderChain, BuilderLeg, OperationChatButton } from "./types";
+import type { BuilderChain, BuilderLeg } from "./types";
 
 const EMPTY_BUILDER_CHAIN: BuilderChain = { series: [], spot: null };
 
@@ -191,6 +192,7 @@ export function OperationBuilderForm({
     setStructureId(nextId);
     const next = structures.find((candidate) => candidate.id === nextId);
     setLegs(next ? legsForStructure(next, underlying) : []);
+    setDraftLegs(null);
     resetPricingState();
   }
 

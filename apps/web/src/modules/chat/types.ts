@@ -1,4 +1,8 @@
-import type { ContemplatedLeg, DecimalString, SessionDate } from "@fetha/contracts";
+import type { SessionDate } from "@fetha/contracts";
+import type { z } from "zod";
+
+import type { chatDraftSchema } from "./request-schema";
+import type { assumedPriceSchema } from "./stored-read";
 
 // Client-safe view types shared by the panel, the actions and the route (docs/adr/0095).
 
@@ -16,12 +20,9 @@ export const chatSubjectKinds = [
 ] as const;
 export type ChatSubjectKind = (typeof chatSubjectKinds)[number];
 
-// An operation on the screen that was not saved: the builder's or a plan's.
-export interface ChatOperationDraft {
-  legs: ContemplatedLeg[];
-  // The recipe a plan came from, whose exit and roll rules go with it.
-  recipeId: string | null;
-}
+// An operation on the screen that was not saved: the builder's or a plan's, with the recipe a plan
+// came from, whose exit and roll rules go with it.
+export type ChatOperationDraft = z.infer<typeof chatDraftSchema>;
 
 // `ticker` is the underlying for every kind but "option". The server never trusts the one sent
 // beside an id: it stores the one it reads.
@@ -91,13 +92,8 @@ export interface ChatReadSession {
 
 // A price behind a reply that is not a close: the investor's own, or the one the engine gives an
 // option whose underlying the investor moved.
-export interface ChatAssumedPrice {
-  ticker: string;
-  price: DecimalString;
-  origin: "typed" | "estimated";
-  // The close it stands in for, null when Fetha holds none.
-  close: { price: DecimalString; session: SessionDate } | null;
-}
+// `close` is the one it stands in for, null when Fetha holds none.
+export type ChatAssumedPrice = z.infer<typeof assumedPriceSchema>;
 
 export type ChatExchangeState =
   | { status: "pending" }

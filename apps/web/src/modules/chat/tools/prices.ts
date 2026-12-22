@@ -26,11 +26,16 @@ export const OPTION_PRICE_NEEDED =
   "The underlying's price was typed, but an option leg has no volatility to estimate it from: " +
   "ask the investor for the option's price.";
 
+// "135.000" is how pt-BR writes a hundred and thirty-five thousand, and reading it as 135 would
+// price an index option a thousand times off; "38,000" is refused the same way.
+const THOUSANDS_LIKE = /^[1-9]\d{0,2}(\.\d{3}|,000)$/;
+
 const price = z
   .string()
   .regex(/^\d{1,6}([.,]\d{1,4})?$/)
-  .refine((value) => /[1-9]/.test(value))
-  .transform((value) => decimalStringSchema.parse(new Decimal(value.replace(",", ".")).toFixed()));
+  .refine((value) => /[1-9]/.test(value) && !THOUSANDS_LIKE.test(value))
+  .transform((value) => decimalStringSchema.parse(new Decimal(value.replace(",", ".")).toFixed()))
+  .describe("Plain decimal with no thousands separator, e.g. 135000 or 38.20");
 
 export const pricesSchema = z
   .array(z.strictObject({ ticker: tickerSchema, price }))
@@ -43,11 +48,11 @@ export interface ToolPrice {
   price: DecimalString;
 }
 
-// The error to answer with, or null when every price is the investor's own and belongs here.
 export const OTHER_PRICES_NEEDED =
   "Only part of this operation's prices was typed: ask the investor for the others, " +
   "the underlying's included.";
 
+// The error to answer with, or null when every price is the investor's own and belongs here.
 export function refusedPrices(
   context: ChatToolContext,
   prices: readonly ToolPrice[],
@@ -112,6 +117,11 @@ export function optionSeriesFacts(
 }
 
 export const UNDERLYING_PRICE_MISSING = "underlying_price_missing";
+const VOLATILITY_NOTES: ReadonlySet<string> = new Set([
+  "iv_not_converged",
+  "below_intrinsic",
+  "iv_from_average_price",
+]);
 
 // With an option's price of now and a spot of the last close, what compares the two is left out
 // (docs/adr/0097 section 5).
@@ -130,7 +140,10 @@ export function operationPricingFacts(
       impliedVolatility: null,
       fairValue: null,
     })),
-    notes: [...(facts.notes as string[]), UNDERLYING_PRICE_MISSING],
+    notes: [
+      ...(facts.notes as string[]).filter((code) => !VOLATILITY_NOTES.has(code)),
+      UNDERLYING_PRICE_MISSING,
+    ],
   };
 }
 

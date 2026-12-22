@@ -30,7 +30,7 @@ const storedFactSchema: z.ZodType<AnalysisFact> = z.lazy(() =>
 
 const readSessionSchema = z.strictObject({ ticker: z.string(), session: sessionDateSchema });
 
-const assumedPriceSchema = z.strictObject({
+export const assumedPriceSchema = z.strictObject({
   ticker: z.string(),
   price: decimalStringSchema,
   origin: z.enum(["typed", "estimated"]),

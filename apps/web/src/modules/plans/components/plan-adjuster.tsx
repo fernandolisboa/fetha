@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, type ComponentType } from "react";
-import type { ContemplatedLeg, SessionDate, Ticker } from "@fetha/contracts";
+import { useRef, useState } from "react";
+import type { SessionDate, Ticker } from "@fetha/contracts";
 import type { OperationPricing } from "@fetha/engine";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ErrorNotice } from "@/components/error-notice";
+import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatQuantity } from "@/lib/format/quantity";
 import { exitText } from "@/modules/recipes/client";
@@ -54,15 +55,6 @@ import { InstrumentCell, legTotalCentavos, riskUsedText, StatBlock } from "./pla
 import { SavePlanButton } from "./save-plan-button";
 
 type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
-
-// The chat button the page hands in: plans does not import chat.
-export type PlanChatButton = ComponentType<{
-  subject: {
-    kind: "draft_operation";
-    ticker: string;
-    draft: { legs: ContemplatedLeg[]; recipeId: string | null };
-  };
-}>;
 
 function legsOf(plan: Ok["plan"]): PlanDiffLeg[] {
   return plan.legs.map(({ leg }) => ({ role: leg.role, side: leg.side, ticker: leg.ticker }));
@@ -111,7 +103,7 @@ export function PlanAdjuster({
   outcome: Ok;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
-  ChatButton?: PlanChatButton;
+  ChatButton?: OperationChatButton;
 }) {
   const [original] = useState<Ok>(outcome);
   const [current, setCurrent] = useState<Ok>(outcome);

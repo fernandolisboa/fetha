@@ -9,7 +9,7 @@ import {
 } from "@fetha/contracts";
 import { engine, type Leg, type MarketView, type Operation } from "@fetha/engine";
 
-import { legInputs, overlayTypedPrices, type TypedPrice } from "./typed-prices";
+import { legInputs, overlayTypedPrices, sessionOf, type TypedPrice } from "./typed-prices";
 
 const decimal = (value: string) => decimalStringSchema.parse(value);
 const day = (value: string) => sessionDateSchema.parse(value);
@@ -195,9 +195,16 @@ describe("overlayTypedPrices", () => {
     expect(result.comparable).toBe(true);
   });
 
-  it("estimates each untyped option at the new spot with its last close's volatility", async () => {
+  it("estimates each untyped option with the volatility its close implied at that close", async () => {
     const spot: TypedPrice[] = [{ ticker: PETR4, price: decimal("39.2") }];
-    const plain = await priced(view());
+    // Spot and options closed on 05/01; publication at that instant keeps every row visible.
+    const atReference = await engine.priceOperation({
+      view: view(),
+      at: atClose("2026-01-05"),
+      legs: legInputs(LEGS, new Map()),
+    });
+    if (!atReference.ok) throw new Error(atReference.error.code);
+    const plain = atReference.value;
     const volatilities = new Map(
       plain.legs.flatMap((leg) =>
         leg.impliedVolatility ? [[leg.leg.ticker, leg.impliedVolatility] as const] : [],
@@ -286,6 +293,132 @@ describe("overlayTypedPrices", () => {
     );
 
     expect(result).toEqual({ status: "option_price_needed" });
+  });
+
+  // One call K40 that closed at 0,40 or 1,00 with the share at 40, no rates: the reference
+  // figures are Black-Scholes by hand, ATM price = S (2 N(σ√T / 2) - 1), T in sessions / 252.
+  function callView(session: string, close: string): MarketView {
+    const base = view();
+    const candle = base.candles[0];
+    const option = base.optionPrices[0];
+    if (!candle || !option) throw new Error("test setup");
+    return {
+      ...base,
+      candles: [
+        {
+          ...candle,
+          session: day(session),
+          asOf: atClose(session),
+          open: decimal("40"),
+          high: decimal("40"),
+          low: decimal("40"),
+          close: decimal("40"),
+        },
+      ],
+      optionPrices: [
+        {
+          ...option,
+          session: day(session),
+          asOf: atClose(session),
+          average: decimal(close),
+          close: decimal(close),
+        },
+      ],
+      macro: [],
+    };
+  }
+
+  async function estimateCall(market: MarketView, when: string) {
+    const result = await overlayTypedPrices(
+      market,
+      instantSchema.parse(when),
+      PETR4,
+      [LEGS[1] ?? LEGS[0]],
+      [{ ticker: PETR4, price: decimal("40") }],
+    );
+    if (result.status !== "ok") throw new Error(result.status);
+    return {
+      price: Number(result.prices[1]?.price),
+      volatility: Number(result.volatilities.get(CALL)),
+    };
+  }
+
+  it("decays the estimate on the expiry session", async () => {
+    // Closed one session before expiry (T = 1/252); now three quarters into the last one.
+    const estimate = await estimateCall(callView("2026-01-15", "0.4"), "2026-01-16T19:00:00.000Z");
+
+    expect(estimate.volatility).toBeCloseTo(0.3979, 3);
+    expect(estimate.price).toBe(0.2);
+  });
+
+  it("decays the estimate below the close with the spot unchanged, mid-life", async () => {
+    // Nine sessions at the close (T = 9/252); half a session later, 8.5/252.
+    const estimate = await estimateCall(callView("2026-01-05", "1"), "2026-01-06T17:00:00.000Z");
+
+    expect(estimate.volatility).toBeCloseTo(0.3317, 3);
+    expect(estimate.price).toBe(0.97);
+    expect(estimate.price).toBeLessThan(1);
+  });
+
+  it("estimates a series whose listing record was published after the close", async () => {
+    const market = callView("2026-01-05", "1");
+    const late = market.optionSeries.map((series) => ({
+      ...series,
+      asOf: instantSchema.parse("2026-01-06T11:00:00.000Z"),
+    }));
+
+    const estimate = await estimateCall(
+      { ...market, optionSeries: late },
+      "2026-01-06T17:00:00.000Z",
+    );
+
+    expect(estimate.price).toBe(0.97);
+  });
+
+  it("asks for the option's price when an ex-date came after the reference close", async () => {
+    const result = await overlayTypedPrices(
+      {
+        ...view(),
+        corporateActions: [
+          {
+            ticker: PETR4,
+            exDate: day("2026-01-06"),
+            asOf: instantSchema.parse("2026-01-06T13:00:00.000Z"),
+            factor: decimal("0.5"),
+          },
+        ],
+      },
+      at,
+      PETR4,
+      LEGS,
+      [{ ticker: PETR4, price: decimal("19.6") }],
+    );
+
+    expect(result).toEqual({ status: "option_price_needed" });
+  });
+
+  it("names the same session the engine calls fresh, on both sides of each open", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom("2026-01-06", "2026-01-07", "2026-01-12"),
+        fc.oneof(fc.constantFrom(-1, 0, 1), fc.integer({ min: -36_000_000, max: 36_000_000 })),
+        async (date, offset) => {
+          const when = instantSchema.parse(
+            new Date(Date.parse(`${date}T13:00:00.000Z`) + offset).toISOString(),
+          );
+          const result = await engine.priceOperation({
+            view: view(),
+            at: when,
+            legs: legInputs([LEGS[0]], new Map()),
+          });
+          if (!result.ok) throw new Error(result.error.code);
+
+          expect(result.value.legs[0]?.stale === null).toBe(
+            sessionOf(view(), when) === "2026-01-05",
+          );
+        },
+      ),
+    );
   });
 
   it("any typed spot moves the stock leg and the spot together", async () => {

@@ -1,5 +1,5 @@
 import { engine, type Leg, type Operation, type OperationPricing } from "@fetha/engine";
-import type { Centavos, ContemplatedLeg, Instant, Ticker } from "@fetha/contracts";
+import type { Centavos, ContemplatedLeg, DecimalString, Instant, Ticker } from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
 import { nowInstant } from "@/lib/instant";
@@ -48,6 +48,8 @@ export type HeldOperationReadingResult =
 
 type Overlay = Extract<TypedOverlay, { status: "ok" }>;
 
+const SOLVE_NOTES: ReadonlySet<string> = new Set(["iv_not_converged", "below_intrinsic"]);
+
 async function overlaidView(
   underlying: Ticker,
   at: Instant,
@@ -87,7 +89,37 @@ async function priceOverlay(
   }
   return {
     status: "ok",
-    reading: { pricing: priced.value, prices: overlay.prices, comparable: overlay.comparable },
+    reading: {
+      pricing: withGivenVolatility(priced.value, overlay.volatilities),
+      prices: overlay.prices,
+      comparable: overlay.comparable,
+    },
+  };
+}
+
+// An estimated premium was made from the volatility given, so solving it back would only add the
+// solver's own error, or fail where the estimate is worth nothing.
+function withGivenVolatility(
+  pricing: OperationPricing,
+  volatilities: ReadonlyMap<Ticker, DecimalString>,
+): OperationPricing {
+  if (volatilities.size === 0) return pricing;
+  const legs = pricing.legs.map((valuation) => {
+    const given =
+      valuation.leg.role === "stock" ? undefined : volatilities.get(valuation.leg.ticker);
+    return given
+      ? {
+          ...valuation,
+          impliedVolatility: given,
+          notes: valuation.notes.filter((note) => !SOLVE_NOTES.has(note.code)),
+        }
+      : valuation;
+  });
+  const remaining = new Set(legs.flatMap((leg) => leg.notes.map((note) => note.code)));
+  return {
+    ...pricing,
+    legs,
+    notes: pricing.notes.filter((note) => !SOLVE_NOTES.has(note.code) || remaining.has(note.code)),
   };
 }
 
@@ -96,9 +128,11 @@ export async function readOperationNow(input: {
   legs: ContemplatedLeg[];
   typed?: readonly TypedPrice[];
   excludeOperationId?: string;
+  // Two readings that are subtracted must be of one instant.
+  at?: Instant;
 }): Promise<OperationReadingResult> {
   const risk = await readRiskInputs(input.excludeOperationId);
-  const at = nowInstant();
+  const at = input.at ?? nowInstant();
   const overlay = await overlaidView(input.underlying, at, input.legs, input.typed ?? []);
   if (overlay.status !== "ok") return overlay;
   return priceOverlay(overlay, at, input.legs, risk);
@@ -107,10 +141,11 @@ export async function readOperationNow(input: {
 export async function readHeldOperationNow(input: {
   operation: HeldOperation;
   typed?: readonly TypedPrice[];
+  at?: Instant;
 }): Promise<HeldOperationReadingResult> {
   const { operation: held } = input;
   const risk = await readRiskInputs(held.id);
-  const at = nowInstant();
+  const at = input.at ?? nowInstant();
   const overlay = await overlaidView(held.underlying, at, held.legs, input.typed ?? []);
   if (overlay.status !== "ok") return overlay;
 

@@ -150,7 +150,33 @@ test("ask about an operation at a typed price, open the simulator and record a d
   await expect(quantity).toHaveValue(filled);
   await expect(panel).toBeVisible();
   await expect(draftAnswer).toBeVisible();
+
+  // The legs change between two questions: the answer is about the ones now on screen.
+  const lossOf = async (answer: Locator) =>
+    /a perda máxima é de (R\$\s[\d.,]+\d)/.exec(await answer.innerText())?.[1];
+  const before = await lossOf(await ask(panel, "Quanto posso perder com essas pernas?"));
+  await quantity.fill(String(Number(filled) * 3));
+  await page.getByLabel("Quantidade 2").fill(String(Number(filled) * 3));
+  const changed = await ask(panel, "E agora, quanto posso perder?");
+  await expect(changed).toContainText("a perda máxima é de");
+  expect(before).toBeDefined();
+  expect(await lossOf(changed)).not.toBe(before);
   await panel.getByRole("button", { name: "Fechar" }).click();
+
+  // Another structure starts empty, and the chat must not keep pricing the previous one.
+  const askButton = page.getByRole("button", { name: "Perguntar ao Fetha", exact: true });
+  await expect(askButton).toBeVisible();
+  await page.getByLabel("Estrutura").click();
+  await page.getByRole("option", { name: "Trava de baixa com puts" }).click();
+  await expect(askButton).toHaveCount(0);
+  await page.getByLabel("Estrutura").click();
+  await page.getByRole("option", { name: "Trava de alta com calls" }).click();
+  await expect(askButton).toHaveCount(0);
+  await page.getByLabel("Instrumento 1").click();
+  await page.getByRole("option").filter({ hasNotText: "sem negócios" }).first().click();
+  await page.getByLabel("Instrumento 2").click();
+  await page.getByRole("option").filter({ hasNotText: "sem negócios" }).last().click();
+  await expect(askButton).toBeVisible();
 
   await page.getByRole("button", { name: "Precificar" }).click();
   await page.getByRole("button", { name: /^(Salvar operação|Registrar mesmo assim)$/ }).click();

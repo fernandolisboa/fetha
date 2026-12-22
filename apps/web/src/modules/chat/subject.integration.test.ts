@@ -13,7 +13,7 @@ vi.mock("@/modules/auth/session", async (importOriginal) => ({
 
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
-import { seedStockOperation } from "@/db/test/held-operation";
+import { addStockFill, seedStockOperation } from "@/db/test/held-operation";
 import { seedSuggestion } from "@/db/test/suggestion";
 import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
@@ -97,6 +97,7 @@ describe("readChatSubject", () => {
     ).resolves.toEqual({
       subject: { kind: "asset", ticker: UNDERLYING },
       facts: { kind: "asset", ticker: UNDERLYING, underlying: UNDERLYING },
+      state: null,
       newestClose: INGESTED,
     });
   });
@@ -113,6 +114,7 @@ describe("readChatSubject", () => {
     ).resolves.toEqual({
       subject: { kind: "option", ticker: OPTION },
       facts: { kind: "option", ticker: OPTION, underlying: UNDERLYING },
+      state: null,
       newestClose: INGESTED,
     });
   });
@@ -181,6 +183,7 @@ describe("readChatSubject on an operation", () => {
       await expect(readChatSubject(getDb(), { kind, ticker: "XXXX3", id }, NOW)).resolves.toEqual({
         subject: { kind, ticker: UNDERLYING, id },
         facts: { kind, ticker: null, underlying: UNDERLYING },
+        state: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
         newestClose: INGESTED,
       });
     },
@@ -209,6 +212,45 @@ describe("readChatSubject on an operation", () => {
       }
     },
   );
+
+  const stateOf = async (subject: ChatSubject) =>
+    (await readChatSubject(getDb(), subject, NOW))?.state;
+
+  it("gives a draft a state that follows its legs and its recipe, not their order", async () => {
+    const state = await stateOf(draft([stockLeg, callLeg]));
+    await expect(stateOf(draft([callLeg, stockLeg]))).resolves.toBe(state);
+    for (const changed of [
+      draft([stockLeg]),
+      draft([stockLeg, { ...callLeg, quantity: 200 }]),
+      draft([stockLeg, { ...callLeg, side: "buy" }]),
+      {
+        kind: "draft_operation" as const,
+        ticker: UNDERLYING,
+        draft: { legs: [stockLeg, callLeg] as never, recipeId: "recipe-1" },
+      },
+    ]) {
+      await expect(stateOf(changed)).resolves.not.toBe(state);
+    }
+  });
+
+  it("changes a held operation's state when it is partly closed", async () => {
+    const mine = await operationsOfNewUser();
+    sessionUser = mine.owner;
+    const subject = {
+      kind: "held_operation",
+      ticker: UNDERLYING,
+      id: mine.heldId,
+    } as const;
+    const state = await stateOf(subject);
+    await expect(stateOf(subject)).resolves.toBe(state);
+    await addStockFill(getDb(), mine.owner, mine.heldId, UNDERLYING, {
+      side: "sell",
+      quantity: 40,
+      price: "31.00",
+      session: sessionDateSchema.parse("2026-09-24"),
+    });
+    await expect(stateOf(subject)).resolves.not.toBe(state);
+  });
 
   it("reads a suggestion, which every user may", async () => {
     const underlying = tickerSchema.parse(`ZSG${tag}3`);

@@ -86,7 +86,7 @@ describe("AnswerFooter", () => {
     ]);
 
     expect(html).toContain(
-      "Preços que você digitou: PETR4 R$ 38,20 (fechamento de 21/12/2026: R$ 37,50); PETR4 R$ 36,00 (fechamento de 21/12/2026: R$ 37,50)",
+      "Preços que você digitou: PETR4 R$\u00a038,20 (fechamento de 21/12/2026: R$\u00a037,50); PETR4 R$\u00a036,00 (fechamento de 21/12/2026: R$\u00a037,50)",
     );
     expect(html).not.toContain("estimado");
   });
@@ -97,9 +97,9 @@ describe("AnswerFooter", () => {
       assumed("PETRA40", "1.0225", "estimated", null),
     ]);
 
-    expect(html).toContain("Preço que você digitou: PETR4 R$ 38,20");
+    expect(html).toContain("Preço que você digitou: PETR4 R$\u00a038,20");
     expect(html).toContain(
-      "Preço estimado pelo Fetha com a volatilidade do último fechamento: PETRA40 R$ 1,0225 (sem fechamento no Fetha)",
+      "Preço estimado pelo Fetha com a volatilidade do último fechamento: PETRA40 R$\u00a01,0225 (sem fechamento no Fetha)",
     );
   });
 
@@ -110,5 +110,20 @@ describe("AnswerFooter", () => {
 
     expect(html).toContain("Dados do pregão de 03/08/2026");
     expect(html).not.toContain("PETR4: pregão");
+  });
+
+  it("prints an index level in points, never in reais", () => {
+    const html = render([], null, [assumed("IBOV11", "135000", "typed", "134210.55")]);
+
+    expect(html).toContain(
+      "IBOV11 135.000,00\u00a0pontos (fechamento de 21/12/2026: 134.210,55\u00a0pontos)",
+    );
+    expect(html).not.toContain("R$");
+  });
+
+  it("keeps each price on one line with its unit", () => {
+    const html = render([], null, [assumed("PETR4", "38.2", "typed", "37.5")]);
+
+    expect(html).not.toContain("R$ ");
   });
 });

@@ -47,6 +47,16 @@ describe("matchStructure", () => {
     );
   });
 
+  it("answers at once for a leg count no catalog structure has", () => {
+    const [leg] = structures.flatMap((structure) => legsOf(structure, 100));
+    if (!leg) throw new Error("catalog fixture missing");
+    const many = Array.from({ length: 10 }, () => ({ ...leg }));
+    const started = performance.now();
+
+    expect(matchStructure(structures, many)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   const spread = structures.find((structure) => structure.id === "bull-call-spread");
   if (!spread) throw new Error("catalog fixture missing");
 

@@ -69,6 +69,7 @@ function question(overrides: Partial<ReserveQuestionInput> = {}): ReserveQuestio
     subject: { kind: "asset", ticker: "PETR4" },
     question: "Como está?",
     newestClose: sessionDateSchema.parse("2026-12-21"),
+    subjectState: null,
     promptVersion: "chat@1",
     modelOptionId: "anthropic:sonnet",
     now: NOW,
@@ -470,6 +471,15 @@ describe("ChatRepository: operation subjects", () => {
     expect(stored?.exchanges[0]?.state).toMatchObject({ assumedPrices: [ASSUMED] });
     await expect(repository.answeredExchanges(reserved.conversation.id)).resolves.toMatchObject([
       { assumedPrices: [ASSUMED], reads: [{ assumedPrices: [ASSUMED] }] },
+    ]);
+  });
+
+  it("keeps what was read about the subject when each question was asked", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question({ subjectState: "digest" })));
+    await answer(repository, reserved);
+    await expect(repository.answeredExchanges(reserved.conversation.id)).resolves.toMatchObject([
+      { subjectState: "digest" },
     ]);
   });
 
