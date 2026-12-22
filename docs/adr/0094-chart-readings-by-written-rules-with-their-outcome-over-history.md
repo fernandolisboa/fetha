@@ -143,14 +143,27 @@ sessions with an occurrence, when the occurrences are worth fewer than five wind
 the history is shorter than five of them (300 sessions for 20). The second bound is for a rare figure that many tickers complete around one turn of the market: many
 occurrences, one observation. The type makes a percentage without a sample impossible to show.
 
-**Calibration.** On 630 simulated markets with nothing to find (20 tickers, 735 sessions,
-correlation 0.35, constant drift; seeds not used while designing), 3.8% of calls reported at least
-one false edge, against the 5% aimed at; no kind's average edge was more than 0.2 points from zero,
-0.7 for the doubles, whose sample is small; and the standard error was 0.98 to 1.11 times the
-actual spread. The head and shoulders kinds are too rare to have reached a sample in more than one
-of those markets, so nothing is measured for them there. Before the ordinary-session exception
-and the 8/9 correction, 10.2% of calls reported a false edge. The test suite keeps three such
-markets, and one whose breakouts do carry on, which is found.
+**Calibration.** Simulated markets with nothing to find, 200 of each, seeds 20001 to 20200, not used
+while designing. The regimes are calm and nervous stretches that last weeks and that all tickers
+share, with a higher correlation (0.5 against 0.35):
+
+| Tickers x sessions | Calls with a false edge | The same, with regimes |
+| ------------------ | ----------------------- | ---------------------- |
+| 20 x 500           | 0.5%                    | 2.5%                   |
+| 20 x 735           | 3.5%                    | 5.0%                   |
+| 100 x 735          | 7.0%                    | 7.5%                   |
+
+**At the size production runs at, the chance of a false edge is nearer 7% than the 5% aimed at**
+(29 of 400, a 95% interval of 5% to 10%). It is left there: the markets that show it are the ones a
+further correction would be fitted to. A single verdict is to be read with that in mind, and the
+copy must not promise 95%.
+
+Among kinds judged in at least half of the markets, the standard error was 0.85 to 1.31 times the
+actual spread of the edges, and the average edge within 0.8 points of zero, up to 1.8 for the
+figures, whose samples are small. The head and shoulders kinds reach a sample with 100 tickers and
+never did with 20. Before the ordinary-session exception and the 8/9 correction, 10.2% of calls at
+20 x 735 reported a false edge. The test suite keeps three such markets, and one whose breakouts do
+carry on, which is found.
 
 ### What an outcome is not
 
@@ -166,8 +179,8 @@ one market.
 - **One method returning both.** Rejected: the asset page would pay for the history on every
   request, and the uncertainty needs all tickers together.
 - **Per-ticker outcomes aggregated by a third method.** Resumable, but every session's return would
-  have to cross the seam, and there is no need: over 735 sessions, 100 tickers take 7.0 s in one
-  call (and their readings 1.9 s, one call each) on a 4-core cloud container, against the nightly
+  have to cross the seam, and there is no need: over 735 sessions, 100 tickers take 7.4 s in one
+  call (and their readings 2.4 s, one call each) on a 4-core cloud container, against the nightly
   job's 300 s.
 - **Kernel regression, as in the paper.** Rejected: its bandwidth is, in the authors' words, ad hoc,
   and a smoothed extreme moves as later candles arrive, which the no-look-ahead rule forbids without

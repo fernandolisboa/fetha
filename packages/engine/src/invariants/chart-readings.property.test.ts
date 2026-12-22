@@ -269,7 +269,7 @@ function shapeOf(reading: ChartReadings): unknown {
   };
 }
 
-// ADR-0094 records the calibration over 630 simulated markets; these seeds keep it from drifting.
+// ADR-0094 records the calibration over 1,200 simulated markets; these seeds keep it from drifting.
 describe("chart reading outcomes: against chance", { timeout: 30_000 }, () => {
   it.each([1, 2, 3])("finds no edge in random walks that move together (seed %i)", (seed) => {
     const { view, tickers } = randomWalkMarket({ seed, tickers: 12, sessions: 600, drift: 0.0003 });
