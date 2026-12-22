@@ -86,7 +86,7 @@ const TICKER_OR_DIGITS =
   /(?<![\p{L}\p{N}_])(?:B3|[A-Z]{4}[A-X]?\d{1,3}[A-Z]?\d*)(?![\p{L}\p{N}_])|\d(?:[\d.,/]*\d)?/gu;
 
 // Every figure goes, one glued to a currency or a unit included ("R$99mil", "10x").
-function masked(text: string): string {
+export function masked(text: string): string {
   return text.replace(TICKER_OR_DIGITS, (match) => (/^\d/.test(match) ? "[número]" : match));
 }
 

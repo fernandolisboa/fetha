@@ -20,4 +20,5 @@ export const askChatBodySchema = z.strictObject({
   subject: z.strictObject({ kind: z.enum(chatSubjectKinds), ticker: tickerSchema }),
   question: storableText(MAX_QUESTION_CHARS),
   modelId: z.string().min(1).max(100),
+  webSearch: z.boolean().default(false),
 });

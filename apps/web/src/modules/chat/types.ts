@@ -1,5 +1,7 @@
 import type { SessionDate } from "@fetha/contracts";
 
+import type { StoredWebSource } from "./stored-web";
+
 // Client-safe view types shared by the panel, the actions and the route (docs/adr/0095).
 
 export const chatSubjectKinds = ["asset", "option"] as const;
@@ -25,6 +27,7 @@ export type ChatToolName = (typeof chatToolNames)[number];
 export const MAX_QUESTION_CHARS = 2000;
 export const MAX_TITLE_CHARS = 80;
 export const MAX_CONVERSATION_EXCHANGES = 30;
+export const MAX_WEB_SEARCHES = 3;
 
 export interface ChatModelOption {
   // Opaque to the panel; the server resolves it to a provider, a key and a model.
@@ -67,6 +70,9 @@ export interface ChatReadSession {
   session: SessionDate;
 }
 
+// A page a reply cites with its id in brackets ("[w1]"), unique in the conversation.
+export type ChatWebSource = Pick<StoredWebSource, "id" | "url" | "site" | "title">;
+
 export type ChatExchangeState =
   | { status: "pending" }
   | {
@@ -77,10 +83,13 @@ export type ChatExchangeState =
       // The sessions of the market data behind the reply, what it read now and what it took from
       // earlier questions; empty when it used none.
       sessions: ChatReadSession[];
+      // The queries searched for this question, and the sources its reply cites, which may have
+      // been found for an earlier one.
+      web: { queries: string[]; sources: ChatWebSource[] };
       // Opens the structure the reply priced, when it is a catalog structure.
       builder: { href: string; structure: string } | null;
     }
-  | { status: "failed"; reason: ChatFailureReason };
+  | { status: "failed"; reason: ChatFailureReason; queries: string[] };
 
 export interface ChatExchange {
   id: string;
@@ -135,9 +144,11 @@ export interface AskChatBody {
   subject: ChatSubject;
   question: string;
   modelId: string;
+  webSearch: boolean;
 }
 
-export type ChatProgressStep = "thinking" | "checking" | "correcting" | ChatToolName;
+export type ChatProgressStep =
+  "thinking" | "checking" | "correcting" | "searching_web" | ChatToolName;
 
 // The lines of the route's NDJSON response, dates as ISO strings on the wire. A refusal is not a
 // line: it answers a 4xx with `{ code: ChatRefusalCode }`.

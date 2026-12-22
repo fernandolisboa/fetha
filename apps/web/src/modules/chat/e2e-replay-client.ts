@@ -6,6 +6,7 @@ import type {
   ChatModelInput,
   ChatModelRequest,
   ChatModelStep,
+  ChatWebSearcher,
 } from "./model-client";
 
 // The scripted model of the e2e run, where no provider key exists (`readE2EChatReplay`). It
@@ -24,6 +25,29 @@ const usage: ChatCallUsage = {
   estimatedCostUsd: null,
 };
 
+const WEB_PASSAGE = "A companhia anunciou dividendos de R$ 1,23 por ação.";
+
+export function createE2EReplayWebSearcher(): ChatWebSearcher {
+  return {
+    search: () =>
+      Promise.resolve({
+        kind: "found",
+        usage: { searches: 1, estimatedCostUsd: null, partial: true },
+        pages: [
+          {
+            url: "https://www.b3.com.br/pt_br/noticias/dividendos.htm",
+            title: "Dividendos anunciados",
+            updatedAt: "20/12/2026",
+            passages: [WEB_PASSAGE],
+            notes: ["A companhia anunciou dividendos."],
+          },
+        ],
+      }),
+  };
+}
+
+const webSourcesSchema = z.tuple([z.object({ id: z.string(), passages: z.tuple([z.string()]) })]);
+
 const contextSchema = z.object({ subject: z.object({ underlying: z.string() }) });
 const assetFactsSchema = z.object({ close: z.string(), session: z.string() });
 const replayedReadsSchema = z.array(z.object({ tool: z.string(), facts: z.unknown() }));
@@ -34,7 +58,7 @@ function blockOf(message: string, tag: string): unknown {
 }
 
 function questionOf(message: string): string {
-  const closing = /<\/(?:context|facts_read)>\n\n/g;
+  const closing = /<\/(?:context|facts_read|web_read)>\n\n/g;
   let start = 0;
   while (closing.exec(message)) start = closing.lastIndex;
   return message.slice(start);
@@ -53,13 +77,18 @@ function replayedAsset(message: string): z.infer<typeof assetFactsSchema> | null
   return asset.success ? asset.data : null;
 }
 
-function readSubjectAsset(current: string): ChatModelStep {
+function readSubjectAsset(current: string, { search }: { search: boolean }): ChatModelStep {
   const context = contextSchema.safeParse(blockOf(current, "context"));
   if (!context.success) return { kind: "unusable", usage };
   const ticker = context.data.subject.underlying;
   return {
     kind: "tool_calls",
-    calls: [{ id: "replay-read", name: "read_asset", input: { ticker } }],
+    calls: [
+      { id: "replay-read", name: "read_asset", input: { ticker } },
+      ...(search
+        ? [{ id: "replay-search", name: "search_web", input: { query: `${ticker} dividendos` } }]
+        : []),
+    ],
     usage,
   };
 }
@@ -69,24 +98,40 @@ function stepFor(request: ChatModelRequest, input: ChatModelInput): ChatModelSte
   if (questionOf(current).toLowerCase().includes("sem fonte")) {
     return { kind: "reply", text: INVENTED_REPLY, usage };
   }
+  const searches =
+    request.questionTools.some((tool) => tool.name === "search_web") &&
+    questionOf(current).toLowerCase().includes("na web");
   const [first] = request.messages;
   const followsUp = request.messages.length > 1 && first !== undefined;
   const asked = followsUp ? `Antes você perguntou: "${questionOf(first.text)}". ` : "";
+  // With web sources in view, a reply that marks none has to say so.
+  const unused = request.messages.some(({ text }) => text.includes("<web_read>"))
+    ? "\n[sem web]"
+    : "";
   if (input.kind === "start") {
-    const replayed = followsUp ? replayedAsset(first.text) : null;
+    const replayed = followsUp && !searches ? replayedAsset(first.text) : null;
     // With the facts left out (a newer close, or another session's prices), it reads again.
     return replayed
-      ? { kind: "reply", text: `${asked}O que eu li continua valendo: ${quote(replayed)}.`, usage }
-      : readSubjectAsset(current);
+      ? {
+          kind: "reply",
+          text: `${asked}O que eu li continua valendo: ${quote(replayed)}.${unused}`,
+          usage,
+        }
+      : readSubjectAsset(current, { search: searches });
   }
   const content = input.kind === "tool_results" ? input.results[0] : undefined;
   if (!content || content.isError) {
-    return { kind: "reply", text: "Não consegui ler os dados desse ativo.", usage };
+    return { kind: "reply", text: `Não consegui ler os dados desse ativo.${unused}`, usage };
   }
   const asset = assetFactsSchema.safeParse(JSON.parse(content.content));
-  return asset.success
-    ? { kind: "reply", text: `${asked}Pelo que li, o ${quote(asset.data)}.`, usage }
-    : { kind: "unusable", usage };
+  if (!asset.success) return { kind: "unusable", usage };
+  const text = `${asked}Pelo que li, o ${quote(asset.data)}.`;
+  const found = input.kind === "tool_results" ? input.results[1] : undefined;
+  if (!found) return { kind: "reply", text: `${text}${unused}`, usage };
+  const sources = webSourcesSchema.safeParse(JSON.parse(found.content));
+  if (!sources.success) return { kind: "unusable", usage };
+  const [{ id, passages }] = sources.data;
+  return { kind: "reply", text: `${text}\nNa web: ${passages[0]} [${id}]`, usage };
 }
 
 export function createE2EReplayChatClient(): ChatModelClient {

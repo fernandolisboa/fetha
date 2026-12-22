@@ -66,14 +66,20 @@ export function useChat(screen: ChatSubject) {
   }
 
   async function send() {
-    const { modelId, conversationId, subject, draft } = state;
+    const { modelId, conversationId, subject, draft, webSearch } = state;
     if (!panelView(state).canSend || modelId === null) return;
     const question = draft.trim();
     asked.current += 1;
     const localId = `local-${String(asked.current)}`;
     dispatch({ type: "asked", localId, question, at: new Date() });
 
-    const result = await askChatQuestion({ conversationId, subject, question, modelId });
+    const result = await askChatQuestion({
+      conversationId,
+      subject,
+      question,
+      modelId,
+      webSearch,
+    });
     if (result.kind === "refused") {
       dispatch({ type: "refused", localId, code: result.code });
       if (result.code === "model_unavailable" || result.code === "cap_reached") void load();

@@ -43,6 +43,8 @@ export interface PanelState {
   progress: Partial<Record<string, ProgressLine[]>>;
   opening: string | null;
   draft: string;
+  // Off in every new or reopened conversation (docs/adr/0098).
+  webSearch: boolean;
   notice: ChatNoticeCode | null;
 }
 
@@ -58,6 +60,7 @@ export type PanelEvent =
   | { type: "deleted"; id: string }
   | { type: "model_selected"; id: string }
   | { type: "draft_changed"; value: string }
+  | { type: "web_search_toggled"; on: boolean }
   | { type: "asked"; localId: string; question: string; at: Date }
   | {
       type: "accepted";
@@ -98,6 +101,7 @@ export function initialPanelState(screen: ChatSubject): PanelState {
     progress: {},
     opening: null,
     draft: "",
+    webSearch: false,
     notice: null,
   };
 }
@@ -113,6 +117,7 @@ function blankConversation(state: PanelState): PanelState {
     cost: null,
     opening: null,
     draft: "",
+    webSearch: false,
     notice: null,
   };
 }
@@ -215,6 +220,8 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       };
     case "draft_changed":
       return { ...state, draft: event.value };
+    case "web_search_toggled":
+      return { ...state, webSearch: event.on };
     case "asked":
       return {
         ...state,

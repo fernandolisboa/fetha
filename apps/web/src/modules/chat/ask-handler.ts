@@ -14,9 +14,14 @@ import {
 } from "@/modules/auth";
 
 import { createAnthropicChatClient } from "./anthropic-chat-client";
+import { createAnthropicWebSearcher } from "./anthropic-web-search";
 import { ChatRepository } from "./chat-repository";
 import { askChat, type AskChatDeps } from "./chat-service";
-import { createE2EReplayChatClient, E2E_CHAT_MODEL_OPTION } from "./e2e-replay-client";
+import {
+  createE2EReplayChatClient,
+  createE2EReplayWebSearcher,
+  E2E_CHAT_MODEL_OPTION,
+} from "./e2e-replay-client";
 import { askChatBodySchema } from "./request-schema";
 import { readChatSubject } from "./subject";
 import { chatTools } from "./tools";
@@ -82,7 +87,11 @@ function askDeps(user: CurrentUser): AskChatDeps {
     openModel: async (modelId) => {
       if (readE2EChatReplay()) {
         return modelId === E2E_CHAT_MODEL_OPTION.id
-          ? { status: "ok", client: createE2EReplayChatClient() }
+          ? {
+              status: "ok",
+              client: createE2EReplayChatClient(),
+              webSearcher: createE2EReplayWebSearcher(),
+            }
           : { status: "model_unavailable" };
       }
       const resolution = await resolveChatModelForCurrentUser(modelId);
@@ -95,9 +104,15 @@ function askDeps(user: CurrentUser): AskChatDeps {
           family: resolution.family,
           onRejected: resolution.markRejected,
         }),
+        webSearcher: createAnthropicWebSearcher({
+          apiKey: resolution.apiKey,
+          model: resolution.search.model,
+          onRejected: resolution.search.markRejected,
+        }),
       };
     },
     tools: chatTools,
+    identity: [user.name, user.email],
     now,
   };
 }

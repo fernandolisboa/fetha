@@ -100,3 +100,4 @@ supersedes or amends them and says so.
 | 0093 | Rebalance targets, nightly proposals and applying them (#407, amends 0027, 0079, 0085)                                                                                      |
 | 0094 | Chart readings by written rules, with their outcome over history against ordinary sessions (#452, amends 0013)                                                              |
 | 0095 | A chat over read-only tools, with every reply checked before it is shown (#451, amends 0009, 0057, 0068)                                                                    |
+| 0098 | Optional web search in the chat: a separate call behind a query gate, quoted by source (#456, amends 0009, 0095)                                                            |

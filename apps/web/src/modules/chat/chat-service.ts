@@ -1,9 +1,4 @@
-import {
-  checkProseCitations,
-  tickerSchema,
-  type AnalysisFact,
-  type SessionDate,
-} from "@fetha/contracts";
+import { tickerSchema, type AnalysisFact, type SessionDate } from "@fetha/contracts";
 import { chatPrompt } from "@fetha/prompts";
 
 import type { Database } from "@/db/client";
@@ -18,11 +13,15 @@ import type {
   ChatModelInput,
   ChatToolCall,
   ChatToolResult,
+  ChatWebSearcher,
 } from "./model-client";
+import { checkReply } from "./reply-check";
 import { storableFact, storableText, type StoredRead } from "./stored-read";
+import { storedWebSearchSchema, type StoredWebSearch, type StoredWebSource } from "./stored-web";
 import type { ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tools/tool";
 import {
   chatToolNames,
+  MAX_WEB_SEARCHES,
   type AskChatBody,
   type ChatFailureReason,
   type ChatProgressStep,
@@ -31,6 +30,7 @@ import {
   type ChatStreamEvent,
   type ChatSubject,
 } from "./types";
+import { runWebSearch, searchTool, sourceFact, type WebSearchRun } from "./web-search";
 
 export const MAX_TOOL_ROUNDS = 6;
 export const MAX_TOOL_CALLS = 16;
@@ -38,6 +38,7 @@ export const MAX_REPLY_CHARS = 6000;
 export const QUESTION_DEADLINE_MS = 240_000;
 export const CHAT_CALL_TIMEOUT_MS = 100_000;
 export const MAX_REPLAY_CHARS = 120_000;
+export const WEB_SEARCH_TIMEOUT_MS = 45_000;
 
 const OVER_LIMIT_ERROR = "Limite de leituras desta pergunta atingido. Responda com o que já leu.";
 const UNKNOWN_TOOL_ERROR = "Essa ferramenta não existe.";
@@ -56,6 +57,7 @@ export type ChatRepositoryPort = Pick<
   | "answeredExchanges"
   | "recordCall"
   | "recordTimeout"
+  | "recordWebSearch"
   | "settle"
   | "getConversation"
   | "quota"
@@ -68,10 +70,12 @@ export interface AskChatDeps {
   openModel: (
     modelId: string,
   ) => Promise<
-    | { status: "ok"; client: ChatModelClient }
+    | { status: "ok"; client: ChatModelClient; webSearcher: ChatWebSearcher }
     | { status: "own_key_missing" | "own_key_unreadable" | "model_unavailable" }
   >;
   tools: readonly ChatToolDefinition[];
+  // The account's name and e-mail, which no search query may hold.
+  identity: readonly string[];
   now: () => Date;
   logToolFailure?: (toolName: string) => void;
 }
@@ -84,6 +88,7 @@ type Outcome =
 interface Gathered {
   reads: StoredRead[];
   structures: PricedStructure[];
+  searches: StoredWebSearch[];
   // The reply needed facts replayed from earlier questions to pass the figure check.
   usedReplayedFacts: boolean;
 }
@@ -117,12 +122,15 @@ function stillCurrent(past: PastAnsweredExchange, market: SessionDate | null): b
 
 function replayedExchange(past: PastAnsweredExchange, market: SessionDate | null) {
   const current = stillCurrent(past, market);
+  const sources = current ? past.webSearches.flatMap((search) => search.sources) : [];
   return {
     question: past.question,
     reply: past.reply,
     newestClose: past.newestClose === null ? null : formatSessionDate(past.newestClose),
     facts: current ? past.reads.map(({ tool, ticker, facts }) => ({ tool, ticker, facts })) : null,
+    web: sources.map(sourceFact),
     reads: current ? past.reads : [],
+    sources,
   };
 }
 
@@ -167,6 +175,7 @@ function dropOldFacts(exchanges: ReturnType<typeof replayedExchange>[]): void {
       if (exchange.facts === null) continue;
       size -= sizeOf(exchange);
       exchange.facts = null;
+      exchange.sources = [];
       size += sizeOf(exchange);
     }
   });
@@ -183,6 +192,8 @@ export function replayHistory(
   facts: AnalysisFact[];
   // The reads whose facts are sent, one group per exchange, oldest first.
   reads: StoredRead[][];
+  // The web sources that are sent with them.
+  sources: StoredWebSource[];
 } {
   const exchanges = history.map((past) => replayedExchange(past, market));
   dropOldFacts(exchanges);
@@ -194,7 +205,15 @@ export function replayHistory(
     context: exchanges.flatMap((exchange) => [exchange.question, exchange.newestClose]),
     facts: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.facts])),
     reads: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.reads])),
+    sources: exchanges.flatMap((exchange) => exchange.sources),
   };
+}
+
+// Ids stay unique in a conversation, facts left out or not (docs/adr/0098 section 6).
+function lastSourceNumber(history: readonly PastAnsweredExchange[]): number {
+  return history
+    .flatMap((past) => past.webSearches.flatMap((search) => search.sources))
+    .reduce((highest, { id }) => Math.max(highest, Number(id.slice(1))), 0);
 }
 
 function progressTicker(input: unknown): string | null {
@@ -268,6 +287,11 @@ function structureFor(
 
 interface Conversation {
   client: ChatModelClient;
+  // Null when the investor left web search off: the model is then not offered it.
+  webSearcher: ChatWebSearcher | null;
+  replayedSources: StoredWebSource[];
+  // The highest source number the conversation has used.
+  lastSourceNumber: number;
   messages: ChatMessage[];
   // What the figure check trusts besides this question's reads; `replayed` apart, to tell when
   // the reply leaned on it.
@@ -291,6 +315,7 @@ async function converse(
       inputSchema,
     })),
     messages: conversation.messages,
+    questionTools: conversation.webSearcher === null ? [] : [searchTool],
   });
   const failed = (reason: ChatFailureReason): Outcome => ({ status: "failed", reason });
   let input: ChatModelInput = { kind: "start" };
@@ -298,6 +323,54 @@ async function converse(
   let calls = 0;
   let finalAnswer = false;
   let corrected = false;
+  let searched = 0;
+  let sourceNumber = conversation.lastSourceNumber;
+
+  const search = async (call: ChatToolCall, searcher: ChatWebSearcher) => {
+    const run = await runWebSearch({
+      input: call.input,
+      identity: deps.identity,
+      searcher,
+      timeoutMs: Math.max(
+        1,
+        Math.min(WEB_SEARCH_TIMEOUT_MS, conversation.deadline - deps.now().getTime()),
+      ),
+      claim: () => {
+        if (searched >= MAX_WEB_SEARCHES) return false;
+        searched += 1;
+        progress("searching_web");
+        return true;
+      },
+    });
+    const sent = run.ok ? run : run.sent;
+    // As it comes back, like a model call: a question the platform kills keeps its cost.
+    if (sent) await deps.repository.recordWebSearch(conversation.usageId, sent.usage);
+    return run;
+  };
+
+  // Ids go in the order the model asked, whichever search came back first.
+  const settleSearch = (callId: string, run: WebSearchRun): ExecutedCall => {
+    const sent = run.ok ? run : run.sent;
+    const sources = run.ok
+      ? run.sources.map((source) => {
+          sourceNumber += 1;
+          return { ...source, id: `w${String(sourceNumber)}` };
+        })
+      : [];
+    const stored = sent ? storedWebSearchSchema.parse({ query: sent.query, sources }) : null;
+    if (stored) gathered.searches.push(stored);
+    return {
+      name: searchTool.name,
+      outcome: null,
+      result: run.ok
+        ? {
+            callId,
+            content: chatPrompt.renderToolFacts((stored?.sources ?? []).map(sourceFact)),
+            isError: false,
+          }
+        : { callId, content: run.error, isError: true },
+    };
+  };
 
   for (;;) {
     const timeoutMs = conversation.deadline - deps.now().getTime();
@@ -323,19 +396,25 @@ async function converse(
         if (finalAnswer) return failed("provider_error");
         rounds += 1;
         const now = deps.now();
-        const executed = await Promise.all(
-          step.calls.map((call, index) => {
+        const running = await Promise.all(
+          step.calls.map(async (call, index) => {
             if (calls + index >= MAX_TOOL_CALLS) {
-              return Promise.resolve<ExecutedCall>({
+              return {
                 name: call.name,
                 outcome: null,
                 result: { callId: call.id, content: OVER_LIMIT_ERROR, isError: true },
-              });
+              };
+            }
+            if (call.name === searchTool.name && conversation.webSearcher !== null) {
+              return { callId: call.id, run: await search(call, conversation.webSearcher) };
             }
             const tool = deps.tools.find((candidate) => candidate.name === call.name);
             if (tool) progress(tool.name, progressTicker(call.input));
             return runCall(deps, call, tool, now);
           }),
+        );
+        const executed = running.map((done) =>
+          "run" in done ? settleSearch(done.callId, done.run) : done,
         );
         calls += step.calls.length;
         collect(gathered, executed);
@@ -351,30 +430,29 @@ async function converse(
         const reply = storableText(step.text).trim();
         if (reply.length === 0 || reply.length > MAX_REPLY_CHARS) return failed("provider_error");
         progress("checking");
-        const checkAgainst = (replayed: readonly AnalysisFact[]) =>
-          checkProseCitations(
-            {
-              facts: {
-                known: conversation.known,
-                replayed,
-                read: gathered.reads.map((read) => read.facts),
-              },
-            },
-            [reply],
-            [],
-          );
-        const fresh = checkAgainst([]);
-        const check = fresh.ok ? fresh : checkAgainst(conversation.replayed);
+        const check = checkReply({
+          reply,
+          trusted: {
+            known: conversation.known,
+            replayed: conversation.replayed,
+            read: gathered.reads.map((read) => read.facts),
+          },
+          sources: [
+            ...conversation.replayedSources,
+            ...gathered.searches.flatMap((done) => done.sources),
+          ],
+        });
         if (check.ok) {
-          gathered.usedReplayedFacts = !fresh.ok;
-          return { status: "answered", reply };
+          if (check.reply.length === 0) return failed("provider_error");
+          gathered.usedReplayedFacts = check.usedReplayedFacts;
+          return { status: "answered", reply: check.reply };
         }
         if (corrected) return failed("unverified");
         corrected = true;
         progress("correcting");
         input = {
           kind: "correction",
-          text: chatPrompt.renderCorrection(check.uncitedFigures, { canRead: !finalAnswer }),
+          text: chatPrompt.renderCorrection(check, { canRead: !finalAnswer }),
         };
         break;
       }
@@ -414,7 +492,12 @@ export async function askChat(
   const { conversation, exchangeId, usageId } = reserved;
   onEvent({ type: "accepted", conversation, exchangeId });
 
-  const gathered: Gathered = { reads: [], structures: [], usedReplayedFacts: false };
+  const gathered: Gathered = {
+    reads: [],
+    structures: [],
+    searches: [],
+    usedReplayedFacts: false,
+  };
   let replayed: StoredRead[][] = [];
   const progress = (step: ChatProgressStep, ticker: string | null = null) => {
     onEvent({ type: "progress", step, ticker });
@@ -422,10 +505,8 @@ export async function askChat(
   let outcome: Outcome;
   try {
     progress("thinking");
-    const past = replayHistory(
-      await deps.repository.answeredExchanges(conversation.id),
-      subjectData.newestClose,
-    );
+    const history = await deps.repository.answeredExchanges(conversation.id);
+    const past = replayHistory(history, subjectData.newestClose);
     replayed = past.reads;
     const today = formatSessionDate(todaySaoPauloDate(startedAt));
     const newestClose =
@@ -434,6 +515,9 @@ export async function askChat(
       deps,
       {
         client: model.client,
+        webSearcher: body.webSearch ? model.webSearcher : null,
+        replayedSources: past.sources,
+        lastSourceNumber: lastSourceNumber(history),
         messages: [
           ...past.messages,
           {
@@ -468,13 +552,17 @@ export async function askChat(
     await deps.repository.settle({
       ...settlement,
       facts: gathered.reads,
+      webSearches: gathered.searches,
       sessions:
         outcome.status === "answered"
           ? sessionsBehind(outcome.reply, [...(leansOnReplayed ? replayed : []), gathered.reads])
           : [],
       now: deps.now(),
       ...(outcome.status === "answered"
-        ? { ...outcome, structure: structureFor(outcome.reply, gathered.structures) }
+        ? {
+            ...outcome,
+            structure: structureFor(outcome.reply, gathered.structures),
+          }
         : outcome),
     });
   } catch (error) {
@@ -483,6 +571,7 @@ export async function askChat(
     await deps.repository.settle({
       ...settlement,
       facts: [],
+      webSearches: [],
       sessions: [],
       now: deps.now(),
       status: "failed",

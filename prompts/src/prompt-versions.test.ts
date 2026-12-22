@@ -7,6 +7,8 @@ import * as analysisV1 from "./analysis/v1";
 import * as analysisV2 from "./analysis/v2";
 import * as analysisV3 from "./analysis/v3";
 import * as chatV1 from "./chat/v1";
+import * as chatV4 from "./chat/v4";
+import * as chatWebSearchV1 from "./chat-web-search/v1";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
@@ -16,6 +18,8 @@ import {
   filingLabelPrompt,
   forexResearchPrompt,
   researchPrompt,
+  webSearchFamily,
+  webSearchPrompt,
 } from "./index";
 
 const releasedBeforeSuggestions = analysisSubjectKinds.filter(
@@ -149,8 +153,56 @@ describe("released prompt versions", () => {
     ).toBe("c6944057ea1bbdc027c01000cc33f673495e12018a08239aea0900f6e6b6a2ad");
   });
 
-  it("new chat questions use chat@1", () => {
-    expect(chatPrompt.version).toBe(chatV1.version);
-    expect(chatPrompt.system).toBe(chatV1.system);
+  it("chat@4 is frozen", () => {
+    expect(chatV4.version).toBe("chat@4");
+    const subject = { kind: "asset", ticker: "PETR4", underlying: "PETR4" } as const;
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
+    const problems = {
+      uncitedFigures: ["1,00", "<2>"],
+      needSource: ["3,00"],
+      unknownSources: ["w9"],
+      noSource: true,
+    };
+    const rendered = [
+      chatV4.renderQuestion({
+        question: "q <&>",
+        subject,
+        today: "22/12/2026",
+        newestClose: "21/12/2026",
+      }),
+      chatV4.renderPastQuestion({ ...past, facts: [{ close: "R$ 1,00" }], web: [{ id: "w1" }] }),
+      chatV4.renderPastQuestion({ ...past, facts: [], web: [{ id: "w1" }] }),
+      chatV4.renderPastQuestion({ ...past, facts: null, web: [{ id: "w1" }] }),
+      chatV4.renderToolFacts({ close: "<R$ 1,00>" }),
+      chatV4.renderCorrection(problems, { canRead: true }),
+      chatV4.renderCorrection(problems, { canRead: false }),
+    ];
+    expect(
+      createHash("sha256")
+        .update([chatV4.system, ...rendered].join("\n\u0000\n"))
+        .digest("hex"),
+    ).toBe("9c9a4fdcbb80de1430bc5ef38b8e32ef8310e3d5a33fd877a0e8399f817052cd");
+  });
+
+  it("new chat questions use chat@4", () => {
+    expect(chatPrompt.version).toBe(chatV4.version);
+    expect(chatPrompt.system).toBe(chatV4.system);
+  });
+
+  it("chat-web-search@1 is frozen", () => {
+    expect(chatWebSearchV1.version).toBe("chat-web-search@1");
+    expect(
+      createHash("sha256")
+        .update(
+          [chatWebSearchV1.system, chatWebSearchV1.render("PETR4 dividendos")].join("\n\u0000\n"),
+        )
+        .digest("hex"),
+    ).toBe("eac2d22e0efbc992b964fdc8cad90970b12c1801629f88513263e9f9aecf5e13");
+  });
+
+  it("searches the web with chat-web-search@1 on the cheapest family", () => {
+    expect(webSearchPrompt.version).toBe(chatWebSearchV1.version);
+    expect(webSearchPrompt.system).toBe(chatWebSearchV1.system);
+    expect(webSearchFamily).toBe("haiku");
   });
 });

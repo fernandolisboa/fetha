@@ -115,6 +115,7 @@ has saved a key; the command search and the forex lessons in Aprender link to it
     and their pages, the risk notice.
 11. Chat panel ("Perguntar ao Fetha") on the asset and option pages: a conversation about what is on
     screen, answered with the engine's figures at the latest close, billed to the user's own AI key.
+    With "Buscar na web" turned on, it may also read a list of trusted sites and links what it used.
 
 Later: strategy comparison, fills import from brokerage notes, audit log view.
 

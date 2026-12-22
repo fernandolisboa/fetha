@@ -137,3 +137,10 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 - The panel lists the newest 500 conversations.
 - A long conversation costs more per question, since its history is sent again; read from the cache,
   it costs a twentieth of the input price on Opus and Sonnet and a tenth on Haiku.
+
+## Amendment (2026-12-22, ADR-0098)
+
+A user may turn web search on for a question. One more tool is then offered, outside the cached
+prefix, and it runs as a separate call behind a query gate; the figure check also accepts a figure
+of a web source marked on its line; `chat_exchanges` and `chat_usage` hold the searches. With the
+switch off, this ADR applies as written. See docs/adr/0098.

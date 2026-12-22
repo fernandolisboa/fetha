@@ -13,7 +13,8 @@ import {
 } from "@fetha/contracts";
 
 import * as analysisV3 from "./analysis/v3";
-import * as chatV1 from "./chat/v1";
+import * as chatV4 from "./chat/v4";
+import * as chatWebSearchV1 from "./chat-web-search/v1";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
@@ -125,5 +126,15 @@ export const filingLabelFamily: ModelFamily = "haiku";
 
 // The prompt of the chat on asset and option pages (docs/adr/0095): the reply is prose over tool
 // facts, so it has no output schema; the figure check is the contract.
-export const chatPrompt = chatV1;
-export type { ChatQuestion, ChatSubjectFacts, PastChatExchange } from "./chat/v1";
+export const chatPrompt = chatV4;
+export type {
+  ChatQuestion,
+  ChatReplyProblems,
+  ChatSubjectFacts,
+  PastChatExchange,
+} from "./chat/v4";
+
+// The separate call that runs one search for the chat (docs/adr/0098): a long page and no
+// judgment, so the cheapest family.
+export const webSearchPrompt = chatWebSearchV1;
+export const webSearchFamily: ModelFamily = "haiku";
