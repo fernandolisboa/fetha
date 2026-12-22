@@ -56,7 +56,7 @@ function usageOf(message: BetaMessage): ChatCallUsage {
   };
 }
 
-// The parts of a request that outlive a question (docs/adr/0094 section 12). The API requires
+// The parts of a request that outlive a question (docs/adr/0095 section 12). The API requires
 // them ahead of the 5-minute automatic breakpoint.
 const STABLE = { type: "ephemeral", ttl: "1h" } as const;
 
@@ -194,7 +194,7 @@ export function createAnthropicChatClient(
           } catch (error) {
             return { kind: "error", reason: errorReason(error) };
           }
-          // Back verbatim, thinking blocks included (docs/adr/0094 section 2).
+          // Back verbatim, thinking blocks included (docs/adr/0095 section 2).
           messages.push({ role: "assistant", content: message.content });
           return stepFrom(message);
         },

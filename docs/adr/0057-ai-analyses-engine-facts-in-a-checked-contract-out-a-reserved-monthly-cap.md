@@ -151,9 +151,9 @@ analysis against the 50 a month. Its reserve/call/classify/citation core is the 
 (the ideas do not cover every sent idea exactly once) and `storage` (the accepted research could
 not be saved). See docs/adr/0076.
 
-## Amendment (2026-12-22, ADR-0094)
+## Amendment (2026-12-22, ADR-0095)
 
 The chat (`chat` module) sends what the user types in it to the model provider. "What is never sent"
 stands for analyses as written; for the chat it keeps identifiers, declared capital, limit values
 and record ids out, and the terms version `2026-12-22.1` says so. `checkProseCitations` is shared,
-and a chat question does not count towards the analysis cap. See docs/adr/0094.
+and a chat question does not count towards the analysis cap. See docs/adr/0095.

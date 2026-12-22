@@ -17,7 +17,7 @@ export interface PricedStructure {
   legs: ContemplatedLeg[];
 }
 
-// The facts are what the model reads and what the figure check trusts (docs/adr/0094 section 5).
+// The facts are what the model reads and what the figure check trusts (docs/adr/0095 section 5).
 // An `error` is read by the model too, but must carry no figure and echo nothing of the input: it
 // is a fixed sentence, never built from what the model sent.
 export type ChatToolOutcome =

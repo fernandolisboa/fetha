@@ -44,7 +44,7 @@ function conversation(name: string): Conversation {
   return raw;
 }
 
-// What the model was shown, which is all the figure check may trust (docs/adr/0094 section 5).
+// What the model was shown, which is all the figure check may trust (docs/adr/0095 section 5).
 function shown(fixture: Conversation): Record<string, AnalysisFact> {
   return {
     past: fixture.history.flatMap(({ question, newestClose, facts }) => [

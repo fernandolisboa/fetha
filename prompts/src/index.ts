@@ -123,7 +123,7 @@ export const filingLabelPrompt: FilingLabelPrompt = {
 // server-side fallback, so its client sends no `fallbacks`.
 export const filingLabelFamily: ModelFamily = "haiku";
 
-// The prompt of the chat on asset and option pages (docs/adr/0094): the reply is prose over tool
+// The prompt of the chat on asset and option pages (docs/adr/0095): the reply is prose over tool
 // facts, so it has no output schema; the figure check is the contract.
 export const chatPrompt = chatV1;
 export type { ChatQuestion, ChatSubjectFacts, PastChatExchange } from "./chat/v1";

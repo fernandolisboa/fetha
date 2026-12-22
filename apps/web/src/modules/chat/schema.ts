@@ -62,7 +62,7 @@ export const chatConversations = pgTable(
 );
 
 // One row per question asked, with no text and no link to its conversation: what the monthly cap
-// counts, so it has to outlive a deleted conversation (docs/adr/0094 section 9).
+// counts, so it has to outlive a deleted conversation (docs/adr/0095 section 9).
 export const chatUsage = pgTable(
   "chat_usage",
   {

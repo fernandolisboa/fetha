@@ -1,6 +1,6 @@
 import type { SessionDate } from "@fetha/contracts";
 
-// Client-safe view types shared by the panel, the actions and the route (docs/adr/0094).
+// Client-safe view types shared by the panel, the actions and the route (docs/adr/0095).
 
 export const chatSubjectKinds = ["asset", "option"] as const;
 export type ChatSubjectKind = (typeof chatSubjectKinds)[number];

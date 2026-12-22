@@ -23,38 +23,41 @@ export type CandleSeriesResult =
         truncated: TruncationReport[];
         versions: Candle[][];
         firstAsOf: Instant[];
+        factors: Decimal[];
       };
     }
   | { ok: false; error: { path: string; message: string } };
 
 export const priceFields = ["open", "high", "low", "close"] as const;
 
-export function buildCandleSeries(input: BuildCandleSeriesInput): CandleSeriesResult {
-  for (const [index, c] of input.candles.entries()) {
+export function positivePriceError(
+  candles: readonly Candle[],
+  corporateActions: readonly CorporateActionFactor[],
+): { path: string; message: string } | null {
+  for (const [index, c] of candles.entries()) {
     for (const field of priceFields) {
       if (!isPositiveDecimal(c[field])) {
         return {
-          ok: false,
-          error: {
-            path: `view.candles[${String(index)}].${field}`,
-            message: "a candle's open, high, low and close must be strictly positive",
-          },
+          path: `view.candles[${String(index)}].${field}`,
+          message: "a candle's open, high, low and close must be strictly positive",
         };
       }
     }
   }
-
-  for (const [index, factor] of input.corporateActions.entries()) {
+  for (const [index, factor] of corporateActions.entries()) {
     if (!isPositiveDecimal(factor.factor)) {
       return {
-        ok: false,
-        error: {
-          path: `view.corporateActions[${String(index)}].factor`,
-          message: "a corporate-action factor must be strictly positive",
-        },
+        path: `view.corporateActions[${String(index)}].factor`,
+        message: "a corporate-action factor must be strictly positive",
       };
     }
   }
+  return null;
+}
+
+export function buildCandleSeries(input: BuildCandleSeriesInput): CandleSeriesResult {
+  const priceError = positivePriceError(input.candles, input.corporateActions);
+  if (priceError) return { ok: false, error: priceError };
 
   const sortedCandles = sortUnique(
     input.candles,
@@ -155,11 +158,14 @@ export function buildCandleSeries(input: BuildCandleSeriesInput): CandleSeriesRe
     });
   }
 
-  const adjusted = nominal.map((c) => {
-    const product = visibleFactors.reduce((acc, f) => {
-      if (f.exDate > c.session) return acc.mul(new Decimal(f.factor));
-      return acc;
-    }, new Decimal(1));
+  const factors = nominal.map((c) =>
+    visibleFactors.reduce(
+      (acc, f) => (f.exDate > c.session ? acc.mul(new Decimal(f.factor)) : acc),
+      new Decimal(1),
+    ),
+  );
+  const adjusted = nominal.map((c, i) => {
+    const product = assertDefined(factors[i], "candle-series: factor of a nominal candle");
     if (product.equals(1)) return c;
     const adjustedFields = Object.fromEntries(
       priceFields.map((field) => [
@@ -174,7 +180,7 @@ export function buildCandleSeries(input: BuildCandleSeriesInput): CandleSeriesRe
     };
   });
 
-  return { ok: true, value: { nominal, adjusted, truncated, versions, firstAsOf } };
+  return { ok: true, value: { nominal, adjusted, truncated, versions, firstAsOf, factors } };
 }
 
 // A daily candle is identified by its session (#38, ADR-0055): a restated row replaces the

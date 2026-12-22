@@ -163,8 +163,8 @@ Only Anthropic models are in scope, as decided above. TypeSafe's Jev (2026-09-15
 same day: it answers typed questions with a choice, a score or a box and generates no text, so it
 cannot write the thesis, the justification or the one-sentence filing summary these contracts need.
 
-## Amendment (2026-12-22, ADR-0094)
+## Amendment (2026-12-22, ADR-0095)
 
 The chat picks a model per question from what the user's own key lists, with Sonnet first, instead
 of the per-kind choice in Configurações, and estimates its cost from the reported token usage. Its
-model interface is provider-neutral; the Anthropic adapter is the only one. See docs/adr/0094.
+model interface is provider-neutral; the Anthropic adapter is the only one. See docs/adr/0095.

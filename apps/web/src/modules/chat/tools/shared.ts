@@ -90,7 +90,7 @@ function masked(text: string): string {
   return text.replace(TICKER_OR_DIGITS, (match) => (/^\d/.test(match) ? "[número]" : match));
 }
 
-// Text written outside Fetha must never make a figure a trusted fact (docs/adr/0094 section 5).
+// Text written outside Fetha must never make a figure a trusted fact (docs/adr/0095 section 5).
 // It is masked after being cut, since a cut can separate digits from the letters that made them
 // part of a name.
 export function thirdPartyText(text: string): string {

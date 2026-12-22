@@ -413,7 +413,7 @@
   }
 }
 
-/* The chat panel (docs/adr/0094) and the room the page gives it share one width. From 1280px up
+/* The chat panel (docs/adr/0095) and the room the page gives it share one width. From 1280px up
    the page makes way for the panel; below that the panel lies over it. */
 :root {
   --chat-panel-width: 440px;

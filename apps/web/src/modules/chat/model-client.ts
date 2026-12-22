@@ -1,4 +1,4 @@
-// The seam between the chat and a model provider (docs/adr/0094 section 2). Nothing here, and
+// The seam between the chat and a model provider (docs/adr/0095 section 2). Nothing here, and
 // nothing stored, may take a shape only one provider reads: #453 and #458 add adapters behind it.
 export interface ChatTool {
   name: string;

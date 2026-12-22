@@ -103,7 +103,7 @@ const errorReasons: Record<ChatModelErrorReason, ChatFailureReason> = {
 
 // Facts stand only while the market has not closed again and every read of market data reached
 // that close: a series that had not traded may be beside a newer price, never alone. What cannot
-// be told apart is left out (docs/adr/0094 section 6).
+// be told apart is left out (docs/adr/0095 section 6).
 function stillCurrent(past: PastAnsweredExchange, market: SessionDate | null): boolean {
   const asked = past.newestClose;
   return (
@@ -154,7 +154,7 @@ function sessionsBehind(
 
 // Walks the conversation forward and, each time it passes the budget, drops the oldest facts down
 // to half of it. The result for the first exchanges never depends on the later ones, and the
-// prefix sent to the provider changes only at a drop (docs/adr/0094 section 12).
+// prefix sent to the provider changes only at a drop (docs/adr/0095 section 12).
 function dropOldFacts(exchanges: ReturnType<typeof replayedExchange>[]): void {
   const sizeOf = (exchange: ReturnType<typeof replayedExchange>) =>
     chatPrompt.renderPastQuestion(exchange).length + exchange.reply.length;
@@ -173,7 +173,7 @@ function dropOldFacts(exchanges: ReturnType<typeof replayedExchange>[]): void {
 }
 
 // The past exchanges as messages, plus what of them the figure check may trust: exactly the
-// context and facts that are sent, never a past reply (docs/adr/0094 sections 5 and 6).
+// context and facts that are sent, never a past reply (docs/adr/0095 sections 5 and 6).
 export function replayHistory(
   history: readonly PastAnsweredExchange[],
   market: SessionDate | null,

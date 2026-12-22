@@ -74,7 +74,7 @@ export function readE2EForexReplay(env: AuthEnv = process.env): boolean {
 }
 
 // CI's e2e job answers the chat with a scripted model, since it holds no provider key
-// (docs/adr/0094). Never against production, by deployment or by database: a real user would be
+// (docs/adr/0095). Never against production, by deployment or by database: a real user would be
 // answered by the script.
 export function readE2EChatReplay(env: AuthEnv = process.env): boolean {
   if (isProductionDeployment(env) || isProductionDatabaseHost(env)) {

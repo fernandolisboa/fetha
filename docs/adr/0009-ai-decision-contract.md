@@ -36,9 +36,9 @@ An analysis may also be of a set: a research of the ideas "Obter sugestões" re-
 on demand, over engine artifacts only, one call at the user's click, never automatic. See
 docs/adr/0076.
 
-## Amendment (2026-12-22, ADR-0094)
+## Amendment (2026-12-22, ADR-0095)
 
 Conversations are now part of the AI layer, beside the on-demand analyses: the model may ask for
 reads from a closed list of tools, and the rule that it never produces numbers is checked over
 everything a conversation has read. A chat reply does not follow the analysis output contract. See
-docs/adr/0094.
+docs/adr/0095.

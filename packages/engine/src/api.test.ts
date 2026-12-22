@@ -11,6 +11,14 @@ import {
   backtestProgressStatuses,
   candleForms,
   capabilityVocabularies,
+  chartDirections,
+  chartFigureKinds,
+  chartOutcomeThresholds,
+  chartOutcomeVerdicts,
+  chartReadingDirections,
+  chartReadingKinds,
+  chartReadingThresholds,
+  chartSwingKinds,
   closeReasonKinds,
   companyFundamentalsFlags,
   companyFundamentalsStatuses,
@@ -62,6 +70,13 @@ import {
   unsizeableReasons,
   volatilitySources,
   type AssetReading,
+  type ChartDirection,
+  type ChartFigureKind,
+  type ChartOutcomeVerdict,
+  type ChartReadingKind,
+  type ChartReadingOutcomes,
+  type ChartReadings,
+  type ChartSwingKind,
   type BacktestProgress,
   type BacktestProgressStatus,
   type Capabilities,
@@ -144,6 +159,7 @@ import {
   type UnsizeableReason,
   type VolatilitySource,
 } from "./api";
+import { normalCdf } from "./internal/black-scholes";
 
 type EngineMethod = keyof Engine;
 
@@ -166,6 +182,8 @@ describe("engine public interface", () => {
       | "score"
       | "impliedVolatilityIndex"
       | "assetReading"
+      | "chartReadings"
+      | "chartReadingOutcomes"
       | "proposeRebalance"
       | "priceForexOperation"
       | "markForexAccount"
@@ -208,6 +226,12 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["assetReading"]>>().toEqualTypeOf<
       Promise<Result<AssetReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["chartReadings"]>>().toEqualTypeOf<
+      Promise<Result<ChartReadings>>
+    >();
+    expectTypeOf<ReturnType<Engine["chartReadingOutcomes"]>>().toEqualTypeOf<
+      Promise<Result<ChartReadingOutcomes>>
     >();
     expectTypeOf<ReturnType<Engine["proposeRebalance"]>>().toEqualTypeOf<
       Promise<Result<RebalanceProposal>>
@@ -513,6 +537,54 @@ describe("closed vocabularies", () => {
     expect(decisionOriginKinds).toEqual(["signal", "manual"]);
   });
 
+  it("enumerates chart reading vocabularies, each kind with the way it is read", () => {
+    expectTypeOf<(typeof chartDirections)[number]>().toEqualTypeOf<ChartDirection>();
+    expect(chartDirections).toEqual(["up", "down"]);
+    expectTypeOf<(typeof chartSwingKinds)[number]>().toEqualTypeOf<ChartSwingKind>();
+    expect(chartSwingKinds).toEqual(["high", "low"]);
+    expectTypeOf<(typeof chartReadingKinds)[number]>().toEqualTypeOf<ChartReadingKind>();
+    expect(chartReadingDirections).toEqual({
+      support_test: "up",
+      resistance_test: "down",
+      breakout_up: "up",
+      breakout_down: "down",
+      upswing_retracement: "up",
+      downswing_retracement: "down",
+      head_and_shoulders: "down",
+      inverse_head_and_shoulders: "up",
+      double_top: "down",
+      double_bottom: "up",
+    });
+    expect(chartReadingKinds).toEqual(Object.keys(chartReadingDirections));
+    expectTypeOf<(typeof chartFigureKinds)[number]>().toEqualTypeOf<ChartFigureKind>();
+    expect(chartFigureKinds).toEqual(chartReadingKinds.slice(6));
+    expectTypeOf<(typeof chartOutcomeVerdicts)[number]>().toEqualTypeOf<ChartOutcomeVerdict>();
+    expect(chartOutcomeVerdicts).toEqual([
+      "better_than_ordinary",
+      "no_difference",
+      "worse_than_ordinary",
+      "insufficient_sample",
+    ]);
+  });
+
+  it("derives the sessions a chart reading needs and the critical value of its outcomes", () => {
+    const t = chartReadingThresholds;
+    // Lookback, then the last swing's confirmation deadline past the session it is known at, then
+    // how long a confirmed figure holds, then the ranges a jump on the first of those is judged by.
+    expect(t.requiredSessions).toBe(
+      t.lookbackSessions +
+        (t.figureConfirmationSessions - t.swingSessions) +
+        t.figureHoldingSessions +
+        t.priceJumpRangeSessions,
+    );
+    const comparisons = chartReadingKinds.length * chartOutcomeThresholds.horizons.length;
+    const falseEdge = 2 * (1 - normalCdf(Number(chartOutcomeThresholds.criticalValue)));
+    expect(falseEdge * comparisons).toBeCloseTo(
+      1 - Number(chartOutcomeThresholds.familyConfidence),
+      4,
+    );
+  });
+
   it("enumerates implied volatility index methods and capability vocabularies", () => {
     expectTypeOf<
       (typeof impliedVolatilityIndexMethods)[number]
@@ -678,6 +750,11 @@ describe("closed vocabularies", () => {
     ["impliedVolatilityIndexMethods", impliedVolatilityIndexMethods],
     ["capabilityVocabularies", capabilityVocabularies],
     ["trendLabels", trendLabels],
+    ["chartDirections", chartDirections],
+    ["chartReadingKinds", chartReadingKinds],
+    ["chartFigureKinds", chartFigureKinds],
+    ["chartSwingKinds", chartSwingKinds],
+    ["chartOutcomeVerdicts", chartOutcomeVerdicts],
     ["momentumLabels", momentumLabels],
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],
