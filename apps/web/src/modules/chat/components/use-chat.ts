@@ -1,21 +1,34 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { loadChatPanelAction, openChatConversationAction } from "../actions";
 import { followExchange } from "../follow";
 import { initialPanelState, panelReducer, panelView } from "../panel-state";
 import { askChatQuestion, readChatStream } from "../stream-reader";
 import type { ChatSubject } from "../types";
+import { takeOverPanel } from "./open-panel";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function useChat(screen: ChatSubject) {
   const [state, dispatch] = useReducer(panelReducer, screen, initialPanelState);
   const [open, setOpen] = useState(false);
+  // Set when another panel of the page took over, so closing this one leaves the focus there.
+  const superseded = useRef(false);
   const following = useRef(new Set<string>());
   const asked = useRef(0);
   const mounted = useRef(false);
+
+  // The builder's and a plan's legs change under an open panel.
+  if (JSON.stringify(state.screen) !== JSON.stringify(screen)) {
+    dispatch({ type: "screen_changed", screen });
+  }
+
+  const supersede = useCallback(() => {
+    superseded.current = true;
+    setOpen(false);
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
@@ -35,6 +48,8 @@ export function useChat(screen: ChatSubject) {
   function onOpenChange(next: boolean) {
     setOpen(next);
     if (next) {
+      superseded.current = false;
+      takeOverPanel(supersede);
       dispatch({ type: "opened" });
       void load();
     }
@@ -141,6 +156,7 @@ export function useChat(screen: ChatSubject) {
     state,
     view: panelView(state),
     open,
+    superseded,
     onOpenChange,
     dispatch,
     send,

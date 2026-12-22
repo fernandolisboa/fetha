@@ -36,7 +36,7 @@ import { LegsTable } from "./legs-table";
 import { PayoffChart } from "./payoff-chart";
 import { RiskNotice } from "./risk-notice";
 import { StatBlocks } from "./stat-blocks";
-import type { BuilderChain, BuilderLeg } from "./types";
+import type { BuilderChain, BuilderLeg, OperationChatButton } from "./types";
 
 const EMPTY_BUILDER_CHAIN: BuilderChain = { series: [], spot: null };
 
@@ -104,6 +104,8 @@ export function OperationBuilderForm({
   initialStructureId,
   initialLegs = [],
   backdated = null,
+  ChatButton,
+  refillKey = null,
 }: {
   structures: Structure[];
   hasRiskProfile: boolean;
@@ -111,6 +113,9 @@ export function OperationBuilderForm({
   initialStructureId?: string;
   initialLegs?: ContemplatedLeg[];
   backdated?: { paperPortfolios: { id: string; name: string }[]; bounds: BackdatedBounds } | null;
+  ChatButton?: OperationChatButton;
+  // Names the chat answer the initial legs came from; a new one fills the form again.
+  refillKey?: string | null;
 }) {
   const router = useRouter();
   const [structureId, setStructureId] = useState(
@@ -121,13 +126,14 @@ export function OperationBuilderForm({
   const structure = structures.find((candidate) => candidate.id === structureId) ?? structures[0];
   const [underlying, setUnderlying] = useState(initialUnderlying);
   const [chain, setChain] = useState<BuilderChain>(EMPTY_BUILDER_CHAIN);
-  const [legs, setLegs] = useState<BuilderLeg[]>(() => {
-    if (!structure) return [];
-    const templates = legsForStructure(structure, initialUnderlying);
-    return structure.id === initialStructureId
-      ? withInitialLegs(templates, initialLegs)
-      : templates;
-  });
+  function filledLegs(filled: Structure): BuilderLeg[] {
+    const templates = legsForStructure(filled, initialUnderlying);
+    return filled.id === initialStructureId ? withInitialLegs(templates, initialLegs) : templates;
+  }
+  const [legs, setLegs] = useState<BuilderLeg[]>(() => (structure ? filledLegs(structure) : []));
+  // The underlying the legs belong to: the field changes with every keystroke, the legs on blur.
+  const [legsUnderlying, setLegsUnderlying] = useState(initialUnderlying);
+  const [draftLegs, setDraftLegs] = useState<ContemplatedLeg[] | null>(null);
   const [pricing, setPricing] = useState<OperationPricing | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -135,17 +141,36 @@ export function OperationBuilderForm({
   const [pending, setPending] = useState(false);
   const pricingRequestId = useRef(0);
   const chainRequestId = useRef(0);
+  const [filledKey, setFilledKey] = useState(refillKey);
+
+  // The chat's "Montar no simulador" followed from the builder itself. The form is refilled in
+  // place rather than remounted, which would close the open conversation.
+  if (refillKey !== filledKey) {
+    setFilledKey(refillKey);
+    const filled = structures.find((candidate) => candidate.id === initialStructureId) ?? structure;
+    if (refillKey !== null && filled) {
+      setStructureId(filled.id);
+      setUnderlying(initialUnderlying);
+      setLegsUnderlying(initialUnderlying);
+      setLegs(filledLegs(filled));
+      setPricing(null);
+      setSavedId(null);
+      setPriceError(null);
+      setSaveError(null);
+    }
+  }
 
   // A builder opened from an asset page (`?ticker=`) starts with that underlying's chain, the
   // same load a blur on the field triggers.
   useEffect(() => {
+    pricingRequestId.current += 1;
     if (!tickerSchema.safeParse(initialUnderlying).success) return;
     const requestId = chainRequestId.current + 1;
     chainRequestId.current = requestId;
     void loadChainAction(initialUnderlying).then((loaded) => {
       if (chainRequestId.current === requestId) setChain(loaded);
     });
-  }, [initialUnderlying]);
+  }, [initialUnderlying, refillKey]);
 
   // Any edit invalidates whatever pricing request is still in flight:
   // without this, a slow response from a leg set the user has
@@ -171,6 +196,8 @@ export function OperationBuilderForm({
 
   async function loadUnderlying(nextUnderlying: string) {
     setUnderlying(nextUnderlying);
+    setLegsUnderlying(nextUnderlying);
+    if (nextUnderlying !== legsUnderlying) setDraftLegs(null);
     resetPricingState();
     if (!structure) return;
     setLegs(legsForStructure(structure, nextUnderlying));
@@ -340,6 +367,12 @@ export function OperationBuilderForm({
   }
 
   const readyLegs = readyToPrice(legs);
+  // Picking another expiry empties the other legs for a moment: the chat keeps the last complete
+  // set, so an open conversation is not lost on the way.
+  if (readyLegs && JSON.stringify(readyLegs) !== JSON.stringify(draftLegs)) {
+    setDraftLegs(readyLegs);
+  }
+  const chatDraft = tickerSchema.safeParse(legsUnderlying).success ? draftLegs : null;
   const showNoRiskProfileChip = pricing
     ? pricing.notes.some((note) => note.code === "no_risk_profile")
     : !hasRiskProfile;
@@ -404,6 +437,15 @@ export function OperationBuilderForm({
         ) : null}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {ChatButton && chatDraft && (
+            <ChatButton
+              subject={{
+                kind: "draft_operation",
+                ticker: legsUnderlying,
+                draft: { legs: chatDraft, recipeId: null },
+              }}
+            />
+          )}
           {backdated && (
             <BackdatedSimulationDialog
               source={{

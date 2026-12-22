@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { tickerSchema } from "@fetha/contracts";
 
 import { requireUser } from "@/modules/auth";
-import { getMyChatStructureLot } from "@/modules/chat";
+import { ChatPanelButton, getMyChatStructureLot } from "@/modules/chat";
 import { getMyResearchIdeaLot } from "@/modules/decisions";
 import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
 import { getDb } from "@/db/client";
@@ -62,6 +62,8 @@ export default async function NewOperationPage({
     <div className="flex flex-col gap-6 px-5 py-8">
       <PageHeader overline={t.builder.overline} headline={t.builder.title} />
       <OperationBuilderForm
+        ChatButton={ChatPanelButton}
+        refillKey={typeof conversa === "string" ? conversa : null}
         structures={structures}
         hasRiskProfile={riskProfile !== null}
         initialUnderlying={ticker.success ? ticker.data : ""}

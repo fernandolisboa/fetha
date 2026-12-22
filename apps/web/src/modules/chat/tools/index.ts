@@ -1,9 +1,11 @@
+import { compareOperationTool } from "./compare-operation";
 import { computeIndicatorsTool } from "./compute-indicators";
 import { listOptionsTool } from "./list-options";
 import { priceStructureTool } from "./price-structure";
 import { readAssetTool } from "./read-asset";
 import { readFilingsAndNewsTool } from "./read-filings-and-news";
 import { readFundamentalsTool } from "./read-fundamentals";
+import { readOperationTool } from "./read-operation";
 import { readOptionTool } from "./read-option";
 import { readPriceHistoryTool } from "./read-price-history";
 import type { ChatToolDefinition } from "./tool";
@@ -18,4 +20,6 @@ export const chatTools: readonly ChatToolDefinition[] = [
   priceStructureTool,
   readFilingsAndNewsTool,
   readFundamentalsTool,
+  readOperationTool,
+  compareOperationTool,
 ];

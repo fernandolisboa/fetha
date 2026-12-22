@@ -11,7 +11,8 @@ import { createAnthropicChatClient, type AnthropicMessagesApi } from "./anthropi
 import type { PastAnsweredExchange } from "./chat-repository";
 import { askChat, type AskChatDeps, type ChatRepositoryPort } from "./chat-service";
 import type { ChatToolDefinition } from "./tools/tool";
-import type { AskChatBody } from "./types";
+import { chatTools } from "./tools";
+import type { AskChatBody, ChatSubject } from "./types";
 
 // The provider's documented cache, replayed over the adapter's real request bodies: an entry is
 // written only at a breakpoint, holds the exact prefix up to it, and is read by looking back at
@@ -89,6 +90,7 @@ const readAsset: ChatToolDefinition = {
       ticker: "PETR4",
       facts: { close: "R$ 38,42" },
       sessions: [{ ticker: "PETR4", session: sessionDateSchema.parse("2026-12-21") }],
+      assumedPrices: [],
       structure: null,
     }),
 };
@@ -112,7 +114,13 @@ const answer = (text: string) => ({
 });
 
 // Three questions ten minutes apart, each reading `rounds` times before it answers.
-async function conversation(rounds = [2, 2, 2]) {
+async function conversation(
+  rounds = [2, 2, 2],
+  {
+    subject = { kind: "asset", ticker: "PETR4" },
+    tools = [readAsset],
+  }: { subject?: ChatSubject; tools?: readonly ChatToolDefinition[] } = {},
+) {
   const cache = new PromptCache();
   const calls: { question: number; blocks: Block[]; read: number }[] = [];
   const history: PastAnsweredExchange[] = [];
@@ -120,7 +128,7 @@ async function conversation(rounds = [2, 2, 2]) {
   let question = 0;
   const replies = rounds.flatMap((count, index) => [
     ...Array.from({ length: count }, () => toolRound),
-    answer(`Resposta ${"abc"[index] ?? ""}: R$ 38,42.`),
+    answer(`Resposta ${"abc"[index] ?? ""}${count === 0 ? "" : ": R$ 38,42"}.`),
   ]);
   const api: AnthropicMessagesApi = {
     beta: {
@@ -137,7 +145,7 @@ async function conversation(rounds = [2, 2, 2]) {
   const summary = {
     id: "c",
     title: "t",
-    subject: { kind: "asset" as const, ticker: "PETR4" },
+    subject,
     lastAskedAt: new Date(clock),
   };
   const newestClose = sessionDateSchema.parse("2026-12-21");
@@ -154,11 +162,18 @@ async function conversation(rounds = [2, 2, 2]) {
       });
     },
     answeredExchanges: () => Promise.resolve([...history]),
+    questionsAskedUnder: () => Promise.resolve(history.map((past) => past.question)),
     recordCall: () => Promise.resolve(),
     recordTimeout: () => Promise.resolve(),
     settle: (input) => {
       if (input.status !== "answered") throw new Error(`failed: ${input.reason}`);
-      history.push({ question: asked, reply: input.reply, newestClose, reads: input.facts });
+      history.push({
+        question: asked,
+        reply: input.reply,
+        newestClose,
+        reads: input.facts,
+        assumedPrices: input.assumedPrices,
+      });
       return Promise.resolve(true);
     },
     getConversation: () => Promise.resolve(null),
@@ -172,9 +187,13 @@ async function conversation(rounds = [2, 2, 2]) {
     db: null as unknown as Database,
     repository,
     readSubject: (subject) =>
-      Promise.resolve({ subject: { ...subject, underlying: "PETR4" }, newestClose }),
+      Promise.resolve({
+        subject,
+        facts: { kind: subject.kind, ticker: subject.ticker, underlying: "PETR4" },
+        newestClose,
+      }),
     openModel: () => Promise.resolve({ status: "ok", client }),
-    tools: [readAsset],
+    tools,
     now: () => new Date(clock),
   };
   const body: AskChatBody = {
@@ -194,7 +213,26 @@ async function conversation(rounds = [2, 2, 2]) {
 // Tools, then the system prompt.
 const STABLE_BLOCKS = 2;
 
+async function firstRequest(subject: ChatSubject): Promise<Block[]> {
+  const [call] = await conversation([0], { subject, tools: chatTools });
+  if (!call) throw new Error("no call was made");
+  return call.blocks;
+}
+
 describe("prompt cache layout", () => {
+  it("shares the tools and instructions between conversations on different subjects", async () => {
+    const asset = await firstRequest({ kind: "asset", ticker: "PETR4" });
+    const operation = await firstRequest({
+      kind: "held_operation",
+      ticker: "PETR4",
+      id: "operation-1",
+    });
+    const stable = chatTools.length + 1;
+    expect(chatTools).toHaveLength(10);
+    expect(operation.slice(0, stable)).toEqual(asset.slice(0, stable));
+    expect(operation[stable]).not.toEqual(asset[stable]);
+  });
+
   it("reads the history a later question shares, and everything inside a question", async () => {
     const calls = await conversation();
     expect(calls.map((call) => call.question)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]);

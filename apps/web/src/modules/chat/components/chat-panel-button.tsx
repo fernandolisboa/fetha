@@ -1,14 +1,17 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { t } from "../strings";
+import { subjectLabel, t } from "../strings";
+import { subjectKey } from "../subject-key";
 import type { ChatSubject } from "../types";
 import { ChatPanel } from "./chat-panel";
+import { holdPageForPanel } from "./open-panel";
 import { useChat } from "./use-chat";
 
 const PHONE_QUERY = "(max-width: 767px)";
@@ -30,11 +33,28 @@ const PANEL_CLASS_NAME = [
   "data-[side=right]:md:studio:bottom-[calc(var(--shell-status-height)+env(safe-area-inset-bottom))]",
 ].join(" ");
 
-export function ChatPanelButton({ subject }: { subject: ChatSubject }) {
-  return <ChatPanelRoot key={`${subject.kind}:${subject.ticker}`} subject={subject} />;
+interface ChatPanelButtonProps {
+  subject: ChatSubject;
+  // The page's own decision form for the subject, offered under the last answer.
+  decision?: ReactNode;
+  // Tells apart the buttons of a list: what names this object besides its subject.
+  label?: string;
+  size?: "default" | "sm";
+  // Icon only, for table rows.
+  compact?: boolean;
 }
 
-function ChatPanelRoot({ subject }: { subject: ChatSubject }) {
+export function ChatPanelButton(props: ChatPanelButtonProps) {
+  return <ChatPanelRoot key={subjectKey(props.subject)} {...props} />;
+}
+
+function ChatPanelRoot({
+  subject,
+  decision,
+  label,
+  size = "default",
+  compact = false,
+}: ChatPanelButtonProps) {
   const chat = useChat(subject);
   const composer = useRef<HTMLTextAreaElement>(null);
   const phone = useSyncExternalStore(
@@ -42,15 +62,29 @@ function ChatPanelRoot({ subject }: { subject: ChatSubject }) {
     () => window.matchMedia(PHONE_QUERY).matches,
     () => false,
   );
+  const accessibleName = label === undefined ? undefined : t.askAbout(subjectLabel(subject), label);
 
-  // globals.css reads it to make the page give up the panel's width.
   useEffect(() => {
     if (!chat.open) return;
-    document.documentElement.dataset.chatOpen = "";
-    return () => {
-      delete document.documentElement.dataset.chatOpen;
-    };
+    return holdPageForPanel(document.documentElement);
   }, [chat.open]);
+
+  const trigger = compact ? (
+    <SheetTrigger
+      render={<Button variant="outline" size="icon-sm" className="max-md:size-11" />}
+      aria-label={accessibleName ?? t.button}
+    >
+      <MessageSquare aria-hidden />
+    </SheetTrigger>
+  ) : (
+    <SheetTrigger
+      render={<Button variant="outline" size={size} className="max-md:h-11" />}
+      aria-label={accessibleName}
+    >
+      <MessageSquare aria-hidden />
+      {t.button}
+    </SheetTrigger>
+  );
 
   return (
     <Sheet
@@ -59,17 +93,22 @@ function ChatPanelRoot({ subject }: { subject: ChatSubject }) {
       modal={phone}
       disablePointerDismissal={!phone}
     >
-      <SheetTrigger render={<Button variant="outline" className="max-md:h-11" />}>
-        <MessageSquare aria-hidden />
-        {t.button}
-      </SheetTrigger>
+      {compact ? (
+        <Tooltip>
+          <TooltipTrigger render={trigger} />
+          <TooltipContent>{t.button}</TooltipContent>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       <SheetContent
         overlay={phone}
         showCloseButton={false}
         initialFocus={composer}
+        finalFocus={() => !chat.superseded.current}
         className={PANEL_CLASS_NAME}
       >
-        <ChatPanel chat={chat} composerRef={composer} />
+        <ChatPanel chat={chat} composerRef={composer} decision={decision} />
       </SheetContent>
     </Sheet>
   );

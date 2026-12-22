@@ -27,6 +27,7 @@ export const readFilingsAndNewsTool = defineTool({
       ok: true,
       ticker,
       sessions: [],
+      assumedPrices: [],
       structure: null,
       facts: {
         ticker,

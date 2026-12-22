@@ -242,6 +242,7 @@ export {
   factAt,
   checkAnalysisCitations,
   checkProseCitations,
+  figuresIn,
   type AnalysisCitationCheck,
   type AnalysisConfidenceLevel,
   type AnalysisFact,

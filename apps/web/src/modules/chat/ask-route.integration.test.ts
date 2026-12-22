@@ -3,7 +3,7 @@ import type {
   BetaMessage,
   MessageCreateParamsNonStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { tickerSchema } from "@fetha/contracts";
+import { sessionDateSchema, tickerSchema } from "@fetha/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,6 +21,7 @@ vi.mock("next/server", async (importOriginal) => ({
 import { POST } from "@/app/api/chat/questions/route";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
+import { seedStockOperation } from "@/db/test/held-operation";
 import { readBetterAuthSecret } from "@/lib/secret-box";
 import { AiSettingsRepository } from "@/modules/ai-models/ai-settings-repository";
 import { openVerificationLink } from "@/modules/auth/registration-test-support";
@@ -32,6 +33,7 @@ import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/
 import { latestIngestedSession } from "@/modules/market-data";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
 import { candles, ingestionRuns } from "@/modules/market-data/schema";
+import { OperationsRepository } from "@/modules/portfolio";
 
 import {
   deleteChatConversationAction,
@@ -346,5 +348,123 @@ describe("POST /api/chat/questions", () => {
     const statuses: number[] = [];
     for (let i = 0; i < 11; i += 1) statuses.push((await post(body())).status);
     expect(statuses).toEqual([...Array.from({ length: 10 }, () => 409), 429]);
+  });
+});
+
+// Calls read_operation with `input` on each question, then says nothing with a figure.
+function operationModel(input: () => unknown) {
+  const results: string[] = [];
+  vi.spyOn(Anthropic.Beta.Messages.prototype, "create").mockImplementation(((
+    params: MessageCreateParamsNonStreaming,
+  ) => {
+    const last = params.messages.at(-1)?.content;
+    const answered = Array.isArray(last)
+      ? last.find((block) => block.type === "tool_result")
+      : undefined;
+    if (!answered) {
+      return Promise.resolve(
+        message(
+          [{ type: "tool_use", id: "tu_op", name: "read_operation", input: input() }],
+          "tool_use",
+        ),
+      );
+    }
+    results.push(JSON.stringify(answered));
+    return Promise.resolve(said("Pronto."));
+  }) as never);
+  return results;
+}
+
+describe("POST /api/chat/questions on an operation", () => {
+  async function ownerWithOperations() {
+    const owner = await signedInUser();
+    const held = await seedStockOperation(getDb(), owner, TICKER, [
+      {
+        side: "buy",
+        quantity: 100,
+        price: "30.00",
+        session: sessionDateSchema.parse(marketSession),
+      },
+    ]);
+    const contemplated = await new OperationsRepository(getDb(), owner).save({
+      structureId: "stock",
+      underlying: TICKER,
+      legs: [{ role: "stock", side: "buy", ticker: TICKER, quantity: 100 }] as never,
+      session: marketSession,
+      netPremiumCentavos: -384_200 as never,
+      maxLossCentavos: null,
+      maxGainCentavos: null,
+      breachedLimits: [],
+    });
+    const heldSubject = {
+      kind: "held_operation" as const,
+      ticker: TICKER,
+      id: held.operationId,
+    };
+    const contemplatedSubject = {
+      kind: "contemplated_operation" as const,
+      ticker: TICKER,
+      id: contemplated.id,
+    };
+    return { owner, heldSubject, contemplatedSubject };
+  }
+
+  const ask = async (overrides: Partial<AskChatBody>) =>
+    settledOf(await eventsOf(await post(body(overrides))));
+
+  const typed = () => ({ prices: [{ ticker: TICKER, price: "40.10" }] });
+  const UNWRITTEN = "Only a price the investor wrote in this conversation can be used.";
+
+  it("refuses user A a question about user B's operations", async () => {
+    const b = await ownerWithOperations();
+    const a = await signedInUser();
+    currentHeaders = a.headers;
+    const results = operationModel(() => ({}));
+
+    for (const theirs of [b.heldSubject, b.contemplatedSubject]) {
+      const response = await post(body({ subject: theirs }));
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toEqual({ code: "not_found" });
+    }
+    expect(results).toEqual([]);
+    await expect(
+      getDb().select().from(chatExchanges).where(eq(chatExchanges.userId, a.id)),
+    ).resolves.toEqual([]);
+  });
+
+  it("takes a typed price in the conversation that wrote it, and refuses it in another", async () => {
+    const mine = await ownerWithOperations();
+    const results = operationModel(typed);
+
+    const first = await ask({ subject: mine.heldSubject, question: `${TICKER} a 40,10, saio?` });
+    expect(results.at(-1)).not.toContain(UNWRITTEN);
+    expect(first.exchange.state).toMatchObject({
+      status: "answered",
+      assumedPrices: [{ ticker: TICKER, price: "40.1", origin: "typed" }],
+    });
+
+    await ask({ subject: mine.heldSubject, question: "E agora?" });
+    expect(results.at(-1)).toContain(UNWRITTEN);
+  });
+
+  it("refuses a price written before the newest close", async () => {
+    const mine = await ownerWithOperations();
+    const results = operationModel(typed);
+    const conversations = await eventsOf(
+      await post(body({ subject: mine.heldSubject, question: `${TICKER} a 40,10` })),
+    );
+    const [accepted] = conversations;
+    if (accepted?.type !== "accepted") throw new Error("the question was not accepted");
+    const conversationId = accepted.conversation.id;
+
+    await ask({ conversationId, subject: mine.heldSubject, question: "E agora?" });
+    expect(results.at(-1)).not.toContain(UNWRITTEN);
+
+    await getDb()
+      .update(chatExchanges)
+      .set({ newestClose: "2000-01-03" })
+      .where(eq(chatExchanges.conversationId, conversationId));
+    await ask({ conversationId, subject: mine.heldSubject, question: "E depois?" });
+    expect(results.at(-1)).toContain(UNWRITTEN);
   });
 });

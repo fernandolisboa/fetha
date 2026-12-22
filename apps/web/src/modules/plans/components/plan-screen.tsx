@@ -3,7 +3,7 @@ import { StructureLessonLink } from "@/modules/learning/client";
 import { catalog } from "@/modules/strategies";
 
 import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
-import { PlanAdjuster } from "./plan-adjuster";
+import { PlanAdjuster, type PlanChatButton } from "./plan-adjuster";
 
 // The plan screen (ticket #379): summary paragraph, then everything drag-to-adjust (ticket
 // #380) made editable — numbers, orders, the payoff chart, rules and the save button — in
@@ -13,10 +13,12 @@ export function PlanScreen({
   outcome,
   riskLimitCentavos,
   input,
+  ChatButton,
 }: {
   outcome: Extract<BuildPlanOutcome, { status: "ok" }>;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
+  ChatButton?: PlanChatButton;
 }) {
   const lessonHref = lessonHrefForStructure(outcome.plan.structureId);
   const structureName =
@@ -26,7 +28,12 @@ export function PlanScreen({
     <div className="flex flex-col gap-6">
       <p className="text-[15px] text-pretty">{outcome.plan.summary}</p>
       <StructureLessonLink href={lessonHref} name={structureName} />
-      <PlanAdjuster outcome={outcome} riskLimitCentavos={riskLimitCentavos} input={input} />
+      <PlanAdjuster
+        outcome={outcome}
+        riskLimitCentavos={riskLimitCentavos}
+        input={input}
+        ChatButton={ChatButton}
+      />
     </div>
   );
 }

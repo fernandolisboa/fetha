@@ -1,4 +1,4 @@
-import { sessionDateSchema } from "@fetha/contracts";
+import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -29,6 +29,12 @@ const NOW = new Date("2026-12-22T15:00:00Z");
 const SESSION = sessionDateSchema.parse("2026-12-21");
 const STRUCTURE = { underlying: "PETR4", structureId: "stock", name: "Ação", legs: [] };
 const createdEmails: string[] = [];
+const ASSUMED = {
+  ticker: "PETR4",
+  price: decimalStringSchema.parse("38.2"),
+  origin: "typed" as const,
+  close: { price: decimalStringSchema.parse("37.5"), session: SESSION },
+};
 
 afterEach(async () => {
   sessionUser = null;
@@ -99,9 +105,11 @@ async function answer(
         ticker: "PETR4",
         sessions: [{ ticker: "PETR4", session: SESSION }],
         facts: { close: "R$ 1,00" },
+        assumedPrices: [ASSUMED],
       },
     ],
     sessions: [{ ticker: "PETR4", session: SESSION }],
+    assumedPrices: [ASSUMED],
     now: NOW,
     status: "answered",
     reply: "Resposta.",
@@ -138,6 +146,7 @@ describe("ChatRepository", () => {
       model: "Claude Sonnet 5.6",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
       sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+      assumedPrices: [ASSUMED],
       builder: {
         href: `/carteira/nova-operacao?conversa=${reserved.exchangeId}`,
         structure: "Ação",
@@ -158,9 +167,11 @@ describe("ChatRepository", () => {
           ticker: "PETR4",
           sessions: [{ ticker: "PETR4", session: SESSION }],
           facts: { session: "21/12/2026", close: "R$ 1,00", nested: { zz: "a", b: ["c"] } },
+          assumedPrices: [],
         },
       ],
       sessions: [],
+      assumedPrices: [],
       now: NOW,
       status: "answered",
       reply: "Resposta.",
@@ -185,6 +196,7 @@ describe("ChatRepository", () => {
         usageId: reserved.usageId,
         facts: [],
         sessions: [],
+        assumedPrices: [],
         now: NOW,
         status: "failed",
         reason: "timeout",
@@ -226,6 +238,7 @@ describe("ChatRepository", () => {
       usageId: reserved.usageId,
       facts: [],
       sessions: [],
+      assumedPrices: [],
       now: NOW,
       status: "failed",
       reason: "timeout",
@@ -338,6 +351,7 @@ describe("chat tenant isolation", () => {
         usageId: theirs.usageId,
         facts: [],
         sessions: [],
+        assumedPrices: [],
         now: NOW,
         status: "answered",
         reply: "de outra pessoa",
@@ -401,5 +415,92 @@ describe("chat tenant isolation", () => {
     expect(tables.chat_conversations).toMatchObject([{ id: mine.conversation.id }]);
     expect(tables.chat_exchanges).toMatchObject([{ question: "minha" }]);
     expect(tables.chat_usage).toMatchObject([{ userId: a.owner.id }]);
+  });
+});
+
+const draftSubject = (quantity: number) => ({
+  kind: "draft_operation" as const,
+  ticker: "PETR4",
+  draft: {
+    legs: [{ role: "stock", side: "buy", ticker: "PETR4", quantity }] as never,
+    recipeId: null,
+  },
+});
+
+describe("ChatRepository: operation subjects", () => {
+  it.each([
+    { kind: "held_operation" as const, ticker: "PETR4", id: "operation-1" },
+    { kind: "suggestion" as const, ticker: "PETR4", id: "suggestion-1" },
+    draftSubject(100),
+  ])("stores a $kind and reads it back", async (subject) => {
+    const { repository } = await repositoryOfNewUser();
+    const { conversation } = ok(await repository.reserve(question({ subject })));
+    expect(conversation.subject).toEqual(subject);
+    await expect(repository.findConversation(conversation.id)).resolves.toMatchObject({
+      subject,
+    });
+  });
+
+  it("replaces a draft with the one of a later question, and nothing else", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const first = ok(await repository.reserve(question({ subject: draftSubject(100) })));
+    await answer(repository, first);
+    const conversationId = first.conversation.id;
+    const second = ok(
+      await repository.reserve(question({ conversationId, subject: draftSubject(200) })),
+    );
+    expect(second.conversation.subject).toEqual(draftSubject(200));
+
+    const held = { kind: "held_operation" as const, ticker: "PETR4", id: "operation-1" };
+    const stored = ok(await repository.reserve(question({ subject: held })));
+    await answer(repository, stored);
+    const again = ok(
+      await repository.reserve(
+        question({ conversationId: stored.conversation.id, subject: draftSubject(200) }),
+      ),
+    );
+    expect(again.conversation.subject).toEqual(held);
+  });
+
+  it("keeps the assumed prices of an answer and of its reads", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await answer(repository, reserved);
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.exchanges[0]?.state).toMatchObject({ assumedPrices: [ASSUMED] });
+    await expect(repository.answeredExchanges(reserved.conversation.id)).resolves.toMatchObject([
+      { assumedPrices: [ASSUMED], reads: [{ assumedPrices: [ASSUMED] }] },
+    ]);
+  });
+
+  it("lists the questions of one conversation asked under one close, answered or not", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    const older = sessionDateSchema.parse("2026-12-18");
+    const first = ok(
+      await a.repository.reserve(question({ question: "PETR4 a 30", newestClose: older })),
+    );
+    await answer(a.repository, first);
+    const conversationId = first.conversation.id;
+    const failed = ok(
+      await a.repository.reserve(question({ conversationId, question: "PETR4 a 38,20" })),
+    );
+    await a.repository.settle({
+      exchangeId: failed.exchangeId,
+      usageId: failed.usageId,
+      facts: [],
+      sessions: [],
+      assumedPrices: [],
+      now: NOW,
+      status: "failed",
+      reason: "timeout",
+    });
+    ok(await a.repository.reserve(question({ question: "outra conversa a 99" })));
+
+    await expect(a.repository.questionsAskedUnder(conversationId, SESSION)).resolves.toEqual([
+      "PETR4 a 38,20",
+    ]);
+    await expect(a.repository.questionsAskedUnder(conversationId, null)).resolves.toEqual([]);
+    await expect(b.repository.questionsAskedUnder(conversationId, SESSION)).resolves.toEqual([]);
   });
 });

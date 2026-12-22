@@ -1104,9 +1104,32 @@ analysis subject of a set rather than an object, with its own contract, `researc
 _Avoid_: recommendation, report, insight, opinion
 
 **Conversation** (pt-BR: _Conversa_):
-A chat between a user and Fetha about one asset or option, its subject (ADR-0095). Renamed and
-deleted by its user; never scored and no analysis.
+A chat between a user and Fetha about one subject (ADR-0095). Renamed and deleted by its user;
+never scored and no analysis.
 _Avoid_: thread, session (a trading day), chat log
+
+**Conversation subject**:
+What a conversation is about: an asset, an option, a held operation, a contemplated operation (a
+saved plan is one), a suggestion or a draft operation (ADR-0097). The first two are named by ticker,
+the next three by the id their own module gives them, read again at every question; a conversation
+keeps its subject.
+_Avoid_: context (the block a question carries), topic, object
+
+**Draft operation as subject** (pt-BR: _Operação na tela_):
+The legs being put together in the builder, or in a plan nobody saved, as a conversation's subject.
+The legs on the screen replace the stored ones at each question, while the underlying is the same.
+_Avoid_: unsaved operation as a fourth operation kind, contemplated operation (a saved one)
+
+**Typed price** (pt-BR: _Preço digitado_):
+A price the investor wrote in a question of a conversation, used by the engine as a quote for that
+reading only; never market data, never checked against the market, and good until the next close
+(ADR-0097).
+_Avoid_: live price, quote (the engine's own input), manual price (a fill entered by hand)
+
+**Estimated price** (pt-BR: _Preço estimado_):
+What the engine gives an option at the typed price of its underlying with the implied volatility of
+its last close, when the investor typed none for the option (ADR-0097).
+_Avoid_: fair value (the model price at the close), current price
 
 **Exchange**:
 One question of a conversation and what came of it: the facts the tools read and the reply, or the

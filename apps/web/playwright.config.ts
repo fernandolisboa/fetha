@@ -64,8 +64,9 @@ const radarSpecs = [
 const fundamentalsSpecs = ["fundamentals.spec.ts"];
 
 // Asks twice about the same close as the CI-seeded owner: an owner spec's nightly run can read a
-// newer session in between, which expires the first answer's figures (docs/adr/0095).
-const chatSpecs = ["chat.spec.ts"];
+// newer session in between, which expires the first answer's figures (docs/adr/0095). The one on
+// operations seeds the radar row too, so it also waits for the radar specs.
+const chatSpecs = ["chat.spec.ts", "chat-operation.spec.ts"];
 
 // Signs the owner in once and ingests every session the suite reads
 // (e2e/owner.setup.ts), so no spec depends on another one's ingestion and
@@ -108,7 +109,7 @@ export default defineConfig({
     {
       name: "chat",
       testMatch: chatSpecs,
-      dependencies: [setup, "owner"],
+      dependencies: [setup, "owner", "radar"],
     },
     {
       name: "default",

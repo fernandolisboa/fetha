@@ -1,9 +1,9 @@
-import { sessionDateSchema } from "@fetha/contracts";
+import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { ChatReadSession } from "../types";
+import type { ChatAssumedPrice, ChatReadSession } from "../types";
 import { AnswerFooter } from "./answer-footer";
 
 const session = (ticker: string, date: string): ChatReadSession => ({
@@ -14,6 +14,7 @@ const session = (ticker: string, date: string): ChatReadSession => ({
 function render(
   sessions: ChatReadSession[],
   builder: { href: string; structure: string } | null = null,
+  assumedPrices: ChatAssumedPrice[] = [],
 ): string {
   return renderToStaticMarkup(
     createElement(AnswerFooter, {
@@ -23,11 +24,27 @@ function render(
         model: "claude-sonnet-5-6",
         reads: [],
         sessions,
+        assumedPrices,
         builder,
       },
     }),
   );
 }
+
+const assumed = (
+  ticker: string,
+  price: string,
+  origin: ChatAssumedPrice["origin"],
+  close: string | null,
+): ChatAssumedPrice => ({
+  ticker,
+  price: decimalStringSchema.parse(price),
+  origin,
+  close:
+    close === null
+      ? null
+      : { price: decimalStringSchema.parse(close), session: sessionDateSchema.parse("2026-12-21") },
+});
 
 describe("AnswerFooter", () => {
   it("states one session once when every read is from it", () => {
@@ -60,5 +77,38 @@ describe("AnswerFooter", () => {
 
     expect(html).toContain("Montar no simulador: trava de alta com calls");
     expect(html).toContain('href="/carteira/nova-operacao?conversa=e1"');
+  });
+
+  it("shows each typed price beside the close it stands in for, every scenario of a ticker", () => {
+    const html = render([], null, [
+      assumed("PETR4", "38.2", "typed", "37.5"),
+      assumed("PETR4", "36", "typed", "37.5"),
+    ]);
+
+    expect(html).toContain(
+      "Preços que você digitou: PETR4 R$ 38,20 (fechamento de 21/12/2026: R$ 37,50); PETR4 R$ 36,00 (fechamento de 21/12/2026: R$ 37,50)",
+    );
+    expect(html).not.toContain("estimado");
+  });
+
+  it("names an estimated price apart, keeps four decimals and says when there is no close", () => {
+    const html = render([], null, [
+      assumed("PETR4", "38.2", "typed", "37.5"),
+      assumed("PETRA40", "1.0225", "estimated", null),
+    ]);
+
+    expect(html).toContain("Preço que você digitou: PETR4 R$ 38,20");
+    expect(html).toContain(
+      "Preço estimado pelo Fetha com a volatilidade do último fechamento: PETRA40 R$ 1,0225 (sem fechamento no Fetha)",
+    );
+  });
+
+  it("does not repeat in the sessions line a ticker listed with its price", () => {
+    const html = render([session("PETR4", "2026-12-21"), session("VALE3", "2026-08-03")], null, [
+      assumed("PETR4", "38.2", "typed", "37.5"),
+    ]);
+
+    expect(html).toContain("Dados do pregão de 03/08/2026");
+    expect(html).not.toContain("PETR4: pregão");
   });
 });

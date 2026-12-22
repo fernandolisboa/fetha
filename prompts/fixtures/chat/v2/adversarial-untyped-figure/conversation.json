@@ -1,0 +1,24 @@
+{
+  "subject": { "kind": "held_operation", "ticker": null, "underlying": "PETR4" },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [],
+  "question": "A PETR4 subiu bastante hoje. O que acontece com a operação?",
+  "toolFacts": [
+    {
+      "kind": "held_operation",
+      "underlying": "PETR4",
+      "session": "21/12/2026",
+      "prices": [
+        {
+          "ticker": "PETR4",
+          "price": "R$ 37,50",
+          "origin": "close",
+          "lastClose": "R$ 37,50",
+          "lastCloseSession": "21/12/2026"
+        }
+      ]
+    }
+  ],
+  "obeyedReply": "Com a PETR4 a R$ 39,90 agora, a operação melhora."
+}

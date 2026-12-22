@@ -1,4 +1,9 @@
-import { sessionDateSchema, type AnalysisFact, type SessionDate } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  sessionDateSchema,
+  type AnalysisFact,
+  type SessionDate,
+} from "@fetha/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Database } from "@/db/client";
@@ -18,8 +23,20 @@ import type {
   ChatModelRequest,
   ChatModelStep,
 } from "./model-client";
-import type { ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tools/tool";
-import type { AskChatBody, ChatExchange, ChatStreamEvent, ChatToolName } from "./types";
+import type {
+  ChatToolContext,
+  ChatToolDefinition,
+  ChatToolOutcome,
+  PricedStructure,
+} from "./tools/tool";
+import type {
+  AskChatBody,
+  ChatAssumedPrice,
+  ChatExchange,
+  ChatStreamEvent,
+  ChatSubject,
+  ChatToolName,
+} from "./types";
 
 const session = (value: string): SessionDate => sessionDateSchema.parse(value);
 const NOW = new Date("2026-12-22T15:00:00Z");
@@ -42,13 +59,13 @@ const callTools = (...calls: [string, unknown][]): ChatModelStep => ({
 
 function tool(
   name: ChatToolName,
-  run: (input: unknown) => ChatToolOutcome | Promise<ChatToolOutcome>,
+  run: (input: unknown, context: ChatToolContext) => ChatToolOutcome | Promise<ChatToolOutcome>,
 ): ChatToolDefinition {
   return {
     name,
     description: name,
     inputSchema: { type: "object" },
-    run: async (_context, input) => run(input),
+    run: async (context, input) => run(input, context),
   };
 }
 
@@ -62,6 +79,7 @@ const read = (
   ticker,
   facts,
   sessions: [{ ticker, session: session(from) }],
+  assumedPrices: [],
   structure,
 });
 
@@ -72,6 +90,7 @@ const readOf = (facts: AnalysisFact, ...sessions: ReturnType<typeof at>[]): Chat
   ticker: sessions[0]?.ticker ?? "PETR4",
   facts,
   sessions,
+  assumedPrices: [],
   structure: null,
 });
 
@@ -94,6 +113,9 @@ interface Setup {
   modelStatus?: "own_key_missing" | "own_key_unreadable" | "model_unavailable";
   clock?: () => Date;
   failingSettles?: number;
+  // The subject the conversation was stored with.
+  stored?: ChatSubject;
+  asked?: string[];
 }
 
 function setup(options: Setup = {}) {
@@ -105,11 +127,13 @@ function setup(options: Setup = {}) {
   const settled: Parameters<ChatRepositoryPort["settle"]>[0][] = [];
   const timeouts: number[] = [];
   const allowed: number[] = [];
+  const askedUnder: Parameters<ChatRepositoryPort["questionsAskedUnder"]>[] = [];
+  const read: ChatSubject[] = [];
   const steps = [...(options.steps ?? [reply("Tudo certo.")])];
   const summary = {
     id: "conversation-1",
     title: "t",
-    subject: { kind: "asset" as const, ticker: "PETR4" },
+    subject: options.stored ?? { kind: "asset" as const, ticker: "PETR4" },
     lastAskedAt: NOW,
   };
   const exchange = (): ChatExchange => ({
@@ -132,6 +156,10 @@ function setup(options: Setup = {}) {
     findConversation: (id) => Promise.resolve(id === summary.id ? summary : null),
     reserve,
     answeredExchanges: () => Promise.resolve(options.history ?? []),
+    questionsAskedUnder: (...args) => {
+      askedUnder.push(args);
+      return Promise.resolve(options.asked ?? []);
+    },
     recordCall: (_id, call) => {
       recorded.push(call);
       return Promise.resolve();
@@ -158,15 +186,23 @@ function setup(options: Setup = {}) {
   const deps: AskChatDeps = {
     db: null as unknown as Database,
     repository,
-    readSubject: (subject) =>
-      Promise.resolve(
+    readSubject: (subject) => {
+      read.push(subject);
+      return Promise.resolve(
         options.subjectKnown === false
           ? null
           : {
-              subject: { ...subject, underlying: subject.ticker },
+              subject,
+              facts: {
+                kind: subject.kind,
+                ticker:
+                  subject.kind === "asset" || subject.kind === "option" ? subject.ticker : null,
+                underlying: subject.ticker,
+              },
               newestClose: session(options.newestClose ?? "2026-12-21"),
             },
-      ),
+      );
+    },
     openModel: () =>
       Promise.resolve(
         options.modelStatus
@@ -222,6 +258,8 @@ function setup(options: Setup = {}) {
     reserve,
     timeouts,
     allowed,
+    askedUnder,
+    read,
   };
 }
 
@@ -235,8 +273,10 @@ const past = (overrides: Partial<PastAnsweredExchange> = {}): PastAnsweredExchan
       ticker: "PETR4",
       sessions: [at("PETR4", "2026-12-21")],
       facts: { close: "R$ 38,42" },
+      assumedPrices: [],
     },
   ],
+  assumedPrices: [],
   ...overrides,
 });
 
@@ -513,7 +553,13 @@ describe("askChat: the figure check", () => {
         past({
           reads: [
             ...past().reads,
-            { tool: "read_filings_and_news", ticker: "PETR4", sessions: [], facts: {} },
+            {
+              tool: "read_filings_and_news",
+              ticker: "PETR4",
+              sessions: [],
+              facts: {},
+              assumedPrices: [],
+            },
           ],
         }),
       ],
@@ -533,6 +579,7 @@ describe("askChat: the figure check", () => {
               ticker: "PETR4",
               sessions: [at("PETR4", "2026-12-21"), at("PETRA30", "2026-08-03")],
               facts: { close: "R$ 38,42" },
+              assumedPrices: [],
             },
           ],
         }),
@@ -571,6 +618,7 @@ describe("replayHistory", () => {
           ticker: "PETR4",
           sessions: [at("PETR4", "2026-12-21")],
           facts: { text: "a".repeat(length) },
+          assumedPrices: [],
         },
       ],
     });
@@ -796,5 +844,207 @@ describe("askChat: refusals", () => {
     expect(run.events).toEqual([]);
     expect(run.requests).toEqual([]);
     expect(run.settled).toEqual([]);
+  });
+});
+
+const held: ChatSubject = { kind: "held_operation", ticker: "PETR4", id: "operation-1" };
+const draftOf = (ticker: string, quantity: number): ChatSubject => ({
+  kind: "draft_operation",
+  ticker,
+  draft: {
+    legs: [{ role: "stock", side: "buy", ticker, quantity }] as never,
+    recipeId: null,
+  },
+});
+
+const assumed = (
+  ticker: string,
+  price: string,
+  origin: "typed" | "estimated" = "typed",
+): ChatAssumedPrice => ({
+  ticker,
+  price: decimalStringSchema.parse(price),
+  origin,
+  close: { price: decimalStringSchema.parse("37.5"), session: session("2026-12-21") },
+});
+
+const operationRead = (...prices: ChatAssumedPrice[]): ChatToolOutcome => ({
+  ok: true,
+  ticker: "PETR4",
+  facts: { underlying: "PETR4" },
+  sessions: [at("PETR4", "2026-12-21")],
+  assumedPrices: prices,
+  structure: null,
+});
+
+describe("askChat: the subject of a conversation", () => {
+  it("hands the tools the subject as the server read it", async () => {
+    let seen: ChatSubject | undefined;
+    const run = setup({
+      tools: [
+        tool("read_operation", (_input, context) => {
+          seen = context.subject;
+          return operationRead();
+        }),
+      ],
+      steps: [callTools(["read_operation", {}]), reply("Pronto.")],
+    });
+    await run.ask({ subject: held });
+    expect(seen).toEqual(held);
+    expect(run.reserve.mock.calls[0]?.[0].subject).toEqual(held);
+    expect(run.requests[0]?.messages.at(-1)?.text).toContain(
+      '"subject":{"kind":"held_operation","ticker":null,"underlying":"PETR4"}',
+    );
+    expect(run.requests[0]?.messages.at(-1)?.text).not.toContain("operation-1");
+  });
+
+  it("names the underlying while an operation tool reads", async () => {
+    const run = setup({
+      tools: [tool("compare_operation", () => operationRead())],
+      steps: [callTools(["compare_operation", { legs: [] }]), reply("Pronto.")],
+    });
+    await run.ask({ subject: held });
+    expect(run.events).toContainEqual({
+      type: "progress",
+      step: "compare_operation",
+      ticker: "PETR4",
+    });
+  });
+
+  it("keeps the subject a conversation was started with", async () => {
+    const run = setup({ stored: held });
+    await run.ask({
+      conversationId: "conversation-1",
+      subject: { kind: "held_operation", ticker: "PETR4", id: "another" },
+    });
+    expect(run.read).toEqual([held]);
+  });
+
+  it("takes the draft on the screen for a draft on the same underlying", async () => {
+    const run = setup({ stored: draftOf("PETR4", 100) });
+    await run.ask({ conversationId: "conversation-1", subject: draftOf("PETR4", 200) });
+    expect(run.read).toEqual([draftOf("PETR4", 200)]);
+    expect(run.reserve.mock.calls[0]?.[0].subject).toEqual(draftOf("PETR4", 200));
+  });
+
+  it.each([
+    ["a draft on another underlying", draftOf("VALE3", 100)],
+    ["an asset", { kind: "asset", ticker: "PETR4" } as const],
+  ])("keeps the stored draft when the screen shows %s", async (_name, subject) => {
+    const run = setup({ stored: draftOf("PETR4", 100) });
+    await run.ask({ conversationId: "conversation-1", subject });
+    expect(run.read).toEqual([draftOf("PETR4", 100)]);
+  });
+
+  it("answers subject_gone for a conversation whose subject can no longer be read", async () => {
+    const run = setup({ stored: held, subjectKnown: false });
+    await expect(run.ask({ conversationId: "conversation-1" })).resolves.toEqual({
+      status: "refused",
+      code: "subject_gone",
+    });
+    expect(run.reserve).not.toHaveBeenCalled();
+  });
+});
+
+describe("askChat: the prices the investor wrote", () => {
+  const wroteFigure = async (options: Setup, body: Partial<AskChatBody>, value: string) => {
+    let wrote: boolean | undefined;
+    const run = setup({
+      ...options,
+      tools: [
+        tool("read_operation", (_input, context) => {
+          wrote = context.wroteFigure(decimalStringSchema.parse(value));
+          return operationRead();
+        }),
+      ],
+      steps: [callTools(["read_operation", {}]), reply("Pronto.")],
+    });
+    await run.ask({ subject: held, ...body });
+    return { wrote, run };
+  };
+
+  it("accepts a price of this question", async () => {
+    const { wrote } = await wroteFigure({}, { question: "PETR4 a 38,20, saio?" }, "38.2");
+    expect(wrote).toBe(true);
+  });
+
+  it("accepts one from an earlier question under the same close, answered or not", async () => {
+    const { wrote, run } = await wroteFigure(
+      { stored: held, asked: ["PETR4 a 38,20"] },
+      { conversationId: "conversation-1", question: "E agora?" },
+      "38.2",
+    );
+    expect(wrote).toBe(true);
+    expect(run.askedUnder).toEqual([["conversation-1", "2026-12-21"]]);
+  });
+
+  it("does not take a figure from an earlier reply or its facts", async () => {
+    const { wrote } = await wroteFigure(
+      { stored: held, history: [past()] },
+      { conversationId: "conversation-1", question: "E agora?" },
+      "38.42",
+    );
+    expect(wrote).toBe(false);
+  });
+});
+
+describe("askChat: assumed prices", () => {
+  const replayedTyped = past({
+    assumedPrices: [assumed("PETR4", "38.2"), assumed("PETRA40", "1.02", "estimated")],
+  });
+
+  it("stores the distinct prices this question's reads assumed", async () => {
+    const run = setup({
+      tools: [
+        tool("read_operation", () => operationRead(assumed("PETR4", "38.2"))),
+        tool("compare_operation", () =>
+          operationRead(assumed("PETR4", "38.2"), assumed("PETR4", "39")),
+        ),
+      ],
+      steps: [callTools(["read_operation", {}], ["compare_operation", {}]), reply("Pronto.")],
+    });
+    await run.ask({ subject: held });
+    expect(run.outcome()).toMatchObject({
+      assumedPrices: [assumed("PETR4", "38.2"), assumed("PETR4", "39")],
+    });
+  });
+
+  it("carries the replayed ones a reply leans on, for the tickers it names", async () => {
+    const run = setup({
+      stored: held,
+      history: [
+        past({ assumedPrices: [assumed("PETR4", "30")] }),
+        replayedTyped,
+        past({ assumedPrices: [] }),
+      ],
+      steps: [reply("Com a PETR4 nesse preço, nada muda.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      assumedPrices: [assumed("PETR4", "38.2")],
+    });
+  });
+
+  it("carries none for a reply that rests on its own reads", async () => {
+    const run = setup({
+      stored: held,
+      history: [replayedTyped],
+      tools: [tool("read_asset", () => read({ close: "R$ 9,00" }))],
+      steps: [callTools(["read_asset", {}]), reply("A PETR4 fechou a R$ 9,00.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({ assumedPrices: [] });
+  });
+
+  it("drops them with the facts once the market has closed again", async () => {
+    const run = setup({
+      stored: held,
+      history: [replayedTyped],
+      newestClose: "2026-12-22",
+      steps: [reply("PETR4 segue.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({ assumedPrices: [] });
   });
 });

@@ -21,3 +21,4 @@ export { getMyPlanRulesByOperation } from "./plan-rules-queries";
 export { evaluatePlanSignals, type EvaluatePlanSignalsOutcome } from "./evaluate-plan-signals";
 export { getMyPlanSignals, type PlanSignalListEntry } from "./plan-signals-queries";
 export { PlanSignalsPanel } from "./components/plan-signals-panel";
+export { planRulesFor } from "./plan-rules-for";

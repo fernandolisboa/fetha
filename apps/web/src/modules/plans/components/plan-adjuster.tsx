@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import type { SessionDate, Ticker } from "@fetha/contracts";
+import { useRef, useState, type ComponentType } from "react";
+import type { ContemplatedLeg, SessionDate, Ticker } from "@fetha/contracts";
 import type { OperationPricing } from "@fetha/engine";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
@@ -55,6 +55,15 @@ import { SavePlanButton } from "./save-plan-button";
 
 type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
 
+// The chat button the page hands in: plans does not import chat.
+export type PlanChatButton = ComponentType<{
+  subject: {
+    kind: "draft_operation";
+    ticker: string;
+    draft: { legs: ContemplatedLeg[]; recipeId: string | null };
+  };
+}>;
+
 function legsOf(plan: Ok["plan"]): PlanDiffLeg[] {
   return plan.legs.map(({ leg }) => ({ role: leg.role, side: leg.side, ticker: leg.ticker }));
 }
@@ -97,10 +106,12 @@ export function PlanAdjuster({
   outcome,
   riskLimitCentavos,
   input,
+  ChatButton,
 }: {
   outcome: Ok;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
+  ChatButton?: PlanChatButton;
 }) {
   const [original] = useState<Ok>(outcome);
   const [current, setCurrent] = useState<Ok>(outcome);
@@ -615,6 +626,26 @@ export function PlanAdjuster({
           </Button>
         )}
       </section>
+
+      {ChatButton && (
+        <div>
+          <ChatButton
+            subject={{
+              kind: "draft_operation",
+              ticker: plan.underlying,
+              draft: {
+                legs: plan.legs.map(({ leg: { role, side, ticker, quantity } }) => ({
+                  role,
+                  side,
+                  ticker,
+                  quantity,
+                })),
+                recipeId: current.recipeId,
+              },
+            }}
+          />
+        </div>
+      )}
 
       <SavePlanButton
         input={input}

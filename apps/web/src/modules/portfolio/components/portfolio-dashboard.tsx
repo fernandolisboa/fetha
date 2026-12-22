@@ -281,6 +281,7 @@ function OperationsTable({
   model,
   decisionSlot,
   analysisSlot,
+  chatSlot,
   today,
   rollSessionDefault,
   paperSession = null,
@@ -288,6 +289,7 @@ function OperationsTable({
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
+  chatSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
   paperSession?: SessionDate | null;
@@ -384,6 +386,7 @@ function OperationsTable({
               <TableCell data-stack="full" className="text-right">
                 {operation.status === "open" && !pendingSettlement && (
                   <span className="inline-flex flex-wrap items-start justify-end gap-2">
+                    {chatSlot?.(operation.id)}
                     {analysisSlot?.(operation.id)}
                     {decisionSlot?.(operation.id)}
                     {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
@@ -485,6 +488,7 @@ export function PortfolioDashboard({
   model,
   decisionSlot,
   analysisSlot,
+  chatSlot,
   today,
   rollSessionDefault,
   paperSession = null,
@@ -492,6 +496,7 @@ export function PortfolioDashboard({
   model: PortfolioReadModel;
   decisionSlot?: OperationDecisionSlot;
   analysisSlot?: OperationDecisionSlot;
+  chatSlot?: OperationDecisionSlot;
   today: SessionDate;
   rollSessionDefault: SessionDate;
   paperSession?: SessionDate | null;
@@ -541,6 +546,7 @@ export function PortfolioDashboard({
               model={model}
               decisionSlot={decisionSlot}
               analysisSlot={analysisSlot}
+              chatSlot={chatSlot}
               today={today}
               rollSessionDefault={rollSessionDefault}
               paperSession={paperSession}

@@ -4,7 +4,7 @@ import {
   type AnalysisFact,
   type SessionDate,
 } from "@fetha/contracts";
-import { chatPrompt } from "@fetha/prompts";
+import { chatPrompt, type ChatSubjectFacts } from "@fetha/prompts";
 
 import type { Database } from "@/db/client";
 import { formatSessionDate } from "@/lib/format/date-time";
@@ -20,16 +20,24 @@ import type {
   ChatToolResult,
 } from "./model-client";
 import { storableFact, storableText, type StoredRead } from "./stored-read";
-import type { ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tools/tool";
+import type {
+  ChatToolContext,
+  ChatToolDefinition,
+  ChatToolOutcome,
+  PricedStructure,
+} from "./tools/tool";
+import { writtenFigures } from "./typed-figures";
 import {
   chatToolNames,
   type AskChatBody,
+  type ChatAssumedPrice,
   type ChatFailureReason,
   type ChatProgressStep,
   type ChatReadSession,
   type ChatRefusalCode,
   type ChatStreamEvent,
   type ChatSubject,
+  type ChatToolName,
 } from "./types";
 
 export const MAX_TOOL_ROUNDS = 6;
@@ -43,8 +51,13 @@ const OVER_LIMIT_ERROR = "Limite de leituras desta pergunta atingido. Responda c
 const UNKNOWN_TOOL_ERROR = "Essa ferramenta não existe.";
 const TOOL_FAILED_ERROR = "Não foi possível ler esses dados agora.";
 
+// Their progress line names the subject's underlying: the model gives them no ticker.
+const OPERATION_TOOLS: readonly ChatToolName[] = ["read_operation", "compare_operation"];
+
 export interface ChatSubjectData {
-  subject: { kind: ChatSubject["kind"]; ticker: string; underlying: string };
+  // As the server read it, and what the model is told of it.
+  subject: ChatSubject;
+  facts: ChatSubjectFacts;
   // The newest session in the market.
   newestClose: SessionDate | null;
 }
@@ -54,6 +67,7 @@ export type ChatRepositoryPort = Pick<
   | "findConversation"
   | "reserve"
   | "answeredExchanges"
+  | "questionsAskedUnder"
   | "recordCall"
   | "recordTimeout"
   | "settle"
@@ -123,6 +137,7 @@ function replayedExchange(past: PastAnsweredExchange, market: SessionDate | null
     newestClose: past.newestClose === null ? null : formatSessionDate(past.newestClose),
     facts: current ? past.reads.map(({ tool, ticker, facts }) => ({ tool, ticker, facts })) : null,
     reads: current ? past.reads : [],
+    assumedPrices: current ? past.assumedPrices : [],
   };
 }
 
@@ -181,8 +196,10 @@ export function replayHistory(
   messages: ChatMessage[];
   context: AnalysisFact[];
   facts: AnalysisFact[];
-  // The reads whose facts are sent, one group per exchange, oldest first.
+  // The reads whose facts are sent, one group per exchange, oldest first, and the prices assumed
+  // behind each of those exchanges.
   reads: StoredRead[][];
+  assumedPrices: ChatAssumedPrice[][];
 } {
   const exchanges = history.map((past) => replayedExchange(past, market));
   dropOldFacts(exchanges);
@@ -194,7 +211,28 @@ export function replayHistory(
     context: exchanges.flatMap((exchange) => [exchange.question, exchange.newestClose]),
     facts: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.facts])),
     reads: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.reads])),
+    assumedPrices: exchanges.flatMap((exchange) =>
+      exchange.facts === null ? [] : [exchange.assumedPrices],
+    ),
   };
+}
+
+// The prices printed under a reply: this question's and, when it leans on replayed reads, those of
+// the newest replayed group that assumed any, for the tickers it names.
+function assumedBehind(
+  reply: string,
+  replayed: readonly (readonly ChatAssumedPrice[])[],
+  reads: readonly StoredRead[],
+): ChatAssumedPrice[] {
+  const inherited = (replayed.findLast((group) => group.length > 0) ?? []).filter(({ ticker }) =>
+    names(reply, ticker),
+  );
+  const all = [...inherited, ...reads.flatMap((read) => read.assumedPrices)];
+  return [
+    ...new Map(
+      all.map((assumed) => [`${assumed.ticker}|${assumed.origin}|${assumed.price}`, assumed]),
+    ).values(),
+  ];
 }
 
 function progressTicker(input: unknown): string | null {
@@ -208,7 +246,7 @@ async function runCall(
   deps: AskChatDeps,
   call: ChatToolCall,
   tool: ChatToolDefinition | undefined,
-  now: Date,
+  context: ChatToolContext,
 ): Promise<ExecutedCall> {
   const failed = (content: string): ExecutedCall => ({
     name: call.name,
@@ -217,7 +255,7 @@ async function runCall(
   });
   if (!tool) return failed(UNKNOWN_TOOL_ERROR);
   try {
-    const ran = await tool.run({ db: deps.db, now }, call.input);
+    const ran = await tool.run(context, call.input);
     const outcome = ran.ok ? { ...ran, facts: storableFact(ran.facts) } : ran;
     return {
       name: tool.name,
@@ -245,8 +283,8 @@ function collect(gathered: Gathered, executed: readonly ExecutedCall[]): void {
   for (const { name, outcome } of executed) {
     const tool = chatToolNames.find((candidate) => candidate === name);
     if (!tool || !outcome?.ok) continue;
-    const { ticker, sessions, facts, structure } = outcome;
-    gathered.reads.push({ tool, ticker, sessions, facts });
+    const { ticker, sessions, facts, assumedPrices, structure } = outcome;
+    gathered.reads.push({ tool, ticker, sessions, facts, assumedPrices });
     if (structure) gathered.structures.push(structure);
   }
 }
@@ -273,6 +311,8 @@ interface Conversation {
   // the reply leaned on it.
   known: AnalysisFact[];
   replayed: AnalysisFact[];
+  subject: ChatSubjectData;
+  wroteFigure: ChatToolContext["wroteFigure"];
   usageId: string;
   deadline: number;
 }
@@ -333,8 +373,20 @@ async function converse(
               });
             }
             const tool = deps.tools.find((candidate) => candidate.name === call.name);
-            if (tool) progress(tool.name, progressTicker(call.input));
-            return runCall(deps, call, tool, now);
+            if (tool) {
+              progress(
+                tool.name,
+                OPERATION_TOOLS.includes(tool.name)
+                  ? conversation.subject.facts.underlying
+                  : progressTicker(call.input),
+              );
+            }
+            return runCall(deps, call, tool, {
+              db: deps.db,
+              now,
+              subject: conversation.subject.subject,
+              wroteFigure: conversation.wroteFigure,
+            });
           }),
         );
         calls += step.calls.length;
@@ -382,6 +434,15 @@ async function converse(
   }
 }
 
+// A conversation keeps its subject, except a draft, which follows the legs on the screen.
+function subjectOfQuestion(stored: ChatSubject, onScreen: ChatSubject): ChatSubject {
+  return stored.kind === "draft_operation" &&
+    onScreen.kind === "draft_operation" &&
+    onScreen.ticker === stored.ticker
+    ? onScreen
+    : stored;
+}
+
 export async function askChat(
   deps: AskChatDeps,
   body: AskChatBody,
@@ -394,16 +455,18 @@ export async function askChat(
   if (body.conversationId !== null) {
     const existing = await deps.repository.findConversation(body.conversationId);
     if (!existing) return refused("not_found");
-    subject = existing.subject;
+    subject = subjectOfQuestion(existing.subject, body.subject);
   }
   const subjectData = await deps.readSubject(subject);
-  if (!subjectData) return refused("not_found");
+  if (!subjectData) {
+    return refused(body.conversationId === null ? "not_found" : "subject_gone");
+  }
   const model = await deps.openModel(body.modelId);
   if (model.status !== "ok") return refused(model.status);
 
   const reserved = await deps.repository.reserve({
     conversationId: body.conversationId,
-    subject,
+    subject: subjectData.subject,
     question: body.question,
     newestClose: subjectData.newestClose,
     promptVersion: chatPrompt.version,
@@ -416,6 +479,7 @@ export async function askChat(
 
   const gathered: Gathered = { reads: [], structures: [], usedReplayedFacts: false };
   let replayed: StoredRead[][] = [];
+  let replayedPrices: ChatAssumedPrice[][] = [];
   const progress = (step: ChatProgressStep, ticker: string | null = null) => {
     onEvent({ type: "progress", step, ticker });
   };
@@ -427,6 +491,11 @@ export async function askChat(
       subjectData.newestClose,
     );
     replayed = past.reads;
+    replayedPrices = past.assumedPrices;
+    const asked = await deps.repository.questionsAskedUnder(
+      conversation.id,
+      subjectData.newestClose,
+    );
     const today = formatSessionDate(todaySaoPauloDate(startedAt));
     const newestClose =
       subjectData.newestClose === null ? null : formatSessionDate(subjectData.newestClose);
@@ -440,14 +509,16 @@ export async function askChat(
             role: "user",
             text: chatPrompt.renderQuestion({
               question: body.question,
-              subject: subjectData.subject,
+              subject: subjectData.facts,
               today,
               newestClose,
             }),
           },
         ],
-        known: [...past.context, today, newestClose, subjectData.subject, body.question],
+        known: [...past.context, today, newestClose, { ...subjectData.facts }, body.question],
         replayed: past.facts,
+        subject: subjectData,
+        wroteFigure: writtenFigures([body.question, ...asked]),
         usageId,
         deadline: startedAt.getTime() + QUESTION_DEADLINE_MS,
       },
@@ -472,6 +543,10 @@ export async function askChat(
         outcome.status === "answered"
           ? sessionsBehind(outcome.reply, [...(leansOnReplayed ? replayed : []), gathered.reads])
           : [],
+      assumedPrices:
+        outcome.status === "answered"
+          ? assumedBehind(outcome.reply, leansOnReplayed ? replayedPrices : [], gathered.reads)
+          : [],
       now: deps.now(),
       ...(outcome.status === "answered"
         ? { ...outcome, structure: structureFor(outcome.reply, gathered.structures) }
@@ -484,6 +559,7 @@ export async function askChat(
       ...settlement,
       facts: [],
       sessions: [],
+      assumedPrices: [],
       now: deps.now(),
       status: "failed",
       reason: "provider_error",

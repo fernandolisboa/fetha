@@ -1,5 +1,5 @@
 export { allowedDecisionKinds } from "./allowed-kinds";
-export { pricingFacts, readingFacts } from "./analysis-facts";
+export { genericFact, pricingFacts, readingFacts } from "./analysis-facts";
 export { AnalysisPanel } from "./components/analysis-panel";
 export { JournalTimeline } from "./components/journal-timeline";
 export { PaperTrackRecordPanel, TrackRecordPanel } from "./components/track-record-panel";

@@ -14,6 +14,7 @@ function outcome(structureId: string): Extract<BuildPlanOutcome, { status: "ok" 
       BuildPlanOutcome,
       { status: "ok" }
     >["plan"],
+    recipeId: "test-recipe",
     seriesByTicker: {},
     fingerprint: "fp",
     riskLimitCentavos: 10000,

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { getDb } from "@/db/client";
 import { requireUser } from "@/modules/auth";
+import { ChatPanelButton } from "@/modules/chat";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
   allowedDecisionKinds,
@@ -28,7 +29,7 @@ import {
 } from "@/modules/decisions";
 import { AnalysisDialog, DecisionBar } from "@/modules/decisions/client";
 import { formatBRL } from "@/lib/format/brl";
-import { formatDate, formatDateTime } from "@/lib/format/date-time";
+import { formatDate, formatDateTime, formatSessionDate } from "@/lib/format/date-time";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
   backdatedSessionBounds,
@@ -146,21 +147,44 @@ export default async function PortfolioPage({
     getMyAnalysisUsage(),
   ]);
 
+  const heldDecisionBar = (operation: { id: string; underlying: string }) => (
+    <DecisionBar
+      originKind="held_operation"
+      targetId={operation.id}
+      allowedKinds={allowedDecisionKinds({ kind: "held_operation" })}
+      defaultHorizon={heldDefaultHorizons.get(operation.id) ?? null}
+      defaultInstrument={operation.underlying}
+    />
+  );
+
   const heldOperationDecision = (operationId: string) => {
     const operation = heldOperations.get(operationId);
     if (!operation) return null;
     const latest = decisionsByHeldOperation.get(operationId);
     return (
       <span className="inline-flex flex-col items-end gap-1">
-        <DecisionBar
-          originKind="held_operation"
-          targetId={operation.id}
-          allowedKinds={allowedDecisionKinds({ kind: "held_operation" })}
-          defaultHorizon={heldDefaultHorizons.get(operation.id) ?? null}
-          defaultInstrument={operation.underlying}
-        />
+        {heldDecisionBar(operation)}
         {latest && <LatestDecision decision={latest} />}
       </span>
+    );
+  };
+
+  const heldTickers = (operationId: string) =>
+    portfolio.operations
+      .find((row) => row.operation.id === operationId)
+      ?.state?.legs.map((leg) => leg.ticker)
+      .join(" ") ?? "";
+
+  const heldOperationChat = (operationId: string) => {
+    const operation = heldOperations.get(operationId);
+    if (!operation) return null;
+    return (
+      <ChatPanelButton
+        compact
+        subject={{ kind: "held_operation", ticker: operation.underlying, id: operation.id }}
+        decision={heldDecisionBar(operation)}
+        label={`${formatSessionDate(operation.openedAt)} ${heldTickers(operation.id)}`}
+      />
     );
   };
 
@@ -257,6 +281,7 @@ export default async function PortfolioPage({
         model={portfolio}
         decisionSlot={heldOperationDecision}
         analysisSlot={heldOperationAnalysis}
+        chatSlot={heldOperationChat}
         today={today}
         rollSessionDefault={rollSessionDefault}
         paperSession={paperWindow ? paperBookingSession(paperWindow) : null}
@@ -288,6 +313,15 @@ export default async function PortfolioPage({
             <TableBody>
               {operations.map((operation) => {
                 const decision = decisionsByOperation.get(operation.id) ?? null;
+                const decisionBar = decision ? null : (
+                  <DecisionBar
+                    originKind="contemplated_operation"
+                    targetId={operation.id}
+                    allowedKinds={allowedDecisionKinds({ kind: "contemplated_operation" })}
+                    defaultHorizon={defaultHorizons.get(operation.id) ?? null}
+                    defaultInstrument={operation.underlying}
+                  />
+                );
                 return (
                   <TableRow key={operation.id}>
                     <TableCell data-stack="title" className="font-mono uppercase">
@@ -346,6 +380,16 @@ export default async function PortfolioPage({
                             </>
                           );
                         })()}
+                        <ChatPanelButton
+                          compact
+                          subject={{
+                            kind: "contemplated_operation",
+                            ticker: operation.underlying,
+                            id: operation.id,
+                          }}
+                          decision={decisionBar}
+                          label={formatDateTime(operation.createdAt)}
+                        />
                         <AnalysisDialog
                           subjectKind="contemplated_operation"
                           subjectId={operation.id}
@@ -353,17 +397,7 @@ export default async function PortfolioPage({
                           usage={analysisUsage}
                           available={analysisAvailable}
                         />
-                        {decision ? (
-                          <LatestDecision decision={decision} />
-                        ) : (
-                          <DecisionBar
-                            originKind="contemplated_operation"
-                            targetId={operation.id}
-                            allowedKinds={allowedDecisionKinds({ kind: "contemplated_operation" })}
-                            defaultHorizon={defaultHorizons.get(operation.id) ?? null}
-                            defaultInstrument={operation.underlying}
-                          />
-                        )}
+                        {decision ? <LatestDecision decision={decision} /> : decisionBar}
                       </span>
                     </TableCell>
                   </TableRow>
