@@ -140,8 +140,8 @@ const en = {
     nothing: "No reading holding on your assets.",
     unread: (count: number) =>
       count === 1
-        ? "1 asset of yours has not been read at this close yet. It joins the next nightly run."
-        : `${String(count)} assets of yours have not been read at this close yet. They join the next nightly run.`,
+        ? "1 asset of yours has not been read at this close yet. It joins the reading of the next close."
+        : `${String(count)} assets of yours have not been read at this close yet. They join the reading of the next close.`,
     isNew: "new",
     history: {
       no_difference: "history: no different from an ordinary session",
@@ -312,8 +312,8 @@ const ptBR: typeof en = {
     nothing: "Nenhuma leitura valendo nos seus ativos.",
     unread: (count) =>
       count === 1
-        ? "1 ativo seu ainda não foi lido neste fechamento. Entra na próxima rodada noturna."
-        : `${String(count)} ativos seus ainda não foram lidos neste fechamento. Entram na próxima rodada noturna.`,
+        ? "1 ativo seu ainda não foi lido neste fechamento. Entra na leitura do próximo fechamento."
+        : `${String(count)} ativos seus ainda não foram lidos neste fechamento. Entram na leitura do próximo fechamento.`,
     isNew: "nova",
     history: {
       no_difference: "histórico: não difere de um pregão comum",

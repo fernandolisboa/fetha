@@ -20,7 +20,6 @@ export const chartReadings = pgTable(
     asOf: timestamp("as_of", { withTimezone: true }).notNull(),
     reading: jsonb("reading").$type<ChartReadings>(),
     computedAt: timestamp("computed_at", { withTimezone: true }),
-    seededAt: timestamp("seeded_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.ticker, table.session] }),

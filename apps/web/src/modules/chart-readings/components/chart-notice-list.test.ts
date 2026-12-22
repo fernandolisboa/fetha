@@ -53,8 +53,11 @@ describe("ChartNoticeList", () => {
   });
 
   it.each([
-    [1, "1 ativo seu ainda não foi lido neste fechamento. Entra na próxima rodada noturna."],
-    [3, "3 ativos seus ainda não foram lidos neste fechamento. Entram na próxima rodada noturna."],
+    [1, "1 ativo seu ainda não foi lido neste fechamento. Entra na leitura do próximo fechamento."],
+    [
+      3,
+      "3 ativos seus ainda não foram lidos neste fechamento. Entram na leitura do próximo fechamento.",
+    ],
   ])("says that %i of the user's tickers are not read yet", (unread, line) => {
     expect(render([notice(0)], unread)).toContain(line);
   });

@@ -15,7 +15,6 @@ CREATE TABLE "chart_readings" (
 	"as_of" timestamp with time zone NOT NULL,
 	"reading" jsonb,
 	"computed_at" timestamp with time zone,
-	"seeded_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "chart_readings_ticker_session_pk" PRIMARY KEY("ticker","session")
 );
 --> statement-breakpoint

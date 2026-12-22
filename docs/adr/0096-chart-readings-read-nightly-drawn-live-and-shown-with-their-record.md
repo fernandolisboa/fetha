@@ -28,13 +28,13 @@ notice that reads like a signal would claim what the measurement denies.
    index, and is below the size ADR-0094 calibrated and at which the figures reach a sample. The
    outcomes never include a watched ticker outside the set, so a figure everyone sees does not depend
    on anyone's list. Readings are stored for that set and for every watched ticker. A stored reading
-   counts for a user only when the ticker entered their watchlist before the row was seeded
-   (`seeded_at`), so it would have been read for them anyway. Every other watched ticker, indexes
-   aside, is shown as not read yet. Without this rule Início would tell whether someone else watches
+   counts for a user only when the ticker entered their watchlist before the session's close, so it
+   would have been read for them anyway. Every other watched ticker, indexes aside, is shown as not
+   read yet and joins the next close, whichever of the night's runs seeded its row. Without this rule Início would tell whether someone else watches
    a ticker outside the set.
 4. **Two reference tables without `user_id`**, the radar's class: written only by the night, no entry
    point exposes a writer.
-   - `chart_readings` (`ticker`, `session`, `reading`, null while pending, `seeded_at`): deleted after
+   - `chart_readings` (`ticker`, `session`, `reading`, null while pending): deleted after
      7 days, since a reading can be recomputed from the candles.
    - `chart_reading_outcomes`, one row per session: the 30 outcomes, how many tickers, the dates covered
      and the engine version. Kept, about 2 KB a night. Occurrences are not stored.

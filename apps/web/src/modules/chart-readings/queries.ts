@@ -27,8 +27,8 @@ export interface ChartNotices {
 
 // What holds on the user's watchlist at the newest session read, newly started first. Only that
 // session's readings count, so one that stops holding is gone at the next close, and a ticker
-// whose newest candle is older gives none. A row seeded before the user started watching its
-// ticker exists because of someone else, so it does not count: the ticker is unread.
+// whose newest candle is older gives none. A ticker added after that close is
+// unread whether or not its row exists: the row would tell that someone else watches it.
 export const getMyChartNotices = cache(async (): Promise<ChartNotices> => {
   const db = getDb();
   const watchlist = await forCurrentUser(db, WatchlistRepository);
@@ -40,9 +40,9 @@ export const getMyChartNotices = cache(async (): Promise<ChartNotices> => {
     items.filter((item) => !isMarketIndex(item.ticker)).map((item) => [item.ticker, item.addedAt]),
   );
   const rows = await readingsAt(db, session, [...addedAt.keys()]);
-  const readings = rows.flatMap(({ reading, seededAt }) => {
+  const readings = rows.flatMap(({ reading, asOf }) => {
     const added = addedAt.get(reading.ticker);
-    return added && added <= seededAt ? [reading] : [];
+    return added && added < asOf ? [reading] : [];
   });
   const stored = await latestOutcomes(db);
   const notices = readings

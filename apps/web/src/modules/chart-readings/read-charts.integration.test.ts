@@ -19,6 +19,7 @@ import { ensureMonthlyPartition } from "@/modules/market-data/repositories/parti
 import { candles, corporateActionFactors, tradingSessions } from "@/modules/market-data/schema";
 import { buildChartReadingView, mostTradedTickers } from "@/modules/market-data";
 import { watchedTickersOfAnyUser, WatchlistRepository } from "@/modules/watchlist";
+import { watchlistItems } from "@/modules/watchlist/schema";
 
 import { chartReadingOutcomes, chartReadings } from "./schema";
 
@@ -109,6 +110,15 @@ async function signUp(label: string): Promise<CurrentUser> {
     .returning();
   if (!row) throw new Error("failed to insert test user");
   return row;
+}
+
+async function watchAfterClose(watcher: CurrentUser, session: string, added: Ticker[]) {
+  const list = new WatchlistRepository(getDb(), watcher);
+  for (const item of added) await list.add(item);
+  await getDb()
+    .update(watchlistItems)
+    .set({ addedAt: new Date(closeOfSession(session).getTime() + 60_000) })
+    .where(eq(watchlistItems.userId, watcher.id));
 }
 
 async function seedScenario(scenario: Scenario): Promise<void> {
@@ -332,10 +342,10 @@ describe("getMyChartNotices (#454)", () => {
     await clearChartTables();
     await readCharts(getDb(), { session: READ });
     const resultAfterAdding = async (added: Ticker[]) => {
-      const user = await signUp("late");
-      const list = new WatchlistRepository(getDb(), user);
-      for (const item of added) await list.add(item);
-      currentUser = user;
+      const late = await signUp("late");
+      await watchAfterClose(late, READ, added);
+      await readCharts(getDb(), { session: READ });
+      currentUser = late;
       return getMyChartNotices();
     };
 
@@ -349,10 +359,11 @@ describe("getMyChartNotices (#454)", () => {
     await clearChartTables();
     await readCharts(getDb(), { session: READ });
     const late = await signUp("unread");
-    const list = new WatchlistRepository(getDb(), late);
-    await list.add(BREAKING.ticker);
-    await list.add(STALE.ticker);
-    await list.add(tickerSchema.parse("IBOV11"));
+    await watchAfterClose(late, READ, [
+      BREAKING.ticker,
+      STALE.ticker,
+      tickerSchema.parse("IBOV11"),
+    ]);
     currentUser = late;
 
     expect(await getMyChartNotices()).toMatchObject({ read: 0, unread: 2 });

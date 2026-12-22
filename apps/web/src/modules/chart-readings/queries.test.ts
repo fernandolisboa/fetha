@@ -17,13 +17,13 @@ vi.mock("./chart-readings-repository", () => ({
 
 const { getMyChartNotices } = await import("./queries");
 
-const SEEDED = new Date("2026-12-21T23:00:00.000Z");
+const CLOSE = new Date("2026-12-21T21:00:00.000Z");
 const before = new Date("2026-12-01T00:00:00.000Z");
-const after = new Date("2026-12-22T00:00:00.000Z");
+const after = new Date("2026-12-21T21:30:00.000Z");
 
 const stored = (ticker: string, session = "2026-12-21") => ({
   reading: { ticker, session, holding: ["breakout_up"], started: [] },
-  seededAt: SEEDED,
+  asOf: CLOSE,
 });
 
 beforeEach(() => {
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe("getMyChartNotices", () => {
-  it("counts a stored reading only for a ticker watched before it was seeded", async () => {
+  it("counts a stored reading only for a ticker watched before the close", async () => {
     list.mockResolvedValue([
       { ticker: "AAAA3", addedAt: before },
       { ticker: "BBBB3", addedAt: after },
