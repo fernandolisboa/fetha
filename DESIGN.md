@@ -231,7 +231,16 @@ Equity curve in `--chart-stroke` with drawdown as a `--down` area below; distrib
 as `--surface-2` bars with the zero bin marked. Greeks by their tokens, never by `--up`/`--down`.
 Risk bands: within limit `--up`, near limit (≥ 80%) `--warning`, breach `--down`. Grid recessive
 (`--line-soft`), axis labels `--muted` 11px mono, direct labels only for extremes and break-evens.
-Never dual axes, never pie charts. A comparison of backtest runs draws each run's cumulative
+Never dual axes, never pie charts.
+
+Chart readings (ADR-0094) draw over the candles as 1px lines (a figure's outline 2px), one colour
+per group and never `--up`, `--down` or `--accent`, which would read as gain, loss or an action:
+support and resistance `--muted`, breakout `--ink`, Fibonacci `--greek-gamma`, head and shoulders
+`--greek-vega`, double top or bottom `--greek-theta`. Breakout levels, Fibonacci ratios and
+necklines are dashed. The lines never change the price scale and have no price line or crosshair
+marker; only levels, the breakout and the ratios are named on the price axis. A wrapping row of
+checkboxes with a colour swatch is both the legend and the way to hide a group, remembered in the
+browser. On the nominal price nothing is drawn and a line says why. A comparison of backtest runs draws each run's cumulative
 return (`equity / initialCapital − 1`) on one percentage axis, one line per run in `--series-1`,
 `--series-2`, `--series-3` in run order, with a dashed `--muted` zero line, a legend above, a
 direct label at each line's end and a crosshair tooltip; three runs at most, the size at which the
@@ -252,7 +261,10 @@ stays a plain inline message), RiskNotice (warning with the breached limit and t
 rule), DecisionBar, AnalysisPanel (thesis, counter-thesis, risks, invalidation, confidence,
 outlook, inputs cited, prompt version and model), CandleChart (`lightweight-charts`), SignalRow (strategy,
 instrument, evaluation time, late flag, proposal summary), StrategyEditor (closed vocabulary
-forms), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
+forms), ChartWithReadings (CandleChart plus the drawing legend), ChartReadingsPanel (name and
+state on the left, sentences and a 3-row track record per kind on the right; all neutral ink),
+ChartNoticeList (watchlist tab: ticker, sentence, `nova` chip, muted history, link; six rows, the
+rest behind a Collapsible), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
 declared limits), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio

@@ -315,6 +315,9 @@ describe("getMyChartNotices (#454)", () => {
       new Set([BREAKING.ticker]),
     );
     expect(await holdingBreakouts()).toEqual([[BREAKING.ticker, true]]);
+    expect(mine.notices.map((notice) => [notice.reading.ticker, notice.verdict])).toEqual(
+      mine.notices.map((notice) => [notice.ticker, "insufficient_sample"]),
+    );
 
     currentUser = userB;
     expect(new Set((await getMyChartNotices()).notices.map((n) => n.ticker))).toEqual(

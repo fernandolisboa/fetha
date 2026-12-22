@@ -5,9 +5,24 @@ import {
   CandlestickSeries,
   createChart,
   HistogramSeries,
+  LineSeries,
+  LineStyle,
+  type IChartApi,
   type UTCTimestamp,
 } from "lightweight-charts";
+import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
+
+export interface CandleDrawing {
+  id: string;
+  points: { session: SessionDate; price: DecimalString }[];
+  color: `--${string}`;
+  dashed: boolean;
+  width: 1 | 2;
+  title: string | null;
+}
+
+const NO_DRAWINGS: CandleDrawing[] = [];
 
 function resolvedToken(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -22,8 +37,15 @@ function toChartTime(session: string): UTCTimestamp {
   return (new Date(`${session}T00:00:00Z`).getTime() / 1000) as UTCTimestamp;
 }
 
-export function CandleChart({ candles }: { candles: Candle[] }) {
+export function CandleChart({
+  candles,
+  drawings = NO_DRAWINGS,
+}: {
+  candles: Candle[];
+  drawings?: CandleDrawing[];
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -78,10 +100,50 @@ export function CandleChart({ candles }: { candles: Candle[] }) {
       })),
     );
 
+    chartRef.current = chart;
     return () => {
+      chartRef.current = null;
       chart.remove();
     };
   }, [candles]);
+
+  // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) {
+      return;
+    }
+
+    const series = drawings.map((drawing) => {
+      const line = chart.addSeries(LineSeries, {
+        color: resolvedToken(drawing.color),
+        lineWidth: drawing.width,
+        lineStyle: drawing.dashed ? LineStyle.Dashed : LineStyle.Solid,
+        title: drawing.title ?? "",
+        lastValueVisible: drawing.title !== null,
+        priceLineVisible: false,
+        crosshairMarkerVisible: false,
+        autoscaleInfoProvider: () => null,
+      });
+      line.setData(
+        drawing.points.map((point) => ({
+          time: toChartTime(point.session),
+          value: Number(point.price),
+        })),
+      );
+      return line;
+    });
+
+    return () => {
+      // A chart already removed took its series with it.
+      if (chartRef.current !== chart) {
+        return;
+      }
+      for (const line of series) {
+        chart.removeSeries(line);
+      }
+    };
+  }, [candles, drawings]);
 
   return <div ref={containerRef} className="h-[420px] w-full" />;
 }

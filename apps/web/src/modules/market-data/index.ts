@@ -43,7 +43,7 @@ export {
   type CandleRow,
   type InstrumentSearchResult,
 } from "./repositories/candle-repository";
-export { CandleChart } from "./components/candle-chart";
+export { CandleChart, type CandleDrawing } from "./components/candle-chart";
 export { CandleFormToggle } from "./components/candle-form-toggle";
 export { marketDataStrings, t } from "./strings";
 export {

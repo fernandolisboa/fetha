@@ -42,6 +42,15 @@ test("add an asset, open its page, see its reading and the next steps", async ({
     await expect(reading.getByText(name, { exact: true })).toBeVisible();
   }
 
+  // The e2e database holds fewer sessions than a chart reading needs.
+  const chartReadings = page.locator("#leituras");
+  await expect(
+    chartReadings.getByRole("heading", { name: "Leituras do gráfico", exact: true }),
+  ).toBeVisible();
+  await expect(
+    chartReadings.getByText("Ainda não há histórico suficiente", { exact: false }),
+  ).toBeVisible();
+
   const nextSteps = page.locator('[data-tour="asset-next-steps"]');
   await expect(nextSteps.getByText("Está na sua watchlist", { exact: false })).toBeVisible();
   await expect(

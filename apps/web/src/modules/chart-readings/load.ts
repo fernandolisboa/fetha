@@ -30,6 +30,11 @@ export async function loadChartReadings(
 }
 
 // The track record the newest night stored, or null before the first one.
-export function loadChartOutcomes(db: Database) {
-  return latestOutcomes(db);
+export async function loadChartOutcomes(db: Database) {
+  try {
+    return await latestOutcomes(db);
+  } catch (error) {
+    console.error("chart outcomes read failed", safeDbErrorMessage(error));
+    return null;
+  }
 }

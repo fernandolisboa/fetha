@@ -4,6 +4,9 @@ export {
   type ChartDrawingGroup,
   type ChartDrawingLabel,
 } from "./drawings";
+export { ChartNoticesPanel } from "./components/chart-notices-panel";
+export { ChartReadingsPanel } from "./components/chart-readings-panel";
+export { ReadingsChart } from "./components/readings-chart";
 export { loadChartOutcomes, loadChartReadings } from "./load";
 export { getMyChartNotices, type ChartNotice, type ChartNotices } from "./queries";
 export { readCharts, type ReadChartsOutcome } from "./read-charts";

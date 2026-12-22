@@ -8,11 +8,16 @@ import { getDb } from "@/db/client";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
+import {
+  ChartReadingsPanel,
+  loadChartOutcomes,
+  loadChartReadings,
+  ReadingsChart,
+} from "@/modules/chart-readings";
 import { CompanyFundamentalsPanel, loadTickerFundamentals } from "@/modules/fundamentals";
 import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
-  CandleChart,
   CandleFormToggle,
   CompanyFilingsList,
   companyFilingsForInstrument,
@@ -76,6 +81,8 @@ export default async function InstrumentPage({
     onWatchlist,
     hasActiveStrategy,
     fundamentals,
+    chartReadings,
+    chartOutcomes,
   ] = await Promise.all([
     latestCandle(db, ticker),
     loadCandleSeries(db, ticker, form),
@@ -85,6 +92,8 @@ export default async function InstrumentPage({
     isOnMyWatchlist(ticker),
     isIndex ? Promise.resolve(false) : hasMyActiveDailyStrategy(),
     isIndex ? Promise.resolve(null) : loadTickerFundamentals(db, ticker),
+    isIndex ? Promise.resolve(null) : loadChartReadings(db, ticker),
+    isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
   ]);
   const preferences = await getPreferences();
 
@@ -150,10 +159,16 @@ export default async function InstrumentPage({
                   }))}
                 />
               ) : (
-                <CandleChart candles={seriesResult.value.candles} />
+                <ReadingsChart
+                  ticker={ticker}
+                  form={form}
+                  candles={seriesResult.value.candles}
+                  readings={chartReadings}
+                />
               )}
             </Panel>
           </div>
+          {!isIndex && <ChartReadingsPanel readings={chartReadings} outcomes={chartOutcomes} />}
           <div data-tour="asset-reading">
             <Panel title={t.reading.title}>
               <AssetReadingPanel reading={reading} isIndex={isIndex} />
