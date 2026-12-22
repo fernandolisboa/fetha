@@ -602,14 +602,33 @@ describe("read_option", () => {
     expect(outcome.ok && outcome.sessions).toEqual([]);
   });
 
-  it("does not price an expired series", async () => {
-    market.optionSeriesDetail.mockResolvedValue({ ...SERIES, strike: "30", expired: true });
-    market.optionSeriesHistory.mockResolvedValue([]);
+  const HISTORY = [
+    { session: "2026-12-10", close: "1.000000", underlyingClose: "29.000000" },
+    { session: "2026-12-11", close: null, underlyingClose: null },
+  ];
 
-    const result = facts(await tool("read_option").run(context, { ticker: "PETRA30" }));
+  it.each([
+    ["does not price an expired series", true],
+    ["dates the underlying of a live series without valuation by its history", false],
+  ])("%s", async (_name, expired) => {
+    market.latestCandle.mockResolvedValue(CANDLE);
+    market.optionSeriesDetail.mockResolvedValue({
+      ...SERIES,
+      strike: "30",
+      expired,
+      prices: [{ session: "2026-12-10", close: "1.000000", average: null, trades: 1 }],
+    });
+    market.optionSeriesHistory.mockResolvedValue(HISTORY);
+    priceOperationNow.mockResolvedValue(null);
 
-    expect(result.buyOneContract).toBeNull();
-    expect(priceOperationNow).not.toHaveBeenCalled();
+    const outcome = await tool("read_option").run(context, { ticker: "PETRA30" });
+
+    expect(facts(outcome).buyOneContract).toBeNull();
+    expect(priceOperationNow).toHaveBeenCalledTimes(expired ? 0 : 1);
+    expect(outcome.ok && outcome.sessions).toEqual([
+      { ticker: "PETRA30", session: "2026-12-10" },
+      { ticker: "PETR4", session: "2026-12-10" },
+    ]);
   });
 });
 

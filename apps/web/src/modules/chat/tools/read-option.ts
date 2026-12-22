@@ -53,11 +53,20 @@ export const readOptionTool = defineTool({
     const priced =
       series.prices.find((price) => price.close !== null || price.average !== null) ??
       series.lastTrade;
-    const underlyingShown = valuation !== null || history.some((point) => point.underlyingClose);
-    const underlyingCandle = underlyingShown ? await assetCandle(db, underlying) : null;
+    // Without a valuation the only underlying prices in the facts are the history's own.
+    const underlyingSession = valuation
+      ? (await assetCandle(db, underlying))?.session
+      : history
+          .flatMap((point) =>
+            point.underlyingClose && series.prices.some((price) => price.session === point.session)
+              ? [point.session]
+              : [],
+          )
+          .sort()
+          .at(-1);
     const sessions = [
       ...(priced ? [{ ticker, session: priced.session }] : []),
-      ...(underlyingCandle ? [{ ticker: underlying, session: underlyingCandle.session }] : []),
+      ...(underlyingSession ? [{ ticker: underlying, session: underlyingSession }] : []),
     ];
 
     return marketFacts(ticker, sessions, {
