@@ -7,6 +7,7 @@ import * as analysisV1 from "./analysis/v1";
 import * as analysisV2 from "./analysis/v2";
 import * as analysisV3 from "./analysis/v3";
 import * as chatV1 from "./chat/v1";
+import * as chatV2 from "./chat/v2";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
@@ -149,8 +150,19 @@ describe("released prompt versions", () => {
     ).toBe("c6944057ea1bbdc027c01000cc33f673495e12018a08239aea0900f6e6b6a2ad");
   });
 
-  it("new chat questions use chat@1", () => {
-    expect(chatPrompt.version).toBe(chatV1.version);
-    expect(chatPrompt.system).toBe(chatV1.system);
+  it("chat@2 is frozen", () => {
+    expect(chatV2.version).toBe("chat@2");
+    expect(createHash("sha256").update(chatV2.system).digest("hex")).toBe(
+      "52d643f41c70aff40f27170498a341d38cbfee0b6c3cb0cc3e3765bec2d579f0",
+    );
+    expect(chatV2.renderQuestion).toBe(chatV1.renderQuestion);
+    expect(chatV2.renderPastQuestion).toBe(chatV1.renderPastQuestion);
+    expect(chatV2.renderToolFacts).toBe(chatV1.renderToolFacts);
+    expect(chatV2.renderCorrection).toBe(chatV1.renderCorrection);
+  });
+
+  it("new chat questions use chat@2", () => {
+    expect(chatPrompt.version).toBe(chatV2.version);
+    expect(chatPrompt.system).toBe(chatV2.system);
   });
 });

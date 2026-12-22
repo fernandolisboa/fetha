@@ -234,6 +234,7 @@ const EVERY_CALL: [ChatToolName, unknown][] = [
   ["price_structure", SPREAD],
   ["read_filings_and_news", { ticker: UNDERLYING }],
   ["read_fundamentals", { ticker: UNDERLYING }],
+  ["read_chart_readings", { ticker: UNDERLYING }],
 ];
 
 async function rowCounts(): Promise<Record<string, string>> {
@@ -264,6 +265,16 @@ describe("chat tools on the database", () => {
 
     expect(Object.keys(before).length).toBeGreaterThan(5);
     expect(await rowCounts()).toEqual(before);
+  });
+
+  // How much of the calendar other files left behind decides what is read, not that it is.
+  it("reads the chart of an asset at its last close", async () => {
+    currentUser = loose;
+
+    const { outcome, facts: read } = await facts("read_chart_readings", { ticker: UNDERLYING });
+
+    expect(read).toMatchObject({ ticker: UNDERLYING, readings: expect.any(Array) as unknown });
+    expect(outcome.sessions).toEqual([{ ticker: UNDERLYING, session: lastSession }]);
   });
 
   it("prices the spread and maps it to the catalog structure", async () => {

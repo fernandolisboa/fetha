@@ -45,6 +45,7 @@ describe("recordNightlyRun", () => {
           scoring: { decisionsScored: 0, usersSkipped: 0, decisionsSkipped: 0, errorCount: 0 },
           fundamentals: null,
           radar: null,
+          chartReadings: null,
           analysisScoring: {
             analysesScored: 0,
             usersSkipped: 0,

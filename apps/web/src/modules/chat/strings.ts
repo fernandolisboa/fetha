@@ -4,6 +4,7 @@ export type ChatNoticeCode = ChatRefusalCode | "send_failed" | "open_failed";
 
 const en = {
   button: "Ask Fetha",
+  askAbout: "Ask about this",
   title: "New conversation",
   close: "Close",
   subject: (ticker: string) => `About ${ticker}`,
@@ -93,6 +94,7 @@ const en = {
     price_structure: (ticker: string) => `Computing the payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `Reading filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `Reading the fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `Reading the chart of ${ticker}`,
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
   reads: {
     read_asset: (ticker: string) => `the reading of ${ticker}`,
@@ -103,6 +105,7 @@ const en = {
     price_structure: (ticker: string) => `payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `chart readings of ${ticker}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
   failures: {
     refusal: "The model declined to answer this question. Try asking it another way.",
@@ -140,6 +143,7 @@ const en = {
 
 const ptBR: typeof en = {
   button: "Perguntar ao Fetha",
+  askAbout: "Perguntar sobre isso",
   title: "Nova conversa",
   close: "Fechar",
   subject: (ticker) => `Sobre ${ticker}`,
@@ -229,6 +233,7 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `Calculando o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `Lendo comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `Lendo os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `Lendo o gráfico de ${ticker}`,
   },
   reads: {
     read_asset: (ticker) => `a leitura de ${ticker}`,
@@ -239,6 +244,7 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `os comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `as leituras do gráfico de ${ticker}`,
   },
   failures: {
     refusal: "O modelo se recusou a responder essa pergunta. Tente perguntar de outro jeito.",

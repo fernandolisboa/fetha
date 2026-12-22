@@ -484,6 +484,13 @@
       "when": 1797968193533,
       "tag": "0068_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797973897010,
+      "tag": "0069_chart_readings",
+      "breakpoints": true
     }
   ]
 }

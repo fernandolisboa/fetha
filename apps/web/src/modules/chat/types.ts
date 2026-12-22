@@ -19,6 +19,7 @@ export const chatToolNames = [
   "price_structure",
   "read_filings_and_news",
   "read_fundamentals",
+  "read_chart_readings",
 ] as const;
 export type ChatToolName = (typeof chatToolNames)[number];
 

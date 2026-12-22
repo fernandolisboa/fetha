@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+
+import { formatAxisPrice, formatAxisVolume, openingRange } from "./chart-formats";
+
+describe("the candle chart's formats", () => {
+  it("writes prices in pt-BR with two decimals", () => {
+    expect(formatAxisPrice(1234.5)).toBe("1.234,50");
+    expect(formatAxisPrice(9.9)).toBe("9,90");
+  });
+
+  it("writes volume compactly in pt-BR", () => {
+    expect(formatAxisVolume(3_400_000).replace(/\s/g, " ")).toBe("3,4 mi");
+    expect(formatAxisVolume(1_200).replace(/\s/g, " ")).toBe("1,2 mil");
+  });
+});
+
+describe("openingRange", () => {
+  it.each([
+    [500, 1200, { from: 370, to: 499 }],
+    [500, 360, { from: 440, to: 499 }],
+    [100, 1200, null],
+    [500, 0, null],
+  ])("opens %i candles on a %i px chart", (count, width, range) => {
+    expect(openingRange(count, width)).toEqual(range);
+  });
+});
