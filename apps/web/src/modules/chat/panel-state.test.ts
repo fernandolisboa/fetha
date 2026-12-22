@@ -1,0 +1,329 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  initialPanelState,
+  panelReducer,
+  panelView,
+  type PanelEvent,
+  type PanelState,
+} from "./panel-state";
+import type { ChatConversation, ChatExchange, ChatPanelData, ChatSubject } from "./types";
+
+const petr: ChatSubject = { kind: "asset", ticker: "PETR4" };
+const vale: ChatSubject = { kind: "asset", ticker: "VALE3" };
+const at = new Date("2026-12-22T13:00:00Z");
+
+const summary = (id: string, subject: ChatSubject, hour = 10) => ({
+  id,
+  title: `Conversa ${id}`,
+  subject,
+  lastAskedAt: new Date(Date.UTC(2026, 11, 20, hour)),
+});
+
+const panel: ChatPanelData = {
+  status: "ready",
+  conversations: [summary("vale", vale, 12), summary("petr", petr, 9)],
+  quota: { used: 12, cap: 300 },
+  models: [
+    { id: "anthropic:sonnet", label: "Claude Sonnet" },
+    { id: "anthropic:opus", label: "Claude Opus" },
+  ],
+  defaultModelId: "anthropic:sonnet",
+};
+
+const answered: ChatExchange = {
+  id: "e1",
+  question: "Como está?",
+  askedAt: at,
+  state: {
+    status: "answered",
+    reply: "Fechou em R$ 38,42.",
+    model: "claude-sonnet-5-6",
+    reads: [{ tool: "read_asset", ticker: "PETR4" }],
+    sessions: [],
+    builder: null,
+  },
+};
+
+const conversation = (id: string, exchanges: ChatExchange[]): ChatConversation => ({
+  ...summary(id, id === "vale" ? vale : petr),
+  exchanges,
+  cost: { estimatedUsd: "0.030000", partial: false },
+  modelOptionId: "anthropic:opus",
+});
+
+function run(events: PanelEvent[], from: PanelState = initialPanelState(petr)): PanelState {
+  return events.reduce(panelReducer, from);
+}
+
+const open: PanelEvent[] = [{ type: "opened" }, { type: "panel_loaded", data: panel }];
+const ask: PanelEvent[] = [
+  { type: "draft_changed", value: " Como está? " },
+  { type: "asked", localId: "local-1", question: "Como está?", at },
+];
+const accepted: PanelEvent = {
+  type: "accepted",
+  localId: "local-1",
+  exchangeId: "e1",
+  conversation: summary("new", petr, 15),
+};
+
+describe("opening the panel", () => {
+  it("starts a new conversation about the subject on screen with the default model", () => {
+    const state = run(open);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.subject).toEqual(petr);
+    expect(state.modelId).toBe("anthropic:sonnet");
+    expect(panelView(state).title).toBe("Nova conversa");
+  });
+
+  it("lists past conversations about the ticker on screen first", () => {
+    expect(panelView(run(open)).history.map((item) => item.id)).toEqual(["petr", "vale"]);
+  });
+
+  it("drops a finished conversation when reopened", () => {
+    const state = run([
+      ...open,
+      { type: "conversation_opening", id: "petr" },
+      { type: "conversation_opened", conversation: conversation("petr", [answered]) },
+      { type: "opened" },
+    ]);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.exchanges).toEqual([]);
+  });
+
+  it("keeps the conversation whose question is still in flight when reopened", () => {
+    const state = run([...open, ...ask, accepted, { type: "opened" }]);
+
+    expect(state.conversationId).toBe("new");
+    expect(state.exchanges).toHaveLength(1);
+  });
+});
+
+describe("asking a question", () => {
+  it("shows it as pending, clears the composer and blocks another", () => {
+    const state = run([...open, ...ask]);
+
+    expect(state.draft).toBe("");
+    expect(state.exchanges[0]?.state.status).toBe("pending");
+    expect(panelView(state).pending).toBe(true);
+    expect(panelView({ ...state, draft: "outra" }).canSend).toBe(false);
+  });
+
+  it("takes the server ids and title when accepted", () => {
+    const state = run([...open, ...ask, accepted]);
+
+    expect(state.conversationId).toBe("new");
+    expect(state.exchanges[0]?.id).toBe("e1");
+    expect(panelView(state).title).toBe("Conversa new");
+    expect(state.conversations.map((item) => item.id)).toEqual(["new", "vale", "petr"]);
+  });
+
+  it("collects progress steps without repeating the last one", () => {
+    const step = { type: "progressed", exchangeId: "e1" } as const;
+    const state = run([
+      ...open,
+      ...ask,
+      accepted,
+      { ...step, step: "thinking", ticker: null },
+      { ...step, step: "thinking", ticker: null },
+      { ...step, step: "price_structure", ticker: "PETR4" },
+    ]);
+
+    expect(state.progress.e1).toEqual([
+      { step: "thinking", ticker: null },
+      { step: "price_structure", ticker: "PETR4" },
+    ]);
+  });
+
+  it("replaces the pending exchange with the settled one and updates cost and quota", () => {
+    const state = run([
+      ...open,
+      ...ask,
+      accepted,
+      {
+        type: "settled",
+        exchange: answered,
+        cost: { estimatedUsd: "0.030000", partial: false },
+        quota: { used: 13, cap: 300 },
+      },
+    ]);
+
+    expect(state.exchanges).toEqual([answered]);
+    expect(state.cost).toEqual({ estimatedUsd: "0.030000", partial: false });
+    expect(state.quota).toEqual({ used: 13, cap: 300 });
+    expect(panelView(state).pending).toBe(false);
+  });
+
+  it("keeps another conversation untouched when a question settles behind it", () => {
+    const state = run([
+      ...open,
+      ...ask,
+      accepted,
+      { type: "new_conversation" },
+      {
+        type: "settled",
+        exchange: answered,
+        cost: { estimatedUsd: "0.030000", partial: false },
+        quota: { used: 13, cap: 300 },
+      },
+    ]);
+
+    expect(state.exchanges).toEqual([]);
+    expect(state.cost).toBeNull();
+    expect(state.quota?.used).toBe(13);
+  });
+
+  it("gives the question back and names the reason when refused", () => {
+    const state = run([...open, ...ask, { type: "refused", localId: "local-1", code: "busy" }]);
+
+    expect(state.exchanges).toEqual([]);
+    expect(state.draft).toBe("Como está?");
+    expect(state.notice).toBe("busy");
+  });
+
+  it("switches to the key setup state when the key is refused", () => {
+    const state = run([
+      ...open,
+      ...ask,
+      { type: "refused", localId: "local-1", code: "own_key_missing" },
+    ]);
+
+    expect(state.setup).toBe("own_key_missing");
+    expect(panelView(state).blocked).toBe("own_key_missing");
+  });
+
+  it("gives the question back when it could not be sent", () => {
+    const state = run([...open, ...ask, { type: "send_failed", localId: "local-1" }]);
+
+    expect(state.draft).toBe("Como está?");
+    expect(state.notice).toBe("send_failed");
+  });
+
+  it("keeps a question whose answer could not be read back pending, not failed", () => {
+    const lost = run([...open, ...ask, accepted, { type: "lost", exchangeId: "e1" }]);
+
+    expect(lost.lost.e1).toBe(true);
+    expect(lost.exchanges[0]?.state).toEqual({ status: "pending" });
+    expect(run([{ type: "following", exchangeId: "e1" }], lost).lost.e1).toBeUndefined();
+  });
+
+  it("puts a failed question back on retry", () => {
+    expect(run([...open, { type: "retry", question: "Como está?" }]).draft).toBe("Como está?");
+  });
+
+  it("merges a refetched conversation only when it is the one on screen", () => {
+    const refetched = conversation("new", [answered]);
+    const shown = run([...open, ...ask, accepted, { type: "refetched", conversation: refetched }]);
+    const hidden = run([
+      ...open,
+      { type: "new_conversation" },
+      { type: "refetched", conversation: refetched },
+    ]);
+
+    expect(shown.exchanges).toEqual([answered]);
+    expect(hidden.exchanges).toEqual([]);
+  });
+});
+
+describe("reopening a past conversation", () => {
+  const openVale: PanelEvent[] = [
+    ...open,
+    { type: "conversation_opening", id: "vale" },
+    { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+  ];
+
+  it("restores exchanges, cost and model", () => {
+    const state = run(openVale);
+
+    expect(state.exchanges).toEqual([answered]);
+    expect(state.modelId).toBe("anthropic:opus");
+    expect(panelView(state).cost).toBe("≈ US$ 0,03");
+  });
+
+  it("flags that it is about another ticker", () => {
+    expect(panelView(run(openVale)).foreignTicker).toBe("VALE3");
+    expect(panelView(run(open)).foreignTicker).toBeNull();
+  });
+
+  it("ignores an answer that arrives after a new conversation was started", () => {
+    const state = run([
+      ...open,
+      { type: "conversation_opening", id: "vale" },
+      { type: "new_conversation" },
+      { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+    ]);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.exchanges).toEqual([]);
+  });
+
+  it("renames it in the header and the list", () => {
+    const state = run([...openVale, { type: "renamed", id: "vale", title: "Vale" }]);
+
+    expect(panelView(state).title).toBe("Vale");
+    expect(state.conversations.find((item) => item.id === "vale")?.title).toBe("Vale");
+  });
+
+  it("goes back to a new conversation when the open one is deleted", () => {
+    const state = run([...openVale, { type: "deleted", id: "vale" }]);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.subject).toEqual(petr);
+    expect(state.conversations.map((item) => item.id)).toEqual(["petr"]);
+  });
+});
+
+describe("limits and cost", () => {
+  it("blocks a full conversation", () => {
+    const exchanges = Array.from({ length: 30 }, (_, index) => ({
+      ...answered,
+      id: `e${String(index)}`,
+    }));
+    const state = run([
+      ...open,
+      { type: "conversation_opening", id: "petr" },
+      { type: "conversation_opened", conversation: conversation("petr", exchanges) },
+      { type: "draft_changed", value: "mais uma" },
+    ]);
+
+    expect(panelView(state).blocked).toBe("conversation_full");
+    expect(panelView(state).canSend).toBe(false);
+  });
+
+  it("blocks once the month's questions are used up", () => {
+    const state = run([
+      { type: "opened" },
+      { type: "panel_loaded", data: { ...panel, quota: { used: 300, cap: 300 } } },
+    ]);
+
+    expect(panelView(state).blocked).toBe("cap_reached");
+  });
+
+  it.each([
+    ["0.030000", false, "≈ US$ 0,03"],
+    ["1.256000", false, "≈ US$ 1,26"],
+    ["0.004000", false, "menos de US$ 0,01"],
+    ["0", false, "≈ US$ 0,00"],
+    ["0.038000", true, "pelo menos US$ 0,03"],
+    ["0.004000", true, null],
+    [null, true, null],
+    [null, false, null],
+  ])("shows %s (partial: %s) as %s", (estimatedUsd, partial, shown) => {
+    expect(panelView({ ...run(open), cost: { estimatedUsd, partial } }).cost).toBe(shown);
+  });
+
+  it("shows no cost before any question", () => {
+    expect(panelView(run(open)).cost).toBeNull();
+  });
+
+  it("does not send an empty or too long question", () => {
+    expect(panelView(run([...open, { type: "draft_changed", value: "  " }])).canSend).toBe(false);
+    expect(
+      panelView(run([...open, { type: "draft_changed", value: "a".repeat(2001) }])).canSend,
+    ).toBe(false);
+    expect(panelView(run([...open, { type: "draft_changed", value: "a" }])).canSend).toBe(true);
+  });
+});

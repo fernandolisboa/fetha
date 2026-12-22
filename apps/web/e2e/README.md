@@ -99,6 +99,9 @@ Environment variables:
   clock from the `fetha-e2e-forex-now` cookie (docs/adr/0090 section 15); production refuses it.
   Set it for both the app and Playwright: the forex tests in `forex.spec.ts` and `shell.spec.ts`
   that save a key skip without it.
+- `E2E_CHAT_REPLAY`: `1` only where the app under test is a local or CI production build. The chat
+  then answers with a scripted model and needs no key (docs/adr/0095); production refuses it. Set
+  it for both the app and Playwright.
 
 `registration.spec.ts` registers a fresh account, reads the verification link back through the
 E2E-only route `/api/e2e/verification-link`, opens it and sets the password there (the link

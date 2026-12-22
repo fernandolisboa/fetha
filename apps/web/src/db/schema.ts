@@ -2,6 +2,7 @@ export * from "../modules/ai-models/schema";
 export * from "../modules/audit/schema";
 export * from "../modules/auth/schema";
 export * from "../modules/backtests/schema";
+export * from "../modules/chat/schema";
 export * from "../modules/decisions/schema";
 export * from "../modules/forex/schema";
 export * from "../modules/fundamentals/schema";

@@ -2,7 +2,11 @@ import type { Database } from "@/db/client";
 import { ingestionSourceValues, type IngestionSource } from "./schema";
 
 import { latestSessionOnOrBefore, recentSessions } from "./repositories/calendar-repository";
-import { findSucceededRun, latestRunPerSource } from "./repositories/ingestion-run-repository";
+import {
+  findSucceededRun,
+  latestRunPerSource,
+  newestSucceededSession,
+} from "./repositories/ingestion-run-repository";
 
 const RECENT_SESSION_WINDOW = 10;
 
@@ -19,6 +23,12 @@ export interface SourceFreshness {
 export async function latestSession(db: Database, at: Date = new Date()): Promise<string | null> {
   const session = await latestSessionOnOrBefore(db, at);
   return session?.date ?? null;
+}
+
+// The newest session whose daily prices are in, which trails `latestSession` from the close until
+// the nightly run. A later re-run of an older session does not move it back.
+export async function latestIngestedSession(db: Database): Promise<string | null> {
+  return (await newestSucceededSession(db, "cotahist")) ?? null;
 }
 
 export async function freshness(db: Database): Promise<SourceFreshness[]> {

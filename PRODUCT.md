@@ -113,6 +113,8 @@ has saved a key; the command search and the forex lessons in Aprender link to it
    Studio) and theme (Instrumento, Terminal, Amplo, Grafite, Ouro Negro, Fósforo, Papel), sharing, data export, account deletion.
 10. Forex desk (`/forex`): pairs with their readings, the study account, the reference strategies
     and their pages, the risk notice.
+11. Chat panel ("Perguntar ao Fetha") on the asset and option pages: a conversation about what is on
+    screen, answered with the engine's figures at the latest close, billed to the user's own AI key.
 
 Later: strategy comparison, fills import from brokerage notes, audit log view.
 

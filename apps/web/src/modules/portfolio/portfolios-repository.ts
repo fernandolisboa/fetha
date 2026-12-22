@@ -53,14 +53,20 @@ export class PortfoliosRepository extends UserScopedRepository {
         target: portfolios.userId,
         where: sql`${portfolios.kind} = 'real'`,
       });
+    const portfolio = await this.findReal(executor);
+    if (!portfolio) {
+      throw new Error("real portfolio missing after upsert");
+    }
+    return portfolio;
+  }
+
+  // For a path that must not write: null until something has used the real ledger.
+  async findReal(executor: Executor = this.db): Promise<PortfolioRef | null> {
     const [row] = await executor
       .select()
       .from(portfolios)
       .where(and(eq(portfolios.userId, this.userId), eq(portfolios.kind, "real")));
-    if (!row) {
-      throw new Error("real portfolio missing after upsert");
-    }
-    return toRef(row);
+    return row ? toRef(row) : null;
   }
 
   async list(): Promise<PortfolioRef[]> {
@@ -234,4 +240,8 @@ export function realPortfolioFor(
   executor: Executor = db,
 ): Promise<PortfolioRef> {
   return new PortfoliosRepository(db, user).real(executor);
+}
+
+export function findRealPortfolioFor(db: Database, user: ScopedUser): Promise<PortfolioRef | null> {
+  return new PortfoliosRepository(db, user).findReal();
 }

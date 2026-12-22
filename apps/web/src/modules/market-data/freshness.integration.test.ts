@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { ingestionRuns, tradingSessions } from "./schema";
 
-import { freshness, latestSession } from "./freshness";
+import { freshness, latestIngestedSession, latestSession } from "./freshness";
 
 const SESSION = "2026-03-10";
 const OTHER_SESSION = "2026-03-09";
-const SESSIONS = [SESSION, OTHER_SESSION];
+// After anything another file leaves behind, so the newest ingested session is this file's.
+const [OLDER, INGESTED, CLOSED_TODAY] = ["2099-12-28", "2099-12-29", "2099-12-30"] as const;
+const SESSIONS = [SESSION, OTHER_SESSION, OLDER, INGESTED, CLOSED_TODAY];
 const SOURCE = "cotahist" as const;
 
 async function cleanup(): Promise<void> {
@@ -81,5 +83,46 @@ describe("latestSession", () => {
 
     const beforeOpen = await latestSession(db, new Date("2026-03-10T10:00:00.000Z"));
     expect(beforeOpen).not.toBe(SESSION);
+  });
+});
+
+describe("latestIngestedSession", () => {
+  const run = (session: string, status: "succeeded" | "failed", startedAt: string) => ({
+    source: SOURCE,
+    session,
+    status,
+    startedAt: new Date(startedAt),
+  });
+
+  it("stays on the last succeeded session while a closed one waits for its run", async () => {
+    const db = getDb();
+    await db.insert(tradingSessions).values(
+      [INGESTED, CLOSED_TODAY].map((date) => ({
+        date,
+        open: new Date(`${date}T13:00:00.000Z`),
+        close: new Date(`${date}T20:00:00.000Z`),
+      })),
+    );
+    await db
+      .insert(ingestionRuns)
+      .values([
+        run(INGESTED, "succeeded", "2099-12-29T23:00:00.000Z"),
+        run(CLOSED_TODAY, "failed", "2099-12-30T21:00:00.000Z"),
+      ]);
+
+    const evening = new Date(`${CLOSED_TODAY}T21:30:00.000Z`);
+    await expect(latestSession(db, evening)).resolves.toBe(CLOSED_TODAY);
+    await expect(latestIngestedSession(db)).resolves.toBe(INGESTED);
+  });
+
+  it("is not lowered by a later run of an older session", async () => {
+    const db = getDb();
+    await db
+      .insert(ingestionRuns)
+      .values([
+        run(INGESTED, "succeeded", "2099-12-29T23:00:00.000Z"),
+        run(OLDER, "succeeded", "2099-12-30T23:00:00.000Z"),
+      ]);
+    await expect(latestIngestedSession(db)).resolves.toBe(INGESTED);
   });
 });

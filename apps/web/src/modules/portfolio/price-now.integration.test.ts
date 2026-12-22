@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
@@ -10,6 +11,8 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { seedOperation } from "@/db/test/held-operation";
 import { user } from "@/modules/auth/schema";
+
+import { portfolios } from "./schema";
 
 let currentUser: CurrentUser | null = null;
 
@@ -204,5 +207,26 @@ describe("priceOperationNow at exactly maxOpenOperations", () => {
     await priceOperationNow("PETR4", SOME_LEGS);
 
     expect(priceOperationLegsMock).toHaveBeenCalledWith("PETR4", SOME_LEGS, expect.anything(), 3);
+  });
+});
+
+describe("priceOperationNow for an account with no portfolio yet", () => {
+  it("prices with the declared limits and no open operation, creating nothing", async () => {
+    const email = uniqueEmail("no-portfolio");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+    const db = getDb();
+    await new RiskProfileRepository(db, currentUser).declare(profile(3));
+
+    await expect(priceOperationNow("PETR4", SOME_LEGS)).resolves.not.toBeNull();
+
+    expect(priceOperationLegsMock).toHaveBeenCalledWith(
+      "PETR4",
+      SOME_LEGS,
+      expect.objectContaining({ declaredCapital: 10000000 }),
+      0,
+    );
+    const rows = await db.select().from(portfolios).where(eq(portfolios.userId, currentUser.id));
+    expect(rows).toEqual([]);
   });
 });

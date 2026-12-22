@@ -57,6 +57,11 @@ export class ModelCatalog {
     return newestOfFamily(usable, family);
   }
 
+  // Empty when the listing failed.
+  async listing(listingKey: string): Promise<readonly CatalogModelInfo[]> {
+    return this.listModels(listingKey, cacheKeyOf(listingKey));
+  }
+
   // Called after a pinned-fallback retry had to rescue a resolution: the
   // rejected id is skipped by this same cached listing until it expires.
   markRejected(listingKey: string, modelId: string): void {
