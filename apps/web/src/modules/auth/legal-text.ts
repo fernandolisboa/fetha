@@ -15,7 +15,7 @@ export interface LegalDocument {
 const en: { terms: LegalDocument; privacy: LegalDocument } = {
   terms: {
     title: "Terms of use",
-    updated: "Version of 03/12/2026, revision 1",
+    updated: "Version of 22/12/2026, revision 1",
     sections: [
       {
         heading: "What Fetha is",
@@ -28,6 +28,12 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
         paragraphs: [
           "Fetha suggests operations from its own rules, its models and past data, and analyses the ones you ask about. A suggestion or an analysis can be wrong. Fetha is not a broker, does not place or automate orders and does not connect to any broker.",
           "Every figure is an estimate from models and past data (for example, Black-Scholes prices and closing quotes) and can differ from the market. A backtest shows how a rule would have behaved in the past and promises nothing about the future. An AI analysis is a model's reading of those figures and can be wrong too. Every decision you take, in Fetha or outside it, and every order you place at your broker, is yours alone, and so are its results.",
+        ],
+      },
+      {
+        heading: "Chat with Fetha",
+        paragraphs: [
+          "On an asset or an option page you can talk to Fetha. Your questions go to Anthropic, the AI provider, and are billed to your own Anthropic API key. Fetha reads its own closing data to answer and checks the figures of each reply, but a reply can still be wrong, and the decision is yours. Do not type personal data of anyone, yourself included, into the chat.",
         ],
       },
       {
@@ -66,7 +72,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
   },
   privacy: {
     title: "Privacy policy",
-    updated: "Version of 03/12/2026, revision 1",
+    updated: "Version of 22/12/2026, revision 1",
     sections: [
       {
         heading: "Who handles your data",
@@ -79,7 +85,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
         paragraphs: [
           "Registration: your name, your email and the password you create after confirming your email, stored only as a one-way hash, plus which version of these terms you accepted and when.",
           "Sessions: when you signed in, the IP address and the browser. Sign-in attempt limits: the IP address of each call to sign-in, sign-up and the other account actions.",
-          "What you enter: your watchlist, strategies and their versions, declared risk profile and capital, contemplated operations, fills entered by hand or imported from the B3 spreadsheet, operations, backtests, decisions with their theses, your theme and layout preferences, whether and after how long to archive suggestions you have already seen and, optionally, your own Anthropic API key, stored encrypted and used only, server-side, for the analyses you request, to test that the key works and to list the Claude models available to it, never shown to you again in full; and, also optionally, your own Twelve Data key and OANDA token for the forex module, stored encrypted and used only, server-side, to fetch currency prices for you and to test that they work, never shown to you again in full.",
+          "What you enter: your watchlist, strategies and their versions, declared risk profile and capital, contemplated operations, fills entered by hand or imported from the B3 spreadsheet, operations, backtests, decisions with their theses, your theme and layout preferences, whether and after how long to archive suggestions you have already seen and, optionally, your own Anthropic API key, stored encrypted and used only, server-side, for the analyses you request and your chat with Fetha, to test that the key works and to list the Claude models available to it, never shown to you again in full; and, also optionally, your own Twelve Data key and OANDA token for the forex module, stored encrypted and used only, server-side, to fetch currency prices for you and to test that they work, never shown to you again in full.",
           "Suggestions you have seen: while automatic archiving of seen suggestions is on, when each suggestion first showed on your screen, so that it can leave your Sugestões de hoje after the time you chose. Nothing is recorded while it is off, and turning it off erases what was recorded.",
           "Invitation: when sign-up is by invitation only, the invited email is recorded, and it is deleted when the account created with it is deleted. If that account is deleted because its email was never confirmed, the invitation stays open for a new registration.",
           "What Fetha computes for you: signals, strategy evaluations, decision scores, the AI analyses you request and the researches you ask for in Sugestões de hoje, each saved with its ideas, the verdict Fetha gave each one and, once an idea reaches its expiry, how it turned out.",
@@ -96,9 +102,16 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
       {
         heading: "Who else processes it",
         paragraphs: [
-          "Four providers run the service on Fetha's behalf: Vercel (hosting), Neon (the Postgres database), Resend (sending email) and Anthropic (the AI model behind the analyses you request). All four process data in the United States, so your data is transferred abroad under LGPD art. 33. No one else receives it.",
-          "Anthropic receives only what an analysis you request needs: the market figures, prices, greeks and backtest results the engine computed for that one object. For a research, the object is the set of up to twenty ideas the radar found, each with its lot's legs, prices, greeks and payoff, plus public context for the same assets: recent company filings and news, and how Fetha's recipes have fared. Each idea also names which of your risk limits its lot would break, never the limit's value. For an operation you hold or are studying, it also receives each leg's quantity and entry price; for a backtest, its starting capital. For a forex idea you ask Fetha's opinion on, it receives the strategy's catalog id, name and evidence level, the pair, the side, the strategy's rules, the indicator readings at the signal and the pair's reading, the card's prices, size and costs, and the backtest summary and record behind that idea, never your capital, your risk setting, any BRL figure, or any of your own identifiers (no idea id, analysis request id or account id). It never receives your name, your email, your declared capital or any text you wrote, such as a strategy's name or a decision's rationale. If you supply your own Anthropic API key, the requests you make with it are billed and processed under your own account with Anthropic instead of Fetha's.",
+          "Four providers run the service on Fetha's behalf: Vercel (hosting), Neon (the Postgres database), Resend (sending email) and Anthropic (the AI model behind the analyses you request and the chat). All four process data in the United States, so your data is transferred abroad under LGPD art. 33. No one else receives it.",
+          "For an analysis you request, Anthropic receives only what it needs: the market figures, prices, greeks and backtest results the engine computed for that one object. For a research, the object is the set of up to twenty ideas the radar found, each with its lot's legs, prices, greeks and payoff, plus public context for the same assets: recent company filings and news, and how Fetha's recipes have fared. Each idea also names which of your risk limits its lot would break, never the limit's value. For an operation you hold or are studying, it also receives each leg's quantity and entry price; for a backtest, its starting capital. For a forex idea you ask Fetha's opinion on, it receives the strategy's catalog id, name and evidence level, the pair, the side, the strategy's rules, the indicator readings at the signal and the pair's reading, the card's prices, size and costs, and the backtest summary and record behind that idea, never your capital, your risk setting, any BRL figure, or any of your own identifiers (no idea id, analysis request id or account id). Outside the chat, described below, it never receives your name, your email, your declared capital or any text you wrote, such as a strategy's name or a decision's rationale. If you supply your own Anthropic API key, the requests you make with it are billed and processed under your own account with Anthropic instead of Fetha's.",
           "If you save a Twelve Data key or an OANDA token, Fetha's server calls that provider with it to fetch currency prices for the pairs you chose. The request carries only your key and those pairs, never your name, your email or anything else about you, and it is made under your own account with that provider. The prices fetched are kept in your own space, only for you, and are deleted when you remove the key or your account.",
+        ],
+      },
+      {
+        heading: "Chat with Fetha",
+        paragraphs: [
+          "When you ask Fetha something in the chat on an asset or option page, Anthropic receives the text of your question, the earlier questions and answers of the same conversation, the market figures, filings and news Fetha read to answer, and the names, never the values, of the risk limits a priced structure would break. Fetha adds no name, email, declared capital or account identifier, and the requests are billed and processed under your own Anthropic account. What you type goes as you wrote it, so do not type personal data of anyone.",
+          "Each conversation, with its questions, answers and the figures read, is kept until you delete it or your account. For each question Fetha also keeps a usage record (date, model, token counts and estimated cost, with no text) until your account is deleted, so that the monthly limit still counts deleted conversations.",
         ],
       },
       {
@@ -135,7 +148,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
 const ptBR: typeof en = {
   terms: {
     title: "Termos de uso",
-    updated: "Versão de 03/12/2026, revisão 1",
+    updated: "Versão de 22/12/2026, revisão 1",
     sections: [
       {
         heading: "O que é o Fetha",
@@ -148,6 +161,12 @@ const ptBR: typeof en = {
         paragraphs: [
           "O Fetha sugere operações a partir das próprias regras, dos seus modelos e de dados passados, e analisa as que você pedir. Uma sugestão ou uma análise pode estar errada. O Fetha não é corretora, não envia nem automatiza ordens e não se conecta a nenhuma corretora.",
           "Todo número exibido é uma estimativa feita com modelos e dados passados (por exemplo, preços pelo modelo de Black-Scholes e cotações de fechamento) e pode ser diferente do mercado. Um backtest mostra como uma regra teria se comportado no passado e não garante nada sobre o futuro. Uma análise por IA é a leitura que um modelo faz desses números e também pode errar. Toda decisão que você tomar, dentro ou fora do Fetha, e toda ordem que você enviar à sua corretora são só suas, assim como os resultados delas.",
+        ],
+      },
+      {
+        heading: "Conversa com o Fetha",
+        paragraphs: [
+          "Na página de um ativo ou de uma opção você pode conversar com o Fetha. Suas perguntas vão para a Anthropic, o provedor de IA, e são cobradas na sua própria chave de API da Anthropic. O Fetha lê os próprios dados de fechamento para responder e confere os números de cada resposta, mas uma resposta ainda pode estar errada, e a decisão é sua. Não digite na conversa dados pessoais de ninguém, nem os seus.",
         ],
       },
       {
@@ -186,7 +205,7 @@ const ptBR: typeof en = {
   },
   privacy: {
     title: "Política de privacidade",
-    updated: "Versão de 03/12/2026, revisão 1",
+    updated: "Versão de 22/12/2026, revisão 1",
     sections: [
       {
         heading: "Quem cuida dos seus dados",
@@ -199,7 +218,7 @@ const ptBR: typeof en = {
         paragraphs: [
           "Cadastro: seu nome, seu e-mail e a senha que você cria depois de confirmar o e-mail, guardada apenas como hash irreversível, além de qual versão destes termos você aceitou e quando.",
           "Sessões: quando você entrou, o endereço IP e o navegador. Limite de tentativas: o endereço IP de cada chamada de login, cadastro e demais ações da conta.",
-          "O que você informa: sua watchlist, suas estratégias e versões, o perfil de risco e o capital declarados, operações em estudo, execuções lançadas manualmente ou importadas da planilha da B3, operações, backtests, decisões com suas teses, suas preferências de tema e de layout, se e depois de quanto tempo arquivar as sugestões que você já viu e, se quiser, sua própria chave de API da Anthropic, guardada de forma criptografada e usada só, no servidor, nas análises que você pedir, para testar se a chave funciona e para listar os modelos Claude disponíveis a ela, nunca mostrada a você de novo por completo; e, também se quiser, sua própria chave da Twelve Data e seu token da OANDA para o módulo de forex, guardados de forma criptografada e usados só, no servidor, para buscar cotações de moedas para você e testar se funcionam, nunca mostrados a você de novo por completo.",
+          "O que você informa: sua watchlist, suas estratégias e versões, o perfil de risco e o capital declarados, operações em estudo, execuções lançadas manualmente ou importadas da planilha da B3, operações, backtests, decisões com suas teses, suas preferências de tema e de layout, se e depois de quanto tempo arquivar as sugestões que você já viu e, se quiser, sua própria chave de API da Anthropic, guardada de forma criptografada e usada só, no servidor, nas análises que você pedir e nas suas conversas com o Fetha, para testar se a chave funciona e para listar os modelos Claude disponíveis a ela, nunca mostrada a você de novo por completo; e, também se quiser, sua própria chave da Twelve Data e seu token da OANDA para o módulo de forex, guardados de forma criptografada e usados só, no servidor, para buscar cotações de moedas para você e testar se funcionam, nunca mostrados a você de novo por completo.",
           "Sugestões que você já viu: enquanto o arquivamento automático das sugestões já vistas estiver ligado, quando cada sugestão apareceu na sua tela pela primeira vez, para que ela saia das suas Sugestões de hoje depois do tempo que você escolheu. Com ele desligado, nada é guardado, e desligar apaga o que já tinha sido guardado.",
           "Convite: quando o cadastro é só por convite, o e-mail convidado fica registrado e é apagado quando a conta criada com ele é excluída. Se essa conta for apagada por nunca ter confirmado o e-mail, o convite continua valendo para um novo cadastro.",
           "O que o Fetha calcula para você: sinais, avaliações de estratégias, pontuações de decisões, as análises por IA que você pedir e as pesquisas que você pedir em Sugestões de hoje, cada uma guardada com as suas ideias, o veredito que o Fetha deu a cada uma e, quando a ideia chega ao vencimento, como ela se saiu.",
@@ -216,9 +235,16 @@ const ptBR: typeof en = {
       {
         heading: "Quem mais trata os dados",
         paragraphs: [
-          "Quatro fornecedores operam o serviço em nome do Fetha: Vercel (hospedagem), Neon (banco de dados Postgres), Resend (envio de e-mails) e Anthropic (o modelo de IA das análises que você pede). Os quatro tratam dados nos Estados Unidos, o que configura transferência internacional nos termos do art. 33 da LGPD. Ninguém mais recebe seus dados.",
-          "A Anthropic recebe só o que a análise pedida precisa: os números de mercado, preços, gregas e resultados de backtest que o motor calculou para aquele objeto. Numa pesquisa, o objeto é o conjunto de até vinte ideias que o radar encontrou, cada uma com as pernas, os preços, as gregas e o payoff do seu lote, mais o contexto público dos mesmos ativos: comunicados e notícias recentes das empresas e o histórico das receitas do Fetha. Cada ideia também diz quais dos seus limites de risco o lote estouraria, nunca o valor do limite. Para uma operação que você mantém ou está estudando, ela também recebe a quantidade e o preço de entrada de cada perna; para um backtest, o capital inicial. Para uma ideia de forex sobre a qual você pede a opinião do Fetha, ela recebe o id, o nome e o nível de evidência da estratégia no catálogo, o par, o lado, as regras da estratégia, as leituras dos indicadores no sinal e a leitura do par, os preços, o tamanho e os custos do card, e o resumo e o histórico do backtest por trás daquela ideia, nunca o seu capital, a sua configuração de risco, nenhuma cifra em reais nem qualquer identificador seu (nem o id da ideia, nem o do pedido de análise, nem o da sua conta). Ela nunca recebe seu nome, seu e-mail, seu capital declarado nem nenhum texto escrito por você, como o nome de uma estratégia ou a justificativa de uma decisão. Se você informar sua própria chave de API da Anthropic, os pedidos feitos com ela são cobrados e tratados pela sua própria conta na Anthropic, e não pela do Fetha.",
+          "Quatro fornecedores operam o serviço em nome do Fetha: Vercel (hospedagem), Neon (banco de dados Postgres), Resend (envio de e-mails) e Anthropic (o modelo de IA das análises que você pede e da conversa). Os quatro tratam dados nos Estados Unidos, o que configura transferência internacional nos termos do art. 33 da LGPD. Ninguém mais recebe seus dados.",
+          "Numa análise que você pede, a Anthropic recebe só o que ela precisa: os números de mercado, preços, gregas e resultados de backtest que o motor calculou para aquele objeto. Numa pesquisa, o objeto é o conjunto de até vinte ideias que o radar encontrou, cada uma com as pernas, os preços, as gregas e o payoff do seu lote, mais o contexto público dos mesmos ativos: comunicados e notícias recentes das empresas e o histórico das receitas do Fetha. Cada ideia também diz quais dos seus limites de risco o lote estouraria, nunca o valor do limite. Para uma operação que você mantém ou está estudando, ela também recebe a quantidade e o preço de entrada de cada perna; para um backtest, o capital inicial. Para uma ideia de forex sobre a qual você pede a opinião do Fetha, ela recebe o id, o nome e o nível de evidência da estratégia no catálogo, o par, o lado, as regras da estratégia, as leituras dos indicadores no sinal e a leitura do par, os preços, o tamanho e os custos do card, e o resumo e o histórico do backtest por trás daquela ideia, nunca o seu capital, a sua configuração de risco, nenhuma cifra em reais nem qualquer identificador seu (nem o id da ideia, nem o do pedido de análise, nem o da sua conta). Fora da conversa, descrita abaixo, ela nunca recebe seu nome, seu e-mail, seu capital declarado nem nenhum texto escrito por você, como o nome de uma estratégia ou a justificativa de uma decisão. Se você informar sua própria chave de API da Anthropic, os pedidos feitos com ela são cobrados e tratados pela sua própria conta na Anthropic, e não pela do Fetha.",
           "Se você salvar uma chave da Twelve Data ou um token da OANDA, o servidor do Fetha chama esse provedor com ela para buscar as cotações dos pares que você escolheu. O pedido leva só a sua chave e esses pares, nunca seu nome, seu e-mail nem nada mais sobre você, e é feito pela sua própria conta nesse provedor. As cotações buscadas ficam guardadas no seu espaço, só para você, e são apagadas quando você remove a chave ou a conta.",
+        ],
+      },
+      {
+        heading: "Conversa com o Fetha",
+        paragraphs: [
+          "Quando você pergunta algo ao Fetha na conversa da página de um ativo ou de uma opção, a Anthropic recebe o texto da sua pergunta, as perguntas e respostas anteriores da mesma conversa, os números de mercado, comunicados e notícias que o Fetha leu para responder e os nomes, nunca os valores, dos limites de risco que uma estrutura calculada estouraria. O Fetha não acrescenta nome, e-mail, capital declarado nem identificador da sua conta, e os pedidos são cobrados e tratados pela sua própria conta na Anthropic. O que você digita vai do jeito que você escreveu, então não digite dados pessoais de ninguém.",
+          "Cada conversa, com as perguntas, as respostas e os números lidos, fica guardada até você apagar a conversa ou a sua conta. De cada pergunta o Fetha guarda também um registro de uso (data, modelo, quantidade de tokens e custo estimado, sem nenhum texto) até a conta ser excluída, para que o limite mensal continue contando as conversas apagadas.",
         ],
       },
       {
@@ -268,6 +294,10 @@ interface TermsChangeSummary {
 // `CURRENT_TERMS_VERSION` moves to a version that changed the legal text
 // itself; this is not itself the legally binding text.
 const termsChangeSummaries: Record<string, TermsChangeSummary> = {
+  "2026-12-22.1": {
+    en: "This version covers the new chat with Fetha on asset and option pages: the text you type goes to Anthropic, with the earlier questions and answers of the same conversation, the figures Fetha read and the names (never the values) of the risk limits a priced structure breaks, billed to your own Anthropic API key. Do not type personal data of anyone. Conversations are kept until you delete them or your account; a usage record with no text is kept until your account is deleted.",
+    ptBR: "Esta versão trata da nova conversa com o Fetha nas páginas de ativos e de opções: o texto que você digita vai para a Anthropic, com as perguntas e respostas anteriores da mesma conversa, os números que o Fetha leu e os nomes (nunca os valores) dos limites de risco que uma estrutura calculada estoura, cobrado na sua própria chave de API da Anthropic. Não digite dados pessoais de ninguém. As conversas ficam guardadas até você apagar cada uma ou a sua conta; um registro de uso sem texto fica até a conta ser excluída.",
+  },
   "2026-12-03.1": {
     en: "This version covers the opinion you can now ask Fetha for on your forex ideas: Anthropic receives, for each idea, the pair, the side, the strategy's rules, the card's prices, size and costs, the pair's reading and the backtest summary and record behind it, never your capital, your risk setting, any BRL figure or any id; the opinion is saved with a verdict on each idea, and each idea is scored when the engine scores it anyway, discarded ones included. A verdict is a model's reading of those figures, not a recommendation.",
     ptBR: "Esta versão trata da opinião que você agora pode pedir ao Fetha sobre as suas ideias de forex: a Anthropic recebe, para cada ideia, o par, o lado, as regras da estratégia, os preços, o tamanho e os custos do card, a leitura do par e o resumo e o histórico do backtest por trás dela, nunca o seu capital, a sua configuração de risco, nenhuma cifra em reais nem nenhum id; a opinião fica guardada com um veredito sobre cada ideia, e cada ideia é avaliada quando o motor já a avaliaria de qualquer forma, as descartadas também. Um veredito é a leitura de um modelo sobre esses números, não uma recomendação.",

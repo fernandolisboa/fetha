@@ -9,6 +9,7 @@ import { aiSettings } from "@/modules/ai-models/schema";
 import { accessLog } from "@/modules/audit/schema";
 import { account, invites, session, termsAcceptances, user } from "@/modules/auth/schema";
 import { backtestRuns } from "@/modules/backtests/schema";
+import { chatConversations, chatExchanges, chatUsage } from "@/modules/chat/schema";
 import {
   analysisRequests,
   analysisResults,
@@ -681,6 +682,30 @@ export async function seedUserFootprint(
     justification: "footprint",
     alerts: [],
     inputsCited: ["ideas.0"],
+  });
+
+  const conversation = only(
+    await db
+      .insert(chatConversations)
+      .values({ userId, subjectKind: "asset", subjectTicker: "PETR4", title: "footprint" })
+      .returning({ id: chatConversations.id }),
+  );
+  const usage = only(
+    await db
+      .insert(chatUsage)
+      .values({ userId, status: "answered", model: "footprint", modelReplies: 1 })
+      .returning({ id: chatUsage.id }),
+  );
+  await db.insert(chatExchanges).values({
+    userId,
+    conversationId: conversation.id,
+    usageId: usage.id,
+    position: 0,
+    question: "footprint",
+    status: "answered",
+    reply: "footprint",
+    promptVersion: "footprint",
+    modelOptionId: "footprint",
   });
 
   return { strategyId, strategyVersionId, cleanup: seen.cleanup };

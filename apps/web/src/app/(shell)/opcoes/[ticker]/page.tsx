@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { requireUser } from "@/modules/auth";
+import { ChatPanelButton } from "@/modules/chat";
 import {
   latestCandle,
   OptionSeriesHistoryCharts,
@@ -83,14 +84,17 @@ export default async function OptionSeriesPage({
         headline={series.ticker}
         headlineClassName="font-mono uppercase"
         actions={
-          underlyingCandle && (
-            <Link
-              href={`/ativos/${encodeURIComponent(series.underlying)}`}
-              className={buttonVariants({ variant: "outline" })}
-            >
-              {labels.openUnderlying(series.underlying)}
-            </Link>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {underlyingCandle && (
+              <Link
+                href={`/ativos/${encodeURIComponent(series.underlying)}`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {labels.openUnderlying(series.underlying)}
+              </Link>
+            )}
+            <ChatPanelButton subject={{ kind: "option", ticker: series.ticker }} />
+          </div>
         }
       />
 

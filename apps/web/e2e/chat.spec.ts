@@ -1,0 +1,152 @@
+import type { Locator, Page } from "@playwright/test";
+
+import { expect, test } from "./tour";
+
+import { ownerStorageState } from "./helpers";
+
+// CI answers the chat with a scripted model (`E2E_CHAT_REPLAY`), which reads the underlying with
+// the real tool, so the figures below are the ingested ones and pass the real figure check. It
+// runs as the CI-seeded owner, whose conversations outlive the run, so this one is named apart
+// and deleted at the end.
+const e2eSecret = process.env.E2E_SECRET;
+const TICKER = "PETR4";
+// Traded on FROM_SESSION (sessions.ts), so its page exists in every run.
+const OPTION = "PETRI512";
+const QUOTE = /fechamento de (.+?) no pregão de (\d{2}\/\d{2}\/\d{4})/;
+
+test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the chat flow.");
+test.use({ storageState: ownerStorageState, viewport: { width: 1440, height: 900 } });
+
+function chatPanel(page: Page): Locator {
+  return page.getByRole("dialog").filter({ has: page.getByLabel("Sua pergunta") });
+}
+
+async function openChat(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Perguntar ao Fetha" }).click();
+  const panel = chatPanel(page);
+  await expect(panel.getByRole("combobox", { name: "Modelo" })).toContainText("Modelo de teste");
+  return panel;
+}
+
+async function ask(panel: Locator, question: string): Promise<Locator> {
+  const composer = panel.getByLabel("Sua pergunta");
+  await composer.fill(question);
+  await composer.press("Enter");
+  const exchange = panel.getByRole("log").getByRole("article").filter({ hasText: question }).last();
+  await expect(exchange).toBeVisible();
+  await expect(composer).toBeEnabled({ timeout: 30_000 });
+  return exchange;
+}
+
+test("ask about an asset, follow up, reopen, rename and delete the conversation", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const run = String(Date.now());
+  const first = `Como está ${TICKER} hoje, rodada ${run}`;
+  const renamed = `Conversa renomeada ${run}`;
+
+  await page.goto(`/ativos/${TICKER}`);
+  let panel = await openChat(page);
+  await expect(panel.getByRole("heading", { name: "Nova conversa" })).toBeVisible();
+
+  const answer = await ask(panel, first);
+  await expect(answer.getByText(/^Dados do pregão de \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
+  const quoted = QUOTE.exec(await answer.innerText());
+  expect(quoted).not.toBeNull();
+  const [quote = ""] = quoted ?? [];
+
+  const followUp = await ask(panel, "E o que eu perguntei antes");
+  await expect(followUp).toContainText(`Antes você perguntou: "${first}"`);
+  await expect(followUp).toContainText(quote);
+
+  await page.reload();
+  panel = await openChat(page);
+  await expect(panel.getByRole("article")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page.getByRole("button", { name: new RegExp(`^${first}`) }).click();
+  await expect(panel.getByRole("heading", { name: first })).toBeVisible();
+  await expect(panel.getByRole("article")).toHaveCount(2);
+  await expect(panel.getByRole("log")).toContainText(quote);
+
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page.getByRole("button", { name: `Renomear ${first}` }).click();
+  await page.getByLabel("Título").fill(renamed);
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await expect(panel.getByRole("heading", { name: renamed })).toBeVisible();
+
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page.getByRole("button", { name: `Excluir ${renamed}` }).click();
+  await page.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: "Nova conversa" })).toBeVisible();
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await expect(page.getByRole("button", { name: `Excluir ${renamed}` })).toHaveCount(0);
+});
+
+test("discard an answer with a figure that no data backs", async ({ page }) => {
+  await page.goto(`/ativos/${TICKER}`);
+  const panel = await openChat(page);
+
+  const answer = await ask(panel, `Quanto vale ${TICKER} sem fonte`);
+
+  await expect(answer).toContainText("O Fetha descartou a resposta");
+  await expect(page.getByText("987.654,32")).toHaveCount(0);
+  await answer.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(panel.getByLabel("Sua pergunta")).toHaveValue(`Quanto vale ${TICKER} sem fonte`);
+
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page
+    .getByRole("button", { name: `Excluir Quanto vale ${TICKER} sem fonte` })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Excluir", exact: true }).click();
+});
+
+test("open the chat on an option page, keep the page usable and close with Esc", async ({
+  page,
+}) => {
+  await page.goto(`/opcoes/${OPTION}`);
+  const panel = await openChat(page);
+
+  await expect(panel.getByText(`Sobre ${OPTION}`)).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: `Me explique ${OPTION} em palavras simples.` }),
+  ).toBeVisible();
+  await expect(panel.getByLabel("Sua pergunta")).toBeFocused();
+
+  await page.getByRole("heading", { level: 1, name: OPTION }).click();
+  await expect(panel).toBeVisible();
+
+  await panel.getByLabel("Sua pergunta").press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Perguntar ao Fetha" })).toBeFocused();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("open the panel full screen, ask and close it", async ({ page }) => {
+    const question = `Como está ${TICKER} no telefone, rodada ${String(Date.now())}`;
+
+    await page.goto(`/ativos/${TICKER}`);
+    const panel = await openChat(page);
+    // Polled: the panel slides in.
+    await expect
+      .poll(async () => {
+        const box = await panel.boundingBox();
+        return box && [box.x, box.y, box.width, box.height].map(Math.round);
+      })
+      .toEqual([0, 0, 390, 844]);
+
+    await panel.getByLabel("Sua pergunta").fill(question);
+    await panel.getByRole("button", { name: "Enviar" }).click();
+    const answer = panel.getByRole("log").getByRole("article").filter({ hasText: question });
+    await expect(answer.getByText(/^Dados do pregão de/)).toBeVisible({ timeout: 30_000 });
+
+    await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+    await page.getByRole("button", { name: `Excluir ${question}` }).click();
+    await page.getByRole("button", { name: "Excluir", exact: true }).click();
+    await panel.getByRole("button", { name: "Fechar" }).click();
+    await expect(panel).toBeHidden();
+  });
+});

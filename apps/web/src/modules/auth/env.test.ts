@@ -4,6 +4,7 @@ import {
   isProductionDatabaseHost,
   isProductionDeployment,
   readAuthBaseUrl,
+  readE2EChatReplay,
   readE2EForexReplay,
   readE2EInstrumentsRecordingsDirectory,
   readE2ESecret,
@@ -175,5 +176,35 @@ describe("readOwnerEmails", () => {
   it("drops empty entries from stray commas", () => {
     const owners = readOwnerEmails({ OWNER_EMAILS: "owner@example.com,,  ," });
     expect([...owners]).toEqual(["owner@example.com"]);
+  });
+});
+
+describe("readE2EChatReplay", () => {
+  it("is off unless the switch is exactly 1", () => {
+    expect(readE2EChatReplay({})).toBe(false);
+    expect(readE2EChatReplay({ E2E_CHAT_REPLAY: "" })).toBe(false);
+    expect(readE2EChatReplay({ E2E_CHAT_REPLAY: "true" })).toBe(false);
+    expect(readE2EChatReplay({ E2E_CHAT_REPLAY: "1", VERCEL_ENV: "preview" })).toBe(true);
+  });
+
+  it("is off on a production deployment", () => {
+    expect(readE2EChatReplay({ E2E_CHAT_REPLAY: "1", VERCEL_ENV: "production" })).toBe(false);
+  });
+
+  it("is off against the production database", () => {
+    expect(
+      readE2EChatReplay({
+        E2E_CHAT_REPLAY: "1",
+        DATABASE_URL: "postgres://user:pass@db.example.com/main",
+        DATABASE_PRODUCTION_HOST: "db.example.com",
+      }),
+    ).toBe(false);
+    expect(
+      readE2EChatReplay({
+        E2E_CHAT_REPLAY: "1",
+        DATABASE_URL:
+          "postgres://user:pass@ep-sweet-sea-au3urksh-pooler.c-10.us-east-1.aws.neon.tech/main",
+      }),
+    ).toBe(false);
   });
 });

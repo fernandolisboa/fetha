@@ -13,6 +13,7 @@ import {
 } from "@fetha/contracts";
 
 import * as analysisV3 from "./analysis/v3";
+import * as chatV1 from "./chat/v1";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
@@ -121,3 +122,8 @@ export const filingLabelPrompt: FilingLabelPrompt = {
 // closed-list classification and one plain sentence. Haiku has no
 // server-side fallback, so its client sends no `fallbacks`.
 export const filingLabelFamily: ModelFamily = "haiku";
+
+// The prompt of the chat on asset and option pages (docs/adr/0095): the reply is prose over tool
+// facts, so it has no output schema; the figure check is the contract.
+export const chatPrompt = chatV1;
+export type { ChatQuestion, ChatSubjectFacts, PastChatExchange } from "./chat/v1";

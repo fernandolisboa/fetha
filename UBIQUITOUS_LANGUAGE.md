@@ -1103,6 +1103,21 @@ analysis of a suggestion ends with a verdict (ADR-0067). A research (ADR-0076) i
 analysis subject of a set rather than an object, with its own contract, `research@1`.
 _Avoid_: recommendation, report, insight, opinion
 
+**Conversation** (pt-BR: _Conversa_):
+A chat between a user and Fetha about one asset or option, its subject (ADR-0095). Renamed and
+deleted by its user; never scored and no analysis.
+_Avoid_: thread, session (a trading day), chat log
+
+**Exchange**:
+One question of a conversation and what came of it: the facts the tools read and the reply, or the
+reason there is none. Written once when asked, settled once.
+_Avoid_: turn (the model side of one question, in code), message, prompt
+
+**Chat tool**:
+One of the closed list of reads the model may ask for while answering: it calls the engine or a read
+model, returns facts and changes nothing.
+_Avoid_: action, command, function
+
 **Verdict** (pt-BR: _Veredito_):
 The closing field of an analysis of a suggestion (`analysis@3`, ADR-0067): `enter`, `wait` or
 `do_not_enter`, a word from a closed list with a justification in prose, never a number. Required

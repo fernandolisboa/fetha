@@ -413,6 +413,22 @@
   }
 }
 
+/* The chat panel (docs/adr/0095) and the room the page gives it share one width. From 1280px up
+   the page makes way for the panel; below that the panel lies over it. */
+:root {
+  --chat-panel-width: 440px;
+}
+@media (width >= 120rem) {
+  :root {
+    --chat-panel-width: 480px;
+  }
+}
+@media (width >= 80rem) {
+  html[data-chat-open] main {
+    padding-right: var(--chat-panel-width);
+  }
+}
+
 /* A stacked table (`<Table stacked>`) turns each row into a small card when its own width is
    phone-sized: the header row hides, each cell shows its column name from `data-label`, and
    `data-stack="title"` / `data-stack="full"` cells take the whole card width. */

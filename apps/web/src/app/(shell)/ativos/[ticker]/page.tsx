@@ -14,6 +14,7 @@ import {
   loadChartReadings,
   ReadingsChart,
 } from "@/modules/chart-readings";
+import { ChatPanelButton } from "@/modules/chat";
 import { CompanyFundamentalsPanel, loadTickerFundamentals } from "@/modules/fundamentals";
 import { AssetTour } from "@/modules/help";
 import {
@@ -122,7 +123,14 @@ export default async function InstrumentPage({
         overline={t.instrument.overline}
         headline={ticker}
         headlineClassName="font-mono uppercase"
-        actions={isIndex ? undefined : <CandleFormToggle ticker={ticker} form={form} />}
+        actions={
+          (lastClose || !isIndex) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {!isIndex && <CandleFormToggle ticker={ticker} form={form} />}
+              {lastClose && <ChatPanelButton subject={{ kind: "asset", ticker }} />}
+            </div>
+          )
+        }
       />
 
       {isIndex && (
@@ -139,82 +147,84 @@ export default async function InstrumentPage({
         </ul>
       )}
 
-      <div className="grid grid-cols-1 gap-[14px] lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-[14px]">
-          <div data-tour="asset-chart">
-            <Panel>
-              {!seriesResult.ok ? (
-                <ErrorNotice live={false} className="text-sm">
-                  {t.instrument.unavailable}
-                </ErrorNotice>
-              ) : seriesResult.value.candles.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                  {isIndex ? t.marketIndex.noData : t.instrument.noData}
-                </p>
-              ) : isIndex ? (
-                <RateLineChart
-                  points={seriesResult.value.candles.map((candle) => ({
-                    date: candle.session,
-                    rate: candle.close,
-                  }))}
-                />
-              ) : (
-                <ReadingsChart
-                  ticker={ticker}
-                  form={form}
-                  candles={seriesResult.value.candles}
-                  readings={chartReadings}
-                />
-              )}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-[14px]">
+            <div data-tour="asset-chart">
+              <Panel>
+                {!seriesResult.ok ? (
+                  <ErrorNotice live={false} className="text-sm">
+                    {t.instrument.unavailable}
+                  </ErrorNotice>
+                ) : seriesResult.value.candles.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    {isIndex ? t.marketIndex.noData : t.instrument.noData}
+                  </p>
+                ) : isIndex ? (
+                  <RateLineChart
+                    points={seriesResult.value.candles.map((candle) => ({
+                      date: candle.session,
+                      rate: candle.close,
+                    }))}
+                  />
+                ) : (
+                  <ReadingsChart
+                    ticker={ticker}
+                    form={form}
+                    candles={seriesResult.value.candles}
+                    readings={chartReadings}
+                  />
+                )}
+              </Panel>
+            </div>
+            {!isIndex && <ChartReadingsPanel readings={chartReadings} outcomes={chartOutcomes} />}
+            <div data-tour="asset-reading">
+              <Panel title={t.reading.title}>
+                <AssetReadingPanel reading={reading} isIndex={isIndex} />
+              </Panel>
+            </div>
+            {fundamentals && <CompanyFundamentalsPanel fundamentals={fundamentals} />}
+            {lastClose && !isIndex && (
+              <div id="receitas" className="scroll-mt-16">
+                <RecipePanel ticker={ticker} />
+              </div>
+            )}
+            {lastClose && !isIndex && (
+              <div id="plano" className="scroll-mt-16">
+                <PlanPanel ticker={ticker} />
+              </div>
+            )}
+            {!isIndex && filings && sentiment && (
+              <>
+                <Panel
+                  title={t.companyFilings.title}
+                  subtitle={
+                    filings.freshness
+                      ? `${t.companyFilings.subtitle} ${filings.freshness}`
+                      : t.companyFilings.subtitle
+                  }
+                >
+                  <CompanyFilingsList view={filings} />
+                </Panel>
+                <Panel
+                  title={sentimentStrings.panel.title}
+                  subtitle={sentimentStrings.panel.subtitle}
+                >
+                  <SentimentPanel view={sentiment} onWatchlist={onWatchlist} />
+                </Panel>
+              </>
+            )}
+          </div>
+          <div data-tour="asset-next-steps">
+            <Panel title={watchlistStrings.nextSteps.title}>
+              <AssetNextSteps
+                ticker={ticker}
+                onWatchlist={onWatchlist}
+                hasActiveStrategy={hasActiveStrategy}
+                isIndex={isIndex}
+              />
             </Panel>
           </div>
-          {!isIndex && <ChartReadingsPanel readings={chartReadings} outcomes={chartOutcomes} />}
-          <div data-tour="asset-reading">
-            <Panel title={t.reading.title}>
-              <AssetReadingPanel reading={reading} isIndex={isIndex} />
-            </Panel>
-          </div>
-          {fundamentals && <CompanyFundamentalsPanel fundamentals={fundamentals} />}
-          {lastClose && !isIndex && (
-            <div id="receitas" className="scroll-mt-16">
-              <RecipePanel ticker={ticker} />
-            </div>
-          )}
-          {lastClose && !isIndex && (
-            <div id="plano" className="scroll-mt-16">
-              <PlanPanel ticker={ticker} />
-            </div>
-          )}
-          {!isIndex && filings && sentiment && (
-            <>
-              <Panel
-                title={t.companyFilings.title}
-                subtitle={
-                  filings.freshness
-                    ? `${t.companyFilings.subtitle} ${filings.freshness}`
-                    : t.companyFilings.subtitle
-                }
-              >
-                <CompanyFilingsList view={filings} />
-              </Panel>
-              <Panel
-                title={sentimentStrings.panel.title}
-                subtitle={sentimentStrings.panel.subtitle}
-              >
-                <SentimentPanel view={sentiment} onWatchlist={onWatchlist} />
-              </Panel>
-            </>
-          )}
-        </div>
-        <div data-tour="asset-next-steps">
-          <Panel title={watchlistStrings.nextSteps.title}>
-            <AssetNextSteps
-              ticker={ticker}
-              onWatchlist={onWatchlist}
-              hasActiveStrategy={hasActiveStrategy}
-              isIndex={isIndex}
-            />
-          </Panel>
         </div>
       </div>
     </div>

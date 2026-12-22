@@ -1,0 +1,234 @@
+import type {
+  BetaMessage,
+  MessageCreateParamsNonStreaming,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { sessionDateSchema } from "@fetha/contracts";
+import { describe, expect, it } from "vitest";
+
+import type { Database } from "@/db/client";
+
+import { createAnthropicChatClient, type AnthropicMessagesApi } from "./anthropic-chat-client";
+import type { PastAnsweredExchange } from "./chat-repository";
+import { askChat, type AskChatDeps, type ChatRepositoryPort } from "./chat-service";
+import type { ChatToolDefinition } from "./tools/tool";
+import type { AskChatBody } from "./types";
+
+// The provider's documented cache, replayed over the adapter's real request bodies: an entry is
+// written only at a breakpoint, holds the exact prefix up to it, and is read by looking back at
+// most 20 blocks from a later breakpoint. A change of `tool_choice` misses the messages.
+const LOOKBACK_BLOCKS = 20;
+const TTL_MS = { "5m": 5 * 60 * 1000, "1h": 60 * 60 * 1000 } as const;
+
+interface Block {
+  key: string;
+  ttl: "5m" | "1h" | null;
+}
+
+function blocksOf(params: MessageCreateParamsNonStreaming): Block[] {
+  const block = (scope: string, value: object): Block => {
+    const { cache_control, ...content } = value as { cache_control?: { ttl?: "5m" | "1h" } | null };
+    return {
+      key: `${scope}:${JSON.stringify(content)}`,
+      ttl: cache_control ? (cache_control.ttl ?? "5m") : null,
+    };
+  };
+  const system = typeof params.system === "string" ? [] : (params.system ?? []);
+  const blocks = [
+    ...(params.tools ?? []).map((tool) => block("tool", tool)),
+    ...system.map((part) => block("system", part)),
+    ...params.messages.flatMap(({ role, content }) =>
+      (typeof content === "string" ? [{ type: "text", text: content }] : content).map((part) =>
+        block(`${role}:${JSON.stringify(params.tool_choice ?? null)}`, part),
+      ),
+    ),
+  ];
+  const last = blocks.at(-1);
+  if (params.cache_control && last) last.ttl ??= params.cache_control.ttl ?? "5m";
+  return blocks;
+}
+
+class PromptCache {
+  private readonly entries = new Map<string, { expiresAt: number; ttlMs: number }>();
+
+  // How many leading blocks this request reads; then writes its own breakpoints.
+  send(blocks: readonly Block[], now: number): number {
+    const prefix = (length: number) =>
+      blocks
+        .slice(0, length)
+        .map((block) => block.key)
+        .join("\n");
+    let read = 0;
+    blocks.forEach((block, index) => {
+      if (block.ttl === null) return;
+      for (let back = 0; back < LOOKBACK_BLOCKS && back <= index; back += 1) {
+        const length = index + 1 - back;
+        const entry = this.entries.get(prefix(length));
+        if (entry && entry.expiresAt > now) {
+          entry.expiresAt = now + entry.ttlMs;
+          read = Math.max(read, length);
+          return;
+        }
+      }
+    });
+    blocks.forEach((block, index) => {
+      if (block.ttl === null) return;
+      const ttlMs = TTL_MS[block.ttl];
+      this.entries.set(prefix(index + 1), { expiresAt: now + ttlMs, ttlMs });
+    });
+    return read;
+  }
+}
+
+const readAsset: ChatToolDefinition = {
+  name: "read_asset",
+  description: "reads",
+  inputSchema: { type: "object" },
+  run: () =>
+    Promise.resolve({
+      ok: true,
+      ticker: "PETR4",
+      facts: { close: "R$ 38,42" },
+      sessions: [{ ticker: "PETR4", session: sessionDateSchema.parse("2026-12-21") }],
+      structure: null,
+    }),
+};
+
+const usage = { input_tokens: 1, output_tokens: 1 };
+const toolRound = {
+  model: "claude-sonnet-5-6",
+  stop_reason: "tool_use",
+  usage,
+  content: [
+    { type: "thinking", thinking: "", signature: "sig" },
+    { type: "tool_use", id: "tu_1", name: "read_asset", input: {} },
+    { type: "tool_use", id: "tu_2", name: "read_asset", input: {} },
+  ],
+};
+const answer = (text: string) => ({
+  model: "claude-sonnet-5-6",
+  stop_reason: "end_turn",
+  usage,
+  content: [{ type: "text", text }],
+});
+
+// Three questions ten minutes apart, each reading `rounds` times before it answers.
+async function conversation(rounds = [2, 2, 2]) {
+  const cache = new PromptCache();
+  const calls: { question: number; blocks: Block[]; read: number }[] = [];
+  const history: PastAnsweredExchange[] = [];
+  let clock = Date.parse("2026-12-22T15:00:00Z");
+  let question = 0;
+  const replies = rounds.flatMap((count, index) => [
+    ...Array.from({ length: count }, () => toolRound),
+    answer(`Resposta ${"abc"[index] ?? ""}: R$ 38,42.`),
+  ]);
+  const api: AnthropicMessagesApi = {
+    beta: {
+      messages: {
+        create(params) {
+          clock += 1000;
+          const blocks = blocksOf(params);
+          calls.push({ question, blocks, read: cache.send(blocks, clock) });
+          return Promise.resolve(replies.shift() as unknown as BetaMessage);
+        },
+      },
+    },
+  };
+  const summary = {
+    id: "c",
+    title: "t",
+    subject: { kind: "asset" as const, ticker: "PETR4" },
+    lastAskedAt: new Date(clock),
+  };
+  const newestClose = sessionDateSchema.parse("2026-12-21");
+  let asked = "";
+  const repository: ChatRepositoryPort = {
+    findConversation: () => Promise.resolve(summary),
+    reserve: (input) => {
+      asked = input.question;
+      return Promise.resolve({
+        status: "ok",
+        conversation: summary,
+        exchangeId: "e",
+        usageId: "u",
+      });
+    },
+    answeredExchanges: () => Promise.resolve([...history]),
+    recordCall: () => Promise.resolve(),
+    recordTimeout: () => Promise.resolve(),
+    settle: (input) => {
+      if (input.status !== "answered") throw new Error(`failed: ${input.reason}`);
+      history.push({ question: asked, reply: input.reply, newestClose, reads: input.facts });
+      return Promise.resolve(true);
+    },
+    getConversation: () => Promise.resolve(null),
+    quota: () => Promise.resolve({ used: 0, cap: 300 }),
+  };
+  const client = createAnthropicChatClient(
+    { apiKey: "sk-test", model: "claude-sonnet-5-6", family: "sonnet" },
+    api,
+  );
+  const deps: AskChatDeps = {
+    db: null as unknown as Database,
+    repository,
+    readSubject: (subject) =>
+      Promise.resolve({ subject: { ...subject, underlying: "PETR4" }, newestClose }),
+    openModel: () => Promise.resolve({ status: "ok", client }),
+    tools: [readAsset],
+    now: () => new Date(clock),
+  };
+  const body: AskChatBody = {
+    conversationId: "c",
+    subject: summary.subject,
+    question: "",
+    modelId: "anthropic:sonnet",
+  };
+  for (const text of ["Como fechou?", "E agora?", "E o risco?"].slice(0, rounds.length)) {
+    question += 1;
+    await askChat(deps, { ...body, question: text }, () => undefined);
+    clock += 10 * 60 * 1000;
+  }
+  return calls;
+}
+
+// Tools, then the system prompt.
+const STABLE_BLOCKS = 2;
+
+describe("prompt cache layout", () => {
+  it("reads the history a later question shares, and everything inside a question", async () => {
+    const calls = await conversation();
+    expect(calls.map((call) => call.question)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]);
+    for (const call of calls.slice(1)) {
+      expect(call.read).toBeGreaterThanOrEqual(STABLE_BLOCKS);
+    }
+    const firstOf = (n: number) => calls.find((call) => call.question === n);
+    expect(firstOf(2)?.read).toBe(STABLE_BLOCKS);
+    // Question 1 and its reply, as history.
+    expect(firstOf(3)?.read).toBe(STABLE_BLOCKS + 2);
+    calls.forEach((call, index) => {
+      const previous = calls[index - 1];
+      if (previous?.question === call.question) {
+        expect(call.read).toBe(previous.blocks.length);
+      }
+    });
+  });
+
+  it("does not write the history for an hour on a call with the tools withheld", async () => {
+    const calls = await conversation([2, 6]);
+    const last = calls.at(-1);
+    expect(last?.blocks.flatMap((block) => (block.ttl === null ? [] : [block.ttl]))).toEqual([
+      "1h",
+      "5m",
+    ]);
+    expect(last?.read).toBe(STABLE_BLOCKS);
+  });
+
+  it("never puts a 1-hour breakpoint after a 5-minute one", async () => {
+    for (const { blocks } of await conversation()) {
+      const ttls = blocks.flatMap((block) => (block.ttl === null ? [] : [block.ttl]));
+      expect(ttls.at(-1)).toBe("5m");
+      expect(ttls.slice(0, -1).every((ttl) => ttl === "1h")).toBe(true);
+      expect(ttls.length).toBeLessThanOrEqual(4);
+    }
+  });
+});

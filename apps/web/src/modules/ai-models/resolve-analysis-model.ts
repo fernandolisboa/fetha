@@ -56,6 +56,21 @@ export function resolveListingKey(
 // outcomes (ADR-0068 §4, #322 review A1) rather than silently billed to the
 // server key, so the user knows to save or re-save one, not find it quietly
 // ignored.
+export function billableOwnKey(
+  ownKey: OwnApiKey,
+):
+  | { status: "ok"; apiKey: string }
+  | { status: "own_key_missing" }
+  | { status: "own_key_unreadable" } {
+  if (ownKey.status === "unreadable") {
+    return { status: "own_key_unreadable" };
+  }
+  if (ownKey.status !== "ok") {
+    return { status: "own_key_missing" };
+  }
+  return { status: "ok", apiKey: ownKey.key };
+}
+
 export function resolveAnalysisModelPolicy(input: {
   serverKey: string | undefined;
   ownKey: OwnApiKey;
@@ -63,15 +78,41 @@ export function resolveAnalysisModelPolicy(input: {
   kind: AnalysisSubjectKind;
 }): AnalysisModelPolicyResult {
   const { serverKey, ownKey, families, kind } = input;
-  if (ownKey.status === "unreadable") {
-    return { status: "own_key_unreadable" };
-  }
-  if (ownKey.status !== "ok") {
-    return { status: "own_key_missing" };
+  const billable = billableOwnKey(ownKey);
+  if (billable.status !== "ok") {
+    return billable;
   }
   const listingKey = resolveListingKey(serverKey, ownKey);
   const family = families[kind] ?? defaultAnalysisFamilies[kind];
-  return { status: "ok", apiKey: ownKey.key, listingKey, family };
+  return { status: "ok", apiKey: billable.apiKey, listingKey, family };
+}
+
+export async function readCurrentUserAiSettings(): Promise<{
+  ownKey: OwnApiKey;
+  families: AiSettingsModelFamilies;
+}> {
+  const secret = readBetterAuthSecret();
+  const repository = await forCurrentUser(getDb(), AiSettingsRepository);
+  const [ownKey, families] = await Promise.all([
+    repository.readOwnApiKey(secret),
+    repository.getModelFamilies(),
+  ]);
+  return { ownKey, families };
+}
+
+export async function resolveListedModel(
+  family: ModelFamily,
+  listingKey: string | undefined,
+): Promise<{ model: string; markRejected: (modelId: string) => void }> {
+  const model = await defaultModelCatalog.resolveModel(family, listingKey);
+  return {
+    model,
+    markRejected: (modelId: string) => {
+      if (listingKey) {
+        defaultModelCatalog.markRejected(listingKey, modelId);
+      }
+    },
+  };
 }
 
 // The one entry point every caller that bills an analysis to a model must
@@ -82,27 +123,11 @@ export async function resolveAnalysisModelForCurrentUser(
   kind: AnalysisSubjectKind,
 ): Promise<AnalysisModelResolution> {
   const serverKey = readAnthropicApiKey();
-  const secret = readBetterAuthSecret();
-  const repository = await forCurrentUser(getDb(), AiSettingsRepository);
-  const [ownKey, families] = await Promise.all([
-    repository.readOwnApiKey(secret),
-    repository.getModelFamilies(),
-  ]);
+  const { ownKey, families } = await readCurrentUserAiSettings();
   const policy = resolveAnalysisModelPolicy({ serverKey, ownKey, families, kind });
   if (policy.status !== "ok") {
     return policy;
   }
-  const model = await defaultModelCatalog.resolveModel(policy.family, policy.listingKey);
-  const listingKey = policy.listingKey;
-  return {
-    status: "ok",
-    apiKey: policy.apiKey,
-    model,
-    family: policy.family,
-    markRejected: (modelId: string) => {
-      if (listingKey) {
-        defaultModelCatalog.markRejected(listingKey, modelId);
-      }
-    },
-  };
+  const resolved = await resolveListedModel(policy.family, policy.listingKey);
+  return { status: "ok", apiKey: policy.apiKey, family: policy.family, ...resolved };
 }

@@ -6,10 +6,17 @@ import { analysisObjectKinds, analysisSubjectKinds } from "@fetha/contracts";
 import * as analysisV1 from "./analysis/v1";
 import * as analysisV2 from "./analysis/v2";
 import * as analysisV3 from "./analysis/v3";
+import * as chatV1 from "./chat/v1";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
-import { analysisPrompt, filingLabelPrompt, forexResearchPrompt, researchPrompt } from "./index";
+import {
+  analysisPrompt,
+  chatPrompt,
+  filingLabelPrompt,
+  forexResearchPrompt,
+  researchPrompt,
+} from "./index";
 
 const releasedBeforeSuggestions = analysisSubjectKinds.filter(
   (subject): subject is analysisV2.ReleasedSubject =>
@@ -115,5 +122,35 @@ describe("released prompt versions", () => {
 
   it("new filing labels use filing-label@1", () => {
     expect(filingLabelPrompt.version).toBe(filingLabelV1.version);
+  });
+
+  it("chat@1 is frozen", () => {
+    expect(chatV1.version).toBe("chat@1");
+    const subject = { kind: "asset", ticker: "PETR4", underlying: "PETR4" } as const;
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
+    const rendered = [
+      chatV1.renderQuestion({
+        question: "q <&>",
+        subject,
+        today: "22/12/2026",
+        newestClose: "21/12/2026",
+      }),
+      chatV1.renderPastQuestion({ ...past, facts: [{ close: "R$ 1,00" }] }),
+      chatV1.renderPastQuestion({ ...past, facts: [] }),
+      chatV1.renderPastQuestion({ ...past, facts: null }),
+      chatV1.renderToolFacts({ close: "<R$ 1,00>" }),
+      chatV1.renderCorrection(["1,00", "<2>"], { canRead: true }),
+      chatV1.renderCorrection(["1,00"], { canRead: false }),
+    ];
+    expect(
+      createHash("sha256")
+        .update([chatV1.system, ...rendered].join("\n\u0000\n"))
+        .digest("hex"),
+    ).toBe("c6944057ea1bbdc027c01000cc33f673495e12018a08239aea0900f6e6b6a2ad");
+  });
+
+  it("new chat questions use chat@1", () => {
+    expect(chatPrompt.version).toBe(chatV1.version);
+    expect(chatPrompt.system).toBe(chatV1.system);
   });
 });

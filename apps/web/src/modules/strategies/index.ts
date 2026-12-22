@@ -39,6 +39,7 @@ export {
 } from "./strategies-repository";
 export { catalog } from "./catalog";
 export { recipeById, recipes } from "./recipes";
+export { matchStructure } from "./structure-match";
 export { StructuresRepository } from "./structures-repository";
 export { evaluationLabel, strategiesStrings, t } from "./strings";
 export { StrategiesDataExport } from "./data-export";

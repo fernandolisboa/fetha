@@ -106,6 +106,7 @@ export {
   indicatorSpecSchema,
   MAX_INDICATOR_LENGTH,
   MAX_IV_RANK_LOOKBACK_SESSIONS,
+  isWithinIndicatorBounds,
   type IndicatorSpec,
 } from "./indicator-spec";
 export {

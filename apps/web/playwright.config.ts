@@ -63,6 +63,10 @@ const radarSpecs = [
 // waits for the owner specs instead of racing their runs.
 const fundamentalsSpecs = ["fundamentals.spec.ts"];
 
+// Asks twice about the same close as the CI-seeded owner: an owner spec's nightly run can read a
+// newer session in between, which expires the first answer's figures (docs/adr/0095).
+const chatSpecs = ["chat.spec.ts"];
+
 // Signs the owner in once and ingests every session the suite reads
 // (e2e/owner.setup.ts), so no spec depends on another one's ingestion and
 // the owner's own magic links stay under their rate limit.
@@ -102,9 +106,14 @@ export default defineConfig({
       dependencies: [setup, "owner"],
     },
     {
+      name: "chat",
+      testMatch: chatSpecs,
+      dependencies: [setup, "owner"],
+    },
+    {
       name: "default",
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs, ...fundamentalsSpecs],
+      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs, ...fundamentalsSpecs, ...chatSpecs],
       fullyParallel: true,
       dependencies: [setup],
     },

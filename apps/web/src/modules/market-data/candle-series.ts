@@ -16,6 +16,24 @@ import { emptyMarketView, toEngineCandle, toEngineCorporateActions } from "./mar
 const CANDLE_LOOKBACK_SESSIONS = 260;
 const ENGINE_TIMEFRAME = "D1";
 
+// Nominal candles of the last `sessions` sessions plus the corporate-action factors of `ticker`,
+// for the engine to adjust.
+export async function loadCandleView(
+  db: Database,
+  ticker: Ticker,
+  sessions: number,
+): Promise<MarketView> {
+  const [candleRows, corporateActionRows] = await Promise.all([
+    recentDailyCandles(db, ticker, sessions),
+    corporateActionsForTicker(db, ticker),
+  ]);
+  return {
+    ...emptyMarketView(),
+    candles: candleRows.map((row) => toEngineCandle(row)),
+    corporateActions: toEngineCorporateActions(corporateActionRows),
+  };
+}
+
 // The market-data module's "data view" exposure for a chart (CONTEXT.md):
 // nominal candles plus the corporate-action factors visible for `ticker`,
 // packaged as the engine's `MarketView`. Adjustment itself happens only
@@ -27,16 +45,7 @@ export async function loadCandleSeries(
   form: CandleForm,
   now: Date = new Date(),
 ): Promise<Result<IndicatorSeries>> {
-  const [candleRows, corporateActionRows] = await Promise.all([
-    recentDailyCandles(db, ticker, CANDLE_LOOKBACK_SESSIONS),
-    corporateActionsForTicker(db, ticker),
-  ]);
-
-  const view: MarketView = {
-    ...emptyMarketView(),
-    candles: candleRows.map((row) => toEngineCandle(row)),
-    corporateActions: toEngineCorporateActions(corporateActionRows),
-  };
+  const view = await loadCandleView(db, ticker, CANDLE_LOOKBACK_SESSIONS);
 
   return engine.indicators({
     view,
