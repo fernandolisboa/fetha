@@ -23,6 +23,8 @@ export interface CandleDrawing {
 }
 
 const NO_DRAWINGS: CandleDrawing[] = [];
+// Narrower than this, the names on the price axis cover the candles: only the prices stay.
+const AXIS_TITLES_FROM_PX = 560;
 
 function resolvedToken(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -114,12 +116,13 @@ export function CandleChart({
       return;
     }
 
+    const titled = (containerRef.current?.clientWidth ?? 0) >= AXIS_TITLES_FROM_PX;
     const series = drawings.map((drawing) => {
       const line = chart.addSeries(LineSeries, {
         color: resolvedToken(drawing.color),
         lineWidth: drawing.width,
         lineStyle: drawing.dashed ? LineStyle.Dashed : LineStyle.Solid,
-        title: drawing.title ?? "",
+        title: titled && drawing.title !== null ? drawing.title : "",
         lastValueVisible: drawing.title !== null,
         priceLineVisible: false,
         crosshairMarkerVisible: false,

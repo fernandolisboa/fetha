@@ -10,7 +10,7 @@ import {
   timestamp,
 } from "drizzle-orm/pg-core";
 
-// Reference data (docs/adr/0094): no user_id, written only by the nightly step. A row with a null
+// Reference data (docs/adr/0096): no user_id, written only by the nightly step. A row with a null
 // `reading` is a ticker the step has not reached yet (pending).
 export const chartReadings = pgTable(
   "chart_readings",

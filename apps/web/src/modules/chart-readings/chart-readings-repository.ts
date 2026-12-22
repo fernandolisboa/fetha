@@ -5,7 +5,7 @@ import type { Database } from "@/db/client";
 
 import { chartReadingOutcomes, chartReadings } from "./schema";
 
-// Reference data written only by the nightly step (docs/adr/0094): no user scoping, and no entry
+// Reference data written only by the nightly step (docs/adr/0096): no user scoping, and no entry
 // point exposes these writers.
 export async function seedReadings(
   db: Database,

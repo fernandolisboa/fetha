@@ -1,3 +1,5 @@
+import { Decimal } from "decimal.js";
+import type { DecimalString } from "@fetha/contracts";
 import {
   chartOutcomeThresholds,
   chartReadingKinds,
@@ -6,6 +8,8 @@ import {
 } from "@fetha/engine";
 
 import { formatPercent } from "@/lib/format/percent";
+import { formatQuantity } from "@/lib/format/quantity";
+import { cn } from "@/lib/utils";
 
 import { t } from "../strings";
 import { trackRecordOf, verdictOf } from "../track-record";
@@ -13,7 +17,11 @@ import { trackRecordOf, verdictOf } from "../track-record";
 const strings = t.record;
 const comparisons = chartReadingKinds.length * chartOutcomeThresholds.horizons.length;
 
-const cell = "py-1 pr-3 text-right font-mono whitespace-nowrap tabular-nums";
+const head = "py-1 pr-2 align-bottom font-normal sm:pr-3";
+const cell = "py-1 pr-2 text-right font-mono whitespace-nowrap tabular-nums sm:pr-3";
+
+const rateText = (rate: DecimalString): string =>
+  formatPercent(new Decimal(rate).toFixed(3) as DecimalString);
 
 export function TrackRecordTable({
   outcomes,
@@ -35,39 +43,33 @@ export function TrackRecordTable({
       <p className="text-muted-foreground text-xs">
         {strings.verdict[verdictOf(record)](comparisons)}
       </p>
-      <div className="@container/table overflow-x-auto">
-        <table className="w-full text-left text-xs" data-stacked="">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[11px] sm:text-xs">
           <thead>
-            <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-              <th className="py-1 pr-3 font-normal">{strings.columns.horizon}</th>
-              <th className="py-1 pr-3 text-right font-normal">{strings.columns.occurrences}</th>
-              <th className="py-1 pr-3 text-right font-normal">{strings.columns.rate}</th>
-              <th className="py-1 pr-3 text-right font-normal">{strings.columns.ordinary}</th>
-              <th className="py-1 font-normal">{strings.columns.verdict}</th>
+            <tr className="text-muted-foreground border-line-soft border-b text-[11px] sm:uppercase">
+              <th className={head}>{strings.columns.horizon}</th>
+              <th className={cn(head, "text-right")}>{strings.columns.occurrences}</th>
+              <th className={cn(head, "text-right")}>{strings.columns.rate}</th>
+              <th className={cn(head, "text-right")}>{strings.columns.ordinary}</th>
+              <th className="py-1 align-bottom font-normal">{strings.columns.verdict}</th>
             </tr>
           </thead>
           <tbody>
             {record.map((outcome) => (
               <tr key={outcome.horizon} className="border-line-soft border-b last:border-b-0">
-                <td className="py-1 pr-3 whitespace-nowrap" data-stack="title">
+                <td className="py-1 pr-2 whitespace-nowrap sm:pr-3">
                   {strings.horizon(outcome.horizon)}
                 </td>
-                <td className={cell} data-label={strings.columns.occurrences}>
-                  {outcome.occurrences}
-                </td>
+                <td className={cell}>{formatQuantity(outcome.occurrences)}</td>
                 {outcome.verdict === "insufficient_sample" ? (
-                  <td className="text-muted-foreground py-1" colSpan={3} data-stack="full">
+                  <td className="text-muted-foreground py-1" colSpan={3}>
                     {strings.insufficient}
                   </td>
                 ) : (
                   <>
-                    <td className={cell} data-label={strings.columns.rate}>
-                      {formatPercent(outcome.statistics.rate)}
-                    </td>
-                    <td className={cell} data-label={strings.columns.ordinary}>
-                      {formatPercent(outcome.statistics.ordinaryRate)}
-                    </td>
-                    <td className="py-1 whitespace-nowrap" data-label={strings.columns.verdict}>
+                    <td className={cell}>{rateText(outcome.statistics.rate)}</td>
+                    <td className={cell}>{rateText(outcome.statistics.ordinaryRate)}</td>
+                    <td className="py-1 whitespace-nowrap">
                       {strings.rowVerdict[outcome.verdict]}
                     </td>
                   </>
