@@ -1,7 +1,7 @@
 ---
 name: architect
 description: ADRs, module boundaries, grilling sessions, interface design. Use for domain modeling, deep-module interface design (including the frozen engine API) and any decision that needs an ADR.
-model: claude-fable-5-1
+model: claude-fable-5-2
 tools: Read, Grep, Glob, Bash, Write, Edit, WebFetch, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---
 

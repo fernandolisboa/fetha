@@ -1,7 +1,7 @@
 ---
 name: ui-critic
 description: Runs the Impeccable critique/fix loop on UI tickets until no blocking findings remain. Use after a UI ticket is implemented.
-model: claude-sonnet-5
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 ---
 

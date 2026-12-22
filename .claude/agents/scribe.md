@@ -1,7 +1,7 @@
 ---
 name: scribe
 description: Docs formatting, changelog, commit messages, i18n translation pass (pt-BR). Use for text work that needs no design decisions.
-model: claude-haiku-4-5-20251001
+model: claude-haiku-5-5
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 

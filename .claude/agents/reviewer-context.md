@@ -1,7 +1,7 @@
 ---
 name: reviewer-context
 description: Code reviewer, context lens. Launched by /review; sees only the diff, the ticket and this lens.
-model: claude-sonnet-5
+model: claude-sonnet-5-6
 tools: Read, Grep, Glob, Bash
 ---
 

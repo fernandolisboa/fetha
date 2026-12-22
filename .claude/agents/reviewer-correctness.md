@@ -1,7 +1,7 @@
 ---
 name: reviewer-correctness
 description: Code reviewer, correctness lens. Launched by /review; sees only the diff, the ticket and this lens.
-model: claude-opus-5
+model: claude-opus-5-6
 tools: Read, Grep, Glob, Bash
 ---
 
