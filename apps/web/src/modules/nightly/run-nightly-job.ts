@@ -176,7 +176,7 @@ export async function runNightlyJob(
           deadlineAt,
         })
       : null;
-  // Chart readings on the newest session (docs/adr/0094): resumable like the radar.
+  // Chart readings on the newest session (docs/adr/0096): resumable like the radar.
   const chartReadings =
     cotahistSucceeded(result) && result.session
       ? await readCharts(db, { session: result.session, deadlineAt })

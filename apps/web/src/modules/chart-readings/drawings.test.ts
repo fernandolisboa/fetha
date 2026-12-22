@@ -149,6 +149,44 @@ describe("chartDrawings", () => {
     ]);
   });
 
+  it.each([
+    ["resistance", "support_test", "support"],
+    ["support", "resistance_test", "resistance"],
+  ] as const)("labels a %s level that gave a %s as %s", async (role, test, key) => {
+    const base = await readingsOf();
+    const [level] = base.levels;
+    if (!level) throw new Error("the wave should give a level");
+
+    const [drawn] = chartDrawings({ ...base, levels: [{ ...level, role, test }] }, SESSIONS);
+
+    expect(drawn?.label).toEqual({ key });
+  });
+
+  it("gives figures that differ only in their last point distinct drawings", async () => {
+    const point = (date: string) => ({
+      session: sessionDateSchema.parse(date),
+      price: decimalStringSchema.parse("10"),
+    });
+    const figure = (last: string) => ({
+      kind: "double_top" as const,
+      points: [point("2024-02-01"), point("2024-02-15"), point(last)],
+      neckline: { from: point("2024-02-15"), to: point("2024-03-15") },
+      confirmedAt: point("2024-03-15").session,
+    });
+    const readings: ChartReadings = {
+      ...(await readingsOf()),
+      levels: [],
+      breakout: null,
+      retracement: null,
+      figures: [figure("2024-03-01"), figure("2024-03-04")],
+    };
+
+    const ids = chartDrawings(readings, SESSIONS).map((d) => d.id);
+
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+  });
+
   it("draws nothing for a ticker with no session read", async () => {
     expect(chartDrawings({ ...(await readingsOf()), session: null }, SESSIONS)).toEqual([]);
   });

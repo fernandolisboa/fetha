@@ -13,6 +13,8 @@ import {
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
+import { formatAxisPrice, formatAxisVolume, openingRange } from "./chart-formats";
+
 export interface CandleDrawing {
   id: string;
   points: { session: SessionDate; price: DecimalString }[];
@@ -23,6 +25,8 @@ export interface CandleDrawing {
 }
 
 const NO_DRAWINGS: CandleDrawing[] = [];
+// Per series: a chart-wide price formatter would also rewrite the volume.
+const PRICE_FORMAT = { type: "custom", minMove: 0.01, formatter: formatAxisPrice } as const;
 // Narrower than this, the names on the price axis cover the candles: only the prices stay.
 const AXIS_TITLES_FROM_PX = 560;
 
@@ -64,6 +68,7 @@ export function CandleChart({
 
     const chart = createChart(container, {
       autoSize: true,
+      localization: { locale: "pt-BR" },
       layout: { background: { color: "transparent" }, textColor: muted },
       grid: { vertLines: { color: lineSoft }, horzLines: { color: lineSoft } },
       rightPriceScale: { borderColor: line },
@@ -76,11 +81,12 @@ export function CandleChart({
       wickUpColor: muted,
       wickDownColor: muted,
       borderVisible: false,
+      priceFormat: PRICE_FORMAT,
     });
     candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.3 } });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: "volume" },
+      priceFormat: { type: "custom", minMove: 1, formatter: formatAxisVolume },
       priceScaleId: "",
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
@@ -101,6 +107,10 @@ export function CandleChart({
         color: surface2,
       })),
     );
+    const range = openingRange(candles.length, container.clientWidth);
+    if (range) {
+      chart.timeScale().setVisibleLogicalRange(range);
+    }
 
     chartRef.current = chart;
     return () => {
@@ -124,6 +134,7 @@ export function CandleChart({
         lineStyle: drawing.dashed ? LineStyle.Dashed : LineStyle.Solid,
         title: titled && drawing.title !== null ? drawing.title : "",
         lastValueVisible: drawing.title !== null,
+        priceFormat: PRICE_FORMAT,
         priceLineVisible: false,
         crosshairMarkerVisible: false,
         autoscaleInfoProvider: () => null,

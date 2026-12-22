@@ -9,6 +9,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
 import {
+  ASK_PARAMETER,
   ChartReadingsPanel,
   loadChartOutcomes,
   loadChartReadings,
@@ -57,11 +58,11 @@ export default async function InstrumentPage({
   searchParams,
 }: {
   params: Promise<{ ticker: string }>;
-  searchParams: Promise<{ form?: string; perguntar?: string | string[] }>;
+  searchParams: Promise<{ form?: string; [ASK_PARAMETER]?: string | string[] }>;
 }) {
   await requireUser();
   const { ticker: rawTicker } = await params;
-  const { form: rawForm, perguntar } = await searchParams;
+  const { form: rawForm, [ASK_PARAMETER]: asked } = await searchParams;
   const parsedTicker = tickerSchema.safeParse(rawTicker.toUpperCase());
   if (!parsedTicker.success) {
     notFound();
@@ -69,7 +70,7 @@ export default async function InstrumentPage({
   const ticker = parsedTicker.data;
   const form = resolveForm(rawForm);
   const isIndex = isMarketIndex(ticker);
-  const askedKind = isIndex ? undefined : chartReadingKinds.find((kind) => kind === perguntar);
+  const askedKind = isIndex ? undefined : chartReadingKinds.find((kind) => kind === asked);
 
   const db = getDb();
   // An index maps to no company and can hold no strategy (ADR-0062): these four

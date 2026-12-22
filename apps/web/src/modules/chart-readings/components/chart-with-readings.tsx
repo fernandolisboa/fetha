@@ -11,6 +11,7 @@ import { CandleChart } from "@/modules/market-data/client";
 import {
   chartDrawingColors,
   chartDrawingGroups,
+  visibleDrawings,
   type GroupedCandleDrawing,
 } from "../drawing-groups";
 import {
@@ -39,7 +40,7 @@ export function ChartWithReadings({
   );
   const hidden = useMemo(() => parseHiddenGroups(raw), [raw]);
   const visible = useMemo(
-    () => (adjustedHref ? [] : drawings.filter((drawing) => !hidden.includes(drawing.group))),
+    () => visibleDrawings(drawings, hidden, adjustedHref !== null),
     [adjustedHref, drawings, hidden],
   );
   const groups = chartDrawingGroups.filter((group) =>
@@ -60,20 +61,23 @@ export function ChartWithReadings({
         groups.length > 0 && (
           <ul aria-label={t.legendLabel} className="flex flex-wrap gap-x-4 gap-y-2">
             {groups.map((group) => (
-              <li key={group} className="flex items-center gap-2">
-                <Checkbox
-                  id={`${ids}-${group}`}
-                  checked={!hidden.includes(group)}
-                  onCheckedChange={(checked) => {
-                    setGroupHidden(group, !checked);
-                  }}
-                />
-                <span
-                  aria-hidden="true"
-                  className="h-0.5 w-3"
-                  style={{ backgroundColor: `var(${chartDrawingColors[group]})` }}
-                />
-                <Label htmlFor={`${ids}-${group}`} className="text-xs font-normal">
+              <li key={group}>
+                <Label
+                  htmlFor={`${ids}-${group}`}
+                  className="min-h-8 cursor-pointer text-xs font-normal max-md:min-h-11"
+                >
+                  <Checkbox
+                    id={`${ids}-${group}`}
+                    checked={!hidden.includes(group)}
+                    onCheckedChange={(checked) => {
+                      setGroupHidden(group, !checked);
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="h-0.5 w-3"
+                    style={{ backgroundColor: `var(${chartDrawingColors[group]})` }}
+                  />
                   {t.groups[group]}
                 </Label>
               </li>

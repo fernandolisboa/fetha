@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 
 import { ErrorNotice } from "@/components/error-notice";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { keepCurrencyTogether } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell/client";
 
@@ -14,11 +16,41 @@ import {
   type ChartReadingItem,
 } from "../sentences";
 import { t } from "../strings";
-import { TrackRecordTable } from "./track-record-table";
+import { textAction } from "./text-action";
+import { TrackRecordGrid, TrackRecordTable, TrackRecordVerdictLine } from "./track-record-table";
 
 const strings = t.panel;
 
 type Ask = (question: string) => ReactNode;
+
+function ItemRecord({ item, outcomes }: { item: ChartReadingItem; outcomes: ChartOutcomesRecord }) {
+  const records = item.kinds.map((kind) => ({
+    kind,
+    outcomes: outcomes.outcomes,
+    heading: item.kinds.length > 1,
+  }));
+  if (item.state !== "drawn") {
+    return records.map((record) => <TrackRecordTable key={record.kind} {...record} />);
+  }
+  return (
+    <>
+      {records.map((record) => (
+        <TrackRecordVerdictLine key={record.kind} {...record} />
+      ))}
+      <Collapsible className="flex flex-col gap-2">
+        <CollapsibleTrigger className={`${textAction} group self-start`}>
+          <span className="group-data-[panel-open]:hidden">{strings.history.show}</span>
+          <span className="hidden group-data-[panel-open]:inline">{strings.history.hide}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-2">
+          {records.map((record) => (
+            <TrackRecordGrid key={record.kind} {...record} />
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
+    </>
+  );
+}
 
 function Row({
   item,
@@ -41,18 +73,10 @@ function Row({
       </div>
       <div className="flex min-w-0 flex-col gap-2 text-[13px]">
         {item.sentences.map((sentence) => (
-          <p key={sentence}>{sentence}</p>
+          <p key={sentence}>{keepCurrencyTogether(sentence)}</p>
         ))}
         {ask && question && <div>{ask(question)}</div>}
-        {outcomes &&
-          item.kinds.map((kind) => (
-            <TrackRecordTable
-              key={kind}
-              kind={kind}
-              outcomes={outcomes.outcomes}
-              heading={item.kinds.length > 1}
-            />
-          ))}
+        {outcomes && <ItemRecord item={item} outcomes={outcomes} />}
       </div>
     </li>
   );

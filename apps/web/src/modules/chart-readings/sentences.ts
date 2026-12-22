@@ -14,6 +14,7 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 
+import { figureId, levelRole } from "./reading-parts";
 import { t } from "./strings";
 
 const strings = t.sentences;
@@ -50,11 +51,17 @@ function volumeText(ratio: DecimalString | null): string | null {
   return ratio === null ? null : strings.volume(formatDecimal(ratio, 1));
 }
 
+function zone(level: ChartReadings["levels"][number]): [string, string | null] {
+  const low = formatPriceBRL(level.low);
+  const high = formatPriceBRL(level.high);
+  return [low, high === low ? null : high];
+}
+
 function levelsItem(readings: ChartReadings): ChartReadingItem[] {
   const { levels, thresholds } = readings;
   if (levels.length === 0) return [];
   const prices = (role: "support" | "resistance") =>
-    levels.filter((level) => level.role === role).map((level) => formatPriceBRL(level.price));
+    levels.filter((level) => levelRole(level) === role).map((level) => formatPriceBRL(level.price));
   const supportPrices = prices("support");
   const resistancePrices = prices("resistance");
   const supports = supportPrices.join(", ");
@@ -69,10 +76,8 @@ function levelsItem(readings: ChartReadings): ChartReadingItem[] {
     .join(" ");
   const tests = levels.flatMap((level) => {
     if (level.test === null) return [];
-    const price = formatPriceBRL(level.price);
-    return [
-      level.test === "support_test" ? strings.supportTest(price) : strings.resistanceTest(price),
-    ];
+    const sentence = level.test === "support_test" ? strings.supportTest : strings.resistanceTest;
+    return [sentence(...zone(level))];
   });
   const tested = (["support_test", "resistance_test"] as const).filter((kind) =>
     levels.some((level) => level.test === kind),
@@ -154,19 +159,36 @@ export function figureSentence(figure: ChartFigure): string {
   }
 }
 
+// Figures that read the same say it once; the chart still draws each one.
+function figureItems(readings: ChartReadings): ChartReadingItem[] {
+  const items = new Map<string, ChartReadingItem>();
+  for (const figure of readings.figures) {
+    const sentence = figureSentence(figure);
+    if (items.has(sentence)) continue;
+    items.set(sentence, {
+      id: figureId(figure),
+      name: t.panel.names[figure.kind],
+      state: stateOf(readings, [figure.kind]),
+      sentences: [sentence],
+      kinds: [figure.kind],
+    });
+  }
+  return [...items.values()];
+}
+
+const stateOrder = {
+  started: 0,
+  holding: 1,
+  drawn: 2,
+} as const satisfies Record<ChartReadingState, number>;
+
 export function chartReadingItems(readings: ChartReadings): ChartReadingItem[] {
   return [
     ...levelsItem(readings),
     ...breakoutItem(readings),
     ...retracementItem(readings),
-    ...readings.figures.map((figure) => ({
-      id: `${figure.kind}-${figure.confirmedAt}-${figure.points[0]?.session ?? ""}`,
-      name: t.panel.names[figure.kind],
-      state: stateOf(readings, [figure.kind]),
-      sentences: [figureSentence(figure)],
-      kinds: [figure.kind],
-    })),
-  ];
+    ...figureItems(readings),
+  ].sort((a, b) => stateOrder[a.state] - stateOrder[b.state]);
 }
 
 export function priceJumpSentence(jump: ChartPriceJump): string {
@@ -181,7 +203,7 @@ export function recordFooter(outcomes: ChartOutcomesRecord | null): string | nul
 }
 
 export function rateText(rate: DecimalString): string {
-  return formatPercent(new Decimal(rate).toFixed(3) as DecimalString);
+  return `${formatDecimal(new Decimal(rate).times(100).toFixed() as DecimalString, 1)}%`;
 }
 
 export function readingQuestion(ticker: string, kind: ChartReadingKind): string {
@@ -215,7 +237,7 @@ export function noticeSentence(kind: ChartReadingKind, readings: ChartReadings):
     case "support_test":
     case "resistance_test": {
       const level = levels.find((candidate) => candidate.test === kind);
-      return level ? sentence[kind](formatPriceBRL(level.price)) : null;
+      return level ? sentence[kind](...zone(level)) : null;
     }
     case "upswing_retracement":
     case "downswing_retracement":

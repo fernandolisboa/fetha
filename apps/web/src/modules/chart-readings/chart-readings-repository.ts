@@ -59,14 +59,14 @@ export async function readingsAt(
   db: Database,
   session: string,
   tickers: readonly string[],
-): Promise<ChartReadings[]> {
+): Promise<{ reading: ChartReadings; seededAt: Date }[]> {
   if (tickers.length === 0) return [];
   const rows = await db
-    .select({ reading: chartReadings.reading })
+    .select({ reading: chartReadings.reading, seededAt: chartReadings.seededAt })
     .from(chartReadings)
     .where(and(eq(chartReadings.session, session), inArray(chartReadings.ticker, [...tickers])))
     .orderBy(asc(chartReadings.ticker));
-  return rows.flatMap((row) => (row.reading ? [row.reading] : []));
+  return rows.flatMap(({ reading, seededAt }) => (reading ? [{ reading, seededAt }] : []));
 }
 
 export async function hasOutcomes(db: Database, session: string): Promise<boolean> {

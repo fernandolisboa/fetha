@@ -7,6 +7,8 @@ import {
   type ChartReadings,
 } from "@fetha/engine";
 
+import { figureId, levelRole } from "./reading-parts";
+
 export type ChartDrawingGroup =
   "levels" | "breakout" | "retracement" | "head_and_shoulders" | "double";
 
@@ -39,7 +41,7 @@ function horizontal(price: DecimalString, from: SessionDate, to: SessionDate): C
 }
 
 function figureDrawings(figure: ChartFigure): ChartDrawing[] {
-  const id = `${figure.kind}-${figure.confirmedAt}-${figure.points[0]?.session ?? ""}`;
+  const id = figureId(figure);
   const group = figureGroups[figure.kind];
   return [
     {
@@ -72,7 +74,7 @@ export function chartDrawings(
     group: "levels",
     points: horizontal(level.price, level.firstTurn, read),
     line: "solid",
-    label: { key: level.role },
+    label: { key: levelRole(level) },
   }));
 
   const { breakout, retracement } = readings;

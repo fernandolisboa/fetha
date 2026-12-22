@@ -1,0 +1,18 @@
+const price = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const volume = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+
+export const formatAxisPrice = (value: number): string => price.format(value);
+export const formatAxisVolume = (value: number): string => volume.format(value);
+
+// About the sessions the chart readings look at, fewer where a candle would get under 6 px.
+const OPENING_CANDLES = 130;
+const MIN_CANDLE_PX = 6;
+
+// Null leaves the chart's own range: too few candles to cut, or a width not known yet.
+export function openingRange(count: number, width: number): { from: number; to: number } | null {
+  const shown = Math.min(OPENING_CANDLES, Math.floor(width / MIN_CANDLE_PX));
+  return shown > 0 && count > shown ? { from: count - shown, to: count - 1 } : null;
+}

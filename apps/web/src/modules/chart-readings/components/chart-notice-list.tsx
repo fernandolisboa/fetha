@@ -3,6 +3,7 @@ import type { SessionDate } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { keepCurrencyTogether } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell/client";
 
@@ -10,11 +11,10 @@ import { ASK_PARAMETER } from "../ask-parameter";
 import type { ChartNotice } from "../queries";
 import { noticeSentence } from "../sentences";
 import { t } from "../strings";
+import { textAction } from "./text-action";
 
 const strings = t.notices;
 const SHOWN = 6;
-const action =
-  "text-primary text-xs underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
 type Row = ChartNotice & { sentence: string };
 
@@ -24,28 +24,31 @@ function NoticeRows({ rows }: { rows: Row[] }) {
       {rows.map((row) => (
         <li
           key={`${row.ticker}-${row.kind}`}
-          className="border-line-soft flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b py-2 text-[13px]"
+          className="border-line-soft flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b py-1 text-[13px]"
         >
           <Link
             href={`/ativos/${row.ticker}`}
-            className="font-mono uppercase underline-offset-4 hover:underline"
+            className="inline-flex min-h-8 items-center font-mono uppercase underline-offset-4 hover:underline max-md:min-h-11"
           >
             {row.ticker}
           </Link>
-          <span className="min-w-0">{row.sentence}</span>
+          <span className="min-w-0">{keepCurrencyTogether(row.sentence)}</span>
           {row.isNew && (
             <Badge variant="outline" className="font-mono text-[11px] font-normal">
               {strings.isNew}
             </Badge>
           )}
-          {row.verdict && (
-            <span className="text-muted-foreground text-xs">{strings.history[row.verdict]}</span>
-          )}
+          <span className="text-muted-foreground text-xs">
+            {strings.history[row.verdict ?? "not_calculated"]}
+          </span>
           <span className="ml-auto flex gap-x-4 max-md:w-full max-md:justify-end">
-            <Link href={`/ativos/${row.ticker}?${ASK_PARAMETER}=${row.kind}`} className={action}>
+            <Link
+              href={`/ativos/${row.ticker}?${ASK_PARAMETER}=${row.kind}`}
+              className={textAction}
+            >
               {strings.ask}
             </Link>
-            <Link href={`/ativos/${row.ticker}#leituras`} className={action}>
+            <Link href={`/ativos/${row.ticker}#leituras`} className={textAction}>
               {strings.see}
             </Link>
           </span>
@@ -58,9 +61,13 @@ function NoticeRows({ rows }: { rows: Row[] }) {
 export function ChartNoticeList({
   session,
   notices,
+  unread,
+  read,
 }: {
   session: SessionDate;
   notices: ChartNotice[];
+  unread: number;
+  read: number;
 }) {
   const rows = notices.flatMap((notice) => {
     const sentence = noticeSentence(notice.kind, notice.reading);
@@ -69,21 +76,25 @@ export function ChartNoticeList({
   const rest = rows.slice(SHOWN);
   return (
     <Panel title={strings.title} subtitle={strings.subtitle(formatSessionDate(session))}>
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground text-[13px]">{strings.nothing}</p>
-      ) : (
+      {rows.length > 0 ? (
         <NoticeRows rows={rows.slice(0, SHOWN)} />
+      ) : (
+        (unread === 0 || read > 0) && (
+          <p className="text-muted-foreground text-[13px]">{strings.nothing}</p>
+        )
       )}
       {rest.length > 0 && (
         <Collapsible className="flex flex-col gap-2">
-          <CollapsibleTrigger className="text-primary self-start text-xs underline-offset-4 hover:underline data-[panel-open]:hidden">
-            {strings.more(rest.length)}
+          <CollapsibleTrigger className={`${textAction} group self-start`}>
+            <span className="group-data-[panel-open]:hidden">{strings.more(rest.length)}</span>
+            <span className="hidden group-data-[panel-open]:inline">{strings.less}</span>
           </CollapsibleTrigger>
           <CollapsibleContent>
             <NoticeRows rows={rest} />
           </CollapsibleContent>
         </Collapsible>
       )}
+      {unread > 0 && <p className="text-muted-foreground text-xs">{strings.unread(unread)}</p>}
     </Panel>
   );
 }

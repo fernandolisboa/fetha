@@ -27,6 +27,7 @@ const en = {
       `Not enough history yet: ${String(sessions)} sessions are needed.`,
     nothing: "No reading at the last close.",
     state: { started: "Started this session", holding: "Holding", drawn: "Drawing only" },
+    history: { show: "See the history", hide: "Hide the history" },
     names: {
       levels: "Support and resistance",
       breakout: "Breakout",
@@ -45,10 +46,10 @@ const en = {
       `The price has stopped and turned at these points at least ${turns === 2 ? "twice" : `${String(turns)} times`} in the last ${String(sessions)} sessions.`,
     supports: (prices: string) => `Support: ${prices}.`,
     resistances: (prices: string) => `Resistance: ${prices}.`,
-    supportTest: (price: string) =>
-      `It fell to the ${price} support and did not close below it. Chart readers expect a rise.`,
-    resistanceTest: (price: string) =>
-      `It rose to the ${price} resistance and did not close above it. Chart readers expect a fall.`,
+    supportTest: (low: string, high: string | null) =>
+      `It fell to the ${high === null ? `${low} support` : `support zone from ${low} to ${high}`} and did not close below it. Chart readers expect a rise.`,
+    resistanceTest: (low: string, high: string | null) =>
+      `It rose to the ${high === null ? `${low} resistance` : `resistance zone from ${low} to ${high}`} and did not close above it. Chart readers expect a fall.`,
     breakoutUp: (level: string, sessions: number, volume: string | null) =>
       `It closed above ${level}, the high of the previous ${String(sessions)} sessions${volume ? `, with ${volume} times the average traded quantity` : ""}. Chart readers expect it to keep rising.`,
     breakoutDown: (level: string, sessions: number, volume: string | null) =>
@@ -75,7 +76,7 @@ const en = {
         `It stopped twice near ${price} and on ${date} closed above the top between the two troughs. Chart readers expect a rise.`,
     },
     priceJump: (date: string, share: string) =>
-      `On ${date} the price opened at ${share} of the previous close, with no adjustment factor on record. The readings restart from there.`,
+      `On ${date} the price opened worth ${share} of the previous close, and Fetha does not have this event's adjustment. The readings only count what came after.`,
   },
   record: {
     kind: {
@@ -92,7 +93,7 @@ const en = {
     },
     verdict: {
       no_difference: () =>
-        "Historically, it was no different from an ordinary session: chance alone explains the gap between the rates below.",
+        "Historically, it was no different from an ordinary session: chance alone explains the gap between the rates.",
       better: (comparisons: number) =>
         `Historically, it did better than an ordinary session. These are ${String(comparisons)} comparisons at once: an isolated difference may still be chance.`,
       worse: (comparisons: number) =>
@@ -135,27 +136,34 @@ const en = {
   },
   notices: {
     title: "Readings on your assets",
-    subtitle: (session: string) => `${session} close`,
+    subtitle: (session: string) => `${session} close. Not a recommendation to buy or sell.`,
     nothing: "No reading holding on your assets.",
+    unread: (count: number) =>
+      count === 1
+        ? "1 asset of yours has not been read at this close yet. It joins the next nightly run."
+        : `${String(count)} assets of yours have not been read at this close yet. They join the next nightly run.`,
     isNew: "new",
     history: {
-      no_difference: "history: no difference",
-      better: "history: better",
-      worse: "history: worse",
+      no_difference: "history: no different from an ordinary session",
+      better: "history: better than an ordinary session",
+      worse: "history: worse than an ordinary session",
       mixed: "history: varies with the horizon",
       insufficient_sample: "history: insufficient sample",
+      not_calculated: "history: not calculated yet",
     },
     see: "See on the chart",
     ask: "Ask about this",
     more: (count: number) => `See ${String(count)} more`,
+    less: "See less",
     sentence: {
       breakout_up: (sessions: number, level: string) =>
         `broke the ${String(sessions)}-session high (${level})`,
       breakout_down: (sessions: number, level: string) =>
         `lost the ${String(sessions)}-session low (${level})`,
-      support_test: (level: string) => `tested the ${level} support and did not close below it`,
-      resistance_test: (level: string) =>
-        `tested the ${level} resistance and did not close above it`,
+      support_test: (low: string, high: string | null) =>
+        `tested the ${high === null ? low : `${low} to ${high}`} support and did not close below it`,
+      resistance_test: (low: string, high: string | null) =>
+        `tested the ${high === null ? low : `${low} to ${high}`} resistance and did not close above it`,
       upswing_retracement: (share: string) =>
         `gave back ${share} of the last rise (Fibonacci band)`,
       downswing_retracement: (share: string) =>
@@ -195,6 +203,7 @@ const ptBR: typeof en = {
       `Ainda não há histórico suficiente: são precisos ${String(sessions)} pregões.`,
     nothing: "Nenhuma leitura no último fechamento.",
     state: { started: "Começou neste pregão", holding: "Valendo", drawn: "Só no desenho" },
+    history: { show: "Ver o histórico", hide: "Esconder o histórico" },
     names: {
       levels: "Suportes e resistências",
       breakout: "Rompimento",
@@ -213,10 +222,10 @@ const ptBR: typeof en = {
       `O preço já parou e voltou nestes pontos pelo menos ${turns === 2 ? "duas" : String(turns)} vezes nos últimos ${String(sessions)} pregões.`,
     supports: (prices) => `Suportes: ${prices}.`,
     resistances: (prices) => `Resistências: ${prices}.`,
-    supportTest: (price) =>
-      `Caiu até o suporte de ${price} e não fechou abaixo dele. Quem lê gráfico espera alta.`,
-    resistanceTest: (price) =>
-      `Subiu até a resistência de ${price} e não fechou acima dela. Quem lê gráfico espera queda.`,
+    supportTest: (low, high) =>
+      `Caiu até ${high === null ? `o suporte de ${low} e não fechou abaixo dele` : `a faixa de suporte de ${low} a ${high} e não fechou abaixo dela`}. Quem lê gráfico espera alta.`,
+    resistanceTest: (low, high) =>
+      `Subiu até a ${high === null ? `resistência de ${low}` : `faixa de resistência de ${low} a ${high}`} e não fechou acima dela. Quem lê gráfico espera queda.`,
     breakoutUp: (level, sessions, volume) =>
       `Fechou acima de ${level}, a máxima dos ${String(sessions)} pregões anteriores${volume ? `, com ${volume} a quantidade média negociada` : ""}. Quem lê gráfico espera que continue subindo.`,
     breakoutDown: (level, sessions, volume) =>
@@ -240,7 +249,7 @@ const ptBR: typeof en = {
         `Parou duas vezes perto de ${price} e em ${date} fechou acima do topo entre os dois fundos. Quem lê gráfico espera alta.`,
     },
     priceJump: (date, share) =>
-      `Em ${date} o preço abriu a ${share} do fechamento anterior, sem fator de ajuste cadastrado. As leituras recomeçam dali.`,
+      `Em ${date} o preço abriu valendo ${share} do fechamento anterior, e o Fetha não tem o ajuste desse evento. As leituras contam só o que veio depois.`,
   },
   record: {
     kind: {
@@ -257,7 +266,7 @@ const ptBR: typeof en = {
     },
     verdict: {
       no_difference: () =>
-        "No histórico, não se distinguiu de um pregão comum: a diferença entre as taxas abaixo cabe no acaso.",
+        "No histórico, não se distinguiu de um pregão comum: a diferença entre as taxas cabe no acaso.",
       better: (comparisons) =>
         `No histórico, foi melhor que um pregão comum. São ${String(comparisons)} comparações juntas: uma diferença isolada ainda pode ser acaso.`,
       worse: (comparisons) =>
@@ -299,25 +308,33 @@ const ptBR: typeof en = {
   },
   notices: {
     title: "Leituras nos seus ativos",
-    subtitle: (session) => `Fechamento de ${session}`,
+    subtitle: (session) => `Fechamento de ${session}. Não é indicação de compra ou venda.`,
     nothing: "Nenhuma leitura valendo nos seus ativos.",
+    unread: (count) =>
+      count === 1
+        ? "1 ativo seu ainda não foi lido neste fechamento. Entra na próxima rodada noturna."
+        : `${String(count)} ativos seus ainda não foram lidos neste fechamento. Entram na próxima rodada noturna.`,
     isNew: "nova",
     history: {
-      no_difference: "histórico: sem diferença",
-      better: "histórico: melhor",
-      worse: "histórico: pior",
+      no_difference: "histórico: não difere de um pregão comum",
+      better: "histórico: melhor que um pregão comum",
+      worse: "histórico: pior que um pregão comum",
       mixed: "histórico: varia com o prazo",
       insufficient_sample: "histórico: amostra insuficiente",
+      not_calculated: "histórico: ainda não calculado",
     },
     see: "Ver no gráfico",
     ask: "Perguntar sobre isso",
     more: (count) => `Ver mais ${String(count)}`,
+    less: "Ver menos",
     sentence: {
       breakout_up: (sessions, level) => `rompeu a máxima de ${String(sessions)} pregões (${level})`,
       breakout_down: (sessions, level) =>
         `perdeu a mínima de ${String(sessions)} pregões (${level})`,
-      support_test: (level) => `testou o suporte de ${level} e não fechou abaixo`,
-      resistance_test: (level) => `testou a resistência de ${level} e não fechou acima`,
+      support_test: (low, high) =>
+        `testou o suporte de ${high === null ? low : `${low} a ${high}`} e não fechou abaixo`,
+      resistance_test: (low, high) =>
+        `testou a resistência de ${high === null ? low : `${low} a ${high}`} e não fechou acima`,
       upswing_retracement: (share) => `devolveu ${share} da última alta (faixa de Fibonacci)`,
       downswing_retracement: (share) => `recuperou ${share} da última queda (faixa de Fibonacci)`,
       head_and_shoulders: (date) => `confirmou um ombro-cabeça-ombro em ${date}`,

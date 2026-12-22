@@ -26,6 +26,8 @@ export const CHART_UNIVERSE_SIZE = 100;
 const RETENTION_DAYS = 7;
 // The outcomes are one engine call that cannot be interrupted (ADR-0094 measures it).
 const OUTCOMES_BUDGET_MS = 60_000;
+// However many watchlists, the steps after this one keep their time.
+const READINGS_BUDGET_MS = 60_000;
 
 export interface ReadChartsOutcome {
   session: string;
@@ -63,7 +65,7 @@ function daysBefore(session: string, days: number): string {
 }
 
 // The nightly chart step: one reading per watched or heavily traded ticker, watched ones first,
-// until the deadline, then the session's outcomes. A later run does whatever is left.
+// for its own budget or until the deadline, then the session's outcomes. A later run does whatever is left.
 export async function readCharts(db: Database, input: ReadChartsInput): Promise<ReadChartsOutcome> {
   const { session, deadlineAt } = input;
   const now = input.now ?? Date.now;
@@ -100,8 +102,9 @@ export async function readCharts(db: Database, input: ReadChartsInput): Promise<
   const at = instantSchema.parse(close.toISOString());
   let readThisRun = 0;
   let errors = 0;
+  const readUntil = Math.min(deadlineAt ?? Infinity, now() + READINGS_BUDGET_MS);
   for (const row of pending) {
-    if (expired()) break;
+    if (now() >= readUntil) break;
     try {
       const ticker = tickerSchema.parse(row);
       const view = await buildChartReadingView(db, ticker, close);

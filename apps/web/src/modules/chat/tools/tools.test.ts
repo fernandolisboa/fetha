@@ -961,7 +961,7 @@ describe("read_chart_readings", () => {
 
     const text = plain(facts(await read(readings({ priceJumps: [jump] }))));
 
-    expect(text).toContain("Em 01/12/2026 o preço abriu a 50%");
+    expect(text).toContain("Em 01/12/2026 o preço abriu valendo 50%");
   });
 
   it("refuses a market index without figures", async () => {

@@ -18,26 +18,36 @@ const comparisons = chartReadingKinds.length * chartOutcomeThresholds.horizons.l
 const head = "py-1 pr-2 align-bottom font-normal sm:pr-3";
 const cell = "py-1 pr-2 text-right font-mono whitespace-nowrap tabular-nums sm:pr-3";
 
-export function TrackRecordTable({
-  outcomes,
-  kind,
-  heading,
-}: {
+interface RecordProps {
   outcomes: readonly ChartOutcome[];
   kind: ChartReadingKind;
   heading: boolean;
-}) {
+}
+
+function KindHeading({ kind }: { kind: ChartReadingKind }) {
+  return (
+    <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+      {strings.kind[kind]}
+    </p>
+  );
+}
+
+export function TrackRecordVerdictLine({ outcomes, kind, heading }: RecordProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      {heading && <KindHeading kind={kind} />}
+      <p className="text-foreground text-[13px]">
+        {strings.verdict[verdictOf(trackRecordOf(outcomes, kind))](comparisons)}
+      </p>
+    </div>
+  );
+}
+
+export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
   const record = trackRecordOf(outcomes, kind);
   return (
     <div className="flex flex-col gap-1">
-      {heading && (
-        <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
-          {strings.kind[kind]}
-        </p>
-      )}
-      <p className="text-muted-foreground text-xs">
-        {strings.verdict[verdictOf(record)](comparisons)}
-      </p>
+      {heading && <KindHeading kind={kind} />}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[11px] sm:text-xs">
           <thead>
@@ -74,6 +84,15 @@ export function TrackRecordTable({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+export function TrackRecordTable(props: RecordProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <TrackRecordVerdictLine {...props} />
+      <TrackRecordGrid {...props} heading={false} />
     </div>
   );
 }

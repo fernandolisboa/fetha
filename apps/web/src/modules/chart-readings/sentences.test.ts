@@ -12,7 +12,14 @@ import {
 
 import { ChartReadingsPanel } from "./components/chart-readings-panel";
 import { TrackRecordTable } from "./components/track-record-table";
-import { chartReadingItems, noticeSentence, priceJumpSentence, readingQuestion } from "./sentences";
+import { chartReadingFacts } from "./facts";
+import {
+  chartReadingItems,
+  noticeSentence,
+  priceJumpSentence,
+  rateText,
+  readingQuestion,
+} from "./sentences";
 
 const price = (value: string) => decimalStringSchema.parse(value);
 const session = (value: string) => sessionDateSchema.parse(value);
@@ -155,6 +162,110 @@ describe("chartReadingItems", () => {
   });
 });
 
+describe("a tested level (#454 review)", () => {
+  const zone = (role: "support" | "resistance", test: "support_test" | "resistance_test") => ({
+    ...level(role, "10.00"),
+    low: price("9.90"),
+    high: price("10.03"),
+    test,
+  });
+
+  it.each([
+    [
+      "resistance",
+      "support_test",
+      "Suportes: R$ 10,00.",
+      "Caiu até a faixa de suporte de R$ 9,90 a R$ 10,03 e não fechou abaixo dela. Quem lê gráfico espera alta.",
+      "testou o suporte de R$ 9,90 a R$ 10,03 e não fechou abaixo",
+    ],
+    [
+      "support",
+      "resistance_test",
+      "Resistências: R$ 10,00.",
+      "Subiu até a faixa de resistência de R$ 9,90 a R$ 10,03 e não fechou acima dela. Quem lê gráfico espera queda.",
+      "testou a resistência de R$ 9,90 a R$ 10,03 e não fechou acima",
+    ],
+  ] as const)(
+    "names a %s level that gave a %s by the test, with its zone",
+    (role, test, listed, sentence, notice) => {
+      const value = readings({ levels: [zone(role, test)], holding: [test] });
+      const [item] = items({ levels: [zone(role, test)], holding: [test] });
+
+      expect(item?.sentences[0]?.endsWith(`pregões. ${listed}`)).toBe(true);
+      expect(item?.sentences[1]).toBe(sentence);
+      expect(plain(noticeSentence(test, value) ?? "")).toBe(notice);
+    },
+  );
+
+  it("gives one price when the zone's ends format alike", () => {
+    const tested = {
+      ...zone("support", "support_test"),
+      low: price("9.899"),
+      high: price("9.901"),
+    };
+    const value = readings({ levels: [tested] });
+
+    expect(items({ levels: [tested] })[0]?.sentences[1]).toBe(
+      "Caiu até o suporte de R$ 9,90 e não fechou abaixo dele. Quem lê gráfico espera alta.",
+    );
+    expect(plain(noticeSentence("support_test", value) ?? "")).toBe(
+      "testou o suporte de R$ 9,90 e não fechou abaixo",
+    );
+  });
+});
+
+describe("the panel's rows (#454 review)", () => {
+  it("lists what started, then what holds, then what is only drawn", () => {
+    const order = items({
+      levels: [level("support", "30.00")],
+      breakout: { direction: "up", level: price("38.10"), volumeRatio: null },
+      figures: [figure("double_top"), figure("double_bottom")],
+      holding: ["breakout_up", "double_bottom"],
+      started: ["double_bottom"],
+    }).map((item) => [item.name, item.state]);
+
+    expect(order).toEqual([
+      ["Fundo duplo", "started"],
+      ["Rompimento", "holding"],
+      ["Suportes e resistências", "drawn"],
+      ["Topo duplo", "drawn"],
+    ]);
+  });
+
+  it("gives two figures that read the same one row and one chat fact", () => {
+    const first = figure("double_top");
+    const second = {
+      ...first,
+      points: [...first.points.slice(0, 2), point("2026-11-25", "40.10")],
+    };
+    const value = readings({ figures: [first, second] });
+
+    expect(chartReadingItems(value)).toHaveLength(1);
+    expect(chartReadingFacts(value, null).readings).toHaveLength(1);
+  });
+
+  it("keeps two figures of one kind that read differently, under distinct ids", () => {
+    const first = figure("double_top");
+    const second = {
+      ...first,
+      points: [point("2026-10-01", "41.00"), ...first.points.slice(1, 2)],
+    };
+    const ids = chartReadingItems(readings({ figures: [first, second] })).map((item) => item.id);
+
+    expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe("rateText", () => {
+  it.each([
+    ["0.47", "47,0%"],
+    ["0.512", "51,2%"],
+    ["1", "100,0%"],
+  ])("gives %s one decimal", (rate, text) => {
+    expect(rateText(price(rate))).toBe(text);
+  });
+});
+
 describe("noticeSentence", () => {
   const held = readings({
     levels: [
@@ -216,6 +327,45 @@ describe("the track record", () => {
   });
 });
 
+describe("a drawn row's record", () => {
+  const holdingOutcomes = {
+    tickers: 100,
+    fromSession: "2024-01-02",
+    toSession: "2026-12-21",
+    outcomes,
+  };
+  const render = (holding: ChartReadings["holding"]) =>
+    renderToStaticMarkup(
+      createElement(ChartReadingsPanel, {
+        readings: readings({
+          breakout: { direction: "up", level: price("38.10"), volumeRatio: null },
+          holding,
+        }),
+        outcomes: holdingOutcomes,
+      }),
+    );
+
+  it("keeps the verdict and folds the table away", () => {
+    const html = render([]);
+
+    expect(html).toContain("Apareceu poucas vezes para medir.");
+    expect(html).toContain("Ver o histórico");
+    expect(html).toContain("Esconder o histórico");
+    expect(html).not.toContain("<table");
+  });
+
+  it("shows the table of a reading that holds", () => {
+    const html = render(["breakout_up"]);
+
+    expect(html).toContain("<table");
+    expect(html).not.toContain("Ver o histórico");
+  });
+
+  it("never breaks an amount from its currency on screen", () => {
+    expect(render([])).toContain("R$\u00a038,10");
+  });
+});
+
 describe("readingQuestion", () => {
   it.each([
     ["support_test", "O que os suportes e resistências de PETR4 querem dizer agora?"],
@@ -274,10 +424,12 @@ describe("the readings panel", () => {
       interrupts: true,
     };
 
-    expect(priceJumpSentence(jump)).toContain("Em 03/11/2026 o preço abriu a 50% do fechamento");
-    expect(render(readings({ priceJumps: [jump] }))).toContain("abriu a 50%");
+    expect(priceJumpSentence(jump)).toBe(
+      "Em 03/11/2026 o preço abriu valendo 50% do fechamento anterior, e o Fetha não tem o ajuste desse evento. As leituras contam só o que veio depois.",
+    );
+    expect(render(readings({ priceJumps: [jump] }))).toContain("abriu valendo 50%");
     expect(render(readings({ priceJumps: [{ ...jump, interrupts: false }] }))).not.toContain(
-      "abriu a",
+      "abriu valendo",
     );
   });
 

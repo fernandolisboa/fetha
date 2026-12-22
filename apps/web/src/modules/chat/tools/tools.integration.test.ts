@@ -267,15 +267,14 @@ describe("chat tools on the database", () => {
     expect(await rowCounts()).toEqual(before);
   });
 
-  it("says the seeded history is too short for a chart reading", async () => {
+  // How much of the calendar other files left behind decides what is read, not that it is.
+  it("reads the chart of an asset at its last close", async () => {
     currentUser = loose;
 
-    const { facts: read } = await facts("read_chart_readings", { ticker: UNDERLYING });
+    const { outcome, facts: read } = await facts("read_chart_readings", { ticker: UNDERLYING });
 
-    expect(read).toMatchObject({
-      readings: [],
-      shortHistory: "Ainda não há histórico suficiente: são precisos 175 pregões.",
-    });
+    expect(read).toMatchObject({ ticker: UNDERLYING, readings: expect.any(Array) as unknown });
+    expect(outcome.sessions).toEqual([{ ticker: UNDERLYING, session: lastSession }]);
   });
 
   it("prices the spread and maps it to the catalog structure", async () => {

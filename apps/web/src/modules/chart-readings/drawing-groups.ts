@@ -19,3 +19,11 @@ export const chartDrawingColors = {
   head_and_shoulders: "--greek-vega",
   double: "--greek-theta",
 } as const satisfies Record<ChartDrawingGroup, `--${string}`>;
+
+export function visibleDrawings(
+  drawings: readonly GroupedCandleDrawing[],
+  hidden: readonly ChartDrawingGroup[],
+  onNominalPrice: boolean,
+): GroupedCandleDrawing[] {
+  return onNominalPrice ? [] : drawings.filter((drawing) => !hidden.includes(drawing.group));
+}

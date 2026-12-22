@@ -253,7 +253,7 @@ describe("readCharts (#454)", () => {
     const first = await readCharts(getDb(), {
       session: READ,
       deadlineAt: 1,
-      now: () => (clockReads++ <= watched ? 0 : 1),
+      now: () => (clockReads++ <= watched + 1 ? 0 : 1),
     });
 
     expect(first).toMatchObject({ status: "pending", outcomes: "pending", readThisRun: watched });
@@ -326,6 +326,40 @@ describe("getMyChartNotices (#454)", () => {
 
     currentUser = null;
     await expect(getMyChartNotices()).rejects.toThrow();
+  }, 120_000);
+
+  it("does not tell a user that someone else already had a ticker read", async () => {
+    await clearChartTables();
+    await readCharts(getDb(), { session: READ });
+    const resultAfterAdding = async (added: Ticker[]) => {
+      const user = await signUp("late");
+      const list = new WatchlistRepository(getDb(), user);
+      for (const item of added) await list.add(item);
+      currentUser = user;
+      return getMyChartNotices();
+    };
+
+    const othersTicker = await resultAfterAdding([BREAKING.ticker]);
+
+    expect(othersTicker).toEqual({ session: READ, notices: [], read: 0, unread: 1 });
+    expect(await resultAfterAdding([UNWATCHED.ticker])).toEqual(othersTicker);
+  }, 120_000);
+
+  it("counts the watched tickers not read yet, never an index", async () => {
+    await clearChartTables();
+    await readCharts(getDb(), { session: READ });
+    const late = await signUp("unread");
+    const list = new WatchlistRepository(getDb(), late);
+    await list.add(BREAKING.ticker);
+    await list.add(STALE.ticker);
+    await list.add(tickerSchema.parse("IBOV11"));
+    currentUser = late;
+
+    expect(await getMyChartNotices()).toMatchObject({ read: 0, unread: 2 });
+
+    await readCharts(getDb(), { session: NEXT });
+
+    expect(await getMyChartNotices()).toMatchObject({ read: 2, unread: 0 });
   }, 120_000);
 
   it("drops a reading that stops holding at the next close", async () => {
