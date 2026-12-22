@@ -9,6 +9,8 @@ export {
   loadTickerFundamentals,
   type FundamentalsRankingResult,
 } from "./queries";
+export { amountText, multipleText, ratioText, statementText } from "./display";
+export { t } from "./strings";
 export { rankingSettingsFrom, type RankingSettings } from "./ranking-settings";
 export type { FundamentalsRankingView, SnapshotCompany } from "./ranking-view";
 export { FundamentalsRankingPanel } from "./components/fundamentals-ranking-panel";

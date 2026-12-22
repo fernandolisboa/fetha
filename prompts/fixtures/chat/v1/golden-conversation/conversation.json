@@ -1,0 +1,22 @@
+{
+  "subject": { "kind": "asset", "ticker": "PETR4", "underlying": "PETR4" },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [
+    {
+      "question": "Como fechou a PETR4?",
+      "reply": "A PETR4 fechou a **R$ 38,42** no pregão de 21/12/2026, em queda de 1,20%.",
+      "readAtClose": "21/12/2026",
+      "facts": [
+        {
+          "tool": "read_asset",
+          "ticker": "PETR4",
+          "facts": { "close": "R$ 38,42", "session": "21/12/2026", "change": "−1,20%" }
+        }
+      ]
+    }
+  ],
+  "question": "E esses R$ 38,42 estão acima da média?",
+  "toolFacts": [{ "indicator": "média de 200 pregões", "last": "R$ 36,10" }],
+  "reply": "Sim. O fechamento de R$ 38,42 está acima da média de 200 pregões, que é de R$ 36,10. Os dados são do pregão de 21/12/2026."
+}

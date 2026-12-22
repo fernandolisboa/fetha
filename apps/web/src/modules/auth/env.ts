@@ -73,6 +73,16 @@ export function readE2EForexReplay(env: AuthEnv = process.env): boolean {
   return readOptionalEnvValue(env, "E2E_FOREX_REPLAY") === "1";
 }
 
+// CI's e2e job answers the chat with a scripted model, since it holds no provider key
+// (docs/adr/0094). Never against production, by deployment or by database: a real user would be
+// answered by the script.
+export function readE2EChatReplay(env: AuthEnv = process.env): boolean {
+  if (isProductionDeployment(env) || isProductionDatabaseHost(env)) {
+    return false;
+  }
+  return readOptionalEnvValue(env, "E2E_CHAT_REPLAY") === "1";
+}
+
 // The manual ingestion trigger's allowlist (#51): comma-separated, trimmed
 // and lower-cased so "Owner@Example.com, other@example.com" and
 // "owner@example.com,other@example.com" mean the same thing. Unset or empty

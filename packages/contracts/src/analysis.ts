@@ -291,7 +291,7 @@ export function checkAnalysisCitations(
 // The one rule behind every contract that writes prose over facts (docs/adr/0057, 0076): each
 // figure in `prose` is a figure of the facts, and each `cited` path names a fact.
 export function checkProseCitations(
-  inputs: AnalysisInputs,
+  inputs: Pick<AnalysisInputs, "facts">,
   prose: readonly string[],
   cited: readonly string[],
 ): AnalysisCitationCheck {

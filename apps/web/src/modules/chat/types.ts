@@ -1,0 +1,141 @@
+import type { SessionDate } from "@fetha/contracts";
+
+// Client-safe view types shared by the panel, the actions and the route (docs/adr/0094).
+
+export const chatSubjectKinds = ["asset", "option"] as const;
+export type ChatSubjectKind = (typeof chatSubjectKinds)[number];
+
+export interface ChatSubject {
+  kind: ChatSubjectKind;
+  ticker: string;
+}
+
+export const chatToolNames = [
+  "read_asset",
+  "read_price_history",
+  "compute_indicators",
+  "list_options",
+  "read_option",
+  "price_structure",
+  "read_filings_and_news",
+  "read_fundamentals",
+] as const;
+export type ChatToolName = (typeof chatToolNames)[number];
+
+export const MAX_QUESTION_CHARS = 2000;
+export const MAX_TITLE_CHARS = 80;
+export const MAX_CONVERSATION_EXCHANGES = 30;
+
+export interface ChatModelOption {
+  // Opaque to the panel; the server resolves it to a provider, a key and a model.
+  id: string;
+  label: string;
+}
+
+export interface ChatQuota {
+  used: number;
+  cap: number;
+}
+
+export interface ChatConversationSummary {
+  id: string;
+  title: string;
+  subject: ChatSubject;
+  lastAskedAt: Date;
+}
+
+// Why a question that was asked has no answer. Stored, so it reads the same when reopened.
+export const chatFailureReasons = [
+  "refusal",
+  "truncated",
+  "timeout",
+  "unverified",
+  "key_rejected",
+  "provider_busy",
+  "provider_error",
+  "interrupted",
+] as const;
+export type ChatFailureReason = (typeof chatFailureReasons)[number];
+
+export interface ChatReadLabel {
+  tool: ChatToolName;
+  ticker: string;
+}
+
+export type ChatExchangeState =
+  | { status: "pending" }
+  | {
+      status: "answered";
+      reply: string;
+      model: string;
+      reads: ChatReadLabel[];
+      // The newest close behind the reply; null when it read no market data.
+      session: SessionDate | null;
+      // `/carteira/nova-operacao?conversa=<exchange id>` when the last structure priced maps to a
+      // catalog structure the builder can open.
+      builderHref: string | null;
+    }
+  | { status: "failed"; reason: ChatFailureReason };
+
+export interface ChatExchange {
+  id: string;
+  question: string;
+  askedAt: Date;
+  state: ChatExchangeState;
+}
+
+export interface ChatConversation extends ChatConversationSummary {
+  exchanges: ChatExchange[];
+  // Decimal string in US$, null when no question of it has a known price.
+  estimatedCostUsd: string | null;
+  // The model option its last question used, when still offered.
+  modelOptionId: string | null;
+}
+
+// What the panel loads when it opens.
+export type ChatPanelData = {
+  conversations: ChatConversationSummary[];
+  quota: ChatQuota;
+} & (
+  | { status: "ready"; models: ChatModelOption[]; defaultModelId: string }
+  | { status: "own_key_missing" }
+  | { status: "own_key_unreadable" }
+);
+
+// Why a question was not even asked: nothing stored, nothing billed.
+export const chatRefusalCodes = [
+  "unauthenticated",
+  "terms_required",
+  "invalid",
+  "not_found",
+  "own_key_missing",
+  "own_key_unreadable",
+  "model_unavailable",
+  "cap_reached",
+  "rate_limited",
+  "conversation_full",
+  "busy",
+] as const;
+export type ChatRefusalCode = (typeof chatRefusalCodes)[number];
+
+export interface AskChatBody {
+  // Null starts a conversation about `subject`; otherwise the conversation keeps its own subject.
+  conversationId: string | null;
+  subject: ChatSubject;
+  question: string;
+  modelId: string;
+}
+
+export type ChatProgressStep = "thinking" | "checking" | "correcting" | ChatToolName;
+
+// The lines of the route's NDJSON response, dates as ISO strings on the wire. A refusal is not a
+// line: it answers a 4xx with `{ code: ChatRefusalCode }`.
+export type ChatStreamEvent =
+  | { type: "accepted"; conversation: ChatConversationSummary; exchangeId: string }
+  | { type: "progress"; step: ChatProgressStep; ticker: string | null }
+  | {
+      type: "settled";
+      exchange: ChatExchange;
+      estimatedCostUsd: string | null;
+      quota: ChatQuota;
+    };

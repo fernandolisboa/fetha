@@ -6,6 +6,7 @@ import { AuditDataExport } from "@/modules/audit";
 import { AuthDataExport } from "@/modules/auth";
 import { AiSettingsDataExport } from "@/modules/ai-models";
 import { BacktestsDataExport } from "@/modules/backtests";
+import { ChatDataExport } from "@/modules/chat";
 import { DecisionsDataExport } from "@/modules/decisions";
 import { ForexDataExport } from "@/modules/forex";
 import { LessonProgressDataExport } from "@/modules/learning";
@@ -37,6 +38,7 @@ const SOURCES: readonly DataExportSource[] = [
   PlanRulesDataExport,
   BacktestsDataExport,
   DecisionsDataExport,
+  ChatDataExport,
 ];
 
 // One module at a time and one row per chunk, so no single string holds a

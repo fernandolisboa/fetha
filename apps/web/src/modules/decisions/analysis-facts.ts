@@ -169,7 +169,7 @@ export function contemplatedOperationFacts(input: ContemplatedOperationFactsInpu
   };
 }
 
-function readingFacts(reading: AssetReading): AnalysisFacts {
+export function readingFacts(reading: AssetReading): AnalysisFacts {
   return {
     trend: reading.trend.label,
     momentum: reading.momentum.label,

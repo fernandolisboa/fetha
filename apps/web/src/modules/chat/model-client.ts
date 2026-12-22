@@ -1,0 +1,71 @@
+// The seam between the chat and a model provider (docs/adr/0094 section 2). Nothing here, and
+// nothing stored, may take a shape only one provider reads: #453 and #458 add adapters behind it.
+export interface ChatTool {
+  name: string;
+  description: string;
+  // JSON Schema of the input object.
+  inputSchema: Record<string, unknown>;
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+
+export interface ChatModelRequest {
+  system: string;
+  tools: readonly ChatTool[];
+  // Past exchanges in order, then the question being asked.
+  messages: readonly ChatMessage[];
+}
+
+export interface ChatToolCall {
+  id: string;
+  name: string;
+  input: unknown;
+}
+
+export interface ChatToolResult {
+  callId: string;
+  content: string;
+  isError: boolean;
+}
+
+// What one billed call used, and what it cost by the provider's published prices; null when the
+// model that answered has no known price.
+export interface ChatCallUsage {
+  model: string;
+  inputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  estimatedCostUsd: string | null;
+}
+
+export type ChatModelInput =
+  | { kind: "start" }
+  // `finalAnswer` withholds the tools: the model has to answer with what it read.
+  | { kind: "tool_results"; results: readonly ChatToolResult[]; finalAnswer: boolean }
+  | { kind: "correction"; text: string };
+
+export type ChatModelErrorReason = "key_rejected" | "busy" | "timeout" | "other";
+
+export type ChatModelStep =
+  | { kind: "tool_calls"; calls: ChatToolCall[]; usage: ChatCallUsage }
+  | { kind: "reply"; text: string; usage: ChatCallUsage }
+  | { kind: "refusal"; usage: ChatCallUsage }
+  | { kind: "truncated"; usage: ChatCallUsage }
+  // A reply that came back unusable for any other reason; paid all the same.
+  | { kind: "unusable"; usage: ChatCallUsage }
+  // No reply came back, so nothing was billed.
+  | { kind: "error"; reason: ChatModelErrorReason };
+
+// One question's exchange with the model. Holds in memory whatever the provider needs back
+// verbatim between calls; `next` is called once at a time, `start` first.
+export interface ChatModelTurn {
+  next(input: ChatModelInput, options: { timeoutMs: number }): Promise<ChatModelStep>;
+}
+
+export interface ChatModelClient {
+  open(request: ChatModelRequest): ChatModelTurn;
+}

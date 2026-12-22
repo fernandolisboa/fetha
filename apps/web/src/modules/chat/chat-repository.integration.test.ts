@@ -1,0 +1,360 @@
+import { sessionDateSchema } from "@fetha/contracts";
+import { eq } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+let sessionUser: { id: string; email: string; emailVerified: boolean } | null = null;
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock("@/modules/auth/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/auth/session")>()),
+  forCurrentUser: <T>(db: unknown, Repository: new (db: unknown, user: unknown) => T) =>
+    Promise.resolve(new Repository(db, sessionUser)),
+}));
+
+import { getDb } from "@/db/client";
+import { deleteTestUser } from "@/db/test/cleanup";
+import { user } from "@/modules/auth/schema";
+
+import {
+  ChatRepository,
+  MONTHLY_QUESTION_CAP,
+  PENDING_TTL_MS,
+  type ReserveQuestionInput,
+  type ReserveQuestionResult,
+} from "./chat-repository";
+import { ChatDataExport } from "./data-export";
+import { getMyChatStructureLot } from "./queries";
+import { chatConversations, chatExchanges, chatUsage } from "./schema";
+
+const NOW = new Date("2026-12-22T15:00:00Z");
+const createdEmails: string[] = [];
+
+afterEach(async () => {
+  sessionUser = null;
+  for (const email of createdEmails.splice(0)) {
+    await deleteTestUser(getDb(), email);
+  }
+});
+
+async function insertUser() {
+  const email = `fetha-chat-${crypto.randomUUID()}@example.com`;
+  createdEmails.push(email);
+  const id = crypto.randomUUID();
+  await getDb().insert(user).values({
+    id,
+    name: "Chat",
+    email,
+    emailVerified: true,
+    termsVersion: "2026-12-22.1",
+    termsAcceptedAt: new Date(),
+  });
+  return { id, email, emailVerified: true };
+}
+
+async function repositoryOfNewUser() {
+  const owner = await insertUser();
+  return { owner, repository: new ChatRepository(getDb(), owner) };
+}
+
+function question(overrides: Partial<ReserveQuestionInput> = {}): ReserveQuestionInput {
+  return {
+    conversationId: null,
+    subject: { kind: "asset", ticker: "PETR4" },
+    question: "Como está?",
+    newestClose: sessionDateSchema.parse("2026-12-21"),
+    promptVersion: "chat@1",
+    modelOptionId: "anthropic:sonnet",
+    now: NOW,
+    ...overrides,
+  };
+}
+
+function ok(result: ReserveQuestionResult) {
+  if (result.status !== "ok") throw new Error(`reserve answered ${result.status}`);
+  return result;
+}
+
+const call = (estimatedCostUsd: string | null) => ({
+  model: "claude-sonnet-5-6",
+  inputTokens: 10,
+  cachedInputTokens: 20,
+  cacheWriteTokens: 30,
+  outputTokens: 5,
+  estimatedCostUsd,
+});
+
+async function answer(
+  repository: ChatRepository,
+  reserved: ReturnType<typeof ok>,
+  cost: string | null = "0.01",
+) {
+  await repository.recordCall(reserved.usageId, call(cost));
+  return repository.settle({
+    exchangeId: reserved.exchangeId,
+    usageId: reserved.usageId,
+    facts: [{ tool: "read_asset", ticker: "PETR4", facts: { close: "R$ 1,00" } }],
+    readMarketData: true,
+    now: NOW,
+    status: "answered",
+    reply: "Resposta.",
+    structure: { underlying: "PETR4", structureId: "stock", legs: [] },
+  });
+}
+
+async function seedUsage(userId: string, count: number, askedAt: Date, modelReplies = 1) {
+  await getDb()
+    .insert(chatUsage)
+    .values(
+      Array.from({ length: count }, () => ({
+        userId,
+        askedAt,
+        status: "failed" as const,
+        modelReplies,
+      })),
+    );
+}
+
+describe("ChatRepository", () => {
+  it("creates a conversation titled by its first question and reads the exchange back", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question({ question: `a\n ${"b".repeat(200)}` })));
+    expect(reserved.conversation.title).toBe(`a ${"b".repeat(78)}`);
+    await answer(repository, reserved);
+
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.estimatedCostUsd).toBe("0.01");
+    expect(stored?.lastModelOptionId).toBe("anthropic:sonnet");
+    expect(stored?.exchanges[0]?.state).toEqual({
+      status: "answered",
+      reply: "Resposta.",
+      model: "Claude Sonnet 5.6",
+      reads: [{ tool: "read_asset", ticker: "PETR4" }],
+      session: "2026-12-21",
+      builderHref: `/carteira/nova-operacao?conversa=${reserved.exchangeId}`,
+    });
+    expect(await repository.answeredExchanges(reserved.conversation.id)).toHaveLength(1);
+  });
+
+  it("renders the stored facts of a row the same way on every read", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await repository.settle({
+      exchangeId: reserved.exchangeId,
+      usageId: reserved.usageId,
+      facts: [
+        {
+          tool: "read_asset",
+          ticker: "PETR4",
+          facts: { session: "21/12/2026", close: "R$ 1,00", nested: { zz: "a", b: ["c"] } },
+        },
+      ],
+      readMarketData: true,
+      now: NOW,
+      status: "answered",
+      reply: "Resposta.",
+      structure: null,
+    });
+    const read = async () =>
+      JSON.stringify(await repository.answeredExchanges(reserved.conversation.id));
+    const first = await read();
+    await expect(read()).resolves.toBe(first);
+    expect(first).toContain('"tool":"read_asset","ticker":"PETR4","facts":');
+  });
+
+  it("settles an exchange only once", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await expect(answer(repository, reserved)).resolves.toBe(true);
+    await expect(
+      repository.settle({
+        exchangeId: reserved.exchangeId,
+        usageId: reserved.usageId,
+        facts: [],
+        readMarketData: false,
+        now: NOW,
+        status: "failed",
+        reason: "timeout",
+      }),
+    ).resolves.toBe(false);
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.exchanges[0]?.state.status).toBe("answered");
+  });
+
+  it("adds every billed call to the usage, with no cost once one has no price", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await repository.recordCall(reserved.usageId, call("0.02"));
+    await repository.recordCall(reserved.usageId, call("0.03"));
+    const read = async () =>
+      (await getDb().select().from(chatUsage).where(eq(chatUsage.userId, owner.id)))[0];
+    expect(await read()).toMatchObject({
+      modelReplies: 2,
+      inputTokens: 20,
+      cachedInputTokens: 40,
+      cacheWriteTokens: 60,
+      outputTokens: 10,
+      estimatedCostUsd: "0.05",
+    });
+    await repository.recordCall(reserved.usageId, call(null));
+    await repository.recordCall(reserved.usageId, call("0.01"));
+    expect((await read())?.estimatedCostUsd).toBeNull();
+  });
+
+  it("refuses a second question while one is in flight, until it is ten minutes old", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const first = ok(await repository.reserve(question()));
+    const conversationId = first.conversation.id;
+    await expect(repository.reserve(question({ conversationId }))).resolves.toEqual({
+      status: "busy",
+    });
+
+    const later = new Date(NOW.getTime() + PENDING_TTL_MS + 1000);
+    const stored = await repository.getConversation(conversationId, later);
+    expect(stored?.exchanges[0]?.state).toEqual({ status: "failed", reason: "interrupted" });
+    await expect(repository.quota(later)).resolves.toMatchObject({ used: 0 });
+    ok(await repository.reserve(question({ conversationId, now: later })));
+  });
+
+  it("takes one of two questions sent at once to a conversation", async () => {
+    const { repository } = await repositoryOfNewUser();
+    const first = ok(await repository.reserve(question()));
+    await answer(repository, first);
+    const conversationId = first.conversation.id;
+    const results = await Promise.all([
+      repository.reserve(question({ conversationId })),
+      repository.reserve(question({ conversationId })),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["busy", "ok"]);
+  });
+
+  it("refuses the thirty-first question of a conversation", async () => {
+    const { repository } = await repositoryOfNewUser();
+    let conversationId: string | null = null;
+    for (let i = 0; i < 30; i += 1) {
+      const reserved: ReturnType<typeof ok> = ok(
+        await repository.reserve(question({ conversationId })),
+      );
+      await answer(repository, reserved);
+      conversationId = reserved.conversation.id;
+    }
+    await expect(repository.reserve(question({ conversationId }))).resolves.toEqual({
+      status: "conversation_full",
+    });
+  });
+
+  it("lets only one of two concurrent questions take the last slot of the month", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    await seedUsage(owner.id, MONTHLY_QUESTION_CAP - 1, NOW);
+    const results = await Promise.all([
+      repository.reserve(question()),
+      repository.reserve(question()),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(["cap_reached", "ok"]);
+  });
+
+  it("counts the month of America/Sao_Paulo, and only questions the provider answered", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    // 1 December 00:00 in Sao Paulo is 03:00 UTC.
+    await seedUsage(owner.id, 2, new Date("2026-12-01T02:59:00Z"));
+    await seedUsage(owner.id, 3, new Date("2026-12-01T03:01:00Z"));
+    await seedUsage(owner.id, 4, NOW, 0);
+    await expect(repository.quota(NOW)).resolves.toEqual({ used: 3, cap: 300 });
+  });
+
+  it("deletes a conversation's text and facts without giving its questions back", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question()));
+    await answer(repository, reserved);
+    await expect(repository.deleteConversation(reserved.conversation.id)).resolves.toBe(true);
+
+    await expect(
+      getDb().select().from(chatExchanges).where(eq(chatExchanges.userId, owner.id)),
+    ).resolves.toEqual([]);
+    await expect(repository.quota(NOW)).resolves.toMatchObject({ used: 1 });
+  });
+});
+
+describe("chat tenant isolation", () => {
+  it("user A cannot read, write, rename or delete anything of user B", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    const theirs = ok(await b.repository.reserve(question()));
+    const conversationId = theirs.conversation.id;
+
+    await expect(a.repository.listConversations()).resolves.toEqual([]);
+    await expect(a.repository.findConversation(conversationId)).resolves.toBeNull();
+    await expect(a.repository.getConversation(conversationId, NOW)).resolves.toBeNull();
+    await expect(a.repository.answeredExchanges(conversationId)).resolves.toEqual([]);
+    await expect(a.repository.reserve(question({ conversationId }))).resolves.toEqual({
+      status: "not_found",
+    });
+    await a.repository.recordCall(theirs.usageId, call("9"));
+    await expect(
+      a.repository.settle({
+        exchangeId: theirs.exchangeId,
+        usageId: theirs.usageId,
+        facts: [],
+        readMarketData: false,
+        now: NOW,
+        status: "answered",
+        reply: "de outra pessoa",
+        structure: null,
+      }),
+    ).resolves.toBe(false);
+    await expect(a.repository.renameConversation(conversationId, "meu")).resolves.toBe(false);
+    await expect(a.repository.deleteConversation(conversationId)).resolves.toBe(false);
+    await expect(a.repository.quota(NOW)).resolves.toMatchObject({ used: 0 });
+
+    const [usage] = await getDb().select().from(chatUsage).where(eq(chatUsage.userId, b.owner.id));
+    expect(usage).toMatchObject({ status: "pending", modelReplies: 0 });
+    const [conversation] = await getDb()
+      .select()
+      .from(chatConversations)
+      .where(eq(chatConversations.userId, b.owner.id));
+    expect(conversation?.title).toBe("Como está?");
+  });
+
+  it("getMyChatStructureLot answers only for the session user's exchange", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    const theirs = ok(await b.repository.reserve(question()));
+    await answer(b.repository, theirs);
+
+    sessionUser = a.owner;
+    await expect(getMyChatStructureLot(theirs.exchangeId)).resolves.toBeNull();
+    sessionUser = b.owner;
+    await expect(getMyChatStructureLot(theirs.exchangeId)).resolves.toEqual({
+      underlying: "PETR4",
+      structureId: "stock",
+      legs: [],
+    });
+  });
+
+  it("the database refuses an exchange of one user in another's conversation", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    const mine = ok(await a.repository.reserve(question()));
+    const theirs = ok(await b.repository.reserve(question()));
+    await expect(
+      getDb().insert(chatExchanges).values({
+        userId: a.owner.id,
+        conversationId: theirs.conversation.id,
+        usageId: mine.usageId,
+        position: 5,
+        question: "q",
+        promptVersion: "chat@1",
+        modelOptionId: "x",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("exports only the session user's chat", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    await b.repository.reserve(question());
+    const mine = ok(await a.repository.reserve(question({ question: "minha" })));
+    const tables = await new ChatDataExport(getDb(), a.owner).tables();
+    expect(tables.chat_conversations).toMatchObject([{ id: mine.conversation.id }]);
+    expect(tables.chat_exchanges).toMatchObject([{ question: "minha" }]);
+    expect(tables.chat_usage).toMatchObject([{ userId: a.owner.id }]);
+  });
+});

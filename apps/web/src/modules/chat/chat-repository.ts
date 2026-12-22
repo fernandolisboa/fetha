@@ -1,0 +1,404 @@
+import { and, asc, desc, eq, gt, or, sql } from "drizzle-orm";
+import { sessionDateSchema, type SessionDate } from "@fetha/contracts";
+import { Decimal } from "decimal.js";
+
+import type { Executor } from "@/db/client";
+import { UserScopedRepository } from "@/lib/user-scoped-repository";
+import { modelDisplayName } from "@/modules/ai-models/client";
+
+import type { ChatCallUsage } from "./model-client";
+import { chatConversations, chatExchanges, chatUsage } from "./schema";
+import { parseStoredReads, type StoredRead } from "./stored-read";
+import type { PricedStructure } from "./tools/tool";
+import {
+  chatFailureReasons,
+  chatSubjectKinds,
+  MAX_CONVERSATION_EXCHANGES,
+  MAX_TITLE_CHARS,
+  type ChatConversationSummary,
+  type ChatExchange,
+  type ChatExchangeState,
+  type ChatFailureReason,
+  type ChatQuota,
+  type ChatReadLabel,
+  type ChatSubject,
+} from "./types";
+
+export const MONTHLY_QUESTION_CAP = 300;
+export const PENDING_TTL_MS = 10 * 60 * 1000;
+export const MAX_LISTED_CONVERSATIONS = 100;
+
+export interface ReserveQuestionInput {
+  // Null creates a conversation about `subject`; otherwise the stored subject stands.
+  conversationId: string | null;
+  subject: ChatSubject;
+  question: string;
+  newestClose: SessionDate | null;
+  promptVersion: string;
+  modelOptionId: string;
+  now: Date;
+}
+
+export type ReserveQuestionResult =
+  | {
+      status: "ok";
+      conversation: ChatConversationSummary;
+      exchangeId: string;
+      usageId: string;
+    }
+  | { status: "not_found" | "busy" | "conversation_full" | "cap_reached" };
+
+export type SettleQuestionInput = {
+  exchangeId: string;
+  usageId: string;
+  facts: StoredRead[];
+  readMarketData: boolean;
+  now: Date;
+} & (
+  | { status: "answered"; reply: string; structure: PricedStructure | null }
+  | { status: "failed"; reason: ChatFailureReason }
+);
+
+export interface PastAnsweredExchange {
+  question: string;
+  reply: string;
+  newestClose: SessionDate | null;
+  reads: StoredRead[];
+}
+
+export interface StoredConversation {
+  summary: ChatConversationSummary;
+  exchanges: ChatExchange[];
+  estimatedCostUsd: string | null;
+  lastModelOptionId: string | null;
+}
+
+export function conversationTitle(question: string): string {
+  const oneLine = question.replace(/\s+/g, " ").trim();
+  return Array.from(oneLine).slice(0, MAX_TITLE_CHARS).join("").trim();
+}
+
+function toSummary(row: typeof chatConversations.$inferSelect): ChatConversationSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    subject: {
+      kind: chatSubjectKinds.find((kind) => kind === row.subjectKind) ?? "asset",
+      ticker: row.subjectTicker,
+    },
+    lastAskedAt: row.lastAskedAt,
+  };
+}
+
+function readLabels(reads: readonly StoredRead[]): ChatReadLabel[] {
+  const labels = new Map(
+    reads.map(({ tool, ticker }) => [`${tool}:${ticker}`, { tool, ticker }] as const),
+  );
+  return [...labels.values()];
+}
+
+function toState(
+  row: typeof chatExchanges.$inferSelect,
+  model: string | null,
+  now: Date,
+): ChatExchangeState {
+  switch (row.status) {
+    case "pending":
+      return now.getTime() - row.askedAt.getTime() > PENDING_TTL_MS
+        ? { status: "failed", reason: "interrupted" }
+        : { status: "pending" };
+    case "failed":
+      return {
+        status: "failed",
+        reason:
+          chatFailureReasons.find((reason) => reason === row.failureReason) ?? "provider_error",
+      };
+    case "answered":
+      return {
+        status: "answered",
+        reply: row.reply ?? "",
+        model: modelDisplayName(model ?? ""),
+        reads: readLabels(parseStoredReads(row.facts)),
+        session:
+          row.readMarketData && row.newestClose !== null
+            ? sessionDateSchema.parse(row.newestClose)
+            : null,
+        builderHref: row.structure ? `/carteira/nova-operacao?conversa=${row.id}` : null,
+      };
+  }
+}
+
+export class ChatRepository extends UserScopedRepository {
+  async listConversations(): Promise<ChatConversationSummary[]> {
+    const rows = await this.db
+      .select()
+      .from(chatConversations)
+      .where(eq(chatConversations.userId, this.userId))
+      .orderBy(desc(chatConversations.lastAskedAt), desc(chatConversations.id))
+      .limit(MAX_LISTED_CONVERSATIONS);
+    return rows.map(toSummary);
+  }
+
+  async findConversation(
+    id: string,
+    executor: Executor = this.db,
+  ): Promise<ChatConversationSummary | null> {
+    const [row] = await executor
+      .select()
+      .from(chatConversations)
+      .where(this.ownConversation(id))
+      .limit(1);
+    return row ? toSummary(row) : null;
+  }
+
+  async getConversation(id: string, now: Date): Promise<StoredConversation | null> {
+    const summary = await this.findConversation(id);
+    if (!summary) return null;
+    const rows = await this.db
+      .select({
+        exchange: chatExchanges,
+        model: chatUsage.model,
+        estimatedCostUsd: chatUsage.estimatedCostUsd,
+      })
+      .from(chatExchanges)
+      .innerJoin(
+        chatUsage,
+        and(eq(chatUsage.id, chatExchanges.usageId), eq(chatUsage.userId, this.userId)),
+      )
+      .where(and(eq(chatExchanges.userId, this.userId), eq(chatExchanges.conversationId, id)))
+      .orderBy(asc(chatExchanges.position));
+    const costs = rows.flatMap((row) =>
+      row.estimatedCostUsd === null ? [] : [new Decimal(row.estimatedCostUsd)],
+    );
+    return {
+      summary,
+      exchanges: rows.map(({ exchange, model }) => ({
+        id: exchange.id,
+        question: exchange.question,
+        askedAt: exchange.askedAt,
+        state: toState(exchange, model, now),
+      })),
+      estimatedCostUsd:
+        costs.length === 0
+          ? null
+          : costs.reduce((sum, cost) => sum.plus(cost), new Decimal(0)).toFixed(),
+      lastModelOptionId: rows.at(-1)?.exchange.modelOptionId ?? null,
+    };
+  }
+
+  async answeredExchanges(conversationId: string): Promise<PastAnsweredExchange[]> {
+    const rows = await this.db
+      .select()
+      .from(chatExchanges)
+      .where(
+        and(
+          eq(chatExchanges.userId, this.userId),
+          eq(chatExchanges.conversationId, conversationId),
+          eq(chatExchanges.status, "answered"),
+        ),
+      )
+      .orderBy(asc(chatExchanges.position));
+    return rows.map((row) => ({
+      question: row.question,
+      reply: row.reply ?? "",
+      newestClose: row.newestClose === null ? null : sessionDateSchema.parse(row.newestClose),
+      reads: parseStoredReads(row.facts),
+    }));
+  }
+
+  // The count-then-insert checks run under the user's advisory lock (ADR-0032), so two
+  // questions at a cap, or in one conversation, cannot both pass.
+  async reserve(input: ReserveQuestionInput): Promise<ReserveQuestionResult> {
+    return this.db.transaction(async (tx) => {
+      await this.lockUserScope(tx, "chat");
+      let position = 0;
+      if (input.conversationId !== null) {
+        if (!(await this.findConversation(input.conversationId, tx))) {
+          return { status: "not_found" };
+        }
+        const pendingSince = new Date(input.now.getTime() - PENDING_TTL_MS).toISOString();
+        const [held] = await tx
+          .select({
+            count: sql<number>`count(*)::int`,
+            next: sql<number>`coalesce(max(${chatExchanges.position}) + 1, 0)::int`,
+            pending: sql<number>`count(*) filter (where ${chatExchanges.status} = 'pending'
+              and ${chatExchanges.askedAt} > ${pendingSince}::timestamptz)::int`,
+          })
+          .from(chatExchanges)
+          .where(
+            and(
+              eq(chatExchanges.userId, this.userId),
+              eq(chatExchanges.conversationId, input.conversationId),
+            ),
+          );
+        if ((held?.pending ?? 0) > 0) return { status: "busy" };
+        if ((held?.count ?? 0) >= MAX_CONVERSATION_EXCHANGES) {
+          return { status: "conversation_full" };
+        }
+        position = held?.next ?? 0;
+      }
+      const quota = await this.quota(input.now, tx);
+      if (quota.used >= quota.cap) return { status: "cap_reached" };
+
+      const [conversation] =
+        input.conversationId === null
+          ? await tx
+              .insert(chatConversations)
+              .values({
+                userId: this.userId,
+                subjectKind: input.subject.kind,
+                subjectTicker: input.subject.ticker,
+                title: conversationTitle(input.question),
+                createdAt: input.now,
+                lastAskedAt: input.now,
+              })
+              .returning()
+          : await tx
+              .update(chatConversations)
+              .set({ lastAskedAt: input.now })
+              .where(this.ownConversation(input.conversationId))
+              .returning();
+      const [usage] = await tx
+        .insert(chatUsage)
+        .values({ userId: this.userId, askedAt: input.now })
+        .returning({ id: chatUsage.id });
+      if (!conversation || !usage) throw new Error("failed to reserve a chat question");
+      const [exchange] = await tx
+        .insert(chatExchanges)
+        .values({
+          userId: this.userId,
+          conversationId: conversation.id,
+          usageId: usage.id,
+          position,
+          question: input.question,
+          newestClose: input.newestClose,
+          promptVersion: input.promptVersion,
+          modelOptionId: input.modelOptionId,
+          askedAt: input.now,
+        })
+        .returning({ id: chatExchanges.id });
+      if (!exchange) throw new Error("failed to reserve a chat question");
+      return {
+        status: "ok",
+        conversation: toSummary(conversation),
+        exchangeId: exchange.id,
+        usageId: usage.id,
+      };
+    });
+  }
+
+  // Written as each billed call comes back, not at the end, so a question the platform kills
+  // still counts and keeps its cost.
+  async recordCall(usageId: string, call: ChatCallUsage): Promise<void> {
+    const cost = call.estimatedCostUsd;
+    await this.db
+      .update(chatUsage)
+      .set({
+        model: call.model,
+        inputTokens: sql`${chatUsage.inputTokens} + ${call.inputTokens}`,
+        cachedInputTokens: sql`${chatUsage.cachedInputTokens} + ${call.cachedInputTokens}`,
+        cacheWriteTokens: sql`${chatUsage.cacheWriteTokens} + ${call.cacheWriteTokens}`,
+        outputTokens: sql`${chatUsage.outputTokens} + ${call.outputTokens}`,
+        modelReplies: sql`${chatUsage.modelReplies} + 1`,
+        estimatedCostUsd:
+          cost === null
+            ? null
+            : sql`case when ${chatUsage.modelReplies} = 0 then ${cost}::numeric else ${chatUsage.estimatedCostUsd} + ${cost}::numeric end`,
+      })
+      .where(and(eq(chatUsage.id, usageId), eq(chatUsage.userId, this.userId)));
+  }
+
+  // Once: both updates only touch a row still pending.
+  async settle(input: SettleQuestionInput): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      await tx
+        .update(chatUsage)
+        .set({ status: input.status })
+        .where(
+          and(
+            eq(chatUsage.id, input.usageId),
+            eq(chatUsage.userId, this.userId),
+            eq(chatUsage.status, "pending"),
+          ),
+        );
+      const settled = await tx
+        .update(chatExchanges)
+        .set({
+          status: input.status,
+          facts: input.facts,
+          readMarketData: input.readMarketData,
+          settledAt: input.now,
+          ...(input.status === "answered"
+            ? { reply: input.reply, structure: input.structure }
+            : { failureReason: input.reason }),
+        })
+        .where(
+          and(
+            eq(chatExchanges.id, input.exchangeId),
+            eq(chatExchanges.userId, this.userId),
+            eq(chatExchanges.status, "pending"),
+          ),
+        )
+        .returning({ id: chatExchanges.id });
+      return settled.length > 0;
+    });
+  }
+
+  async quota(now: Date, executor: Executor = this.db): Promise<ChatQuota> {
+    const month = (value: ReturnType<typeof sql>) =>
+      sql`date_trunc('month', ${value} at time zone 'America/Sao_Paulo')`;
+    const [row] = await executor
+      .select({ count: sql<number>`count(*)::int` })
+      .from(chatUsage)
+      .where(
+        and(
+          eq(chatUsage.userId, this.userId),
+          sql`${month(sql`${chatUsage.askedAt}`)} = ${month(sql`${now.toISOString()}::timestamptz`)}`,
+          or(
+            gt(chatUsage.modelReplies, 0),
+            and(
+              eq(chatUsage.status, "pending"),
+              gt(chatUsage.askedAt, new Date(now.getTime() - PENDING_TTL_MS)),
+            ),
+          ),
+        ),
+      );
+    return { used: row?.count ?? 0, cap: MONTHLY_QUESTION_CAP };
+  }
+
+  async renameConversation(id: string, title: string): Promise<boolean> {
+    const renamed = await this.db
+      .update(chatConversations)
+      .set({ title })
+      .where(this.ownConversation(id))
+      .returning({ id: chatConversations.id });
+    return renamed.length > 0;
+  }
+
+  async deleteConversation(id: string): Promise<boolean> {
+    const deleted = await this.db
+      .delete(chatConversations)
+      .where(this.ownConversation(id))
+      .returning({ id: chatConversations.id });
+    return deleted.length > 0;
+  }
+
+  async pricedStructureOf(exchangeId: string): Promise<PricedStructure | null> {
+    const [row] = await this.db
+      .select({ structure: chatExchanges.structure })
+      .from(chatExchanges)
+      .where(
+        and(
+          eq(chatExchanges.id, exchangeId),
+          eq(chatExchanges.userId, this.userId),
+          eq(chatExchanges.status, "answered"),
+        ),
+      )
+      .limit(1);
+    return row?.structure ?? null;
+  }
+
+  private ownConversation(id: string) {
+    return and(eq(chatConversations.id, id), eq(chatConversations.userId, this.userId));
+  }
+}

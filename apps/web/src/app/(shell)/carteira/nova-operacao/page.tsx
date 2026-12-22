@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { tickerSchema } from "@fetha/contracts";
 
 import { requireUser } from "@/modules/auth";
+import { getMyChatStructureLot } from "@/modules/chat";
 import { getMyResearchIdeaLot } from "@/modules/decisions";
 import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
 import { getDb } from "@/db/client";
@@ -25,12 +26,13 @@ export default async function NewOperationPage({
     ticker?: string | string[];
     sugestao?: string | string[];
     pesquisa?: string | string[];
+    conversa?: string | string[];
   }>;
 }) {
   await requireUser();
-  const { ticker: rawTicker, sugestao, pesquisa } = await searchParams;
-  const [structures, riskProfile, suggestion, ideaLot, portfolios, entryWindow] = await Promise.all(
-    [
+  const { ticker: rawTicker, sugestao, pesquisa, conversa } = await searchParams;
+  const [structures, riskProfile, suggestion, ideaLot, chatLot, portfolios, entryWindow] =
+    await Promise.all([
       getStructures(),
       getCurrentRiskProfile(),
       typeof sugestao === "string"
@@ -40,14 +42,15 @@ export default async function NewOperationPage({
           })
         : null,
       typeof pesquisa === "string" ? getMyResearchIdeaLot(pesquisa) : null,
+      typeof conversa === "string" ? getMyChatStructureLot(conversa) : null,
       getMyPortfolios(),
       paperEntryWindow(getDb()),
-    ],
-  );
+    ]);
   const bounds = entryWindow ? await backdatedSessionBounds(getDb(), entryWindow) : null;
   const ticker = tickerSchema.safeParse(
     suggestion?.underlying ??
       ideaLot?.underlying ??
+      chatLot?.underlying ??
       (typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined),
   );
 
@@ -62,7 +65,9 @@ export default async function NewOperationPage({
         structures={structures}
         hasRiskProfile={riskProfile !== null}
         initialUnderlying={ticker.success ? ticker.data : ""}
-        initialStructureId={suggestion?.structure.id ?? ideaLot?.structureId}
+        initialStructureId={
+          suggestion?.structure.id ?? ideaLot?.structureId ?? chatLot?.structureId
+        }
         backdated={
           bounds
             ? {
@@ -73,7 +78,7 @@ export default async function NewOperationPage({
               }
             : null
         }
-        initialLegs={(suggestion?.entryLegs ?? ideaLot?.legs)?.map(
+        initialLegs={(suggestion?.entryLegs ?? ideaLot?.legs ?? chatLot?.legs)?.map(
           ({ role, side, ticker: leg, quantity }) => ({
             role,
             side,
