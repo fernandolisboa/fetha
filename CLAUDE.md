@@ -179,12 +179,12 @@ orchestrator merges into one checklist.
 | reviewer     | model                    | lens                                                                                                                                                                                                       | blocking                               |
 | ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | correctness  | Opus                     | logic, edge cases, error handling, decimal math, race conditions                                                                                                                                           | yes                                    |
-| quant        | Fable 5.1 / Opus         | pricing and greeks against references, backtest hygiene, statistical validity, look-ahead leaks                                                                                                            | yes (engine tickets)                   |
-| security     | Fable 5.1 / Opus         | tenant isolation on every query and action, OWASP, authorization, secrets, injection, data exposure, rate limits, cron auth, dependency risk, LGPD obligations; runs the security-audit prompt on the diff | yes                                    |
-| architecture | Fable 5.1 / Opus         | module boundaries, engine purity and frozen interface, coupling, YAGNI/KISS violations, ADR conformance                                                                                                    | yes                                    |
-| spec         | Sonnet 5                 | does the change do what the ticket asked (`/code-review` Spec axis)                                                                                                                                        | yes                                    |
-| standards    | Sonnet 5                 | coding standards above, naming, comments policy (`/code-review` Standards axis)                                                                                                                            | fix-forward; blocking only if repeated |
-| context      | Sonnet 5                 | consistency with `CONTEXT.md`, glossary, ADRs and git history; flags decisions silently re-made                                                                                                            | advisory                               |
+| quant        | Fable 5.2 / Opus         | pricing and greeks against references, backtest hygiene, statistical validity, look-ahead leaks                                                                                                            | yes (engine tickets)                   |
+| security     | Fable 5.2 / Opus         | tenant isolation on every query and action, OWASP, authorization, secrets, injection, data exposure, rate limits, cron auth, dependency risk, LGPD obligations; runs the security-audit prompt on the diff | yes                                    |
+| architecture | Fable 5.2 / Opus         | module boundaries, engine purity and frozen interface, coupling, YAGNI/KISS violations, ADR conformance                                                                                                    | yes                                    |
+| spec         | Sonnet 5.6               | does the change do what the ticket asked (`/code-review` Spec axis)                                                                                                                                        | yes                                    |
+| standards    | Sonnet 5.6               | coding standards above, naming, comments policy (`/code-review` Standards axis)                                                                                                                            | fix-forward; blocking only if repeated |
+| context      | Sonnet 5.6               | consistency with `CONTEXT.md`, glossary, ADRs and git history; flags decisions silently re-made                                                                                                            | advisory                               |
 | external     | Codex CLI (`codex exec`) | independent second opinion on correctness                                                                                                                                                                  | advisory                               |
 
 Rules: implementer and reviewer are never the same agent. A blocking finding returns the ticket to
@@ -199,19 +199,19 @@ does not implement tickets itself. Subagents live in `.claude/agents/`, each wit
 
 | agent                       | model                                  | responsibility                                                      |
 | --------------------------- | -------------------------------------- | ------------------------------------------------------------------- |
-| orchestrator (main session) | Fable 5.1 while quota lasts, else Opus | planning, delegation, integration, talking to the owner             |
-| `architect`                 | Fable 5.1 / Opus                       | ADRs, module boundaries, grilling, interface design                 |
-| `implementer`               | Sonnet 5, bounded thinking             | tickets, TDD loops, migrations                                      |
+| orchestrator (main session) | Fable 5.2 while quota lasts, else Opus | planning, delegation, integration, talking to the owner             |
+| `architect`                 | Fable 5.2 / Opus                       | ADRs, module boundaries, grilling, interface design                 |
+| `implementer`               | Sonnet 5.6, bounded thinking           | tickets, TDD loops, migrations                                      |
 | `reviewer-correctness`      | Opus                                   | see review pipeline                                                 |
-| `reviewer-quant`            | Fable 5.1 / Opus                       | see review pipeline                                                 |
-| `reviewer-security`         | Fable 5.1 / Opus                       | see review pipeline                                                 |
-| `reviewer-architecture`     | Fable 5.1 / Opus                       | see review pipeline                                                 |
-| `reviewer-spec`             | Sonnet 5                               | see review pipeline                                                 |
-| `reviewer-standards`        | Sonnet 5                               | see review pipeline                                                 |
-| `reviewer-context`          | Sonnet 5                               | see review pipeline                                                 |
-| `ui-critic`                 | Sonnet 5                               | Impeccable critique/fix loop on UI tickets                          |
-| `scribe`                    | Haiku 4.5                              | docs, changelog, commit messages, i18n pass                         |
-| `researcher`                | Haiku 4.5                              | docs lookup (Context7), data-provider API exploration, catalog seed |
+| `reviewer-quant`            | Fable 5.2 / Opus                       | see review pipeline                                                 |
+| `reviewer-security`         | Fable 5.2 / Opus                       | see review pipeline                                                 |
+| `reviewer-architecture`     | Fable 5.2 / Opus                       | see review pipeline                                                 |
+| `reviewer-spec`             | Sonnet 5.6                             | see review pipeline                                                 |
+| `reviewer-standards`        | Sonnet 5.6                             | see review pipeline                                                 |
+| `reviewer-context`          | Sonnet 5.6                             | see review pipeline                                                 |
+| `ui-critic`                 | Sonnet 5.6                             | Impeccable critique/fix loop on UI tickets                          |
+| `scribe`                    | Haiku 5.5                              | docs, changelog, commit messages, i18n pass                         |
+| `researcher`                | Haiku 5.5                              | docs lookup (Context7), data-provider API exploration, catalog seed |
 
 Rules: pick the cheapest model that reliably does the task; escalate one tier only on failure and
 say so. Prefer several small focused subagents over one long-running one. Independent tickets run

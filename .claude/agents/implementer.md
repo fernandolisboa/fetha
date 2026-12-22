@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implements tickets end to end with TDD, including migrations, UI and tests. Use for any ticket or bounded coding task.
-model: claude-sonnet-5
+model: claude-sonnet-5-6
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---

@@ -162,7 +162,7 @@ async function seedAcceptedAnalysis(
         },
       },
       promptVersion: "analysis@2",
-      model: "claude-opus-5-5",
+      model: "claude-opus-5-6",
       requestedAt: input.analysis.requestedAt,
     })
     .returning({ id: analysisRequests.id });
@@ -174,7 +174,7 @@ async function seedAcceptedAnalysis(
     requestId: request.id,
     outcome: "accepted",
     output,
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     claim: input.analysis.claim,
     claimConfidence: input.analysis.claimConfidence,
     horizon: input.horizon,

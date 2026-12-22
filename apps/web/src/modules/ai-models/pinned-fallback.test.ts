@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { pinnedModels } from "@fetha/prompts";
 import { describe, expect, it, vi } from "vitest";
 
 import { withPinnedFallback } from "./pinned-fallback";
@@ -8,7 +9,21 @@ function badRequest() {
 }
 
 describe("withPinnedFallback", () => {
-  it("retries once on the pinned id and calls onRejected only once that retry succeeds", async () => {
+  it.each([
+    ["opus", "claude-opus-5-6", "claude-opus-5-5"],
+    ["sonnet", "claude-sonnet-5-6", "claude-sonnet-5-5"],
+  ] as const)(
+    "retries the %s floor itself one generation back (a key whose organization cannot use it)",
+    async (family, floor, retry) => {
+      expect(pinnedModels[family]).toBe(floor);
+      const attempt = vi.fn().mockRejectedValueOnce(badRequest()).mockResolvedValueOnce("ok");
+
+      expect(await withPinnedFallback(family, floor, attempt)).toBe("ok");
+      expect(attempt).toHaveBeenNthCalledWith(2, retry);
+    },
+  );
+
+  it("retries once on the retry model and calls onRejected only once that retry succeeds", async () => {
     const onRejected = vi.fn();
     const attempt = vi.fn().mockRejectedValueOnce(badRequest()).mockResolvedValueOnce("ok");
 
@@ -20,7 +35,7 @@ describe("withPinnedFallback", () => {
     expect(onRejected).toHaveBeenCalledWith("claude-opus-6");
   });
 
-  it("does not call onRejected when the pinned retry also fails (the payload, not the model, is at fault)", async () => {
+  it("does not call onRejected when the retry also fails (the payload, not the model, is at fault)", async () => {
     const onRejected = vi.fn();
     const attempt = vi.fn().mockRejectedValueOnce(badRequest()).mockRejectedValueOnce(badRequest());
 
@@ -31,7 +46,7 @@ describe("withPinnedFallback", () => {
     expect(onRejected).not.toHaveBeenCalled();
   });
 
-  it("does not retry or call onRejected when the model was already the pinned id", async () => {
+  it("does not retry or call onRejected when the model was already the retry model", async () => {
     const onRejected = vi.fn();
     const attempt = vi.fn().mockRejectedValueOnce(badRequest());
 

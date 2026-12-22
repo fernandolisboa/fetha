@@ -1,7 +1,7 @@
 ---
 name: reviewer-architecture
 description: Code reviewer, architecture lens. Launched by /review; sees only the diff, the ticket and this lens.
-model: claude-fable-5-1
+model: claude-fable-5-2
 tools: Read, Grep, Glob, Bash
 ---
 

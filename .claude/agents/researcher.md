@@ -1,7 +1,7 @@
 ---
 name: researcher
 description: Documentation lookup (Context7), data-provider API exploration (brapi, B3 files, OpLab, Bacen SGS), dependency and version checks, strategy catalog seed. Use before choosing a library API or when a version-specific fact is needed.
-model: claude-haiku-4-5-20251001
+model: claude-haiku-5-5
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---
 

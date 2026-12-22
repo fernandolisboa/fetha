@@ -118,9 +118,9 @@ export function createAnthropicFilingLabelClient(
   return {
     async label({ pdf, inputs }): Promise<FilingLabelReply> {
       try {
-        // Same one retry on the family's pinned floor as the analysis
+        // Same one retry on the family's retry model as the analysis
         // client (docs/adr/0068): a bad PDF still ends `bad_request` after
-        // it, since the pinned model refuses it for the same reason.
+        // it, since that model refuses it for the same reason.
         return await withPinnedFallback(
           filingLabelFamily,
           model,

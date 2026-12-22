@@ -1068,7 +1068,7 @@ _Avoid_: recommendation, rating, score, signal, call
 **Model family**:
 Haiku, Sonnet or Opus — the only three choices a user can pick per analysis kind under
 Configurações (ADR-0068), each resolved at request time to that family's newest Anthropic release,
-never older than a pinned floor. A kind with no stored choice uses its own default family
+never older than a pinned floor (the one retry on a 400 or 404 may answer from a generation below it). A kind with no stored choice uses its own default family
 (`@fetha/prompts`' `defaultAnalysisFamilies`, the same Opus/Sonnet split ADR-0009 set). Distinct
 from the literal model id that answered a request, which is still what is stored on the analysis.
 _Avoid_: model version, model id (the resolved id, not the family, is the id)

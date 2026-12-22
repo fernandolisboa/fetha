@@ -137,3 +137,28 @@ The key cipher and `readBetterAuthSecret` moved to `apps/web/src/lib/secret-box.
 the forex provider keys. The Anthropic key keeps this ADR's HKDF salt and info, so stored keys
 still open; each purpose has its own salt and info, so one purpose's ciphertext never opens as
 another's.
+
+## Amendment 2026-12-22: the floor moves to 5.6, the retry stays on 5.5
+
+Anthropic released Claude Opus 5.6 and Claude Sonnet 5.6 on 2026-12-21, at the 5.5 prices. Decision
+point 2 already serves them with no change here: a listing that names them resolves to them. What
+this amendment changes is the literals.
+
+- `pinnedModels` (the floor, and the answer when the listing fails) becomes `claude-opus-5-6` and
+  `claude-sonnet-5-6`. Haiku stays on `claude-haiku-5-5`, still the newest Haiku.
+- Decision point 6's one retry no longer lands on the floor but on a new `retryModels`, the 5.5 id
+  of each family. With a single constant, moving the floor to 5.6 would have left a 400 on 5.6 with
+  nothing to retry on. That case is real: the listing usually comes from the server's key while the
+  request bills the user's own, and Opus 5.6 requires 30-day data retention, so a key of an
+  organization under zero data retention gets a 400 on a model the listing offers.
+  A rejected floor is not remembered: such a key pays one failed, unbilled call before each retry,
+  and Configurações still names 5.6 while the stored analysis names the model that answered. The
+  alternative, remembering it on the shared listing, would move every user to 5.5 for up to 6h.
+- The request shape was checked against Anthropic's 5.6 migration guides and needs no change:
+  adaptive thinking, an explicit `medium` effort, no forced tool, single-turn requests, and output
+  schemas with only standard JSON Schema keywords. The new `schema_enforcement_failed` stop reason
+  is not an `end_turn`, so it ends as a rejected, counted reply like any other unusable one.
+
+Only Anthropic models are in scope, as decided above. TypeSafe's Jev (2026-09-15) was looked at the
+same day: it answers typed questions with a choice, a score or a box and generates no text, so it
+cannot write the thesis, the justification or the one-sentence filing summary these contracts need.

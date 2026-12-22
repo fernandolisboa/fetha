@@ -14,7 +14,7 @@ import { getSuggestion, seedE2ERadar } from "@/modules/radar";
 import { timingSafeEqualStrings } from "../verification-link/timing-safe-equal-strings";
 
 const UNDERLYING = tickerSchema.parse("PETR4");
-const MODEL = "claude-opus-5-5";
+const MODEL = "claude-opus-5-6";
 
 // E2E-only, same guard as `/api/e2e/seed-radar`: the CI owner has no Anthropic key, so this
 // stores a research the way an accepted answer leaves it (docs/adr/0076), one idea under each

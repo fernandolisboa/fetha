@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("createAnthropicAnalysisClient retry on 400/404", () => {
-  it("retries once with the family's pinned id on a 400 for a non-pinned model", async () => {
+  it("retries once with the family's retry model on a 400", async () => {
     const create = vi
       .spyOn(Messages.prototype, "create")
       .mockRejectedValueOnce(badRequest())
@@ -50,7 +50,7 @@ describe("createAnthropicAnalysisClient retry on 400/404", () => {
     expect(create.mock.calls[1]?.[0]).toMatchObject({ model: "claude-opus-5-5" });
   });
 
-  it("retries once with the pinned id on a 404", async () => {
+  it("retries once with the retry model on a 404", async () => {
     const create = vi
       .spyOn(Messages.prototype, "create")
       .mockRejectedValueOnce(notFound())
@@ -68,7 +68,7 @@ describe("createAnthropicAnalysisClient retry on 400/404", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
-  it("does not retry when the model was already the pinned id", async () => {
+  it("does not retry when the model was already the retry model", async () => {
     const create = vi.spyOn(Messages.prototype, "create").mockRejectedValueOnce(badRequest());
 
     const client = createAnthropicAnalysisClient("sk-ant-fake");
