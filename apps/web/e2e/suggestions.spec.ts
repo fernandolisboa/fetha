@@ -108,7 +108,7 @@ test("a stored research shows on load, grouped by verdict, with the discarded on
   await page.goto("/");
   const research = page.getByTestId("research-result");
   await expect(research.getByTestId("research-stamp")).toContainText(
-    /^Pesquisa de \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2} · Claude Opus 5\.5$/,
+    /^Pesquisa de \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2} · Claude Opus 5\.6$/,
   );
   await expect(research.getByTestId("research-overview")).toContainText("Pesquisa semeada");
   await expect(page.getByRole("button", { name: "Pesquisar de novo" })).toBeEnabled();

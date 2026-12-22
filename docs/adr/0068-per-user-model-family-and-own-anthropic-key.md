@@ -151,6 +151,9 @@ this amendment changes is the literals.
   nothing to retry on. That case is real: the listing usually comes from the server's key while the
   request bills the user's own, and Opus 5.6 requires 30-day data retention, so a key of an
   organization under zero data retention gets a 400 on a model the listing offers.
+  A rejected floor is not remembered: such a key pays one failed, unbilled call before each retry,
+  and Configurações still names 5.6 while the stored analysis names the model that answered. The
+  alternative, remembering it on the shared listing, would move every user to 5.5 for up to 6h.
 - The request shape was checked against Anthropic's 5.6 migration guides and needs no change:
   adaptive thinking, an explicit `medium` effort, no forced tool, single-turn requests, and output
   schemas with only standard JSON Schema keywords. The new `schema_enforcement_failed` stop reason

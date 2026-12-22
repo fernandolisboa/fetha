@@ -112,4 +112,13 @@ describe("ModelCatalog", () => {
     expect(await catalog.resolveModel("opus", "sk-ant-key")).toBe("claude-opus-6");
     expect(fetchModels).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps answering the floor after markRejected named it, so one key's 400 moves no other user", async () => {
+    const fetchModels = vi.fn().mockResolvedValue([at("claude-opus-5-6", "2026-12-21")]);
+    const catalog = new ModelCatalog(fetchModels);
+
+    await catalog.resolveModel("opus", "sk-ant-server");
+    catalog.markRejected("sk-ant-server", "claude-opus-5-6");
+    expect(await catalog.resolveModel("opus", "sk-ant-server")).toBe("claude-opus-5-6");
+  });
 });

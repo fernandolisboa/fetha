@@ -21,7 +21,9 @@ interface CacheEntry {
   // Ids a pinned-fallback retry (`withPinnedFallback`) had to rescue:
   // skipped until this same listing expires and is re-fetched, so one bad
   // resolution does not keep being handed out for up to 6h (#322 review
-  // A2).
+  // A2). The floor itself is always handed out again: this listing is
+  // shared by every user, and one key that cannot use the floor must not
+  // move the others below it (docs/adr/0068, amendment of 2026-12-22).
   rejectedIds: Set<string>;
 }
 
