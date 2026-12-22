@@ -5,7 +5,9 @@ import {
   indicatorSpecSchema,
   quantitySchema,
   tickerSchema,
+  sessionDateSchema,
 } from "@fetha/contracts";
+import { chartOutcomeThresholds, chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -27,6 +29,7 @@ const market = vi.hoisted(() => ({
 const priceOperationNow = vi.hoisted(() => vi.fn());
 const sentimentForInstrument = vi.hoisted(() => vi.fn());
 const loadTickerFundamentals = vi.hoisted(() => vi.fn());
+const chart = vi.hoisted(() => ({ loadChartReadings: vi.fn(), loadChartOutcomes: vi.fn() }));
 
 vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/market-index")),
@@ -34,6 +37,10 @@ vi.mock("@/modules/market-data", async () => ({
   ...market,
   MarketViewUnavailableError: class extends Error {},
   MarketViewTooLargeError: class extends Error {},
+}));
+vi.mock("@/modules/chart-readings", async () => ({
+  ...(await vi.importActual("@/modules/chart-readings/facts")),
+  ...chart,
 }));
 vi.mock("@/modules/portfolio", () => ({ priceOperationNow }));
 vi.mock("@/modules/decisions", () => vi.importActual("@/modules/decisions/analysis-facts"));
@@ -116,6 +123,7 @@ const VALID_INPUTS: Record<(typeof chatToolNames)[number], Record<string, unknow
   },
   read_filings_and_news: { ticker: "PETR4" },
   read_fundamentals: { ticker: "PETR4" },
+  read_chart_readings: { ticker: "PETR4" },
 };
 
 afterEach(() => vi.resetAllMocks());
@@ -823,5 +831,169 @@ describe("read_fundamentals", () => {
       ticker: "BOVA11",
       available: "não há dados de fundamentos",
     });
+  });
+});
+
+describe("read_chart_readings", () => {
+  const price = (value: string) => decimalStringSchema.parse(value);
+  const day = (value: string) => sessionDateSchema.parse(value);
+  const plain = (value: unknown) => JSON.stringify(value).replaceAll("\u00a0", " ");
+
+  function readings(overrides: Partial<ChartReadings> = {}): ChartReadings {
+    return {
+      ticker: tickerSchema.parse("PETR4"),
+      session: day("2026-12-21"),
+      close: price("38.50"),
+      lookback: { from: day("2026-06-01"), sessions: 120, candles: 120 },
+      swings: [],
+      levels: [],
+      breakout: { direction: "up", level: price("38.10"), volumeRatio: price("1.80") },
+      retracement: null,
+      figures: [],
+      holding: ["breakout_up"],
+      started: [],
+      priceJumps: [],
+      thresholds: chartReadingThresholds,
+      notes: [],
+      provenance: {
+        engineVersion: "test",
+        pricingModel: "bsm_continuous_yield",
+        truncated: [],
+        dataVersion: null,
+        datasetNotes: [],
+      },
+      ...overrides,
+    };
+  }
+
+  const [first, second, third] = chartOutcomeThresholds.horizons;
+  const stored = {
+    tickers: 100,
+    fromSession: "2024-01-02",
+    toSession: "2026-12-21",
+    outcomes: [
+      {
+        kind: "breakout_up",
+        direction: "up",
+        horizon: first,
+        occurrences: 1200,
+        sessions: 500,
+        verdict: "no_difference",
+        statistics: { rate: "0.512000", ordinaryRate: "0.508000" },
+      },
+      ...[second, third].map((horizon) => ({
+        kind: "breakout_up",
+        direction: "up",
+        horizon,
+        occurrences: 4,
+        sessions: 4,
+        verdict: "insufficient_sample",
+        statistics: null,
+      })),
+    ],
+  };
+
+  async function read(value: ChartReadings | null, outcomes: unknown = stored) {
+    market.latestCandle.mockResolvedValue(CANDLE);
+    chart.loadChartReadings.mockResolvedValue(value);
+    chart.loadChartOutcomes.mockResolvedValue(outcomes);
+    return tool("read_chart_readings").run(context, { ticker: "PETR4" });
+  }
+
+  it("gives a holding reading with the screen's texts and its record", async () => {
+    const outcome = await read(readings());
+    const result = facts(outcome);
+
+    expect(outcome.ok && outcome.sessions).toEqual([{ ticker: "PETR4", session: "2026-12-21" }]);
+    expect(result).toMatchObject({
+      ticker: "PETR4",
+      session: "21/12/2026",
+      readings: [{ name: "Rompimento", state: "Valendo" }],
+    });
+    const text = plain(result);
+    expect(text).toContain("Fechou acima de R$ 38,10");
+    expect(text).toContain(
+      '"times":"1.200","wentExpectedWay":"51,2%","ordinarySession":"50,8%","conclusion":"sem diferença"',
+    );
+    expect(text).toContain("Medido nos 100 ativos mais negociados, de 02/01/2024 a 21/12/2026");
+  });
+
+  it("gives no rate for an insufficient sample", async () => {
+    const result = facts(await read(readings())) as {
+      readings: { record: { horizons: Record<string, string>[] }[] }[];
+    };
+    const [, ...thin] = result.readings[0]?.record[0]?.horizons ?? [];
+
+    expect(thin).toHaveLength(2);
+    for (const entry of thin) {
+      expect(Object.keys(entry)).toEqual(["horizon", "times", "conclusion"]);
+      expect(entry.conclusion).toBe("amostra insuficiente");
+      expect(plain(entry)).not.toContain("%");
+    }
+  });
+
+  it("says when no record is stored yet", async () => {
+    const text = plain(facts(await read(readings(), null)));
+
+    expect(text).toContain("O histórico das leituras sai na próxima rodada noturna.");
+    expect(text).not.toContain('"record":');
+  });
+
+  it("says why there is no reading, keeping the candle's session", async () => {
+    const short = await read(readings({ session: null, lookback: null, breakout: null }));
+    expect(short.ok && short.sessions).toEqual([{ ticker: "PETR4", session: "2026-12-21" }]);
+    expect(plain(facts(short))).toContain("são precisos 175 pregões");
+
+    const nothing = await read(readings({ breakout: null, holding: [] }));
+    expect(facts(nothing)).toMatchObject({
+      readings: [],
+      nothing: "Nenhuma leitura no último fechamento.",
+    });
+  });
+
+  it("warns of an interrupting price jump", async () => {
+    const jump = {
+      ticker: tickerSchema.parse("PETR4"),
+      session: day("2026-12-01"),
+      ratio: price("0.500000"),
+      interrupts: true,
+    };
+
+    const text = plain(facts(await read(readings({ priceJumps: [jump] }))));
+
+    expect(text).toContain("Em 01/12/2026 o preço abriu a 50%");
+  });
+
+  it("refuses a market index without figures", async () => {
+    market.latestCandle.mockResolvedValue({ ...CANDLE, ticker: "IBOV11" });
+
+    const outcome = await tool("read_chart_readings").run(context, { ticker: "IBOV11" });
+
+    expect(errorOf(outcome)).toContain("not on market indexes");
+    expect(chart.loadChartReadings).not.toHaveBeenCalled();
+  });
+
+  it("says when the readings cannot be computed", async () => {
+    expect(errorOf(await read(null))).toContain("cannot compute");
+  });
+
+  it("stays inside the facts schema with more levels than a sentence can hold", async () => {
+    const levels = Array.from({ length: 60 }, (_, index) => ({
+      role: index < 30 ? ("support" as const) : ("resistance" as const),
+      price: price(`${String(1000 + index)}.55`),
+      low: price("1.00"),
+      high: price("1.00"),
+      turns: 2,
+      firstTurn: day("2026-08-03"),
+      lastTurn: day("2026-10-01"),
+      test: null,
+    }));
+
+    const result = facts(await read(readings({ levels, breakout: null, holding: [] }), null));
+
+    const text = plain(result);
+    for (const level of levels) {
+      expect(text).toContain(`R$ 1.0${level.price.slice(2, 4)},55`);
+    }
   });
 });

@@ -12,7 +12,7 @@ import {
 
 import { ChartReadingsPanel } from "./components/chart-readings-panel";
 import { TrackRecordTable } from "./components/track-record-table";
-import { chartReadingItems, noticeSentence, priceJumpSentence } from "./sentences";
+import { chartReadingItems, noticeSentence, priceJumpSentence, readingQuestion } from "./sentences";
 
 const price = (value: string) => decimalStringSchema.parse(value);
 const session = (value: string) => sessionDateSchema.parse(value);
@@ -216,7 +216,47 @@ describe("the track record", () => {
   });
 });
 
+describe("readingQuestion", () => {
+  it.each([
+    ["support_test", "O que os suportes e resistências de PETR4 querem dizer agora?"],
+    ["resistance_test", "O que os suportes e resistências de PETR4 querem dizer agora?"],
+    ["breakout_up", "PETR4 rompeu a máxima. O que isso quer dizer, e costuma funcionar?"],
+    ["breakout_down", "PETR4 perdeu a mínima. O que isso quer dizer, e costuma funcionar?"],
+    ["upswing_retracement", "O que o Fibonacci de PETR4 mostra agora, e costuma funcionar?"],
+    ["downswing_retracement", "O que o Fibonacci de PETR4 mostra agora, e costuma funcionar?"],
+    ["head_and_shoulders", "fez um ombro-cabeça-ombro."],
+    ["inverse_head_and_shoulders", "fez um ombro-cabeça-ombro invertido."],
+    ["double_top", "fez um topo duplo."],
+    ["double_bottom", "fez um fundo duplo."],
+  ] as const)("asks about %s", (kind, question) => {
+    expect(readingQuestion("PETR4", kind)).toContain(question);
+  });
+});
+
 describe("the readings panel", () => {
+  it("offers one question per reading, when asking is possible", () => {
+    const value = readings({
+      levels: [level("support", "30.00"), level("resistance", "40.00")],
+      figures: [figure("double_top")],
+    });
+    const asked: string[] = [];
+    renderToStaticMarkup(
+      createElement(ChartReadingsPanel, {
+        readings: value,
+        outcomes: null,
+        ask: (question: string) => {
+          asked.push(question);
+          return null;
+        },
+      }),
+    );
+
+    expect(asked).toEqual([
+      readingQuestion("TEST3", "support_test"),
+      readingQuestion("TEST3", "double_top"),
+    ]);
+  });
+
   const render = (value: ChartReadings | null) =>
     renderToStaticMarkup(createElement(ChartReadingsPanel, { readings: value, outcomes: null }));
 

@@ -7,6 +7,7 @@ import {
   type PanelEvent,
   type PanelState,
 } from "./panel-state";
+import { MAX_QUESTION_CHARS } from "./types";
 import type { ChatConversation, ChatExchange, ChatPanelData, ChatSubject } from "./types";
 
 const petr: ChatSubject = { kind: "asset", ticker: "PETR4" };
@@ -325,5 +326,59 @@ describe("limits and cost", () => {
       panelView(run([...open, { type: "draft_changed", value: "a".repeat(2001) }])).canSend,
     ).toBe(false);
     expect(panelView(run([...open, { type: "draft_changed", value: "a" }])).canSend).toBe(true);
+  });
+});
+
+describe("a suggested question", () => {
+  const suggested: PanelEvent = { type: "question_suggested", question: "E o rompimento?" };
+  const typed = (value: string): PanelEvent => ({ type: "draft_changed", value });
+  const openVale: PanelEvent[] = [
+    { type: "conversation_opening", id: "vale" },
+    { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+  ];
+
+  it("goes into an empty draft and asks nothing", () => {
+    const state = run([...open, suggested]);
+
+    expect(state.draft).toBe("E o rompimento?");
+    expect(state.exchanges).toEqual([]);
+  });
+
+  it("is added on a new line after a draft", () => {
+    expect(run([...open, typed("Antes disso"), suggested]).draft).toBe(
+      "Antes disso\nE o rompimento?",
+    );
+  });
+
+  it("is not added twice", () => {
+    expect(run([...open, suggested, suggested]).draft).toBe("E o rompimento?");
+  });
+
+  it("leaves a draft it would not fit in", () => {
+    const long = "a".repeat(MAX_QUESTION_CHARS - 5);
+
+    expect(run([...open, typed(long), suggested]).draft).toBe(long);
+  });
+
+  it("starts a blank conversation when the open one is about another ticker", () => {
+    const state = run([...open, ...openVale, typed("Rascunho"), suggested]);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.subject).toEqual(petr);
+    expect(state.exchanges).toEqual([]);
+    expect(state.draft).toBe("Rascunho\nE o rompimento?");
+  });
+
+  it("stays in a conversation about another ticker while a question is in flight", () => {
+    const pending: ChatExchange = { ...answered, state: { status: "pending" } };
+    const state = run([
+      ...open,
+      { type: "conversation_opening", id: "vale" },
+      { type: "conversation_opened", conversation: conversation("vale", [pending]) },
+      suggested,
+    ]);
+
+    expect(state.conversationId).toBe("vale");
+    expect(state.draft).toBe("E o rompimento?");
   });
 });

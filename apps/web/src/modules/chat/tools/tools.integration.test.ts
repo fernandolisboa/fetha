@@ -234,6 +234,7 @@ const EVERY_CALL: [ChatToolName, unknown][] = [
   ["price_structure", SPREAD],
   ["read_filings_and_news", { ticker: UNDERLYING }],
   ["read_fundamentals", { ticker: UNDERLYING }],
+  ["read_chart_readings", { ticker: UNDERLYING }],
 ];
 
 async function rowCounts(): Promise<Record<string, string>> {
@@ -264,6 +265,17 @@ describe("chat tools on the database", () => {
 
     expect(Object.keys(before).length).toBeGreaterThan(5);
     expect(await rowCounts()).toEqual(before);
+  });
+
+  it("says the seeded history is too short for a chart reading", async () => {
+    currentUser = loose;
+
+    const { facts: read } = await facts("read_chart_readings", { ticker: UNDERLYING });
+
+    expect(read).toMatchObject({
+      readings: [],
+      shortHistory: "Ainda não há histórico suficiente: são precisos 175 pregões.",
+    });
   });
 
   it("prices the spread and maps it to the catalog structure", async () => {

@@ -1,23 +1,36 @@
-import { chartReadingThresholds, type ChartOutcome, type ChartReadings } from "@fetha/engine";
+import type { ReactNode } from "react";
+import { chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell/client";
 
-import { chartReadingItems, priceJumpSentence, type ChartReadingItem } from "../sentences";
+import {
+  chartReadingItems,
+  priceJumpSentence,
+  readingQuestion,
+  recordFooter,
+  type ChartOutcomesRecord,
+  type ChartReadingItem,
+} from "../sentences";
 import { t } from "../strings";
 import { TrackRecordTable } from "./track-record-table";
 
 const strings = t.panel;
 
-export interface ChartOutcomesRecord {
-  tickers: number;
-  fromSession: string | null;
-  toSession: string | null;
-  outcomes: ChartOutcome[];
-}
+type Ask = (question: string) => ReactNode;
 
-function Row({ item, outcomes }: { item: ChartReadingItem; outcomes: ChartOutcomesRecord | null }) {
+function Row({
+  item,
+  outcomes,
+  question,
+  ask,
+}: {
+  item: ChartReadingItem;
+  outcomes: ChartOutcomesRecord | null;
+  question: string | null;
+  ask: Ask | undefined;
+}) {
   return (
     <li className="border-line-soft grid gap-1 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
       <div className="flex flex-col gap-1">
@@ -30,6 +43,7 @@ function Row({ item, outcomes }: { item: ChartReadingItem; outcomes: ChartOutcom
         {item.sentences.map((sentence) => (
           <p key={sentence}>{sentence}</p>
         ))}
+        {ask && question && <div>{ask(question)}</div>}
         {outcomes &&
           item.kinds.map((kind) => (
             <TrackRecordTable
@@ -44,19 +58,14 @@ function Row({ item, outcomes }: { item: ChartReadingItem; outcomes: ChartOutcom
   );
 }
 
-function footerText(outcomes: ChartOutcomesRecord | null): string | null {
-  if (!outcomes) return strings.noOutcomes;
-  const { tickers, fromSession, toSession } = outcomes;
-  if (!fromSession || !toSession) return null;
-  return strings.footer(tickers, formatSessionDate(fromSession), formatSessionDate(toSession));
-}
-
 function Body({
   readings,
   outcomes,
+  ask,
 }: {
   readings: ChartReadings | null;
   outcomes: ChartOutcomesRecord | null;
+  ask: Ask | undefined;
 }) {
   if (!readings) {
     return (
@@ -67,7 +76,7 @@ function Body({
   }
   const items = chartReadingItems(readings);
   const jumps = readings.priceJumps.filter((jump) => jump.interrupts);
-  const footer = items.length > 0 ? footerText(outcomes) : null;
+  const footer = items.length > 0 ? recordFooter(outcomes) : null;
   return (
     <>
       {jumps.map((jump) => (
@@ -83,9 +92,18 @@ function Body({
         <p className="text-muted-foreground text-[13px]">{strings.nothing}</p>
       ) : (
         <ul className="flex flex-col">
-          {items.map((item) => (
-            <Row key={item.id} item={item} outcomes={outcomes} />
-          ))}
+          {items.map((item) => {
+            const [kind] = item.kinds;
+            return (
+              <Row
+                key={item.id}
+                item={item}
+                outcomes={outcomes}
+                question={kind ? readingQuestion(readings.ticker, kind) : null}
+                ask={ask}
+              />
+            );
+          })}
         </ul>
       )}
       {footer && <p className="text-muted-foreground text-xs text-pretty">{footer}</p>}
@@ -96,9 +114,11 @@ function Body({
 export function ChartReadingsPanel({
   readings,
   outcomes,
+  ask,
 }: {
   readings: ChartReadings | null;
   outcomes: ChartOutcomesRecord | null;
+  ask?: Ask;
 }) {
   return (
     <div id="leituras" className="scroll-mt-16">
@@ -108,7 +128,7 @@ export function ChartReadingsPanel({
           readings?.session ? strings.subtitle(formatSessionDate(readings.session)) : undefined
         }
       >
-        <Body readings={readings} outcomes={outcomes} />
+        <Body readings={readings} outcomes={outcomes} ask={ask} />
       </Panel>
     </div>
   );

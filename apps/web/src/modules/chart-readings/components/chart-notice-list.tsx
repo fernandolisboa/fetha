@@ -6,12 +6,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell/client";
 
+import { ASK_PARAMETER } from "../ask-parameter";
 import type { ChartNotice } from "../queries";
 import { noticeSentence } from "../sentences";
 import { t } from "../strings";
 
 const strings = t.notices;
 const SHOWN = 6;
+const action =
+  "text-primary text-xs underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center";
 
 type Row = ChartNotice & { sentence: string };
 
@@ -38,12 +41,14 @@ function NoticeRows({ rows }: { rows: Row[] }) {
           {row.verdict && (
             <span className="text-muted-foreground text-xs">{strings.history[row.verdict]}</span>
           )}
-          <Link
-            href={`/ativos/${row.ticker}#leituras`}
-            className="text-primary ml-auto text-xs underline-offset-4 hover:underline"
-          >
-            {strings.see}
-          </Link>
+          <span className="ml-auto flex gap-x-4 max-md:w-full max-md:justify-end">
+            <Link href={`/ativos/${row.ticker}?${ASK_PARAMETER}=${row.kind}`} className={action}>
+              {strings.ask}
+            </Link>
+            <Link href={`/ativos/${row.ticker}#leituras`} className={action}>
+              {strings.see}
+            </Link>
+          </span>
         </li>
       ))}
     </ul>

@@ -116,6 +116,23 @@ const en = {
       no_difference: "no difference",
     },
   },
+  ask: {
+    levels: (ticker: string) => `What do ${ticker}'s supports and resistances mean now?`,
+    breakout_up: (ticker: string) =>
+      `${ticker} broke its high. What does that mean, and does it usually work?`,
+    breakout_down: (ticker: string) =>
+      `${ticker} lost its low. What does that mean, and does it usually work?`,
+    retracement: (ticker: string) =>
+      `What does ${ticker}'s Fibonacci show now, and does it usually work?`,
+    head_and_shoulders: (ticker: string) =>
+      `${ticker}'s chart made a head and shoulders. What does that mean, and does it usually work?`,
+    inverse_head_and_shoulders: (ticker: string) =>
+      `${ticker}'s chart made an inverse head and shoulders. What does that mean, and does it usually work?`,
+    double_top: (ticker: string) =>
+      `${ticker}'s chart made a double top. What does that mean, and does it usually work?`,
+    double_bottom: (ticker: string) =>
+      `${ticker}'s chart made a double bottom. What does that mean, and does it usually work?`,
+  },
   notices: {
     title: "Readings on your assets",
     subtitle: (session: string) => `${session} close`,
@@ -129,6 +146,7 @@ const en = {
       insufficient_sample: "history: insufficient sample",
     },
     see: "See on the chart",
+    ask: "Ask about this",
     more: (count: number) => `See ${String(count)} more`,
     sentence: {
       breakout_up: (sessions: number, level: string) =>
@@ -263,6 +281,22 @@ const ptBR: typeof en = {
       no_difference: "sem diferença",
     },
   },
+  ask: {
+    levels: (ticker) => `O que os suportes e resistências de ${ticker} querem dizer agora?`,
+    breakout_up: (ticker) =>
+      `${ticker} rompeu a máxima. O que isso quer dizer, e costuma funcionar?`,
+    breakout_down: (ticker) =>
+      `${ticker} perdeu a mínima. O que isso quer dizer, e costuma funcionar?`,
+    retracement: (ticker) => `O que o Fibonacci de ${ticker} mostra agora, e costuma funcionar?`,
+    head_and_shoulders: (ticker) =>
+      `O gráfico de ${ticker} fez um ombro-cabeça-ombro. O que isso quer dizer, e costuma funcionar?`,
+    inverse_head_and_shoulders: (ticker) =>
+      `O gráfico de ${ticker} fez um ombro-cabeça-ombro invertido. O que isso quer dizer, e costuma funcionar?`,
+    double_top: (ticker) =>
+      `O gráfico de ${ticker} fez um topo duplo. O que isso quer dizer, e costuma funcionar?`,
+    double_bottom: (ticker) =>
+      `O gráfico de ${ticker} fez um fundo duplo. O que isso quer dizer, e costuma funcionar?`,
+  },
   notices: {
     title: "Leituras nos seus ativos",
     subtitle: (session) => `Fechamento de ${session}`,
@@ -276,6 +310,7 @@ const ptBR: typeof en = {
       insufficient_sample: "histórico: amostra insuficiente",
     },
     see: "Ver no gráfico",
+    ask: "Perguntar sobre isso",
     more: (count) => `Ver mais ${String(count)}`,
     sentence: {
       breakout_up: (sessions, level) => `rompeu a máxima de ${String(sessions)} pregões (${level})`,

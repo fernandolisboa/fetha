@@ -240,7 +240,9 @@ support and resistance `--muted`, breakout `--ink`, Fibonacci `--greek-gamma`, h
 necklines are dashed. The lines never change the price scale and have no price line or crosshair
 marker; only levels, the breakout and the ratios are named on the price axis. A wrapping row of
 checkboxes with a colour swatch is both the legend and the way to hide a group, remembered in the
-browser. On the nominal price nothing is drawn and a line says why. A comparison of backtest runs draws each run's cumulative
+browser. On the nominal price nothing is drawn and a line says why. In the readings panel under the chart, each row has at most one quiet
+"Perguntar sobre isso" text button, between its sentences and its record, which only drafts a
+question in the chat. A comparison of backtest runs draws each run's cumulative
 return (`equity / initialCapital − 1`) on one percentage axis, one line per run in `--series-1`,
 `--series-2`, `--series-3` in run order, with a dashed `--muted` zero line, a legend above, a
 direct label at each line's end and a crosshair tooltip; three runs at most, the size at which the

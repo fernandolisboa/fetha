@@ -122,6 +122,18 @@ test("open the chat on an option page, keep the page usable and close with Esc",
   await expect(page.getByRole("button", { name: "Perguntar ao Fetha" })).toBeFocused();
 });
 
+// The preview's history is too short for a reading, so this enters by the address Início links to.
+test("open the chat with a question about a reading, not sent", async ({ page }) => {
+  await page.goto(`/ativos/${TICKER}?perguntar=breakout_up`);
+  const panel = chatPanel(page);
+
+  await expect(panel.getByLabel("Sua pergunta")).toHaveValue(
+    `${TICKER} rompeu a máxima. O que isso quer dizer, e costuma funcionar?`,
+  );
+  await expect(panel.getByRole("article")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/ativos/${TICKER}$`));
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

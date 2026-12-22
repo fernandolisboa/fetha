@@ -1,13 +1,15 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { ASK_PARAMETER } from "@/modules/chart-readings/client";
 
 import { t } from "../strings";
 import type { ChatSubject } from "../types";
+import { onAskChat } from "./ask-chat-event";
 import { ChatPanel } from "./chat-panel";
 import { useChat } from "./use-chat";
 
@@ -30,11 +32,17 @@ const PANEL_CLASS_NAME = [
   "data-[side=right]:md:studio:bottom-[calc(var(--shell-status-height)+env(safe-area-inset-bottom))]",
 ].join(" ");
 
-export function ChatPanelButton({ subject }: { subject: ChatSubject }) {
-  return <ChatPanelRoot key={`${subject.kind}:${subject.ticker}`} subject={subject} />;
+interface ChatPanelButtonProps {
+  subject: ChatSubject;
+  // Opens the panel on mount with it in the composer, unsent.
+  initialQuestion?: string | null;
 }
 
-function ChatPanelRoot({ subject }: { subject: ChatSubject }) {
+export function ChatPanelButton(props: ChatPanelButtonProps) {
+  return <ChatPanelRoot key={`${props.subject.kind}:${props.subject.ticker}`} {...props} />;
+}
+
+function ChatPanelRoot({ subject, initialQuestion = null }: ChatPanelButtonProps) {
   const chat = useChat(subject);
   const composer = useRef<HTMLTextAreaElement>(null);
   const phone = useSyncExternalStore(
@@ -51,6 +59,36 @@ function ChatPanelRoot({ subject }: { subject: ChatSubject }) {
       delete document.documentElement.dataset.chatOpen;
     };
   }, [chat.open]);
+
+  const suggest = useEffectEvent((question: string) => {
+    // Opening clears the draft, so the question goes in after it.
+    if (!chat.open) chat.onOpenChange(true);
+    chat.dispatch({ type: "question_suggested", question });
+    composer.current?.focus();
+  });
+
+  useEffect(
+    () =>
+      onAskChat((question) => {
+        suggest(question);
+      }),
+    [],
+  );
+
+  // Deferred: a mount that is undone at once (StrictMode) cancels it, and the router's own
+  // history patch, installed by a parent's effect, is in place when the address changes.
+  useEffect(() => {
+    if (initialQuestion === null) return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(ASK_PARAMETER);
+      window.history.replaceState(null, "", url);
+      suggest(initialQuestion);
+    });
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [initialQuestion]);
 
   return (
     <Sheet

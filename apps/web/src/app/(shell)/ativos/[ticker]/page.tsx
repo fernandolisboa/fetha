@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { candleForms, type CandleForm } from "@fetha/engine";
+import { candleForms, chartReadingKinds, type CandleForm } from "@fetha/engine";
 import { tickerSchema } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,10 @@ import {
   ChartReadingsPanel,
   loadChartOutcomes,
   loadChartReadings,
+  readingQuestion,
   ReadingsChart,
 } from "@/modules/chart-readings";
-import { ChatPanelButton } from "@/modules/chat";
+import { AskAboutButton, ChatPanelButton } from "@/modules/chat";
 import { CompanyFundamentalsPanel, loadTickerFundamentals } from "@/modules/fundamentals";
 import { AssetTour } from "@/modules/help";
 import {
@@ -56,11 +57,11 @@ export default async function InstrumentPage({
   searchParams,
 }: {
   params: Promise<{ ticker: string }>;
-  searchParams: Promise<{ form?: string }>;
+  searchParams: Promise<{ form?: string; perguntar?: string | string[] }>;
 }) {
   await requireUser();
   const { ticker: rawTicker } = await params;
-  const { form: rawForm } = await searchParams;
+  const { form: rawForm, perguntar } = await searchParams;
   const parsedTicker = tickerSchema.safeParse(rawTicker.toUpperCase());
   if (!parsedTicker.success) {
     notFound();
@@ -68,6 +69,7 @@ export default async function InstrumentPage({
   const ticker = parsedTicker.data;
   const form = resolveForm(rawForm);
   const isIndex = isMarketIndex(ticker);
+  const askedKind = isIndex ? undefined : chartReadingKinds.find((kind) => kind === perguntar);
 
   const db = getDb();
   // An index maps to no company and can hold no strategy (ADR-0062): these four
@@ -127,7 +129,12 @@ export default async function InstrumentPage({
           (lastClose || !isIndex) && (
             <div className="flex flex-wrap items-center gap-2">
               {!isIndex && <CandleFormToggle ticker={ticker} form={form} />}
-              {lastClose && <ChatPanelButton subject={{ kind: "asset", ticker }} />}
+              {lastClose && (
+                <ChatPanelButton
+                  subject={{ kind: "asset", ticker }}
+                  initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
+                />
+              )}
             </div>
           )
         }
@@ -177,7 +184,13 @@ export default async function InstrumentPage({
                 )}
               </Panel>
             </div>
-            {!isIndex && <ChartReadingsPanel readings={chartReadings} outcomes={chartOutcomes} />}
+            {!isIndex && (
+              <ChartReadingsPanel
+                readings={chartReadings}
+                outcomes={chartOutcomes}
+                ask={lastClose ? (question) => <AskAboutButton question={question} /> : undefined}
+              />
+            )}
             <div data-tour="asset-reading">
               <Panel title={t.reading.title}>
                 <AssetReadingPanel reading={reading} isIndex={isIndex} />

@@ -1,5 +1,3 @@
-import { Decimal } from "decimal.js";
-import type { DecimalString } from "@fetha/contracts";
 import {
   chartOutcomeThresholds,
   chartReadingKinds,
@@ -7,10 +5,10 @@ import {
   type ChartReadingKind,
 } from "@fetha/engine";
 
-import { formatPercent } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 import { cn } from "@/lib/utils";
 
+import { rateText } from "../sentences";
 import { t } from "../strings";
 import { trackRecordOf, verdictOf } from "../track-record";
 
@@ -19,9 +17,6 @@ const comparisons = chartReadingKinds.length * chartOutcomeThresholds.horizons.l
 
 const head = "py-1 pr-2 align-bottom font-normal sm:pr-3";
 const cell = "py-1 pr-2 text-right font-mono whitespace-nowrap tabular-nums sm:pr-3";
-
-const rateText = (rate: DecimalString): string =>
-  formatPercent(new Decimal(rate).toFixed(3) as DecimalString);
 
 export function TrackRecordTable({
   outcomes,

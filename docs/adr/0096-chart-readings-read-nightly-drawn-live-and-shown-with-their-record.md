@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-22
 ---
 
-# Chart readings: read nightly, drawn live, always shown with their record (#454, amends 0045)
+# Chart readings: read nightly, drawn live, always shown with their record (#454, amends 0045, 0095)
 
 ## Context
 
@@ -46,6 +46,15 @@ notice that reads like a signal would claim what the measurement denies.
 8. **Drawings are data.** `chartDrawings` turns a reading into lines whose prices are the engine's own
    strings; the chart only places them. They are drawn on the adjusted price only, the scale they were
    read on. Which groups are hidden is kept in the browser, not in the account.
+
+9. **The chat reads them** (#454, amends ADR-0095). The tool `read_chart_readings` gives the asset
+   panel's own texts and each kind's record; an insufficient sample carries no rate. Levels go as
+   lists, since a fact holds 200 characters and no figure is ever cut. `chat@2` makes the model say
+   what the record shows whenever it mentions a reading.
+10. **"Perguntar sobre isso" only drafts.** A question costs money and quota, so it is never sent by
+    itself. Início links carry the reading kind in the address (`?perguntar=breakout_up`), never
+    text, so a crafted link cannot write the user's question. `chart-readings` does not import
+    `chat`: the asset page hands the panel the button.
 
 ## Considered options
 

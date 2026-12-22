@@ -2,6 +2,7 @@ import { Decimal } from "decimal.js";
 import type { DecimalString } from "@fetha/contracts";
 import type {
   ChartFigure,
+  ChartOutcome,
   ChartPriceJump,
   ChartReadingKind,
   ChartReadings,
@@ -25,6 +26,15 @@ export interface ChartReadingItem {
   state: ChartReadingState;
   sentences: string[];
   kinds: ChartReadingKind[];
+  // The levels item's first sentence, taken apart: the joined one has no length bound.
+  levels?: { intro: string; supports: string[]; resistances: string[] };
+}
+
+export interface ChartOutcomesRecord {
+  tickers: number;
+  fromSession: string | null;
+  toSession: string | null;
+  outcomes: ChartOutcome[];
 }
 
 function stateOf(readings: ChartReadings, kinds: readonly ChartReadingKind[]): ChartReadingState {
@@ -44,14 +54,14 @@ function levelsItem(readings: ChartReadings): ChartReadingItem[] {
   const { levels, thresholds } = readings;
   if (levels.length === 0) return [];
   const prices = (role: "support" | "resistance") =>
-    levels
-      .filter((level) => level.role === role)
-      .map((level) => formatPriceBRL(level.price))
-      .join(", ");
-  const supports = prices("support");
-  const resistances = prices("resistance");
+    levels.filter((level) => level.role === role).map((level) => formatPriceBRL(level.price));
+  const supportPrices = prices("support");
+  const resistancePrices = prices("resistance");
+  const supports = supportPrices.join(", ");
+  const resistances = resistancePrices.join(", ");
+  const intro = strings.levels(thresholds.levelTurns, thresholds.lookbackSessions);
   const base = [
-    strings.levels(thresholds.levelTurns, thresholds.lookbackSessions),
+    intro,
     supports ? strings.supports(supports) : "",
     resistances ? strings.resistances(resistances) : "",
   ]
@@ -76,6 +86,7 @@ function levelsItem(readings: ChartReadings): ChartReadingItem[] {
       state: stateOf(readings, tested),
       sentences: [base, ...tests],
       kinds,
+      levels: { intro, supports: supportPrices, resistances: resistancePrices },
     },
   ];
 }
@@ -160,6 +171,36 @@ export function chartReadingItems(readings: ChartReadings): ChartReadingItem[] {
 
 export function priceJumpSentence(jump: ChartPriceJump): string {
   return strings.priceJump(formatSessionDate(jump.session), formatPercent(jump.ratio));
+}
+
+export function recordFooter(outcomes: ChartOutcomesRecord | null): string | null {
+  if (!outcomes) return t.panel.noOutcomes;
+  const { tickers, fromSession, toSession } = outcomes;
+  if (!fromSession || !toSession) return null;
+  return t.panel.footer(tickers, formatSessionDate(fromSession), formatSessionDate(toSession));
+}
+
+export function rateText(rate: DecimalString): string {
+  return formatPercent(new Decimal(rate).toFixed(3) as DecimalString);
+}
+
+export function readingQuestion(ticker: string, kind: ChartReadingKind): string {
+  switch (kind) {
+    case "support_test":
+    case "resistance_test":
+      return t.ask.levels(ticker);
+    case "breakout_up":
+    case "breakout_down":
+      return t.ask[kind](ticker);
+    case "upswing_retracement":
+    case "downswing_retracement":
+      return t.ask.retracement(ticker);
+    case "head_and_shoulders":
+    case "inverse_head_and_shoulders":
+    case "double_top":
+    case "double_bottom":
+      return t.ask[kind](ticker);
+  }
 }
 
 export function noticeSentence(kind: ChartReadingKind, readings: ChartReadings): string | null {
