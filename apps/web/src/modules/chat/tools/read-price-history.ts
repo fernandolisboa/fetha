@@ -45,7 +45,7 @@ export const readPriceHistoryTool = defineTool({
       close: priceText(ticker, candle.close),
     });
 
-    return marketFacts(ticker, last.session, {
+    return marketFacts(ticker, [{ ticker, session: last.session }], {
       ticker,
       requestedWindow: `${sessions} pregões`,
       sessionsInWindow: `${String(window.length)} pregões`,

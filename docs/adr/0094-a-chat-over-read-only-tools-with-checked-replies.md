@@ -48,17 +48,17 @@ may be stored or cross the model interface; operations (#455), chart readings (#
    the newest close, the session a past exchange was read at) or (c) what the user typed. The check
    is ADR-0057's `checkProseCitations`, over exactly what the model was shown and nothing else. A
    tool error carries no figure into that set, and figures in text a third party wrote (news titles,
-   filing summaries) are masked before they become facts, so a planted one is not citable. A reply that fails gets one correction naming the
+   filing summaries) are masked before they become facts, so a planted one is not citable. A structure with a leg that has no market price is not priced. A reply that fails gets one correction naming the
    figures; a second failure ends the question as `unverified`. The rejected text is neither shown,
    nor stored, nor logged.
 
 6. **Facts expire with the close they were read at, and the app states the date.** Every read keeps
-   the session of the prices it used, and each exchange the newest session Fetha had data for when it
-   was asked. Its facts are replayed only while that is still the newest one and none of its reads is
-   older; otherwise they are left out and the context says so, their figures leave the checked set,
-   and the model has to read again before quoting anything. The app, not the model, prints under a
-   reply the session of the data behind it, per ticker when they differ, taken from what was read and
-   not from the subject on the screen.
+   the session of each ticker's price in it, and each exchange the newest session Fetha had data for
+   when it was asked. Its facts are replayed only while that is still the newest one and every read
+   of market data reached it; otherwise they are left out and the context says so, their figures
+   leave the checked set, and the model has to read again before quoting anything. The app, not the
+   model, prints under a reply the sessions of the tickers it names (or of what it read, when it
+   names none), so a series that last traded days ago shows its own date.
 
 7. **Progress, then the checked reply.** `POST /api/chat/questions` streams newline-delimited JSON:
    what Fetha is reading, then the settled exchange. The text never streams as it is written, since

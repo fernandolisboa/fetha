@@ -57,7 +57,23 @@ const read = (
   structure: PricedStructure | null = null,
   from = "2026-12-21",
   ticker = "PETR4",
-): ChatToolOutcome => ({ ok: true, ticker, facts, session: session(from), structure });
+): ChatToolOutcome => ({
+  ok: true,
+  ticker,
+  facts,
+  sessions: [{ ticker, session: session(from) }],
+  structure,
+});
+
+const at = (ticker: string, from: string) => ({ ticker, session: session(from) });
+
+const readOf = (facts: AnalysisFact, ...sessions: ReturnType<typeof at>[]): ChatToolOutcome => ({
+  ok: true,
+  ticker: sessions[0]?.ticker ?? "PETR4",
+  facts,
+  sessions,
+  structure: null,
+});
 
 const structureOf = (name: string, ...options: string[]): PricedStructure => ({
   underlying: "PETR4",
@@ -217,7 +233,7 @@ const past = (overrides: Partial<PastAnsweredExchange> = {}): PastAnsweredExchan
     {
       tool: "read_asset",
       ticker: "PETR4",
-      session: session("2026-12-21"),
+      sessions: [at("PETR4", "2026-12-21")],
       facts: { close: "R$ 38,42" },
     },
   ],
@@ -299,25 +315,68 @@ describe("askChat: a checked answer", () => {
     });
   });
 
-  it("claims no replayed session for a reply that did not need the replayed facts", async () => {
+  it("claims no replayed session for a reply with its own read that did not need them", async () => {
     const run = setup({
       history: [past()],
       tools: [tool("read_asset", () => read({ close: "R$ 9,00" }, null, "2026-08-03", "XPTO3"))],
       steps: [callTools(["read_asset", {}]), reply("A XPTO3 fechou a R$ 9,00.")],
     });
     await run.ask({ conversationId: "conversation-1" });
-    expect(run.outcome()).toMatchObject({
-      sessions: [{ ticker: "XPTO3", session: "2026-08-03" }],
-    });
+    expect(run.outcome()).toMatchObject({ sessions: [at("XPTO3", "2026-08-03")] });
   });
 
-  it("accepts a figure the user typed in this or an earlier question", async () => {
+  it("states the replayed sessions when the reply reads no market data and needs no figure", async () => {
     const run = setup({
-      history: [past({ question: "E se cair a R$ 30,00?" })],
-      steps: [reply("Os R$ 30,00 e os R$ 29,50 são números seus.")],
+      history: [past()],
+      tools: [tool("read_filings_and_news", () => readOf({ news: [] }))],
+      steps: [callTools(["read_filings_and_news", {}]), reply("Segue a mesma tendência.")],
     });
-    await run.ask({ conversationId: "conversation-1", question: "E a R$ 29,50?" });
-    expect(run.outcome().status).toBe("answered");
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({ sessions: [at("PETR4", "2026-12-21")] });
+  });
+
+  const chain = readOf(
+    {},
+    at("PETR4", "2026-12-21"),
+    at("PETRA30", "2026-08-03"),
+    at("PETRA32", "2026-12-18"),
+  );
+
+  it.each([
+    ["names one series", "A PETRA30 é pouco negociada.", [at("PETRA30", "2026-08-03")]],
+    [
+      "names two of them",
+      "PETRA32 contra PETR4.",
+      [at("PETR4", "2026-12-21"), at("PETRA32", "2026-12-18")],
+    ],
+    ["names none", "Há poucas séries.", [at("PETR4", "2026-12-21")]],
+    ["only names a longer ticker", "Veja PETRA300.", [at("PETR4", "2026-12-21")]],
+  ])("states the sessions of what a reply %s", async (_name, text, expected) => {
+    const run = setup({
+      tools: [tool("list_options", () => chain)],
+      steps: [callTools(["list_options", {}]), reply(text), reply("Sem números.")],
+    });
+    await run.ask();
+    const settled = run.outcome();
+    expect(settled.sessions).toEqual(expected);
+  });
+
+  it("keeps the newest date of a ticker among this question's reads, and over a replayed one", async () => {
+    const dates = ["2026-12-18", "2026-08-03"];
+    const run = setup({
+      history: [past()],
+      tools: [
+        tool("read_asset", (input) =>
+          read({ close: "R$ 9,00" }, null, dates[(input as { n: number }).n]),
+        ),
+      ],
+      steps: [
+        callTools(["read_asset", { n: 1 }], ["read_asset", { n: 0 }]),
+        reply("A PETR4 foi de R$ 38,42 a R$ 9,00."),
+      ],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome().sessions).toEqual([at("PETR4", "2026-12-18")]);
   });
 
   it.each([
@@ -340,6 +399,33 @@ describe("askChat: a checked answer", () => {
     await run.ask();
     const settled = run.outcome();
     expect(settled.status === "answered" && settled.structure?.structureId).toBe(expected);
+  });
+
+  it.each([
+    ["before", [0, 1]],
+    ["after", [1, 0]],
+  ])("prefers a structure with options to a stock-only one priced %s it", async (_when, order) => {
+    const priced = [structureOf("alta", "PETRA30", "PETRA32"), structureOf("acao")];
+    const run = setup({
+      tools: [tool("price_structure", (input) => read({}, priced[(input as { n: number }).n]))],
+      steps: [
+        callTools(...order.map((n): [string, unknown] => ["price_structure", { n }])),
+        reply("Fico com a primeira."),
+      ],
+    });
+    await run.ask();
+    const settled = run.outcome();
+    expect(settled.status === "answered" && settled.structure?.structureId).toBe("alta");
+  });
+
+  it("keeps a stock-only structure when no other was priced", async () => {
+    const run = setup({
+      tools: [tool("price_structure", () => read({}, structureOf("acao")))],
+      steps: [callTools(["price_structure", {}]), reply("Só a ação.")],
+    });
+    await run.ask();
+    const settled = run.outcome();
+    expect(settled.status === "answered" && settled.structure?.structureId).toBe("acao");
   });
 
   it("stores only well-formed facts, the ones the model was shown", async () => {
@@ -395,7 +481,7 @@ describe("askChat: the figure check", () => {
   const staleRead = (ticker: string, from: string) => ({
     tool: "read_asset" as const,
     ticker,
-    session: session(from),
+    sessions: [at(ticker, from)],
     facts: { close: "R$ 9,00" },
   });
 
@@ -427,7 +513,27 @@ describe("askChat: the figure check", () => {
         past({
           reads: [
             ...past().reads,
-            { tool: "read_filings_and_news", ticker: "PETR4", session: null, facts: {} },
+            { tool: "read_filings_and_news", ticker: "PETR4", sessions: [], facts: {} },
+          ],
+        }),
+      ],
+      steps: [reply("Fechou a R$ 38,42.")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome().status).toBe("answered");
+  });
+
+  it("keeps the facts of a read whose newest price is of that session, whatever else it lists", async () => {
+    const run = setup({
+      history: [
+        past({
+          reads: [
+            {
+              tool: "list_options",
+              ticker: "PETR4",
+              sessions: [at("PETR4", "2026-12-21"), at("PETRA30", "2026-08-03")],
+              facts: { close: "R$ 38,42" },
+            },
           ],
         }),
       ],
@@ -463,7 +569,7 @@ describe("replayHistory", () => {
         {
           tool: "read_asset",
           ticker: "PETR4",
-          session: session("2026-12-21"),
+          sessions: [at("PETR4", "2026-12-21")],
           facts: { text: "a".repeat(length) },
         },
       ],

@@ -1,7 +1,7 @@
-import type { AnalysisFact, ContemplatedLeg, SessionDate } from "@fetha/contracts";
+import type { AnalysisFact, ContemplatedLeg } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
-import type { ChatToolName } from "../types";
+import type { ChatReadSession, ChatToolName } from "../types";
 
 export interface ChatToolContext {
   db: Database;
@@ -25,8 +25,9 @@ export type ChatToolOutcome =
       ok: true;
       ticker: string;
       facts: AnalysisFact;
-      // The session of the prices or figures read; null when it read no market data.
-      session: SessionDate | null;
+      // Each ticker whose market price or figure is in the facts, with that price's session; empty
+      // when no market data was read. The first pair stands for the read when the reply names none.
+      sessions: ChatReadSession[];
       structure: PricedStructure | null;
     }
   | { ok: false; error: string };

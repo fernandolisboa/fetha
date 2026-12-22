@@ -175,7 +175,9 @@ describe("read_asset", () => {
       options: { label: "liquid", session: "2026-12-21", tradedSeries: 42 },
     });
 
-    const result = facts(await tool("read_asset").run(context, { ticker: "PETR4" }));
+    const outcome = await tool("read_asset").run(context, { ticker: "PETR4" });
+    const result = facts(outcome);
+    expect(outcome.ok && outcome.sessions).toEqual([{ ticker: "PETR4", session: "2026-12-21" }]);
 
     expect(result).toMatchObject({
       session: "21/12/2026",
@@ -200,6 +202,7 @@ describe("read_price_history", () => {
       sessions: "250",
     });
     const result = facts(outcome);
+    expect(outcome.ok && outcome.sessions).toEqual([{ ticker: "PETR4", session: session(259) }]);
 
     expect(result.sampledCloses).toHaveLength(40);
     expect(result).toMatchObject({
@@ -277,7 +280,7 @@ describe("compute_indicators", () => {
     });
 
     expect(JSON.stringify(facts(outcome))).not.toContain("sem dados suficientes");
-    expect(outcome.ok && outcome.session).toBe(session(260));
+    expect(outcome.ok && outcome.sessions).toEqual([{ ticker: "PETR4", session: session(260) }]);
     expect(market.loadCandleView).toHaveBeenCalledWith(context.db, "PETR4", 261);
   });
 
@@ -355,7 +358,7 @@ describe("list_options", () => {
 });
 
 describe("list_options dating", () => {
-  it("names the traded strike and dates the read by the spot, not by an untraded series", async () => {
+  it("names the traded strike and dates the underlying and every listed series by its own price", async () => {
     market.latestCandle.mockResolvedValue(CANDLE);
     market.latestSessionOnOrBefore.mockResolvedValue({ date: "2026-12-22" });
     market.optionChainForUnderlying.mockResolvedValue([
@@ -375,7 +378,10 @@ describe("list_options dating", () => {
     expect(facts(outcome).series).toMatchObject([
       { strike: "R$ 29,50", tradedAtStrike: "R$ 30,00" },
     ]);
-    expect(outcome.ok && outcome.session).toBe("2026-12-21");
+    expect(outcome.ok && outcome.sessions).toEqual([
+      { ticker: "PETR4", session: "2026-12-21" },
+      { ticker: "PETRA30", session: "2026-12-10" },
+    ]);
   });
 });
 
@@ -431,7 +437,11 @@ describe("price_structure", () => {
       pricing: { maxLoss: "R$ 100,00", limitBreaches: ["maxLossPerOperation"] },
     });
     expect(JSON.stringify(result)).not.toMatch(/123456|654321/);
-    expect(outcome.ok && outcome.session).toBe("2026-12-21");
+    expect(outcome.ok && outcome.sessions).toEqual([
+      { ticker: "PETR4", session: "2026-12-21" },
+      { ticker: "PETRA32", session: "2026-12-21" },
+      { ticker: "PETRA30", session: "2026-12-21" },
+    ]);
     expect(outcome.ok && outcome.structure).toEqual({
       underlying: "PETR4",
       structureId: "bull-call-spread",
@@ -451,17 +461,21 @@ describe("price_structure", () => {
       legs: [{ side: "sell", ticker: "PETR4", quantity: 100 }],
     });
 
-    expect(outcome).toMatchObject({ ok: true, structure: null, session: "2026-12-21" });
+    expect(outcome).toMatchObject({
+      ok: true,
+      structure: null,
+      sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+    });
   });
 
-  it("dates the read by the oldest price it used", async () => {
+  it("dates each option leg by its own price and the spot by the candle", async () => {
     seed();
     priceOperationNow.mockResolvedValue({
       ...PRICING,
       legs: [
         {
-          leg: { role: "stock", side: "buy", ticker: "PETR4", quantity: 100 },
-          price: "30.000000",
+          leg: { role: "call", side: "buy", ticker: "PETRA30", quantity: 100 },
+          price: "1.000000",
           priceSource: "close",
           stale: { session: "2026-12-15" },
           fairValue: null,
@@ -471,9 +485,30 @@ describe("price_structure", () => {
       ],
     });
 
-    const outcome = await tool("price_structure").run(context, VALID_INPUTS.price_structure);
+    const outcome = await tool("price_structure").run(context, {
+      underlying: "PETR4",
+      legs: [{ side: "buy", ticker: "PETRA30", quantity: 100 }],
+    });
 
-    expect(outcome.ok && outcome.session).toBe("2026-12-15");
+    expect(outcome.ok && outcome.sessions).toEqual([
+      { ticker: "PETR4", session: "2026-12-21" },
+      { ticker: "PETRA30", session: "2026-12-15" },
+    ]);
+    expect(facts(outcome)).toMatchObject({
+      session: "21/12/2026",
+      optionSeries: [{ ticker: "PETRA30", session: "15/12/2026" }],
+    });
+  });
+
+  it("answers with an error, not a zero loss, when a leg has no market price", async () => {
+    seed();
+    priceOperationNow.mockResolvedValue({
+      ...PRICING,
+      maxLoss: 0,
+      notes: [{ code: "no_market_price", message: "m" }],
+    });
+
+    errorOf(await tool("price_structure").run(context, VALID_INPUTS.price_structure));
   });
 
   it("refuses a series of another underlying and an expired one", async () => {
@@ -527,10 +562,14 @@ describe("read_option", () => {
       },
     ]);
     priceOperationNow.mockResolvedValue(PRICING);
+    market.latestCandle.mockResolvedValue({ ...CANDLE, session: "2026-12-22" });
 
     const outcome = await tool("read_option").run(context, { ticker: "PETRA30" });
     const result = facts(outcome);
-    expect(outcome.ok && outcome.session).toBe("2026-12-21");
+    expect(outcome.ok && outcome.sessions).toEqual([
+      { ticker: "PETRA30", session: "2026-12-21" },
+      { ticker: "PETR4", session: "2026-12-22" },
+    ]);
 
     expect(result).toMatchObject({
       contractSize: "100",
@@ -540,6 +579,27 @@ describe("read_option", () => {
     expect(priceOperationNow).toHaveBeenCalledWith("PETR4", [
       { role: "call", side: "buy", ticker: "PETRA30", quantity: 100 },
     ]);
+  });
+
+  it("gives no valuation, and says why, for a series without a market price", async () => {
+    market.optionSeriesDetail.mockResolvedValue({ ...SERIES, strike: "30.000000" });
+    market.optionSeriesHistory.mockResolvedValue([]);
+    priceOperationNow.mockResolvedValue({
+      ...PRICING,
+      maxLoss: 0,
+      notes: [{ code: "no_market_price", message: "m" }],
+    });
+
+    const outcome = await tool("read_option").run(context, { ticker: "PETRA30" });
+    const result = facts(outcome);
+
+    expect(result).toMatchObject({
+      buyOneContract: null,
+      valuationNote:
+        "esta série não tem preço de mercado, então não dá para calcular perda, ganho nem gregas",
+    });
+    expect(JSON.stringify(result)).not.toContain("maxLoss");
+    expect(outcome.ok && outcome.sessions).toEqual([]);
   });
 
   it("does not price an expired series", async () => {
@@ -585,7 +645,7 @@ describe("read_filings_and_news", () => {
       newsTone: { averageTone: "1,25", articles: "4", window: "30 dias" },
       news: [{ date: "01/12/2026" }],
     });
-    expect(outcome.ok && outcome.session).toBeNull();
+    expect(outcome.ok && outcome.sessions).toEqual([]);
   });
 });
 
@@ -616,6 +676,15 @@ describe("third-party text", () => {
       ok: false,
       uncitedFigures: ["99,00"],
     });
+  });
+
+  it("masks digits glued to a unit or a currency, but not tickers", () => {
+    expect(
+      thirdPartyText("XPTO3: alvo de R$ 99mil e alta de 10x, compre PETRA30 na B3, 5bi e 20k"),
+    ).toBe(
+      "XPTO3: alvo de R$ [número]mil e alta de [número]x, compre PETRA30 na B3, [número]bi e [número]k",
+    );
+    expect(thirdPartyText("R$99 em abcPETR4")).toBe("R$[número] em abcPETR[número]");
   });
 
   it("leaves no figure in any text, cut or not, within the fact limit", () => {
@@ -715,7 +784,10 @@ describe("read_fundamentals", () => {
       },
     });
 
-    expect(facts(await tool("read_fundamentals").run(context, { ticker: "PETR4" }))).toMatchObject({
+    const outcome = await tool("read_fundamentals").run(context, { ticker: "PETR4" });
+
+    expect(outcome.ok && outcome.sessions).toEqual([{ ticker: "PETR4", session: "2026-12-21" }]);
+    expect(facts(outcome)).toMatchObject({
       referenceDate: "21/12/2026",
       statement: "30/09/2026 · ITR",
       earningsYieldEbitOverEv: "12,86%",

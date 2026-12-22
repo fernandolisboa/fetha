@@ -9,6 +9,7 @@ import { optionSeriesDetail, optionSeriesHistory } from "@/modules/market-data";
 
 import { priceLegs } from "./price-legs";
 import {
+  assetCandle,
   CONTRACT_SIZE,
   defineTool,
   failed,
@@ -19,6 +20,8 @@ import {
 
 const RECENT_SESSIONS = 20;
 const PAYOFF_POINTS = 9;
+const NO_VALUATION =
+  "esta série não tem preço de mercado, então não dá para calcular perda, ganho nem gregas";
 
 export const readOptionTool = defineTool({
   name: "read_option",
@@ -45,7 +48,19 @@ export const readOptionTool = defineTool({
     ]);
     const historyBySession = new Map(history.map((point) => [point.session, point]));
 
-    return marketFacts(ticker, series.lastTrade?.session ?? null, {
+    const unpriced = pricing?.notes.some((note) => note.code === "no_market_price") ?? false;
+    const valuation = unpriced ? null : pricing;
+    const priced =
+      series.prices.find((price) => price.close !== null || price.average !== null) ??
+      series.lastTrade;
+    const underlyingShown = valuation !== null || history.some((point) => point.underlyingClose);
+    const underlyingCandle = underlyingShown ? await assetCandle(db, underlying) : null;
+    const sessions = [
+      ...(priced ? [{ ticker, session: priced.session }] : []),
+      ...(underlyingCandle ? [{ ticker: underlying, session: underlyingCandle.session }] : []),
+    ];
+
+    return marketFacts(ticker, sessions, {
       ticker,
       underlying,
       right: series.right,
@@ -73,7 +88,8 @@ export const readOptionTool = defineTool({
             : null,
         };
       }),
-      buyOneContract: pricing && pricingFacts(pricing, PAYOFF_POINTS),
+      buyOneContract: valuation && pricingFacts(valuation, PAYOFF_POINTS),
+      ...(unpriced ? { valuationNote: NO_VALUATION } : {}),
     });
   },
 });

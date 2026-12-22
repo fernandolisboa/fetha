@@ -127,7 +127,7 @@ const en = {
     rate_limited: "Too many questions in a row. Wait a minute and try again.",
     conversation_full:
       "This conversation reached its question limit. Start a new one to keep going.",
-    busy: "Fetha is still answering a question in this conversation. Wait for it to finish.",
+    busy: "Fetha is still answering another question of yours. Wait for it to finish.",
     send_failed: "Couldn't send the question. Check your connection and try again.",
     open_failed: "Couldn't open this conversation. Try again.",
   } satisfies Record<ChatNoticeCode, string>,
@@ -263,7 +263,7 @@ const ptBR: typeof en = {
     rate_limited: "Muitas perguntas em sequência. Espere um minuto e tente de novo.",
     conversation_full:
       "Esta conversa chegou ao limite de perguntas. Comece uma nova para continuar.",
-    busy: "O Fetha ainda está respondendo uma pergunta desta conversa. Espere terminar.",
+    busy: "O Fetha ainda está respondendo outra pergunta sua. Espere terminar.",
     send_failed: "Não deu para enviar a pergunta. Confira sua conexão e tente de novo.",
     open_failed: "Não deu para abrir esta conversa. Tente de novo.",
   },

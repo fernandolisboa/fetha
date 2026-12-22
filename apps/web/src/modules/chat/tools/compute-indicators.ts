@@ -132,7 +132,7 @@ export const computeIndicatorsTool = defineTool({
         twentySessionsBefore: { label: "20 pregões antes", ...twentyBefore },
       };
     });
-    return marketFacts(ticker, last.session, {
+    return marketFacts(ticker, [{ ticker, session: last.session }], {
       ticker,
       session: formatSessionDate(last.session),
       close: priceText(ticker, last.close),

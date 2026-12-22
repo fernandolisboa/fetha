@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { z } from "zod";
-import type { AnalysisFacts, DecimalString, SessionDate } from "@fetha/contracts";
+import type { AnalysisFacts, DecimalString } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import { formatPriceBRL } from "@/lib/format/brl";
@@ -8,7 +8,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 import { isMarketIndex, latestCandle, type CandleRow } from "@/modules/market-data";
 
-import type { ChatToolName } from "../types";
+import type { ChatReadSession, ChatToolName } from "../types";
 import type { ChatToolContext, ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tool";
 
 export const INVALID_INPUT = "Invalid input for this tool. Follow its input schema.";
@@ -17,6 +17,7 @@ export const UNAVAILABLE = "Fetha cannot compute this with the data it holds.";
 
 export const CONTRACT_SIZE = 100;
 export const MAX_FACT_TEXT = 200;
+export const NO_MARKET_PRICE = "A leg has no market price, so this operation cannot be priced.";
 
 export function defineTool<Input>(definition: {
   name: ChatToolName;
@@ -46,11 +47,11 @@ export function failed(error: string): ChatToolOutcome {
 
 export function marketFacts(
   ticker: string,
-  session: SessionDate | null,
+  sessions: ChatReadSession[],
   facts: AnalysisFacts,
   structure: PricedStructure | null = null,
 ): ChatToolOutcome {
-  return { ok: true, ticker, facts, session, structure };
+  return { ok: true, ticker, facts, sessions, structure };
 }
 
 // The newest candle is what makes a ticker an asset Fetha knows; option series have none.
@@ -80,17 +81,13 @@ export function clipped(text: string, max: number = MAX_FACT_TEXT): string {
   return `${kept.trimEnd()}…`;
 }
 
-const DIGIT_RUN = /\d(?:[\d.,/]*\d)?/g;
-const LETTER_OR_DIGIT = /[\p{L}\p{N}_]/u;
+// A whole ticker (share, unit, option series) or the exchange's own name, else a run of digits.
+const TICKER_OR_DIGITS =
+  /(?<![\p{L}\p{N}_])(?:B3|[A-Z]{4}[A-X]?\d{1,3}[A-Z]?\d*)(?![\p{L}\p{N}_])|\d(?:[\d.,/]*\d)?/gu;
 
-// The same runs the figure check reads as figures (contracts `figuresIn`): "PETR4" is a name.
+// Every figure goes, one glued to a currency or a unit included ("R$99mil", "10x").
 function masked(text: string): string {
-  return text.replace(DIGIT_RUN, (run: string, start: number) =>
-    LETTER_OR_DIGIT.test(text.charAt(start - 1)) ||
-    LETTER_OR_DIGIT.test(text.charAt(start + run.length))
-      ? run
-      : "[número]",
-  );
+  return text.replace(TICKER_OR_DIGITS, (match) => (/^\d/.test(match) ? "[número]" : match));
 }
 
 // Text written outside Fetha must never make a figure a trusted fact (docs/adr/0094 section 5).

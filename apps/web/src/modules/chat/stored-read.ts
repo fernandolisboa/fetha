@@ -1,4 +1,4 @@
-import { sessionDateSchema, type AnalysisFact, type SessionDate } from "@fetha/contracts";
+import { sessionDateSchema, type AnalysisFact } from "@fetha/contracts";
 import { z } from "zod";
 
 import { chatToolNames, type ChatReadSession, type ChatToolName } from "./types";
@@ -7,7 +7,7 @@ import { chatToolNames, type ChatReadSession, type ChatToolName } from "./types"
 export interface StoredRead {
   tool: ChatToolName;
   ticker: string;
-  session: SessionDate | null;
+  sessions: ChatReadSession[];
   facts: AnalysisFact;
 }
 
@@ -22,10 +22,12 @@ const storedFactSchema: z.ZodType<AnalysisFact> = z.lazy(() =>
   ]),
 );
 
+const readSessionSchema = z.strictObject({ ticker: z.string(), session: sessionDateSchema });
+
 const storedReadSchema = z.strictObject({
   tool: z.enum(chatToolNames),
   ticker: z.string(),
-  session: sessionDateSchema.nullable(),
+  sessions: z.array(readSessionSchema),
   facts: storedFactSchema,
 });
 
@@ -44,8 +46,6 @@ export function storableFact(fact: AnalysisFact): AnalysisFact {
 function isFactList(fact: AnalysisFact): fact is readonly AnalysisFact[] {
   return Array.isArray(fact);
 }
-
-const readSessionSchema = z.strictObject({ ticker: z.string(), session: sessionDateSchema });
 
 export function parseReadSessions(value: unknown): ChatReadSession[] {
   const parsed = z.array(readSessionSchema).safeParse(value);

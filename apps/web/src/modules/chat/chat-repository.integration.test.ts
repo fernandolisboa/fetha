@@ -93,7 +93,14 @@ async function answer(
   return repository.settle({
     exchangeId: reserved.exchangeId,
     usageId: reserved.usageId,
-    facts: [{ tool: "read_asset", ticker: "PETR4", session: SESSION, facts: { close: "R$ 1,00" } }],
+    facts: [
+      {
+        tool: "read_asset",
+        ticker: "PETR4",
+        sessions: [{ ticker: "PETR4", session: SESSION }],
+        facts: { close: "R$ 1,00" },
+      },
+    ],
     sessions: [{ ticker: "PETR4", session: SESSION }],
     now: NOW,
     status: "answered",
@@ -149,7 +156,7 @@ describe("ChatRepository", () => {
         {
           tool: "read_asset",
           ticker: "PETR4",
-          session: SESSION,
+          sessions: [{ ticker: "PETR4", session: SESSION }],
           facts: { session: "21/12/2026", close: "R$ 1,00", nested: { zz: "a", b: ["c"] } },
         },
       ],
@@ -163,7 +170,9 @@ describe("ChatRepository", () => {
       JSON.stringify(await repository.answeredExchanges(reserved.conversation.id));
     const first = await read();
     await expect(read()).resolves.toBe(first);
-    expect(first).toContain('"tool":"read_asset","ticker":"PETR4","session":"2026-12-21","facts":');
+    expect(first).toContain(
+      '"tool":"read_asset","ticker":"PETR4","sessions":[{"ticker":"PETR4","session":"2026-12-21"}],"facts":',
+    );
   });
 
   it("settles an exchange only once", async () => {

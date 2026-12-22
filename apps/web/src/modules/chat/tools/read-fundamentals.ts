@@ -33,10 +33,11 @@ export const readFundamentalsTool = defineTool({
     if (!(await assetCandle(db, ticker))) return failed(UNKNOWN_TICKER);
     const company = await loadTickerFundamentals(db, ticker);
     if (!company) {
-      return marketFacts(ticker, null, { ticker, available: "não há dados de fundamentos" });
+      return marketFacts(ticker, [], { ticker, available: "não há dados de fundamentos" });
     }
     const { reading } = company;
-    return marketFacts(ticker, sessionDateSchema.parse(company.session), {
+    const session = sessionDateSchema.parse(company.session);
+    return marketFacts(ticker, [{ ticker, session }], {
       ticker,
       companyName: company.companyName && thirdPartyText(company.companyName),
       referenceDate: formatSessionDate(company.session),

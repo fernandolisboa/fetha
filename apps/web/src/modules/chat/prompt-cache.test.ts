@@ -88,7 +88,7 @@ const readAsset: ChatToolDefinition = {
       ok: true,
       ticker: "PETR4",
       facts: { close: "R$ 38,42" },
-      session: sessionDateSchema.parse("2026-12-21"),
+      sessions: [{ ticker: "PETR4", session: sessionDateSchema.parse("2026-12-21") }],
       structure: null,
     }),
 };

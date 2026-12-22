@@ -2,7 +2,6 @@ import { z } from "zod";
 import {
   legSides,
   quantitySchema,
-  sessionDateSchema,
   tickerSchema,
   type ContemplatedLeg,
   type DecimalString,
@@ -22,6 +21,7 @@ import {
   defineTool,
   failed,
   marketFacts,
+  NO_MARKET_PRICE,
   priceText,
   UNAVAILABLE,
   UNKNOWN_TICKER,
@@ -88,34 +88,45 @@ export const priceStructureTool = defineTool({
     });
     const pricing = await priceLegs(underlying, known.map(contemplated));
     if (!pricing) return failed(UNAVAILABLE);
-    const match = matchStructure(await getStructures(), known);
 
-    // The oldest price used dates the whole read.
-    const session = sessionDateSchema.parse(
-      [candle.session, ...pricing.legs.flatMap((leg) => (leg.stale ? [leg.stale.session] : []))]
-        .sort()
-        .at(0),
+    if (pricing.notes.some((note) => note.code === "no_market_price")) {
+      return failed(NO_MARKET_PRICE);
+    }
+    const match = matchStructure(await getStructures(), known);
+    // The engine says when a leg's price is older than the close it prices at.
+    const options = [
+      ...new Map(
+        known.map((leg) => [
+          leg.ticker,
+          {
+            ...leg,
+            session:
+              pricing.legs.find((priced) => priced.leg.ticker === leg.ticker)?.stale?.session ??
+              candle.session,
+          },
+        ]),
+      ).values(),
+    ].flatMap(({ ticker, strike, expiry, session }) =>
+      strike && expiry ? [{ ticker, strike, expiry, session }] : [],
     );
 
     return marketFacts(
       underlying,
-      session,
+      [
+        { ticker: underlying, session: candle.session },
+        ...options.map(({ ticker, session }) => ({ ticker, session })),
+      ],
       {
         underlying,
-        session: formatSessionDate(session),
+        session: formatSessionDate(candle.session),
         structure: match?.structure.name ?? null,
         contractSize: String(CONTRACT_SIZE),
-        optionSeries: known.flatMap((leg) =>
-          leg.strike && leg.expiry
-            ? [
-                {
-                  ticker: leg.ticker,
-                  strike: priceText(underlying, leg.strike),
-                  expiry: formatSessionDate(leg.expiry),
-                },
-              ]
-            : [],
-        ),
+        optionSeries: options.map(({ ticker, strike, expiry, session }) => ({
+          ticker,
+          strike: priceText(underlying, strike),
+          expiry: formatSessionDate(expiry),
+          session: formatSessionDate(session),
+        })),
         pricing: pricingFacts(pricing),
       },
       match && {

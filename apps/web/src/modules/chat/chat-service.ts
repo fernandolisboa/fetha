@@ -101,14 +101,17 @@ const errorReasons: Record<ChatModelErrorReason, ChatFailureReason> = {
   other: "provider_error",
 };
 
-// Facts stand only while the market has not closed again and every price among them was of the
-// newest session then; what cannot be told apart is left out (docs/adr/0094 section 6).
+// Facts stand only while the market has not closed again and every read of market data reached
+// that close: a series that had not traded may be beside a newer price, never alone. What cannot
+// be told apart is left out (docs/adr/0094 section 6).
 function stillCurrent(past: PastAnsweredExchange, market: SessionDate | null): boolean {
   const asked = past.newestClose;
   return (
     asked !== null &&
     asked === market &&
-    past.reads.every((read) => read.session === null || read.session >= asked)
+    past.reads.every(
+      (read) => read.sessions.length === 0 || read.sessions.some(({ session }) => session >= asked),
+    )
   );
 }
 
@@ -119,16 +122,34 @@ function replayedExchange(past: PastAnsweredExchange, market: SessionDate | null
     reply: past.reply,
     newestClose: past.newestClose === null ? null : formatSessionDate(past.newestClose),
     facts: current ? past.reads.map(({ tool, ticker, facts }) => ({ tool, ticker, facts })) : null,
-    sessions: current ? readSessions(past.reads) : [],
+    reads: current ? past.reads : [],
   };
 }
 
-function readSessions(reads: readonly StoredRead[]): ChatReadSession[] {
-  return reads.flatMap(({ ticker, session }) => (session === null ? [] : [{ ticker, session }]));
+function names(reply: string, ticker: string): boolean {
+  return new RegExp(`(?<![A-Z0-9])${ticker}(?![A-Z0-9])`).test(reply);
 }
 
-function distinctSessions(sessions: readonly ChatReadSession[]): ChatReadSession[] {
-  return [...new Map(sessions.map((read) => [`${read.ticker}:${read.session}`, read])).values()];
+// The dates the app prints under a reply: for each read behind it, the tickers the reply names,
+// or the read's first when it names none. `byRecency` goes from the oldest reads to this
+// question's, and a newer group's date for a ticker replaces an older one's.
+function sessionsBehind(
+  reply: string,
+  byRecency: readonly (readonly StoredRead[])[],
+): ChatReadSession[] {
+  const dates = new Map<string, ChatReadSession["session"]>();
+  for (const reads of byRecency) {
+    const together = new Map<string, ChatReadSession["session"]>();
+    for (const { sessions } of reads) {
+      const named = sessions.filter(({ ticker }) => names(reply, ticker));
+      for (const { ticker, session } of named.length > 0 ? named : sessions.slice(0, 1)) {
+        const known = together.get(ticker);
+        if (known === undefined || session > known) together.set(ticker, session);
+      }
+    }
+    for (const [ticker, session] of together) dates.set(ticker, session);
+  }
+  return [...dates].map(([ticker, session]) => ({ ticker, session }));
 }
 
 // Walks the conversation forward and, each time it passes the budget, drops the oldest facts down
@@ -160,7 +181,8 @@ export function replayHistory(
   messages: ChatMessage[];
   context: AnalysisFact[];
   facts: AnalysisFact[];
-  sessions: ChatReadSession[];
+  // The reads whose facts are sent, one group per exchange, oldest first.
+  reads: StoredRead[][];
 } {
   const exchanges = history.map((past) => replayedExchange(past, market));
   dropOldFacts(exchanges);
@@ -171,7 +193,7 @@ export function replayHistory(
     ]),
     context: exchanges.flatMap((exchange) => [exchange.question, exchange.newestClose]),
     facts: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.facts])),
-    sessions: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : exchange.sessions)),
+    reads: exchanges.flatMap((exchange) => (exchange.facts === null ? [] : [exchange.reads])),
   };
 }
 
@@ -223,24 +245,25 @@ function collect(gathered: Gathered, executed: readonly ExecutedCall[]): void {
   for (const { name, outcome } of executed) {
     const tool = chatToolNames.find((candidate) => candidate === name);
     if (!tool || !outcome?.ok) continue;
-    const { ticker, session, facts, structure } = outcome;
-    gathered.reads.push({ tool, ticker, session, facts });
+    const { ticker, sessions, facts, structure } = outcome;
+    gathered.reads.push({ tool, ticker, sessions, facts });
     if (structure) gathered.structures.push(structure);
   }
 }
 
 // The one the reply is about: the last whose option series it all names, else the last priced.
+// A stock alone is only the structure when nothing with an option was priced.
 function structureFor(
   reply: string,
   structures: readonly PricedStructure[],
 ): PricedStructure | null {
-  const named = structures.findLast((structure) =>
-    structure.legs.every(
-      (leg) =>
-        leg.role === "stock" || new RegExp(`(?<![A-Z0-9])${leg.ticker}(?![A-Z0-9])`).test(reply),
-    ),
+  const optionsOf = ({ legs }: PricedStructure) => legs.filter((leg) => leg.role !== "stock");
+  const withOptions = structures.filter((structure) => optionsOf(structure).length > 0);
+  const candidates = withOptions.length > 0 ? withOptions : structures;
+  const named = candidates.findLast((structure) =>
+    optionsOf(structure).every((leg) => names(reply, leg.ticker)),
   );
-  return named ?? structures.at(-1) ?? null;
+  return named ?? candidates.at(-1) ?? null;
 }
 
 interface Conversation {
@@ -392,7 +415,7 @@ export async function askChat(
   onEvent({ type: "accepted", conversation, exchangeId });
 
   const gathered: Gathered = { reads: [], structures: [], usedReplayedFacts: false };
-  let replayedSessions: ChatReadSession[] = [];
+  let replayed: StoredRead[][] = [];
   const progress = (step: ChatProgressStep, ticker: string | null = null) => {
     onEvent({ type: "progress", step, ticker });
   };
@@ -403,7 +426,7 @@ export async function askChat(
       await deps.repository.answeredExchanges(conversation.id),
       subjectData.newestClose,
     );
-    replayedSessions = past.sessions;
+    replayed = past.reads;
     const today = formatSessionDate(todaySaoPauloDate(startedAt));
     const newestClose =
       subjectData.newestClose === null ? null : formatSessionDate(subjectData.newestClose);
@@ -437,14 +460,18 @@ export async function askChat(
   }
 
   const settlement = { exchangeId, usageId };
+  // Replayed reads are behind a reply that needed their figures, or that read no market data of
+  // its own and so can only be speaking from theirs.
+  const leansOnReplayed =
+    gathered.usedReplayedFacts || gathered.reads.every((read) => read.sessions.length === 0);
   try {
     await deps.repository.settle({
       ...settlement,
       facts: gathered.reads,
-      sessions: distinctSessions([
-        ...readSessions(gathered.reads),
-        ...(gathered.usedReplayedFacts ? replayedSessions : []),
-      ]),
+      sessions:
+        outcome.status === "answered"
+          ? sessionsBehind(outcome.reply, [...(leansOnReplayed ? replayed : []), gathered.reads])
+          : [],
       now: deps.now(),
       ...(outcome.status === "answered"
         ? { ...outcome, structure: structureFor(outcome.reply, gathered.structures) }

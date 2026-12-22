@@ -85,7 +85,7 @@ export const readAssetTool = defineTool({
       loadAssetReading(db, ticker, now),
     ]);
     const [previous, last] = series.ok ? series.value.candles.slice(-2) : [];
-    return marketFacts(ticker, candle.session, {
+    return marketFacts(ticker, [{ ticker, session: candle.session }], {
       ticker,
       kind: isMarketIndex(ticker) ? "índice de mercado" : "ativo",
       session: formatSessionDate(candle.session),
