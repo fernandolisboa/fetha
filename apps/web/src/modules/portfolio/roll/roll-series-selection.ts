@@ -53,7 +53,7 @@ export type RollStrikeSelection =
 // stale pre-split strike and a current one both in `tradedSeries`) to the latest one already in
 // effect at `at`, the same `asOf <= at` and "latest wins" rule `roll-resolve.ts`'s own
 // `heldLegFactsOf` applies to the held leg's own series (#382).
-function latestEpochPerTicker(series: readonly OptionSeries[], at: Instant): OptionSeries[] {
+export function latestEpochPerTicker(series: readonly OptionSeries[], at: Instant): OptionSeries[] {
   const latestByTicker = new Map<Ticker, OptionSeries>();
   for (const candidate of series) {
     if (candidate.asOf > at) continue;

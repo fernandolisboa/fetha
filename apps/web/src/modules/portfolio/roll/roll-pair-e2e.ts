@@ -12,7 +12,7 @@ import {
 } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
-import { selectNearestStrikeAtExpiry } from "./roll-series-selection";
+import { latestEpochPerTicker, selectNearestStrikeAtExpiry } from "./roll-series-selection";
 
 export interface RollPairCandidate {
   underlying: Ticker;
@@ -53,6 +53,9 @@ export async function seedE2ERollPair(
 
   const rawView = await buildOperationMarketView(db, underlying, trading.close);
   const view = filterToTradedSeries(filterToMonthlyExpiries(rawView), trading.date);
+  // The view carries one row per strike epoch: a series listed before a dividend still has its old
+  // strike in it, and the real roll reads the latest one.
+  const chain = latestEpochPerTicker(view.optionSeries, trading.close);
   // The held leg must still be open by the time the spec records it, not merely unexpired as
   // of the ingested session: the real wall clock runs well past the e2e dataset's fixed
   // sessions, so "unexpired" is judged against today, not against `trading.date`.
@@ -62,7 +65,7 @@ export async function seedE2ERollPair(
   for (const right of rights) {
     const expiries = [
       ...new Set(
-        view.optionSeries
+        chain
           .filter((series) => series.right === right && series.expiry > today)
           .map((series) => series.expiry),
       ),
@@ -70,9 +73,7 @@ export async function seedE2ERollPair(
     const [near, next] = expiries;
     if (near === undefined || next === undefined) continue;
 
-    const nearSeries = view.optionSeries.find(
-      (series) => series.right === right && series.expiry === near,
-    );
+    const nearSeries = chain.find((series) => series.right === right && series.expiry === near);
     if (!nearSeries) continue;
 
     const price = view.optionPrices.find(
@@ -80,7 +81,7 @@ export async function seedE2ERollPair(
     );
     if (!price?.close) continue;
 
-    const selection = selectNearestStrikeAtExpiry(view.optionSeries, {
+    const selection = selectNearestStrikeAtExpiry(chain, {
       underlying,
       right,
       expiry: next,
