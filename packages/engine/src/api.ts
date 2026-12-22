@@ -905,6 +905,222 @@ export type AssetReading = {
   provenance: Provenance;
 };
 
+export type ChartDirection = "up" | "down";
+export const chartDirections = ["up", "down"] as const satisfies readonly ChartDirection[];
+
+export type ChartReadingKind =
+  | "support_test"
+  | "resistance_test"
+  | "breakout_up"
+  | "breakout_down"
+  | "upswing_retracement"
+  | "downswing_retracement"
+  | "head_and_shoulders"
+  | "inverse_head_and_shoulders"
+  | "double_top"
+  | "double_bottom";
+export const chartReadingKinds = [
+  "support_test",
+  "resistance_test",
+  "breakout_up",
+  "breakout_down",
+  "upswing_retracement",
+  "downswing_retracement",
+  "head_and_shoulders",
+  "inverse_head_and_shoulders",
+  "double_top",
+  "double_bottom",
+] as const satisfies readonly ChartReadingKind[];
+
+// The way each kind is conventionally read (ADR-0094). An outcome counts how often the price then
+// went this way; it is what the reading claims, not what the engine expects.
+export const chartReadingDirections = {
+  support_test: "up",
+  resistance_test: "down",
+  breakout_up: "up",
+  breakout_down: "down",
+  upswing_retracement: "up",
+  downswing_retracement: "down",
+  head_and_shoulders: "down",
+  inverse_head_and_shoulders: "up",
+  double_top: "down",
+  double_bottom: "up",
+} as const satisfies Record<ChartReadingKind, ChartDirection>;
+
+export type ChartFigureKind = Extract<
+  ChartReadingKind,
+  "head_and_shoulders" | "inverse_head_and_shoulders" | "double_top" | "double_bottom"
+>;
+export const chartFigureKinds = [
+  "head_and_shoulders",
+  "inverse_head_and_shoulders",
+  "double_top",
+  "double_bottom",
+] as const satisfies readonly ChartFigureKind[];
+
+export type ChartSwingKind = "high" | "low";
+export const chartSwingKinds = ["high", "low"] as const satisfies readonly ChartSwingKind[];
+
+// ADR-0094 gives each number's source: the figure tolerance and the double top's separation are
+// Lo, Mamaysky and Wang (2000); the 20-session channel is Donchian's; the rest are project
+// defaults. `requiredSessions` is derived, not free: the sessions a view must hold, ending at the
+// one read, for the reading not to depend on where the view starts.
+export const chartReadingThresholds = {
+  swingSessions: 5,
+  lookbackSessions: 120,
+  priceTolerance: "0.015",
+  levelTurns: 2,
+  breakoutSessions: 20,
+  retracementRatios: ["0.382", "0.5", "0.618"],
+  doubleSeparationSessions: 22,
+  figureConfirmationSessions: 20,
+  figureHoldingSessions: 20,
+  priceJumpRatio: "0.7",
+  priceJumpRangeSessions: 20,
+  requiredSessions: 175,
+} as const;
+export type ChartReadingThresholds = typeof chartReadingThresholds;
+
+export type ChartPoint = { session: SessionDate; price: DecimalString };
+
+export type ChartSwing = ChartPoint & { kind: ChartSwingKind; confirmedAt: SessionDate };
+
+export type ChartLevel = {
+  role: "support" | "resistance";
+  price: DecimalString;
+  low: DecimalString;
+  high: DecimalString;
+  turns: number;
+  firstTurn: SessionDate;
+  lastTurn: SessionDate;
+  test: Extract<ChartReadingKind, "support_test" | "resistance_test"> | null;
+};
+
+export type ChartBreakout = {
+  direction: ChartDirection;
+  level: DecimalString;
+  volumeRatio: DecimalString | null;
+};
+
+export type ChartRetracement = {
+  direction: ChartDirection;
+  start: ChartPoint;
+  end: ChartPoint;
+  retraced: DecimalString;
+  levels: { ratio: DecimalString; price: DecimalString }[];
+};
+
+// `neckline.to` is where the neckline stands at the session that confirmed the figure.
+export type ChartFigure = {
+  kind: ChartFigureKind;
+  points: ChartPoint[];
+  neckline: { from: ChartPoint; to: ChartPoint };
+  confirmedAt: SessionDate;
+};
+
+// A session that opened far from the previous close: `ratio` is that open over that close.
+// `interrupts` when nothing is read across it, a missing corporate-action factor (ADR-0052) being
+// the likelier explanation; false when the session also traded over a wider range than any of the
+// `priceJumpRangeSessions` before it, which a change of scale does not cause and a collapse does. Without a candle on
+// each of those sessions there is nothing to tell them apart by, and it interrupts.
+export type ChartPriceJump = {
+  ticker: Ticker;
+  session: SessionDate;
+  ratio: DecimalString;
+  interrupts: boolean;
+};
+
+// `lookback` is null, and every reading empty, when the calendar holds fewer than
+// `requiredSessions` sessions up to the one read. `holding` lists the kinds true at `session`;
+// `started` the ones among them that were not at the session before, which is what an occurrence
+// counts. After a session without a candle only a figure can start: whether another kind already
+// held is unknown.
+export type ChartReadings = {
+  ticker: Ticker;
+  session: SessionDate | null;
+  close: DecimalString | null;
+  lookback: { from: SessionDate; sessions: number; candles: number } | null;
+  swings: ChartSwing[];
+  levels: ChartLevel[];
+  breakout: ChartBreakout | null;
+  retracement: ChartRetracement | null;
+  figures: ChartFigure[];
+  holding: ChartReadingKind[];
+  started: ChartReadingKind[];
+  priceJumps: ChartPriceJump[];
+  thresholds: ChartReadingThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
+// ADR-0094: `criticalValue` is the normal quantile that keeps the chance of a single false edge
+// over every kind and horizon of one call at 5% (0.05 / 30, two-sided). A sample needs occurrences on
+// `minimumSessions` sessions, worth at least `minimumWindows` separate windows of
+// `bandwidthHorizons` horizons.
+export const chartOutcomeThresholds = {
+  horizons: [5, 10, 20],
+  minimumSessions: 30,
+  bandwidthHorizons: 3,
+  minimumWindows: 5,
+  familyConfidence: "0.95",
+  criticalValue: "3.143980",
+} as const;
+export type ChartOutcomeThresholds = typeof chartOutcomeThresholds;
+export type ChartOutcomeHorizon = ChartOutcomeThresholds["horizons"][number];
+
+export type ChartOutcomeVerdict =
+  "better_than_ordinary" | "no_difference" | "worse_than_ordinary" | "insufficient_sample";
+export const chartOutcomeVerdicts = [
+  "better_than_ordinary",
+  "no_difference",
+  "worse_than_ordinary",
+  "insufficient_sample",
+] as const satisfies readonly ChartOutcomeVerdict[];
+
+export type ChartOccurrence = {
+  kind: ChartReadingKind;
+  ticker: Ticker;
+  session: SessionDate;
+  returns: { horizon: ChartOutcomeHorizon; value: DecimalString | null }[];
+};
+
+// Rates are the share of occurrences, or of ordinary sessions, whose price then went the kind's
+// own way. `edge` is their difference, `interval` its range at `familyConfidence`.
+export type ChartOutcomeStatistics = {
+  rate: DecimalString;
+  ordinaryRate: DecimalString;
+  edge: DecimalString;
+  standardError: DecimalString;
+  interval: { low: DecimalString; high: DecimalString };
+  averageReturn: DecimalString;
+  ordinaryAverageReturn: DecimalString;
+};
+
+export type ChartOutcome = {
+  kind: ChartReadingKind;
+  direction: ChartDirection;
+  horizon: ChartOutcomeHorizon;
+  occurrences: number;
+  sessions: number;
+} & (
+  | {
+      verdict: Exclude<ChartOutcomeVerdict, "insufficient_sample">;
+      statistics: ChartOutcomeStatistics;
+    }
+  | { verdict: "insufficient_sample"; statistics: null }
+);
+
+export type ChartReadingOutcomes = {
+  coverage: { ticker: Ticker; from: SessionDate; to: SessionDate; sessions: number }[];
+  outcomes: ChartOutcome[];
+  occurrences: ChartOccurrence[];
+  priceJumps: ChartPriceJump[];
+  thresholds: ChartReadingThresholds;
+  outcomeThresholds: ChartOutcomeThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 export type RebalanceMode = "sell_and_buy" | "buy_only";
 export const rebalanceModes = [
   "sell_and_buy",
@@ -1495,6 +1711,10 @@ export type ImpliedVolatilityIndexInput = { view: MarketView; underlying: Ticker
 
 export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant };
 
+export type ChartReadingsInput = { view: MarketView; ticker: Ticker; at: Instant };
+
+export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; at: Instant };
+
 export type RebalanceAsset = {
   ticker: Ticker;
   // An integer share count, not money; zero is allowed, so not a Quantity.
@@ -1577,6 +1797,8 @@ export interface Engine {
     input: ImpliedVolatilityIndexInput,
   ): Promise<Result<ImpliedVolatilityIndex>>;
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
+  chartReadings(input: ChartReadingsInput): Promise<Result<ChartReadings>>;
+  chartReadingOutcomes(input: ChartReadingOutcomesInput): Promise<Result<ChartReadingOutcomes>>;
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;

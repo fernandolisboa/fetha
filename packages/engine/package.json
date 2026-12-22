@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run --coverage",
     "build": "tsc -p tsconfig.build.json",
-    "bench": "vitest bench --run"
+    "bench": "vitest bench --run",
+    "calibrate": "vitest run --config vitest.calibration.config.ts"
   },
   "dependencies": {
     "@fetha/contracts": "workspace:*",

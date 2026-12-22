@@ -834,6 +834,52 @@ as a share of close), implied volatility (low/normal/high from its IV rank) and 
 (ADR-0059). No AI involved; "not enough data" is a null label, never an error.
 _Avoid_: snapshot, overview, summary
 
+**Chart reading** (pt-BR: _Leitura gráfica_):
+What a written rule sees on one ticker's daily candles at a close: a support or resistance test, a
+breakout, a retracement of the last swing, or a confirmed chart figure (ADR-0094). It _holds_ while
+its rule is true and _starts_ at the first session it is. Computed by the engine, never by the AI,
+and shown with its outcome.
+_Avoid_: signal (a strategy's output), pattern recognition, setup, asset reading (indicator labels)
+
+**Swing** (pt-BR: _Topo_, _Fundo_):
+A high or a low with five sessions clear of it on each side, known only once the five after it have
+closed. Levels, retracements and chart figures are all built from swings.
+_Avoid_: pivot, extremum, fractal
+
+**Price level** (pt-BR: _Suporte_, _Resistência_; `ChartLevel` in code):
+A price the market turned at on two or more sessions of the lookback: support when the close is at
+or above it, resistance when below.
+_Avoid_: zone (its own low-to-high range), line, and "level" alone outside a chart, which is a
+lesson's
+
+**Breakout** (pt-BR: _Rompimento_):
+A close beyond the Donchian channel of the 20 sessions before it.
+_Avoid_: new high (a session that only traded past the channel is not one)
+
+**Retracement** (pt-BR: _Retração de Fibonacci_):
+How much of the move between the lookback's highest and lowest swings the close has given back;
+the reading holds from 38.2% to 61.8%.
+_Avoid_: correction, pullback
+
+**Chart figure** (pt-BR: _Figura gráfica_):
+A head and shoulders (_ombro-cabeça-ombro_), a double top (_topo duplo_) or their mirrors
+(_ombro-cabeça-ombro invertido_, _fundo duplo_), once a close beyond the neckline (_linha de
+pescoço_) confirms it. There is no unconfirmed figure.
+_Avoid_: pattern, formation
+
+**Chart reading outcome** (pt-BR: _Histórico da leitura_):
+How often the price went the way a chart reading is conventionally read over the next 5, 10 or 20
+sessions, against an _ordinary session_ (_pregão comum_) of the same tickers. The difference is the
+_edge_ (_vantagem_), always with its interval, and with no figure at all when the sample is
+insufficient. A measurement from close to close, not a backtest.
+_Avoid_: win rate, accuracy, score (a decision's), performance
+
+**Price jump** (pt-BR: _Salto de preço_):
+A session that opens at 70% or less of the previous close, or the inverse. Read as a missing
+corporate-action factor, which no chart reading or outcome spans, unless the session also ranged
+wider than the 20 before it: then it is a move of the market.
+_Avoid_: gap (any distance between a close and the next open)
+
 **Greeks**:
 The sensitivities of an option's fair value: delta, gamma, theta, vega, rho. Computed per leg and
 aggregated per operation and per portfolio.
