@@ -294,3 +294,12 @@ listed option's strike by each cash distribution on its ex-date, so its options 
 dividend-protected and price at `q = 0`. The Ibovespa is a total return index, so its options do
 too. The IV index computed under this ADR was therefore already on the right yield, and nothing
 is recomputed.
+
+## Addendum: a corrected index level reopens its sessions (2026-12-22, #462, ADR-0062)
+
+When `indexes` writes or corrects an `IBOV11` level, it marks that session's `IBOV11` point stale
+and deletes the session's `succeeded` `iv_index` run in the same transaction. The backfill then
+computes the session again under the existing budget, skipping every underlying
+that already has a fresh point and retrying the ones that had none. The reopening holds the
+`cotahist` lock, not `iv_index`'s: an overlapping invocation already computing that same session
+from the old level could mark it succeeded again. Accepted, since the runs are hours apart.

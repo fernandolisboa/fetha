@@ -199,6 +199,18 @@ describe("buildNightlyRunReport", () => {
     });
   });
 
+  it("keeps how many stored index levels were corrected (#462)", () => {
+    const outcome = baseOutcome();
+    outcome.sources = [{ source: "indexes", skipped: false, rowCount: 743, correctedRows: 79 }];
+
+    const report = buildNightlyRunReport(outcome);
+
+    expect(report).toMatchObject({
+      sources: [{ source: "indexes", status: "ok", rowCount: 743, correctedRows: 79 }],
+    });
+    expect(nightlyRunReportSchema.safeParse(report).success).toBe(true);
+  });
+
   it("reports a not-yet-published source as pending, not failed", () => {
     const outcome = baseOutcome();
     outcome.sources = [{ source: "sgs", skipped: false, rowCount: 0, pending: true }];

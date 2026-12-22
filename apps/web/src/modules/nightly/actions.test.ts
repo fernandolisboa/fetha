@@ -617,6 +617,23 @@ describe("triggerNightlyJobAction", () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
+  it("logs the full outcome server-side when a stored index level differed from B3's (#462)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      sources: [
+        ...(run.sources as unknown[]),
+        { source: "indexes", skipped: false, rowCount: 2, correctedRows: 1 },
+      ],
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    await triggerNightlyJobAction({});
+
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
+  });
+
   it("logs the full outcome server-side when sgs deferred sessions past its start budget (#298)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({

@@ -22,7 +22,8 @@ _Avoid_: base asset, spot
 A benchmark Fetha follows for its daily closing level alone, never traded: today, the Ibovespa
 under `IBOV11` (the B3 registry's own join key for index options, ADR-0062), read nightly from
 B3's own index service and stored as a close-only candle (`open = high = low = close`,
-`tradedQuantity = 0`). Which tickers are market indexes is a code constant
+`tradedQuantity = 0`). Only `indexes` writes it: COTAHIST's own row for the index is ignored, and a
+stored row with a traded quantity counts as no level at all. Which tickers are market indexes is a code constant
 (`market-data/market-index.ts`), checked at a handful of edges: no stock leg or stock fill may
 name one, it never enters an evaluated strategy's universe, a backtest or the radar, and its level
 is always shown in points, never `R$`.

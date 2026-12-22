@@ -52,7 +52,8 @@ exposing module's interface, never through its tables.
    (ADR-0010, ADR-0017) ingests COTAHIST, the B3 instruments registry (option series and, from its
    cash rows, the listed share counts of ADR-0087), the Ibovespa's daily close
    (`indexes`, under `IBOV11`, ADR-0062; runs after `instruments` and before `sgs`, so the level
-   lands before `iv_index` decides which underlyings to compute), Bacen SGS and the trading
+   lands before `iv_index` decides which underlyings to compute; it overwrites any stored level that
+   differs from B3's and reopens `iv_index` for those sessions), Bacen SGS and the trading
    calendar, then computes the implied-volatility index for that session from those same sources
    (`iv_index`, no new provider, ADR-0054; eligible only once cotahist and instruments have both
    succeeded for the session and `indexes` either succeeded or was never attempted for it this
