@@ -44,6 +44,17 @@ function fundamentalsLine(fundamentals: TriggerNightlyJobSummary["fundamentals"]
   }
 }
 
+function chartReadingsLine(chartReadings: TriggerNightlyJobSummary["chartReadings"]): string {
+  if (chartReadings === null) return t.panel.chartReadingsSkipped;
+  const outcomes = {
+    stored: t.panel.chartOutcomesStored,
+    kept: t.panel.chartOutcomesKept,
+    pending: t.panel.chartOutcomesPending,
+    failed: t.panel.chartOutcomesFailed,
+  }[chartReadings.outcomes];
+  return t.panel.chartReadings(chartReadings.readThisRun, chartReadings.pending, outcomes);
+}
+
 function ResultBody({ result }: { result: PanelResult }) {
   switch (result.status) {
     case "forbidden":
@@ -91,6 +102,7 @@ function ResultBody({ result }: { result: PanelResult }) {
                 )
               : t.panel.radarSkipped}
           </p>
+          <p>{chartReadingsLine(result.summary.chartReadings)}</p>
           {result.summary.evaluationErrorCount > 0 ? (
             <p role="alert" style={{ color: "var(--danger)" }}>
               {t.panel.evaluationErrors(result.summary.evaluationErrorCount)}

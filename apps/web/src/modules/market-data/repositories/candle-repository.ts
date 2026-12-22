@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, like, lte, max, min, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, like, lte, max, min, notInArray, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import {
   decimalStringSchema,
@@ -259,6 +259,28 @@ export async function candlesAtOrBefore(
     .orderBy(desc(candles.session))
     .limit(limit);
   return rows.map(toCandleRow);
+}
+
+export async function tickersByFinancialVolume(
+  db: Database,
+  input: { fromSession: string; toSession: string; excluding: readonly string[]; limit: number },
+): Promise<Ticker[]> {
+  const volume = sql`sum(${candles.close} * ${candles.tradedQuantity})`;
+  const rows = await db
+    .select({ ticker: candles.ticker })
+    .from(candles)
+    .where(
+      and(
+        eq(candles.timeframe, DAILY_TIMEFRAME),
+        gte(candles.session, input.fromSession),
+        lte(candles.session, input.toSession),
+        notInArray(candles.ticker, [...input.excluding]),
+      ),
+    )
+    .groupBy(candles.ticker)
+    .orderBy(desc(volume), asc(candles.ticker))
+    .limit(input.limit);
+  return rows.map((row) => tickerSchema.parse(row.ticker));
 }
 
 export async function latestCandle(db: Database, ticker: string): Promise<CandleRow | null> {

@@ -30,6 +30,7 @@ function baseOutcome() {
     },
     fundamentals: null,
     radar: null,
+    chartReadings: null,
     analysisScoring: {
       asOfSession: "2026-09-08",
       usersScored: 0,

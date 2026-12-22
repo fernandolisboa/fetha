@@ -41,6 +41,7 @@ async function insertRawRun(startedAt: Date): Promise<string> {
         scoring: { decisionsScored: 0, usersSkipped: 0, decisionsSkipped: 0, errorCount: 0 },
         fundamentals: null,
         radar: null,
+        chartReadings: null,
         analysisScoring: { analysesScored: 0, usersSkipped: 0, analysesSkipped: 0, errorCount: 0 },
       },
     })
@@ -75,6 +76,7 @@ describe("nightly_runs (docs/adr/0045)", () => {
         scoring: { decisionsScored: 2, usersSkipped: 0, decisionsSkipped: 0, errorCount: 0 },
         fundamentals: null,
         radar: null,
+        chartReadings: null,
         analysisScoring: { analysesScored: 0, usersSkipped: 0, analysesSkipped: 0, errorCount: 0 },
       },
     });
