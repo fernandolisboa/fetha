@@ -1,5 +1,6 @@
 import { eq, like } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clockAfterCloseOf } from "@/db/test/backdated-market";
 import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
@@ -206,7 +207,14 @@ async function seedMarket(options: { skipCurrentPrice?: boolean } = {}): Promise
 
 const createdEmails: string[] = [];
 
+// An operation past its expiry on the real clock is no longer held, so these fixed sessions would
+// stop rolling once CURRENT_EXPIRY goes by.
+beforeEach(() => {
+  clockAfterCloseOf(EXECUTION_SESSION);
+});
+
 afterEach(async () => {
+  vi.useRealTimers();
   currentUser = null;
   const db = getDb();
   for (const email of createdEmails.splice(0)) {
