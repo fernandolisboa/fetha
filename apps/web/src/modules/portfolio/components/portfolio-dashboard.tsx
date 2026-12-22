@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { Centavos, DecimalString, SessionDate } from "@fetha/contracts";
 
@@ -318,14 +318,16 @@ function OperationsTable({
           <TableHead>{labels.operations.expiry}</TableHead>
           <TableHead>{labels.operations.legs}</TableHead>
           <TableHead className="text-right">{labels.operations.unrealizedPnl}</TableHead>
-          <TableHead />
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {model.operations.map(({ operation, state, valuation, pendingSettlement }) => {
-          const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
-          return (
-            <TableRow key={operation.id}>
+      {model.operations.map(({ operation, state, valuation, pendingSettlement }) => {
+        const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
+        const actionable = operation.status === "open" && !pendingSettlement;
+        // The actions take a line of their own: as a column they stacked one per line once
+        // the chat panel narrowed the page.
+        return (
+          <TableBody key={operation.id} className="border-line-soft border-b last:border-b-0">
+            <TableRow className={actionable ? "border-b-0" : undefined}>
               <TableCell data-stack="title" className="font-mono uppercase">
                 {operation.underlying}
                 {backdatedIds.has(operation.id) && (
@@ -365,15 +367,17 @@ function OperationsTable({
               <TableCell
                 data-label={labels.operations.legs}
                 data-stack="full"
-                className="font-mono text-[12px]"
+                className="font-mono text-[12px] whitespace-normal"
               >
                 {state && state.legs.length > 0
-                  ? state.legs
-                      .map(
-                        (leg) =>
-                          `${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`,
-                      )
-                      .join(" · ")
+                  ? state.legs.map((leg, index) => (
+                      <Fragment key={index}>
+                        {index > 0 && " · "}
+                        <span className="whitespace-nowrap">
+                          {`${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`}
+                        </span>
+                      </Fragment>
+                    ))
                   : "—"}
               </TableCell>
               <TableCell
@@ -383,8 +387,10 @@ function OperationsTable({
               >
                 {signedMoney(valuation?.unrealizedPnl ?? null)}
               </TableCell>
-              <TableCell data-stack="full" className="text-right">
-                {operation.status === "open" && !pendingSettlement && (
+            </TableRow>
+            {actionable && (
+              <TableRow className="pt-0!">
+                <TableCell colSpan={6} data-stack="full" className="pb-2 text-right">
                   <span className="inline-flex flex-wrap items-start justify-end gap-2">
                     {chatSlot?.(operation.id)}
                     {analysisSlot?.(operation.id)}
@@ -403,12 +409,12 @@ function OperationsTable({
                       <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
                     )}
                   </span>
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        );
+      })}
     </Table>
   );
 }

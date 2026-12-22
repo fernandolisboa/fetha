@@ -71,7 +71,7 @@ function ChatPanelRoot({
 
   const trigger = compact ? (
     <SheetTrigger
-      render={<Button variant="outline" size="icon-sm" className="max-md:size-11" />}
+      render={<Button variant="outline" size="icon" />}
       aria-label={accessibleName ?? t.button}
     >
       <MessageSquare aria-hidden />

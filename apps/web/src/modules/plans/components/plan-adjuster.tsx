@@ -619,8 +619,17 @@ export function PlanAdjuster({
         )}
       </section>
 
-      {ChatButton && (
-        <div>
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex min-w-48 flex-1 flex-col">
+          <SavePlanButton
+            input={input}
+            fingerprint={current.fingerprint}
+            adjustment={
+              changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
+            }
+          />
+        </div>
+        {ChatButton && (
           <ChatButton
             subject={{
               kind: "draft_operation",
@@ -636,16 +645,8 @@ export function PlanAdjuster({
               },
             }}
           />
-        </div>
-      )}
-
-      <SavePlanButton
-        input={input}
-        fingerprint={current.fingerprint}
-        adjustment={
-          changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
-        }
-      />
+        )}
+      </div>
     </div>
   );
 }

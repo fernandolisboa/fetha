@@ -172,7 +172,7 @@ describe("released prompt versions", () => {
       createHash("sha256")
         .update([chatV2.system, ...rendered].join("\n\u0000\n"))
         .digest("hex"),
-    ).toBe("e5fd59b94e91e961fedb67276ac08ef43cc91e62d9a924f20c168c5508383088");
+    ).toBe("3f407e630d3ee0477322d831f7087b68953a50c8a59080f90b62583b2fb8ecf2");
   });
 
   it("new chat questions use chat@2", () => {

@@ -1,4 +1,11 @@
-import { engine, type Leg, type LegInput, type MarketView, type Quote } from "@fetha/engine";
+import {
+  engine,
+  type Leg,
+  type LegInput,
+  type MarketView,
+  type Note,
+  type Quote,
+} from "@fetha/engine";
 import type { DecimalString, Instant, SessionDate, Ticker } from "@fetha/contracts";
 
 export interface TypedPrice {
@@ -58,11 +65,21 @@ export function sessionOf(view: MarketView, at: Instant): SessionDate | null {
   );
 }
 
+// Across a corporate action the close may be solved on one strike and repriced on another.
+function strikeInDoubt(notes: readonly Note[]): boolean {
+  return notes.some(
+    ({ code }) =>
+      code === "option_strike_derived_across_corporate_action" ||
+      code === "option_strike_unadjusted_across_corporate_action",
+  );
+}
+
 // The volatility each option's close implied when it closed: priced at that instant, so that the
 // time which passed since is decay and not volatility (docs/adr/0097 section 5).
 async function volatilitiesAtClose(
   view: MarketView,
   at: Instant,
+  underlying: Ticker,
   session: SessionDate,
   legs: readonly Leg[],
   closes: readonly TypedPrice[],
@@ -82,15 +99,29 @@ async function volatilitiesAtClose(
     const [latest] = rows.sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf));
     return latest ? [{ ...latest, asOf: close }] : [];
   });
+  // Rates are published after their session (CDI at the next open), and one hidden here would
+  // solve at 0% a volatility then repriced at the real rate: the rows read at `at` are used.
+  const atClose = <Row extends { asOf: Instant }>(rows: readonly Row[]): Row[] => {
+    const [latest] = rows
+      .filter((row) => Date.parse(row.asOf) <= Date.parse(at))
+      .sort((a, b) => Date.parse(b.asOf) - Date.parse(a.asOf));
+    return latest ? [{ ...latest, asOf: close }] : [];
+  };
+  const solving: MarketView = {
+    ...view,
+    optionSeries: [...view.optionSeries, ...unlisted],
+    macro: atClose(view.macro.filter((row) => row.series === "cdi")),
+    dividendYields: atClose(view.dividendYields.filter((row) => row.underlying === underlying)),
+  };
   const priced = await engine.priceOperation({
-    view: withQuotes({ ...view, optionSeries: [...view.optionSeries, ...unlisted] }, close, closes),
+    view: withQuotes(solving, close, closes),
     at: close,
     legs: legInputs([first, ...rest], new Map()),
   });
   if (!priced.ok) return new Map();
   return new Map(
-    priced.value.legs.flatMap(({ leg, impliedVolatility }) =>
-      impliedVolatility ? [[leg.ticker, impliedVolatility] as const] : [],
+    priced.value.legs.flatMap(({ leg, impliedVolatility, notes }) =>
+      impliedVolatility && !strikeInDoubt(notes) ? [[leg.ticker, impliedVolatility] as const] : [],
     ),
   );
 }
@@ -161,7 +192,14 @@ export async function overlayTypedPrices(
       }
       closes.push({ ticker, price: leg.close.price });
     }
-    const solved = await volatilitiesAtClose(view, at, spotSession, estimatedLegs, closes);
+    const solved = await volatilitiesAtClose(
+      view,
+      at,
+      underlying,
+      spotSession,
+      estimatedLegs,
+      closes,
+    );
     for (const ticker of toEstimate) {
       const volatility = solved.get(ticker);
       if (!volatility) return { status: "option_price_needed" };
@@ -175,7 +213,9 @@ export async function overlayTypedPrices(
     if (!moved.ok) return { status: "unavailable" };
     for (const valuation of moved.value.legs) {
       if (!volatilities.has(valuation.leg.ticker)) continue;
-      if (!valuation.fairValue) return { status: "option_price_needed" };
+      if (!valuation.fairValue || strikeInDoubt(valuation.notes)) {
+        return { status: "option_price_needed" };
+      }
       estimated.set(valuation.leg.ticker, valuation.fairValue);
     }
   }

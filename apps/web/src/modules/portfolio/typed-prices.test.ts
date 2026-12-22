@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   decimalStringSchema,
   instantSchema,
@@ -360,6 +360,87 @@ describe("overlayTypedPrices", () => {
     expect(estimate.price).toBeLessThan(1);
   });
 
+  // With CDI at 15% a.a. (continuous r = ln 1,15), published at the open after its own session, as
+  // Bacen's is. Each figure is Black-Scholes by hand: σ solved from the close, repriced later.
+  function withCdi(session: string, close: string, publishedOn: string): MarketView {
+    const put = tickerSchema.parse("PETRM40");
+    const base = callView(session, close);
+    const [option] = base.optionPrices;
+    const [series] = base.optionSeries;
+    if (!option || !series) throw new Error("test setup");
+    return {
+      ...base,
+      optionSeries: [series, { ...series, ticker: put, right: "put" }],
+      optionPrices: [option, { ...option, ticker: put }],
+      macro: [
+        {
+          series: "cdi",
+          date: day(session),
+          asOf: instantSchema.parse(`${publishedOn}T13:00:00.000Z`),
+          annualRate: decimal("0.15"),
+        },
+      ],
+    };
+  }
+
+  it.each([
+    ["call", "PETRA40", "1", "2026-01-05", "2026-01-06", "17:00", 0.2982, 0.97],
+    ["put", "PETRM40", "0.8", "2026-01-05", "2026-01-06", "17:00", 0.2979, 0.78],
+    [
+      "call on the expiry session",
+      "PETRA40",
+      "0.4",
+      "2026-01-15",
+      "2026-01-16",
+      "19:00",
+      0.3869,
+      0.2,
+    ],
+    [
+      "put on the expiry session",
+      "PETRM40",
+      "0.4",
+      "2026-01-15",
+      "2026-01-16",
+      "19:00",
+      0.409,
+      0.2,
+    ],
+  ])(
+    "solves a %s's volatility at the close with the rate it is repriced at",
+    async (_name, ticker, close, session, today, time, volatility, price) => {
+      const option = tickerSchema.parse(ticker);
+      const solving = vi.spyOn(engine, "priceOperation");
+
+      const result = await overlayTypedPrices(
+        withCdi(session, close, today),
+        instantSchema.parse(`${today}T${time}:00.000Z`),
+        PETR4,
+        [
+          {
+            role: ticker === "PETRA40" ? "call" : "put",
+            side: "buy",
+            ticker: option,
+            quantity: hundred,
+          },
+        ],
+        [{ ticker: PETR4, price: decimal("40") }],
+      );
+      const solved = await Promise.all(
+        solving.mock.calls.flatMap(([input], index) =>
+          input.at === atClose(session) ? [solving.mock.results[index]?.value as unknown] : [],
+        ),
+      );
+      solving.mockRestore();
+
+      if (result.status !== "ok") throw new Error(result.status);
+      expect(Number(result.volatilities.get(option))).toBeCloseTo(volatility, 3);
+      expect(Number(result.prices[1]?.price)).toBe(price);
+      expect(solved).toHaveLength(1);
+      expect(JSON.stringify(solved)).not.toContain("risk_free_rate_defaulted");
+    },
+  );
+
   it("estimates a series whose listing record was published after the close", async () => {
     const market = callView("2026-01-05", "1");
     const late = market.optionSeries.map((series) => ({
@@ -392,6 +473,35 @@ describe("overlayTypedPrices", () => {
       PETR4,
       LEGS,
       [{ ticker: PETR4, price: decimal("19.6") }],
+    );
+
+    expect(result).toEqual({ status: "option_price_needed" });
+  });
+
+  it("asks for the option's price when the close's strike is not the one priced now", async () => {
+    // Split 2:1 ex-dated on the reference session, the series still listed at 36.
+    const base = view();
+    const candle = base.candles[0];
+    if (!candle) throw new Error("test setup");
+    const half = decimal("19");
+
+    const result = await overlayTypedPrices(
+      {
+        ...base,
+        candles: [{ ...candle, open: half, high: half, low: half, close: half }],
+        corporateActions: [
+          {
+            ticker: PETR4,
+            exDate: day("2026-01-05"),
+            asOf: instantSchema.parse("2026-01-05T13:00:00.000Z"),
+            factor: decimal("0.5"),
+          },
+        ],
+      },
+      at,
+      PETR4,
+      [LEGS[2] ?? LEGS[0]],
+      [{ ticker: PETR4, price: half }],
     );
 
     expect(result).toEqual({ status: "option_price_needed" });

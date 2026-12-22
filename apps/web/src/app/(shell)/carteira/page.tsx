@@ -302,11 +302,17 @@ export default async function PortfolioPage({
           <Table stacked>
             <TableHeader>
               <TableRow>
-                <TableHead>{t.list.columns.underlying}</TableHead>
-                <TableHead>{t.list.columns.date}</TableHead>
-                <TableHead className="text-right">{t.list.columns.netPremium}</TableHead>
-                <TableHead className="text-right">{t.list.columns.maxLoss}</TableHead>
-                <TableHead className="text-right">{t.list.columns.breach}</TableHead>
+                <TableHead className="whitespace-normal">{t.list.columns.underlying}</TableHead>
+                <TableHead className="whitespace-normal">{t.list.columns.date}</TableHead>
+                <TableHead className="text-right whitespace-normal">
+                  {t.list.columns.netPremium}
+                </TableHead>
+                <TableHead className="text-right whitespace-normal">
+                  {t.list.columns.maxLoss}
+                </TableHead>
+                <TableHead className="text-right whitespace-normal">
+                  {t.list.columns.breach}
+                </TableHead>
                 <TableHead className="text-right" />
               </TableRow>
             </TableHeader>
@@ -357,7 +363,7 @@ export default async function PortfolioPage({
                       )}
                     </TableCell>
                     <TableCell data-stack="full" className="text-right">
-                      <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                      <span className="inline-flex min-w-54 flex-wrap items-center justify-end gap-2">
                         {(() => {
                           const planRules = planRulesByOperation.get(operation.id);
                           if (!planRules) return null;
