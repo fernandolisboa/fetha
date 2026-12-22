@@ -607,18 +607,14 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     // A session whose level changed gets its IV index again (docs/adr/0054): the point computed
     // from the old level goes stale, and one the old level never produced needs the session's
     // run reopened, since nothing stale would.
-    const rowCount = await withSourceLock(db, "cotahist", async (tx) => {
-      const { written, corrected } = await reconcileIndexCandles(
-        tx,
-        levels,
-        ibovespa.ticker,
-        asOfBySession,
-      );
-      await markIvIndexPointsStale(tx, ibovespa.ticker, written);
-      await deleteSucceededRuns(tx, "iv_index", written);
-      correctedIndexRows += corrected.length;
-      return written.length;
+    const { written, corrected } = await withSourceLock(db, "cotahist", async (tx) => {
+      const reconciled = await reconcileIndexCandles(tx, levels, ibovespa.ticker, asOfBySession);
+      await markIvIndexPointsStale(tx, ibovespa.ticker, reconciled.written);
+      await deleteSucceededRuns(tx, "iv_index", reconciled.written);
+      return reconciled;
     });
+    correctedIndexRows += corrected.length;
+    const rowCount = written.length;
 
     const published = points.some((point) => point.date === session);
     if (published || from === null) {
