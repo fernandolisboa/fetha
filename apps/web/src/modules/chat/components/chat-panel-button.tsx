@@ -1,15 +1,17 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ASK_PARAMETER } from "@/modules/chart-readings/client";
 
 import { subjectLabel, t } from "../strings";
 import { subjectKey } from "../subject-key";
 import type { ChatSubject } from "../types";
+import { onAskChat } from "./ask-chat-event";
 import { ChatPanel } from "./chat-panel";
 import { holdPageForPanel } from "./open-panel";
 import { useChat } from "./use-chat";
@@ -42,6 +44,8 @@ interface ChatPanelButtonProps {
   size?: "default" | "sm";
   // Icon only, for table rows.
   compact?: boolean;
+  // Opens the panel on mount with it in the composer, unsent.
+  initialQuestion?: string | null;
 }
 
 export function ChatPanelButton(props: ChatPanelButtonProps) {
@@ -54,6 +58,7 @@ function ChatPanelRoot({
   label,
   size = "default",
   compact = false,
+  initialQuestion = null,
 }: ChatPanelButtonProps) {
   const chat = useChat(subject);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -62,12 +67,43 @@ function ChatPanelRoot({
     () => window.matchMedia(PHONE_QUERY).matches,
     () => false,
   );
-  const accessibleName = label === undefined ? undefined : t.askAbout(subjectLabel(subject), label);
+  const accessibleName =
+    label === undefined ? undefined : t.askAboutSubject(subjectLabel(subject), label);
 
   useEffect(() => {
     if (!chat.open) return;
     return holdPageForPanel(document.documentElement);
   }, [chat.open]);
+
+  const suggest = useEffectEvent((question: string) => {
+    // Opening clears the draft, so the question goes in after it.
+    if (!chat.open) chat.onOpenChange(true);
+    chat.dispatch({ type: "question_suggested", question });
+    composer.current?.focus();
+  });
+
+  useEffect(
+    () =>
+      onAskChat((question) => {
+        suggest(question);
+      }),
+    [],
+  );
+
+  // Deferred: a mount that is undone at once (StrictMode) cancels it, and the router's own
+  // history patch, installed by a parent's effect, is in place when the address changes.
+  useEffect(() => {
+    if (initialQuestion === null) return;
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(ASK_PARAMETER);
+      window.history.replaceState(null, "", url);
+      suggest(initialQuestion);
+    });
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [initialQuestion]);
 
   const trigger = compact ? (
     <SheetTrigger

@@ -21,6 +21,11 @@ export {
 export { loadCandleSeries, loadCandleView } from "./candle-series";
 export { loadAssetReading } from "./asset-reading";
 export { buildRadarView, radarUniverse, type LiquidityRule } from "./radar-view";
+export {
+  buildChartOutcomesView,
+  buildChartReadingView,
+  mostTradedTickers,
+} from "./chart-reading-view";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
@@ -45,7 +50,7 @@ export {
   type CandleRow,
   type InstrumentSearchResult,
 } from "./repositories/candle-repository";
-export { CandleChart } from "./components/candle-chart";
+export { CandleChart, type CandleDrawing } from "./components/candle-chart";
 export { CandleFormToggle } from "./components/candle-form-toggle";
 export { marketDataStrings, t } from "./strings";
 export {

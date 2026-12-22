@@ -1,5 +1,5 @@
 {
-  "id": "b0e1fb73-67d7-436b-b61c-fae3329bc6fc",
+  "id": "f3c9360b-91b2-47e6-a1f6-bb0a4ca637d2",
   "prevId": "e93bc2d8-e195-4461-bd17-248ed015c230",
   "version": "7",
   "dialect": "postgresql",
@@ -1075,6 +1075,135 @@
       },
       "isRLSEnabled": false
     },
+    "public.chart_reading_outcomes": {
+      "name": "chart_reading_outcomes",
+      "schema": "",
+      "columns": {
+        "session": {
+          "name": "session",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "as_of": {
+          "name": "as_of",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tickers": {
+          "name": "tickers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_session": {
+          "name": "from_session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_session": {
+          "name": "to_session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "outcomes": {
+          "name": "outcomes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "engine_version": {
+          "name": "engine_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.chart_readings": {
+      "name": "chart_readings",
+      "schema": "",
+      "columns": {
+        "ticker": {
+          "name": "ticker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session": {
+          "name": "session",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of": {
+          "name": "as_of",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reading": {
+          "name": "reading",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "chart_readings_session_idx": {
+          "name": "chart_readings_session_idx",
+          "columns": [
+            {
+              "expression": "session",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "chart_readings_ticker_session_pk": {
+          "name": "chart_readings_ticker_session_pk",
+          "columns": [
+            "ticker",
+            "session"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.chat_conversations": {
       "name": "chat_conversations",
       "schema": "",
@@ -1102,18 +1231,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "subject_id": {
-          "name": "subject_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subject_draft": {
-          "name": "subject_draft",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         },
         "title": {
           "name": "title",
@@ -1201,15 +1318,7 @@
       "checkConstraints": {
         "chat_conversations_subject_kind_check": {
           "name": "chat_conversations_subject_kind_check",
-          "value": "\"chat_conversations\".\"subject_kind\" in ('asset', 'option', 'held_operation', 'contemplated_operation', 'suggestion', 'draft_operation')"
-        },
-        "chat_conversations_subject_id_check": {
-          "name": "chat_conversations_subject_id_check",
-          "value": "(\"chat_conversations\".\"subject_kind\" in ('held_operation', 'contemplated_operation', 'suggestion')) = (\"chat_conversations\".\"subject_id\" is not null)"
-        },
-        "chat_conversations_subject_draft_check": {
-          "name": "chat_conversations_subject_draft_check",
-          "value": "(\"chat_conversations\".\"subject_kind\" = 'draft_operation') = (\"chat_conversations\".\"subject_draft\" is not null)"
+          "value": "\"chat_conversations\".\"subject_kind\" in ('asset', 'option')"
         },
         "chat_conversations_title_check": {
           "name": "chat_conversations_title_check",
@@ -1290,21 +1399,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "subject_state": {
-          "name": "subject_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "sessions": {
           "name": "sessions",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "assumed_prices": {
-          "name": "assumed_prices",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,

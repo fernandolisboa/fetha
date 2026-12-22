@@ -11,7 +11,8 @@ export type ChatNoticeCode = ChatRefusalCode | "send_failed" | "open_failed";
 
 const en = {
   button: "Ask Fetha",
-  askAbout: (subject: string, detail: string) => `Ask Fetha about ${subject}, ${detail}`,
+  askAbout: "Ask about this",
+  askAboutSubject: (subject: string, detail: string) => `Ask Fetha about ${subject}, ${detail}`,
   subjectLabel: {
     asset: (ticker: string) => ticker,
     option: (ticker: string) => ticker,
@@ -148,6 +149,7 @@ const en = {
     price_structure: (ticker: string) => `Computing the payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `Reading filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `Reading the fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `Reading the chart of ${ticker}`,
     read_operation: () => "Reading the operation",
     compare_operation: () => "Comparing with the variation",
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
@@ -160,6 +162,7 @@ const en = {
     price_structure: (ticker: string) => `payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `chart readings of ${ticker}`,
     read_operation: (ticker: string) => `the operation on ${ticker}`,
     compare_operation: (ticker: string) => `the comparison with a variation on ${ticker}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
@@ -201,7 +204,8 @@ const en = {
 
 const ptBR: typeof en = {
   button: "Perguntar ao Fetha",
-  askAbout: (subject, detail) => `Perguntar ao Fetha sobre ${subject}, ${detail}`,
+  askAbout: "Perguntar sobre isso",
+  askAboutSubject: (subject, detail) => `Perguntar ao Fetha sobre ${subject}, ${detail}`,
   subjectLabel: {
     asset: (ticker) => ticker,
     option: (ticker) => ticker,
@@ -337,6 +341,7 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `Calculando o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `Lendo comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `Lendo os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `Lendo o gráfico de ${ticker}`,
     read_operation: () => "Lendo a operação",
     compare_operation: () => "Comparando com a variação",
   },
@@ -349,6 +354,7 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `os comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `as leituras do gráfico de ${ticker}`,
     read_operation: (ticker) => `a operação em ${ticker}`,
     compare_operation: (ticker) => `a comparação com uma variação em ${ticker}`,
   },

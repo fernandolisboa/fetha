@@ -60,6 +60,7 @@ export type PanelEvent =
   | { type: "deleted"; id: string }
   | { type: "model_selected"; id: string }
   | { type: "draft_changed"; value: string }
+  | { type: "question_suggested"; question: string }
   | { type: "asked"; localId: string; question: string; at: Date }
   | {
       type: "accepted";
@@ -125,6 +126,13 @@ function adopted(state: PanelState, subject: ChatSubject): ChatSubject {
 }
 
 const isPending = (exchange: ChatExchange) => exchange.state.status === "pending";
+
+function draftWith(draft: string, question: string): string {
+  if (draft.trim() === "") return question;
+  if (draft.includes(question)) return draft;
+  const joined = `${draft}\n${question}`;
+  return joined.length > MAX_QUESTION_CHARS ? draft : joined;
+}
 
 function withoutExchange(state: PanelState, localId: string, notice: ChatNoticeCode): PanelState {
   const dropped = state.exchanges.find((exchange) => exchange.id === localId);
@@ -226,6 +234,12 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       };
     case "draft_changed":
       return { ...state, draft: event.value };
+    case "question_suggested": {
+      const elsewhere =
+        subjectKey(state.subject) !== subjectKey(state.screen) && !state.exchanges.some(isPending);
+      const next = elsewhere ? { ...blankConversation(state), draft: state.draft } : state;
+      return { ...next, draft: draftWith(next.draft, event.question) };
+    }
     case "asked":
       return {
         ...state,

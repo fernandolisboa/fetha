@@ -230,7 +230,7 @@ describe("prompt cache layout", () => {
       id: "operation-1",
     });
     const stable = chatTools.length + 1;
-    expect(chatTools).toHaveLength(10);
+    expect(chatTools).toHaveLength(11);
     expect(operation.slice(0, stable)).toEqual(asset.slice(0, stable));
     expect(operation[stable]).not.toEqual(asset[stable]);
   });

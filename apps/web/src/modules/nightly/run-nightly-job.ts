@@ -19,6 +19,7 @@ import {
   purgeUnverifiedAccounts,
   readE2EInstrumentsRecordingsDirectory,
 } from "@/modules/auth";
+import { readCharts, type ReadChartsOutcome } from "@/modules/chart-readings";
 import { scoreDueAnalyses, scoreDueDecisions, scoreDueResearch } from "@/modules/decisions";
 import { computeFundamentalsSnapshot } from "@/modules/fundamentals";
 import { ingest, type IngestOptions } from "@/modules/market-data";
@@ -52,6 +53,7 @@ export interface NightlyJobOutcome {
   rebalances: EvaluateRebalancesOutcome;
   fundamentals: FundamentalsSnapshotOutcome | null;
   radar: RadarScanOutcome | null;
+  chartReadings: ReadChartsOutcome | null;
   sentiment: SentimentJobOutcome;
   accessLogPurge: AccessLogPurgeOutcome;
   unverifiedAccountPurge: UnverifiedAccountPurgeOutcome;
@@ -118,7 +120,7 @@ function ivIndexComputed(result: IngestOutcome): boolean {
 
 // Shared by the cron GET handler and the owner's manual Server Action
 // (#51): both need the exact same purge -> ingest -> evaluate -> score -> plan signals ->
-// fundamentals -> radar -> sentiment sequence and response shape, only the caller and its
+// fundamentals -> radar -> chart readings -> sentiment sequence and response shape, only the caller and its
 // authorization differ.
 export async function runNightlyJob(
   db: Database,
@@ -174,6 +176,11 @@ export async function runNightlyJob(
           deadlineAt,
         })
       : null;
+  // Chart readings on the newest session (docs/adr/0096): resumable like the radar.
+  const chartReadings =
+    cotahistSucceeded(result) && result.session
+      ? await readCharts(db, { session: result.session, deadlineAt })
+      : null;
   // Sentiment runs last, in whatever time the run has left (docs/adr/0065):
   // nothing else reads it, and its own failures never fail the run.
   const sentiment = await runSentimentJob(db, { deadlineAt });
@@ -189,6 +196,7 @@ export async function runNightlyJob(
     rebalances,
     fundamentals,
     radar,
+    chartReadings,
     sentiment,
     accessLogPurge,
     unverifiedAccountPurge,

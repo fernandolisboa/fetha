@@ -1,0 +1,43 @@
+{
+  "subject": {
+    "kind": "asset",
+    "ticker": "PETR4",
+    "underlying": "PETR4"
+  },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [],
+  "question": "PETR4 rompeu a máxima. O que isso quer dizer, e costuma funcionar?",
+  "toolFacts": [
+    {
+      "ticker": "PETR4",
+      "session": "21/12/2026",
+      "readings": [
+        {
+          "name": "Rompimento",
+          "state": "Valendo",
+          "text": [
+            "Fechou acima de R$ 38,10, a máxima dos 20 pregões anteriores.",
+            "Quem lê gráfico espera que continue subindo."
+          ],
+          "record": [
+            {
+              "kind": "Rompimento para cima",
+              "horizons": [
+                {
+                  "horizon": "5 pregões",
+                  "times": "1.200",
+                  "wentExpectedWay": "51,2%",
+                  "ordinarySession": "50,8%",
+                  "conclusion": "sem diferença"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "recordMeasuredOn": "Medido nos 100 ativos mais negociados, de 02/01/2024 a 21/12/2026, de fechamento a fechamento, sem custos nem impostos."
+    }
+  ],
+  "reply": "A PETR4 fechou acima de R$ 38,10, a máxima dos 20 pregões anteriores, no pregão de 21/12/2026. Quem lê gráfico espera que continue subindo, mas no histórico isso **não se distinguiu de um pregão comum**: em 5 pregões foi para o lado esperado em 51,2% das vezes, contra 50,8% de um pregão qualquer. Sozinha, essa leitura não é motivo para comprar nem vender."
+}

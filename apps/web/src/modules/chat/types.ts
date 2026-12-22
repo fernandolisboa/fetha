@@ -40,6 +40,7 @@ export const chatToolNames = [
   "price_structure",
   "read_filings_and_news",
   "read_fundamentals",
+  "read_chart_readings",
   "read_operation",
   "compare_operation",
 ] as const;

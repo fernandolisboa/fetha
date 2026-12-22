@@ -5,6 +5,7 @@ import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
+import { ChartNoticesPanel } from "@/modules/chart-readings";
 import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
 import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
 import { getMyPortfolios, RollAgendaPanel } from "@/modules/portfolio";
@@ -58,7 +59,10 @@ export default async function WatchlistPage({
       ) : tab === "fundamentals" ? (
         <FundamentalsRanking settings={rankingSettingsFrom(params)} />
       ) : (
-        <WatchlistTable />
+        <>
+          <ChartNoticesPanel />
+          <WatchlistTable />
+        </>
       )}
     </div>
   );

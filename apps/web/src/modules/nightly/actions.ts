@@ -3,6 +3,7 @@
 import { getDb } from "@/db/client";
 import { recordAccess } from "@/modules/audit";
 import { isOwner } from "@/modules/auth";
+import type { ReadChartsOutcome } from "@/modules/chart-readings";
 import type { FundamentalsSnapshotOutcome } from "@/modules/fundamentals";
 import { isOffCriticalPathSource } from "@/modules/market-data";
 
@@ -27,6 +28,7 @@ export interface TriggerNightlyJobSummary {
   analysesScored: number;
   fundamentals: Pick<FundamentalsSnapshotOutcome, "status" | "companies" | "computed"> | null;
   radar: { read: number; universe: number; matches: number } | null;
+  chartReadings: Pick<ReadChartsOutcome, "readThisRun" | "pending" | "outcomes"> | null;
   evaluationErrorCount: number;
   scoringErrorCount: number;
 }
@@ -92,6 +94,12 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
   if (outcome.radar !== null && (outcome.radar.status === "failed" || outcome.radar.errors > 0)) {
     return true;
   }
+  if (
+    outcome.chartReadings !== null &&
+    (outcome.chartReadings.status === "failed" || outcome.chartReadings.errors > 0)
+  ) {
+    return true;
+  }
   if (outcome.fundamentals?.status === "failed") {
     return true;
   }
@@ -128,6 +136,13 @@ function summarize(
           read: outcome.radar.universe - outcome.radar.pending,
           universe: outcome.radar.universe,
           matches: outcome.radar.matches,
+        }
+      : null,
+    chartReadings: outcome.chartReadings
+      ? {
+          readThisRun: outcome.chartReadings.readThisRun,
+          pending: outcome.chartReadings.pending,
+          outcomes: outcome.chartReadings.outcomes,
         }
       : null,
     evaluationErrorCount: outcome.evaluation ? outcome.evaluation.errors.length : 0,

@@ -83,7 +83,7 @@ decision recorded from the chat points back to the conversation.
 
 ## Consequences
 
-- `chat@2` replaces `chat@1`: the instructions named only assets and options and denied any access to
+- `chat@3` replaces `chat@2`: the instructions named only assets and options and denied any access to
   the investor's operations. The first question of each conversation after the release writes the
   cache again.
 - A figure the investor wrote for something else (a strike, say) can be passed as a price; the line

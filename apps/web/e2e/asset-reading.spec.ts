@@ -42,6 +42,20 @@ test("add an asset, open its page, see its reading and the next steps", async ({
     await expect(reading.getByText(name, { exact: true })).toBeVisible();
   }
 
+  // The candles are too few for a level or a figure; what the panel says of it depends on how much
+  // of the calendar the database holds.
+  const chartReadings = page.locator("#leituras");
+  await expect(
+    chartReadings.getByRole("heading", { name: "Leituras do gráfico", exact: true }),
+  ).toBeVisible();
+  await expect(
+    chartReadings
+      .getByText(
+        /Ainda não há histórico suficiente|Nenhuma leitura no último fechamento|Quem lê gráfico/,
+      )
+      .first(),
+  ).toBeVisible();
+
   const nextSteps = page.locator('[data-tour="asset-next-steps"]');
   await expect(nextSteps.getByText("Está na sua watchlist", { exact: false })).toBeVisible();
   await expect(
