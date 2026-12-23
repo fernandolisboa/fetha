@@ -16,6 +16,22 @@ const draft = (legs: unknown[], recipeId: unknown = null) => ({
   draft: { legs, recipeId },
 });
 
+describe("askChatBodySchema effort", () => {
+  const asset = { kind: "asset", ticker: "PETR4" };
+
+  it("is medium when a tab of the previous build sends none", () => {
+    expect(askChatBodySchema.parse(body(asset)).effort).toBe("medium");
+  });
+
+  it.each(["low", "medium", "high"])("takes %s", (effort) => {
+    expect(askChatBodySchema.parse({ ...body(asset), effort }).effort).toBe(effort);
+  });
+
+  it.each(["xhigh", "max", ""])("refuses %j", (effort) => {
+    expect(askChatBodySchema.safeParse({ ...body(asset), effort }).success).toBe(false);
+  });
+});
+
 describe("askChatBodySchema subjects", () => {
   it.each([
     ["an asset", { kind: "asset", ticker: "PETR4" }],

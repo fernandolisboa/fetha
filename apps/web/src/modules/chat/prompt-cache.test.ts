@@ -12,7 +12,7 @@ import type { PastAnsweredExchange } from "./chat-repository";
 import { askChat, type AskChatDeps, type ChatRepositoryPort } from "./chat-service";
 import type { ChatToolDefinition } from "./tools/tool";
 import { chatTools } from "./tools";
-import type { AskChatBody, ChatSubject } from "./types";
+import type { AskChatBody, ChatEffort, ChatSubject } from "./types";
 
 // The provider's documented cache, replayed over the adapter's real request bodies: an entry is
 // written only at a breakpoint, holds the exact prefix up to it, and is read by looking back at
@@ -26,22 +26,28 @@ interface Block {
 }
 
 function blocksOf(params: MessageCreateParamsNonStreaming): Block[] {
+  // A change of the top-level effort misses everything; an effort-only system message, only what
+  // comes after it.
+  const topLevel = params.output_config?.effort ?? "";
   const block = (scope: string, value: object): Block => {
     const { cache_control, ...content } = value as { cache_control?: { ttl?: "5m" | "1h" } | null };
     return {
-      key: `${scope}:${JSON.stringify(content)}`,
+      key: `${topLevel}:${scope}:${JSON.stringify(content)}`,
       ttl: cache_control ? (cache_control.ttl ?? "5m") : null,
     };
   };
   const system = typeof params.system === "string" ? [] : (params.system ?? []);
+  let inForce = topLevel;
+  const messageBlocks = params.messages.flatMap(({ role, content, output_config }) => {
+    inForce = output_config?.effort ?? inForce;
+    return (typeof content === "string" ? [{ type: "text", text: content }] : content).map((part) =>
+      block(`${role}:${inForce}:${JSON.stringify(params.tool_choice ?? null)}`, part),
+    );
+  });
   const blocks = [
     ...(params.tools ?? []).map((tool) => block("tool", tool)),
     ...system.map((part) => block("system", part)),
-    ...params.messages.flatMap(({ role, content }) =>
-      (typeof content === "string" ? [{ type: "text", text: content }] : content).map((part) =>
-        block(`${role}:${JSON.stringify(params.tool_choice ?? null)}`, part),
-      ),
-    ),
+    ...messageBlocks,
   ];
   const last = blocks.at(-1);
   if (params.cache_control && last) last.ttl ??= params.cache_control.ttl ?? "5m";
@@ -121,7 +127,13 @@ async function conversation(
     subject = { kind: "asset", ticker: "PETR4" },
     tools = [readAsset],
     web = [false, false, false],
-  }: { subject?: ChatSubject; tools?: readonly ChatToolDefinition[]; web?: boolean[] } = {},
+    efforts = [],
+  }: {
+    subject?: ChatSubject;
+    tools?: readonly ChatToolDefinition[];
+    web?: boolean[];
+    efforts?: ChatEffort[];
+  } = {},
 ) {
   const cache = new PromptCache();
   const calls: {
@@ -224,11 +236,13 @@ async function conversation(
     question: "",
     modelId: "anthropic:sonnet",
     webSearch: false,
+    effort: "medium",
   };
   for (const text of ["Como fechou?", "E agora?", "E o risco?"].slice(0, rounds.length)) {
     question += 1;
     const webSearch = web[question - 1] ?? false;
-    await askChat(deps, { ...body, question: text, webSearch }, () => undefined);
+    const effort = efforts[question - 1] ?? "medium";
+    await askChat(deps, { ...body, question: text, webSearch, effort }, () => undefined);
     clock += 10 * 60 * 1000;
   }
   return calls;
@@ -308,6 +322,21 @@ describe("prompt cache layout", () => {
       const previous = toggled[index - 1];
       if (previous?.question === call.question) expect(call.read).toBe(previous.blocks.length);
     });
+  });
+
+  it("reads at the start of each question what it reads with the level never changed", async () => {
+    const steady = await conversation();
+    const alternating = await conversation([2, 2, 2], { efforts: ["high", "medium", "low"] });
+    const firstReads = (calls: typeof steady) =>
+      [1, 2, 3].map((n) => calls.find((call) => call.question === n)?.read);
+    expect(firstReads(alternating)).toEqual(firstReads(steady));
+    alternating.forEach((call, index) => {
+      const previous = alternating[index - 1];
+      if (previous?.question === call.question) expect(call.read).toBe(previous.blocks.length);
+    });
+    for (const call of alternating) {
+      expect(call.params.output_config).toEqual({ effort: "medium" });
+    }
   });
 
   it("declares the search tool only in the questions with web search on", async () => {

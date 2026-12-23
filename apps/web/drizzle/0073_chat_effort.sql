@@ -1,0 +1,2 @@
+ALTER TABLE "chat_exchanges" ADD COLUMN "effort" text DEFAULT 'medium' NOT NULL;--> statement-breakpoint
+ALTER TABLE "chat_exchanges" ADD CONSTRAINT "chat_exchanges_effort_check" CHECK ("chat_exchanges"."effort" in ('low', 'medium', 'high'));
