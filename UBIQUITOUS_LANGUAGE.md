@@ -285,8 +285,8 @@ _Avoid_: indicator (reserved for technical indicators), rate
 Bacen's own daily fixing for a currency pair against the real (USD/BRL, EUR/BRL), the "venda"
 (selling) rate, published around 1pm on Bacen's own business-day calendar — not a B3 trading-
 session close and not a macro series (ADR-0061). Shared, read-only reference data like the macro
-series, but tracked for its own sake (findable, charted), never as a strategy input, a backtest
-instrument or an option underlying.
+series, but tracked for its own sake (findable, charted, with an exchange-rate reading of its
+own), never as a strategy input, a backtest instrument or an option underlying.
 _Avoid_: FX rate, currency quote, dollar price
 
 ### Structures and strategies
@@ -841,6 +841,13 @@ breakout, a retracement of the last swing, or a confirmed chart figure (ADR-0094
 its rule is true and _starts_ at the first session it is. Computed by the engine, never by the AI,
 and shown with its outcome.
 _Avoid_: signal (a strategy's output), pattern recognition, setup, asset reading (indicator labels)
+
+**Exchange-rate reading** (pt-BR: _Médias e suportes_):
+What written rules see on one pair's PTAX series: simple moving averages over 20, 50 and 200
+published rates, the trend they show, and the supports and resistances the rate turned at in the
+last 120 (ADR-0101). Every length counts rates, not sessions. Computed by the engine, never by the
+AI, and shown with what was found to follow it; it places the rate and is not a forecast.
+_Avoid_: chart reading (that one is over candles), asset reading, forecast, signal
 
 **Swing** (pt-BR: _Topo_, _Fundo_):
 A high or a low with five sessions clear of it on each side, known only once the five after it have

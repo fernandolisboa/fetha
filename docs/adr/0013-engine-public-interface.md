@@ -21,7 +21,8 @@ tickets.
 The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
-twenty-one since the `chartReadings` and `chartReadingOutcomes` one), one constant
+twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
+`exchangeRateReading` one, twenty-three since the `expectedRange` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -1113,6 +1114,47 @@ export type ChartReadings = {
   provenance: Provenance;
 };
 
+// ADR-0101. Every length counts published rates. The averages' two trend lengths are ADR-0059's and
+// the level rule is ADR-0094's; `levelTolerance` is a project default, half of the candles' one.
+export const exchangeRateReadingThresholds = {
+  averageLengths: [20, 50, 200],
+  trendLengths: [50, 200],
+  turnRates: 5,
+  lookbackRates: 120,
+  levelTurns: 2,
+  levelTolerance: "0.0075",
+} as const;
+export type ExchangeRateReadingThresholds = typeof exchangeRateReadingThresholds;
+
+export type ExchangeRateLevel = {
+  role: "support" | "resistance";
+  rate: DecimalString;
+  low: DecimalString;
+  high: DecimalString;
+  turns: number;
+  firstTurn: SessionDate;
+  lastTurn: SessionDate;
+  test: Extract<ChartReadingKind, "support_test" | "resistance_test"> | null;
+};
+
+// `points` holds the dates an average exists on. `lookback` is null, and `levels` empty, with fewer
+// than `lookbackRates` rates.
+export type ExchangeRateReading = {
+  date: SessionDate | null;
+  rate: DecimalString | null;
+  averages: {
+    length: ExchangeRateReadingThresholds["averageLengths"][number];
+    latest: DecimalString | null;
+    points: { date: SessionDate; value: DecimalString }[];
+  }[];
+  trend: TrendLabel | null;
+  lookback: { from: SessionDate; rates: number } | null;
+  levels: ExchangeRateLevel[];
+  thresholds: ExchangeRateReadingThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 // ADR-0094: `criticalValue` is the normal quantile that keeps the chance of a single false edge
 // over every kind and horizon of one call at 5% (0.05 / 30, two-sided). A sample needs occurrences on
 // `minimumSessions` sessions, worth at least `minimumWindows` separate windows of
@@ -1763,8 +1805,6 @@ export type ExpectedRangeThresholds = typeof expectedRangeThresholds;
 export type ExpectedRangeHorizon = ExpectedRangeThresholds["horizons"][number];
 export type ExpectedRangeDeviations = ExpectedRangeThresholds["deviations"][number];
 
-export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
-
 export type ExpectedRangeBand = {
   deviations: ExpectedRangeDeviations;
   low: DecimalString;
@@ -1849,6 +1889,12 @@ export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; a
 export type ExpectedRangeInput =
   | { source: "asset"; view: MarketView; ticker: Ticker; at: Instant }
   | { source: "exchange_rate"; rates: ExchangeRateObservation[]; at: Instant };
+
+// One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
+// traded price (ADR-0101).
+export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
+
+export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
 
 export type RebalanceAsset = {
   ticker: Ticker;
@@ -1941,6 +1987,7 @@ export interface Engine {
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>;
   fillAt(input: FillAtInput): FillAt;
 }
 ```
@@ -4663,9 +4710,26 @@ vocabularies `ChartReadingKind`/`chartReadingKinds`, `ChartDirection`/`chartDire
 probabilities do (ADR-0082); returns and ratios six. Nothing checkpointed or persisted changes
 shape, so `ENGINE_VERSION` does not move.
 
-## Addendum: `expectedRange` (2026-12-23, #481, see ADR-0102)
+## Addendum: `exchangeRateReading` (2026-12-23, #472, see ADR-0101)
 
 One more method, so the twenty-one become twenty-two:
+
+- `exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>` reads
+  a series of published reference rates at an instant: simple averages over the last 20, 50 and 200
+  rates, the trend on the last two, and the support and resistance levels of the last 120 rates with
+  their tests. It takes no `MarketView`, so its provenance carries no `dataVersion` or
+  `datasetNotes`, and `truncated` is empty: a rate published after `at` is not read, and
+  `TruncationReport` names market view collections only.
+
+New types: `ExchangeRateObservation`, `ExchangeRateReadingInput`, `ExchangeRateReading`,
+`ExchangeRateLevel`, and the const `exchangeRateReadingThresholds`
+(`ExchangeRateReadingThresholds`). Rates, averages and zones carry four decimal places, the
+precision PTAX is published with. Nothing checkpointed or persisted changes shape, so
+`ENGINE_VERSION` does not move.
+
+## Addendum: `expectedRange` (2026-12-23, #481, see ADR-0102)
+
+One more method, so the twenty-two become twenty-three:
 
 - `expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>>` reads how far a daily
   price usually goes in the next 5, 10 and 20 sessions, never which way, from one asset of a market
@@ -4674,7 +4738,7 @@ One more method, so the twenty-one become twenty-two:
   implied-volatility index point, the range the options imply beside it. Too little history is an
   empty reading, not an error.
 
-New types: `ExpectedRangeInput`, `ExchangeRateObservation`, `ExpectedRange`, `ExpectedRangeBand`,
+New types: `ExpectedRangeInput`, `ExpectedRange`, `ExpectedRangeBand`,
 `ExpectedRangeRecord`, `ExpectedRangeImplied`, `ExpectedRangeHorizon`, `ExpectedRangeDeviations`;
 the const `expectedRangeThresholds` (`ExpectedRangeThresholds`); and the vocabulary
 `ImpliedComparison`/`impliedComparisons`. Prices carry the price scale for an asset and four

@@ -7,6 +7,7 @@ import type {
   DataWindowInput,
   Engine,
   EvaluateStrategyInput,
+  ExchangeRateReadingInput,
   ExpectedRangeInput,
   IndicatorsInput,
   MarkForexAccountInput,
@@ -512,6 +513,26 @@ describe("engine", () => {
     } satisfies ChartReadingOutcomesInput);
     expect(outcomes.ok && outcomes.value.coverage).toMatchObject([{ ticker, sessions: 26 }]);
     expect(outcomes.ok && outcomes.value.provenance).toEqual(provenance);
+  });
+
+  it("reads an exchange rate end to end through the Engine interface, provenance stamped", async () => {
+    const result = await engine.exchangeRateReading({
+      rates: [
+        { date: "2024-01-03", asOf: "2024-01-03T16:00:00.000Z", rate: decimalString("4.9207") },
+        { date: "2024-01-02", asOf: "2024-01-02T16:00:00.000Z", rate: decimalString("4.8910") },
+      ],
+      at: "2024-01-03T16:00:00.000Z",
+    } satisfies ExchangeRateReadingInput);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({ date: "2024-01-03", rate: "4.9207", trend: null });
+    expect(result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: null,
+      datasetNotes: [],
+    });
   });
 
   it("computes an expected range from a view and from exchange rates, provenance stamped", async () => {

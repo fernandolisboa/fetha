@@ -16,9 +16,12 @@ type Cluster = { from: number; to: number; turns: number[] };
 
 // Swings of either kind, grouped by price: the group with the most turns first (the one turned at
 // last on a tie, then the lowest), then the same on each side of it, so two levels never overlap.
-export function findLevels(swings: readonly Swing[]): Level[] {
+export function findLevels(
+  swings: readonly Swing[],
+  tolerance: string = chartReadingThresholds.priceTolerance,
+): Level[] {
   const sorted = [...swings].sort((a, b) => a.price.comparedTo(b.price) || a.position - b.position);
-  const reach = reachOf(sorted);
+  const reach = reachOf(sorted, tolerance);
   const levels: Level[] = [];
   const split = (from: number, to: number): void => {
     const best = strongestCluster(sorted, reach, from, to);
@@ -32,13 +35,13 @@ export function findLevels(swings: readonly Swing[]): Level[] {
 }
 
 // For each swing, the last one whose price is still within tolerance of its own.
-function reachOf(sorted: readonly Swing[]): number[] {
+function reachOf(sorted: readonly Swing[], tolerance: string): number[] {
   const reach: number[] = [];
   let to = 0;
   for (const [from, swing] of sorted.entries()) {
     to = Math.max(to, from);
     let next = sorted[to + 1];
-    while (next && isWithinTolerance(swing.price, next.price)) {
+    while (next && isWithinTolerance(swing.price, next.price, tolerance)) {
       to += 1;
       next = sorted[to + 1];
     }
@@ -89,8 +92,8 @@ function levelOf(swings: readonly Swing[], turns: number[]): Level {
 // side.
 export function levelTest(
   level: Level,
-  previous: ChartBar | undefined,
-  bar: ChartBar,
+  previous: Pick<ChartBar, "close"> | undefined,
+  bar: Pick<ChartBar, "high" | "low" | "close">,
 ): "support_test" | "resistance_test" | null {
   if (!previous) return null;
   if (previous.close.gt(level.high) && bar.low.lte(level.high) && bar.close.gte(level.low))

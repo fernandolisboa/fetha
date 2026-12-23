@@ -24,10 +24,9 @@ import {
   toDecimalString,
 } from "../decimal";
 import { err, invalidInput } from "../errors";
-import { isAfter } from "../instant";
+import { RATE_SCALE, visiblePoints } from "../exchange-rate-reading";
 import { assertDefined } from "../invariant";
 import { buildIvIndexSeries } from "../iv-index-series";
-import { codeUnitCompare } from "../order";
 import type { ProvenanceBase } from "../provenance";
 import { validateViewIntegrity } from "../validate-view-integrity";
 import {
@@ -38,8 +37,6 @@ import {
   recordOf,
   type PriceSegment,
 } from "./range-series";
-
-const RATE_SCALE = 4;
 
 const { horizons, sessionsPerYear, impliedHorizon, impliedMaximumAge } = expectedRangeThresholds;
 
@@ -112,27 +109,18 @@ function assetPrices(view: MarketView, ticker: Ticker, at: Instant): Result<Dail
 }
 
 // One rate a business day: a row's place among the dates is its session.
-function ratePrices(rates: readonly ExchangeRateObservation[], at: Instant): Result<DailyPrices> {
-  const visible: ExchangeRateObservation[] = [];
-  const dates = new Set<SessionDate>();
-  for (const [i, row] of rates.entries()) {
-    if (isAfter(row.asOf, at)) continue;
-    if (!isPositiveDecimal(row.rate))
-      return err(invalidInput(`rates[${String(i)}].rate`, "a rate must be strictly positive"));
-    if (dates.has(row.date))
-      return err(invalidInput(`rates[${String(i)}].date`, `duplicate rate for ${row.date}`));
-    dates.add(row.date);
-    visible.push(row);
-  }
-  visible.sort((a, b) => codeUnitCompare(a.date, b.date));
-  const latest = visible.at(-1);
+function ratePrices(rates: ExchangeRateObservation[], at: Instant): Result<DailyPrices> {
+  const read = visiblePoints(rates, at);
+  if (!read.ok) return read;
+  const points = read.value;
+  const latest = points.at(-1);
 
   return {
     ok: true,
     value: {
-      segments: [visible.map((row) => Number(row.rate))],
-      last: latest ? { position: visible.length - 1, price: parseDecimal(latest.rate) } : null,
-      dateAt: (position) => assertDefined(visible[position], "expected-range: rate of a date").date,
+      segments: [points.map((point) => point.close.toNumber())],
+      last: latest ? { position: points.length - 1, price: latest.close } : null,
+      dateAt: (position) => assertDefined(points[position], "expected-range: rate of a date").date,
       scale: RATE_SCALE,
       implied: null,
       // MarketViewCollection has no name for these rows, so their drops are not reported.

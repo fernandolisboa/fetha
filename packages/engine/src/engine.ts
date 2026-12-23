@@ -15,6 +15,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  ExchangeRateReading,
+  ExchangeRateReadingInput,
   ExpectedRange,
   ExpectedRangeInput,
   FillAt,
@@ -55,6 +57,7 @@ import { computeChartReadings } from "./internal/chart/chart-readings";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeExchangeRateReading } from "./internal/exchange-rate-reading";
 import { computeExpectedRange } from "./internal/expected-range/expected-range";
 import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
@@ -73,7 +76,11 @@ import { score as computeScore } from "./internal/score";
 
 const pricingModelKind = pricingModels[0];
 
-const viewlessProvenanceBase: ReturnType<typeof provenanceBaseFor> = {
+// For the methods that take no market view.
+const viewlessProvenance: Pick<
+  Provenance,
+  "engineVersion" | "pricingModel" | "dataVersion" | "datasetNotes"
+> = {
   engineVersion: ENGINE_VERSION,
   pricingModel: pricingModelKind,
   dataVersion: null,
@@ -166,13 +173,13 @@ export const engine: Engine = {
     return Promise.resolve(
       computeExpectedRange(
         input,
-        input.source === "asset" ? provenanceBaseFor(input.view) : viewlessProvenanceBase,
+        input.source === "asset" ? provenanceBaseFor(input.view) : viewlessProvenance,
       ),
     );
   },
 
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
-    return Promise.resolve(computeProposeRebalance(input, viewlessProvenanceBase));
+    return Promise.resolve(computeProposeRebalance(input, viewlessProvenance));
   },
 
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>> {
@@ -195,6 +202,10 @@ export const engine: Engine = {
 
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
     return Promise.resolve(computeRankCompanies(input));
+  },
+
+  exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>> {
+    return Promise.resolve(computeExchangeRateReading(input, viewlessProvenance));
   },
 
   fillAt(input: FillAtInput): FillAt {

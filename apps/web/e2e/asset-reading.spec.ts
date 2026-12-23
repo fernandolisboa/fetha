@@ -1,4 +1,4 @@
-import { expect, test } from "./tour";
+import { closeTourOnceShown, expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
 
@@ -29,6 +29,8 @@ test("add an asset, open its page, see its reading and the next steps", async ({
 
   await row.getByRole("link", { name: TICKER }).click();
   await expect(page).toHaveURL(new RegExp(`/ativos/${TICKER}`));
+  // This page's own tour opens 600ms after load and would cover the last click.
+  await closeTourOnceShown(page);
 
   const reading = page.locator('[data-tour="asset-reading"]');
   await expect(reading).toBeVisible();
