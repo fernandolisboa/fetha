@@ -208,6 +208,25 @@ better, and on PTAX since 2017 the mix of 20 and 120 did too.
 - **Two methods, one per source.** Rejected: one rule and one output.
 - **The implied range as the only one.** Better informed when it exists, but PTAX and most assets have none.
 
+## On the screens and in the chat
+
+1. **Read live, never stored**, like the chart readings: `loadExpectedRange` reads everything the
+   ticker has plus its recent IV index points; `readExpectedExchangeRate` reads the stored PTAX. A
+   failed read logs and leaves the page without the range. Measured on 2,726 candles and 7,020
+   rates, without the database, the two cost about 160 ms and 80 ms of CPU cold, 75 ms and 35 ms
+   warm.
+2. **Panel "Faixa esperada"** on the asset page, under "Leitura do ativo" (not for a market index),
+   and on the exchange-rate page under "Médias e suportes". A horizon carries a date only on an
+   asset: PTAX follows Bacen's calendar, not B3's.
+3. **Chart.** Four lines from the last close through the 5, 10 and 20 sessions the B3 calendar
+   holds next, for PTAX too: narrow solid, wide dashed, `--greek-delta`, only the engine's points.
+   They count for the price scale, so they are never cut. No drawing when the calendar holds fewer
+   than 20 further sessions, when the last candle is not the reading's session, or on the nominal
+   price. The empty future sessions stay on the time axis when the lines are hidden, held by an
+   invisible series: without it the view moves when a line is removed.
+4. **Chat.** `read_expected_range`, over an asset or USDBRL/EURBRL, last in the tool list, with the
+   panel's sentences as facts; `chat@7` says when to use it and what never to conclude from it.
+
 ## Consequences
 
 - ADR-0013 gains `expectedRange`. `ENGINE_VERSION` does not move: nothing persisted changes shape.

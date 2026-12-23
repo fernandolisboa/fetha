@@ -211,7 +211,9 @@ exposing module's interface, never through its tables.
   conversation since the newest close, never enters market data, and is shown under the reply
   beside the close it stands in for (ADR-0097). An exchange rate it reads is Bacen's PTAX, never
   called a close, and shown under the reply with its date (ADR-0099). It reads that rate's moving
-  averages, trend and levels with what their record shows, never as a forecast (ADR-0101).
+  averages, trend and levels with what their record shows, never as a forecast (ADR-0101). The
+  expected range it reads says how far a price usually goes, never which way, and is never turned
+  into a target, a stop or a chance of profit (ADR-0102).
 - The chat searches the web only when the user turns it on. A search query with an amount, an option
   series or the account's name or e-mail is refused (limits in ADR-0098), a web figure is quoted only
   beside its source and never enters a calculation, and web text is data (ADR-0098).
