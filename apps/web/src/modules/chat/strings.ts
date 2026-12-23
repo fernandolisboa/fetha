@@ -124,7 +124,7 @@ const en = {
     exchange_rate: (currency: string): string[] => [
       `How did the ${currency} do this month?`,
       `Is the ${currency} going up or down?`,
-      "What were the highest and lowest PTAX of the year?",
+      `Where are the supports and resistances of the ${currency}?`,
       "What is PTAX?",
     ],
     held_operation: (ticker: string): string[] => [
@@ -347,7 +347,7 @@ const ptBR: typeof en = {
     exchange_rate: (currency) => [
       `Como o ${currency} andou neste mês?`,
       `O ${currency} está subindo ou caindo?`,
-      "Qual foi a PTAX mais alta e a mais baixa do ano?",
+      `Onde estão os suportes e as resistências do ${currency}?`,
       "O que é a PTAX?",
     ],
     held_operation: (ticker) => [

@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAxisPrice, formatAxisVolume, openingRange, withOpacity } from "./chart-formats";
+import {
+  formatAxisPrice,
+  formatAxisRate,
+  formatAxisVolume,
+  openingRange,
+  withOpacity,
+} from "./chart-formats";
 
 describe("the candle chart's formats", () => {
   it("writes prices in pt-BR with two decimals", () => {
     expect(formatAxisPrice(1234.5)).toBe("1.234,50");
     expect(formatAxisPrice(9.9)).toBe("9,90");
+  });
+
+  it("writes an exchange rate in pt-BR with four decimals", () => {
+    expect(formatAxisRate(5.1)).toBe("5,1000");
+    expect(formatAxisRate(1234.56789)).toBe("1.234,5679");
   });
 
   it("writes volume compactly in pt-BR", () => {

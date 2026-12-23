@@ -105,6 +105,18 @@ export {
 } from "./exchange-rate-match";
 export { exchangeRatePairSchema, type ExchangeRatePair } from "./adapters/bacen-sgs/schema";
 export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
+export { ExchangeRateChart } from "./components/exchange-rate-chart";
+export { ExchangeRateReadingPanel } from "./components/exchange-rate-reading-panel";
+export { readExchangeRates } from "./exchange-rate-reading";
+export {
+  distanceFrom,
+  levelsNearestFirst,
+  missingTrendSentence,
+  recordSentences,
+  trendSentences,
+  zonePositionSentence,
+  zoneSentence,
+} from "./exchange-rate-sentences";
 export {
   exchangeRateSeries,
   latestExchangeRate,
