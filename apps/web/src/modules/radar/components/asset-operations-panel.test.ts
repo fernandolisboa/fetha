@@ -155,8 +155,21 @@ describe("AssetOperationsAnswer", () => {
 
     expect(html).toContain("11 de 12 receitas conferidas");
     expect(html).toContain("Não deu para conferir (1)");
-    expect(html).toContain("por falta de dado");
+    expect(html).toContain("Não deu para conferir nenhuma receita hoje");
+    expect(html).toContain("não quer dizer que não haja operação");
     expect(html).not.toContain("Não valem hoje");
+  });
+
+  it("says a partial check may have missed an operation", () => {
+    const html = answer({
+      ...operations,
+      holding: [],
+      heldButOut: [],
+      notEvaluable: operations.notHolding,
+    });
+
+    expect(html).toContain("Uma ficou sem conferir");
+    expect(html).toContain("pode haver uma operação que eu não consigo ver");
   });
 
   it("does not say no recipe holds when one held and was left out", () => {

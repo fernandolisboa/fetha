@@ -106,8 +106,9 @@ function RegistryNotice({ since }: { since: AssetOperations["registryBehindSince
   );
 }
 
-function noneText({ heldButOut, notEvaluable }: AssetOperations): string {
+function noneText({ heldButOut, notHolding, notEvaluable }: AssetOperations): string {
   if (heldButOut.length > 0) return strings.noneToSetUp;
+  if (notEvaluable.length > 0 && notHolding.length === 0) return strings.nothingChecked;
   if (notEvaluable.length > 0) return strings.noneChecked(notEvaluable.length);
   return strings.noneHolds;
 }

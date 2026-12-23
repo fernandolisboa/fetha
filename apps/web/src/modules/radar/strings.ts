@@ -325,7 +325,9 @@ const en = {
       "No recipe holds today, and not entering is an answer too. See what failed in the list below.",
     noneToSetUp: "No operation can be set up today. See below what was left out and why.",
     noneChecked: (missing: number) =>
-      `None of the recipes that could be checked holds today. ${String(missing)} could not be checked, for want of data.`,
+      `None of the recipes that could be checked holds today. ${String(missing)} could not be checked, for want of data, so there may be an operation I cannot see.`,
+    nothingChecked:
+      "No recipe could be checked today, for want of data. That does not mean there is no operation, only that I cannot tell.",
     heldButOutTitle: "The rule holds, but it was left out",
     reasons: {
       unpriced: "some leg has no series or no price at this close",
@@ -710,8 +712,10 @@ const ptBR = {
       "Nenhuma operação pode ser montada hoje. Veja abaixo o que ficou de fora e por quê.",
     noneChecked: (missing: number) =>
       missing === 1
-        ? "Nenhuma das receitas que deu para conferir vale hoje. Uma ficou sem conferir, por falta de dado."
-        : `Nenhuma das receitas que deu para conferir vale hoje. ${String(missing)} ficaram sem conferir, por falta de dado.`,
+        ? "Nenhuma das receitas que deu para conferir vale hoje. Uma ficou sem conferir, por falta de dado, então pode haver uma operação que eu não consigo ver."
+        : `Nenhuma das receitas que deu para conferir vale hoje. ${String(missing)} ficaram sem conferir, por falta de dado, então pode haver uma operação que eu não consigo ver.`,
+    nothingChecked:
+      "Não deu para conferir nenhuma receita hoje, por falta de dado. Isso não quer dizer que não haja operação, só que eu não consigo dizer.",
     heldButOutTitle: "A regra vale, mas ficaram de fora",
     reasons: {
       unpriced: "falta série ou preço para alguma perna neste fechamento",
