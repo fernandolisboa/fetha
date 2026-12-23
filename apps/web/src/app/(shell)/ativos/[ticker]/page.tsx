@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { candleForms, type CandleForm } from "@fetha/engine";
+import { candleForms, chartReadingKinds, type CandleForm } from "@fetha/engine";
 import { tickerSchema } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
@@ -8,12 +8,19 @@ import { getDb } from "@/db/client";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { requireUser } from "@/modules/auth";
-import { ChatPanelButton } from "@/modules/chat";
+import {
+  ASK_PARAMETER,
+  ChartReadingsPanel,
+  loadChartOutcomes,
+  loadChartReadings,
+  readingQuestion,
+  ReadingsChart,
+} from "@/modules/chart-readings";
+import { AskAboutButton, ChatPanelButton } from "@/modules/chat";
 import { CompanyFundamentalsPanel, loadTickerFundamentals } from "@/modules/fundamentals";
 import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
-  CandleChart,
   CandleFormToggle,
   CompanyFilingsList,
   companyFilingsForInstrument,
@@ -51,11 +58,11 @@ export default async function InstrumentPage({
   searchParams,
 }: {
   params: Promise<{ ticker: string }>;
-  searchParams: Promise<{ form?: string }>;
+  searchParams: Promise<{ form?: string; [ASK_PARAMETER]?: string | string[] }>;
 }) {
   await requireUser();
   const { ticker: rawTicker } = await params;
-  const { form: rawForm } = await searchParams;
+  const { form: rawForm, [ASK_PARAMETER]: asked } = await searchParams;
   const parsedTicker = tickerSchema.safeParse(rawTicker.toUpperCase());
   if (!parsedTicker.success) {
     notFound();
@@ -63,6 +70,7 @@ export default async function InstrumentPage({
   const ticker = parsedTicker.data;
   const form = resolveForm(rawForm);
   const isIndex = isMarketIndex(ticker);
+  const askedKind = isIndex ? undefined : chartReadingKinds.find((kind) => kind === asked);
 
   const db = getDb();
   // An index maps to no company and can hold no strategy (ADR-0062): these four
@@ -77,6 +85,8 @@ export default async function InstrumentPage({
     onWatchlist,
     hasActiveStrategy,
     fundamentals,
+    chartReadings,
+    chartOutcomes,
   ] = await Promise.all([
     latestCandle(db, ticker),
     loadCandleSeries(db, ticker, form),
@@ -86,6 +96,8 @@ export default async function InstrumentPage({
     isOnMyWatchlist(ticker),
     isIndex ? Promise.resolve(false) : hasMyActiveDailyStrategy(),
     isIndex ? Promise.resolve(null) : loadTickerFundamentals(db, ticker),
+    isIndex ? Promise.resolve(null) : loadChartReadings(db, ticker),
+    isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
   ]);
   const preferences = await getPreferences();
 
@@ -118,7 +130,12 @@ export default async function InstrumentPage({
           (lastClose || !isIndex) && (
             <div className="flex flex-wrap items-center gap-2">
               {!isIndex && <CandleFormToggle ticker={ticker} form={form} />}
-              {lastClose && <ChatPanelButton subject={{ kind: "asset", ticker }} />}
+              {lastClose && (
+                <ChatPanelButton
+                  subject={{ kind: "asset", ticker }}
+                  initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
+                />
+              )}
             </div>
           )
         }
@@ -159,10 +176,22 @@ export default async function InstrumentPage({
                     }))}
                   />
                 ) : (
-                  <CandleChart candles={seriesResult.value.candles} />
+                  <ReadingsChart
+                    ticker={ticker}
+                    form={form}
+                    candles={seriesResult.value.candles}
+                    readings={chartReadings}
+                  />
                 )}
               </Panel>
             </div>
+            {!isIndex && (
+              <ChartReadingsPanel
+                readings={chartReadings}
+                outcomes={chartOutcomes}
+                ask={lastClose ? (question) => <AskAboutButton question={question} /> : undefined}
+              />
+            )}
             <div data-tour="asset-reading">
               <Panel title={t.reading.title}>
                 <AssetReadingPanel reading={reading} isIndex={isIndex} />

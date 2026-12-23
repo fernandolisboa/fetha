@@ -18,7 +18,7 @@ export interface ReplyCheckInput {
 }
 
 export type ReplyCheck =
-  { ok: true; reply: string; usedReplayedFacts: boolean } | ({ ok: false } & ChatReplyProblems);
+  { ok: true; reply: string; replayedFigures: string[] } | ({ ok: false } & ChatReplyProblems);
 
 const NOTHING_USED = /[ \t]*\[sem web\]/gi;
 
@@ -34,7 +34,7 @@ export function checkReply({ reply, trusted, sources }: ReplyCheckInput): ReplyC
   const shown = (source: StoredWebSource) => [source.passages, source.updatedAt];
   const uncitedFigures = new Set<string>();
   const needSource = new Set<string>();
-  let usedReplayedFacts = false;
+  const replayedFigures = new Set<string>();
 
   for (const line of reply.split("\n")) {
     const marked = markedSourceIds(line).flatMap((id) => {
@@ -44,7 +44,7 @@ export function checkReply({ reply, trusted, sources }: ReplyCheckInput): ReplyC
     const fresh = uncited(line, { known: trusted.known, read: trusted.read, marked });
     if (fresh.length === 0) continue;
     const missing = uncited(line, { ...trusted, marked });
-    usedReplayedFacts ||= missing.length < fresh.length;
+    for (const figure of fresh) if (!missing.includes(figure)) replayedFigures.add(figure);
     for (const figure of missing) {
       const elsewhere = uncited(figure, { all: sources.map(shown) }).length === 0;
       (elsewhere ? needSource : uncitedFigures).add(figure);
@@ -57,7 +57,11 @@ export function checkReply({ reply, trusted, sources }: ReplyCheckInput): ReplyC
   const noSource = sources.length > 0 && marked.length === 0 && !saysNothingUsed;
 
   if (uncitedFigures.size + needSource.size + unknownSources.length === 0 && !noSource) {
-    return { ok: true, reply: reply.replace(NOTHING_USED, "").trim(), usedReplayedFacts };
+    return {
+      ok: true,
+      reply: reply.replace(NOTHING_USED, "").trim(),
+      replayedFigures: [...replayedFigures],
+    };
   }
   return {
     ok: false,

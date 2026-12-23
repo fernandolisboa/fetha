@@ -45,6 +45,8 @@ export function matchStructure<Leg extends MatchableLeg>(
   structures: readonly Structure[],
   legs: readonly Leg[],
 ): { structure: Structure; legs: Leg[] } | null {
+  // Permutations grow with the factorial of the legs, and a held operation may have any number.
+  if (!structures.some((structure) => structure.legs.length === legs.length)) return null;
   const orders = permutations(legs);
   for (const structure of structures) {
     if (structure.legs.length !== legs.length) continue;

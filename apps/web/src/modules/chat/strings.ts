@@ -1,9 +1,26 @@
-import type { ChatFailureReason, ChatProgressStep, ChatRefusalCode, ChatToolName } from "./types";
+import type {
+  ChatFailureReason,
+  ChatProgressStep,
+  ChatRefusalCode,
+  ChatSubject,
+  ChatSubjectKind,
+  ChatToolName,
+} from "./types";
 
 export type ChatNoticeCode = ChatRefusalCode | "send_failed" | "open_failed";
 
 const en = {
   button: "Ask Fetha",
+  askAbout: "Ask about this",
+  askAboutSubject: (subject: string, detail: string) => `Ask Fetha about ${subject}, ${detail}`,
+  subjectLabel: {
+    asset: (ticker: string) => ticker,
+    option: (ticker: string) => ticker,
+    held_operation: (ticker: string) => `${ticker} · open operation`,
+    contemplated_operation: (ticker: string) => `${ticker} · operation under study`,
+    suggestion: (ticker: string) => `${ticker} · suggestion`,
+    draft_operation: (ticker: string) => `${ticker} · operation on screen`,
+  } satisfies Record<ChatSubjectKind, (ticker: string) => string>,
   title: "New conversation",
   close: "Close",
   subject: (ticker: string) => `About ${ticker}`,
@@ -36,6 +53,8 @@ const en = {
   quota: (used: number, cap: number) => `${String(used)} of ${String(cap)} questions this month`,
   otherSubject: (conversation: string, screen: string) =>
     `This conversation is about ${conversation}, not ${screen}, which is on screen. New questions here stay about ${conversation}.`,
+  otherSameLabel: (label: string) =>
+    `This conversation is about another ${label}, not the one on screen. New questions here stay about the other one.`,
   otherSubjectAction: (screen: string) => `New conversation about ${screen}`,
   loading: "Loading the conversation",
   loadFailed: "Couldn't open the chat.",
@@ -47,6 +66,14 @@ const en = {
   tickerSession: (ticker: string, date: string) => `${ticker}: ${date} trading session`,
   read: (what: string) => `Read: ${what}`,
   answeredBy: (model: string) => `Model: ${model}`,
+  typedPrices: (count: number, list: string) =>
+    `${count === 1 ? "Price you typed" : "Prices you typed"}: ${list}`,
+  estimatedPrices: (count: number, list: string) =>
+    `${count === 1 ? "Price" : "Prices"} estimated by Fetha with the volatility of the last close: ${list}`,
+  assumedPrice: (ticker: string, price: string, close: string) => `${ticker} ${price} (${close})`,
+  closeOf: (date: string, price: string) => `close of ${date}: ${price}`,
+  noClose: "no close in Fetha",
+  points: (value: string) => `${value} points`,
   openBuilder: (structure: string) =>
     `Build in the simulator: ${structure.charAt(0).toLowerCase()}${structure.slice(1)}`,
   lost: "Couldn't load the answer.",
@@ -70,6 +97,30 @@ const en = {
       `What has to happen for ${ticker} to make money?`,
       `Is the price of ${ticker} high or low?`,
     ],
+    held_operation: (ticker: string): string[] => [
+      "Is it worth getting out now?",
+      "How much can I still lose until expiry?",
+      `${ticker} is at [price]: what changes?`,
+      "What if I roll it to next month?",
+    ],
+    contemplated_operation: (ticker: string): string[] => [
+      "Is it worth opening now?",
+      "How much can I make and lose?",
+      "What has to happen for it to make money?",
+      `${ticker} is at [price]: what changes?`,
+    ],
+    suggestion: (ticker: string): string[] => [
+      "Does this suggestion still make sense?",
+      "How much can I lose if it goes wrong?",
+      "Explain this operation to me in plain words.",
+      `${ticker} is at [price]: what changes?`,
+    ],
+    draft_operation: (ticker: string): string[] => [
+      "Explain this operation to me in plain words.",
+      "How much can I make and lose?",
+      "Which variation would lower the maximum loss?",
+      `${ticker} is at [price]: what changes?`,
+    ],
   },
   web: {
     toggle: "Search the web",
@@ -81,11 +132,16 @@ const en = {
     unused: "The answer used nothing the search found.",
     open: (site: string, title: string) => `${site}: ${title} (opens in a new tab)`,
   },
+  // The part of a suggested question the investor types over.
+  pricePlaceholder: "[price]",
   disclaimer:
     "Answers use Fetha's closing data, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question goes to the AI provider (Anthropic) using your key.",
+  operationDisclaimer:
+    "Answers use Fetha's closing data, or the prices you type, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question and the operation's data go to the AI provider (Anthropic) using your key.",
   composer: {
     label: "Your question",
     placeholder: (ticker: string) => `Ask about ${ticker}`,
+    operationPlaceholder: "Ask about this operation",
     hint: "Enter sends, Shift+Enter new line",
     send: "Send",
     count: (used: number, max: number) => `${String(used)}/${String(max)}`,
@@ -104,6 +160,9 @@ const en = {
     price_structure: (ticker: string) => `Computing the payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `Reading filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `Reading the fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `Reading the chart of ${ticker}`,
+    read_operation: () => "Reading the operation",
+    compare_operation: () => "Comparing with the variation",
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
   reads: {
     read_asset: (ticker: string) => `the reading of ${ticker}`,
@@ -114,6 +173,9 @@ const en = {
     price_structure: (ticker: string) => `payoff of ${ticker}`,
     read_filings_and_news: (ticker: string) => `filings and news of ${ticker}`,
     read_fundamentals: (ticker: string) => `fundamentals of ${ticker}`,
+    read_chart_readings: (ticker: string) => `chart readings of ${ticker}`,
+    read_operation: (ticker: string) => `the operation on ${ticker}`,
+    compare_operation: (ticker: string) => `the comparison with a variation on ${ticker}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
   failures: {
     refusal: "The model declined to answer this question. Try asking it another way.",
@@ -130,7 +192,9 @@ const en = {
     unauthenticated: "Your session ended. Sign in again.",
     terms_required: "Accept the new terms of use before asking.",
     invalid: "The question could not be sent. Check the text.",
-    not_found: "This asset or conversation no longer exists.",
+    not_found: "This item or conversation no longer exists.",
+    subject_gone:
+      "The operation in this conversation was closed or no longer exists. You can still read the conversation; to ask something else, start a new one.",
     own_key_missing: "To ask Fetha, save your Anthropic key.",
     own_key_unreadable: "Your saved key can no longer be read. Save it again.",
     model_unavailable: "This model is no longer available. Choose another one.",
@@ -151,6 +215,16 @@ const en = {
 
 const ptBR: typeof en = {
   button: "Perguntar ao Fetha",
+  askAbout: "Perguntar sobre isso",
+  askAboutSubject: (subject, detail) => `Perguntar ao Fetha sobre ${subject}, ${detail}`,
+  subjectLabel: {
+    asset: (ticker) => ticker,
+    option: (ticker) => ticker,
+    held_operation: (ticker) => `${ticker} · operação aberta`,
+    contemplated_operation: (ticker) => `${ticker} · operação em estudo`,
+    suggestion: (ticker) => `${ticker} · sugestão`,
+    draft_operation: (ticker) => `${ticker} · operação na tela`,
+  },
   title: "Nova conversa",
   close: "Fechar",
   subject: (ticker) => `Sobre ${ticker}`,
@@ -183,6 +257,8 @@ const ptBR: typeof en = {
   quota: (used, cap) => `${String(used)} de ${String(cap)} perguntas neste mês`,
   otherSubject: (conversation, screen) =>
     `Esta conversa é sobre ${conversation}, e não sobre ${screen}, que está na tela. Novas perguntas aqui continuam sendo sobre ${conversation}.`,
+  otherSameLabel: (label) =>
+    `Esta conversa é sobre outro item (também ${label}), e não o que está na tela. Novas perguntas aqui continuam sendo sobre o outro.`,
   otherSubjectAction: (screen) => `Nova conversa sobre ${screen}`,
   loading: "Carregando a conversa",
   loadFailed: "Não deu para abrir o chat.",
@@ -194,6 +270,14 @@ const ptBR: typeof en = {
   tickerSession: (ticker, date) => `${ticker}: pregão de ${date}`,
   read: (what) => `Consultou: ${what}`,
   answeredBy: (model) => `Modelo: ${model}`,
+  typedPrices: (count, list) =>
+    `${count === 1 ? "Preço que você digitou" : "Preços que você digitou"}: ${list}`,
+  estimatedPrices: (count, list) =>
+    `${count === 1 ? "Preço estimado" : "Preços estimados"} pelo Fetha com a volatilidade do último fechamento: ${list}`,
+  assumedPrice: (ticker, price, close) => `${ticker} ${price} (${close})`,
+  closeOf: (date, price) => `fechamento de ${date}: ${price}`,
+  noClose: "sem fechamento no Fetha",
+  points: (value) => `${value} pontos`,
   openBuilder: (structure) =>
     `Montar no simulador: ${structure.charAt(0).toLocaleLowerCase("pt-BR")}${structure.slice(1)}`,
   lost: "Não deu para carregar a resposta.",
@@ -217,6 +301,30 @@ const ptBR: typeof en = {
       `O que precisa acontecer para ${ticker} dar lucro?`,
       `O preço de ${ticker} está caro ou barato?`,
     ],
+    held_operation: (ticker) => [
+      "Vale a pena sair agora?",
+      "Quanto posso perder daqui até o vencimento?",
+      `${ticker} está a [preço]: como fica?`,
+      "E se eu rolar para o próximo mês?",
+    ],
+    contemplated_operation: (ticker) => [
+      "Vale a pena montar agora?",
+      "Quanto posso ganhar e perder?",
+      "O que precisa acontecer para dar lucro?",
+      `${ticker} está a [preço]: como fica?`,
+    ],
+    suggestion: (ticker) => [
+      "Essa sugestão ainda faz sentido?",
+      "Quanto posso perder se der errado?",
+      "Me explique essa operação em palavras simples.",
+      `${ticker} está a [preço]: como fica?`,
+    ],
+    draft_operation: (ticker) => [
+      "Me explique essa operação em palavras simples.",
+      "Quanto posso ganhar e perder?",
+      "Que mudança diminuiria a perda máxima?",
+      `${ticker} está a [preço]: como fica?`,
+    ],
   },
   web: {
     toggle: "Buscar na web",
@@ -228,11 +336,15 @@ const ptBR: typeof en = {
     unused: "A resposta não usou nada do que a busca encontrou.",
     open: (site, title) => `${site}: ${title} (abre em nova aba)`,
   },
+  pricePlaceholder: "[preço]",
   disclaimer:
     "As respostas usam os dados de fechamento do Fetha (e páginas da web, se você ligar a busca) e podem estar erradas. A decisão é sua. Sua pergunta vai para o provedor de IA (Anthropic), usando a sua chave.",
+  operationDisclaimer:
+    "As respostas usam os dados de fechamento do Fetha, ou os preços que você digitar (e páginas da web, se você ligar a busca), e podem estar erradas. A decisão é sua. Sua pergunta e os dados da operação vão para o provedor de IA (Anthropic), usando a sua chave.",
   composer: {
     label: "Sua pergunta",
     placeholder: (ticker) => `Pergunte sobre ${ticker}`,
+    operationPlaceholder: "Pergunte sobre esta operação",
     hint: "Enter envia, Shift+Enter quebra linha",
     send: "Enviar",
     count: (used, max) => `${String(used)}/${String(max)}`,
@@ -251,6 +363,9 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `Calculando o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `Lendo comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `Lendo os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `Lendo o gráfico de ${ticker}`,
+    read_operation: () => "Lendo a operação",
+    compare_operation: () => "Comparando com a variação",
   },
   reads: {
     read_asset: (ticker) => `a leitura de ${ticker}`,
@@ -261,6 +376,9 @@ const ptBR: typeof en = {
     price_structure: (ticker) => `o payoff de ${ticker}`,
     read_filings_and_news: (ticker) => `os comunicados e notícias de ${ticker}`,
     read_fundamentals: (ticker) => `os fundamentos de ${ticker}`,
+    read_chart_readings: (ticker) => `as leituras do gráfico de ${ticker}`,
+    read_operation: (ticker) => `a operação em ${ticker}`,
+    compare_operation: (ticker) => `a comparação com uma variação em ${ticker}`,
   },
   failures: {
     refusal: "O modelo se recusou a responder essa pergunta. Tente perguntar de outro jeito.",
@@ -277,7 +395,9 @@ const ptBR: typeof en = {
     unauthenticated: "Sua sessão terminou. Entre novamente.",
     terms_required: "Aceite os novos termos de uso antes de perguntar.",
     invalid: "Não deu para enviar a pergunta. Confira o texto.",
-    not_found: "Este ativo ou esta conversa não existe mais.",
+    not_found: "Este item ou esta conversa não existe mais.",
+    subject_gone:
+      "A operação desta conversa foi encerrada ou não existe mais. Você ainda pode ler a conversa; para perguntar outra coisa, comece uma nova.",
     own_key_missing: "Para perguntar ao Fetha, cadastre a sua chave da Anthropic.",
     own_key_unreadable: "Não conseguimos mais ler a chave salva. Cadastre-a de novo.",
     model_unavailable: "Esse modelo não está mais disponível. Escolha outro.",
@@ -298,3 +418,7 @@ const ptBR: typeof en = {
 
 export const chatStrings = { en, ptBR } as const;
 export const t = chatStrings.ptBR;
+
+export function subjectLabel({ kind, ticker }: ChatSubject): string {
+  return t.subjectLabel[kind](ticker);
+}

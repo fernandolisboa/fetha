@@ -36,6 +36,7 @@ const refusalStatuses: Record<ChatRefusalCode, number> = {
   terms_required: 403,
   invalid: 400,
   not_found: 404,
+  subject_gone: 410,
   own_key_missing: 409,
   own_key_unreadable: 409,
   model_unavailable: 409,

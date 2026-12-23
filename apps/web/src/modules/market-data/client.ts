@@ -21,3 +21,4 @@ export { ibovespa, isMarketIndex } from "./market-index";
 // safe for a client component that needs exchangeRate.pairLabel (#305).
 export { t as marketDataT } from "./strings";
 export { AssetReadingChips } from "./components/asset-reading";
+export { CandleChart, type CandleDrawing } from "./components/candle-chart";

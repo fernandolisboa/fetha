@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -20,8 +20,10 @@ function progressText({ step, ticker }: ProgressLine): string {
 export function ChatLog({
   chat,
   composerRef,
+  decision,
 }: {
   chat: Chat;
+  decision?: ReactNode;
   composerRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { exchanges, progress, lost } = chat.state;
@@ -29,6 +31,8 @@ export function ChatLog({
   const lastId = exchanges.at(-1)?.id;
   const lastStatus = exchanges.at(-1)?.state.status;
   const steps = lastId === undefined ? 0 : (progress[lastId]?.length ?? 0);
+
+  const lastAnsweredId = exchanges.findLast((item) => item.state.status === "answered")?.id;
 
   // The top of the newest exchange, so a long reply is read from its start.
   useEffect(() => {
@@ -49,6 +53,7 @@ export function ChatLog({
           </p>
           <Answer
             exchange={exchange}
+            decision={exchange.id === lastAnsweredId ? decision : null}
             progress={progress[exchange.id] ?? []}
             lost={lost[exchange.id] ?? false}
             onReload={() => {
@@ -67,12 +72,14 @@ export function ChatLog({
 
 function Answer({
   exchange,
+  decision,
   progress,
   lost,
   onReload,
   onRetry,
 }: {
   exchange: ChatExchange;
+  decision: ReactNode;
   progress: ProgressLine[];
   lost: boolean;
   onReload: () => void;
@@ -138,7 +145,7 @@ function Answer({
         <div className="flex flex-col items-start gap-2">
           <span className="sr-only">{`${t.fetha}: `}</span>
           <ReplyText text={state.reply} sources={state.web.sources} />
-          <AnswerFooter state={state} />
+          <AnswerFooter state={state} decision={decision} />
         </div>
       );
   }

@@ -29,7 +29,7 @@ function check(reply: string, overrides: Partial<ReplyCheckInput> = {}) {
 
 const inView = (reply: string) => check(reply, { sources });
 
-const ok = (reply: string) => ({ ok: true, reply, usedReplayedFacts: false });
+const ok = (reply: string) => ({ ok: true, reply, replayedFigures: [] });
 const problems = {
   ok: false,
   uncitedFigures: [],
@@ -86,7 +86,7 @@ describe("checkReply", () => {
     expect(check("Fechou a R$ 9,00.", { trusted })).toEqual({
       ok: true,
       reply: "Fechou a R$ 9,00.",
-      usedReplayedFacts: true,
+      replayedFigures: ["9,00"],
     });
   });
 

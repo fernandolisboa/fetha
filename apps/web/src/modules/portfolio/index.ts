@@ -6,6 +6,20 @@ export {
   type SaveOperationActionResult,
 } from "./operations-actions";
 export { priceOperationNow } from "./price-now";
+export {
+  readHeldOperationNow,
+  readOperationNow,
+  type HeldOperationReadingResult,
+  type OperationReading,
+  type OperationReadingFailure,
+  type OperationReadingResult,
+  type ReadPrice,
+  type TypedPrice,
+} from "./operation-reading";
+export type { EntryPayoff } from "./entry-payoff";
+export { mixesMoments } from "./typed-prices";
+export { getMyRollChain } from "./roll/roll-chain-queries";
+export type { RollChainRow } from "./roll/roll-chain";
 export { RiskNotice } from "./builder/risk-notice";
 export { DEFAULT_RISK_PROFILE } from "./default-risk-profile";
 export { riskLimitCentavos } from "./risk-limit";

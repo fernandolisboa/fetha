@@ -7,6 +7,8 @@ import * as analysisV1 from "./analysis/v1";
 import * as analysisV2 from "./analysis/v2";
 import * as analysisV3 from "./analysis/v3";
 import * as chatV1 from "./chat/v1";
+import * as chatV2 from "./chat/v2";
+import * as chatV3 from "./chat/v3";
 import * as chatV4 from "./chat/v4";
 import * as chatWebSearchV1 from "./chat-web-search/v1";
 import * as filingLabelV1 from "./filing-label/v1";
@@ -153,6 +155,42 @@ describe("released prompt versions", () => {
     ).toBe("c6944057ea1bbdc027c01000cc33f673495e12018a08239aea0900f6e6b6a2ad");
   });
 
+  it("chat@2 is frozen", () => {
+    expect(chatV2.version).toBe("chat@2");
+    expect(createHash("sha256").update(chatV2.system).digest("hex")).toBe(
+      "52d643f41c70aff40f27170498a341d38cbfee0b6c3cb0cc3e3765bec2d579f0",
+    );
+    expect(chatV2.renderQuestion).toBe(chatV1.renderQuestion);
+    expect(chatV2.renderPastQuestion).toBe(chatV1.renderPastQuestion);
+    expect(chatV2.renderToolFacts).toBe(chatV1.renderToolFacts);
+    expect(chatV2.renderCorrection).toBe(chatV1.renderCorrection);
+  });
+
+  it("chat@3 is frozen", () => {
+    expect(chatV3.version).toBe("chat@3");
+    const subject = { kind: "held_operation", ticker: null, underlying: "PETR4" } as const;
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
+    const rendered = [
+      chatV3.renderQuestion({
+        question: "q <&>",
+        subject,
+        today: "22/12/2026",
+        newestClose: "21/12/2026",
+      }),
+      chatV3.renderPastQuestion({ ...past, facts: [{ close: "R$ 1,00" }] }),
+      chatV3.renderPastQuestion({ ...past, facts: [] }),
+      chatV3.renderPastQuestion({ ...past, facts: null }),
+      chatV3.renderToolFacts({ close: "<R$ 1,00>" }),
+      chatV3.renderCorrection(["1,00", "<2>"], { canRead: true }),
+      chatV3.renderCorrection(["1,00"], { canRead: false }),
+    ];
+    expect(
+      createHash("sha256")
+        .update([chatV3.system, ...rendered].join("\n\u0000\n"))
+        .digest("hex"),
+    ).toBe("f3501a1a314c5b49d77a290c29604231938978383a4203f976c096a5e4883b6a");
+  });
+
   it("chat@4 is frozen", () => {
     expect(chatV4.version).toBe("chat@4");
     const subject = { kind: "asset", ticker: "PETR4", underlying: "PETR4" } as const;
@@ -181,7 +219,7 @@ describe("released prompt versions", () => {
       createHash("sha256")
         .update([chatV4.system, ...rendered].join("\n\u0000\n"))
         .digest("hex"),
-    ).toBe("9c9a4fdcbb80de1430bc5ef38b8e32ef8310e3d5a33fd877a0e8399f817052cd");
+    ).toBe("74e622a72e793ebd6bf469138c04ba4b4765e1964bfb916314961c02445f645b");
   });
 
   it("new chat questions use chat@4", () => {

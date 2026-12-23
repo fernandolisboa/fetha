@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 
 import { t, type ChatNoticeCode } from "./strings";
+import { subjectKey } from "./subject-key";
 import {
   MAX_CONVERSATION_EXCHANGES,
   MAX_QUESTION_CHARS,
@@ -50,6 +51,7 @@ export interface PanelState {
 
 export type PanelEvent =
   | { type: "opened" }
+  | { type: "screen_changed"; screen: ChatSubject }
   | { type: "panel_loaded"; data: ChatPanelData }
   | { type: "panel_failed" }
   | { type: "new_conversation" }
@@ -61,6 +63,7 @@ export type PanelEvent =
   | { type: "model_selected"; id: string }
   | { type: "draft_changed"; value: string }
   | { type: "web_search_toggled"; on: boolean }
+  | { type: "question_suggested"; question: string }
   | { type: "asked"; localId: string; question: string; at: Date }
   | {
       type: "accepted";
@@ -122,7 +125,19 @@ function blankConversation(state: PanelState): PanelState {
   };
 }
 
+// A draft on screen replaces the one a conversation was started with (docs/adr/0097 section 1).
+function adopted(state: PanelState, subject: ChatSubject): ChatSubject {
+  return subjectKey(subject) === subjectKey(state.screen) ? state.screen : subject;
+}
+
 const isPending = (exchange: ChatExchange) => exchange.state.status === "pending";
+
+function draftWith(draft: string, question: string): string {
+  if (draft.trim() === "") return question;
+  if (draft.includes(question)) return draft;
+  const joined = `${draft}\n${question}`;
+  return joined.length > MAX_QUESTION_CHARS ? draft : joined;
+}
 
 function withoutExchange(state: PanelState, localId: string, notice: ChatNoticeCode): PanelState {
   const dropped = state.exchanges.find((exchange) => exchange.id === localId);
@@ -163,6 +178,10 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       const next = state.exchanges.some(isPending) ? state : blankConversation(state);
       return { ...next, load: "loading" };
     }
+    case "screen_changed": {
+      const same = subjectKey(state.subject) === subjectKey(event.screen);
+      return { ...state, screen: event.screen, subject: same ? event.screen : state.subject };
+    }
     case "panel_loaded": {
       const { data } = event;
       const models = data.status === "ready" ? data.models : [];
@@ -192,7 +211,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
         opening: null,
         conversationId: conversation.id,
         title: conversation.title,
-        subject: conversation.subject,
+        subject: adopted(state, conversation.subject),
         exchanges: conversation.exchanges,
         cost: conversation.cost,
         modelId: offered ? conversation.modelOptionId : state.modelId,
@@ -222,6 +241,12 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       return { ...state, draft: event.value };
     case "web_search_toggled":
       return { ...state, webSearch: event.on };
+    case "question_suggested": {
+      const elsewhere =
+        subjectKey(state.subject) !== subjectKey(state.screen) && !state.exchanges.some(isPending);
+      const next = elsewhere ? { ...blankConversation(state), draft: state.draft } : state;
+      return { ...next, draft: draftWith(next.draft, event.question) };
+    }
     case "asked":
       return {
         ...state,
@@ -253,7 +278,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
         conversations,
         conversationId: event.conversation.id,
         title: event.conversation.title,
-        subject: event.conversation.subject,
+        subject: adopted(state, event.conversation.subject),
       };
     }
     case "progressed": {
@@ -319,7 +344,9 @@ function formatCost({ estimatedUsd, partial }: ChatCost): string | null {
 
 export function panelView(state: PanelState) {
   const pending = state.exchanges.some(isPending);
-  const onScreen = (item: ChatConversationSummary) => item.subject.ticker === state.screen.ticker;
+  const screenKey = subjectKey(state.screen);
+  const onScreen = (item: ChatConversationSummary) => subjectKey(item.subject) === screenKey;
+  const aboutScreen = subjectKey(state.subject) === screenKey;
   const blocked: ChatBlock | null =
     state.setup ??
     (state.quota && state.quota.used >= state.quota.cap
@@ -335,7 +362,8 @@ export function panelView(state: PanelState) {
       ...state.conversations.filter(onScreen),
       ...state.conversations.filter((item) => !onScreen(item)),
     ],
-    foreignTicker: state.subject.ticker === state.screen.ticker ? null : state.subject.ticker,
+    aboutScreen,
+    foreign: aboutScreen ? null : state.subject,
     cost: state.cost === null ? null : formatCost(state.cost),
     canSend:
       state.load === "ready" &&

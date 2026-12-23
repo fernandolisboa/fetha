@@ -687,7 +687,16 @@ export async function seedUserFootprint(
   const conversation = only(
     await db
       .insert(chatConversations)
-      .values({ userId, subjectKind: "asset", subjectTicker: "PETR4", title: "footprint" })
+      .values({
+        userId,
+        subjectKind: "draft_operation",
+        subjectTicker: "PETR4",
+        subjectDraft: {
+          legs: [{ role: "stock", side: "buy", ticker: "PETR4", quantity: 100 }] as never,
+          recipeId: null,
+        },
+        title: "footprint",
+      })
       .returning({ id: chatConversations.id }),
   );
   const usage = only(
@@ -705,6 +714,9 @@ export async function seedUserFootprint(
     status: "answered",
     reply: "footprint",
     webSearches: [{ query: "footprint", sources: [] }],
+    assumedPrices: [
+      { ticker: "PETR4", price: decimalStringSchema.parse("38.2"), origin: "typed", close: null },
+    ],
     promptVersion: "footprint",
     modelOptionId: "footprint",
   });

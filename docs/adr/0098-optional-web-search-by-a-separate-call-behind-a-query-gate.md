@@ -70,9 +70,11 @@ per 1,000 searches plus tokens, on the user's key). Four facts of its documentat
    before the reply is shown). A failure gets ADR-0095's one correction, then ends as `unverified`.
    The app turns markers into links to the stored address: the model never writes one.
 
-7. **No engine input comes from the web.** No chat tool takes a price, a rate or any market figure
-   from the model; a test lists the numbers they do take (quantities and indicator lengths). A tool
-   that ever takes one must require it to be in the user's own message.
+7. **No engine input comes from the web.** The numbers the tools take from the model are quantities
+   and indicator lengths, which a test lists. The one market figure they take is a price, and only
+   when the investor wrote it in a question of the conversation (ADR-0097), so a price found on the
+   web, or repeated by the model in a reply, is refused. A tool that ever takes another must hold it
+   to the same rule.
 
 8. **Limits and cost.** Three searches a question, each at most one provider search (a paused turn
    is continued only while no search was billed), inside ADR-0095's rounds, calls and deadline. The

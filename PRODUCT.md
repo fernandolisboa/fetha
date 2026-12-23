@@ -113,9 +113,11 @@ has saved a key; the command search and the forex lessons in Aprender link to it
    Studio) and theme (Instrumento, Terminal, Amplo, Grafite, Ouro Negro, Fósforo, Papel), sharing, data export, account deletion.
 10. Forex desk (`/forex`): pairs with their readings, the study account, the reference strategies
     and their pages, the risk notice.
-11. Chat panel ("Perguntar ao Fetha") on the asset and option pages: a conversation about what is on
-    screen, answered with the engine's figures at the latest close, billed to the user's own AI key.
-    With "Buscar na web" turned on, it may also read a list of trusted sites and links what it used.
+11. Chat panel ("Perguntar ao Fetha") on assets, options and operations (held, saved or planned,
+    suggested, or still in the builder): a conversation about what is on screen, answered with the
+    engine's figures at the latest close or at the prices of now the user types, billed to the user's
+    own AI key. With "Buscar na web" turned on, it may also read a list of trusted sites and links
+    what it used. It can end at the simulator or at the decision form, both pressed by the user.
 
 Later: strategy comparison, fills import from brokerage notes, audit log view.
 

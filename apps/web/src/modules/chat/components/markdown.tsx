@@ -41,16 +41,20 @@ function cited(text: string, sources: ChatWebSource[]): ReactNode[] {
   });
 }
 
+// Non-breaking, so a line never ends between "R$" and its number.
 function inline(text: string, sources: ChatWebSource[]): ReactNode[] {
-  return text.split(/\*\*([^*\n]+)\*\*/).map((part, index) =>
-    index % 2 === 1 ? (
-      <strong key={index} className="font-semibold">
-        {cited(part, sources)}
-      </strong>
-    ) : (
-      <Fragment key={index}>{cited(part, sources)}</Fragment>
-    ),
-  );
+  return text
+    .replace(/R\$ (?=[-−]?\d)/g, "R$\u00a0")
+    .split(/\*\*([^*\n]+)\*\*/)
+    .map((part, index) =>
+      index % 2 === 1 ? (
+        <strong key={index} className="font-semibold">
+          {cited(part, sources)}
+        </strong>
+      ) : (
+        <Fragment key={index}>{cited(part, sources)}</Fragment>
+      ),
+    );
 }
 
 // The reply is model output: it only ever becomes text nodes inside these few elements, never
