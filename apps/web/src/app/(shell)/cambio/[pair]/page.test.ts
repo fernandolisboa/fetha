@@ -1,12 +1,17 @@
 import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown[]>) => null>(() => null));
+const readExchangeRates = vi.hoisted(() => vi.fn());
 const { ChatPanelButton, exchangeRateSeries, latestExchangeRate } = vi.hoisted(() => ({
   ChatPanelButton: vi.fn(() => null),
   exchangeRateSeries: vi.fn(),
   latestExchangeRate: vi.fn(),
 }));
+
+type PanelProps = { title?: string; subtitle?: string; children: ReactNode };
 
 vi.mock("@/db/client", () => ({ getDb: () => ({}) }));
 vi.mock("@/modules/auth", () => ({ requireUser: () => Promise.resolve({}) }));
@@ -15,25 +20,47 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/client")),
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   t: (await vi.importActual<{ t: unknown }>("@/modules/market-data/strings")).t,
-  RateLineChart: () => null,
+  ...(await vi.importActual("@/modules/market-data/components/exchange-rate-reading-panel")),
+  ExchangeRateChart: chart,
+  readExchangeRates,
   exchangeRateSeries,
   latestExchangeRate,
 }));
 vi.mock("@/modules/shell", () => ({
   PageHeader: ({ actions }: { actions: unknown }) => actions,
-  Panel: () => null,
+  Panel: ({ title, subtitle, children }: PanelProps) =>
+    createElement("section", null, title, subtitle, children),
 }));
 
 import ExchangeRatePage from "./page";
 
 async function render(pair: string) {
-  renderToStaticMarkup(await ExchangeRatePage({ params: Promise.resolve({ pair }) }));
+  return renderToStaticMarkup(await ExchangeRatePage({ params: Promise.resolve({ pair }) }));
+}
+
+const { readExchangeRates: read } = await vi.importActual<
+  typeof import("@/modules/market-data/exchange-rate-reading")
+>("@/modules/market-data/exchange-rate-reading");
+
+// A sawtooth around a falling line: enough rates for every average, turns and levels.
+function series(count: number, pair = "USDBRL") {
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10);
+    const wave = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1][index % 12] ?? 0;
+    return {
+      pair,
+      date: sessionDateSchema.parse(date),
+      asOf: new Date(`${date}T16:30:00.000Z`),
+      rate: decimalStringSchema.parse((6 - index / 1000 + wave / 100).toFixed(6)),
+    };
+  });
 }
 
 describe("the chat button of an exchange-rate page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     exchangeRateSeries.mockResolvedValue([]);
+    readExchangeRates.mockImplementation(read);
   });
 
   it.each(["USDBRL", "EURBRL"])("opens the chat on %s", async (pair) => {
@@ -58,5 +85,81 @@ describe("the chat button of an exchange-rate page", () => {
     await render("USDBRL");
 
     expect(ChatPanelButton).not.toHaveBeenCalled();
+  });
+});
+
+describe("the reading of an exchange-rate page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    readExchangeRates.mockImplementation(read);
+  });
+
+  function stored(count: number, pair = "USDBRL") {
+    const rows = series(count, pair);
+    exchangeRateSeries.mockResolvedValue(rows);
+    latestExchangeRate.mockResolvedValue(rows.at(-1));
+  }
+
+  it.each([
+    ["USDBRL", "A tendência de alta do dólar"],
+    ["EURBRL", "Com o euro"],
+  ])("shows %s's averages, levels and record beside its chart", async (pair, own) => {
+    stored(300, pair);
+
+    const html = await render(pair);
+
+    for (const said of [
+      "Médias e suportes",
+      "Pela PTAX de 27/10/2026",
+      "Tendência",
+      "Média 200",
+      "PTAX ",
+      "Suportes e resistências",
+      "A cotação mudou de direção ali",
+      "O que isso já mostrou",
+      "Como se calcula",
+      own,
+    ]) {
+      expect(html).toContain(said);
+    }
+    const props = chart.mock.lastCall?.[0];
+    expect(props?.points).toHaveLength(300);
+    expect(props?.averages).toHaveLength(3);
+    expect(props?.levels).not.toHaveLength(0);
+    expect(Object.keys(props?.levels?.[0] ?? {})).toEqual(["role", "rate"]);
+  });
+
+  it("says what is missing on a series too short for levels", async () => {
+    stored(30);
+
+    const html = await render("USDBRL");
+
+    expect(html).toContain("A tendência precisa de 200 cotações");
+    expect(html).toContain("precisa de 50 cotações");
+    expect(html).toContain("são necessárias 120 cotações");
+  });
+
+  it("keeps the rate and the chart when the reading cannot be computed", async () => {
+    stored(300);
+    readExchangeRates.mockResolvedValue(null);
+
+    const html = await render("USDBRL");
+
+    expect(html).toContain("Última PTAX");
+    expect(html).toContain("Não foi possível calcular a leitura desta PTAX.");
+    expect(html).not.toContain("O que isso já mostrou");
+    expect(chart.mock.lastCall?.[0]).toMatchObject({ averages: [], levels: [] });
+  });
+
+  it("has no reading panel and no chart without a rate", async () => {
+    exchangeRateSeries.mockResolvedValue([]);
+    latestExchangeRate.mockResolvedValue(undefined);
+
+    const html = await render("USDBRL");
+
+    expect(html).toContain("Ainda não há cotação PTAX para este par.");
+    expect(html).not.toContain("Médias e suportes");
+    expect(chart).not.toHaveBeenCalled();
+    expect(readExchangeRates).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import type Decimal from "decimal.js";
 import { chartReadingThresholds, type ChartSwingKind } from "../../api";
-import type { ChartBars } from "./chart-series";
+import type { ChartBar } from "./chart-series";
 
 export type Swing = {
   kind: ChartSwingKind;
@@ -11,6 +11,9 @@ export type Swing = {
 };
 
 const { swingSessions } = chartReadingThresholds;
+
+// What a swing is read from: a candle, or a rate standing in for both its extremes.
+export type Extremes = readonly (Pick<ChartBar, "high" | "low"> | undefined)[];
 
 // A swing is known only at the close of its last confirming session.
 export function confirmedAt(swing: Swing): number {
@@ -25,7 +28,7 @@ export function swingsWithin(swings: readonly Swing[], from: number, at: number)
 }
 
 // Oldest first. A run of equal extremes is one swing, at its first bar.
-export function findSwings(bars: ChartBars): Swing[] {
+export function findSwings(bars: Extremes): Swing[] {
   const swings: Swing[] = [];
   for (let position = swingSessions; position + swingSessions < bars.length; position += 1) {
     for (const kind of ["high", "low"] as const) {
@@ -37,7 +40,7 @@ export function findSwings(bars: ChartBars): Swing[] {
   return swings;
 }
 
-function isSwing(bars: ChartBars, position: number, kind: ChartSwingKind, price: Decimal): boolean {
+function isSwing(bars: Extremes, position: number, kind: ChartSwingKind, price: Decimal): boolean {
   for (let distance = 1; distance <= swingSessions; distance += 1) {
     const before = bars[position - distance]?.[kind];
     const after = bars[position + distance]?.[kind];
@@ -49,7 +52,7 @@ function isSwing(bars: ChartBars, position: number, kind: ChartSwingKind, price:
 }
 
 function exceededAt(
-  bars: ChartBars,
+  bars: Extremes,
   from: number,
   kind: ChartSwingKind,
   price: Decimal,
@@ -67,6 +70,10 @@ export function isBeyond(a: Decimal, b: Decimal, kind: ChartSwingKind): boolean 
 }
 
 // Lo, Mamaysky and Wang's "within 1.5 percent of their average", without the division.
-export function isWithinTolerance(a: Decimal, b: Decimal): boolean {
-  return a.sub(b).abs().lte(a.add(b).mul(chartReadingThresholds.priceTolerance));
+export function isWithinTolerance(
+  a: Decimal,
+  b: Decimal,
+  tolerance: string = chartReadingThresholds.priceTolerance,
+): boolean {
+  return a.sub(b).abs().lte(a.add(b).mul(tolerance));
 }

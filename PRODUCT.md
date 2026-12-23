@@ -19,7 +19,9 @@ decision, and every order at the broker, is the user's own.
 Daily candles, option series and prices, macro series (CDI/Selic/IPCA), USD/BRL and EUR/BRL PTAX
 and the trading calendar from public B3 and Bacen sources, ingested nightly as shared reference
 data. An optional intraday tier per user (live quotes, chain, 15/30/60-minute candles) fetched with
-the user's own provider token, refreshed only while the app is in use.
+the user's own provider token, refreshed only while the app is in use. Each exchange-rate page
+shows the PTAX's moving averages, trend, supports and resistances, with what was found to have
+followed them since 1999.
 
 ### 2. Engine
 
@@ -116,7 +118,8 @@ has saved a key; the command search and the forex lessons in Aprender link to it
 11. Chat panel ("Perguntar ao Fetha") on assets, options, exchange rates (PTAX) and operations
     (held, saved or planned, suggested, or still in the builder): a conversation about what is on
     screen, answered with the engine's figures at the latest close or at the prices of now the user
-    types, billed to the user's own AI key. With "Buscar na web" turned on, it may also read a list
+    types, billed to the user's own AI key. On an exchange rate it also reads those averages and
+    levels and says what their record shows. With "Buscar na web" turned on, it may also read a list
     of trusted sites and links what it used. It can end at the simulator or at the decision form,
     both pressed by the user.
 
