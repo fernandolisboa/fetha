@@ -6,6 +6,8 @@ import {
   noteCodeSchema,
   optionRightSchema,
   pricingModelSchema,
+  relativeStrengthExclusionSchema,
+  relativeStrengthGroupSchema,
   settlementStyleSchema,
   truncationReasonSchema,
 } from "@fetha/contracts";
@@ -16,6 +18,8 @@ import {
   noteCodes,
   optionRights,
   pricingModels,
+  relativeStrengthExclusions,
+  relativeStrengthGroups,
   settlementStyles,
   truncationReasons,
 } from "@fetha/engine";
@@ -61,5 +65,17 @@ describe("contracts enum schemas mirror the engine's own vocabularies", () => {
 
   it("truncationReasonSchema matches engine.truncationReasons", () => {
     expect([...truncationReasonSchema.options].sort()).toEqual([...truncationReasons].sort());
+  });
+
+  it("relativeStrengthGroupSchema matches engine.relativeStrengthGroups", () => {
+    expect([...relativeStrengthGroupSchema.options].sort()).toEqual(
+      [...relativeStrengthGroups].sort(),
+    );
+  });
+
+  it("relativeStrengthExclusionSchema matches engine.relativeStrengthExclusions", () => {
+    expect([...relativeStrengthExclusionSchema.options].sort()).toEqual(
+      [...relativeStrengthExclusions].sort(),
+    );
   });
 });

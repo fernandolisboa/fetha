@@ -1,5 +1,5 @@
 import type { Ticker } from "@fetha/contracts";
-import { relativeStrengthThresholds, type MarketView } from "@fetha/engine";
+import { chartReadingThresholds, relativeStrengthThresholds, type MarketView } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
 
@@ -12,12 +12,16 @@ import {
 import { recentSessions, sessionByDate } from "./repositories/calendar-repository";
 import { candlesInSessionRange, stocksByFinancialVolume } from "./repositories/candle-repository";
 import { corporateActionsForTickers } from "./repositories/corporate-action-repository";
+import { VOLUME_WINDOW_SESSIONS } from "./volume-window";
 
-const VOLUME_WINDOW_SESSIONS = 21;
-// The formation window, the age a close may have and the 21 sessions before them that the
-// price-jump rule looks back (ADR-0094).
+// The formation window, the age a close may have and, before them, the sessions the price-jump
+// rule looks back (ADR-0094) with one to spare.
 const VIEW_SESSIONS =
-  relativeStrengthThresholds.formationSessions + 1 + relativeStrengthThresholds.maximumAge + 21;
+  relativeStrengthThresholds.formationSessions +
+  1 +
+  relativeStrengthThresholds.maximumAge +
+  chartReadingThresholds.priceJumpRangeSessions +
+  1;
 
 // The `limit` companies with the most financial volume over the month of sessions ending at
 // `session`, each by its most traded share or unit.
@@ -36,7 +40,6 @@ export async function mostTradedStocks(
   });
 }
 
-// `engine.relativeStrength`'s view: those tickers' candles and factors through `session`.
 export async function buildRelativeStrengthView(
   db: Database,
   tickers: readonly Ticker[],

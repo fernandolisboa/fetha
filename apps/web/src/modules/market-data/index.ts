@@ -28,6 +28,7 @@ export {
   mostTradedTickers,
 } from "./chart-reading-view";
 export { buildRelativeStrengthView, mostTradedStocks } from "./relative-strength-view";
+export { VOLUME_WINDOW_SESSIONS } from "./volume-window";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,

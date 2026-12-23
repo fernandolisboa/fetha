@@ -3,12 +3,12 @@ import type { DecimalString, RelativeStrengthReading } from "@fetha/contracts";
 import { relativeStrengthThresholds, type RelativeStrengthGroup } from "@fetha/engine";
 
 import { formatSessionDate } from "@/lib/format/date-time";
+import { VOLUME_WINDOW_SESSIONS } from "@/modules/market-data";
 
 import { RELATIVE_STRENGTH_COMPANIES, relativeStrengthRecord } from "./record";
 import type { Standing } from "./standing";
 import { t, type Movement } from "./strings";
 
-const VOLUME_WINDOW_SESSIONS = 21;
 const MINUS_SIGN = "−";
 
 const oneDecimal = new Intl.NumberFormat("pt-BR", {

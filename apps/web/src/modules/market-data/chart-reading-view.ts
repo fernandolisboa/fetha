@@ -26,8 +26,7 @@ import {
   corporateActionsForTicker,
   corporateActionsForTickers,
 } from "./repositories/corporate-action-repository";
-
-const VOLUME_WINDOW_SESSIONS = 21;
+import { VOLUME_WINDOW_SESSIONS } from "./volume-window";
 
 // One ticker's view for `engine.chartReadings` (ADR-0094). The calendar ends at the newest candle
 // visible at `at`, not at `at`: the engine reads at that candle, and needs `requiredSessions`
