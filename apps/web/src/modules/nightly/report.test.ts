@@ -36,6 +36,7 @@ function baseOutcome(): NightlyJobOutcome {
       errors: [{ decisionId: "someone-elses-decision-id", kind: "engine_error:boom" }],
     },
     fundamentals: null,
+    relativeStrength: null,
     radar: null,
     chartReadings: null,
     suggestionScoring: { asOfSession: "2026-09-08", scored: 1, skipped: 2, errors: 1 },
@@ -136,6 +137,7 @@ describe("buildNightlyRunReport", () => {
         errorCount: 1,
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: { analysesScored: 0, usersSkipped: 0, analysesSkipped: 0, errorCount: 1 },
@@ -410,6 +412,52 @@ describe("buildNightlyRunReport fundamentals step", () => {
     const older = Object.fromEntries(
       Object.entries(buildNightlyRunReport(baseOutcome())).filter(
         ([key]) => key !== "fundamentals",
+      ),
+    );
+
+    expect(nightlyRunReportSchema.safeParse(older).success).toBe(true);
+  });
+});
+
+describe("buildNightlyRunReport relative strength step", () => {
+  it("keeps the step's status, counts and closed-vocabulary error (#491)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      relativeStrength: {
+        session: "2026-09-08",
+        status: "failed",
+        compared: 0,
+        ranked: 0,
+        error: "empty_universe",
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      relativeStrength: { status: "failed", compared: 0, ranked: 0, error: "empty_universe" },
+    });
+  });
+
+  it("records a session already ranked as kept (#491)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      relativeStrength: {
+        session: "2026-09-08",
+        status: "kept",
+        compared: 0,
+        ranked: 0,
+        error: null,
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      relativeStrength: { status: "kept" },
+    });
+  });
+
+  it("still parses a run recorded before the step existed", () => {
+    const older = Object.fromEntries(
+      Object.entries(buildNightlyRunReport(baseOutcome())).filter(
+        ([key]) => key !== "relativeStrength",
       ),
     );
 

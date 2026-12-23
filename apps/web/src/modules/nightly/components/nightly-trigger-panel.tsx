@@ -44,6 +44,23 @@ function fundamentalsLine(fundamentals: TriggerNightlyJobSummary["fundamentals"]
   }
 }
 
+function relativeStrengthLine(
+  relativeStrength: TriggerNightlyJobSummary["relativeStrength"],
+): string {
+  if (relativeStrength === null) return t.panel.relativeStrengthSkipped;
+  switch (relativeStrength.status) {
+    case "ok":
+      return t.panel.relativeStrength(relativeStrength.ranked, relativeStrength.compared);
+    case "kept":
+      return t.panel.relativeStrengthKept;
+    case "superseded":
+      return t.panel.relativeStrengthSuperseded;
+    case "deadline":
+    case "failed":
+      return t.panel.relativeStrengthNotComputed;
+  }
+}
+
 function chartReadingsLine(chartReadings: TriggerNightlyJobSummary["chartReadings"]): string {
   if (chartReadings === null) return t.panel.chartReadingsSkipped;
   const outcomes = {
@@ -93,6 +110,7 @@ function ResultBody({ result }: { result: PanelResult }) {
           <p>{t.panel.decisionsScored(result.summary.decisionsScored)}</p>
           <p>{t.panel.analysesScored(result.summary.analysesScored)}</p>
           <p>{fundamentalsLine(result.summary.fundamentals)}</p>
+          <p>{relativeStrengthLine(result.summary.relativeStrength)}</p>
           <p>
             {result.summary.radar
               ? t.panel.radar(

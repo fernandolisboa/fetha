@@ -12,6 +12,7 @@ import type { IngestOutcome, SourceOutcome } from "@/modules/market-data";
 import type { RadarScanOutcome, ScoreSuggestionsOutcome } from "@/modules/radar";
 import type { EvaluatePlanSignalsOutcome } from "@/modules/plans";
 import type { EvaluateRebalancesOutcome } from "@/modules/portfolio";
+import type { RelativeStrengthOutcome } from "@/modules/relative-strength";
 
 import { purgeExpiredAccessLog } from "@/modules/audit";
 import {
@@ -26,6 +27,7 @@ import { ingest, type IngestOptions } from "@/modules/market-data";
 import { evaluatePlanSignals } from "@/modules/plans";
 import { evaluateRebalances, heldTickersOfAnyUser } from "@/modules/portfolio";
 import { scanRadar, scoreDueSuggestions } from "@/modules/radar";
+import { computeRelativeStrength } from "@/modules/relative-strength";
 import { runSentimentJob, type SentimentJobOutcome } from "@/modules/sentiment";
 import { evaluateSignalsForSession } from "@/modules/strategies";
 import { watchedTickersOfAnyUser } from "@/modules/watchlist";
@@ -52,6 +54,7 @@ export interface NightlyJobOutcome {
   planSignalScoring: EvaluatePlanSignalsOutcome;
   rebalances: EvaluateRebalancesOutcome;
   fundamentals: FundamentalsSnapshotOutcome | null;
+  relativeStrength: RelativeStrengthOutcome | null;
   radar: RadarScanOutcome | null;
   chartReadings: ReadChartsOutcome | null;
   sentiment: SentimentJobOutcome;
@@ -120,7 +123,7 @@ function ivIndexComputed(result: IngestOutcome): boolean {
 
 // Shared by the cron GET handler and the owner's manual Server Action
 // (#51): both need the exact same purge -> ingest -> evaluate -> score -> plan signals ->
-// fundamentals -> radar -> chart readings -> sentiment sequence and response shape, only the caller and its
+// fundamentals -> relative strength -> radar -> chart readings -> sentiment sequence and response shape, only the caller and its
 // authorization differ.
 export async function runNightlyJob(
   db: Database,
@@ -166,6 +169,11 @@ export async function runNightlyJob(
     cotahistSucceeded(result) && result.session
       ? await computeFundamentalsSnapshot(db, { session: result.session, deadlineAt })
       : null;
+  // The relative-strength ranking of the newest session (docs/adr/0103), kept once stored.
+  const relativeStrength =
+    cotahistSucceeded(result) && result.session
+      ? await computeRelativeStrength(db, { session: result.session, deadlineAt })
+      : null;
   // The radar reads the newest session's close after everything a user's own data depends on
   // (docs/adr/0066): it is resumable, so whatever the deadline leaves the next run reads.
   const radar =
@@ -195,6 +203,7 @@ export async function runNightlyJob(
     planSignalScoring,
     rebalances,
     fundamentals,
+    relativeStrength,
     radar,
     chartReadings,
     sentiment,

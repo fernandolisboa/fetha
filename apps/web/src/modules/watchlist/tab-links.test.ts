@@ -11,6 +11,11 @@ describe("watchlistTabHref", () => {
     expect(watchlistTabHref("radar")).toBe("/?aba=radar");
     expect(watchlistTabHref("fundamentals")).toBe("/?aba=fundamentos");
   });
+
+  it("links relative strength through its own slug", () => {
+    expect(watchlistTabHref("relativeStrength")).toBe("/?aba=forca-relativa");
+    expect(watchlistTabOf("forca-relativa")).toBe("relativeStrength");
+  });
 });
 
 describe("watchlistTabOf", () => {
