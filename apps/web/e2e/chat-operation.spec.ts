@@ -165,7 +165,9 @@ test("ask about an operation at a typed price, open the simulator and record a d
 
   // Another structure starts empty, and the chat must not keep pricing the previous one.
   const askButton = page.getByRole("button", { name: "Perguntar ao Fetha", exact: true });
-  await expect(askButton).toBeVisible();
+  // The closing panel hands the focus back as it leaves, which would shut a select opened meanwhile.
+  await expect(panel).toBeHidden();
+  await expect(askButton).toBeFocused();
   await page.getByLabel("Estrutura").click();
   await page.getByRole("option", { name: "Trava de baixa com puts" }).click();
   await expect(askButton).toHaveCount(0);

@@ -836,8 +836,10 @@ _Avoid_: IV (fine as an abbreviation in UI), vol
 
 **Implied volatility index**:
 One number per underlying per trading session summarizing its implied volatility: the
-at-the-money implied volatility for thirty calendar days, interpolated between the two nearest
-expiries. Computed by the engine from the chain, persisted with reference data and the input of
+at-the-money implied volatility for thirty calendar days, interpolated between the nearest
+expiry on each side whose at-the-money volatility can be solved from the session's prices; a
+call or put counts only with its strike within 20% of that expiry's forward.
+Computed by the engine from the chain, persisted with reference data and the input of
 `iv_rank`.
 _Avoid_: VIX (a specific index), IV surface, vol level
 
