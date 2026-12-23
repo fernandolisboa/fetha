@@ -279,3 +279,25 @@ breakouts, Fibonacci retracements, head and shoulders and double tops now have w
 (ADR-0094), drawn and measured on a stock's page as readings, not as catalog strategies. A method
 whose rules are secret or vague still stays out. It also stops saying forex strategies do not exist
 (ADR-0089, ADR-0090). Its version is 2 because the quiz changed.
+
+## Addendum (the list of analysis techniques)
+
+1. **Técnicas, a fourth view of Aprender, over a second list.** `/aprender?ver=tecnicas` shows every
+   analysis technique the owner may hear of, whether or not Fetha computes it: how it works, where
+   Fetha computes it, and what it has shown. A technique is not a lesson: no level, no quiz, no
+   progress, no recommended next one. So it has its own file, `learning/content/techniques.json`,
+   its own schema in `packages/contracts`, and no table; the view hides the "Continuar" card. It
+   lives in Aprender because it explains, and the Leituras do gráfico panel links to it.
+2. **A technique's state is derived, never written.** An entry lists the markets Fetha computes it
+   for (`coverage`: stocks, options, exchange rates, forex). A non-empty list means computed;
+   `planned` marks the ones the owner has chosen to come next; anything else is not computed. The
+   schema refuses an entry that is both computed and planned, or computed without saying where.
+3. **The list cannot fall behind the engine unnoticed.** Each entry names the engine's indicator
+   kinds and chart-reading kinds it stands for. A test requires every kind in `indicatorKinds` and
+   `chartReadingKinds` to belong to exactly one entry, so a new one fails the suite until the list
+   has it. A technique that is neither (a price range, a ranking) has no such guard: the ticket that
+   ships it edits its entry, moving it from `planned` to a `coverage` and a `where`.
+4. **What it has shown carries its source.** The evidence is either Fetha's own measurement, dated
+   by the period it covers (ADR-0094 for B3's chart readings), or a published study, linked. These
+   figures are citations of a finished measurement, not prices, so decision 3's placeholder rule
+   does not apply. A technique nobody measured says so.
