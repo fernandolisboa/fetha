@@ -1,11 +1,13 @@
 import {
   conditionIndicators,
   indicatorSpecKey,
+  type Centavos,
   type ExpirySelection,
   type IndicatorSpec,
   type Instant,
   type Recipe,
   type RiskProfile,
+  type SessionDate,
   type Structure,
   type Ticker,
 } from "@fetha/contracts";
@@ -14,6 +16,7 @@ import {
   type AssetReading,
   type EngineErrorCode,
   type EvaluationOutcome,
+  type EvaluationRecord,
   type IndicatorSeries,
   type MarketView,
   type OperationPricing,
@@ -21,6 +24,7 @@ import {
 
 import { recipes } from "@/modules/strategies";
 
+import { lotLegsOf, type LotLeg } from "./lot-legs";
 import { type RadarFacts, type RadarLeg } from "./match";
 import { recipeStructure } from "./recipe-structure";
 import { SUGGESTION_LOT, suggestionFrom, type SuggestionDraft } from "./suggestion";
@@ -51,7 +55,7 @@ function entrySpecs(recipe: Recipe): IndicatorSpec[] {
   return [...unique.values()];
 }
 
-function factsFor(recipe: Recipe, series: IndicatorSeries): RadarFacts | null {
+export function factsFor(recipe: Recipe, series: IndicatorSeries): RadarFacts | null {
   const close = series.candles.at(-1)?.close;
   if (!close) return null;
   const last = new Map(
@@ -109,8 +113,13 @@ export interface RecipeEvaluationInput {
 // IV point), which is not the same as the conditions not holding.
 export type EntryState = "held" | "conditions_not_met" | "not_evaluable";
 
-export function entryStateOf(outcome: EvaluationOutcome): EntryState {
+export function entryStateOf({
+  outcome,
+  reason,
+}: Pick<EvaluationRecord, "outcome" | "reason">): EntryState {
   if (conditionHeldOutcomes.has(outcome)) return "held";
+  // The entry condition held and only the proposal lacked market data (docs/adr/0100).
+  if (reason === "insufficient_market_data_for_proposal") return "held";
   return outcome === "conditions_not_met" ? "conditions_not_met" : "not_evaluable";
 }
 
@@ -136,7 +145,7 @@ export async function recipeEntryState({
   });
   if (!evaluation.ok) return "not_evaluable";
   const record = evaluation.value.evaluations.findLast((entry) => entry.ticker === ticker);
-  return record ? entryStateOf(record.outcome) : "not_evaluable";
+  return record ? entryStateOf(record) : "not_evaluable";
 }
 
 export interface PricedLot {
@@ -179,6 +188,26 @@ export async function priceRecipeLot({
   return { pricing: pricing.value, legs, suggestion: suggestionFrom(pricing.value, legs) };
 }
 
+export interface ResearchLot {
+  pricing: OperationPricing;
+  maxLoss: Centavos;
+  legs: LotLeg[];
+  expiry: SessionDate;
+}
+
+export function researchLot(lot: PricedLot | null): ResearchLot | null {
+  const draft = lot?.suggestion;
+  if (!lot || !draft) return null;
+  const { maxLoss } = draft.pricing;
+  const legs = lotLegsOf(
+    draft.pricing.legs.map((valuation) => valuation.leg),
+    draft.pricing.legs.map((valuation) => valuation.price),
+    lot.legs,
+  );
+  if (maxLoss === "unbounded" || !legs) return null;
+  return { pricing: draft.pricing, maxLoss, legs, expiry: draft.horizon };
+}
+
 async function matchRecipe(
   input: RecipeEvaluationInput,
   series: IndicatorSeries,
@@ -196,13 +225,15 @@ async function matchRecipe(
   };
 }
 
-// One underlying at one closed session: its asset reading and every recipe whose entry
-// condition held there and whose legs resolve to listed series. Everything is the engine's.
-export async function readUnderlying(
+// The asset reading plus the series of every indicator any recipe of the book reads, at `at`.
+export async function recipeReadings(
   view: MarketView,
   ticker: Ticker,
   at: Instant,
-): Promise<UnderlyingRead> {
+): Promise<
+  | { ok: true; reading: AssetReading; series: IndicatorSeries }
+  | { ok: false; code: EngineErrorCode }
+> {
   const reading = await engine.assetReading({ view, ticker, at });
   if (!reading.ok) return { ok: false, code: reading.error.code };
 
@@ -217,11 +248,23 @@ export async function readUnderlying(
     at,
   });
   if (!series.ok) return { ok: false, code: series.error.code };
+  return { ok: true, reading: reading.value, series: series.value };
+}
+
+// One underlying at one closed session: its asset reading and every recipe whose entry
+// condition held there and whose legs resolve to listed series. Everything is the engine's.
+export async function readUnderlying(
+  view: MarketView,
+  ticker: Ticker,
+  at: Instant,
+): Promise<UnderlyingRead> {
+  const read = await recipeReadings(view, ticker, at);
+  if (!read.ok) return read;
 
   const matches: RadarMatch[] = [];
   for (const recipe of recipes) {
-    const match = await matchRecipe({ recipe, view, ticker, at }, series.value);
+    const match = await matchRecipe({ recipe, view, ticker, at }, read.series);
     if (match) matches.push(match);
   }
-  return { ok: true, reading: reading.value, matches };
+  return { ok: true, reading: read.reading, matches };
 }

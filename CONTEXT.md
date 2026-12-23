@@ -195,6 +195,10 @@ exposing module's interface, never through its tables.
     each idea takes a decision and opens the builder, and every idea, discarded ones included, is
     scored at its expiry and shown in the journal's "Pesquisas do Fetha". Without a key, or past
     the cap, the engine part shows alone with a notice line.
+11. **Ask for one asset's operations.** The asset page has "Ver operações possíveis" (ADR-0100):
+    every recipe of the book is checked on demand at that asset's newest close, priced for one lot
+    against the user's risk profile. What holds comes as cards; what was left out, failed or lacks
+    data is named. No AI, nothing stored; an asset whose close trails the market's is not priced.
 
 ## Invariants
 
