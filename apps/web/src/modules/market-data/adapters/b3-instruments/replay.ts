@@ -2,11 +2,11 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ParsedInstrumentsRegistry } from "./parser";
-import { parseInstrumentsRegistry } from "./parser";
+import { instrumentsTableSchema, parseInstrumentsRegistry } from "./parser";
 
-const RECORDING_NAME = /^(\d{4}-\d{2}-\d{2})\.csv$/;
+const RECORDING_NAME = /^(\d{4}-\d{2}-\d{2})\.json$/;
 
-// E2E only: replays registries recorded from arquivos.b3.com.br, one `<session>.csv` per session,
+// E2E only: replays registries recorded from arquivos.b3.com.br, one `<session>.json` per session,
 // instead of fetching the live one. A session without its own recording gets the newest one
 // recorded before it, so a recent session re-reads series the suite already ingested.
 export async function replayInstrumentsRegistry(
@@ -21,6 +21,6 @@ export async function replayInstrumentsRegistry(
   if (!date) {
     throw new Error(`no instruments registry recorded on or before ${session}`);
   }
-  const content = await readFile(path.join(directory, `${date}.csv`), { encoding: "latin1" });
-  return parseInstrumentsRegistry(content);
+  const content = await readFile(path.join(directory, `${date}.json`), "utf8");
+  return parseInstrumentsRegistry(instrumentsTableSchema.parse(JSON.parse(content)));
 }

@@ -737,3 +737,101 @@ describe("migration 0033 backfill", () => {
     }
   });
 });
+
+describe("upsertOptionSeries is independent of the order registries are read in (#473)", () => {
+  const cleanupTickers: string[] = [];
+  const cleanupIsins: string[] = [];
+
+  afterEach(async () => {
+    const db = getDb();
+    const tickers = cleanupTickers.splice(0);
+    const isins = cleanupIsins.splice(0);
+    if (tickers.length > 0) {
+      await db.delete(optionSeriesStrikes).where(inArray(optionSeriesStrikes.ticker, tickers));
+    }
+    if (isins.length > 0) {
+      await db.delete(optionSeries).where(inArray(optionSeries.isin, isins));
+    }
+  });
+
+  function fixtureSeries() {
+    const ticker = uniqueTicker("ORD");
+    const isin = `ISIN-${ticker}`;
+    cleanupTickers.push(ticker);
+    cleanupIsins.push(isin);
+    const read = (session: string, strike: string) =>
+      upsertOptionSeries(getDb(), new Date(`${session}T20:00:00.000Z`), [
+        seriesRow({ isin, ticker, strike, expiry: "2099-06-16", asOf: session }),
+      ]);
+    const stored = async () => {
+      const [row] = await getDb().select().from(optionSeries).where(eq(optionSeries.isin, isin));
+      return row;
+    };
+    return { ticker, isin, read, stored };
+  }
+
+  it("keeps the newer strike when an older registry is read after a newer one, moving as_of back and recording the older epoch", async () => {
+    const { ticker, read, stored } = fixtureSeries();
+
+    await read("2099-03-10", "28");
+    await read("2099-03-05", "30");
+
+    expect(await stored()).toMatchObject({
+      strike: "28.00000000",
+      asOf: new Date("2099-03-05T20:00:00.000Z"),
+      registrySession: "2099-03-10",
+    });
+    const epochs = await getDb()
+      .select()
+      .from(optionSeriesStrikes)
+      .where(eq(optionSeriesStrikes.ticker, ticker))
+      .orderBy(optionSeriesStrikes.asOf);
+    expect(epochs.map((epoch) => [epoch.strike, epoch.asOf.toISOString()])).toEqual([
+      ["30.00000000", "2099-03-05T20:00:00.000Z"],
+      ["28.00000000", "2099-03-10T20:00:00.000Z"],
+    ]);
+  });
+
+  it.each([
+    ["oldest first", ["2099-03-05", "2099-03-06"]],
+    ["newest first", ["2099-03-06", "2099-03-05"]],
+  ])(
+    "gives a row the newest registry lacks the values of the latest one that has it, read %s",
+    async (_, sessions) => {
+      const { read, stored } = fixtureSeries();
+      const strikeOn: Record<string, string> = { "2099-03-05": "30", "2099-03-06": "29" };
+
+      for (const session of sessions) {
+        await read(session, strikeOn[session] ?? "");
+      }
+
+      expect(await stored()).toMatchObject({
+        strike: "29.00000000",
+        registrySession: "2099-03-06",
+      });
+    },
+  );
+
+  it("updates a row written before registry_session existed, whatever the session read", async () => {
+    const { isin, ticker, read, stored } = fixtureSeries();
+    await getDb()
+      .insert(optionSeries)
+      .values({
+        isin,
+        ticker,
+        underlying: "BBAS3",
+        right: "call",
+        strike: "30",
+        expiry: "2099-06-16",
+        style: "european",
+        asOf: new Date("2099-03-10T20:00:00.000Z"),
+      });
+
+    await read("2099-03-05", "28");
+
+    expect(await stored()).toMatchObject({
+      strike: "28.00000000",
+      registrySession: "2099-03-05",
+    });
+  });
+});

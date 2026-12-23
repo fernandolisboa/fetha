@@ -49,7 +49,8 @@ export type TriggerNightlyJobResult =
 // None of these flip `outcome.ok` or the summary's error counts, so without
 // this check they would silently stop showing up anywhere but the cron's
 // own logs. iv_index's `deferred` is not trouble: the backfill defers
-// sessions every night until it drains (#264). Any other source's is: sgs
+// sessions every night until it drains (#264), and neither is instruments', which reads the
+// newest session first and leaves older ones for later runs (ADR-0017). Any other source's is: sgs
 // defers only when Bacen ate its start budget (#298), and so does ptax,
 // which has no nightly-draining backfill queue (its first gap's cumulative
 // fetch brings in all of history at once, docs/adr/0061). cvm_filings' is
@@ -67,7 +68,9 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
         source.error !== undefined ||
         source.newestSessionComputed === false ||
         source.correctedRows !== undefined ||
-        (!isOffCriticalPathSource(source.source) && source.deferred !== undefined),
+        (!isOffCriticalPathSource(source.source) &&
+          source.source !== "instruments" &&
+          source.deferred !== undefined),
     )
   ) {
     return true;

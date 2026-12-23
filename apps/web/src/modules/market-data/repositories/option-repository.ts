@@ -15,6 +15,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   decimalStringSchema,
   exerciseStyleSchema,
@@ -79,8 +80,7 @@ interface StrikeEpoch {
   asOf: Date;
 }
 
-// The registry parser passes strikes through unnormalized ("340", "100,39"
-// pre-parse): two ISINs on the same (ticker, expiry, right) whose strikes
+// The registry parser passes strikes through unnormalized: two ISINs on the same (ticker, expiry, right) whose strikes
 // differ only textually ("14.98" vs "14.980") are the same numeric column
 // value and the same conflict target, so the key must normalize or a batch
 // insert hits that target twice and Postgres refuses ("ON CONFLICT DO UPDATE
@@ -138,11 +138,17 @@ export async function boundOptionStrikeEpochs(
   return result.rows[0]?.updated ?? 0;
 }
 
+// Sessions are read newest first and a missed one can be read weeks later, so a row keeps the
+// values of the newest registry it was seen in, whatever the order of ingestion.
+function fromNewerRegistry(column: AnyPgColumn) {
+  return sql`case when ${optionSeries.registrySession} is null or ${optionSeries.registrySession} <= excluded.registry_session then excluded.${sql.identifier(column.name)} else ${column} end`;
+}
+
 // isin is the registry's stable natural key (B3 reuses option tickers and
 // adjusts strikes across cycles, ADR-0017); as_of is set once on first sight
 // and only ever moves backward on conflict (LEAST), so a re-ingested older
 // registry snapshot can never erase a newer as_of a later run already
-// recorded, while ticker/underlying/right/strike/expiry/style stay current.
+// recorded.
 export async function upsertOptionSeries(
   db: Database | Transaction,
   asOf: Date,
@@ -168,23 +174,24 @@ export async function upsertOptionSeries(
           asOf,
           priceFactor: row.priceFactor,
           settlementStyle: row.settlementStyle,
+          registrySession: row.asOf,
         })),
       )
       .onConflictDoUpdate({
         target: optionSeries.isin,
         set: {
-          ticker: sql`excluded.ticker`,
-          underlying: sql`excluded.underlying`,
-          right: sql`excluded.right`,
-          strike: sql`excluded.strike`,
-          expiry: sql`excluded.expiry`,
-          style: sql`excluded.style`,
+          ticker: fromNewerRegistry(optionSeries.ticker),
+          underlying: fromNewerRegistry(optionSeries.underlying),
+          right: fromNewerRegistry(optionSeries.right),
+          strike: fromNewerRegistry(optionSeries.strike),
+          expiry: fromNewerRegistry(optionSeries.expiry),
+          style: fromNewerRegistry(optionSeries.style),
           asOf: sql`least(${optionSeries.asOf}, excluded.as_of)`,
-          // Re-ingested nightly (ADR-0063): unlike `asOf`, these two track the registry's
-          // current value on every run rather than only the first sighting, since a
-          // half-populated earlier row must not freeze a series at the pre-existing default.
-          priceFactor: sql`excluded.price_factor`,
-          settlementStyle: sql`excluded.settlement_style`,
+          // Not frozen at first sight like `asOf` (ADR-0063): a half-populated earlier row
+          // must not keep a series at the pre-existing default.
+          priceFactor: fromNewerRegistry(optionSeries.priceFactor),
+          settlementStyle: fromNewerRegistry(optionSeries.settlementStyle),
+          registrySession: fromNewerRegistry(optionSeries.registrySession),
         },
       });
   }
