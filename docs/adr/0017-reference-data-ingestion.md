@@ -663,7 +663,8 @@ around 00:42 BRT of that day. E2E recordings and test fixtures use the same tabl
 
 **Lost sessions.** B3 serves the table only for the last 21 sessions. The registries of 2026-11-13
 to 2026-11-23 are lost, and 2026-11-24 and 2026-11-25 fall outside the 20-session window below on
-the first run after this change, so the IV index points of 2026-11-13 to 2026-11-25 stay missing.
+the first run after this change, so no nightly run can compute the IV index points of 2026-11-13 to
+2026-11-25. They were recovered once from other B3 files (ADR-0054 addendum, #479).
 
 **Window and order.** `instruments` looks back 20 closed sessions (`freshness.ts`); the other
 sources keep 10. A session missed for up to a month is still recovered, and none that B3 no longer

@@ -361,3 +361,52 @@ stale (#275).
 **Cost.** Reopened sessions drain over several nights under the existing start budget.
 `computed_at`, which feeds `dataVersion`, changes only for the new points, so only a chunked
 `iv_rank` backtest whose window gains a point fails once with `data_version_changed`.
+
+## Addendum: the points of the registry outage are recovered once, by a migration (2026-12-23, #479)
+
+No `instruments` run exists for 2026-11-13 to 2026-11-25 (8 sessions, #473) and B3 no longer serves
+those registries to the app, so the backfill never reaches them. One missing session silences a
+63-session `iv_rank`, so the hole would have kept every recipe silent until about 2027-03-02.
+Migration `0076` inserts 914 points for 152 underlyings, computed outside the app with this
+repository's engine (`0.22.0`) from B3's public files. All 35 underlyings that #484 expects to have
+63 consecutive points in the sessions ending 2026-12-22 have the 8 of them.
+
+**Chain of each session.** Prices, underlying closes and the strikes of every traded series come from
+COTAHIST, which states each session's own strike. The untraded series matter too, since the nearest
+strike decides the leg:
+
+- 2026-11-24 and 2026-11-25: their own registries, saved before B3 dropped them;
+- 2026-11-13 to 2026-11-23: the series of the 2026-11-24 registry listed by then (`TradgStartDt`),
+  the series COTAHIST had shown up to that session, and the 2026-11-19 expiries known from the
+  registries before the outage, which had expired by 2026-11-24.
+
+**Strikes across an ex-date.** B3 lowers every strike of an underlying by the same amount on an
+ex-date. The amount is the difference between the strikes before and after the outage; the series
+traded on each session show whether it had already been applied. Untraded series follow them. With
+no such evidence the point is computed both ways and kept only if both agree; it never happened.
+
+**Left out.** 3 points that change with a 2026-11-19 series nobody traded, because nothing tells
+whether B3 still listed it; another 12 underlying-sessions stay empty for the same reason. `IBOV11`, whose levels #462 is still correcting. Underlyings with no
+result are left with no point, as in any session.
+
+**Checks.**
+
+- Hiding the registries of 2026-11-27 to 2026-12-09 and recovering those 9 sessions from the ones on
+  either side gives the result of the true registry in all 1,492 cases (979 values, 513 nulls). The
+  same for 2026-11-24 and 2026-11-25 from 2026-11-26: 342 cases (224 values, 118 nulls).
+- Against production, 2026-11-10 to 2026-11-12 under the rule in force then (the last two recovered as
+  if they were in the hole): 189 of 191 stored points come out identical to four decimals. The other
+  two are `RDOR3`, off by less than 0.001, where B3 reused a ticker and `option_series` holds both
+  series.
+- The same comparison finds 13 points production does not have. In the cases traced, `option_series`
+  still holds series B3 had delisted, or a strike dated one session early, so the nearest strike
+  there is one nobody could trade. That is a separate defect of the stored chain, not of the
+  recovered points.
+
+**Why a migration, not a recovery path in the nightly job.** The inputs outside the database (saved
+registries, listing dates) exist for this outage only, and `instruments` now looks back 20 sessions.
+The insert joins `candles`, so it does nothing on a database without those sessions, and
+`ON CONFLICT DO NOTHING` keeps any stored point. It writes no `ingestion_runs` row, since no run
+happened. The consequence: these sessions stay outside the backfill, so a point marked stale later
+(a corporate action factor recorded for that underlying) keeps its value and its flag instead of
+being recomputed.
