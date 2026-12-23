@@ -1,14 +1,33 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { isMarketIndex } from "@/modules/market-data/client";
+import { isExchangeRatePair, isMarketIndex, marketDataT } from "@/modules/market-data/client";
 
 import { t } from "../strings";
 import type { ChatSubject } from "../types";
 
 function suggestionsFor({ kind, ticker }: ChatSubject): string[] {
+  if (kind === "exchange_rate" && isExchangeRatePair(ticker)) {
+    const currency = marketDataT.exchangeRate.pairLabel[ticker].toLocaleLowerCase("pt-BR");
+    return t.suggestions.exchange_rate(currency);
+  }
   if (kind !== "asset") return t.suggestions[kind](ticker);
   return isMarketIndex(ticker) ? t.suggestions.index(ticker) : t.suggestions.asset(ticker);
+}
+
+function disclaimerFor({ kind }: ChatSubject): string {
+  switch (kind) {
+    case "asset":
+    case "option":
+      return t.disclaimer;
+    case "exchange_rate":
+      return t.exchangeRateDisclaimer;
+    case "held_operation":
+    case "contemplated_operation":
+    case "suggestion":
+    case "draft_operation":
+      return t.operationDisclaimer;
+  }
 }
 
 export function ChatEmptyState({
@@ -38,11 +57,7 @@ export function ChatEmptyState({
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-xs text-pretty">
-        {subject.kind === "asset" || subject.kind === "option"
-          ? t.disclaimer
-          : t.operationDisclaimer}
-      </p>
+      <p className="text-muted-foreground text-xs text-pretty">{disclaimerFor(subject)}</p>
     </div>
   );
 }

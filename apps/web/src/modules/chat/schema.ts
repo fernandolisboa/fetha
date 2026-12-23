@@ -132,7 +132,7 @@ export const chatExchanges = pgTable(
     failureReason: text("failure_reason"),
     // The newest session in the market when asked, and the sessions behind the reply.
     newestClose: date("newest_close", { mode: "string" }),
-    // What the operation tools read about the subject when asked; null for an asset or an option.
+    // The subject's state when asked (`ChatSubjectData.state`); null for an asset or an option.
     subjectState: text("subject_state"),
     sessions: jsonb("sessions").$type<ChatReadSession[]>().notNull().default([]),
     assumedPrices: jsonb("assumed_prices").$type<ChatAssumedPrice[]>().notNull().default([]),

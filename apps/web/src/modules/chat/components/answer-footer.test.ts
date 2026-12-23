@@ -169,3 +169,30 @@ describe("AnswerFooter", () => {
     expect(html).not.toContain("R$ ");
   });
 });
+
+describe("AnswerFooter on a PTAX", () => {
+  it("dates a PTAX as a PTAX, never as a trading session", () => {
+    const html = render([session("USDBRL", "2026-12-21")]);
+
+    expect(html).toContain("PTAX de 21/12/2026");
+    expect(html).not.toContain("pregão");
+  });
+
+  it("states the date of two pairs once when they share it", () => {
+    const html = render([session("USDBRL", "2026-12-21"), session("EURBRL", "2026-12-21")]);
+
+    expect(html).toContain(">PTAX de 21/12/2026<");
+  });
+
+  it("names each pair when their dates differ", () => {
+    const html = render([session("USDBRL", "2026-12-21"), session("EURBRL", "2026-12-18")]);
+
+    expect(html).toContain("USD/BRL: PTAX de 21/12/2026 · EUR/BRL: PTAX de 18/12/2026");
+  });
+
+  it("keeps a ticker's session and a pair's PTAX apart even on the same date", () => {
+    const html = render([session("PETR4", "2026-12-21"), session("USDBRL", "2026-12-21")]);
+
+    expect(html).toContain("PETR4: pregão de 21/12/2026 · USD/BRL: PTAX de 21/12/2026");
+  });
+});

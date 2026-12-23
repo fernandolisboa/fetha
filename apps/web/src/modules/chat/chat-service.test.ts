@@ -1363,6 +1363,77 @@ describe("askChat: assumed prices", () => {
   });
 });
 
+describe("askChat: an exchange rate", () => {
+  const subject = { kind: "exchange_rate" as const, ticker: "USDBRL" };
+  const readRate = tool("read_exchange_rate", () => ({
+    ok: true,
+    ticker: "USDBRL",
+    facts: { latest: { date: "21/12/2026", rate: "R$ 5,4321" } },
+    sessions: [at("USDBRL", "2026-12-21")],
+    assumedPrices: [],
+    structure: null,
+  }));
+  const before = past({
+    subjectState: "2026-12-21|5.432100",
+    reads: [
+      {
+        tool: "read_exchange_rate",
+        ticker: "USDBRL",
+        sessions: [at("USDBRL", "2026-12-21")],
+        facts: { rate: "R$ 5,4321" },
+        assumedPrices: [],
+      },
+    ],
+  });
+
+  it("names the pair in the progress line and dates the reply with the PTAX read", async () => {
+    const run = setup({
+      stored: subject,
+      tools: [readRate],
+      steps: [
+        callTools(["read_exchange_rate", { pair: "USDBRL", period: "month_to_date" }]),
+        reply("A PTAX de 21/12/2026 é R$ 5,4321."),
+      ],
+    });
+    await run.ask({ subject });
+
+    expect(run.events).toContainEqual({
+      type: "progress",
+      step: "read_exchange_rate",
+      ticker: "USDBRL",
+    });
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      sessions: [{ ticker: "USDBRL", session: "2026-12-21" }],
+    });
+  });
+
+  it("leaves the facts out once the rate changed with the market's close standing", async () => {
+    const run = setup({
+      stored: subject,
+      state: "2026-12-22|5.500000",
+      history: [before],
+      steps: [reply("Sem números.")],
+    });
+    await run.ask({ conversationId: "conversation-1", subject });
+
+    expect(run.requests[0]?.messages[0]?.text).toContain('"factsLeftOut":true');
+  });
+
+  it("keeps the facts while the rate is the same", async () => {
+    const run = setup({
+      stored: subject,
+      state: "2026-12-21|5.432100",
+      history: [before],
+      steps: [reply("A PTAX é R$ 5,4321.")],
+    });
+    await run.ask({ conversationId: "conversation-1", subject });
+
+    expect(run.requests[0]?.messages[0]?.text).toContain("<facts_read>");
+    expect(run.outcome()).toMatchObject({ status: "answered" });
+  });
+});
+
 describe("askChat: facts of a subject that changed", () => {
   const draftSubject = draftOf("PETR4", 200);
   const before = past({

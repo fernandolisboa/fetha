@@ -6,6 +6,7 @@ import type { ChatSubject } from "./types";
 const subjects: ChatSubject[] = [
   { kind: "asset", ticker: "PETR4" },
   { kind: "option", ticker: "PETRA40" },
+  { kind: "exchange_rate", ticker: "USDBRL" },
   { kind: "held_operation", ticker: "PETR4", id: "a" },
   { kind: "contemplated_operation", ticker: "PETR4", id: "b" },
   { kind: "suggestion", ticker: "PETR4", id: "c" },

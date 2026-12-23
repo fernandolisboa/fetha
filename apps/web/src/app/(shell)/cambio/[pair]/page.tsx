@@ -6,7 +6,9 @@ import { getDb } from "@/db/client";
 import { formatExchangeRateBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { requireUser } from "@/modules/auth";
+import { ChatPanelButton } from "@/modules/chat";
 import {
+  exchangeRatePairCode,
   exchangeRatePairSchema,
   exchangeRateSeries,
   latestExchangeRate,
@@ -46,8 +48,11 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     <div className="flex flex-col gap-8 px-5 py-8">
       <PageHeader
         overline={labels.overline}
-        headline={`${pair.slice(0, 3)}/${pair.slice(3)}`}
+        headline={exchangeRatePairCode(pair)}
         headlineClassName="font-mono uppercase"
+        actions={
+          latest ? <ChatPanelButton subject={{ kind: "exchange_rate", ticker: pair }} /> : null
+        }
       />
 
       <ul className="flex flex-wrap gap-2">

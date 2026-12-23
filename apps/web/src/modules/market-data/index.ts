@@ -97,6 +97,8 @@ export {
 export { CorporateActionPanel } from "./components/corporate-action-panel";
 export {
   exchangeRateHref,
+  exchangeRatePairCode,
+  isExchangeRatePair,
   matchExchangeRates,
   type ExchangeRateSearchHit,
 } from "./exchange-rate-match";

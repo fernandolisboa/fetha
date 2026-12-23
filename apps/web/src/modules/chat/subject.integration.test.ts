@@ -1,5 +1,5 @@
-import { sessionDateSchema, tickerSchema } from "@fetha/contracts";
-import { eq, inArray } from "drizzle-orm";
+import { decimalStringSchema, sessionDateSchema, tickerSchema } from "@fetha/contracts";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 let sessionUser: { id: string; email: string; emailVerified: boolean } | null = null;
@@ -19,8 +19,10 @@ import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
 import { upsertTradingSessions } from "@/modules/market-data/repositories/calendar-repository";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
+import { upsertExchangeRates } from "@/modules/market-data/repositories/exchange-rate-repository";
 import {
   candles,
+  exchangeRates,
   ingestionRuns,
   optionSeries,
   tradingSessions,
@@ -124,6 +126,41 @@ describe("readChatSubject", () => {
     ["an asset ticker asked as an option", "option", UNDERLYING],
   ] as const)("answers null for %s", async (_name, kind, ticker) => {
     await expect(readChatSubject(getDb(), { kind, ticker }, NOW)).resolves.toBeNull();
+  });
+});
+
+describe("readChatSubject on an exchange rate", () => {
+  // Later than any rate another file seeds, so it is the newest one.
+  const DATE = "2099-12-21";
+  const put = (rate: string) =>
+    upsertExchangeRates(getDb(), [
+      {
+        pair: "USDBRL",
+        date: sessionDateSchema.parse(DATE),
+        asOf: `${DATE}T16:00:00.000Z` as never,
+        rate: decimalStringSchema.parse(rate),
+      },
+    ]);
+  const read = () => readChatSubject(getDb(), { kind: "exchange_rate", ticker: "USDBRL" }, NOW);
+
+  afterAll(async () => {
+    await getDb()
+      .delete(exchangeRates)
+      .where(and(eq(exchangeRates.pair, "USDBRL"), eq(exchangeRates.date, DATE)));
+  });
+
+  it("keeps the newest rate as its state, which a revision changes", async () => {
+    await put("5.4321");
+    const first = await read();
+    expect(first).toMatchObject({
+      subject: { kind: "exchange_rate", ticker: "USDBRL" },
+      facts: { kind: "exchange_rate", ticker: "USDBRL", underlying: "USDBRL" },
+      newestClose: INGESTED,
+    });
+    expect(first?.state).toContain(DATE);
+
+    await put("5.5000");
+    expect((await read())?.state).not.toBe(first?.state);
   });
 });
 

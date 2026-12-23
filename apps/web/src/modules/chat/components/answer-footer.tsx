@@ -8,7 +8,7 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { modelDisplayName } from "@/modules/ai-models/client";
-import { isMarketIndex } from "@/modules/market-data/client";
+import { isExchangeRatePair, isMarketIndex } from "@/modules/market-data/client";
 
 import { t } from "../strings";
 import type {
@@ -27,12 +27,21 @@ function readsText(reads: ChatReadLabel[]): string {
 function sessionsText(sessions: ChatReadSession[]): string | null {
   const [first] = sessions;
   if (!first) return null;
-  if (sessions.every(({ session }) => session === first.session)) {
-    return t.session(formatSessionDate(first.session));
+  // A PTAX is not a trading session, so a pair's date never shares a line with a ticker's.
+  const pairs = sessions.filter(({ ticker }) => isExchangeRatePair(ticker)).length;
+  if (
+    (pairs === 0 || pairs === sessions.length) &&
+    sessions.every(({ session }) => session === first.session)
+  ) {
+    const date = formatSessionDate(first.session);
+    return pairs === 0 ? t.session(date) : t.ptaxDate(date);
   }
   return [
     ...new Set(
-      sessions.map(({ ticker, session }) => t.tickerSession(ticker, formatSessionDate(session))),
+      sessions.map(({ ticker, session }) => {
+        const line = isExchangeRatePair(ticker) ? t.pairPtaxDate : t.tickerSession;
+        return line(ticker, formatSessionDate(session));
+      }),
     ),
   ].join(" · ");
 }

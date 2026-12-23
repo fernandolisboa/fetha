@@ -67,7 +67,7 @@ export function priceText(ticker: string, price: DecimalString): string {
 export function changeText(from: DecimalString, to: DecimalString): string | null {
   const base = new Decimal(from);
   if (base.isZero()) return null;
-  return formatPercent(new Decimal(to).minus(base).dividedBy(base).toFixed(6) as DecimalString);
+  return formatPercent(new Decimal(to).minus(base).dividedBy(base).toFixed() as DecimalString);
 }
 
 // Cut between code points, never inside a surrogate pair, to at most `max` UTF-16 units (what the

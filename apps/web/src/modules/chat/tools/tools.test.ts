@@ -15,6 +15,7 @@ import type { OperationPricing } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
 
+import { checkReply } from "../reply-check";
 import { chatToolNames } from "../types";
 import type { ChatToolOutcome } from "./tool";
 
@@ -27,6 +28,7 @@ const market = vi.hoisted(() => ({
   optionChainForUnderlying: vi.fn(),
   optionSeriesDetail: vi.fn(),
   optionSeriesHistory: vi.fn(),
+  exchangeRateSeries: vi.fn(),
 }));
 const priceOperationNow = vi.hoisted(() => vi.fn());
 const sentimentForInstrument = vi.hoisted(() => vi.fn());
@@ -36,6 +38,8 @@ const chart = vi.hoisted(() => ({ loadChartReadings: vi.fn(), loadChartOutcomes:
 vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/market-index")),
   ...(await vi.importActual("@/modules/market-data/close-freshness")),
+  ...(await vi.importActual("@/modules/market-data/exchange-rate-match")),
+  ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   ...market,
   MarketViewUnavailableError: class extends Error {},
   MarketViewTooLargeError: class extends Error {},
@@ -126,6 +130,7 @@ vi.mock("@/modules/fundamentals", async () => ({
 
 const { chatTools } = await import("./index");
 const { thirdPartyText, clipped } = await import("./shared");
+const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 
 const context = {
   db: null as unknown as ReturnType<typeof getDb>,
@@ -187,10 +192,12 @@ const VALID_INPUTS: Record<(typeof chatToolNames)[number], Record<string, unknow
   read_chart_readings: { ticker: "PETR4" },
   read_operation: {},
   compare_operation: { legs: [{ side: "buy", ticker: "PETR4", quantity: 100 }] },
+  read_exchange_rate: { pair: "USDBRL", period: "month_to_date" },
 };
 
 const MARKET_TOOLS = chatToolNames.filter(
-  (name) => name !== "read_operation" && name !== "compare_operation",
+  (name) =>
+    name !== "read_operation" && name !== "compare_operation" && name !== "read_exchange_rate",
 );
 
 afterEach(() => vi.resetAllMocks());
@@ -1228,5 +1235,145 @@ describe("read_chart_readings", () => {
     for (const level of levels) {
       expect(text).toContain(`R$ 1.0${level.price.slice(2, 4)},55`);
     }
+  });
+});
+
+describe("read_exchange_rate", () => {
+  const rate = (date: string, value: string) => ({
+    pair: "USDBRL",
+    date: sessionDateSchema.parse(date),
+    asOf: new Date(`${date}T16:00:00.000Z`),
+    rate: decimalStringSchema.parse(value),
+  });
+  const series = [
+    rate("2026-11-30", "5.300000"),
+    rate("2026-12-01", "5.350000"),
+    rate("2026-12-02", "5.290000"),
+    rate("2026-12-15", "5.480000"),
+    rate("2026-12-21", "5.432100"),
+  ];
+  const read = (period: string) =>
+    tool("read_exchange_rate").run(context, { pair: "USDBRL", period });
+
+  it.each([
+    ["month_to_date", "2027-01-31T15:00:00.000Z", "janeiro de 2027"],
+    // 22:00 of the 31st in São Paulo.
+    ["month_to_date", "2027-02-01T01:00:00.000Z", "janeiro de 2027"],
+    ["previous_month", "2027-02-01T15:00:00.000Z", "janeiro de 2027"],
+    ["year_to_date", "2027-01-31T15:00:00.000Z", "ano de 2027"],
+  ])("names the %s period at %s by its own date, for a later replay", async (period, now, name) => {
+    market.exchangeRateSeries.mockResolvedValue([...series, rate("2027-01-29", "5.400000")]);
+
+    const outcome = await tool("read_exchange_rate").run(
+      { ...context, now: new Date(now) },
+      { pair: "USDBRL", period },
+    );
+
+    expect(facts(outcome)).toMatchObject({ period: name });
+  });
+
+  it("rounds a change once, at the figure it shows", async () => {
+    market.exchangeRateSeries.mockResolvedValue([
+      rate("2026-12-18", "5.001400"),
+      rate("2026-12-21", "4.819100"),
+    ]);
+
+    expect(facts(await read("last_20"))).toMatchObject({ change: "−3,64%" });
+  });
+
+  it("gives the month's change from the last PTAX before it", async () => {
+    market.exchangeRateSeries.mockResolvedValue(series);
+
+    const outcome = await read("month_to_date");
+
+    expect(facts(outcome)).toEqual({
+      pair: "USD/BRL",
+      rateKind:
+        "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
+      latest: { date: "21/12/2026", rate: "R$ 5,4321" },
+      previous: { date: "15/12/2026", rate: "R$ 5,4800" },
+      changeFromPrevious: "−0,87%",
+      period: "dezembro de 2026",
+      ratesInPeriod: "4 cotações",
+      startingPoint: { date: "30/11/2026", rate: "R$ 5,3000" },
+      startingPointIs: "última PTAX antes do período",
+      last: { date: "21/12/2026", rate: "R$ 5,4321" },
+      change: "2,49%",
+      changeInReais: "R$ 0,1321",
+      highest: { date: "15/12/2026", rate: "R$ 5,4800" },
+      lowest: { date: "02/12/2026", rate: "R$ 5,2900" },
+      sampledRates: [
+        { date: "01/12/2026", rate: "R$ 5,3500" },
+        { date: "02/12/2026", rate: "R$ 5,2900" },
+        { date: "15/12/2026", rate: "R$ 5,4800" },
+        { date: "21/12/2026", rate: "R$ 5,4321" },
+      ],
+    });
+    expect(outcome).toMatchObject({
+      ticker: "USDBRL",
+      sessions: [{ ticker: "USDBRL", session: "2026-12-21" }],
+      assumedPrices: [],
+      structure: null,
+    });
+  });
+
+  it("dates a past period's read with the latest rate, and signs a fall before the currency", async () => {
+    market.exchangeRateSeries.mockResolvedValue([
+      rate("2026-10-30", "5.500000"),
+      rate("2026-11-30", "5.300000"),
+      rate("2026-12-21", "5.432100"),
+    ]);
+
+    const outcome = await read("previous_month");
+
+    expect(facts(outcome)).toMatchObject({ changeInReais: "−R$ 0,2000", change: "−3,64%" });
+    expect(outcome).toMatchObject({ sessions: [{ session: "2026-12-21" }] });
+  });
+
+  it("builds facts whose every figure passes the reply check", async () => {
+    market.exchangeRateSeries.mockResolvedValue(series);
+    const read_ = facts(await read("month_to_date"));
+    const reply =
+      "No mês atual, a PTAX saiu de R$ 5,3000 em 30/11/2026 para R$ 5,4321 em 21/12/2026: " +
+      "2,49% (R$ 0,1321), com máxima de R$ 5,4800 em 15/12/2026 e mínima de R$ 5,2900 em " +
+      "02/12/2026, em 4 cotações. Ante a anterior, −0,87%.";
+
+    expect(
+      checkReply({ reply, trusted: { known: [], replayed: [], read: [read_] }, sources: [] }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("samples a long window and keeps the first and the last", async () => {
+    market.exchangeRateSeries.mockResolvedValue(
+      Array.from({ length: 300 }, (_, index) => rate(session(index), "5.000000")),
+    );
+
+    const read_ = facts(await read("last_250"));
+
+    expect(read_.sampledRates).toHaveLength(40);
+    expect(read_.ratesInPeriod).toBe("250 cotações");
+  });
+
+  it("says Fetha holds nothing for a pair with no rate", async () => {
+    market.exchangeRateSeries.mockResolvedValue([]);
+
+    expect(errorOf(await read("last_20"))).toBe(NO_EXCHANGE_RATE);
+  });
+
+  it("never passes last month off as this one", async () => {
+    market.exchangeRateSeries.mockResolvedValue(series.slice(0, 1));
+
+    expect(errorOf(await read("month_to_date"))).toBe(NO_RATE_IN_PERIOD);
+  });
+
+  it.each([
+    { pair: "GBPBRL", period: "month_to_date" },
+    { pair: "USDBRL", period: "last_30" },
+    { pair: "USDBRL" },
+  ])("refuses %o", async (input) => {
+    expect(errorOf(await tool("read_exchange_rate").run(context, input))).toBe(
+      "Invalid input for this tool. Follow its input schema.",
+    );
+    expect(market.exchangeRateSeries).not.toHaveBeenCalled();
   });
 });

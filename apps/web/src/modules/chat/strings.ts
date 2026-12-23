@@ -1,3 +1,5 @@
+import { exchangeRatePairCode } from "@/modules/market-data/client";
+
 import type {
   ChatFailureReason,
   ChatProgressStep,
@@ -16,6 +18,7 @@ const en = {
   subjectLabel: {
     asset: (ticker: string) => ticker,
     option: (ticker: string) => ticker,
+    exchange_rate: (pair: string) => exchangeRatePairCode(pair),
     held_operation: (ticker: string) => `${ticker} · open operation`,
     contemplated_operation: (ticker: string) => `${ticker} · operation under study`,
     suggestion: (ticker: string) => `${ticker} · suggestion`,
@@ -64,6 +67,8 @@ const en = {
   fetha: "Fetha",
   session: (date: string) => `Data from the ${date} trading session`,
   tickerSession: (ticker: string, date: string) => `${ticker}: ${date} trading session`,
+  ptaxDate: (date: string) => `PTAX of ${date}`,
+  pairPtaxDate: (pair: string, date: string) => `${exchangeRatePairCode(pair)}: PTAX of ${date}`,
   read: (what: string) => `Read: ${what}`,
   answeredBy: (model: string) => `Model: ${model}`,
   typedPrices: (count: number, list: string) =>
@@ -96,6 +101,12 @@ const en = {
       `How much can I lose buying ${ticker}?`,
       `What has to happen for ${ticker} to make money?`,
       `Is the price of ${ticker} high or low?`,
+    ],
+    exchange_rate: (currency: string): string[] => [
+      `How did the ${currency} do this month?`,
+      `Is the ${currency} going up or down?`,
+      "What were the highest and lowest PTAX of the year?",
+      "What is PTAX?",
     ],
     held_operation: (ticker: string): string[] => [
       "Is it worth getting out now?",
@@ -136,6 +147,8 @@ const en = {
   pricePlaceholder: "[price]",
   disclaimer:
     "Answers use Fetha's closing data, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question goes to the AI provider (Anthropic) using your key.",
+  exchangeRateDisclaimer:
+    "Answers use the Central Bank's PTAX and Fetha's closing data (and web pages, if you turn search on) and can be wrong. The decision is yours. Your question goes to the AI provider (Anthropic), using your key.",
   operationDisclaimer:
     "Answers use Fetha's closing data, or the prices you type, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question and the operation's data go to the AI provider (Anthropic) using your key.",
   composer: {
@@ -163,6 +176,7 @@ const en = {
     read_chart_readings: (ticker: string) => `Reading the chart of ${ticker}`,
     read_operation: () => "Reading the operation",
     compare_operation: () => "Comparing with the variation",
+    read_exchange_rate: (pair: string) => `Reading the PTAX of ${exchangeRatePairCode(pair)}`,
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
   reads: {
     read_asset: (ticker: string) => `the reading of ${ticker}`,
@@ -176,6 +190,7 @@ const en = {
     read_chart_readings: (ticker: string) => `chart readings of ${ticker}`,
     read_operation: (ticker: string) => `the operation on ${ticker}`,
     compare_operation: (ticker: string) => `the comparison with a variation on ${ticker}`,
+    read_exchange_rate: (pair: string) => `the PTAX of ${exchangeRatePairCode(pair)}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
   failures: {
     refusal: "The model declined to answer this question. Try asking it another way.",
@@ -220,6 +235,7 @@ const ptBR: typeof en = {
   subjectLabel: {
     asset: (ticker) => ticker,
     option: (ticker) => ticker,
+    exchange_rate: (pair) => exchangeRatePairCode(pair),
     held_operation: (ticker) => `${ticker} · operação aberta`,
     contemplated_operation: (ticker) => `${ticker} · operação em estudo`,
     suggestion: (ticker) => `${ticker} · sugestão`,
@@ -268,6 +284,8 @@ const ptBR: typeof en = {
   fetha: "Fetha",
   session: (date) => `Dados do pregão de ${date}`,
   tickerSession: (ticker, date) => `${ticker}: pregão de ${date}`,
+  ptaxDate: (date) => `PTAX de ${date}`,
+  pairPtaxDate: (pair, date) => `${exchangeRatePairCode(pair)}: PTAX de ${date}`,
   read: (what) => `Consultou: ${what}`,
   answeredBy: (model) => `Modelo: ${model}`,
   typedPrices: (count, list) =>
@@ -300,6 +318,12 @@ const ptBR: typeof en = {
       `Quanto posso perder comprando ${ticker}?`,
       `O que precisa acontecer para ${ticker} dar lucro?`,
       `O preço de ${ticker} está caro ou barato?`,
+    ],
+    exchange_rate: (currency) => [
+      `Como o ${currency} andou neste mês?`,
+      `O ${currency} está subindo ou caindo?`,
+      "Qual foi a PTAX mais alta e a mais baixa do ano?",
+      "O que é a PTAX?",
     ],
     held_operation: (ticker) => [
       "Vale a pena sair agora?",
@@ -339,6 +363,8 @@ const ptBR: typeof en = {
   pricePlaceholder: "[preço]",
   disclaimer:
     "As respostas usam os dados de fechamento do Fetha (e páginas da web, se você ligar a busca) e podem estar erradas. A decisão é sua. Sua pergunta vai para o provedor de IA (Anthropic), usando a sua chave.",
+  exchangeRateDisclaimer:
+    "As respostas usam a PTAX do Banco Central e os dados de fechamento do Fetha (e páginas da web, se você ligar a busca) e podem estar erradas. A decisão é sua. Sua pergunta vai para o provedor de IA (Anthropic), usando a sua chave.",
   operationDisclaimer:
     "As respostas usam os dados de fechamento do Fetha, ou os preços que você digitar (e páginas da web, se você ligar a busca), e podem estar erradas. A decisão é sua. Sua pergunta e os dados da operação vão para o provedor de IA (Anthropic), usando a sua chave.",
   composer: {
@@ -366,6 +392,7 @@ const ptBR: typeof en = {
     read_chart_readings: (ticker) => `Lendo o gráfico de ${ticker}`,
     read_operation: () => "Lendo a operação",
     compare_operation: () => "Comparando com a variação",
+    read_exchange_rate: (pair) => `Lendo a PTAX de ${exchangeRatePairCode(pair)}`,
   },
   reads: {
     read_asset: (ticker) => `a leitura de ${ticker}`,
@@ -379,6 +406,7 @@ const ptBR: typeof en = {
     read_chart_readings: (ticker) => `as leituras do gráfico de ${ticker}`,
     read_operation: (ticker) => `a operação em ${ticker}`,
     compare_operation: (ticker) => `a comparação com uma variação em ${ticker}`,
+    read_exchange_rate: (pair) => `a PTAX de ${exchangeRatePairCode(pair)}`,
   },
   failures: {
     refusal: "O modelo se recusou a responder essa pergunta. Tente perguntar de outro jeito.",
