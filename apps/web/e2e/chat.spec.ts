@@ -107,6 +107,83 @@ test("search the web only with the switch on, and link what was used", async ({ 
   await expect(webSearch).not.toBeChecked();
 });
 
+test("choose the effort, see it under the answer and keep it over a reload", async ({ page }) => {
+  const question = `Como está ${TICKER} com mais esforço, rodada ${String(Date.now())}`;
+
+  await page.goto(`/ativos/${TICKER}`);
+  let panel = await openChat(page);
+  const effort = panel.getByRole("combobox", { name: "Esforço" });
+  await expect(effort).toContainText("Esforço médio");
+  await effort.click();
+  await page.getByRole("option", { name: /^Alto/ }).click();
+  await expect(effort).toContainText("Esforço alto");
+
+  const answer = await ask(panel, question);
+  await expect(answer).toContainText("Modelo: Modelo de teste · esforço alto");
+
+  await page.reload();
+  panel = await openChat(page);
+  await expect(panel.getByRole("combobox", { name: "Esforço" })).toContainText("Esforço alto");
+
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page.getByRole("button", { name: `Excluir ${question}` }).click();
+  await page.getByRole("button", { name: "Excluir", exact: true }).click();
+});
+
+test("drag the panel wider, with the page following, and keep the width", async ({ page }) => {
+  await page.goto(`/ativos/${TICKER}`);
+  let panel = await openChat(page);
+  const widths = async () => {
+    const box = await panel.boundingBox();
+    const padding = await page
+      .locator("main")
+      .evaluate((main) => getComputedStyle(main).paddingRight);
+    return [Math.round(box?.width ?? 0), padding];
+  };
+  // Polled: the panel slides in.
+  await expect.poll(widths).toEqual([440, "440px"]);
+
+  const handle = panel.getByRole("separator", { name: "Largura do chat" });
+  await expect.poll(async () => Math.round((await panel.boundingBox())?.x ?? 0)).toBe(1000);
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("the handle has no box");
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 120, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(widths).toEqual([560, "560px"]);
+  await expect(handle).toHaveAttribute("aria-valuenow", "560");
+
+  await page.reload();
+  panel = await openChat(page);
+  await expect.poll(widths).toEqual([560, "560px"]);
+
+  await panel.getByRole("separator", { name: "Largura do chat" }).dblclick();
+  await expect.poll(widths).toEqual([440, "440px"]);
+});
+
+test("resize the panel with the keyboard, fitted to the window without losing the choice", async ({
+  page,
+}) => {
+  await page.goto(`/ativos/${TICKER}`);
+  const panel = await openChat(page);
+  const handle = panel.getByRole("separator", { name: "Largura do chat" });
+  const press = async (key: string, width: number) => {
+    await handle.press(key);
+    await expect(handle).toHaveAttribute("aria-valuenow", String(width));
+  };
+  await press("ArrowLeft", 464);
+  await press("ArrowRight", 440);
+  await press("Home", 360);
+  await press("End", 720);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(handle).toHaveAttribute("aria-valuenow", "560");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(handle).toHaveAttribute("aria-valuenow", "720");
+});
+
 test("discard an answer with a figure that no data backs", async ({ page }) => {
   await page.goto(`/ativos/${TICKER}`);
   const panel = await openChat(page);

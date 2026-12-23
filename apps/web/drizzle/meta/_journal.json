@@ -516,8 +516,15 @@
     {
       "idx": 73,
       "version": "7",
-      "when": 1798022603107,
-      "tag": "0073_option_series_registry_session",
+      "when": 1798021585494,
+      "tag": "0073_chat_effort",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798026288874,
+      "tag": "0074_option_series_registry_session",
       "breakpoints": true
     }
   ]

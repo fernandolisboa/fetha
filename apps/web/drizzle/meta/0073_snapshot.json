@@ -1,5 +1,5 @@
 {
-  "id": "68bb58e2-ff03-4002-b75c-87e520bf3d2c",
+  "id": "8abfbb3b-c41e-4c21-91df-ce81156aa9dd",
   "prevId": "1bd66c46-226c-43a5-ac2f-c477e2db652d",
   "version": "7",
   "dialect": "postgresql",
@@ -1458,6 +1458,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "effort": {
+          "name": "effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'medium'"
+        },
         "structure": {
           "name": "structure",
           "type": "jsonb",
@@ -1574,6 +1581,10 @@
         "chat_exchanges_status_check": {
           "name": "chat_exchanges_status_check",
           "value": "\"chat_exchanges\".\"status\" in ('pending', 'answered', 'failed')"
+        },
+        "chat_exchanges_effort_check": {
+          "name": "chat_exchanges_effort_check",
+          "value": "\"chat_exchanges\".\"effort\" in ('low', 'medium', 'high')"
         },
         "chat_exchanges_position_check": {
           "name": "chat_exchanges_position_check",
@@ -6177,12 +6188,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'physical'"
-        },
-        "registry_session": {
-          "name": "registry_session",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

@@ -20,6 +20,7 @@ const settled = {
       status: "answered",
       reply: "Fechou em R$ 38,42.",
       model: "claude-sonnet-5-6",
+      effort: "high",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
       sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
       web: {
@@ -167,6 +168,7 @@ describe("askChatQuestion", () => {
     question: "Como está?",
     modelId: "anthropic:sonnet",
     webSearch: false,
+    effort: "medium",
   };
 
   it("posts the question as JSON and hands back the stream", async () => {

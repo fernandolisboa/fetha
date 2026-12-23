@@ -24,6 +24,7 @@ import {
   type ChatAssumedPrice,
   type ChatConversationSummary,
   type ChatCost,
+  type ChatEffort,
   type ChatExchange,
   type ChatExchangeState,
   type ChatFailureReason,
@@ -50,6 +51,7 @@ export interface ReserveQuestionInput {
   subjectState: string | null;
   promptVersion: string;
   modelOptionId: string;
+  effort: ChatEffort;
   now: Date;
 }
 
@@ -154,6 +156,7 @@ function toState(
         status: "answered",
         reply: row.reply ?? "",
         model: modelDisplayName(model ?? ""),
+        effort: row.effort,
         reads: readLabels(parseStoredReads(row.facts)),
         sessions: parseReadSessions(row.sessions),
         web: webOf(row, sources),
@@ -360,6 +363,7 @@ export class ChatRepository extends UserScopedRepository {
           subjectState: input.subjectState,
           promptVersion: input.promptVersion,
           modelOptionId: input.modelOptionId,
+          effort: input.effort,
           askedAt: input.now,
         })
         .returning({ id: chatExchanges.id });
