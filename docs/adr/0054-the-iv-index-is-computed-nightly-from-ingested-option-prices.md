@@ -461,21 +461,33 @@ close and `registry_session` is S or later. The index is computed only once S's 
 (this ADR's gating), so every series listed on S passes and one missing from S's registry and from
 every later one does not. The first half matters too: B3 often lists a delisted ticker, strike and
 expiry again under a new ISIN, and the new row shares the old one's strike epochs, which made it
-visible before its listing. A null `registry_session` still counts as listed. Only the index reads
-the chain this way; the chains offered to the user are unchanged. `RULE_VERSIONS.iv_index` is 3, so
-missing points are filled by the nightly backfill and stored ones keep their value (#484).
+visible before its listing. A null `registry_session` still counts as listed. This amends the #334
+addendum: the narrowed view equals the full view only over the series listed on the session.
+
+**Limits of the rule.** One date cannot hold a gap, so an ISIN delisted and listed again would count
+as listed in between; no ISIN in the archive has a gap. A registry row skipped as non-conforming
+leaves its series out of that session's index. Only the index reads the chain this way: backtests,
+operation views, the asset reading and the chains offered to the user keep the old definition (#494).
+
+**Reopening.** `RULE_VERSIONS.iv_index` is 3, so the nightly backfill fills the missing points and
+stored ones keep their value (#484). Nothing is marked stale, because no stored point is affected:
+production was read on 2026-12-23, and none of the 555 cases that differ in the table below has a
+stored point.
 
 **Rows older than the column.** `registry_session` (#473) is null on every row written until
 2026-11-12. Migration `0077` dates them. B3's archive of the registry (`IN<yymmdd>.zip`, BVBG.028, at
 `www.b3.com.br/pesquisapregao/download?filelist=`) still serves every session, and its counts equal
-the stored `instruments` runs on 44 of the 54, within 1% on the rest. By it, 38,349 series left the registry before
-expiring, almost all between 2026-08-28 and 2026-09-10. The migration lists only 4,879, to keep the file small: the ones that could take a leg from a priced series on a later session, and the ones whose ticker and expiry B3 later gave to another underlying. Every other row not yet
-expired gets 2026-11-12, the last registry read before the outage, which is an upper bound for the
-delisted ones left out. It fills nulls only.
+the stored `instruments` runs on 44 of the 54, within 1% on the rest. By it, 38,349 series left the
+registry before expiring, almost all between 2026-08-28 and 2026-09-10. The migration lists only
+4,879, to keep the file small: the ones that could take a leg from a priced series on a later
+session, and the ones whose ticker and expiry B3 later gave to another underlying. Every other row
+not yet expired gets 2026-11-12, the last registry read before the outage, which is an upper bound
+for the delisted ones left out. It fills nulls only. The script that chose the list is not in the
+repository; the archive is public, so the dates can be checked against it.
 
-**Evidence.** Production's chain and prices rebuilt from B3's public files, 73 sessions from
-2026-08-26 to 2026-12-22 without the outage, 12,323 underlying-sessions, engine `0.22.0`, against
-each session's own archived registry:
+**Evidence.** Production's chain and prices rebuilt from B3's public files with the migration applied
+as shipped, 73 sessions from 2026-08-26 to 2026-12-22 without the outage, 12,323
+underlying-sessions, engine `0.22.0`, against each session's own archived registry:
 
 |                                               | before | after  |
 | --------------------------------------------- | ------ | ------ |
@@ -485,7 +497,8 @@ each session's own archived registry:
 | point where there should be none              | 1      | 0      |
 | underlyings with every point since 2026-09-21 | 28     | 33     |
 
-The points stored before this change stay as they are, including the few computed with a leg missing.
+"Before" is what the backfill would have computed with the current chain. Its 162 other values, over
+60 underlyings, were off by a median of 1.7 volatility points and at most 31.9.
 
 **Strikes of the next session.** On 6 sessions up to 2026-11-12 some epochs were stored one session
 before the ex-date (`BRAP4` and `GRND3` on 2026-11-11). Neither the archive nor the table export has

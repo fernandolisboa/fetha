@@ -179,6 +179,9 @@ series-level field, named `settlementStyle` precisely to keep the two apart)
 
 **Chain**:
 The set of option series listed on one underlying on a given day, with their quotes.
+A series is listed on a session when B3's registry of that session, or a later one, carries it and it
+was first seen by that session's close. Only the implied volatility index applies this today; the
+other readers still include series B3 delisted (ADR-0054, #494).
 _Avoid_: option board, grade de opções
 
 **Distance to spot / in, at, out of the money** (pt-BR: _distância_, _dentro / no / fora do
@@ -837,7 +840,8 @@ _Avoid_: IV (fine as an abbreviation in UI), vol
 **Implied volatility index**:
 One number per underlying per trading session summarizing its implied volatility: the
 at-the-money implied volatility for thirty calendar days, interpolated between the nearest
-expiry on each side whose at-the-money volatility can be solved from the session's prices; a
+expiry on each side whose at-the-money volatility can be solved from the session's prices, over the
+series listed on that session; a
 call or put counts only with its strike within 20% of that expiry's forward.
 Computed by the engine from the chain, persisted with reference data and the input of
 `iv_rank`.
