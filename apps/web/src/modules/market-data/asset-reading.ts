@@ -12,7 +12,12 @@ import { assetReadingThresholds, engine, type AssetReading, type MarketView } fr
 
 import type { Database } from "@/db/client";
 
-import { toEngineCandle, toEngineCorporateActions, toTradingSession } from "./market-view";
+import {
+  toEngineCandle,
+  toEngineCorporateActions,
+  toEngineIvIndexPoint,
+  toTradingSession,
+} from "./market-view";
 import { recentSessions } from "./repositories/calendar-repository";
 import { candlesInSessionRange, latestCandle } from "./repositories/candle-repository";
 import { corporateActionsForTicker } from "./repositories/corporate-action-repository";
@@ -115,12 +120,7 @@ export async function buildAssetReadingView(
     quotes: [],
     macro: [],
     dividendYields: [],
-    impliedVolatilityIndex: ivRows.map((row) => ({
-      underlying: tickerSchema.parse(row.underlying),
-      session: sessionDateSchema.parse(row.session),
-      asOf: instantSchema.parse(row.asOf.toISOString()),
-      impliedVolatility: decimalStringSchema.parse(row.impliedVolatility),
-    })),
+    impliedVolatilityIndex: ivRows.map(toEngineIvIndexPoint),
   };
 }
 
