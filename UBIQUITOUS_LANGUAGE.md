@@ -904,6 +904,12 @@ corporate-action factor, which no chart reading or outcome spans, unless the ses
 wider than the 20 before it: then it is a move of the market.
 _Avoid_: gap (any distance between a close and the next open)
 
+**Expected range** (pt-BR: _Faixa esperada_):
+How far a daily price usually goes over the next 5, 10 or 20 sessions, at 1 and 2 deviations of its
+recent volatility, around the last price (ADR-0102). Never which way. Computed by the engine and
+shown with its _record_: how often the later price ended inside, on the same series.
+_Avoid_: forecast, target, "previsão", "alvo"
+
 **Greeks**:
 The sensitivities of an option's fair value: delta, gamma, theta, vega, rho. Computed per leg and
 aggregated per operation and per portfolio.

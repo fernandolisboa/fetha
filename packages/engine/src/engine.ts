@@ -17,6 +17,8 @@ import type {
   Evaluation,
   ExchangeRateReading,
   ExchangeRateReadingInput,
+  ExpectedRange,
+  ExpectedRangeInput,
   FillAt,
   FillAtInput,
   ForexAccountValuation,
@@ -56,6 +58,7 @@ import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
 import { computeExchangeRateReading } from "./internal/exchange-rate-reading";
+import { computeExpectedRange } from "./internal/expected-range/expected-range";
 import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
@@ -164,6 +167,15 @@ export const engine: Engine = {
 
   chartReadingOutcomes(input: ChartReadingOutcomesInput): Promise<Result<ChartReadingOutcomes>> {
     return Promise.resolve(computeChartReadingOutcomes(input, provenanceBaseFor(input.view)));
+  },
+
+  expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>> {
+    return Promise.resolve(
+      computeExpectedRange(
+        input,
+        input.source === "asset" ? provenanceBaseFor(input.view) : viewlessProvenance,
+      ),
+    );
   },
 
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {

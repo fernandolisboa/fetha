@@ -154,6 +154,20 @@ export async function corporateActionFactorsForUnderlying(
   return toEngineCorporateActions(await corporateActionsForTicker(db, underlying));
 }
 
+export function toEngineIvIndexPoint(row: {
+  underlying: string;
+  session: string;
+  asOf: Date;
+  impliedVolatility: string;
+}): ImpliedVolatilityIndexPoint {
+  return {
+    underlying: tickerSchema.parse(row.underlying),
+    session: sessionDateSchema.parse(row.session),
+    asOf: instantSchema.parse(row.asOf.toISOString()),
+    impliedVolatility: decimalStringSchema.parse(row.impliedVolatility),
+  };
+}
+
 export function toEngineCandle(row: CandleRow): Candle {
   return {
     ticker: row.ticker,
@@ -406,12 +420,7 @@ export async function loadMarketViewWithCalendarVersion(
     extendedSessions.map((row) => instantSchema.parse(row.asOf.toISOString())),
   );
 
-  const impliedVolatilityIndex: ImpliedVolatilityIndexPoint[] = ivIndexRows.map((row) => ({
-    underlying: tickerSchema.parse(row.underlying),
-    session: sessionDateSchema.parse(row.session),
-    asOf: instantSchema.parse(row.asOf.toISOString()),
-    impliedVolatility: toDecimal(row.impliedVolatility),
-  }));
+  const impliedVolatilityIndex = ivIndexRows.map(toEngineIvIndexPoint);
 
   // `computed_at`/`recorded_at`, not `asOf`: a backfilled IV point or an
   // owner-entered factor for a past ex-date can each carry an `asOf` a

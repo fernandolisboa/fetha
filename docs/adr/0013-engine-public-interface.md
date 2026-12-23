@@ -22,7 +22,7 @@ The engine exposes one `Engine` interface with exactly ten methods (fifteen sinc
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
 twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
-`exchangeRateReading` one), one constant
+`exchangeRateReading` one, twenty-three since the `expectedRange` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -1785,6 +1785,75 @@ export type RunBacktestInput = {
   maxSessions?: number;
 };
 
+// ADR-0102: how far a daily price usually goes, never which way. The volatility is RiskMetrics'
+// (1996) exponentially weighted average of squared log returns with a zero mean; the other numbers
+// are conventions and project defaults, listed with their sources in the ADR.
+export const expectedRangeThresholds = {
+  horizons: [5, 10, 20],
+  deviations: [1, 2],
+  decay: "0.94",
+  lookbackReturns: 100,
+  minimumReturns: 80,
+  minimumWindows: 10,
+  sessionsPerYear: 252,
+  impliedHorizon: 20,
+  impliedMaximumAge: 5,
+  impliedHigherRatio: "1.1",
+  impliedLowerRatio: "0.9",
+} as const;
+export type ExpectedRangeThresholds = typeof expectedRangeThresholds;
+export type ExpectedRangeHorizon = ExpectedRangeThresholds["horizons"][number];
+export type ExpectedRangeDeviations = ExpectedRangeThresholds["deviations"][number];
+
+export type ExpectedRangeBand = {
+  deviations: ExpectedRangeDeviations;
+  low: DecimalString;
+  high: DecimalString;
+};
+
+// `windows` is how many of the `sessions` tested would not overlap.
+export type ExpectedRangeRecord = {
+  from: SessionDate;
+  to: SessionDate;
+  sessions: number;
+  windows: number;
+  inside: { deviations: ExpectedRangeDeviations; rate: DecimalString }[];
+};
+
+export type ImpliedComparison = "higher" | "similar" | "lower";
+export const impliedComparisons = [
+  "higher",
+  "similar",
+  "lower",
+] as const satisfies readonly ImpliedComparison[];
+
+// Volatilities are annualized. `session` is the implied-volatility index point's own, and
+// `recentVolatility` is that session's too; `bands` lie around the last price.
+export type ExpectedRangeImplied = {
+  session: SessionDate;
+  impliedVolatility: DecimalString;
+  recentVolatility: DecimalString;
+  ratio: DecimalString;
+  comparison: ImpliedComparison;
+  horizon: ExpectedRangeThresholds["impliedHorizon"];
+  bands: ExpectedRangeBand[];
+};
+
+export type ExpectedRange = {
+  session: SessionDate | null;
+  price: DecimalString | null;
+  volatility: DecimalString | null;
+  horizons: {
+    horizon: ExpectedRangeHorizon;
+    bands: ExpectedRangeBand[];
+    record: ExpectedRangeRecord | null;
+  }[];
+  implied: ExpectedRangeImplied | null;
+  thresholds: ExpectedRangeThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 export type MarkToMarketInput = {
   view: MarketView;
   at: Instant;
@@ -1816,6 +1885,10 @@ export type AssetReadingInput = { view: MarketView; ticker: Ticker; at: Instant 
 export type ChartReadingsInput = { view: MarketView; ticker: Ticker; at: Instant };
 
 export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; at: Instant };
+
+export type ExpectedRangeInput =
+  | { source: "asset"; view: MarketView; ticker: Ticker; at: Instant }
+  | { source: "exchange_rate"; rates: ExchangeRateObservation[]; at: Instant };
 
 // One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
 // traded price (ADR-0101).
@@ -1907,6 +1980,7 @@ export interface Engine {
   assetReading(input: AssetReadingInput): Promise<Result<AssetReading>>;
   chartReadings(input: ChartReadingsInput): Promise<Result<ChartReadings>>;
   chartReadingOutcomes(input: ChartReadingOutcomesInput): Promise<Result<ChartReadingOutcomes>>;
+  expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>>;
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
@@ -4664,3 +4738,23 @@ that bound it is skipped like a series with no price. An exact 30-day expiry tha
 alone; one that does not falls through to the bracket. There is no bound on how far in days an
 expiry may be. `impliedVolatility` is `null` with `iv_index_not_bracketed` when one side has no
 solvable expiry. No type changes.
+
+## Addendum: `expectedRange` (2026-12-23, #481, see ADR-0102)
+
+One more method, so the twenty-two become twenty-three:
+
+- `expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>>` reads how far a daily
+  price usually goes in the next 5, 10 and 20 sessions, never which way, from one asset of a market
+  view or from the PTAX rates of a pair: the annualized recent volatility, the range at 1 and 2
+  deviations, how often each range held on the same series, and, for an asset with a recent enough
+  implied-volatility index point, the range the options imply beside it. Too little history is an
+  empty reading, not an error.
+
+New types: `ExpectedRangeInput`, `ExpectedRange`, `ExpectedRangeBand`,
+`ExpectedRangeRecord`, `ExpectedRangeImplied`, `ExpectedRangeHorizon`, `ExpectedRangeDeviations`;
+the const `expectedRangeThresholds` (`ExpectedRangeThresholds`); and the vocabulary
+`ImpliedComparison`/`impliedComparisons`. Prices carry the price scale for an asset and four
+decimal places for a rate; volatilities and ratios six; shares four, as probabilities do
+(ADR-0082). A rate row published after the instant is left out and, having no
+`MarketViewCollection`, is not reported in `provenance.truncated`. Nothing checkpointed or
+persisted changes shape, so `ENGINE_VERSION` does not move.

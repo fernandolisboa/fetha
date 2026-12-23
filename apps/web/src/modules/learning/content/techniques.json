@@ -438,25 +438,20 @@
       "group": "volatility",
       "name": { "en": "Expected price range", "pt": "Faixa esperada de preço" },
       "howItWorks": {
-        "en": "Projects the recent movement over the next days to estimate how far the price usually goes, up or down. Against the options' implied volatility, it helps judge whether the premium is expensive.",
-        "pt": "Projeta a oscilação recente para os próximos dias e estima até onde o preço costuma ir, para cima ou para baixo. Comparada com a volatilidade implícita, ajuda a avaliar se o prêmio está caro."
+        "en": "Projects the recent movement 5, 10 and 20 sessions ahead to estimate how far the price usually goes, up or down. It never says which way. Where there are options, it also shows whether they expect more or less movement than the recent one.",
+        "pt": "Projeta a oscilação recente para 5, 10 e 20 sessões à frente e estima até onde o preço costuma ir, para cima ou para baixo. Não diz para que lado. Onde há opções, mostra também se elas esperam mais ou menos oscilação do que a recente."
       },
-      "coverage": [],
-      "planned": true,
+      "coverage": ["stocks", "exchange-rates"],
+      "planned": false,
+      "where": {
+        "en": "Asset page, dollar and euro pages (panel and chart) and chat",
+        "pt": "Página do ativo, páginas do dólar e do euro (painel e gráfico) e chat"
+      },
       "evidence": {
-        "en": "The size of a move is easier to predict than its direction. The HAR model did well in its original study, and on PTAX, combining it with implied volatility improved the forecast.",
-        "pt": "O tamanho do movimento é mais previsível que a direção. O modelo HAR foi bem no estudo original e, na PTAX, combiná-lo com a volatilidade implícita melhorou a previsão."
+        "en": "It held up when Fetha measured it: the price ended inside the narrow range about 2 times in 3 and inside the wide one about 9 times in 10, on PTAX since 1999 and on the 99 most traded B3 assets of each year since 2017.",
+        "pt": "Funcionou quando o Fetha mediu: o preço terminou dentro da faixa estreita cerca de 2 em cada 3 vezes e da larga cerca de 9 em cada 10, na PTAX desde 1999 e nos 99 ativos mais negociados da B3 a cada ano desde 2017."
       },
-      "sources": [
-        {
-          "label": "Corsi (2009)",
-          "url": "https://econpapers.repec.org/RePEc:oup:jfinec:v:7:y:2009:i:2:p:174-196"
-        },
-        {
-          "label": "Scalioni (2026)",
-          "url": "https://repositorio.ufu.br/handle/123456789/49406"
-        }
-      ],
+      "sources": [],
       "indicators": [],
       "chartReadings": []
     },

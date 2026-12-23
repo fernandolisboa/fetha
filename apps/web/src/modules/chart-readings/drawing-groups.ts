@@ -10,6 +10,7 @@ export const chartDrawingGroups = [
   "retracement",
   "head_and_shoulders",
   "double",
+  "expected_range",
 ] as const satisfies readonly ChartDrawingGroup[];
 
 export const chartDrawingColors = {
@@ -18,6 +19,7 @@ export const chartDrawingColors = {
   retracement: "--greek-gamma",
   head_and_shoulders: "--greek-vega",
   double: "--greek-theta",
+  expected_range: "--ink",
 } as const satisfies Record<ChartDrawingGroup, `--${string}`>;
 
 export function visibleDrawings(

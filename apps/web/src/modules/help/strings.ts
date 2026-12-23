@@ -64,7 +64,7 @@ const en = {
       },
       assetChart: {
         title: "The chart",
-        body: "This is the asset's history. On a stock, you can draw it as candles, bars, line or area, and switch between adjusted (splits and dividends folded in) and nominal (the price as traded). The lines over the price come from fixed rules, and the Chart readings panel further down explains each one.",
+        body: "This is the asset's history. On a stock, you can draw it as candles, bars, line or area, and switch between adjusted (splits, reverse splits and bonus shares already discounted) and nominal (the price as traded). The lines over the price come from fixed rules, and the Chart readings panel further down explains each one. Lines that reach past the last close belong to the Expected range panel.",
       },
     },
   },
@@ -112,7 +112,7 @@ const en = {
         summary: "The instruments you follow. Active strategies are evaluated on them every night.",
         steps: [
           "Click “Adicionar ativo” and search by ticker, such as PETR4.",
-          "Click a ticker to open its candle chart: the “Chart readings” panel draws supports, breakouts and figures by fixed rules, with what happened after them in the past.",
+          "Click a ticker to open its candle chart: the “Chart readings” panel draws supports, breakouts and figures by fixed rules, with what happened after them in the past. “Expected range” shows how far the price usually goes in the next sessions, without saying which way.",
           "Remove an instrument from its own row when you stop following it.",
         ],
       },
@@ -233,7 +233,7 @@ const ptBR = {
       },
       assetChart: {
         title: "O gráfico",
-        body: "Aqui fica o histórico do ativo. Em uma ação, você pode vê-lo em candles, barras, linha ou área e alternar entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado). As linhas sobre o preço saem de regras fixas, e o painel Leituras do gráfico, mais abaixo, explica cada uma.",
+        body: "Aqui fica o histórico do ativo. Em uma ação, você pode vê-lo em candles, barras, linha ou área e alternar entre ajustada (com desdobramentos, grupamentos e bonificações já descontados) e nominal (o preço como foi negociado). As linhas sobre o preço saem de regras fixas: o painel Leituras do gráfico, mais abaixo, explica as de leitura, e o painel Faixa esperada explica as que avançam além do último fechamento.",
       },
     },
   },
@@ -282,7 +282,7 @@ const ptBR = {
           "Os ativos que você acompanha. As estratégias ativas são avaliadas neles toda noite.",
         steps: [
           "Clique em “Adicionar ativo” e busque pelo código, como PETR4.",
-          "Clique em um código para abrir o gráfico de candles: o painel “Leituras do gráfico” mostra suportes, rompimentos e figuras por regras fixas, com o que aconteceu depois deles no passado.",
+          "Clique em um código para abrir o gráfico de candles: o painel “Leituras do gráfico” mostra suportes, rompimentos e figuras por regras fixas, com o que aconteceu depois deles no passado. “Faixa esperada” mostra até onde o preço costuma ir nas próximas sessões, sem dizer para que lado.",
           "Quando deixar de acompanhar um ativo, remova-o na própria linha.",
         ],
       },

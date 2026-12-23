@@ -8,6 +8,7 @@ import type {
   Engine,
   EvaluateStrategyInput,
   ExchangeRateReadingInput,
+  ExpectedRangeInput,
   IndicatorsInput,
   MarkForexAccountInput,
   MarkToMarketInput,
@@ -532,6 +533,38 @@ describe("engine", () => {
       dataVersion: null,
       datasetNotes: [],
     });
+  });
+
+  it("computes an expected range from a view and from exchange rates, provenance stamped", async () => {
+    const { view, tickers } = randomWalkMarket({ seed: 1, tickers: 1, sessions: 120 });
+    const [ticker = ""] = tickers;
+    const at = sessionAt(view.calendar, -1).close;
+    const unstamped = {
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: null,
+      datasetNotes: [],
+    };
+    const asset = await engine.expectedRange({
+      source: "asset",
+      view: { ...view, dataVersion: "v1", datasetNotes: ["b3-cotahist-2024"] },
+      ticker,
+      at,
+    } satisfies ExpectedRangeInput);
+    expect(asset.ok && asset.value.horizons).toHaveLength(3);
+    expect(asset.ok && asset.value.provenance).toEqual({
+      ...unstamped,
+      dataVersion: "v1",
+      datasetNotes: ["b3-cotahist-2024"],
+    });
+    const rates = await engine.expectedRange({
+      source: "exchange_rate",
+      rates: view.candles.map((c) => ({ date: c.session, asOf: c.asOf, rate: c.close })),
+      at,
+    });
+    expect(rates.ok && rates.value.volatility).toBe(asset.ok && asset.value.volatility);
+    expect(rates.ok && rates.value.provenance).toEqual(unstamped);
   });
 
   it("computes an asset reading end to end through the Engine interface, provenance stamped", async () => {

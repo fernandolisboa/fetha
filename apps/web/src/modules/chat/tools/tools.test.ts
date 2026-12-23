@@ -12,7 +12,7 @@ import {
 import { engine } from "@fetha/engine";
 import { chartOutcomeThresholds, chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 import fc from "fast-check";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OperationPricing } from "@fetha/engine";
 
@@ -33,6 +33,9 @@ const market = vi.hoisted(() => ({
   optionSeriesDetail: vi.fn(),
   optionSeriesHistory: vi.fn(),
   exchangeRateSeries: vi.fn(),
+  loadExpectedRange: vi.fn(),
+  loadSessionsAhead: vi.fn(),
+  readExpectedExchangeRate: vi.fn(),
 }));
 const priceOperationNow = vi.hoisted(() => vi.fn());
 const sentimentForInstrument = vi.hoisted(() => vi.fn());
@@ -46,6 +49,13 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-reading")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-sentences")),
+  ...(await vi.importActual("@/modules/market-data/strings")),
+  ...(await vi.importActual("@/modules/market-data/expected-range-sentences")),
+  expectedRangePriceText: (
+    await vi.importActual<typeof import("@/modules/market-data/expected-range-sentences")>(
+      "@/modules/market-data/expected-range-sentences",
+    )
+  ).priceText,
   ...market,
   MarketViewUnavailableError: class extends Error {},
   MarketViewTooLargeError: class extends Error {},
@@ -138,6 +148,10 @@ const { chatTools } = await import("./index");
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
+const { NO_INDEX_RANGE } = await import("./read-expected-range");
+const { aheadSessions, expectedRange, implied } = await vi.importActual<
+  typeof import("@/modules/market-data/expected-range.fixtures")
+>("@/modules/market-data/expected-range.fixtures");
 const { readExchangeRates } = await import("@/modules/market-data");
 
 const context = {
@@ -201,6 +215,7 @@ const VALID_INPUTS: Record<(typeof chatToolNames)[number], Record<string, unknow
   read_operation: {},
   compare_operation: { legs: [{ side: "buy", ticker: "PETR4", quantity: 100 }] },
   read_exchange_rate: { pair: "USDBRL", period: "month_to_date" },
+  read_expected_range: { ticker: "PETR4" },
 };
 
 const MARKET_TOOLS = chatToolNames.filter(
@@ -1515,3 +1530,110 @@ function leaves(value: AnalysisFact): string[] {
   if (typeof value === "string") return [value];
   return Object.values(value).flatMap(leaves);
 }
+
+describe("read_expected_range", () => {
+  const read = (ticker = "PETR4") => tool("read_expected_range").run(context, { ticker });
+  const said = (outcome: ChatToolOutcome) =>
+    JSON.stringify(facts(outcome)).replaceAll("\u00a0", " ");
+
+  beforeEach(() => {
+    market.latestCandle.mockResolvedValue(CANDLE);
+    market.loadSessionsAhead.mockResolvedValue({ ahead: aheadSessions, outdatedFrom: null });
+  });
+
+  it("gives an asset's ranges, record and options side, dated", async () => {
+    market.loadExpectedRange.mockResolvedValue(expectedRange());
+
+    const outcome = await read();
+    const text = said(outcome);
+
+    for (const part of [
+      "Pelo fechamento de 22/12/2026",
+      "24,5% ao ano, no fechamento de 22/12/2026",
+      '"until":"até 08/01/2027"',
+      "R$ 36,50 a R$ 39,50",
+      "2 em cada 3 vezes",
+      '"twoInThreeRange":"68%"',
+      "poucas sessões para medir",
+      "costuma ser só acaso",
+      "em 70% das vezes",
+      "Em 20 sessões, pelas opções",
+      "Ela não considera eventos com data marcada",
+      "Não diz para que lado",
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toMatch(/\bhoje\b|este mês|…/);
+    expect(outcome).toMatchObject({ sessions: [{ ticker: "PETR4", session: "2026-12-22" }] });
+  });
+
+  it("says there is nothing to compare without implied volatility", async () => {
+    market.loadExpectedRange.mockResolvedValue(expectedRange({ implied: null }));
+
+    expect(said(await read())).toContain("Ainda não dá para comparar");
+  });
+
+  it("names an earlier implied volatility's session", async () => {
+    market.loadExpectedRange.mockResolvedValue(
+      expectedRange({ implied: implied("lower", "2026-12-18") }),
+    );
+
+    expect(said(await read())).toContain(
+      "As duas volatilidades desta comparação são de 18/12/2026.",
+    );
+  });
+
+  it("says the last price is old and dates no horizon", async () => {
+    market.loadExpectedRange.mockResolvedValue(expectedRange());
+    market.loadSessionsAhead.mockResolvedValue({
+      ahead: [],
+      outdatedFrom: sessionDateSchema.parse("2026-12-22"),
+    });
+
+    const text = said(await read());
+
+    expect(text).toContain("O último preço guardado é de 22/12/2026.");
+    expect(text).not.toContain("até ");
+  });
+
+  it("gives a PTAX's ranges with no date, options or study of shares", async () => {
+    market.exchangeRateSeries.mockResolvedValue([
+      {
+        pair: "USDBRL",
+        date: sessionDateSchema.parse("2026-12-22"),
+        asOf: new Date("2026-12-22T16:00:00.000Z"),
+        rate: decimalStringSchema.parse("5.4321"),
+      },
+    ]);
+    market.readExpectedExchangeRate.mockResolvedValue(expectedRange({ implied: null }));
+
+    const text = said(await read("USDBRL"));
+
+    expect(text).toContain("Pela PTAX de 22/12/2026");
+    expect(text).toContain("5 cotações");
+    expect(text).toContain("A cotação costuma terminar dentro desta faixa");
+    expect(text).not.toContain("08/01/2027");
+    expect(text).not.toContain("opções");
+    expect(text).not.toContain("99 ativos");
+    expect(market.latestCandle).not.toHaveBeenCalled();
+  });
+
+  it("says why there is no range", async () => {
+    market.loadExpectedRange.mockResolvedValue(
+      expectedRange({ price: null, volatility: null, horizons: [] }),
+    );
+    expect(said(await read())).toContain("pelo menos 80 variações diárias");
+
+    market.loadExpectedRange.mockResolvedValue(null);
+    expect(said(await read())).toContain("não conseguiu calcular");
+  });
+
+  it("refuses a market index and a pair with no PTAX without figures", async () => {
+    market.latestCandle.mockResolvedValue({ ...CANDLE, ticker: "IBOV11" });
+    expect(errorOf(await read("IBOV11"))).toBe(NO_INDEX_RANGE);
+    expect(market.loadExpectedRange).not.toHaveBeenCalled();
+
+    market.exchangeRateSeries.mockResolvedValue([]);
+    expect(errorOf(await read("EURBRL"))).toBe(NO_EXCHANGE_RATE);
+  });
+});

@@ -1,6 +1,8 @@
 import { formatPercent } from "@/lib/format/percent";
 import { chartReadingThresholds } from "@fetha/engine";
 
+import type { ExpectedRangeProjection } from "@/modules/market-data/client";
+
 import { chartDrawingColors, type GroupedCandleDrawing } from "./drawing-groups";
 import type { ChartDrawing, ChartDrawingLabel } from "./drawings";
 import { t } from "./strings";
@@ -33,5 +35,21 @@ export function candleDrawings(drawings: readonly ChartDrawing[]): GroupedCandle
     dashed: line === "dashed",
     width: label.key === "outline" ? 2 : 1,
     title: axisTitle(label),
+    inPriceScale: false,
+  }));
+}
+
+export function expectedRangeDrawings(
+  lines: ExpectedRangeProjection["lines"],
+): GroupedCandleDrawing[] {
+  return lines.map(({ id, points, dashed }) => ({
+    id,
+    group: "expected_range",
+    points,
+    color: chartDrawingColors.expected_range,
+    dashed,
+    width: 1,
+    title: null,
+    inPriceScale: true,
   }));
 }

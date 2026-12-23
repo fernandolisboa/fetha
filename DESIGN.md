@@ -44,7 +44,7 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   chips (expiry and sessions left, pricing model), primary and secondary actions on the right.
   Content is a two-column grid `minmax(0,1fr) 320px`: work on the left (tables, charts), results
   and risk on the right. Sections are hairline-bordered panels with a 13px title row. The asset
-  page puts the chart first, "Leitura do ativo", "Montar plano" and "Próximos passos" in the side
+  page puts the chart first, "Leitura do ativo", "Faixa esperada", "Montar plano" and "Próximos passos" in the side
   column, and every other panel under the chart; stacked, the order is chart, side panels, the rest.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
@@ -243,7 +243,7 @@ Chart readings (ADR-0094) draw over the candles as 1px lines (a figure's outline
 per group and never `--up`, `--down` or `--accent`, which would read as gain, loss or an action:
 support and resistance `--muted`, breakout `--ink`, Fibonacci `--greek-gamma`, head and shoulders
 `--greek-vega`, double top or bottom `--greek-theta`. Breakout levels, Fibonacci ratios and
-necklines are dashed. The lines never change the price scale and have no price line or crosshair
+necklines are dashed. The readings' lines never change the price scale and have no price line or crosshair
 marker; only levels, the breakout and the ratios are named on the price axis. The chart writes dates,
 prices (two decimals) and compact volume in pt-BR and opens on the last 130 candles, fewer where a
 candle would get under 6px; earlier ones are a scroll away. A wrapping row of
@@ -259,6 +259,14 @@ return (`equity / initialCapital − 1`) on one percentage axis, one line per ru
 direct label at each line's end and a crosshair tooltip; three runs at most, the size at which the
 three series tokens separate every pair under colour-vision deficiency (ADR-0023). The series
 tokens are the same in every theme and never stand for gain, loss or risk.
+
+The expected range (ADR-0102) is one more group, last in the legend, on by default and remembered
+like the others: four 1px `--ink` lines (shared with the breakout, which lies before the last close) from the last close through 5, 10 and 20 sessions
+ahead, the narrow range solid and the wide one dashed, with no axis title. It is the one drawing
+that does change the price scale, so that it is never cut. The time axis holds the future sessions
+whether or not it is shown, and the opening view counts them among its candles. From 560px of chart up it
+also leaves empty room after them, so the names on the price axis cover none of the lines. The exchange-rate
+chart draws the same four lines under a "Faixa esperada" legend entry; the Ibovespa's does not.
 
 The exchange-rate chart (ADR-0101) keeps the PTAX in `--chart-stroke` and draws over it 1px
 averages, 20 in `--greek-gamma`, 50 in `--greek-vega` and 200 in `--greek-theta`, and each support or

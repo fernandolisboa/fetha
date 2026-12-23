@@ -23,7 +23,7 @@ const { averageLengths, trendLengths, lookbackRates, levelTolerance } =
   exchangeRateReadingThresholds;
 
 // Bacen publishes PTAX to four places.
-const RATE_SCALE = 4;
+export const RATE_SCALE = 4;
 const rateOf = (value: Decimal): DecimalString => toDecimalString(value, RATE_SCALE);
 
 // A rate is the whole day: it stands for the high, the low and the last price of a bar, so the
@@ -113,7 +113,7 @@ export function computeExchangeRateReading(
   };
 }
 
-function visiblePoints(
+export function visiblePoints(
   rates: ExchangeRateReadingInput["rates"],
   at: ExchangeRateReadingInput["at"],
 ): Result<RatePoint[]> {

@@ -583,7 +583,8 @@ test("rail and header stay put while a long page scrolls", async ({ page, baseUR
     element.scrollIntoView({ block: "start" });
   });
   const titleBox = await panelTitle.boundingBox();
-  expect(titleBox?.y ?? 0).toBeGreaterThanOrEqual(48);
+  // The same slack: a scroll offset lands on a whole pixel, a heading on half of one.
+  expect(titleBox?.y ?? 0).toBeGreaterThanOrEqual(47);
 });
 
 test("collapsed rail keeps its foot inside its width", async ({ page, baseURL, request }) => {

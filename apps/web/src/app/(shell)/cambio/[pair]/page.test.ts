@@ -3,8 +3,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown[]>) => null>(() => null));
+const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
 const readExchangeRates = vi.hoisted(() => vi.fn());
+const loadSessionsAhead = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ ahead: [] as string[], outdatedFrom: null })),
+);
 const { ChatPanelButton, exchangeRateSeries, latestExchangeRate } = vi.hoisted(() => ({
   ChatPanelButton: vi.fn(() => null),
   exchangeRateSeries: vi.fn(),
@@ -21,6 +24,10 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   t: (await vi.importActual<{ t: unknown }>("@/modules/market-data/strings")).t,
   ...(await vi.importActual("@/modules/market-data/components/exchange-rate-reading-panel")),
+  ...(await vi.importActual("@/modules/market-data/components/expected-range-panel")),
+  ...(await vi.importActual("@/modules/market-data/expected-range-sentences")),
+  ...(await vi.importActual("@/modules/market-data/expected-range")),
+  loadSessionsAhead,
   ExchangeRateChart: chart,
   readExchangeRates,
   exchangeRateSeries,
@@ -126,7 +133,29 @@ describe("the reading of an exchange-rate page", () => {
     expect(props?.points).toHaveLength(300);
     expect(props?.averages).toHaveLength(3);
     expect(props?.levels).not.toHaveLength(0);
-    expect(Object.keys(props?.levels?.[0] ?? {})).toEqual(["role", "rate"]);
+    expect(Object.keys((props?.levels as object[] | undefined)?.[0] ?? {})).toEqual([
+      "role",
+      "rate",
+    ]);
+  });
+
+  it("shows the expected range under the chart and draws it on the chart", async () => {
+    stored(300);
+    loadSessionsAhead.mockResolvedValueOnce({
+      ahead: Array.from(
+        { length: 20 },
+        (_, index) => `2026-11-${String(index + 1).padStart(2, "0")}`,
+      ),
+      outdatedFrom: null,
+    });
+
+    const html = await render("USDBRL");
+
+    expect(html.indexOf("Faixa esperada")).toBeLessThan(html.indexOf("Médias e suportes"));
+    for (const said of ["Em 5 cotações", "2 em cada 3 vezes", "eleições e decisões de juros"]) {
+      expect(html).toContain(said);
+    }
+    expect(chart.mock.lastCall?.[0]?.expected).toMatchObject({ lines: { length: 4 } });
   });
 
   it("says what is missing on a series too short for levels", async () => {
@@ -147,7 +176,7 @@ describe("the reading of an exchange-rate page", () => {
 
     expect(html).toContain("Última PTAX");
     expect(html).toContain("Não foi possível calcular a leitura desta PTAX.");
-    expect(html).not.toContain("O que isso já mostrou");
+    expect(html).not.toContain("Suportes e resistências");
     expect(chart.mock.lastCall?.[0]).toMatchObject({ averages: [], levels: [] });
   });
 

@@ -16,10 +16,27 @@ export const formatAxisVolume = (value: number): string => volume.format(value);
 const OPENING_CANDLES = 130;
 const MIN_CANDLE_PX = 6;
 
-// Null leaves the chart's own range: too few candles to cut, or a width not known yet.
-export function openingRange(count: number, width: number): { from: number; to: number } | null {
+// Null leaves the chart's own range: a width not known yet, or too few candles to cut with no empty
+// sessions `ahead` of the last one. With those, the range is explicit and ends at the last of them,
+// which the chart's own range would leave off screen.
+export function openingRange(
+  count: number,
+  width: number,
+  ahead = 0,
+): { from: number; to: number } | null {
   const shown = Math.min(OPENING_CANDLES, Math.floor(width / MIN_CANDLE_PX));
-  return shown > 0 && count > shown ? { from: count - shown, to: count - 1 } : null;
+  const total = count + ahead;
+  if (shown <= 0 || (ahead === 0 && total <= shown)) return null;
+  return { from: Math.max(0, total - shown), to: total - 1 };
+}
+
+// Narrower than this, the names on the price axis cover the drawing: only the prices stay.
+export const AXIS_TITLES_FROM_PX = 560;
+const AXIS_TITLE_PX = 90;
+
+// Empty bars after the last session, so the names on the price axis don't cover what is drawn there.
+export function axisTitleRoom(shown: number, width: number): number {
+  return width >= AXIS_TITLES_FROM_PX ? Math.ceil((shown * AXIS_TITLE_PX) / width) : 0;
 }
 
 // A canvas resolves neither color-mix() nor var(): takes a resolved 6-digit hex token.
