@@ -54,7 +54,7 @@ export function ChartWithReadings({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <ChartModeToggle mode={mode} />
-        <div className="ml-auto">{priceControl}</div>
+        <div className="md:ml-auto">{priceControl}</div>
       </div>
       <CandleChart candles={candles} mode={mode} drawings={visible} />
       {adjustedHref ? (

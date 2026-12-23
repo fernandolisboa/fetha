@@ -156,7 +156,7 @@ export default async function InstrumentPage({
             <div data-tour="asset-chart">
               <Panel>
                 {!isIndex && (!seriesResult.ok || seriesResult.value.candles.length === 0) && (
-                  <div className="flex justify-end">
+                  <div className="flex md:justify-end">
                     <CandleFormToggle ticker={ticker} form={form} />
                   </div>
                 )}

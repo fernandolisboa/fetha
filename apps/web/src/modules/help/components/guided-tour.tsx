@@ -26,6 +26,7 @@ import { dismissAssetTourAction, dismissTourAction } from "@/modules/preferences
 
 import { assetTourSteps } from "../asset-tour-steps";
 import { t } from "../strings";
+import { hasRoomBeside, scrollToTarget, viewportInsets, type Insets } from "../tour-placement";
 import { tourSteps, type TourStep, type TourTarget } from "../tour-steps";
 
 interface TourControls {
@@ -54,13 +55,14 @@ function isOnScreen(element: HTMLElement): boolean {
 interface FoundTarget {
   element: HTMLElement;
   side: TourTarget["side"];
+  insets: Insets;
 }
 
 function findTarget(step: TourStep): FoundTarget | null {
   for (const { selector, side } of step.targets) {
     const element = document.querySelector<HTMLElement>(selector);
     if (element && isOnScreen(element)) {
-      return { element, side };
+      return { element, side, insets: viewportInsets() };
     }
   }
   return null;
@@ -132,7 +134,15 @@ function TourCard({
   onClose: () => void;
 }) {
   const step = steps[index];
-  const nextRef = useRef<HTMLButtonElement>(null);
+  // Focused by hand: the popover's own initial focus scrolls the page to wherever the card sits
+  // before it is positioned, undoing the scroll to the target.
+  const focusNext = useCallback((button: HTMLButtonElement | null) => {
+    button?.focus({ preventScroll: true });
+  }, []);
+  const [cardSize, setCardSize] = useState<{ width: number; height: number } | null>(null);
+  const measureCard = useCallback((card: HTMLDivElement | null) => {
+    if (card) setCardSize({ width: card.offsetWidth, height: card.offsetHeight });
+  }, []);
   // Replay navigates to the watchlist and starts at once; looking again when
   // the route lands finds targets that only exist there.
   const pathname = usePathname();
@@ -144,7 +154,7 @@ function TourCard({
     if (!step) return;
     const frame = requestAnimationFrame(() => {
       const next = findTarget(step);
-      next?.element.scrollIntoView({ block: "nearest" });
+      if (next) scrollToTarget(next.element, next.insets);
       setFound(next);
     });
     // Crossing 768px swaps the rail for the tab bar (#243): the step must
@@ -163,6 +173,17 @@ function TourCard({
 
   const isLast = index === steps.length - 1;
   const anchored = target !== null && rect !== null;
+  // With no room on any side, the card stays in view over the target instead of leaving the screen.
+  const overlaps =
+    anchored &&
+    found !== null &&
+    cardSize !== null &&
+    !hasRoomBeside(
+      rect,
+      cardSize,
+      { width: window.innerWidth, height: window.innerHeight },
+      found.insets,
+    );
 
   return (
     <>
@@ -178,10 +199,12 @@ function TourCard({
       >
         <PopoverContent
           anchor={anchored ? target : viewportCenter()}
-          side={anchored && found ? found.side : "bottom"}
+          ref={measureCard}
+          side={anchored && found && !overlaps ? found.side : "bottom"}
           sideOffset={anchored ? 12 : 0}
-          collisionPadding={16}
-          initialFocus={nextRef}
+          collisionAvoidance={overlaps ? { side: "shift", align: "shift" } : undefined}
+          collisionPadding={{ left: 16, right: 16, ...(found?.insets ?? { top: 16, bottom: 16 }) }}
+          initialFocus={false}
           data-tour-card=""
           className="w-[min(20rem,calc(100vw-2rem))] gap-3 rounded-[var(--radius)] p-4"
         >
@@ -208,11 +231,11 @@ function TourCard({
                 </Button>
               ) : null}
               {isLast ? (
-                <PopoverClose render={<Button type="button" size="sm" ref={nextRef} />}>
+                <PopoverClose render={<Button type="button" size="sm" ref={focusNext} />}>
                   {t.tour.finish}
                 </PopoverClose>
               ) : (
-                <Button type="button" size="sm" ref={nextRef} onClick={onNext}>
+                <Button type="button" size="sm" ref={focusNext} onClick={onNext}>
                   {t.tour.next}
                 </Button>
               )}

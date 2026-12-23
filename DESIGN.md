@@ -289,7 +289,9 @@ AI analyses that informed it; an analysis with no decision is its own entry: sub
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),
 GuidedTour (a dim layer with a hairline `--accent` cutout around one element and a Popover step
-card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Próximo" or "Concluir"; ADR-0046).
+card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Próximo" or "Concluir"; ADR-0046;
+the page scrolls each target clear of the header and the bottom bars, and with no room on any side the
+card sits over the target).
 
 ## States
 

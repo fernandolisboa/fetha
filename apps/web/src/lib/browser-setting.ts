@@ -1,4 +1,3 @@
-// One choice kept in this browser, shaped for useSyncExternalStore.
 export function browserSetting(key: string) {
   const listeners = new Set<() => void>();
   // Holds the choice for this tab when the browser refuses to store it.
