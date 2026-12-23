@@ -25,6 +25,7 @@ export function StatusBar({
   return (
     <footer
       aria-label={t.statusBar.label}
+      data-tour="status-bar"
       className="border-border bg-card fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--shell-status-height)+env(safe-area-inset-bottom))] items-center gap-4 border-t pr-[calc(1rem+env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[calc(1rem+env(safe-area-inset-left))] text-xs max-md:hidden"
     >
       <Link

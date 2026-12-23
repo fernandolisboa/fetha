@@ -1,12 +1,12 @@
 "use client";
 
-import { useId, useMemo, useSyncExternalStore } from "react";
+import { useId, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import type { Candle } from "@fetha/engine";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { CandleChart } from "@/modules/market-data/client";
+import { CandleChart, ChartModeToggle, useChartMode } from "@/modules/market-data/client";
 
 import {
   chartDrawingColors,
@@ -27,12 +27,15 @@ export function ChartWithReadings({
   candles,
   drawings,
   adjustedHref,
+  priceControl,
 }: {
   candles: Candle[];
   drawings: GroupedCandleDrawing[];
   adjustedHref: string | null;
+  priceControl: ReactNode;
 }) {
   const ids = useId();
+  const mode = useChartMode();
   const raw = useSyncExternalStore(
     subscribeToHiddenGroups,
     hiddenGroupsSnapshot,
@@ -49,7 +52,11 @@ export function ChartWithReadings({
 
   return (
     <div className="flex flex-col gap-3">
-      <CandleChart candles={candles} drawings={visible} />
+      <div className="flex flex-wrap items-center gap-2">
+        <ChartModeToggle mode={mode} />
+        <div className="md:ml-auto">{priceControl}</div>
+      </div>
+      <CandleChart candles={candles} mode={mode} drawings={visible} />
       {adjustedHref ? (
         <p className="text-muted-foreground text-xs">
           {t.nominalNotice}{" "}

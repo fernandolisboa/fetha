@@ -22,5 +22,8 @@ export { ibovespa, isMarketIndex } from "./market-index";
 // The module's own locale choice (`t`), plain data with no server imports:
 // safe for a client component that needs exchangeRate.pairLabel (#305).
 export { t as marketDataT } from "./strings";
+export { chartModes, type ChartMode } from "./chart-mode";
 export { AssetReadingChips } from "./components/asset-reading";
 export { CandleChart, type CandleDrawing } from "./components/candle-chart";
+export { CandleFormToggle } from "./components/candle-form-toggle";
+export { ChartModeToggle, useChartMode } from "./components/chart-mode-toggle";
