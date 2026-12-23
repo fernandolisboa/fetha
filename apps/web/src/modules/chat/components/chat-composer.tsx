@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { SendHorizontal } from "lucide-react";
-import { useEffect, useId, type RefObject } from "react";
+import { useEffect, useId, type ReactNode, type RefObject } from "react";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -87,14 +87,14 @@ function EffortSelect({ chat }: { chat: Chat }) {
   );
 }
 
-function WebSearchSwitch({
+function WebSearchRow({
   chat,
   disabled,
-  hintId,
+  children,
 }: {
   chat: Chat;
   disabled: boolean;
-  hintId: string;
+  children: ReactNode;
 }) {
   const id = useId();
   const on = chat.state.webSearch;
@@ -122,12 +122,7 @@ function WebSearchSwitch({
         <Label htmlFor={id} className="shrink-0 self-stretch text-xs font-normal">
           {t.web.toggle}
         </Label>
-        <p
-          id={hintId}
-          className="text-muted-foreground min-w-0 flex-1 text-right text-xs leading-tight text-balance pointer-coarse:invisible"
-        >
-          {t.composer.hint}
-        </p>
+        {children}
       </div>
     </div>
   );
@@ -212,23 +207,34 @@ export function ChatComposer({
           }
         }}
       />
-      <WebSearchSwitch chat={chat} disabled={disabled} hintId={`${id}-hint`} />
-      <div className="flex items-center gap-1.5">
-        <ModelSelect chat={chat} />
-        <EffortSelect chat={chat} />
-        <span className="flex-1" />
+      <WebSearchRow chat={chat} disabled={disabled}>
         {length >= COUNTER_FROM ? (
           <span
-            className={
-              length > MAX_QUESTION_CHARS
-                ? "text-destructive font-mono text-xs tabular-nums"
-                : "text-muted-foreground font-mono text-xs tabular-nums"
-            }
+            id={`${id}-hint`}
+            className={`ml-auto font-mono text-xs tabular-nums ${
+              length > MAX_QUESTION_CHARS ? "text-destructive" : "text-muted-foreground"
+            }`}
           >
             {t.composer.count(length, MAX_QUESTION_CHARS)}
           </span>
-        ) : null}
-        <Button type="submit" size="icon" className="max-md:size-11" disabled={!view.canSend}>
+        ) : (
+          <p
+            id={`${id}-hint`}
+            className="text-muted-foreground min-w-0 flex-1 text-right text-xs leading-tight text-balance pointer-coarse:invisible"
+          >
+            {t.composer.hint}
+          </p>
+        )}
+      </WebSearchRow>
+      <div className="flex items-center gap-1.5">
+        <ModelSelect chat={chat} />
+        <EffortSelect chat={chat} />
+        <Button
+          type="submit"
+          size="icon"
+          className="ml-auto max-md:size-11"
+          disabled={!view.canSend}
+        >
           <SendHorizontal aria-hidden />
           <span className="sr-only">{t.composer.send}</span>
         </Button>

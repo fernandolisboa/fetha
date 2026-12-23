@@ -73,6 +73,8 @@ export function PanelResizeHandle() {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // Alt+Left and the like stay with the browser: the handle keeps the focus after a drag.
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
     const targets: Partial<Record<string, number>> = {
       ArrowLeft: width + KEY_STEP,
       ArrowRight: width - KEY_STEP,
@@ -114,7 +116,7 @@ export function PanelResizeHandle() {
       <span
         aria-hidden
         className={`h-8 w-0.5 rounded-full group-hover:bg-(--accent) group-focus-visible:bg-(--accent) ${
-          dragged === null ? "bg-border" : "bg-(--accent)"
+          dragged === null ? "bg-(--faint)" : "bg-(--accent)"
         }`}
       />
     </div>

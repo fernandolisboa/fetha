@@ -163,6 +163,27 @@ test("drag the panel wider, with the page following, and keep the width", async 
   await expect.poll(widths).toEqual([440, "440px"]);
 });
 
+test("resize the panel with the keyboard, fitted to the window without losing the choice", async ({
+  page,
+}) => {
+  await page.goto(`/ativos/${TICKER}`);
+  const panel = await openChat(page);
+  const handle = panel.getByRole("separator", { name: "Largura do chat" });
+  const press = async (key: string, width: number) => {
+    await handle.press(key);
+    await expect(handle).toHaveAttribute("aria-valuenow", String(width));
+  };
+  await press("ArrowLeft", 464);
+  await press("ArrowRight", 440);
+  await press("Home", 360);
+  await press("End", 720);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(handle).toHaveAttribute("aria-valuenow", "560");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(handle).toHaveAttribute("aria-valuenow", "720");
+});
+
 test("discard an answer with a figure that no data backs", async ({ page }) => {
   await page.goto(`/ativos/${TICKER}`);
   const panel = await openChat(page);

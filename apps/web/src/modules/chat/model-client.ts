@@ -22,7 +22,6 @@ export interface ChatModelRequest {
   // Offered for this question only: an adapter keeps them out of the prefix shared with other
   // questions (docs/adr/0098 section 5).
   questionTools: readonly ChatTool[];
-  // How hard the model works on this question.
   effort: ChatEffort;
 }
 
