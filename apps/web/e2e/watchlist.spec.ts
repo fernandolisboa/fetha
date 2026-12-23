@@ -127,4 +127,9 @@ test("add an instrument to the watchlist and open its chart", async ({
 
   await page.getByRole("tab", { name: "Nominal" }).click();
   await expect(page).toHaveURL(/form=nominal/);
+
+  await page.getByRole("tab", { name: "Linha" }).click();
+  await expect(page.getByRole("tab", { name: "Linha" })).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Linha" })).toHaveAttribute("aria-selected", "true");
 });
