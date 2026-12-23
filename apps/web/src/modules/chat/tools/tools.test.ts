@@ -156,6 +156,7 @@ const { NO_INDEX_STRENGTH } = await import("./read-relative-strength");
 const { readingFixture } = await vi.importActual<
   typeof import("@/modules/relative-strength/reading.fixtures")
 >("@/modules/relative-strength/reading.fixtures");
+const { recordSentences, t: strengthStrings } = await import("@/modules/relative-strength");
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
@@ -1669,7 +1670,10 @@ describe("read_relative_strength", () => {
       returnsTo: "05/12/2025",
     });
     expect(given.standing).toContain("Está em 1º lugar entre 30 ações, no terço das mais fortes.");
-    expect(given.record).toHaveLength(3);
+    expect(given.record).toEqual([
+      ...recordSentences("strongest"),
+      strengthStrings.record.measured,
+    ]);
     expect(given.tenStrongest).toHaveLength(10);
     expect((given.tenStrongest as unknown[])[0]).toEqual({ ticker: "FTAA3", return: "+15,0%" });
     expect((given.tenWeakestWorstFirst as unknown[])[0]).toMatchObject({ return: "−14,0%" });
@@ -1694,6 +1698,7 @@ describe("read_relative_strength", () => {
     expect(facts(await read("PETR4"))).toEqual({
       ticker: "PETR4",
       ranking: "O ranking aparece depois da próxima atualização da noite.",
+      record: [...recordSentences(null), strengthStrings.record.measured],
     });
   });
 

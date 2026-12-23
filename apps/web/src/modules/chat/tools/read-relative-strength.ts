@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { tickerSchema, type AnalysisFacts, type RelativeStrengthReading } from "@fetha/contracts";
+import {
+  tickerSchema,
+  type AnalysisFacts,
+  type RelativeStrengthReading,
+  type Ticker,
+} from "@fetha/contracts";
+import type { RelativeStrengthGroup } from "@fetha/engine";
 
 import { formatSessionDate } from "@/lib/format/date-time";
 import { isMarketIndex } from "@/modules/market-data";
@@ -23,13 +29,17 @@ function listed(rows: RelativeStrengthReading["ranked"]) {
   return rows.map(({ ticker, momentum }) => ({ ticker, return: signedReturnText(momentum) }));
 }
 
+function recordFacts(group: RelativeStrengthGroup | null) {
+  return [...recordSentences(group), t.record.measured];
+}
+
 // The panel's own sentences (docs/adr/0103), dated: facts are replayed to later questions.
-function strengthFacts(reading: RelativeStrengthReading, ticker: string): AnalysisFacts {
-  const standing = standingOf(reading, tickerSchema.parse(ticker));
+function strengthFacts(reading: RelativeStrengthReading, ticker: Ticker): AnalysisFacts {
+  const standing = standingOf(reading, ticker);
   const facts = {
     rankingSession: formatSessionDate(reading.session),
     standing: standingSentences(standing),
-    record: recordSentences(standing.kind === "ranked" ? standing.group : null),
+    record: recordFacts(standing.kind === "ranked" ? standing.group : null),
   };
   if (!hasEnoughHistory(reading) || reading.from === null || reading.to === null) return facts;
   return {
@@ -58,7 +68,9 @@ export const readRelativeStrengthTool = defineTool({
     const session = reading?.session ?? candle.session;
     return marketFacts(ticker, [{ ticker, session }], {
       ticker,
-      ...(reading ? strengthFacts(reading, ticker) : { ranking: t.noRanking }),
+      ...(reading
+        ? strengthFacts(reading, ticker)
+        : { ranking: t.noRanking, record: recordFacts(null) }),
     });
   },
 });
