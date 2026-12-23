@@ -6,7 +6,7 @@ import { ingestionRuns } from "../schema";
 
 const RULE_VERSIONS: Partial<Record<IngestionSource, number>> = { iv_index: 2 };
 
-export function ruleVersionOf(source: IngestionSource): number {
+function ruleVersionOf(source: IngestionSource): number {
   return RULE_VERSIONS[source] ?? 1;
 }
 

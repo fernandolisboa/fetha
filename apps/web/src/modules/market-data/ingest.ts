@@ -739,7 +739,6 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // proxy) CDI, so it can only start once those are in. A session ineligible
   // for that reason is `pending`, never `failed` (`ivIndexRun` below), so it
   // keeps retrying every night rather than aging into a permanent gap.
-  const ivIndexRecentSessions = await resolveSessions("iv_index");
   // A session holding a stale point (#275) is reopened here, every night, rather than once by
   // the migration that marked it: a deployment that predates the flag and runs after it would
   // mark the session succeeded again without recomputing anything.
@@ -747,6 +746,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     await deleteSucceededRuns(db, "iv_index", await sessionsWithStaleIvIndexPoints(db));
     await deleteSucceededRunsOfOlderRules(db, "iv_index");
   }
+  const ivIndexRecentSessions = await resolveSessions("iv_index");
   const ivIndexBackfillCandidates = options.session
     ? []
     : (await succeededSessionsMissingRun(db, ["cotahist", "instruments"], "iv_index")).filter(

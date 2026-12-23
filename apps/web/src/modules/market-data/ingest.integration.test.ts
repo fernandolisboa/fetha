@@ -2039,6 +2039,28 @@ describe("ingest", () => {
     120_000,
   );
 
+  it("recomputes a reopened newest session in the newest-session slot, even with the older sessions' budget elapsed (#484)", async () => {
+    const db = getDb();
+    const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+    const newestIvIndexRun = and(
+      eq(ingestionRuns.source, "iv_index"),
+      eq(ingestionRuns.session, TEST_SESSION),
+    );
+    await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
+    await db.update(ingestionRuns).set({ ruleVersion: 1 }).where(newestIvIndexRun);
+
+    const result = await ingest(db, {
+      now,
+      fetchImpl: fakeFetchAnySession(),
+      ivIndexBudgetMs: 0,
+    });
+
+    const ivIndex = result.sources.find((s) => s.source === "iv_index");
+    expect(ivIndex?.newestSessionComputed).toBe(true);
+    const runs = await db.select().from(ingestionRuns).where(newestIvIndexRun);
+    expect(runs.map((run) => [run.status, run.ruleVersion])).toEqual([["succeeded", 2]]);
+  }, 120_000);
+
   it("two concurrent invocations for the same session never both record a failed run", async () => {
     const db = getDb();
     const fetchSpy = fakeFetch(TEST_SESSION);

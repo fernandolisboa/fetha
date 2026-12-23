@@ -415,7 +415,7 @@ const ptBR = {
     unbounded_max_loss: "Perda máxima não é limitada.",
     zero_max_loss: "Perda máxima calculada como zero.",
     iv_index_not_bracketed:
-      "Nenhum par de vencimentos com opções negociadas no dinheiro cobre os 30 dias corridos.",
+      "Nenhum par de vencimentos com volatilidade no dinheiro calculável cobre os 30 dias corridos.",
     risk_free_rate_defaulted: "Taxa livre de risco não informada; assumida como zero.",
     negative_cash: "Caixa ficou negativo em algum ponto da simulação.",
     settlement_pending: "Liquidação ainda pendente no fim do período.",
