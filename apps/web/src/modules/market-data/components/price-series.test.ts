@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Candle } from "@fetha/engine";
 
-import { swapPriceSeries } from "./price-series";
+import { anchorTimeAxis, swapPriceSeries, toChartTime } from "./price-series";
 
 const candles = [
   { session: "2026-12-22", open: "30.10", high: "31.00", low: "29.90", close: "30.50" },
@@ -71,5 +71,29 @@ describe("swapPriceSeries", () => {
 
     expect(removeSeries).toHaveBeenCalledExactlyOnceWith(previous);
     expect(addSeries).toHaveBeenCalledBefore(removeSeries);
+  });
+});
+
+describe("anchorTimeAxis", () => {
+  it("puts a hidden value on the last empty session, outside the price scale", () => {
+    const { chart, series, addSeries } = fakeChart();
+
+    anchorTimeAxis(chart, ["2026-12-23", "2026-12-28"]);
+
+    expect(addSeries).toHaveBeenCalledExactlyOnceWith(LineSeries, {
+      visible: false,
+      priceScaleId: "",
+    });
+    expect(series.setData).toHaveBeenCalledExactlyOnceWith([
+      { time: toChartTime("2026-12-28"), value: 0 },
+    ]);
+  });
+
+  it("adds nothing with no empty session", () => {
+    const { chart, addSeries } = fakeChart();
+
+    anchorTimeAxis(chart, []);
+
+    expect(addSeries).not.toHaveBeenCalled();
   });
 });

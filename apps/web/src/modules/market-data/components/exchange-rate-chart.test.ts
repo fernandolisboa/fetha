@@ -1,9 +1,16 @@
 import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ExchangeRateChart } from "./exchange-rate-chart";
+
+const rateLine = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
+
+vi.mock("./rate-line-chart", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./rate-line-chart")>()),
+  RateLineChart: rateLine,
+}));
 
 const point = {
   date: sessionDateSchema.parse("2026-12-22"),
@@ -36,6 +43,18 @@ describe("the legend of the exchange-rate chart", () => {
       expect(html).toContain(`var(${token})`);
     }
     expect(html.match(/aria-checked="true"/g)).toHaveLength(4);
+  });
+
+  it("hands the expected range's lines and future dates to the line chart", () => {
+    const expected = { lines: [], ahead: [point.date] };
+    renderToStaticMarkup(
+      createElement(ExchangeRateChart, { points: [], averages: [], levels: [], expected }),
+    );
+
+    expect(rateLine.mock.lastCall?.[0]).toMatchObject({
+      expectedLines: expected.lines,
+      ahead: expected.ahead,
+    });
   });
 
   it("adds the expected range when there is one to draw, on too", () => {
