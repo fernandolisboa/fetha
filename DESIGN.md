@@ -274,6 +274,12 @@ resistance as a 1px `--muted` line that never changes the scale, named on the pr
 four decimals and dates in pt-BR and opens on the last 250 rates; its legend is the same row of
 checkboxes, all on at each visit.
 
+The dollar's value chart (ADR-0104) is a `visx` line of one value a month since 1999, 240px tall, in
+`--chart-stroke`, with the average since 1999 as a dashed 1px `--muted` line and today's PTAX as a
+solid 1px `--ink` line (the accent would read as the series itself where `--chart-stroke` is the
+accent). Reais with two decimals on the y axis, years on the x axis; a text legend with swatches; a
+read-out above the plot names the month under the pointer and its value, the newest month otherwise.
+
 ## Component inventory
 
 shadcn/ui primitives (mandatory, restyled by tokens): Button, Input, Label, Select, Combobox

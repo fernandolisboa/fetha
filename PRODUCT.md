@@ -21,7 +21,9 @@ and the trading calendar from public B3 and Bacen sources, ingested nightly as s
 data. An optional intraday tier per user (live quotes, chain, 15/30/60-minute candles) fetched with
 the user's own provider token, refreshed only while the app is in use. Each exchange-rate page
 shows the PTAX's moving averages, trend, supports and resistances, with what was found to have
-followed them since 1999. Each asset and exchange-rate page also shows the expected range: how far
+followed them since 1999. The dollar's page also says whether it is expensive against its own past
+with both countries' inflation taken out, and what it must do in 12 months to tie with the CDI, with
+what followed each verdict. Each asset and exchange-rate page also shows the expected range: how far
 the price usually goes in the next 5, 10 and 20 sessions or rates, never which way, with what that
 range has shown in the past, on the screen and on the chart. Each night the most traded stocks are
 ranked by twelve-month momentum (relative strength), shown on the start page and on each asset page

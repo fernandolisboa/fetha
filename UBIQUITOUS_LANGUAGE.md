@@ -871,6 +871,24 @@ last 120 (ADR-0101). Every length counts rates, not sessions. Computed by the en
 AI, and shown with what was found to follow it; it places the rate and is not a forecast.
 _Avoid_: chart reading (that one is over candles), asset reading, forecast, signal
 
+**Real exchange rate** (pt-BR: _Câmbio real_):
+A currency's price with the inflation of both countries taken out, so that months can be compared.
+Fetha reads Bacen's monthly index for the dollar, in reais of the index's newest month (ADR-0104).
+The dollar is _expensive_, _cheap_ or in the middle against its own past by thirds of the months
+since January 1999; never a fair price or a target.
+_Avoid_: fair value, "preço justo", "valor justo", nominal comparison
+
+**Interest differential** (pt-BR: _Diferença de juros_):
+What the CDI pays over what the US overnight rate pays. It sets how far the dollar must move for
+dollars to pay what reais do.
+_Avoid_: carry trade (a strategy), spread
+
+**Break-even against the CDI** (pt-BR: _Empate com o CDI_):
+How much the dollar must rise or may fall in 12 months for holding it, invested at the US rate or
+idle, to pay what the CDI pays (ADR-0104). Arithmetic on today's rates, not a forecast. Not an
+operation's _break-even_, which is an underlying price on a payoff.
+_Avoid_: "break-even" alone, forecast, target
+
 **Swing** (pt-BR: _Topo_, _Fundo_):
 A high or a low with five sessions clear of it on each side, known only once the five after it have
 closed. Levels, retracements and chart figures are all built from swings.

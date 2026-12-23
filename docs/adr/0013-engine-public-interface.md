@@ -4829,3 +4829,23 @@ New types: `RelativeStrengthInput`, `RelativeStrength`, `RankedStrength`; the co
 `RelativeStrengthGroup`/`relativeStrengthGroups` and
 `RelativeStrengthExclusion`/`relativeStrengthExclusions`. Momentums and the median carry six decimal
 places. Nothing checkpointed or persisted changes shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: `exchangeRateValuation` (2026-12-23, #498, see ADR-0104)
+
+One more method, so the twenty-four become twenty-five:
+
+- `exchangeRateValuation(input: ExchangeRateValuationInput): Promise<Result<ExchangeRateValuation>>`
+  reads where a dollar rate stands against Bacen's real exchange rate since January 1999 and over the
+  last 120 months of it, both in the money of the index's newest month, and the change that would make
+  12 months of dollars, invested at the US overnight rate or idle, pay what the CDI pays. It takes no
+  `MarketView`, so its provenance carries no `dataVersion` or `datasetNotes` and `truncated` is empty.
+  A series too short is a reading with `missing` saying why, not an error. The index has no publication
+  instant, so a reader looking at the past cuts it itself.
+
+New types: `ExchangeRateValuationInput`, `ExchangeRateValuation`, `ExchangeRateStanding`,
+`ExchangeRateBreakEven`, `MonthlyValue`, `DatedRate`; the const `exchangeRateValuationThresholds`
+(`ExchangeRateValuationThresholds`); and the vocabularies
+`ExchangeRateVerdict`/`exchangeRateVerdicts` and
+`ExchangeRateValuationGap`/`exchangeRateValuationGaps`. Rates and values in reais carry four decimal
+places, shares and distances four, changes and annual rates six. Nothing checkpointed or persisted
+changes shape, so `ENGINE_VERSION` does not move.
