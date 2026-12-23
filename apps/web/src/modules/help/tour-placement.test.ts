@@ -19,4 +19,13 @@ describe("hasRoomBeside", () => {
 
     expect(hasRoomBeside(panel, card, { width: 1440, height: 900 }, insets)).toBe(true);
   });
+
+  it.each([
+    [349, true],
+    [348, false],
+  ])("needs the card, its offset and its margin beside the target: %i px", (left, expected) => {
+    const panel = { top: 60, bottom: 880, left, right: 1420 };
+
+    expect(hasRoomBeside(panel, card, { width: 1440, height: 900 }, insets)).toBe(expected);
+  });
 });

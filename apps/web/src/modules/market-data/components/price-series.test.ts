@@ -4,11 +4,13 @@ import {
   CandlestickSeries,
   LineSeries,
   type IChartApi,
+  type ISeriesApi,
+  type SeriesType,
 } from "lightweight-charts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Candle } from "@fetha/engine";
 
-import { addPriceSeries } from "./price-series";
+import { swapPriceSeries } from "./price-series";
 
 const candles = [
   { session: "2026-12-22", open: "30.10", high: "31.00", low: "29.90", close: "30.50" },
@@ -33,20 +35,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("addPriceSeries", () => {
+function fakeChart() {
+  const series = { setData: vi.fn(), setSeriesOrder: vi.fn() };
+  const addSeries = vi.fn(() => series);
+  const removeSeries = vi.fn();
+  return {
+    series,
+    addSeries,
+    removeSeries,
+    chart: { addSeries, removeSeries } as unknown as IChartApi,
+  };
+}
+
+describe("swapPriceSeries", () => {
   it.each([
     ["candles", CandlestickSeries, ohlc],
     ["bars", BarSeries, ohlc],
     ["line", LineSeries, closes],
     ["area", AreaSeries, closes],
-  ] as const)("draws %s from the right values", (mode, type, data) => {
-    const series = { setData: vi.fn() };
-    const addSeries = vi.fn(() => series);
+  ] as const)("draws %s from the right values, behind the rest", (mode, type, data) => {
+    const { chart, series, addSeries, removeSeries } = fakeChart();
 
-    const added = addPriceSeries({ addSeries } as unknown as IChartApi, candles, mode);
-
-    expect(added).toBe(series);
+    expect(swapPriceSeries(chart, null, candles, mode)).toBe(series);
     expect(addSeries).toHaveBeenCalledExactlyOnceWith(type, expect.anything());
     expect(series.setData).toHaveBeenCalledExactlyOnceWith(data);
+    expect(series.setSeriesOrder).toHaveBeenCalledExactlyOnceWith(0);
+    expect(removeSeries).not.toHaveBeenCalled();
+  });
+
+  it("removes the previous series only once the new one is there", () => {
+    const { chart, addSeries, removeSeries } = fakeChart();
+    const previous = {} as ISeriesApi<SeriesType>;
+
+    swapPriceSeries(chart, previous, candles, "line");
+
+    expect(removeSeries).toHaveBeenCalledExactlyOnceWith(previous);
+    expect(addSeries).toHaveBeenCalledBefore(removeSeries);
   });
 });

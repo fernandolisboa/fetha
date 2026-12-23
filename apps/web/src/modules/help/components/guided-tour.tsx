@@ -181,7 +181,7 @@ function TourCard({
     !hasRoomBeside(
       rect,
       cardSize,
-      { width: window.innerWidth, height: window.innerHeight },
+      { width: document.documentElement.clientWidth, height: window.innerHeight },
       found.insets,
     );
 

@@ -15,7 +15,7 @@ import type { Candle } from "@fetha/engine";
 
 import type { ChartMode } from "../chart-mode";
 import { formatAxisVolume, openingRange } from "./chart-formats";
-import { addPriceSeries, PRICE_FORMAT, resolvedToken, toChartTime } from "./price-series";
+import { PRICE_FORMAT, resolvedToken, swapPriceSeries, toChartTime } from "./price-series";
 
 export interface CandleDrawing {
   id: string;
@@ -96,15 +96,7 @@ export function CandleChart({
       return;
     }
 
-    const previous = priceSeriesRef.current;
-    const series = addPriceSeries(chart, candles, mode);
-    // Behind the volume and the drawings, whenever it is added.
-    series.setSeriesOrder(0);
-    // Removed only now: a price scale left without a series forgets a zoom made by hand.
-    if (previous) {
-      chart.removeSeries(previous);
-    }
-    priceSeriesRef.current = series;
+    priceSeriesRef.current = swapPriceSeries(chart, priceSeriesRef.current, candles, mode);
   }, [candles, mode]);
 
   // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.

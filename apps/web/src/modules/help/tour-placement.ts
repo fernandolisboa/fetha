@@ -1,5 +1,7 @@
 // The spotlight reaches 4px past its target.
 const GAP = 8;
+// The card's offset from its target, the margin it keeps from the edge and a pixel of rounding.
+const SIDE_ALLOWANCE = 12 + 16 + 1;
 
 export interface Insets {
   top: number;
@@ -59,7 +61,7 @@ export function hasRoomBeside(
   insets: Insets,
 ): boolean {
   const height = card.height + GAP * 2;
-  const width = card.width + GAP * 2;
+  const width = card.width + SIDE_ALLOWANCE;
   return (
     target.top - insets.top >= height ||
     viewport.height - insets.bottom - target.bottom >= height ||

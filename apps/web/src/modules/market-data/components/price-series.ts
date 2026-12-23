@@ -29,7 +29,7 @@ export function toChartTime(session: string): UTCTimestamp {
   return (new Date(`${session}T00:00:00Z`).getTime() / 1000) as UTCTimestamp;
 }
 
-export function addPriceSeries(
+function addPriceSeries(
   chart: IChartApi,
   candles: Candle[],
   mode: ChartMode,
@@ -94,4 +94,20 @@ export function addPriceSeries(
       return series;
     }
   }
+}
+
+export function swapPriceSeries(
+  chart: IChartApi,
+  previous: ISeriesApi<SeriesType> | null,
+  candles: Candle[],
+  mode: ChartMode,
+): ISeriesApi<SeriesType> {
+  const series = addPriceSeries(chart, candles, mode);
+  // Behind the volume and the drawings, whenever it is added.
+  series.setSeriesOrder(0);
+  // Removed only now: a price scale left without a series forgets a zoom made by hand.
+  if (previous) {
+    chart.removeSeries(previous);
+  }
+  return series;
 }
