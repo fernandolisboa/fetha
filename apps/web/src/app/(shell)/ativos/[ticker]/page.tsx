@@ -135,6 +135,7 @@ export default async function InstrumentPage({
               {!isIndex && <CandleFormToggle ticker={ticker} form={form} />}
               {lastClose && (
                 <ChatPanelButton
+                  answersPage
                   subject={{ kind: "asset", ticker }}
                   initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
                 />

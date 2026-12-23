@@ -15,7 +15,12 @@ import {
 } from "@/modules/portfolio";
 import { OperationBuilderForm } from "@/modules/portfolio/client";
 import { isMarketIndex } from "@/modules/market-data";
-import { getSuggestion, recipeLotFor, SuggestionNotFoundError } from "@/modules/radar";
+import {
+  getSuggestion,
+  recipeLotFor,
+  SuggestionNotFoundError,
+  t as radarStrings,
+} from "@/modules/radar";
 import { getStructures } from "@/modules/strategies";
 
 export const metadata: Metadata = { title: `Fetha · ${t.builder.title}` };
@@ -31,7 +36,7 @@ export default async function NewOperationPage({
     receita?: string | string[];
   }>;
 }) {
-  await requireUser();
+  const user = await requireUser();
   const { ticker: rawTicker, sugestao, pesquisa, conversa, receita } = await searchParams;
   const typedTicker = tickerSchema.safeParse(
     typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined,
@@ -59,7 +64,7 @@ export default async function NewOperationPage({
     typeof receita === "string" &&
     typedTicker.success &&
     !isMarketIndex(typedTicker.data)
-      ? await recipeLotFor(getDb(), typedTicker.data, receita)
+      ? await recipeLotFor(getDb(), user.email, typedTicker.data, receita)
       : null;
   const ticker = tickerSchema.safeParse(
     suggestion?.underlying ??
@@ -75,6 +80,11 @@ export default async function NewOperationPage({
   return (
     <div className="flex flex-col gap-6 px-5 py-8">
       <PageHeader overline={t.builder.overline} headline={t.builder.title} />
+      {recipeLot && !recipeLot.legs && (
+        <p className="text-[13px] text-pretty" style={{ color: "var(--warning)" }}>
+          {radarStrings.assetOperations.lotUnavailable}
+        </p>
+      )}
       <OperationBuilderForm
         ChatButton={ChatPanelButton}
         refillKey={typeof conversa === "string" ? conversa : null}
@@ -101,7 +111,8 @@ export default async function NewOperationPage({
           suggestion?.entryLegs ??
           ideaLot?.legs ??
           chatLot?.legs ??
-          recipeLot?.legs
+          recipeLot?.legs ??
+          undefined
         )?.map(({ role, side, ticker: leg, quantity }) => ({
           role,
           side,

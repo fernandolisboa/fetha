@@ -307,7 +307,7 @@ const en = {
     button: "See possible operations",
     again: "Check again",
     pending: "Searching…",
-    noOptions: "This asset has no listed options, so no recipe applies to it.",
+    noOptions: "Fetha knows of no listed options on this asset, so no recipe applies to it.",
     noData: "There is not enough data on this asset to check the recipes.",
     stale: (last: string, newest: string) =>
       `The last close of this asset is from ${last}, and the market has data up to ${newest}. Without a current price, nothing is priced.`,
@@ -334,6 +334,8 @@ const en = {
     notChecked: (count: number) => `Could not be checked (${String(count)})`,
     failed: "Failed",
     missing: "Missing data",
+    lotUnavailable:
+      "This operation could not be priced now, so the legs are empty. Pick the series or go back to the asset.",
     figures: (loss: string, gain: string) => `At risk ${loss} · gain ${gain}`,
     kind: {
       single_option: "Single option",
@@ -685,7 +687,8 @@ const ptBR = {
     button: "Ver operações possíveis",
     again: "Conferir de novo",
     pending: "Buscando…",
-    noOptions: "Este ativo não tem opções listadas, então nenhuma receita se aplica a ele.",
+    noOptions:
+      "O Fetha não conhece opções listadas deste ativo, então nenhuma receita se aplica a ele.",
     noData: "Não há dados suficientes deste ativo para conferir as receitas.",
     stale: (last: string, newest: string) =>
       `O último fechamento deste ativo é de ${last}, e o mercado já tem dados até ${newest}. Sem preço atual, nada é calculado.`,
@@ -715,6 +718,8 @@ const ptBR = {
     notChecked: (count: number) => `Não deu para conferir (${String(count)})`,
     failed: "Falhou",
     missing: "Falta dado",
+    lotUnavailable:
+      "Não deu para calcular esta operação agora, então as pernas estão vazias. Escolha as séries ou volte ao ativo.",
     figures: (loss: string, gain: string) => `Arrisca ${loss} · ganho máximo ${gain}`,
     kind: {
       single_option: "Opção simples",

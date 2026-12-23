@@ -13,6 +13,7 @@ import {
 import type { AssetReading, MarketView, OperationPricing } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
+import { AccountRateLimitExceededError, enforceAccountRateLimit } from "@/modules/auth";
 import { lessonHrefForStructure } from "@/modules/learning";
 import {
   buildRadarView,
@@ -87,6 +88,7 @@ export interface RecipeOut extends NamedRecipe {
 export interface AssetOperations {
   close: SessionDate;
   options: Pick<AssetReading["options"], "label" | "tradedSeries">;
+  recipesInBook: number;
   recipesChecked: number;
   holding: AssetOperation[];
   heldButOut: RecipeHeldOut[];
@@ -103,6 +105,7 @@ export type AssetOperationsOutcome =
   | { status: "no_options"; close: SessionDate };
 
 export const ASSET_OPERATIONS_BUDGET_MS = 30_000;
+const RECIPE_LOT_RATE_LIMIT = { windowSeconds: 60, max: 30 };
 
 export interface AssetOperationsInput extends RiskContext {
   now: Date;
@@ -262,6 +265,7 @@ export async function findAssetOperations(
   const operations: AssetOperations = {
     close,
     options: { label: read.reading.options.label, tradedSeries: read.reading.options.tradedSeries },
+    recipesInBook: recipes.length,
     recipesChecked: 0,
     holding: [],
     heldButOut: [],
@@ -319,19 +323,33 @@ export async function findAssetOperations(
   return { status: "ok", operations };
 }
 
+export interface RecipeLot {
+  structureId: string;
+  // Null when the lot cannot be priced at the newest close, or the account asked too often.
+  legs: LotLeg[] | null;
+}
+
 // The lot the builder's `?receita=` link fills, priced again on the server at the same close as
-// the card; no leg ever travels in the URL.
+// the card; no leg ever travels in the URL. Null when the book holds no such recipe.
 export async function recipeLotFor(
   db: Database,
+  email: string,
   ticker: Ticker,
   recipeId: string,
   now: Date = new Date(),
-): Promise<{ structureId: string; legs: LotLeg[] } | null> {
+): Promise<RecipeLot | null> {
   const recipe = recipeById(recipeId);
   if (!recipe) return null;
+  const { structureId } = recipe.definition;
+  try {
+    await enforceAccountRateLimit(db, email, "radar/recipe-lot", RECIPE_LOT_RATE_LIMIT);
+  } catch (error) {
+    if (error instanceof AccountRateLimitExceededError) return { structureId, legs: null };
+    throw error;
+  }
   const resolved = await viewAtNewestClose(db, ticker, now);
-  if (resolved.status !== "ok") return null;
+  if (resolved.status !== "ok") return { structureId, legs: null };
   const { view, at } = resolved;
   const lot = researchLot(await priceRecipeLot({ recipe, view, ticker, at }));
-  return lot ? { structureId: recipe.definition.structureId, legs: lot.legs } : null;
+  return { structureId, legs: lot?.legs ?? null };
 }

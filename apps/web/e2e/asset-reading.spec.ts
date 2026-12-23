@@ -99,3 +99,16 @@ test("ask for the operations of an asset on demand, also on a phone", async ({
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+// What the card's "Abrir no simulador" opens: the server prices the recipe's lot again and fills it.
+test("open a recipe's operation in the builder", async ({ page, baseURL, request }) => {
+  test.setTimeout(90_000);
+
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto(`/carteira/nova-operacao?ticker=${TICKER}&receita=bull-call-spread-low-iv`);
+
+  await expect(page.getByLabel("Ativo-objeto", { exact: false })).toHaveValue(TICKER);
+  await expect(page.getByLabel("Instrumento 1")).toContainText("PETR");
+  await expect(page.getByLabel("Instrumento 2")).toContainText("PETR");
+  await expect(page.getByLabel("Quantidade 1")).toHaveValue("100");
+});

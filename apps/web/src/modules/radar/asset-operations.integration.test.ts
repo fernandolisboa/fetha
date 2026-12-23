@@ -99,18 +99,19 @@ function afterClose(index: number): Date {
 const NOW = afterClose(NEWEST);
 let ingestionRunId = "";
 
-function profile(capital: number): RiskProfile {
+function profile(capital: number, maxOpenOperations = 50): RiskProfile {
   return riskProfileSchema.parse({
     declaredCapital: capital,
     limits: {
       maxLossPerOperation: "0.02",
       maxExposurePerOperation: "1",
-      maxOpenOperations: 50,
+      maxOpenOperations,
       maxPremiumBought: "1",
     },
   });
 }
 
+const LOT_EMAIL = `fetha-recipe-lot-${crypto.randomUUID()}@example.com`;
 const createdEmails: string[] = [];
 
 async function insertUser(label: string): Promise<CurrentUser> {
@@ -260,12 +261,30 @@ describe("findAssetOperations (#469)", () => {
       lastClose: SESSIONS[SCAN_INDEX],
       newestClose: SESSIONS[NEWEST],
     });
-    await expect(recipeLotFor(getDb(), STALE.ticker, LONG_CALL, NOW)).resolves.toBeNull();
+    await expect(recipeLotFor(getDb(), LOT_EMAIL, STALE.ticker, LONG_CALL, NOW)).resolves.toEqual({
+      structureId: "long-call",
+      legs: null,
+    });
   }, 120_000);
 
   it("says there is no data for a ticker with no candle", async () => {
     await expect(find(ticker("ZOX"))).resolves.toEqual({ status: "no_data" });
   });
+
+  it("carries the limits the lot breaches with the operations already open", async () => {
+    const operations = await operationsOf(HOLDS.ticker, {
+      riskProfile: profile(10_000_000, 1),
+      openOperationCount: 1,
+    });
+    const card = operations.holding.find((entry) => entry.recipeId === BULL_CALL);
+
+    expect(card?.alerts).toContainEqual(
+      expect.objectContaining({
+        kind: "limit_breach",
+        breach: expect.objectContaining({ limit: "maxOpenOperations" }) as unknown,
+      }),
+    );
+  }, 120_000);
 
   it("stops at a deadline already past and says so", async () => {
     const operations = await operationsOf(HOLDS.ticker, { deadlineAt: 0 });
@@ -278,11 +297,30 @@ describe("findAssetOperations (#469)", () => {
   it("gives the builder link the same legs as the card", async () => {
     const operations = await operationsOf(HOLDS.ticker);
     const card = operations.holding.find((entry) => entry.recipeId === BULL_CALL);
-    const lot = await recipeLotFor(getDb(), HOLDS.ticker, BULL_CALL, NOW);
+    const lot = await recipeLotFor(getDb(), LOT_EMAIL, HOLDS.ticker, BULL_CALL, NOW);
 
     expect(lot?.structureId).toBe("bull-call-spread");
     expect(lot?.legs).toEqual(card?.legs);
-    await expect(recipeLotFor(getDb(), HOLDS.ticker, "no-such-recipe", NOW)).resolves.toBeNull();
+    await expect(
+      recipeLotFor(getDb(), LOT_EMAIL, HOLDS.ticker, "no-such-recipe", NOW),
+    ).resolves.toBeNull();
+  }, 120_000);
+});
+
+describe("recipeLotFor (#469)", () => {
+  it("fills no legs once an account asks too often", async () => {
+    const email = `fetha-recipe-lot-${crypto.randomUUID()}@example.com`;
+    const lots = [];
+    for (let attempt = 0; attempt < 31; attempt += 1) {
+      lots.push(await recipeLotFor(getDb(), email, NO_OPTIONS.ticker, LONG_CALL, NOW));
+    }
+    await recipeLotFor(getDb(), email, HOLDS.ticker, "no-such-recipe", NOW);
+
+    await expect(recipeLotFor(getDb(), email, HOLDS.ticker, LONG_CALL, NOW)).resolves.toEqual({
+      structureId: "long-call",
+      legs: null,
+    });
+    expect(lots).toHaveLength(31);
   }, 120_000);
 });
 

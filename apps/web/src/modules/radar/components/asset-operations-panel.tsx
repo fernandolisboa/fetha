@@ -113,15 +113,14 @@ function Operations({
   ChatButton?: OperationChatButton;
 }) {
   const { holding, heldButOut, notHolding, notEvaluable } = operations;
-  const total = operations.recipesChecked;
   return (
     <div className="@container flex flex-col gap-3">
       <p className="text-[13px] text-pretty" data-testid="asset-operations-summary">
         {strings.summary(
           formatSessionDate(operations.close),
-          total - notEvaluable.length,
-          total,
-          holding.length,
+          operations.recipesChecked - notEvaluable.length,
+          operations.recipesInBook,
+          holding.length + heldButOut.length,
         )}
       </p>
       {operations.usingDefaultProfile && (

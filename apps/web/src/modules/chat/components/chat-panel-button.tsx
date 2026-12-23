@@ -46,6 +46,9 @@ interface ChatPanelButtonProps {
   compact?: boolean;
   // Opens the panel on mount with it in the composer, unsent.
   initialQuestion?: string | null;
+  // The page's own chat, which takes what an "Ask about this" button beside it sends. One per page:
+  // with several listening, the last one mounted would take the question to its own subject.
+  answersPage?: boolean;
 }
 
 export function ChatPanelButton(props: ChatPanelButtonProps) {
@@ -59,6 +62,7 @@ function ChatPanelRoot({
   size = "default",
   compact = false,
   initialQuestion = null,
+  answersPage = false,
 }: ChatPanelButtonProps) {
   const chat = useChat(subject);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -82,13 +86,12 @@ function ChatPanelRoot({
     composer.current?.focus();
   });
 
-  useEffect(
-    () =>
-      onAskChat((question) => {
-        suggest(question);
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (!answersPage) return;
+    return onAskChat((question) => {
+      suggest(question);
+    });
+  }, [answersPage]);
 
   // Deferred: a mount that is undone at once (StrictMode) cancels it, and the router's own
   // history patch, installed by a parent's effect, is in place when the address changes.

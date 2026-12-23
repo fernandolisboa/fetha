@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -8,6 +8,8 @@ import {
   sessionDateSchema,
   tickerSchema,
 } from "@fetha/contracts";
+
+import type { OperationChatButton } from "@/components/operation-chat-button";
 
 import type { AssetOperation, AssetOperations } from "../asset-operations";
 import { AssetOperationCard } from "./asset-operation-card";
@@ -57,6 +59,7 @@ const operation: AssetOperation = {
 const operations: AssetOperations = {
   close: session("2026-10-23"),
   options: { label: "liquid", tradedSeries: 30 },
+  recipesInBook: 12,
   recipesChecked: 12,
   holding: [operation],
   heldButOut: [{ recipeId: "x", name: "Trava de alta", reason: "exceeds_capital" }],
@@ -100,7 +103,7 @@ describe("AssetOperationsPanel", () => {
   it("says there are no listed options and offers no button", () => {
     const html = closed(false);
 
-    expect(html).toContain("não tem opções listadas");
+    expect(html).toContain("não conhece opções listadas");
     expect(html).not.toContain("<button");
   });
 });
@@ -109,7 +112,9 @@ describe("AssetOperationsAnswer", () => {
   it("sums up the close, names what holds and what was left out, and folds the rest", () => {
     const html = answer(operations);
 
-    expect(html).toContain("Fechamento de 23/10/2026 · 12 de 12 receitas conferidas · 1 vale hoje");
+    expect(html).toContain(
+      "Fechamento de 23/10/2026 · 12 de 12 receitas conferidas · 2 valem hoje",
+    );
     expect(html).toContain("Valem hoje");
     expect(html).toContain("sem ranking");
     expect(html).toContain("a perda passa do seu capital");
@@ -128,6 +133,13 @@ describe("AssetOperationsAnswer", () => {
 
     expect(html).toContain("não entrar também é uma resposta");
     expect(html).toContain("2 séries de opções negociadas");
+  });
+
+  it("counts what a check cut short reached against the whole book", () => {
+    const html = answer({ ...operations, recipesChecked: 3, timedOut: true });
+
+    expect(html).toContain("3 de 12 receitas conferidas");
+    expect(html).toContain("parou no limite de tempo");
   });
 
   it("never calls a recipe it could not check invalid", () => {
@@ -182,5 +194,23 @@ describe("AssetOperationCard", () => {
       'href="/carteira/nova-operacao?ticker=PETR4&amp;receita=long-call-low-iv"',
     );
     expect(html).toContain('href="/aprender/long-call"');
+  });
+
+  it("hands the chat this lot and its recipe", () => {
+    const ChatButton = vi.fn<(props: ComponentProps<OperationChatButton>) => null>(() => null);
+    renderToStaticMarkup(createElement(AssetOperationCard, { operation, ChatButton }));
+
+    expect(ChatButton.mock.calls[0]?.[0]).toEqual({
+      size: "sm",
+      label: "Compra de call",
+      subject: {
+        kind: "draft_operation",
+        ticker: "PETR4",
+        draft: {
+          legs: [{ role: "call", side: "buy", ticker: "PETRK385", quantity: 100 }],
+          recipeId: "long-call-low-iv",
+        },
+      },
+    });
   });
 });
