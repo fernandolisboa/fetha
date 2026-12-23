@@ -1,3 +1,5 @@
+import { sessionDateSchema, type SessionDate } from "@fetha/contracts";
+
 import type { Database } from "@/db/client";
 import { ingestionSourceValues, type IngestionSource } from "./schema";
 
@@ -29,6 +31,19 @@ export async function latestSession(db: Database, at: Date = new Date()): Promis
 // the nightly run. A later re-run of an older session does not move it back.
 export async function latestIngestedSession(db: Database): Promise<string | null> {
   return (await newestSucceededSession(db, "cotahist")) ?? null;
+}
+
+// The newest session B3's instruments registry was read for, when it trails `session`: a series
+// listed since then has prices but no known underlying, so nothing built on `option_series` can
+// see it. Null when the registry is up to date with `session`, or was never read.
+export async function optionRegistryBehindSince(
+  db: Database,
+  session: SessionDate,
+): Promise<SessionDate | null> {
+  const registrySession = await newestSucceededSession(db, "instruments");
+  return registrySession !== undefined && registrySession < session
+    ? sessionDateSchema.parse(registrySession)
+    : null;
 }
 
 export async function freshness(db: Database): Promise<SourceFreshness[]> {

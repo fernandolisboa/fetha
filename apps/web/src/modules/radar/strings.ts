@@ -317,6 +317,8 @@ const en = {
       "The check stopped at its time limit and only looked at part of the recipes. Try again.",
     thinTrading: (series: number) =>
       `Thin trading: ${String(series)} option series traded at this close. Prices may be hard to get.`,
+    registryBehind: (date: string) =>
+      `Fetha's list of option series is from ${date}. Series created since then are left out, and strikes adjusted since then may be wrong: check them at your broker.`,
     holdingTitle: "Valid today",
     bookOrder: "In a fixed order, without ranking.",
     noneHolds:
@@ -698,6 +700,8 @@ const ptBR = {
       "A conferência parou no limite de tempo e olhou só parte das receitas. Tente de novo.",
     thinTrading: (series: number) =>
       `Pouca negociação: ${String(series)} ${series === 1 ? "série de opção negociada" : "séries de opções negociadas"} neste fechamento. Pode ser difícil conseguir esses preços.`,
+    registryBehind: (date: string) =>
+      `A lista de séries de opções do Fetha é de ${date}. Séries criadas depois disso ficam de fora, e strikes ajustados desde então podem estar errados: confira na corretora.`,
     holdingTitle: "Valem hoje",
     bookOrder: "Em ordem fixa, sem ranking.",
     noneHolds:

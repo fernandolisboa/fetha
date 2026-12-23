@@ -20,6 +20,7 @@ import {
   latestCandle,
   latestIngestedSession,
   latestSessionOnOrBefore,
+  optionRegistryBehindSince,
   tradingSessionForDate,
 } from "@/modules/market-data";
 import { DEFAULT_RISK_PROFILE, type RiskContext } from "@/modules/portfolio";
@@ -87,6 +88,8 @@ export interface RecipeOut extends NamedRecipe {
 
 export interface AssetOperations {
   close: SessionDate;
+  // The registry's session when it trails the close: newer series are unknown to every recipe.
+  registryBehindSince: SessionDate | null;
   options: Pick<AssetReading["options"], "label" | "tradedSeries">;
   recipesInBook: number;
   recipesChecked: number;
@@ -102,7 +105,7 @@ export type AssetOperationsOutcome =
   | { status: "ok"; operations: AssetOperations }
   | { status: "no_data" }
   | { status: "stale"; lastClose: SessionDate; newestClose: SessionDate }
-  | { status: "no_options"; close: SessionDate };
+  | { status: "no_options"; close: SessionDate; registryBehindSince: SessionDate | null };
 
 export const ASSET_OPERATIONS_BUDGET_MS = 30_000;
 const RECIPE_LOT_RATE_LIMIT = { windowSeconds: 60, max: 30 };
@@ -113,7 +116,13 @@ export interface AssetOperationsInput extends RiskContext {
 }
 
 type ViewAtClose =
-  | { status: "ok"; view: MarketView; close: SessionDate; at: Instant }
+  | {
+      status: "ok";
+      view: MarketView;
+      close: SessionDate;
+      at: Instant;
+      registryBehindSince: SessionDate | null;
+    }
   | Exclude<AssetOperationsOutcome, { status: "ok" }>;
 
 async function viewAtNewestClose(db: Database, ticker: Ticker, now: Date): Promise<ViewAtClose> {
@@ -134,9 +143,14 @@ async function viewAtNewestClose(db: Database, ticker: Ticker, now: Date): Promi
   const trading = await tradingSessionForDate(db, session);
   if (!trading) return { status: "no_data" };
   const at = instantSchema.parse(trading.close);
-  const view = await buildRadarView(db, ticker, new Date(at));
-  if (view.optionSeries.length === 0) return { status: "no_options", close: trading.date };
-  return { status: "ok", view, close: trading.date, at };
+  const [view, registryBehindSince] = await Promise.all([
+    buildRadarView(db, ticker, new Date(at)),
+    optionRegistryBehindSince(db, trading.date),
+  ]);
+  if (view.optionSeries.length === 0) {
+    return { status: "no_options", close: trading.date, registryBehindSince };
+  }
+  return { status: "ok", view, close: trading.date, at, registryBehindSince };
 }
 
 interface Evaluation {
@@ -257,13 +271,14 @@ export async function findAssetOperations(
 ): Promise<AssetOperationsOutcome> {
   const resolved = await viewAtNewestClose(db, ticker, input.now);
   if (resolved.status !== "ok") return resolved;
-  const { view, close, at } = resolved;
+  const { view, close, at, registryBehindSince } = resolved;
   const read = await recipeReadings(view, ticker, at);
   if (!read.ok) return { status: "no_data" };
 
   const evaluation: Evaluation = { input, ticker, view, close, at, partStates: new Map() };
   const operations: AssetOperations = {
     close,
+    registryBehindSince,
     options: { label: read.reading.options.label, tradedSeries: read.reading.options.tradedSeries },
     recipesInBook: recipes.length,
     recipesChecked: 0,

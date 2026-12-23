@@ -58,6 +58,7 @@ const operation: AssetOperation = {
 
 const operations: AssetOperations = {
   close: session("2026-10-23"),
+  registryBehindSince: null,
   options: { label: "liquid", tradedSeries: 30 },
   recipesInBook: 12,
   recipesChecked: 12,
@@ -121,6 +122,7 @@ describe("AssetOperationsAnswer", () => {
     expect(html).toContain("Não valem hoje (1)");
     expect(html).toContain("/configuracoes/risco");
     expect(html).not.toContain("Pouca negociação");
+    expect(html).not.toContain("lista de séries");
   });
 
   it("says not entering is an answer when no recipe holds, and warns about thin trading", () => {
@@ -162,6 +164,34 @@ describe("AssetOperationsAnswer", () => {
 
     expect(html).toContain("Nenhuma operação pode ser montada hoje");
     expect(html).not.toContain("Nenhuma receita vale hoje");
+  });
+
+  it("warns that the option registry trails the close, with operations or with none", () => {
+    const since = session("2026-10-15");
+    const none = renderToStaticMarkup(
+      createElement(AssetOperationsAnswer, {
+        ticker: "PETR4",
+        answer: { status: "no_options", close: operations.close, registryBehindSince: since },
+      }),
+    );
+
+    for (const html of [answer({ ...operations, registryBehindSince: since }), none]) {
+      expect(html).toContain("A lista de séries de opções do Fetha é de 15/10/2026");
+      expect(html).toContain("confira na corretora");
+    }
+  });
+
+  it("gives every card the chat button", () => {
+    const ChatButton = vi.fn<(props: ComponentProps<OperationChatButton>) => null>(() => null);
+    renderToStaticMarkup(
+      createElement(AssetOperationsAnswer, {
+        ticker: "PETR4",
+        answer: { status: "ok", operations },
+        ChatButton,
+      }),
+    );
+
+    expect(ChatButton).toHaveBeenCalledTimes(operations.holding.length);
   });
 
   it("says why nothing is priced for a stale asset", () => {

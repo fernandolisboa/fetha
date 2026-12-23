@@ -4,6 +4,7 @@ export {
   gaps,
   latestIngestedSession,
   latestSession,
+  optionRegistryBehindSince,
   type SourceFreshness,
 } from "./freshness";
 export {

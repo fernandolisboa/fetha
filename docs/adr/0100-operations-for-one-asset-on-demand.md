@@ -28,7 +28,11 @@ re-checks only what the radar found.
 4. **The engine says which condition failed.** The entry is split into the parts of its top-level
    `and` and each is evaluated as a recipe's whole entry. The web app compares no figures.
 
-5. **The builder link carries no leg.** `?receita=` re-prices the lot on the server.
+5. **A registry that trails the close is said.** Series listed after the option registry's newest
+   session are unknown to every recipe, and a strike adjusted since then may be wrong, so the answer
+   carries that date and the panel warns.
+
+6. **The builder link carries no leg.** `?receita=` re-prices the lot on the server.
 
 No AI call, nothing stored, no engine change.
 

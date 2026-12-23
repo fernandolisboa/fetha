@@ -251,7 +251,32 @@ describe("findAssetOperations (#469)", () => {
     await expect(find(NO_OPTIONS.ticker)).resolves.toEqual({
       status: "no_options",
       close: SESSIONS[NEWEST],
+      registryBehindSince: null,
     });
+  }, 120_000);
+
+  it("says since when the option registry trails the close", async () => {
+    const [run] = await getDb()
+      .insert(ingestionRuns)
+      .values({
+        source: "instruments",
+        session: SESSIONS[SCAN_INDEX] ?? "",
+        status: "succeeded",
+        startedAt: afterClose(SCAN_INDEX),
+        finishedAt: afterClose(SCAN_INDEX),
+      })
+      .returning({ id: ingestionRuns.id });
+    try {
+      const operations = await operationsOf(HOLDS.ticker);
+      expect(operations.registryBehindSince).toBe(SESSIONS[SCAN_INDEX]);
+      await expect(find(NO_OPTIONS.ticker)).resolves.toMatchObject({
+        registryBehindSince: SESSIONS[SCAN_INDEX],
+      });
+    } finally {
+      await getDb()
+        .delete(ingestionRuns)
+        .where(eq(ingestionRuns.id, run?.id ?? ""));
+    }
   }, 120_000);
 
   it("prices nothing for an asset whose last candle trails the market's", async () => {

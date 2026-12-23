@@ -97,6 +97,15 @@ function OutFold({
   );
 }
 
+function RegistryNotice({ since }: { since: AssetOperations["registryBehindSince"] }) {
+  if (!since) return null;
+  return (
+    <p className="text-[13px] text-pretty" style={{ color: "var(--warning)" }}>
+      {strings.registryBehind(formatSessionDate(since))}
+    </p>
+  );
+}
+
 function noneText({ heldButOut, notEvaluable }: AssetOperations): string {
   if (heldButOut.length > 0) return strings.noneToSetUp;
   if (notEvaluable.length > 0) return strings.noneChecked(notEvaluable.length);
@@ -144,6 +153,7 @@ function Operations({
           {strings.thinTrading(operations.options.tradedSeries)}
         </p>
       )}
+      <RegistryNotice since={operations.registryBehindSince} />
       {holding.length > 0 ? (
         <section className="flex flex-col gap-3" aria-label={strings.holdingTitle}>
           <h3 className="text-[15px] font-medium">
@@ -217,7 +227,12 @@ export function AssetOperationsAnswer({
         </p>
       );
     case "no_options":
-      return <p className="text-[13px] text-pretty">{strings.noOptions}</p>;
+      return (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-pretty">{strings.noOptions}</p>
+          <RegistryNotice since={answer.registryBehindSince} />
+        </div>
+      );
   }
 }
 
