@@ -66,3 +66,36 @@ test("add an asset, open its page, see its reading and the next steps", async ({
   await expect(page).toHaveURL(new RegExp(`/carteira/nova-operacao\\?ticker=${TICKER}`));
   await expect(page.getByLabel("Ativo-objeto", { exact: false })).toHaveValue(TICKER);
 });
+
+// The preview's short history holds no recipe for sure, so this stops at the summary and at the
+// fold naming a condition, never at a card.
+test("ask for the operations of an asset on demand, also on a phone", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ativos/${TICKER}`);
+
+  const operations = page.getByTestId("asset-operations");
+  await expect(operations.getByRole("heading", { name: `Operações para ${TICKER}` })).toBeVisible();
+  await expect(operations.getByTestId("asset-operations-summary")).toHaveCount(0);
+
+  await operations.getByRole("button", { name: "Ver operações possíveis" }).click();
+  await expect(operations.getByTestId("asset-operations-summary")).toContainText(
+    "receitas conferidas",
+    { timeout: 45_000 },
+  );
+
+  const fold = operations.getByTestId("asset-operations-out").first();
+  await fold.getByRole("button", { name: /Não valem hoje|Não deu para conferir/ }).click();
+  await expect(fold.getByText(/(Falhou|Falta dado):/).first()).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

@@ -300,6 +300,52 @@ const en = {
       unavailable: "I could not research right now. Try again in a moment.",
     },
   },
+  assetOperations: {
+    title: (ticker: string) => `Operations for ${ticker}`,
+    intro:
+      "Checks every ready-made recipe against this asset at the latest close. The engine does the math, without AI, and nothing is stored.",
+    button: "See possible operations",
+    again: "Check again",
+    pending: "Searching…",
+    noOptions: "This asset has no listed options, so no recipe applies to it.",
+    noData: "There is not enough data on this asset to check the recipes.",
+    stale: (last: string, newest: string) =>
+      `The last close of this asset is from ${last}, and the market has data up to ${newest}. Without a current price, nothing is priced.`,
+    summary: (close: string, checked: number, total: number, holding: number) =>
+      `Close of ${close} · ${String(checked)} of ${String(total)} recipes checked · ${String(holding)} ${holding === 1 ? "holds" : "hold"} today`,
+    timedOut:
+      "The check stopped at its time limit and only looked at part of the recipes. Try again.",
+    thinTrading: (series: number) =>
+      `Thin trading: ${String(series)} option series traded at this close. Prices may be hard to get.`,
+    holdingTitle: "Valid today",
+    bookOrder: "In a fixed order, without ranking.",
+    noneHolds:
+      "No recipe holds today, and not entering is an answer too. See what failed in the list below.",
+    noneToSetUp: "No operation can be set up today. See below what was left out and why.",
+    noneChecked: (missing: number) =>
+      `None of the recipes that could be checked holds today. ${String(missing)} could not be checked, for want of data.`,
+    heldButOutTitle: "The rule holds, but it was left out",
+    reasons: {
+      unpriced: "some leg has no series or no price at this close",
+      expires_too_soon: "expires too soon",
+      exceeds_capital: "the loss is above your capital",
+    },
+    notToday: (count: number) => `Not valid today (${String(count)})`,
+    notChecked: (count: number) => `Could not be checked (${String(count)})`,
+    failed: "Failed",
+    missing: "Missing data",
+    figures: (loss: string, gain: string) => `At risk ${loss} · gain ${gain}`,
+    kind: {
+      single_option: "Single option",
+      held_stock: "With shares you hold",
+      structure: (legs: number) => `${String(legs)}-leg structure`,
+    },
+    errors: {
+      invalid: "I cannot check operations for this code.",
+      rate_limited: "Too many checks in a short time. Try again in a minute.",
+      unavailable: "I could not check right now. Try again in a moment.",
+    },
+  },
   calibration: {
     title: "Fetha's suggestions",
     subtitle:
@@ -630,6 +676,55 @@ const ptBR = {
     errors: {
       rate_limited: "Pesquisas demais em pouco tempo. Tente de novo daqui a um minuto.",
       unavailable: "Não consegui pesquisar agora. Tente de novo daqui a pouco.",
+    },
+  },
+  assetOperations: {
+    title: (ticker: string) => `Operações para ${ticker}`,
+    intro:
+      "Confere cada receita pronta neste ativo, no último fechamento, e monta um lote das que valem. O cálculo é do motor, sem IA, e nada fica guardado.",
+    button: "Ver operações possíveis",
+    again: "Conferir de novo",
+    pending: "Buscando…",
+    noOptions: "Este ativo não tem opções listadas, então nenhuma receita se aplica a ele.",
+    noData: "Não há dados suficientes deste ativo para conferir as receitas.",
+    stale: (last: string, newest: string) =>
+      `O último fechamento deste ativo é de ${last}, e o mercado já tem dados até ${newest}. Sem preço atual, nada é calculado.`,
+    summary: (close: string, checked: number, total: number, holding: number) =>
+      `Fechamento de ${close} · ${String(checked)} de ${String(total)} receitas conferidas · ${String(holding)} ${holding === 1 ? "vale" : "valem"} hoje`,
+    timedOut:
+      "A conferência parou no limite de tempo e olhou só parte das receitas. Tente de novo.",
+    thinTrading: (series: number) =>
+      `Pouca negociação: ${String(series)} ${series === 1 ? "série de opção negociada" : "séries de opções negociadas"} neste fechamento. Pode ser difícil conseguir esses preços.`,
+    holdingTitle: "Valem hoje",
+    bookOrder: "Em ordem fixa, sem ranking.",
+    noneHolds:
+      "Nenhuma receita vale hoje, e não entrar também é uma resposta. Veja o que falhou na lista abaixo.",
+    noneToSetUp:
+      "Nenhuma operação pode ser montada hoje. Veja abaixo o que ficou de fora e por quê.",
+    noneChecked: (missing: number) =>
+      missing === 1
+        ? "Nenhuma das receitas que deu para conferir vale hoje. Uma ficou sem conferir, por falta de dado."
+        : `Nenhuma das receitas que deu para conferir vale hoje. ${String(missing)} ficaram sem conferir, por falta de dado.`,
+    heldButOutTitle: "A regra vale, mas ficaram de fora",
+    reasons: {
+      unpriced: "falta série ou preço para alguma perna neste fechamento",
+      expires_too_soon: "vence cedo demais",
+      exceeds_capital: "a perda passa do seu capital",
+    },
+    notToday: (count: number) => `Não valem hoje (${String(count)})`,
+    notChecked: (count: number) => `Não deu para conferir (${String(count)})`,
+    failed: "Falhou",
+    missing: "Falta dado",
+    figures: (loss: string, gain: string) => `Arrisca ${loss} · ganho máximo ${gain}`,
+    kind: {
+      single_option: "Opção simples",
+      held_stock: "Com ações em carteira",
+      structure: (legs: number) => `Estrutura de ${String(legs)} pernas`,
+    },
+    errors: {
+      invalid: "Não consigo conferir operações para este código.",
+      rate_limited: "Conferências demais em pouco tempo. Tente de novo daqui a um minuto.",
+      unavailable: "Não consegui conferir agora. Tente de novo daqui a pouco.",
     },
   },
   calibration: {

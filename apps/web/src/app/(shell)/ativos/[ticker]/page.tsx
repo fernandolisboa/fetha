@@ -32,6 +32,7 @@ import {
   t,
 } from "@/modules/market-data";
 import { PlanPanel } from "@/modules/plans";
+import { AssetOperationsPanel } from "@/modules/radar/client";
 import { RecipePanel } from "@/modules/recipes";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
@@ -39,6 +40,8 @@ import { InstrumentMarketBar, PageHeader, Panel } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
 import { AssetNextSteps, isOnMyWatchlist, t as watchlistStrings } from "@/modules/watchlist";
 import { ErrorNotice } from "@/components/error-notice";
+
+export const maxDuration = 60;
 
 export async function generateMetadata({
   params,
@@ -185,6 +188,18 @@ export default async function InstrumentPage({
                 )}
               </Panel>
             </div>
+            {lastClose && !isIndex && (
+              <div id="operacoes" className="scroll-mt-16">
+                <AssetOperationsPanel
+                  key={ticker}
+                  ticker={ticker}
+                  hasOptions={
+                    reading?.options.session ? reading.options.nextExpiries.length > 0 : null
+                  }
+                  ChatButton={ChatPanelButton}
+                />
+              </div>
+            )}
             {!isIndex && (
               <ChartReadingsPanel
                 readings={chartReadings}

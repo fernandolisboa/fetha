@@ -41,3 +41,4 @@ export {
   pickVariedSuggestions,
   type StructureOverflowGroup,
 } from "./group-by-structure-cap";
+export { recipeLotFor } from "./asset-operations";
