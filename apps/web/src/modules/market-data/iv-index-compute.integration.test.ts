@@ -1035,198 +1035,165 @@ describe("computeIvIndexForSession", () => {
       };
     }
 
-    it("reads the chain only through the bracket's upper expiry and solves the same point as the full view (#334)", async () => {
-      const db = getDb();
-      const sessions = dailySessions(75);
+    async function setUpChain(label: string, sessionCount: number) {
+      const sessions = dailySessions(sessionCount);
       cleanupSessionDates.push(...sessions);
       await seedSessions(sessions);
-
-      const session0 = sessions[0] ?? "";
-      await seedCdi(session0);
-
-      const underlying = uniqueTicker("NRW");
-      cleanupUnderlyings.push(underlying);
-      await seedUnderlyingSpot(underlying, session0, "50.000000");
-
-      const tickerLower = `${underlying}CL`;
-      const tickerUpper = `${underlying}CH`;
-      const tickerLeaps = `${underlying}CZ`;
-      cleanupOptionTickers.push(tickerLower, tickerUpper, tickerLeaps);
-      for (const [ticker, index, sigma] of [
-        [tickerLower, 20, 0.2],
-        [tickerUpper, 40, 0.4],
-        [tickerLeaps, 70, 0.3],
-      ] as const) {
-        await seedCallSeries(
-          underlying,
-          ticker,
-          session0,
-          sessions[index] ?? "",
-          "50.00000000",
-          bsCall(50, 50, index / 252, sigma).toFixed(6),
-        );
-      }
-
-      const at = new Date(`${session0}T${SESSION_CLOSE_UTC}`).toISOString();
-      const full = await buildOperationMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        instantSchema.parse(at),
-      );
-      const narrowed = await buildIvIndexMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        await loadIvIndexSessionCalendar(db, instantSchema.parse(at)),
-      );
-
-      expect(full.optionSeries.map((series) => series.ticker)).toContain(tickerLeaps);
-      expect(narrowed.optionSeries.map((series) => series.ticker).sort()).toEqual(
-        [tickerUpper, tickerLower].sort(),
-      );
-      const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
-      expect(fromNarrowed?.impliedVolatility).not.toBeNull();
-      expect(fromNarrowed).toEqual(await ivFrom(full, underlying, session0, at));
-    });
-
-    it("falls back to the full chain when the first expiry past the target only survives on a ticker B3 relisted for a later cycle (#334, ADR-0017)", async () => {
-      const db = getDb();
-      const sessions = dailySessions(75);
-      cleanupSessionDates.push(...sessions);
-      await seedSessions(sessions);
-
       const prevSession = sessions[0] ?? "";
       const session0 = sessions[1] ?? "";
       await seedCdi(prevSession);
-
-      const underlying = uniqueTicker("RLS");
+      const underlying = uniqueTicker(label);
       cleanupUnderlyings.push(underlying);
       await seedUnderlyingSpot(underlying, session0, "50.000000");
-
-      const tickerLower = `${underlying}CL`;
-      const tickerUpper = `${underlying}CH`;
-      const tickerReused = `${underlying}CR`;
-      cleanupOptionTickers.push(tickerLower, tickerUpper, tickerReused);
-      await seedCallSeries(
-        underlying,
-        tickerLower,
-        session0,
-        sessions[21] ?? "",
-        "50.00000000",
-        bsCall(50, 50, 20 / 252, 0.2).toFixed(6),
-      );
-      await seedCallSeries(
-        underlying,
-        tickerUpper,
-        session0,
-        sessions[51] ?? "",
-        "50.00000000",
-        bsCall(50, 50, 50 / 252, 0.4).toFixed(6),
-      );
-      // The reused ticker's earlier cycle expires right after the target, ahead of the true
-      // upper leg; its latest epoch (the one the engine resolves) moved to a far expiry.
-      await db.insert(optionSeries).values({
-        isin: `ISIN-${tickerReused}-OLD`,
-        ticker: tickerReused,
-        underlying,
-        right: "call",
-        strike: "50.00000000",
-        expiry: sessions[41] ?? "",
-        style: "european",
-        asOf: new Date(`${prevSession}T${SESSION_OPEN_UTC}`),
-        priceFactor: "1",
-        settlementStyle: "physical",
-      });
-      await seedCallSeries(
-        underlying,
-        tickerReused,
-        session0,
-        sessions[71] ?? "",
-        "50.00000000",
-        bsCall(50, 50, 70 / 252, 0.3).toFixed(6),
-      );
-      const tickerStale = `${underlying}CS`;
-      cleanupOptionTickers.push(tickerStale);
-      await seedCallSeries(
-        underlying,
-        tickerStale,
-        prevSession,
-        sessions[21] ?? "",
-        "80.00000000",
-        "0.010000",
-      );
-
       const at = new Date(`${session0}T${SESSION_CLOSE_UTC}`).toISOString();
-      const full = await buildOperationMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        instantSchema.parse(at),
-      );
-      const narrowed = await buildIvIndexMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        await loadIvIndexSessionCalendar(db, instantSchema.parse(at)),
-      );
+      return { sessions, prevSession, session0, underlying, at };
+    }
 
-      expect(narrowed.optionSeries.map((series) => series.ticker)).toContain(tickerUpper);
-      expect(full.optionPrices.map((price) => price.ticker)).toContain(tickerStale);
-      expect(narrowed.optionPrices.map((price) => price.session)).toEqual(
-        narrowed.optionPrices.map(() => session0),
+    async function seedSeries(
+      underlying: string,
+      ticker: string,
+      expiry: string,
+      asOfSession: string,
+      strike = "50.00000000",
+    ): Promise<void> {
+      cleanupOptionTickers.push(ticker);
+      await getDb()
+        .insert(optionSeries)
+        .values({
+          isin: `ISIN-${ticker}-${expiry}`,
+          ticker,
+          underlying,
+          right: "call",
+          strike,
+          expiry,
+          style: "european",
+          asOf: new Date(`${asOfSession}T${SESSION_OPEN_UTC}`),
+          priceFactor: "1",
+          settlementStyle: "physical",
+        });
+    }
+
+    async function seedTraded(
+      underlying: string,
+      ticker: string,
+      session: string,
+      expiry: string,
+      years: number,
+      sigma: number,
+    ): Promise<void> {
+      cleanupOptionTickers.push(ticker);
+      await seedCallSeries(
+        underlying,
+        ticker,
+        session,
+        expiry,
+        "50.00000000",
+        bsCall(50, 50, years, sigma).toFixed(6),
       );
-      expect(narrowed.optionPrices.map((price) => price.ticker)).not.toContain(tickerStale);
+    }
+
+    async function bothViews(underlying: string, at: string) {
+      const db = getDb();
+      const ticker = tickerSchema.parse(underlying);
+      const instant = instantSchema.parse(at);
+      return {
+        full: await buildOperationMarketView(db, ticker, instant),
+        narrowed: await buildIvIndexMarketView(
+          db,
+          ticker,
+          await loadIvIndexSessionCalendar(db, instant),
+        ),
+      };
+    }
+
+    function tickersOf(view: Awaited<ReturnType<typeof buildOperationMarketView>>): string[] {
+      return view.optionSeries.map((series) => series.ticker).sort();
+    }
+
+    it("reads every strike of the expiries priced on the session and solves the same point as the full view past untraded weeklies (#484)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("NRW", 75);
+      const lower = `${underlying}CL`;
+      const upper = `${underlying}CH`;
+      const leaps = `${underlying}CZ`;
+      const untradedStrike = `${underlying}CS`;
+      const weeklyBelow = `${underlying}WA`;
+      const weeklyAbove = `${underlying}WB`;
+      await seedTraded(underlying, lower, session0, sessions[21] ?? "", 20 / 252, 0.2);
+      await seedTraded(underlying, upper, session0, sessions[51] ?? "", 50 / 252, 0.4);
+      await seedTraded(underlying, leaps, session0, sessions[71] ?? "", 70 / 252, 0.3);
+      await seedSeries(underlying, untradedStrike, sessions[21] ?? "", prevSession, "80.00000000");
+      await seedSeries(underlying, weeklyBelow, sessions[26] ?? "", prevSession);
+      await seedSeries(underlying, weeklyAbove, sessions[36] ?? "", prevSession);
+
+      const { full, narrowed } = await bothViews(underlying, at);
+
+      expect(tickersOf(full)).toEqual(expect.arrayContaining([weeklyBelow, weeklyAbove]));
+      expect(tickersOf(narrowed)).toEqual([upper, lower, untradedStrike, leaps].sort());
       const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
-      expect(fromNarrowed?.impliedVolatility).not.toBeNull();
-      expect(fromNarrowed?.seriesUsed).toEqual([tickerUpper, tickerLower].sort());
+      expect(fromNarrowed?.seriesUsed).toEqual([upper, lower].sort());
       expect(fromNarrowed).toEqual(await ivFrom(full, underlying, session0, at));
     });
 
-    it("falls back to the full chain when no expiry follows the 30-day target (#334)", async () => {
-      const db = getDb();
-      const sessions = dailySessions(45);
-      cleanupSessionDates.push(...sessions);
-      await seedSessions(sessions);
-
-      const session0 = sessions[0] ?? "";
-      await seedCdi(session0);
-
-      const underlying = uniqueTicker("NOB");
-      cleanupUnderlyings.push(underlying);
-      await seedUnderlyingSpot(underlying, session0, "50.000000");
-
-      const tickerNear = `${underlying}CN`;
-      const tickerMid = `${underlying}CM`;
-      cleanupOptionTickers.push(tickerNear, tickerMid);
-      for (const [ticker, index] of [
-        [tickerNear, 10],
-        [tickerMid, 20],
-      ] as const) {
-        await seedCallSeries(
+    it("reads a ticker B3 relisted for a later cycle with all its rows, so it solves as in the full view (#484, ADR-0017)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("RLS", 75);
+      const lower = `${underlying}CL`;
+      const upper = `${underlying}CH`;
+      const reused = `${underlying}CR`;
+      await seedTraded(underlying, lower, session0, sessions[21] ?? "", 20 / 252, 0.2);
+      await seedTraded(underlying, upper, session0, sessions[51] ?? "", 50 / 252, 0.4);
+      // The earlier cycle shares the lower leg's expiry; the latest epoch is an untraded one.
+      await seedSeries(underlying, reused, sessions[21] ?? "", prevSession);
+      await getDb()
+        .insert(optionSeries)
+        .values({
+          isin: `ISIN-${reused}-NEW`,
+          ticker: reused,
           underlying,
-          ticker,
-          session0,
-          sessions[index] ?? "",
-          "50.00000000",
-          bsCall(50, 50, index / 252, 0.2).toFixed(6),
-        );
-      }
+          right: "call",
+          strike: "50.00000000",
+          expiry: sessions[71] ?? "",
+          style: "european",
+          asOf: new Date(`${session0}T${SESSION_OPEN_UTC}`),
+          priceFactor: "1",
+          settlementStyle: "physical",
+        });
 
-      const at = new Date(`${session0}T${SESSION_CLOSE_UTC}`).toISOString();
-      const full = await buildOperationMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        instantSchema.parse(at),
-      );
-      const narrowed = await buildIvIndexMarketView(
-        db,
-        tickerSchema.parse(underlying),
-        await loadIvIndexSessionCalendar(db, instantSchema.parse(at)),
-      );
+      const { full, narrowed } = await bothViews(underlying, at);
 
-      expect(narrowed.optionSeries.map((series) => series.ticker).sort()).toEqual(
-        [tickerMid, tickerNear].sort(),
-      );
+      expect(narrowed.optionSeries.filter((series) => series.ticker === reused)).toHaveLength(2);
+      const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
+      expect(fromNarrowed?.seriesUsed).toEqual([upper, lower].sort());
+      expect(fromNarrowed).toEqual(await ivFrom(full, underlying, session0, at));
+    });
+
+    it("is null like the full view when no expiry after the 30-day target is priced on the session (#484)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("NOB", 75);
+      const near = `${underlying}CN`;
+      const mid = `${underlying}CM`;
+      const stale = `${underlying}CO`;
+      await seedTraded(underlying, near, session0, sessions[11] ?? "", 10 / 252, 0.2);
+      await seedTraded(underlying, mid, session0, sessions[21] ?? "", 20 / 252, 0.2);
+      await seedTraded(underlying, stale, prevSession, sessions[51] ?? "", 50 / 252, 0.4);
+
+      const { full, narrowed } = await bothViews(underlying, at);
+
+      expect(tickersOf(narrowed)).toEqual([mid, near].sort());
+      expect(full.optionPrices.map((price) => price.ticker)).toContain(stale);
+      expect(narrowed.optionPrices.map((price) => price.session)).toEqual([session0, session0]);
       const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
       expect(fromNarrowed?.impliedVolatility).toBeNull();
       expect(fromNarrowed).toEqual(await ivFrom(full, underlying, session0, at));
+    });
+
+    it("reads no chain when nothing is priced on the session (#484)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("NPR", 75);
+      await seedSeries(underlying, `${underlying}CL`, sessions[21] ?? "", prevSession);
+
+      const { narrowed } = await bothViews(underlying, at);
+
+      expect(narrowed.optionSeries).toEqual([]);
+      const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
+      expect(fromNarrowed?.impliedVolatility).toBeNull();
     });
   });
 });

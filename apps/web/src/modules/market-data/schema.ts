@@ -455,6 +455,7 @@ export const ingestionRuns = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     rowCount: integer("row_count"),
     error: text("error"),
+    ruleVersion: integer("rule_version").notNull().default(1),
   },
   (table) => [
     uniqueIndex("ingestion_runs_source_session_succeeded_idx")

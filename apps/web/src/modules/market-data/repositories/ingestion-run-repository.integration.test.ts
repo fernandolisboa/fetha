@@ -4,13 +4,30 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { ingestionRuns } from "../schema";
 
-import { succeededSessionsMissingRun } from "./ingestion-run-repository";
+import { startRun, succeededSessionsMissingRun } from "./ingestion-run-repository";
 
 const SESSIONS = ["2092-03-02", "2092-03-03", "2092-03-04"] as const;
 
 afterEach(async () => {
   const db = getDb();
   await db.delete(ingestionRuns).where(inArray(ingestionRuns.session, SESSIONS));
+});
+
+describe("startRun", () => {
+  it.each([
+    { source: "iv_index", ruleVersion: 2 },
+    { source: "cotahist", ruleVersion: 1 },
+  ] as const)("records rule version $ruleVersion for $source (#484)", async (expected) => {
+    const db = getDb();
+
+    const id = await startRun(db, expected.source, SESSIONS[0]);
+
+    const [run] = await db
+      .select()
+      .from(ingestionRuns)
+      .where(inArray(ingestionRuns.id, [id]));
+    expect(run?.ruleVersion).toBe(expected.ruleVersion);
+  });
 });
 
 describe("succeededSessionsMissingRun", () => {

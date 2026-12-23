@@ -162,7 +162,8 @@ const en = {
     no_operation: "No operation was opened.",
     unbounded_max_loss: "Max loss is unbounded.",
     zero_max_loss: "Max loss computed as zero.",
-    iv_index_not_bracketed: "No pair of expiries brackets 30 calendar days ahead.",
+    iv_index_not_bracketed:
+      "No pair of expiries with a solvable at-the-money volatility brackets 30 calendar days.",
     risk_free_rate_defaulted: "Risk-free rate not given; assumed zero.",
     negative_cash: "Cash went negative at some point in the run.",
     settlement_pending: "Settlement still pending at period end.",
@@ -413,7 +414,8 @@ const ptBR = {
     no_operation: "Nenhuma operação foi aberta.",
     unbounded_max_loss: "Perda máxima não é limitada.",
     zero_max_loss: "Perda máxima calculada como zero.",
-    iv_index_not_bracketed: "Nenhum par de vencimentos cobre os 30 dias corridos.",
+    iv_index_not_bracketed:
+      "Nenhum par de vencimentos com opções negociadas no dinheiro cobre os 30 dias corridos.",
     risk_free_rate_defaulted: "Taxa livre de risco não informada; assumida como zero.",
     negative_cash: "Caixa ficou negativo em algum ponto da simulação.",
     settlement_pending: "Liquidação ainda pendente no fim do período.",

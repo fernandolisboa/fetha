@@ -303,3 +303,46 @@ computes the session again under the existing budget, skipping every underlying
 that already has a fresh point and retrying the ones that had none. The reopening holds the
 `cotahist` lock, not `iv_index`'s: an overlapping invocation already computing that same session
 from the old level could mark it succeeded again. Accepted, since the runs are hours apart.
+
+## Addendum: the nearest solvable expiry on each side, not the nearest listed one (2026-12-23, #484)
+
+B3 lists weekly expiries weeks ahead and most have no trade at the money yet, so bracketing with
+the nearest listed expiries gave `null` beside heavily traded monthlies. On each side of 30
+calendar days the index now uses the nearest expiry whose at-the-money volatility can be solved
+(ADR-0013, `ENGINE_VERSION` `0.22.0`).
+
+**Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions):
+
+- the 4,618 points the previous rule gives are identical under this one; 2,852 points are new;
+  underlyings with all 63 points go from 0 to 35;
+- on 7,470 points, replacing one leg with the next solvable expiries farther away moves the index
+  by a median of 3.5-5% and a p90 of 15-20%, and this does not grow with distance (upper leg at
+  50-64 business days: median 3.5%, p90 15%; at 130-300: 3.8% and 17%). The index itself moves a
+  median of 6% a day, p90 20%.
+
+The simulation is optimistic before 2026-11-24: series that never traded and had expired by then
+are missing from the public files.
+
+**No bound on distance.** Since the error does not grow with it, a bound would only delete points:
+a minimum of 5 business days alone would drop 666 points that already exist.
+
+**Narrowed read** (supersedes steps 2 and 3 of the #334 addendum). Only the session's own prices
+reach the engine, so an expiry with no price on the session can never be solved.
+`buildIvIndexMarketView` reads the chain of the expiries with a close or average in
+`option_daily_prices` on that session (the price row's own expiry), every strike of them, each
+ticker with every one of its visible rows (ADR-0017). The read is exact: there is no target date
+to mirror and no full-read fallback. No price on the session gives an empty chain. Over 3,175
+underlying-sessions the full chain is 1,153k rows, this read 912k, the previous narrowing 606k.
+
+**Reopening.** A session computed under the previous rule has a `succeeded` run and would never be
+revisited. `ingestion_runs.rule_version` (default 1) records the rule a run was computed under;
+`startRun` writes the current one (`iv_index` is 2). `ingest()`, on non single-session runs,
+deletes `succeeded` `iv_index` runs of an older version, next to the stale-point reopening (#275).
+A migration deleting them once would not do: the previous deployment can still run after it and
+mark a session succeeded under the old rule, and its rows default to 1, so they are reopened.
+Existing points are neither marked stale nor recomputed, because the rule gives them the same
+value.
+
+**Cost.** Reopened sessions drain over several nights under the existing start budget.
+`computed_at`, which feeds `dataVersion`, changes only for the new points, so only a chunked
+`iv_rank` backtest whose window gains a point fails once with `data_version_changed`.

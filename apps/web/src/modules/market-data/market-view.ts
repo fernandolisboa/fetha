@@ -58,7 +58,7 @@ import {
   lastOptionPricesBefore,
   optionPricesInSessionRange,
   optionSeriesForUnderlyingAt,
-  optionSeriesForUnderlyingThroughExpiryAfter,
+  optionSeriesForUnderlyingPricedOn,
   optionSeriesInWindow,
   type OptionSeriesEpochRow,
 } from "./repositories/option-repository";
@@ -797,41 +797,6 @@ export function sliceCalendarWindow(
   return [...past, ...future];
 }
 
-// Mirrors the engine's `CALENDAR_DAYS_TO_TARGET` rule (implied-volatility-index.ts, ADR-0013
-// `atm_30d_variance_interpolated`): the first session on or after 30 calendar days from the
-// session `at` falls in. A change there must change this too; the full-read fallback below
-// does not cover a different target.
-const IV_INDEX_TARGET_CALENDAR_DAYS = 30;
-
-function ivIndexTargetSession(calendar: IvIndexSessionCalendar): SessionDate | null {
-  const target = new Date(`${calendar.session}T00:00:00.000Z`);
-  target.setUTCDate(target.getUTCDate() + IV_INDEX_TARGET_CALENDAR_DAYS);
-  const targetDate = target.toISOString().slice(0, 10);
-  const session = calendar.rows.find((row) => row.date >= targetDate);
-  return session ? sessionDateSchema.parse(session.date) : null;
-}
-
-// The narrowed chain is exact only when its own collapsed series still list the first expiry
-// after the target (the bracket's upper leg): every expiry on or before it is read in full,
-// so the lower leg and an exact-tenor expiry are the full read's too. Otherwise the upper leg
-// may sit on a ticker the narrowing dropped, and only the full read can tell.
-function narrowedChainBrackets(
-  rows: readonly OptionSeriesEpochRow[],
-  target: SessionDate,
-  sessionDates: ReadonlySet<string>,
-): boolean {
-  const firstAfter = rows.reduce<string | null>(
-    (first, row) =>
-      row.expiry > target && (first === null || row.expiry < first) ? row.expiry : first,
-    null,
-  );
-  if (firstAfter === null || !sessionDates.has(firstAfter)) return false;
-  for (const row of latestSeriesRowByTicker(rows).values()) {
-    if (row.expiry === firstAfter) return true;
-  }
-  return false;
-}
-
 // Option prices are read for the session itself only: `computeIvIndexForSession` keeps no
 // other (docs/adr/0054 #334 addendum).
 export async function buildIvIndexMarketView(
@@ -840,8 +805,6 @@ export async function buildIvIndexMarketView(
   calendar: IvIndexSessionCalendar,
 ): Promise<MarketView> {
   const atDate = new Date(calendar.at);
-  const target = ivIndexTargetSession(calendar);
-  const sessionDates = new Set(calendar.rows.map((row) => row.date));
   return assembleOperationMarketView(
     db,
     underlying,
@@ -850,19 +813,8 @@ export async function buildIvIndexMarketView(
     {
       calendarWindow: (pastWindow, throughExpiry) =>
         Promise.resolve(sliceCalendarWindow(calendar, pastWindow, throughExpiry)),
-      seriesRows: async (calendarFloor) => {
-        if (target) {
-          const narrowed = await optionSeriesForUnderlyingThroughExpiryAfter(
-            db,
-            underlying,
-            atDate,
-            calendarFloor,
-            target,
-          );
-          if (narrowedChainBrackets(narrowed, target, sessionDates)) return narrowed;
-        }
-        return optionSeriesForUnderlyingAt(db, underlying, atDate, calendarFloor);
-      },
+      seriesRows: (calendarFloor) =>
+        optionSeriesForUnderlyingPricedOn(db, underlying, atDate, calendarFloor, calendar.session),
       priceFloor: () => calendar.session,
     },
   );

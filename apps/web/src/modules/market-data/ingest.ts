@@ -33,6 +33,7 @@ import {
 import {
   deleteRun,
   deleteSucceededRuns,
+  deleteSucceededRunsOfOlderRules,
   finishRun,
   findSucceededRun,
   newestSucceededSession,
@@ -744,6 +745,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // mark the session succeeded again without recomputing anything.
   if (!options.session) {
     await deleteSucceededRuns(db, "iv_index", await sessionsWithStaleIvIndexPoints(db));
+    await deleteSucceededRunsOfOlderRules(db, "iv_index");
   }
   const ivIndexBackfillCandidates = options.session
     ? []
