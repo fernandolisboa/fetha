@@ -1,12 +1,15 @@
 import {
   analysisFactsSchema,
   checkProseCitations,
+  instantSchema,
   decimalStringSchema,
   indicatorSpecSchema,
   quantitySchema,
   tickerSchema,
   sessionDateSchema,
+  type AnalysisFact,
 } from "@fetha/contracts";
+import { engine } from "@fetha/engine";
 import { chartOutcomeThresholds, chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OperationPricing } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
+import { formatSessionDate } from "@/lib/format/date-time";
 
 import { checkReply } from "../reply-check";
 import { chatToolNames } from "../types";
@@ -40,6 +44,9 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/close-freshness")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-match")),
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
+  ...(await vi.importActual("@/modules/market-data/exchange-rate-reading")),
+  ...(await vi.importActual("@/modules/market-data/exchange-rate-sentences")),
+  marketDataT: (await vi.importActual<{ t: unknown }>("@/modules/market-data/strings")).t,
   ...market,
   MarketViewUnavailableError: class extends Error {},
   MarketViewTooLargeError: class extends Error {},
@@ -131,6 +138,8 @@ vi.mock("@/modules/fundamentals", async () => ({
 const { chatTools } = await import("./index");
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
+const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
+const { readExchangeRates } = await import("@/modules/market-data/exchange-rate-reading");
 
 const context = {
   db: null as unknown as ReturnType<typeof getDb>,
@@ -1240,7 +1249,7 @@ describe("read_chart_readings", () => {
 
 describe("read_exchange_rate", () => {
   const rate = (date: string, value: string) => ({
-    pair: "USDBRL",
+    pair: "USDBRL" as const,
     date: sessionDateSchema.parse(date),
     asOf: new Date(`${date}T16:00:00.000Z`),
     rate: decimalStringSchema.parse(value),
@@ -1287,6 +1296,7 @@ describe("read_exchange_rate", () => {
     const outcome = await read("month_to_date");
 
     expect(facts(outcome)).toEqual({
+      ...exchangeRateReadingFacts(await readExchangeRates(series, context.now), "USDBRL"),
       pair: "USD/BRL",
       rateKind:
         "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
@@ -1377,3 +1387,138 @@ describe("read_exchange_rate", () => {
     expect(market.exchangeRateSeries).not.toHaveBeenCalled();
   });
 });
+
+describe("read_exchange_rate's reading of the latest PTAX", () => {
+  const stored = (count: number, pair = "USDBRL") =>
+    Array.from({ length: count }, (_, index) => {
+      // A sawtooth around a falling line: turns close enough to make levels.
+      const wave = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1][index % 12] ?? 0;
+      return {
+        pair,
+        date: sessionDateSchema.parse(session(index)),
+        asOf: new Date(`${session(index)}T16:30:00.000Z`),
+        rate: decimalStringSchema.parse((6 - index / 1000 + wave / 100).toFixed(6)),
+      };
+    });
+  const read = async (period: string, pair = "USDBRL") =>
+    facts(await tool("read_exchange_rate").run(context, { pair, period }));
+  const brl = (rate: string | null | undefined) => `R$\u00a0${(rate ?? "").replace(".", ",")}`;
+
+  it("gives the engine's figures", async () => {
+    const series = stored(300);
+    market.exchangeRateSeries.mockResolvedValue(series);
+    const result = await engine.exchangeRateReading({
+      rates: series.map(({ date, asOf, rate }) => ({
+        date,
+        asOf: instantSchema.parse(asOf.toISOString()),
+        rate,
+      })),
+      at: instantSchema.parse(context.now.toISOString()),
+    });
+    if (!result.ok) throw new Error("the engine refused the series");
+    const reading = result.value;
+
+    const said = await read("last_20");
+
+    const plain = (value: unknown) => JSON.stringify(value).replaceAll("\u00a0", " ");
+    for (const average of reading.averages) {
+      expect(plain(said.averages)).toContain(plain(brl(average.latest)).slice(1, -1));
+    }
+    expect(reading.levels.length).toBeGreaterThan(0);
+    for (const level of reading.levels) {
+      const side = level.role === "support" ? said.supports : said.resistances;
+      expect(plain(side)).toContain(plain(brl(level.rate)).slice(1, -1));
+      expect(plain(side)).toContain(`"${String(level.turns)} vezes"`);
+      expect(plain(side)).toContain(formatSessionDate(level.lastTurn));
+    }
+    expect(said.trend).toMatchObject({ label: "Baixa" });
+    expect(said.levelsReadOver).toBe("últimas 120 cotações");
+  });
+
+  it("is of the latest PTAX whatever the period", async () => {
+    // Today is in December, so the previous month is November: its one rate is far above the
+    // latest one.
+    const row = (date: string, value: string) => ({
+      pair: "USDBRL",
+      date: sessionDateSchema.parse(date),
+      asOf: new Date(`${date}T16:30:00.000Z`),
+      rate: decimalStringSchema.parse(value),
+    });
+    const series = [...stored(300), row("2026-11-03", "6.000000"), row("2026-12-21", "4.000000")];
+    market.exchangeRateSeries.mockResolvedValue(series);
+
+    const previous = await read("previous_month");
+    const latest = await read("last_20");
+
+    expect(previous.period).toBe("novembro de 2026");
+    for (const key of ["readingOf", "trend", "averages", "supports", "resistances", "record"]) {
+      expect(previous[key]).toEqual(latest[key]);
+    }
+    expect(previous.averages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ptaxAgainstIt: expect.stringContaining("abaixo") }),
+      ]),
+    );
+  });
+
+  it.each(["USDBRL", "EURBRL"])(
+    "builds %s facts whose every figure passes the reply check",
+    async (pair) => {
+      market.exchangeRateSeries.mockResolvedValue(stored(300, pair));
+      const said = await read("last_20", pair);
+      const reply = Object.values(said)
+        .flatMap((value) => leaves(value))
+        .join("\n");
+
+      expect(reply).toContain("1999");
+      expect(
+        checkReply({ reply, trusted: { known: [], replayed: [], read: [said] }, sources: [] }),
+      ).toMatchObject({ ok: true });
+    },
+  );
+
+  it("says what a short series cannot give yet", async () => {
+    market.exchangeRateSeries.mockResolvedValue(stored(30));
+
+    const said = await read("last_20");
+
+    expect(said).toMatchObject({
+      trend: "sem dados suficientes",
+      supports: "sem dados suficientes",
+      resistances: "sem dados suficientes",
+      levelsReadOver: "sem dados suficientes",
+    });
+    expect(said.averages).toEqual([
+      expect.objectContaining({ ptaxAgainstIt: expect.stringMatching(/^PTAX /) }),
+      expect.objectContaining({ value: "sem dados suficientes", ptaxAgainstIt: null }),
+      expect.objectContaining({ value: "sem dados suficientes", ptaxAgainstIt: null }),
+    ]);
+  });
+
+  it("answers as before when the engine refuses the rates", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const series = stored(30).map((row) => ({ ...row, rate: decimalStringSchema.parse("0") }));
+    market.exchangeRateSeries.mockResolvedValue(series);
+
+    const said = await read("last_20");
+
+    expect(said).toMatchObject({ pair: "USD/BRL", ratesInPeriod: "20 cotações" });
+    for (const key of [
+      "readingOf",
+      "trend",
+      "averages",
+      "supports",
+      "resistances",
+      "levelsReadOver",
+      "record",
+    ]) {
+      expect(said[key]).toBe("sem dados suficientes");
+    }
+  });
+});
+
+function leaves(value: AnalysisFact): string[] {
+  if (value === null) return [];
+  if (typeof value === "string") return [value];
+  return Object.values(value).flatMap(leaves);
+}
