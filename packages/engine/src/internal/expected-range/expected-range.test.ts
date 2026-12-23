@@ -131,6 +131,61 @@ describe("computeExpectedRange on an asset", () => {
     });
   });
 
+  it("counts no window across sessions without a candle", () => {
+    const long = weekdayCalendar(382);
+    const prices = alternatingPrices(101);
+    const gapped = [...prices, ...Array<null>(180).fill(null), ...prices];
+    const view = {
+      ...chartView(
+        long,
+        gapped.flatMap((price, i) =>
+          price === null
+            ? []
+            : [
+                candle(ticker, sessionAt(long, i), {
+                  open: price,
+                  high: price,
+                  low: price,
+                  close: price,
+                }),
+              ],
+        ),
+      ),
+    };
+    const reading = read({ source: "asset", view, ticker, at: sessionAt(long, -1).close });
+    expect(reading.horizons.find((h) => h.horizon === 20)?.record).toBeNull();
+  });
+
+  it("counts no window across a price jump that interrupts", () => {
+    const prices = [...alternatingPrices(150), ...alternatingPrices(152, 0.5)];
+    const reading = readAsset(viewOf(prices));
+    expect(reading.volatility).not.toBeNull();
+    expect(reading.horizons.find((h) => h.horizon === 20)?.record).toBeNull();
+  });
+
+  it("has no range when a rounded split factor is all that moved the price", () => {
+    const split = 100;
+    const view = viewOf(
+      Array.from({ length: 150 }, (_, i) => (i < split ? 30 : 10)),
+      {
+        corporateActions: [
+          {
+            ticker,
+            exDate: sessionAt(calendar, split).date,
+            asOf: sessionAt(calendar, split).open,
+            factor: decimalString("0.333333"),
+          },
+        ],
+      },
+    );
+    expect(readAsset(view)).toMatchObject({ price: "10.00", volatility: null, horizons: [] });
+  });
+
+  it("has no range when the widest one does not show at the price's precision", () => {
+    const view = viewOf(Array.from({ length: 150 }, (_, i) => (i < 50 ? 10 : 10.01)));
+    expect(readAsset(view)).toMatchObject({ price: "10.01", volatility: null, horizons: [] });
+  });
+
   it("reads nothing across a missing split, and the typed factor restores the range", () => {
     const split = 150;
     const prices = alternatingPrices(170).map((p, i) => (i >= split ? p / 2 : p));
@@ -223,15 +278,42 @@ describe("computeExpectedRange and the options' side", () => {
     expect(impliedOf([point(last - 6, "0.3")])).toBeNull();
   });
 
-  it("reads no point after the reading's session, nor one not yet published", () => {
+  it("reads no point after the reading's session", () => {
     const view = viewOf(alternatingPrices(last + 1), {
-      impliedVolatilityIndex: [point(last + 1, "0.3", last), point(last, "0.4", last + 1)],
+      impliedVolatilityIndex: [point(last + 1, "0.3", last), point(last, "0.2")],
+    });
+    expect(readAsset(view, last).implied?.impliedVolatility).toBe("0.200000");
+  });
+
+  it("reads no point not yet published, and reports it", () => {
+    const view = viewOf(alternatingPrices(last + 1), {
+      impliedVolatilityIndex: [point(last, "0.4", last + 1), point(last - 1, "0.2")],
     });
     const reading = readAsset(view, last);
-    expect(reading.implied).toBeNull();
+    expect(reading.implied?.impliedVolatility).toBe("0.200000");
     expect(reading.provenance.truncated).toEqual([
       { collection: "impliedVolatilityIndex", ticker, dropped: 1, reason: "after_at" },
     ]);
+  });
+
+  it("has none when the last close has no recent volatility", () => {
+    // 80 returns end inside the 101 sessions up to session 150, and 79 up to session 155.
+    const prices: (number | null)[] = alternatingPrices(156);
+    for (let i = 60; i < 80; i += 1) prices[i] = null;
+    prices[151] = null;
+    const view = viewOf(prices, { impliedVolatilityIndex: [point(150, "0.3")] });
+    const at = (index: number) =>
+      read({ source: "asset", view, ticker, at: sessionAt(calendar, index).close });
+    expect(at(150).implied).not.toBeNull();
+    expect(at(155)).toMatchObject({ volatility: null, horizons: [], implied: null });
+  });
+
+  it("has none from a session whose volatility does not show in the price", () => {
+    const prices = [...Array<number>(50).fill(10), ...Array<number>(100).fill(10.01), 10.5];
+    const view = viewOf(prices, { impliedVolatilityIndex: [point(149, "0.3")] });
+    const reading = readAsset(view);
+    expect(reading.volatility).not.toBeNull();
+    expect(reading.implied).toBeNull();
   });
 
   it("has none when the session of the point has no recent volatility", () => {

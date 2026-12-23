@@ -1771,7 +1771,7 @@ export type ExpectedRangeBand = {
   high: DecimalString;
 };
 
-// `windows` is how many of the `sessions` tested would not overlap: the span over the horizon.
+// `windows` is how many of the `sessions` tested would not overlap.
 export type ExpectedRangeRecord = {
   from: SessionDate;
   to: SessionDate;

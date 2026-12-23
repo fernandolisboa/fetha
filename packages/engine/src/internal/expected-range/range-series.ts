@@ -107,7 +107,7 @@ export function recordOf(
   const first = tests[0]?.position;
   const last = tests.at(-1)?.position;
   if (first === undefined || last === undefined) return null;
-  const windows = Math.floor((last - first + horizon) / horizon);
+  const windows = separateWindows(tests, horizon);
   if (windows < minimumWindows) return null;
   return {
     first,
@@ -119,6 +119,18 @@ export function recordOf(
       share: tests.filter((test) => isInside(test, k, horizon)).length / tests.length,
     })),
   };
+}
+
+// Counted over the tests themselves: the span would also count sessions no test covers.
+function separateWindows(tests: readonly RangeTest[], horizon: number): number {
+  let windows = 0;
+  let next = -Infinity;
+  for (const { position } of tests) {
+    if (position < next) continue;
+    windows += 1;
+    next = position + horizon;
+  }
+  return windows;
 }
 
 // The label is read off the ratio as reported, so the two never disagree.

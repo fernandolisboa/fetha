@@ -1,7 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { ExchangeRateObservation, ExpectedRange, MarketView } from "../api";
-import { rangeTests, recentVolatilities, isInside } from "../internal/expected-range/range-series";
+import {
+  rangeTests,
+  recentVolatilities,
+  recordOf,
+  isInside,
+} from "../internal/expected-range/range-series";
 import { computeExpectedRange } from "../internal/expected-range/expected-range";
 import { candle, chartView, sessionAt, weekdayCalendar } from "../test/chart-fixture";
 import { decimalString } from "../test/support";
@@ -112,6 +117,8 @@ describe.each<Source>(["asset", "exchange_rate"])("expectedRange on %s prices", 
     fc.assert(
       fc.property(pathArbitrary, fc.constantFrom(2, 3, 10), (prices, k) => {
         const base = read(source, prices);
+        // A scaled price has finer precision, so a move too small to show could appear.
+        fc.pre(base.volatility !== null);
         const scaled = read(
           source,
           prices.map((p) => (Math.round(p * 100) * k) / 100),
@@ -181,6 +188,29 @@ describe("expectedRange and the order of the rows", () => {
         expect(rates).toEqual({ ok: true, value: read("exchange_rate", prices) });
       }),
       { numRuns: 20 },
+    );
+  });
+});
+
+describe("an expected range's record", () => {
+  it("never counts more windows than sessions", () => {
+    const gappedArbitrary = fc.array(
+      fc.option(fc.integer({ min: -500, max: 500 }), { nil: undefined, freq: 3 }),
+      { minLength: 200, maxLength: 600 },
+    );
+    fc.assert(
+      fc.property(gappedArbitrary, fc.constantFrom(5, 10, 20), (moves, horizon) => {
+        let level = 0;
+        const segment = moves.map((move) =>
+          move === undefined ? undefined : 50 * Math.exp((level += move / 10_000)),
+        );
+        const tests = rangeTests([segment], recentVolatilities([segment]), horizon);
+        const record = recordOf(tests, horizon);
+        if (record === null) return;
+        expect(record.windows).toBeLessThanOrEqual(record.sessions);
+        expect(record.windows).toBeLessThanOrEqual(Math.ceil(moves.length / horizon));
+      }),
+      { numRuns: 100 },
     );
   });
 });

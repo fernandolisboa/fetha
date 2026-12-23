@@ -4,6 +4,7 @@ import {
   expectedRangeThresholds,
   impliedComparisons,
   type Candle,
+  type CorporateActionFactor,
   type ExchangeRateObservation,
   type ImpliedComparison,
   type MarketView,
@@ -45,10 +46,12 @@ const provenanceBase = {
 };
 
 type CandleRow = [date: string, open: string, high: string, low: string, close: string];
+type FactorRow = [exDate: string, factor: string];
 type CandlesFile = {
   sessions: string[];
   universe: Record<string, string[]>;
   candles: Record<string, CandleRow[]>;
+  factors: Record<string, FactorRow[]>;
 };
 type OptionRow = [
   right: "call" | "put",
@@ -97,14 +100,24 @@ const candlesOf = (ticker: string, rows: readonly CandleRow[]): Candle[] =>
     tradedQuantity: 1000,
   }));
 
-// The same series `computeExpectedRange` reads for an asset: closes cut at unexplained jumps.
+const actionsOf = (ticker: string, rows: readonly FactorRow[] = []): CorporateActionFactor[] =>
+  rows.map(([exDate, factor]) => ({
+    ticker,
+    exDate,
+    asOf: openOf(exDate),
+    factor: decimal(factor),
+  }));
+
+// The same series `computeExpectedRange` reads for an asset: adjusted closes, cut at unexplained
+// jumps.
 function assetSegments(
   candles: readonly Candle[],
+  corporateActions: readonly CorporateActionFactor[],
   positions: ReadonlyMap<string, number>,
   ticker: string,
   at: string,
 ): PriceSegment[] {
-  const series = buildChartSeries({ candles, corporateActions: [], positions, ticker, at });
+  const series = buildChartSeries({ candles, corporateActions, positions, ticker, at });
   if (!series.ok) throw new Error(series.error.code);
   return series.value.segments.map((bars) => bars.map((bar) => bar?.close.toNumber()));
 }
@@ -312,7 +325,8 @@ describe.skipIf(directory === undefined)("ADR-0102's study", () => {
       const perTicker: [one: number, two: number][] = [];
       let tickersTested = 0;
       for (const [ticker, rows] of Object.entries(file.candles)) {
-        const segments = assetSegments(candlesOf(ticker, rows), positions, ticker, at);
+        const actions = actionsOf(ticker, file.factors[ticker]);
+        const segments = assetSegments(candlesOf(ticker, rows), actions, positions, ticker, at);
         const own = testsOf(segments, dates, ticker);
         const counted = own.tests.filter((t) => counts(ticker, t.date));
         for (const test of counted) tests.push(test);
@@ -393,7 +407,8 @@ describe.skipIf(directory === undefined)("ADR-0102's study", () => {
         const rows = file.candles[ticker] ?? [];
         const candles = candlesOf(ticker, rows);
         const candleOn = new Map(candles.map((c) => [c.session, c]));
-        const segments = assetSegments(candles, positions, ticker, at);
+        const actions = actionsOf(ticker, file.factors[ticker]);
+        const segments = assetSegments(candles, actions, positions, ticker, at);
         const volatilities = recentVolatilities(segments);
         const tested = new Map(
           rangeTests(segments, volatilities, impliedHorizon).map((t) => [t.position, t]),
@@ -467,6 +482,7 @@ describe.skipIf(directory === undefined)("ADR-0102's study", () => {
               view: {
                 ...view,
                 candles,
+                corporateActions: actions,
                 optionSeries: [],
                 optionPrices: [],
                 impliedVolatilityIndex: [
@@ -539,6 +555,11 @@ describe.skipIf(directory === undefined)("ADR-0102's study", () => {
               0.5,
             ).toFixed(2),
             above(group),
+            quantileOf(
+              group.map((o) => o.implied / o.recent),
+              0.5,
+            ).toFixed(2),
+            percent(shareOf(group, (o) => o.realized > o.recent)),
           ]);
         }
       }
@@ -570,6 +591,8 @@ describe.skipIf(directory === undefined)("ADR-0102's study", () => {
               "Median realized/recent",
               "Median implied/realized",
               "Implied above realized",
+              "Median implied/recent",
+              "Realized above recent",
             ],
             labelled,
           ),

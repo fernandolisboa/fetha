@@ -8,7 +8,7 @@ date: 2026-12-23
 ## Context
 
 The owner wants Fetha to help him judge a chart by calculation. Direction barely repeats: none of
-the chart readings did better than an ordinary session (ADR-0094). The size of the moves does. So
+the chart readings did better than an ordinary session (ADR-0096). The size of the moves does. So
 the engine answers "how far does this price usually go in the next sessions?", never "which way?".
 
 ## Decision
@@ -31,7 +31,8 @@ market view, or the PTAX rates of a pair. Same rule, same output.
   returns that start and end inside the last 101 sessions, `w` going by the session each ends at.
   Fewer than 80 returns: no range.
 - **PTAX** has one rate a business day, so every step between rates is one session.
-- No volatility, and so no range, when the prices never moved.
+- No volatility, and so no range, when the prices did not move enough to show at the price's own
+  precision.
 
 Not adjusted for dividends: an ex-date drop counts as movement, as it does for the owner's position.
 
@@ -39,12 +40,13 @@ Not adjusted for dividends: an ex-date drop counts as movement, as it does for t
 
 For every past session with a range and a price exactly `h` sessions later, whether that price ended
 inside, computed by the same function. It comes back with the reading, on the same series:
-`sessions` tested, how many of them do not overlap (`windows`, the span over `h`), and the share
-inside each range. Below 10 windows it is null.
+`sessions` tested, how many of them do not overlap (`windows`), and the share inside each range.
+Below 10 windows it is null.
 
-**One series' record is mostly noise.** 640 sessions hold about 31 separate stretches of 20, so a
-true 64% shows anywhere from about 50% to 78%. It checks the rule on the series at hand; it does not
-rank assets by how predictable they are, and copy must not use it that way.
+**One series' record is mostly noise.** 640 sessions hold 32 separate stretches of 20, so a true 64%
+usually shows anywhere from about 52% to 75% (95% of simulated series). It checks the rule on the
+series at hand; it does not rank assets by how predictable they are, and copy must not use it that
+way.
 
 ### The options' side
 
@@ -52,31 +54,40 @@ The IV index (ADR-0054) is what the options of the asset expect over 30 calendar
 sessions. When its newest point is at most 5 sessions older than the last close, the reading carries
 it with the recent volatility **of that same session**, their ratio, and the 20-session range it
 implies around the last price. `higher` from a ratio of 1.10, `lower` up to 0.90, else `similar`.
-There is none for PTAX, and none for 5 or 10 sessions: the index is one tenor.
+There is none when the reading has no recent volatility, none for PTAX, and none for 5 or 10
+sessions: the index is one tenor.
 
 **A higher implied volatility does not mean expensive options.** Measured below: when the options
-expected more than the recent movement, more movement followed, by about as much. Copy says that,
-and never "caro" or "barato" from this ratio.
+expected more than the recent movement, more movement usually followed, by nearly as much. With
+`higher`, the median implied was 1.21 times the recent volatility and the median realized 1.15 times
+it, and in 30% of those sessions there was less movement than the recent; the share of sessions with
+the implied above the realized hardly differs between labels (55% to 60%). Copy says that, and never
+"caro" or "barato" from this ratio.
 
-| Number                                            | Source                                                        |
-| ------------------------------------------------- | ------------------------------------------------------------- |
-| 0.94; zero mean                                   | RiskMetrics 1996                                              |
-| 5, 10, 20 sessions                                | the horizons ADR-0094 measures over                           |
-| 1 and 2 deviations; 252 sessions a year           | convention                                                    |
-| 100 returns; 80 at least; 10 windows; 5 sessions; | **project defaults**                                          |
-| 1.10 and 0.90                                     | **project default**, chosen before the engine's own study ran |
+| Number                                            | Source                                                                                                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.94; zero mean                                   | RiskMetrics 1996                                                                                                                                     |
+| 5, 10, 20 sessions                                | the horizons ADR-0094 measures over                                                                                                                  |
+| 1 and 2 deviations; 252 sessions a year           | convention                                                                                                                                           |
+| 100 returns; 80 at least; 10 windows; 5 sessions; | **project defaults**                                                                                                                                 |
+| 1.10 and 0.90                                     | **project default**, set after an exploratory look at the same options binned at 0.9, 1 and 1.1; the pattern is gradual and does not hinge on either |
 
 ## What it has shown
 
 `src/bench/expected-range.calibration.ts`, computed with the engine's own functions. **PTAX**: Bacen
 SGS 1 (7,024 USD/BRL rates) and 21619 (7,020 EUR/BRL rates), 1999-01-04 to 2026-12-22. **Assets**:
-B3 COTAHIST daily closes, not adjusted for corporate actions (price jumps interrupt them), 2,726
-sessions from 2016-01-04 to 2026-12-22; a session of year Y counts for the 100 tickers most traded
-over the 21 sessions before that year (201 tickers in all, 199 with a session tested, years 2017 to
-2026). **Options**: COTAHIST option series with 5 or more trades within 8% of the close, on 20
-underlyings, from 2018-01-02, with the Selic as the rate; 35,789 IV index points, 34,906 of them
-with a range and 20 later sessions, the last on 2026-11-24. "Inside 1" and "Inside 2" are the shares
-of sessions whose later price ended within 1 and 2 deviations.
+B3 COTAHIST daily closes, 2,726 sessions from 2016-01-04 to 2026-12-22, adjusted by factors read off
+COTAHIST itself: a changed distribution number with an open at 70% or less, or 1/70% or more, of the
+previous close; or every strike of the options already listed rescaled by one ratio of 0.92 or less,
+or by the 1/1.05 of a 5% bonus. A bonus under 30% on an asset without options is still read as a
+move. A session of year Y counts for the tickers most traded over the 21 sessions before that year,
+99 a year with the index row left out (200 tickers in all, 198 with a session tested, years 2017 to
+2026). **Options**: COTAHIST option series with 5 or more trades within 8% of the close and expiries
+5 to 66 business days ahead, from 2018-01-02, with the Selic as the rate, on the 20 underlyings with
+the most sessions of traded options over the whole of 2018 to 2026, so the sample carries hindsight;
+35,789 IV index points, 35,284 of them with a range and 20 later sessions, the last on 2026-11-24.
+"Inside 1" and "Inside 2" are the shares of sessions whose later price ended within 1 and 2
+deviations.
 
 PTAX, share of sessions whose later rate ended inside
 
@@ -117,25 +128,25 @@ Assets, share of sessions whose later close ended inside
 
 | Period  | Sessions ahead | Sessions | Inside 1 | Inside 2 |
 | ------- | -------------- | -------- | -------- | -------- |
-| 2017 on | 5              | 232737   | 70.8%    | 93.8%    |
-| 2017 on | 10             | 231752   | 69.4%    | 93.3%    |
-| 2017 on | 20             | 229805   | 67.4%    | 92.9%    |
-| 2024 on | 5              | 69365    | 70.2%    | 93.2%    |
-| 2024 on | 10             | 68725    | 67.3%    | 92.3%    |
-| 2024 on | 20             | 67462    | 65.0%    | 91.8%    |
+| 2017 on | 5              | 235763   | 70.6%    | 93.8%    |
+| 2017 on | 10             | 234963   | 69.3%    | 93.4%    |
+| 2017 on | 20             | 233368   | 67.4%    | 92.9%    |
+| 2024 on | 5              | 69925    | 70.1%    | 93.2%    |
+| 2024 on | 10             | 69330    | 67.2%    | 92.3%    |
+| 2024 on | 20             | 68140    | 65.0%    | 91.9%    |
 
 Assets, lowest and highest calendar year, 20 sessions
 
 | Period  | Lowest year, 1 | Highest year, 1 | Lowest year, 2 | Highest year, 2 |
 | ------- | -------------- | --------------- | -------------- | --------------- |
-| 2017 on | 59.4% (2026)   | 72.0% (2020)    | 87.9% (2026)   | 95.0% (2021)    |
+| 2017 on | 59.3% (2026)   | 71.9% (2020)    | 87.9% (2026)   | 95.4% (2021)    |
 
 Assets, correlation of log recent volatility with log realized volatility of the next 20
 
 | Period  | Sessions | Correlation |
 | ------- | -------- | ----------- |
-| 2017 on | 229805   | 0.66        |
-| 2024 on | 67462    | 0.69        |
+| 2017 on | 233368   | 0.69        |
+| 2024 on | 68140    | 0.70        |
 
 Assets, sessions that ended outside 2 deviations, by side, 2017 on
 
@@ -143,52 +154,53 @@ Assets, sessions that ended outside 2 deviations, by side, 2017 on
 | -------------- | ----- | ----- |
 | 5              | 3.0%  | 3.2%  |
 | 10             | 3.2%  | 3.4%  |
-| 20             | 3.3%  | 3.9%  |
+| 20             | 3.3%  | 3.8%  |
 
 Assets, share inside at 20 sessions by ticker, 126 tickers with 640 sessions or more tested
 
 | Deviations | 5th percentile | 50th  | 95th  |
 | ---------- | -------------- | ----- | ----- |
-| 1          | 62.1%          | 67.7% | 74.6% |
-| 2          | 89.1%          | 93.1% | 96.0% |
+| 1          | 62.1%          | 67.6% | 74.5% |
+| 2          | 89.4%          | 93.3% | 95.9% |
 
 Options, implied against recent volatility as a forecast of the next 20 sessions
 
 | Period    | Volatility | Sessions | Correlation | QLIKE  | Inside 1 | Inside 2 |
 | --------- | ---------- | -------- | ----------- | ------ | -------- | -------- |
-| all years | implied    | 34906    | 0.74        | -0.924 | 66.1%    | 93.4%    |
-| all years | recent     | 34906    | 0.64        | -0.811 | 65.8%    | 92.2%    |
-| 2024 on   | implied    | 13344    | 0.79        | -1.242 | 63.8%    | 92.1%    |
-| 2024 on   | recent     | 13344    | 0.68        | -1.093 | 64.0%    | 90.6%    |
+| all years | implied    | 35284    | 0.76        | -1.030 | 66.5%    | 93.8%    |
+| all years | recent     | 35284    | 0.68        | -0.945 | 65.9%    | 92.4%    |
+| 2024 on   | implied    | 13540    | 0.80        | -1.276 | 64.2%    | 92.4%    |
+| 2024 on   | recent     | 13540    | 0.70        | -1.133 | 64.1%    | 90.8%    |
 
 Options, share of sessions the implied ended above the realized
 
 | Period    | Share |
 | --------- | ----- |
-| all years | 57.9% |
-| 2024 on   | 52.2% |
+| all years | 58.1% |
+| 2024 on   | 52.4% |
 
 Options, by comparison label
 
-| Period    | Label   | Sessions | Distinct dates | Median realized/recent | Median implied/realized | Implied above realized |
-| --------- | ------- | -------- | -------------- | ---------------------- | ----------------------- | ---------------------- |
-| all years | higher  | 11566    | 1777           | 1.16                   | 1.07                    | 59.6%                  |
-| all years | similar | 14357    | 1903           | 0.95                   | 1.05                    | 57.9%                  |
-| all years | lower   | 8983     | 1774           | 0.74                   | 1.04                    | 55.4%                  |
-| 2024 on   | higher  | 4406     | 672            | 1.20                   | 1.04                    | 55.6%                  |
-| 2024 on   | similar | 5156     | 718            | 0.98                   | 1.02                    | 52.3%                  |
-| 2024 on   | lower   | 3782     | 669            | 0.76                   | 0.99                    | 48.2%                  |
+| Period    | Label   | Sessions | Distinct dates | Median realized/recent | Median implied/realized | Implied above realized | Median implied/recent | Realized above recent |
+| --------- | ------- | -------- | -------------- | ---------------------- | ----------------------- | ---------------------- | --------------------- | --------------------- |
+| all years | higher  | 11982    | 1790           | 1.15                   | 1.07                    | 60.0%                  | 1.21                  | 69.9%                 |
+| all years | similar | 14708    | 1903           | 0.95                   | 1.06                    | 58.5%                  | 1.00                  | 41.6%                 |
+| all years | lower   | 8594     | 1710           | 0.76                   | 1.03                    | 55.0%                  | 0.81                  | 18.7%                 |
+| 2024 on   | higher  | 4526     | 672            | 1.20                   | 1.04                    | 55.3%                  | 1.22                  | 73.9%                 |
+| 2024 on   | similar | 5313     | 718            | 0.98                   | 1.02                    | 52.6%                  | 1.00                  | 46.9%                 |
+| 2024 on   | lower   | 3701     | 666            | 0.77                   | 0.99                    | 48.3%                  | 0.80                  | 21.1%                 |
 
 **What was looked at first.** An exploratory script compared seven volatility estimates (20, 60 and
 120 sessions equally weighted, 0.94, 0.97, the whole history, and a mix of 20 and 120) on both
-pairs, over all years and since 2017, and six of them on assets in two periods. All but the whole
-history landed within a few points of each other. 0.94 was kept because it is the published value,
-not because it won: on assets from 2016 to 2023, slower ones forecast slightly better.
+pairs, over all years and since 2017, and six of them on assets in two periods. By QLIKE, all but
+the whole history landed within a few points of each other. 0.94 was kept because it is the
+published value, not because it won: on assets from 2016 to 2023, slower ones forecast slightly
+better, and on PTAX since 2017 the mix of 20 and 120 did too.
 
 ## Considered options
 
 - **Equal weights over 20 sessions.** The proposal's first idea. Slightly worse on every PTAX
-  comparison, and it jumps when a large move leaves the window.
+  comparison by QLIKE, and it jumps when a large move leaves the window.
 - **Widening the range until 68% and 95% fall inside.** Rejected: it would fit the past. The record
   says what the two ranges hold.
 - **GARCH, or high-low estimators.** Rejected: parameters to estimate per series, or intraday
@@ -201,4 +213,4 @@ not because it won: on assets from 2016 to 2023, slower ones forecast slightly b
 - ADR-0013 gains `expectedRange`. `ENGINE_VERSION` does not move: nothing persisted changes shape.
 - The range does not know that earnings or a central bank meeting are due; the options may.
 - #479 changes how many sessions have an IV index. The implied side appears more often with it, and
-  the study below already picks expiries that traded.
+  the study above already picks expiries that traded.

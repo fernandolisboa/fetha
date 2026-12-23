@@ -155,6 +155,14 @@ describe("rangeTests and recordOf", () => {
     });
   });
 
+  it("counts as windows only tests a whole horizon apart", () => {
+    const at = (position: number) => ({ position, volatility: 0.01, move: 0 });
+    // Ten tests far apart and, between the first two, 4 more that overlap the first.
+    const positions = [0, 1, 2, 3, 4, 100, 105, 110, 115, 120, 125, 130, 135, 140];
+    expect(recordOf(positions.map(at), 5)).toMatchObject({ sessions: 14, windows: 10 });
+    expect(recordOf(positions.slice(0, -1).map(at), 5)).toBeNull();
+  });
+
   it("has no record below 10 separate windows", () => {
     const tests = (count: number) =>
       Array.from({ length: count }, (_, position) => ({ position, volatility: 0.01, move: 0 }));

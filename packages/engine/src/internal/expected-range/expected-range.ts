@@ -144,14 +144,10 @@ function ratePrices(rates: readonly ExchangeRateObservation[], at: Instant): Res
 function readingOf(prices: DailyPrices, provenanceBase: ProvenanceBase): ExpectedRange {
   const { segments, last, dateAt, truncated } = prices;
   const volatilities = recentVolatilities(segments);
-  const daily = last === null ? undefined : volatilities[last.position];
+  const daily = last === null ? undefined : shownVolatility(prices, volatilities, last.position);
   const bandsOf = (spread: number): ExpectedRangeBand[] => {
     const { price } = assertDefined(last ?? undefined, "expected-range: a range has a price");
-    return bandsAround(price.toNumber(), spread).map(({ deviations, low, high }) => ({
-      deviations,
-      low: toDecimalString(new Decimal(low), prices.scale),
-      high: toDecimalString(new Decimal(high), prices.scale),
-    }));
+    return writtenBands(price, spread, prices.scale);
   };
   return {
     session: last === null ? null : dateAt(last.position),
@@ -165,11 +161,39 @@ function readingOf(prices: DailyPrices, provenanceBase: ProvenanceBase): Expecte
             bands: bandsOf(daily * Math.sqrt(horizon)),
             record: recordAt(prices, volatilities, horizon),
           })),
-    implied: impliedOf(prices, volatilities, bandsOf),
+    implied: daily === undefined ? null : impliedOf(prices, volatilities, bandsOf),
     thresholds: expectedRangeThresholds,
     notes: [],
     provenance: { ...provenanceBase, truncated },
   };
+}
+
+function writtenBands(price: Decimal, spread: number, scale: number): ExpectedRangeBand[] {
+  return bandsAround(price.toNumber(), spread).map(({ deviations, low, high }) => ({
+    deviations,
+    low: toDecimalString(new Decimal(low), scale),
+    high: toDecimalString(new Decimal(high), scale),
+  }));
+}
+
+// The volatility a reading at `position` states: none when the price did not move enough to show,
+// either in the volatility as written or in the widest range around that session's price.
+function shownVolatility(
+  { segments, scale }: DailyPrices,
+  volatilities: readonly (number | undefined)[],
+  position: number,
+): number | undefined {
+  const daily = volatilities[position];
+  const price = segments.find((segment) => segment[position] !== undefined)?.[position];
+  if (daily === undefined || price === undefined) return undefined;
+  if (new Decimal(annualized(daily)).isZero()) return undefined;
+  const written = toDecimalString(new Decimal(price), scale);
+  const widest = writtenBands(
+    new Decimal(price),
+    daily * Math.sqrt(Math.max(...horizons)),
+    scale,
+  ).at(-1);
+  return widest?.low === written || widest?.high === written ? undefined : daily;
 }
 
 function annualized(daily: number): DecimalString {
@@ -198,10 +222,11 @@ function recordAt(
 
 // The newest index point recent enough, set against the recent volatility of its own session.
 function impliedOf(
-  { segments, last, dateAt, implied }: DailyPrices,
+  prices: DailyPrices,
   volatilities: readonly (number | undefined)[],
   bandsOf: (spread: number) => ExpectedRangeBand[],
 ): ExpectedRangeImplied | null {
+  const { segments, last, dateAt, implied } = prices;
   if (implied === null || last === null) return null;
   let newest: { position: number; impliedVolatility: DecimalString } | null = null;
   for (const { session, impliedVolatility } of implied.points) {
@@ -211,7 +236,7 @@ function impliedOf(
     if (newest === null || position > newest.position) newest = { position, impliedVolatility };
   }
   if (newest === null || segments.at(-1)?.[newest.position] === undefined) return null;
-  const daily = volatilities[newest.position];
+  const daily = shownVolatility(prices, volatilities, newest.position);
   if (daily === undefined) return null;
   const { ratio, comparison } = comparisonOf(
     newest.impliedVolatility,
