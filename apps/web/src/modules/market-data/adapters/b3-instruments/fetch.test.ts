@@ -3,63 +3,74 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  InstrumentsFetchError,
-  downloadUrl,
-  fetchInstrumentsRegistry,
-  requestNameUrl,
-} from "./fetch";
+import { InstrumentsFetchError, fetchInstrumentsRegistry } from "./fetch";
 
-const fixture = readFileSync(path.join(import.meta.dirname, "fixtures", "instruments-sample.csv"), {
-  encoding: "latin1",
-});
+const fixture = readFileSync(
+  path.join(import.meta.dirname, "fixtures", "instruments-sample.json"),
+  "utf8",
+);
 
-function urlOf(input: RequestInfo | URL): string {
-  if (typeof input === "string") return input;
-  if (input instanceof URL) return input.href;
-  return input.url;
+function answering(status: number, body: string): typeof fetch {
+  return () => Promise.resolve(new Response(body, { status }));
 }
-
-function twoStepFetch(status: number, body: string): typeof fetch {
-  return (input: RequestInfo | URL) => {
-    const url = urlOf(input);
-    if (url.includes("requestname")) {
-      return Promise.resolve(new Response(JSON.stringify({ token: "the-token" }), { status: 200 }));
-    }
-    return Promise.resolve(new Response(body, { status }));
-  };
-}
-
-describe("requestNameUrl / downloadUrl", () => {
-  it("builds the token-request URL for the InstrumentsConsolidated file", () => {
-    expect(requestNameUrl("2026-09-08")).toBe(
-      "https://arquivos.b3.com.br/api/download/requestname?fileName=InstrumentsConsolidatedFile&date=2026-09-08&recaptchaToken=",
-    );
-  });
-
-  it("builds the download URL for a token", () => {
-    expect(downloadUrl("the-token")).toBe(
-      "https://arquivos.b3.com.br/api/download/?token=the-token",
-    );
-  });
-});
 
 describe("fetchInstrumentsRegistry", () => {
-  it("requests a token then downloads and parses the CSV", async () => {
-    const result = await fetchInstrumentsRegistry("2026-09-08", twoStepFetch(200, fixture));
+  it("posts one InstrumentsEquities export for the session, with a timeout, and parses it", async () => {
+    const requests: Array<[RequestInfo | URL, RequestInit | undefined]> = [];
+    const fetchImpl: typeof fetch = (input, init) => {
+      requests.push([input, init]);
+      return Promise.resolve(new Response(fixture));
+    };
+
+    const result = await fetchInstrumentsRegistry("2026-09-08", fetchImpl);
+
     expect(result.series).toHaveLength(13);
     expect(result.skipped).toBe(0);
+    expect(requests).toHaveLength(1);
+    const [url, init] = requests[0] ?? [];
+    expect(url).toBe("https://arquivos.b3.com.br/bdi/table/export");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({ "content-type": "application/json" });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      Name: "InstrumentsEquities",
+      Date: "2026-09-08",
+      FinalDate: "2026-09-08",
+      ClientId: "",
+      Filters: {},
+    });
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("throws InstrumentsFetchError when the token request fails", async () => {
-    const fetchImpl: typeof fetch = () => Promise.resolve(new Response("", { status: 500 }));
-    await expect(fetchInstrumentsRegistry("2026-09-08", fetchImpl)).rejects.toThrow(
-      InstrumentsFetchError,
+  it("throws InstrumentsFetchError on a non-ok status", async () => {
+    const result = fetchInstrumentsRegistry("2026-09-08", answering(500, ""));
+    await expect(result).rejects.toThrow(InstrumentsFetchError);
+    await expect(fetchInstrumentsRegistry("2026-09-08", answering(500, ""))).rejects.toMatchObject({
+      message: "instruments registry download failed for 2026-09-08",
+      status: 500,
+    });
+  });
+
+  it("throws InstrumentsFetchError on an empty table, a session B3 has not published", async () => {
+    const empty = JSON.stringify({ columns: [{ name: "RptDt" }], values: [] });
+    const result = fetchInstrumentsRegistry("2026-09-06", answering(200, empty));
+    await expect(result).rejects.toThrow(InstrumentsFetchError);
+    await expect(fetchInstrumentsRegistry("2026-09-06", answering(200, empty))).rejects.toThrow(
+      "instruments registry has no rows for 2026-09-06",
     );
   });
 
-  it("throws InstrumentsFetchError when the download fails", async () => {
-    await expect(fetchInstrumentsRegistry("2026-09-08", twoStepFetch(500, ""))).rejects.toThrow(
+  it("fails with one short error when B3 changes the shape of the cells", async () => {
+    const rows = Array.from({ length: 500 }, () => [{ value: "2026-09-08T00:00:00" }]);
+    const body = JSON.stringify({ columns: [{ name: "RptDt" }], values: rows });
+    const failure = await fetchInstrumentsRegistry("2026-09-08", answering(200, body)).catch(
+      (error: unknown) => error,
+    );
+    expect(String(failure)).toContain("unreadable row");
+    expect(String(failure).length).toBeLessThan(500);
+  });
+
+  it("fails the whole read when a row is of another session", async () => {
+    await expect(fetchInstrumentsRegistry("2026-09-09", answering(200, fixture))).rejects.toThrow(
       InstrumentsFetchError,
     );
   });
