@@ -43,7 +43,9 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
 - **Page**: overline (context · source) + headline naming the object ("Collar em PETR4"), status
   chips (expiry and sessions left, pricing model), primary and secondary actions on the right.
   Content is a two-column grid `minmax(0,1fr) 320px`: work on the left (tables, charts), results
-  and risk on the right. Sections are hairline-bordered panels with a 13px title row.
+  and risk on the right. Sections are hairline-bordered panels with a 13px title row. The asset
+  page puts the chart first, "Leitura do ativo", "Montar plano" and "Próximos passos" in the side
+  column, and every other panel under the chart; stacked, the order is chart, side panels, the rest.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
   `--font-mono` with tabular figures, buy/sell side colored by `--up`/`--down`; stat blocks
@@ -211,7 +213,11 @@ draw once on first paint (300ms); live values flash `--accent-soft` for 400ms on
 
 ## Chart palette and rules
 
-Follow the dataviz method. Candles: `--up` and `--down` bodies with wicks in `--muted`; volume
+Follow the dataviz method. The asset chart draws the price as candles (default), bars, line or
+area, chosen in its toolbar and remembered in the browser for every asset; changing it keeps the
+zoom. It is 420px tall, 520px from 1024px up. Candles: `--up` and `--down` bodies with wicks in `--muted`; bars in `--up` and `--down`;
+line and area draw the close as a 2px `--chart-stroke` line, the area filled flat with it at 12%
+opacity. The Ibovespa, one value a day, is always a line, with no toolbar. Volume
 bars in `--surface-2`; overlays (SMA, EMA) in `--greek-vega` and `--greek-gamma`; indicator panes
 below the price with their own y scale. Payoff: line in `--chart-stroke`, gain area `--up` at 12%
 opacity, loss area `--down` at 12%, zero line dashed `--muted`, spot as a dotted vertical rule in
@@ -273,7 +279,8 @@ investor typed or the engine estimated, each beside its last close, then the lin
 and the decision form), AnalysisPanel (thesis, counter-thesis, risks, invalidation, confidence,
 outlook, inputs cited, prompt version and model), CandleChart (`lightweight-charts`), SignalRow (strategy,
 instrument, evaluation time, late flag, proposal summary), StrategyEditor (closed vocabulary
-forms), ChartWithReadings (CandleChart plus the drawing legend), ChartReadingsPanel (name and
+forms), ChartWithReadings (a wrapping toolbar with the chart mode on the left and Ajustada / Nominal on
+the right, 32px tall and 44px on phones; CandleChart; the drawing legend), ChartReadingsPanel (name and
 state on the left, sentences and, per kind, the verdict sentence in `--ink` 13px with a 3-row track
 record on the right; all neutral ink),
 ChartNoticeList (watchlist tab: ticker, sentence, `nova` chip, muted verdict in words, links; six
@@ -284,7 +291,9 @@ AI analyses that informed it; an analysis with no decision is its own entry: sub
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),
 GuidedTour (a dim layer with a hairline `--accent` cutout around one element and a Popover step
-card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Próximo" or "Concluir"; ADR-0046).
+card: progress, title, one or two short sentences, "Pular tour", "Voltar", "Próximo" or "Concluir"; ADR-0046;
+the page scrolls each target clear of the header and the bottom bars, and with no room on any side the
+card sits over the target).
 
 ## States
 

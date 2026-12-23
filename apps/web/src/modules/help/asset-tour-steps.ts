@@ -7,21 +7,21 @@ import type { TourStep } from "./tour-steps";
 // asset page itself.
 export const assetTourSteps: readonly TourStep[] = [
   {
+    id: "assetChart",
+    targets: [{ selector: '[data-tour="asset-chart"]', side: "bottom" }],
+    title: t.assetTour.steps.assetChart.title,
+    body: t.assetTour.steps.assetChart.body,
+  },
+  {
     id: "assetReading",
-    targets: [{ selector: '[data-tour="asset-reading"]', side: "right" }],
+    targets: [{ selector: '[data-tour="asset-reading"]', side: "left" }],
     title: t.assetTour.steps.assetReading.title,
     body: t.assetTour.steps.assetReading.body,
   },
   {
     id: "assetNextSteps",
-    targets: [{ selector: '[data-tour="asset-next-steps"]', side: "right" }],
+    targets: [{ selector: '[data-tour="asset-next-steps"]', side: "left" }],
     title: t.assetTour.steps.assetNextSteps.title,
     body: t.assetTour.steps.assetNextSteps.body,
-  },
-  {
-    id: "assetChart",
-    targets: [{ selector: '[data-tour="asset-chart"]', side: "bottom" }],
-    title: t.assetTour.steps.assetChart.title,
-    body: t.assetTour.steps.assetChart.body,
   },
 ];

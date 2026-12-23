@@ -127,16 +127,11 @@ export default async function InstrumentPage({
         headline={ticker}
         headlineClassName="font-mono uppercase"
         actions={
-          (lastClose || !isIndex) && (
-            <div className="flex flex-wrap items-center gap-2">
-              {!isIndex && <CandleFormToggle ticker={ticker} form={form} />}
-              {lastClose && (
-                <ChatPanelButton
-                  subject={{ kind: "asset", ticker }}
-                  initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
-                />
-              )}
-            </div>
+          lastClose && (
+            <ChatPanelButton
+              subject={{ kind: "asset", ticker }}
+              initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
+            />
           )
         }
       />
@@ -156,10 +151,15 @@ export default async function InstrumentPage({
       )}
 
       <div className="@container">
-        <div className="grid grid-cols-1 gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-[14px]">
+        <div className="grid grid-cols-1 gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px] lg:@3xl:grid-rows-[auto_1fr]">
+          <div className="flex min-w-0 flex-col gap-[14px] lg:@3xl:col-start-1 lg:@3xl:row-start-1">
             <div data-tour="asset-chart">
               <Panel>
+                {!isIndex && (!seriesResult.ok || seriesResult.value.candles.length === 0) && (
+                  <div className="flex md:justify-end">
+                    <CandleFormToggle ticker={ticker} form={form} />
+                  </div>
+                )}
                 {!seriesResult.ok ? (
                   <ErrorNotice live={false} className="text-sm">
                     {t.instrument.unavailable}
@@ -185,6 +185,30 @@ export default async function InstrumentPage({
                 )}
               </Panel>
             </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-[14px] lg:@3xl:col-start-2 lg:@3xl:row-span-2 lg:@3xl:row-start-1">
+            <div data-tour="asset-reading">
+              <Panel title={t.reading.title}>
+                <AssetReadingPanel reading={reading} isIndex={isIndex} />
+              </Panel>
+            </div>
+            {lastClose && !isIndex && (
+              <div id="plano" className="scroll-mt-16">
+                <PlanPanel ticker={ticker} />
+              </div>
+            )}
+            <div data-tour="asset-next-steps">
+              <Panel title={watchlistStrings.nextSteps.title}>
+                <AssetNextSteps
+                  ticker={ticker}
+                  onWatchlist={onWatchlist}
+                  hasActiveStrategy={hasActiveStrategy}
+                  isIndex={isIndex}
+                />
+              </Panel>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-[14px] lg:@3xl:col-start-1 lg:@3xl:row-start-2">
             {!isIndex && (
               <ChartReadingsPanel
                 readings={chartReadings}
@@ -192,20 +216,10 @@ export default async function InstrumentPage({
                 ask={lastClose ? (question) => <AskAboutButton question={question} /> : undefined}
               />
             )}
-            <div data-tour="asset-reading">
-              <Panel title={t.reading.title}>
-                <AssetReadingPanel reading={reading} isIndex={isIndex} />
-              </Panel>
-            </div>
             {fundamentals && <CompanyFundamentalsPanel fundamentals={fundamentals} />}
             {lastClose && !isIndex && (
               <div id="receitas" className="scroll-mt-16">
                 <RecipePanel ticker={ticker} />
-              </div>
-            )}
-            {lastClose && !isIndex && (
-              <div id="plano" className="scroll-mt-16">
-                <PlanPanel ticker={ticker} />
               </div>
             )}
             {!isIndex && filings && sentiment && (
@@ -228,16 +242,6 @@ export default async function InstrumentPage({
                 </Panel>
               </>
             )}
-          </div>
-          <div data-tour="asset-next-steps">
-            <Panel title={watchlistStrings.nextSteps.title}>
-              <AssetNextSteps
-                ticker={ticker}
-                onWatchlist={onWatchlist}
-                hasActiveStrategy={hasActiveStrategy}
-                isIndex={isIndex}
-              />
-            </Panel>
           </div>
         </div>
       </div>
