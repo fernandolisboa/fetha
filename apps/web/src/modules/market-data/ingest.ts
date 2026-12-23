@@ -11,6 +11,7 @@ import { fetchIndexYear } from "./adapters/b3-indexes/fetch";
 import type { IndexClosePoint } from "./adapters/b3-indexes/schema";
 import { fetchCotahist } from "./adapters/cotahist/fetch";
 import { runProventos } from "./cash-distributions-source";
+import { ingestExchangeRateContext } from "./exchange-rate-context-source";
 import { gaps, latestSession } from "./freshness";
 import { ibovespa, isMarketIndex } from "./market-index";
 import { withSourceLock } from "./repositories/advisory-lock";
@@ -99,6 +100,9 @@ const CVM_START_BUDGET_FRACTION = 0.7;
 // run still records itself and the next run retries whatever it missed.
 const PTAX_START_BUDGET_FRACTION = 0.7;
 const PTAX_NEWEST_START_BUDGET_FRACTION = 0.75;
+// Two requests with one retry each, about 62 s at worst: starting by 70% ends by about 272 s of
+// 300.
+const EXCHANGE_RATE_CONTEXT_START_BUDGET_FRACTION = 0.7;
 // The CVM statements run last (docs/adr/0083): nothing in the run reads them,
 // and the night CVM regenerates its files the four reads take about 25 s.
 // No session starts past 80% and no file past 85%; a file read is bounded by
@@ -116,6 +120,7 @@ const OFF_CRITICAL_PATH: ReadonlySet<IngestionSource> = new Set([
   "cvm_filings",
   "cvm_fundamentals",
   "proventos",
+  "exchange_rate_context",
 ]);
 
 // Sources nothing later in the run reads (docs/adr/0054, 0060, 0083): their
@@ -487,6 +492,8 @@ export interface IngestOptions {
   // Overrides `maxDurationMs * PTAX_START_BUDGET_FRACTION`, for the same
   // reason as `ivIndexBudgetMs`.
   ptaxBudgetMs?: number;
+  // Overrides `maxDurationMs * EXCHANGE_RATE_CONTEXT_START_BUDGET_FRACTION`, likewise.
+  exchangeRateContextBudgetMs?: number;
   // Overrides `maxDurationMs * INDEXES_START_BUDGET_FRACTION`, for the same
   // reason as `ivIndexBudgetMs`.
   indexesBudgetMs?: number;
@@ -902,6 +909,19 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     outcome: mergeOutcomes("ptax", [ptaxOlderResult.outcome, ptaxNewestResult.outcome]),
   };
 
+  // Keyed by today's date like proventos below: only a `succeeded` run is skipped.
+  const exchangeRateContextMarker = now.toISOString().slice(0, 10);
+  const exchangeRateContextResult = await runSessionBoundSource(
+    db,
+    "exchange_rate_context",
+    [exchangeRateContextMarker],
+    maxDurationMs,
+    () => ingestExchangeRateContext(db, exchangeRateContextMarker, fetchImpl),
+    startedAt +
+      (options.exchangeRateContextBudgetMs ??
+        maxDurationMs * EXCHANGE_RATE_CONTEXT_START_BUDGET_FRACTION),
+  );
+
   // Not session-bound (docs/adr/0091): one issuer-rotation attempt per invocation, reported
   // under today's own calendar date as its "session", like `runSessionBoundSource`'s other
   // cumulative callers (cvm_filings, cvm_fundamentals below). Off the critical path, so a
@@ -991,6 +1011,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     session ? await withNewestSessionComputed(db, ivIndexOutcome, session) : ivIndexOutcome,
     cvmResult.outcome,
     ptaxResult.outcome,
+    exchangeRateContextResult.outcome,
     proventosOutcome,
     fundamentalsOutcome,
   ];

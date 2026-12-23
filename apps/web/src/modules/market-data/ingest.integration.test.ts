@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import {
   candles,
+  exchangeRateContext,
   exchangeRates,
   companyFilings,
   companySectors,
@@ -294,6 +295,21 @@ function cvmFixtureResponse(input: string): Response {
   return new Response(zipSync(entries), { status: 200 });
 }
 
+// Its own source has its own integration test.
+function exchangeRateContextResponse(input: string): Response | undefined {
+  if (input.includes("bcdata.sgs.11753/")) {
+    return new Response(JSON.stringify([{ data: "01/05/2026", valor: "130.47" }]));
+  }
+  if (input.includes("markets.newyorkfed.org")) {
+    return new Response(
+      JSON.stringify({
+        refRates: [{ effectiveDate: "2026-06-12", type: "EFFR", percentRate: 4.14 }],
+      }),
+    );
+  }
+  return undefined;
+}
+
 function fakeFetch(session: string): typeof fetch {
   return ((input: string, init?: RequestInit) => {
     if (input.includes("dados.cvm.gov.br")) {
@@ -308,6 +324,10 @@ function fakeFetch(session: string): typeof fetch {
       return Promise.resolve(
         new Response(buildInstrumentsFixture(registrySessionOf(init)), { status: 200 }),
       );
+    }
+    const context = exchangeRateContextResponse(input);
+    if (context) {
+      return Promise.resolve(context);
     }
     if (input.includes("bcdata.sgs")) {
       return Promise.resolve(new Response(buildSgsFixture(input), { status: 200 }));
@@ -340,6 +360,10 @@ function fakeFetchAnySession(): typeof fetch {
       return Promise.resolve(
         new Response(buildInstrumentsFixture(registrySessionOf(init)), { status: 200 }),
       );
+    }
+    const context = exchangeRateContextResponse(input);
+    if (context) {
+      return Promise.resolve(context);
     }
     if (input.includes("bcdata.sgs")) {
       const finalDate = new URL(input).searchParams.get("dataFinal") ?? "";
@@ -376,6 +400,7 @@ async function cleanup(): Promise<void> {
   }
   await db.delete(macroPoints).where(eq(macroPoints.date, TEST_SESSION));
   await db.delete(exchangeRates).where(lte(exchangeRates.date, TEST_SESSION));
+  await db.delete(exchangeRateContext);
   await db.delete(companyFilings).where(inArray(companyFilings.cnpj, CVM_FIXTURE_CNPJS));
   await db.delete(companyTickers).where(inArray(companyTickers.ticker, CVM_FIXTURE_TICKERS));
   await db.delete(companySectors);
@@ -501,6 +526,7 @@ describe("ingest", () => {
         "cotahist",
         "cvm_filings",
         "cvm_fundamentals",
+        "exchange_rate_context",
         "indexes",
         "instruments",
         "iv_index",
@@ -1087,7 +1113,7 @@ describe("ingest", () => {
       .select()
       .from(ingestionRuns)
       .where(and(eq(ingestionRuns.session, TEST_SESSION), eq(ingestionRuns.status, "succeeded")));
-    expect(runs).toHaveLength(9);
+    expect(runs).toHaveLength(10);
   });
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {
