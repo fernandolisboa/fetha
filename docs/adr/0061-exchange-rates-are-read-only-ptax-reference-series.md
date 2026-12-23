@@ -144,3 +144,9 @@ to `null` — a hidden chip, not a 500 on every signed-in page; only a fixed mar
   needed no change) now also carries `ptax`.
 - Known limitation: `exchange_rates` has no corporate-action-style correction path; a wrong PTAX
   point is corrected the same way a macro point is — re-ingest and let the upsert overwrite it.
+
+## Amendment (2026-12-23, ADR-0101)
+
+The series now has a reading of its own on its page and in the chat: moving averages, trend,
+supports and resistances, computed by the engine from the published rates. It is still no strategy
+input, backtest instrument or option underlying. See docs/adr/0101.

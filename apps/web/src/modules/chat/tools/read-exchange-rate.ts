@@ -11,8 +11,10 @@ import {
   exchangeRatePairCode,
   exchangeRatePairSchema,
   exchangeRateSeries,
+  readExchangeRates,
 } from "@/modules/market-data";
 
+import { exchangeRateReadingFacts } from "./exchange-rate-reading-facts";
 import {
   calendarBounds,
   exchangeRatePeriods,
@@ -73,7 +75,10 @@ export const readExchangeRateTool = defineTool({
   description:
     "The PTAX of the dollar (USDBRL) or of the euro (EURBRL) in reais: the latest rate and, over " +
     "this month, the previous month, this year or the last 20, 60, 120 or 250 rates, the change, " +
-    "the highest and lowest daily rate with dates and sampled rates. The PTAX is the Central " +
+    "the highest and lowest daily rate with dates and sampled rates. It also gives, always for " +
+    "the latest rate whatever the period, the 20, 50 and 200 rate simple moving averages, the " +
+    "trend they show, the supports and resistances of the last 120 rates and how these rules " +
+    "fared since 1999; it computes no other indicator. The PTAX is the Central " +
     "Bank's daily reference rate, not a market close. It holds only these two pairs, with no " +
     "intraday high, low or volume. Available whatever is on the screen.",
   schema: z.strictObject({
@@ -108,6 +113,7 @@ export const readExchangeRateTool = defineTool({
       highest: point(highest),
       lowest: point(lowest),
       sampledRates: sampleEvenly(rates, MAX_POINTS).map(point),
+      ...exchangeRateReadingFacts(await readExchangeRates(series, now), pair),
     });
   },
 });

@@ -1,55 +1,16 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { formatPriceBRL } from "@/lib/format/brl";
 import { cn } from "@/lib/utils";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { StructureLessonLink } from "@/modules/learning/client";
 import { AssetReadingChips } from "@/modules/market-data/client";
-import { PayoffChart, RiskNotice } from "@/modules/portfolio/client";
 
 import type { IdeaCard } from "../research";
-import type { IdeaAlert } from "../research-rules";
-import { payoffSummarySentence, summarizePayoff } from "../payoff-summary";
 import { t } from "../strings";
-import { PayoffFigures } from "./lot-parts";
-import { LegsTable } from "./legs-table";
-
-function alertText(alert: Exclude<IdeaAlert, { kind: "limit_breach" }>): string {
-  switch (alert.kind) {
-    case "rule_no_longer_holds":
-      return t.research.alerts.rule_no_longer_holds(formatSessionDate(alert.foundOn));
-    case "near_expiry":
-      return t.research.alerts.near_expiry(alert.sessionsLeft);
-  }
-}
-
-function IdeaAlerts({ alerts }: { alerts: readonly IdeaAlert[] }) {
-  const notices = alerts.flatMap((alert) => (alert.kind === "limit_breach" ? [] : [alert]));
-  const breaches = alerts.flatMap((alert) => (alert.kind === "limit_breach" ? [alert.breach] : []));
-  return (
-    <>
-      {notices.length > 0 && (
-        <ul aria-label={t.research.alertsLabel} className="flex flex-col gap-1">
-          {notices.map((alert) => (
-            <li
-              key={alert.kind}
-              className="flex items-start gap-1.5 text-[13px] text-pretty"
-              style={{ color: "var(--warning)" }}
-            >
-              <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {alertText(alert)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <RiskNotice breaches={breaches} announce={false} />
-    </>
-  );
-}
+import { IdeaBody } from "./idea-body";
 
 // One re-checked idea (docs/adr/0075): the lot re-priced at the newest close, its alerts, and a
 // way back to the suggestion it came from and to the asset. `title` replaces the engine's plain
@@ -69,20 +30,6 @@ export function ResearchIdeaCard({
   actions?: ReactNode;
 }) {
   const title = voicedTitle ?? t.research.cardTitle(idea.structure.name, idea.underlying);
-  const hasStockLeg = idea.legs.some((leg) => leg.role === "stock");
-  const summary = summarizePayoff({
-    payoff: idea.chart.payoff,
-    breakEvens: idea.breakEvens,
-    netPremium: idea.netPremium,
-    maxGain: idea.maxGain,
-    maxLoss: idea.maxLoss,
-  });
-  const sentence = payoffSummarySentence(summary, {
-    ticker: idea.underlying,
-    date: formatSessionDate(idea.expiry),
-    hasStockLeg,
-  });
-
   return (
     <article
       className={cn(
@@ -105,27 +52,7 @@ export function ResearchIdeaCard({
         </p>
         <AssetReadingChips reading={idea.reading} />
       </div>
-      <IdeaAlerts alerts={idea.alerts} />
-      <p className={cn("text-[13px] text-pretty", stale && "opacity-75")}>{sentence}</p>
-      <PayoffFigures
-        maxLoss={idea.maxLoss}
-        maxGain={idea.maxGain}
-        probabilityOfProfit={idea.probabilityOfProfit}
-        className={cn(
-          "grid grid-cols-2 gap-x-6 gap-y-2 @min-[26rem]:grid-cols-4",
-          stale && "opacity-75",
-        )}
-      />
-      <LegsTable legs={idea.legs} />
-      <PayoffChart
-        points={idea.chart.payoff}
-        spot={idea.chart.spot}
-        breakEvens={idea.breakEvens}
-        maxGain={idea.maxGain}
-        maxLoss={idea.maxLoss}
-        spotLabel={t.suggestions.chartSpot(formatPriceBRL(idea.chart.spot))}
-        framed
-      />
+      <IdeaBody idea={idea} stale={stale} />
       <div className="flex flex-wrap items-center gap-2">
         {idea.suggestionId && (
           <Link

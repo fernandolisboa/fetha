@@ -260,6 +260,12 @@ direct label at each line's end and a crosshair tooltip; three runs at most, the
 three series tokens separate every pair under colour-vision deficiency (ADR-0023). The series
 tokens are the same in every theme and never stand for gain, loss or risk.
 
+The exchange-rate chart (ADR-0101) keeps the PTAX in `--chart-stroke` and draws over it 1px
+averages, 20 in `--greek-gamma`, 50 in `--greek-vega` and 200 in `--greek-theta`, and each support or
+resistance as a 1px `--muted` line that never changes the scale, named on the price axis from 560px of chart up. It writes
+four decimals and dates in pt-BR and opens on the last 250 rates; its legend is the same row of
+checkboxes, all on at each visit.
+
 ## Component inventory
 
 shadcn/ui primitives (mandatory, restyled by tokens): Button, Input, Label, Select, Combobox
