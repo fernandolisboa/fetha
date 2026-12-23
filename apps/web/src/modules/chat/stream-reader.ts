@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { chatDraftSchema } from "./request-schema";
 import {
+  chatEfforts,
   chatFailureReasons,
   chatMarketSubjectKinds,
   chatRefusalCodes,
@@ -42,6 +43,7 @@ const exchangeSchema = z.object({
       status: z.literal("answered"),
       reply: z.string(),
       model: z.string(),
+      effort: z.enum(chatEfforts),
       reads: z.array(z.object({ tool: z.enum(chatToolNames), ticker: z.string() })),
       sessions: z.array(z.object({ ticker: z.string(), session: sessionDateSchema })),
       web: z.object({

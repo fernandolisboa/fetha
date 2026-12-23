@@ -1,3 +1,5 @@
+import type { ChatEffort } from "./types";
+
 // The seam between the chat and a model provider (docs/adr/0095 section 2). Nothing here, and
 // nothing stored, may take a shape only one provider reads: #453 and #458 add adapters behind it.
 export interface ChatTool {
@@ -20,6 +22,7 @@ export interface ChatModelRequest {
   // Offered for this question only: an adapter keeps them out of the prefix shared with other
   // questions (docs/adr/0098 section 5).
   questionTools: readonly ChatTool[];
+  effort: ChatEffort;
 }
 
 export interface ChatToolCall {

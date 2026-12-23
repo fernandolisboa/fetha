@@ -1,6 +1,7 @@
 import { exchangeRatePairCode } from "@/modules/market-data/client";
 
 import type {
+  ChatEffort,
   ChatFailureReason,
   ChatProgressStep,
   ChatRefusalCode,
@@ -10,6 +11,18 @@ import type {
 } from "./types";
 
 export type ChatNoticeCode = ChatRefusalCode | "send_failed" | "open_failed";
+
+const enEfforts: Record<ChatEffort, { name: string; hint: string }> = {
+  low: { name: "Low", hint: "faster and cheaper" },
+  medium: { name: "Medium", hint: "balanced, the default" },
+  high: { name: "High", hint: "thinks more, takes longer and costs more" },
+};
+
+const ptBREfforts: Record<ChatEffort, { name: string; hint: string }> = {
+  low: { name: "Baixo", hint: "mais rápido e barato" },
+  medium: { name: "Médio", hint: "equilíbrio, o padrão" },
+  high: { name: "Alto", hint: "pensa mais, demora mais e custa mais" },
+};
 
 const en = {
   button: "Ask Fetha",
@@ -49,6 +62,11 @@ const en = {
     failed: "Couldn't delete. Try again.",
   },
   model: "Model",
+  effort: "Effort",
+  efforts: enEfforts,
+  effortChosen: (effort: ChatEffort) => `${enEfforts[effort].name} effort`,
+  panelWidth: "Chat width",
+  pixels: (width: number) => `${String(width)} pixels`,
   cost: "Estimated cost",
   costAbout: (value: string) => `≈ ${value}`,
   costAtLeast: (value: string) => `at least ${value}`,
@@ -70,7 +88,8 @@ const en = {
   ptaxDate: (date: string) => `PTAX of ${date}`,
   pairPtaxDate: (pair: string, date: string) => `${exchangeRatePairCode(pair)}: PTAX of ${date}`,
   read: (what: string) => `Read: ${what}`,
-  answeredBy: (model: string) => `Model: ${model}`,
+  answeredBy: (model: string, effort: ChatEffort) =>
+    `Model: ${model} · ${enEfforts[effort].name.toLowerCase()} effort`,
   typedPrices: (count: number, list: string) =>
     `${count === 1 ? "Price you typed" : "Prices you typed"}: ${list}`,
   estimatedPrices: (count: number, list: string) =>
@@ -266,6 +285,11 @@ const ptBR: typeof en = {
     failed: "Não deu para excluir. Tente de novo.",
   },
   model: "Modelo",
+  effort: "Esforço",
+  efforts: ptBREfforts,
+  effortChosen: (effort) => `Esforço ${ptBREfforts[effort].name.toLocaleLowerCase("pt-BR")}`,
+  panelWidth: "Largura do chat",
+  pixels: (width) => `${String(width)} pixels`,
   cost: "Custo estimado",
   costAbout: (value) => `≈ ${value}`,
   costAtLeast: (value) => `pelo menos ${value}`,
@@ -287,7 +311,8 @@ const ptBR: typeof en = {
   ptaxDate: (date) => `PTAX de ${date}`,
   pairPtaxDate: (pair, date) => `${exchangeRatePairCode(pair)}: PTAX de ${date}`,
   read: (what) => `Consultou: ${what}`,
-  answeredBy: (model) => `Modelo: ${model}`,
+  answeredBy: (model, effort) =>
+    `Modelo: ${model} · esforço ${ptBREfforts[effort].name.toLocaleLowerCase("pt-BR")}`,
   typedPrices: (count, list) =>
     `${count === 1 ? "Preço que você digitou" : "Preços que você digitou"}: ${list}`,
   estimatedPrices: (count, list) =>

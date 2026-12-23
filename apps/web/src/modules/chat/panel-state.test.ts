@@ -39,6 +39,7 @@ const answered: ChatExchange = {
   askedAt: at,
   state: {
     status: "answered",
+    effort: "medium",
     reply: "Fechou em R$ 38,42.",
     model: "claude-sonnet-5-6",
     reads: [{ tool: "read_asset", ticker: "PETR4" }],

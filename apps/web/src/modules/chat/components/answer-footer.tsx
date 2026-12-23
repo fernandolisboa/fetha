@@ -135,7 +135,7 @@ export function AnswerFooter({
         {sessions !== null ? <p className="tabular-nums">{sessions}</p> : null}
         {state.reads.length > 0 ? <p>{t.read(readsText(state.reads))}</p> : null}
         <WebSearched queries={state.web.queries} sources={state.web.sources} />
-        <p>{t.answeredBy(modelDisplayName(state.model))}</p>
+        <p>{t.answeredBy(modelDisplayName(state.model), state.effort)}</p>
       </footer>
       {state.builder !== null || decision ? (
         <div className="flex flex-wrap items-center gap-2 [&>button]:max-md:h-11">

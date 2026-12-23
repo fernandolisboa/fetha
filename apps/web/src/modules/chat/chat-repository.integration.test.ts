@@ -72,6 +72,7 @@ function question(overrides: Partial<ReserveQuestionInput> = {}): ReserveQuestio
     subjectState: null,
     promptVersion: "chat@1",
     modelOptionId: "anthropic:sonnet",
+    effort: "medium",
     now: NOW,
     ...overrides,
   };
@@ -177,6 +178,7 @@ describe("ChatRepository", () => {
       status: "answered",
       reply: "Resposta.",
       model: "Claude Sonnet 5.6",
+      effort: "medium",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
       sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
       web: { queries: [], sources: [] },
@@ -219,6 +221,20 @@ describe("ChatRepository", () => {
     expect(first).toContain(
       '"tool":"read_asset","ticker":"PETR4","sessions":[{"ticker":"PETR4","session":"2026-12-21"}],"facts":',
     );
+  });
+
+  it("stores the effort a question was asked at and reads it back", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    const reserved = ok(await repository.reserve(question({ effort: "high" })));
+    await answer(repository, reserved);
+
+    const [row] = await getDb()
+      .select({ effort: chatExchanges.effort })
+      .from(chatExchanges)
+      .where(eq(chatExchanges.userId, owner.id));
+    expect(row?.effort).toBe("high");
+    const stored = await repository.getConversation(reserved.conversation.id, NOW);
+    expect(stored?.exchanges[0]?.state).toMatchObject({ status: "answered", effort: "high" });
   });
 
   it("settles an exchange only once", async () => {

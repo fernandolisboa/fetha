@@ -13,6 +13,7 @@ function turnFor(text: string, kind = "held_operation") {
     system: "s",
     tools: [],
     questionTools: [],
+    effort: "medium",
     messages: [{ role: "user", text: question(kind, text) }],
   });
 }
@@ -136,6 +137,7 @@ describe("createE2EReplayChatClient", () => {
       system: "",
       tools: [],
       questionTools: [],
+      effort: "medium",
       messages: [
         {
           role: "user",
