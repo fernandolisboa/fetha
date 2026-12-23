@@ -112,7 +112,7 @@ section 1). `shell` never imports `forex`.
   `theme/contrast`, `runtime-settings`, `instant`, `today-sao-paulo`, `utils`,
   `user-scoped-repository`, `security-headers` (static headers from `next.config.ts`), `document-policy`
   (the per-request document policy), `search-status` (the search message/live-region derivation
-  shared by the watchlist combobox and the command palette). `browser-setting` (a choice kept in
+  shared by the watchlist combobox and the command palette), `browser-setting` (a choice kept in
   `localStorage`). No business rules, no module imports.
 - `src/components/ui/`: shadcn/ui primitives restyled through `DESIGN.md` tokens.
 - `src/components/`: app-owned shared components built on those primitives (`error-notice`).
