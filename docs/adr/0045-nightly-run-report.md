@@ -161,5 +161,4 @@ differed from B3's published ones and were overwritten. The manual trigger logs 
 ## Amendment (2026-12-23, ADR-0103, #491)
 
 The report gains an optional, nullable `relativeStrength { status, compared, ranked, error }`
-(`ok|kept|deadline|superseded|failed`). `kept` is routine: the session was already ranked by an
-earlier run of the night. The manual trigger logs `failed` as trouble.
+(`ok|deadline|superseded|failed`). The manual trigger logs `failed` as trouble.

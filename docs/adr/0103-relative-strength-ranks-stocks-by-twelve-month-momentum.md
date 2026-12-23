@@ -54,8 +54,8 @@ One per company: PETR3 and PETR4 move together, and counting both would count on
 **A small edge for a group, almost none for one stock.** Over 21 sessions the strongest third returned
 0.37 points more than the average of the ranked stocks and the weakest 0.47 less (t 2.4 and -2.7).
 But a stock of the strongest third beat the day's median in 51.4% of the cases, and one of the weakest
-in 47.0%: the edge lies in how large some moves are, not in how often a stock wins, so a position says
-close to nothing about a single stock.
+in 47.0%: the shift is small against how much stocks differ from each other in a month, so a position
+says close to nothing about a single stock.
 
 **It is not steady.** Between 1999 and 2009 it cannot be told from chance, and neither can the strongest
 third's edge from 2017 on alone (t 1.5), though its size is about the same. It fails hardest when the
@@ -73,9 +73,24 @@ sessions: the difference between the strongest and the weakest group stayed betw
 month in all of them. None of these replaced the rule.
 
 **Costs.** About 23% of the strongest third changes every 21 sessions, so its average edge over holding all
-the stocks disappears at a cost of 0.81% of each trade. Taxes are not counted.
+the stocks disappears at a cost of at most about 0.81% of each trade. That counts only the stocks replaced,
+not the trades that bring the ones kept back to equal weights. Taxes are not counted.
 
 Source: `packages/engine/src/bench/relative-strength.calibration.ts` over B3's COTAHIST cash rows of company shares and units, 1998-03-16 to 2026-12-22 (641 tickers, 7,130 sessions, prices per share, delisted ones included), and NEFIN's monthly WML files, 2001-01 to 2026-08. Splits are read from COTAHIST itself: a new distribution number (DISMES) with an opening price at or beyond 0.7 times, or 1/0.7 times, the close before it. Every 21 sessions from 1999-03-25 to 2026-12-08 (328 dates), the 100 companies of the set above were ranked with the engine's own functions, and nine of those dates were checked against `relativeStrength` itself. The return over the next h sessions is that of the adjusted close, the last one at or before each date (a delisted stock keeps its last price), jumps included; a date without h complete sessions is left out of that h. No dividends and no costs. A t is Newey-West's with lag h/21 - 1. Periods go by the year of the date. All figures are in %, except counts and t.
+
+The data is not in the repository (as for ADR-0102). `cotahist-stocks.json` is built from B3's yearly
+COTAHIST files, 1997 to 2026:
+
+- **Rows**: record type 01, market 010, BDI 02, 05, 06, 07, 08, 09 or 11, specification ON, PN or UN,
+  ticker `[A-Z][A-Z0-9]{3}([3-8]|11)`, a unit (UN) only with the suffix 11, close above 0; one row per
+  ticker and date.
+- **Prices**: the file's integers divided by 100 and by the quotation factor (FATCOT).
+- **Factors**: when a ticker's DISMES differs from its previous row's and the ratio of the open to the
+  previous close is at most 0.7 or at least 1/0.7, that ratio is the factor, ex-date that day.
+- **Universe**: every 21 sessions from the 253rd, the 100 largest sums of VOLTOT over the 21 sessions
+  ending there, one per first four characters of the ticker.
+- **JSON**: the calibration file's `StocksFile` type, with the candles and factors of the tickers that
+  are in some universe.
 
 A. Mean return of each third less that of all ranked, in %
 
@@ -169,11 +184,11 @@ E. NEFIN WML, in %
 | Weighting        | Period    | Months | Mean a month | t   | Months positive |
 | ---------------- | --------- | ------ | ------------ | --- | --------------- |
 | value weighted   | all years | 308    | 0.81         | 2.1 | 57.8            |
-| value weighted   | 1998-2009 | 108    | 0.07         | 0.1 | 52.8            |
+| value weighted   | 2001-2009 | 108    | 0.07         | 0.1 | 52.8            |
 | value weighted   | 2010-2016 | 84     | 1.10         | 1.3 | 61.9            |
 | value weighted   | 2017 on   | 116    | 1.29         | 2.5 | 59.5            |
 | equally weighted | all years | 308    | 1.18         | 3.7 | 63.0            |
-| equally weighted | 1998-2009 | 108    | 0.66         | 1.0 | 53.7            |
+| equally weighted | 2001-2009 | 108    | 0.66         | 1.0 | 53.7            |
 | equally weighted | 2010-2016 | 84     | 1.65         | 2.6 | 64.3            |
 | equally weighted | 2017 on   | 116    | 1.33         | 3.2 | 70.7            |
 
@@ -188,13 +203,16 @@ F. Share of dates x tickers not ranked, by reason, in %
 
 ## On the screens and in the chat
 
-- A `relative-strength` module (depends on `market-data` only) owns the step, the table
+- A `relative-strength` module (depends on `market-data`, on `shell` for its panels and on `auth` for the
+  e2e seed) owns the step, the table
   `relative_strength_rankings` (shared reference data: the newest session's reading only, moving
   forward only), the reader, the sentences and the two panels. The nightly step runs after the
-  fundamentals snapshot and keeps a session already stored, unless that ranking had too few stocks.
+  fundamentals snapshot and reads the newest session again on every run, so a split factor corrected during
+  the night is picked up by a rerun.
 - "Força relativa" is a tab of Início (the thirds, who is out and why, how it is calculated) and a
   side panel of the asset page (the stock's place, or why it has none). Both quote the record above
-  at 21 sessions, from constants in one file, and colour no third as good or bad.
+  at 21 sessions, from constants in one file, and colour no third as good or bad. The technique's text in
+  Aprender is the second place that quotes the record, tied to those constants by a test.
 - The chat reads it with `read_relative_strength`, and `chat@8` has the model say that the edge is a
   group's, nearly a coin toss for one stock, and that it failed in 2009 and 2016.
 
