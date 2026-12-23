@@ -157,3 +157,28 @@ switch off, this ADR applies as written. See docs/adr/0098.
 The closed list of section 4 gains `read_exchange_rate`, offered in every conversation, and the
 exchange-rate pages gain a subject named by its pair. Such a conversation also leaves its facts out
 once the newest PTAX changes. See docs/adr/0099.
+
+## Amendment (2026-12-23): effort and a resizable panel
+
+The owner asked on 2026-12-23 to set the effort of the chat and to resize its window (#471).
+
+- **Effort** is low, medium (the default) or high, chosen beside the model, kept in the browser and
+  shared by every panel; reopening a conversation does not change it. `xhigh` and `max` are left out:
+  the provider asks for about 64k output tokens and streaming there, and a question has 16k and a
+  deadline. It crosses the model interface of section 2 as `ChatModelRequest.effort`.
+- **The cache of section 12 survives a change of level.** The top-level `output_config.effort` is
+  `medium` in every request, since changing it invalidates the cache. Another level is an
+  effort-only system message after the question and before any tool added for it, under the beta
+  `mid-conversation-output-config-2026-07-01`
+  (https://platform.claude.com/docs/en/build-with-claude/effort-per-message). At medium neither is
+  sent. A server-side fallback model without the level uses its own default.
+- **The limits of section 8 follow the level**: low and medium keep 100 seconds a call and 240 a
+  question, high has 200 and 480. The route's `maxDuration` is 540 seconds, under the 10 minutes
+  after which a pending question reads as interrupted.
+- `chat_exchanges.effort` stores it (every earlier question ran at medium), and the reply names it
+  beside the model.
+- **The panel is resized** from 768px up by its left edge, with the pointer or the keyboard: at
+  least 360px; at most 960px, leaving the page 720px where it makes way (from 1280px) and 48px where
+  the panel lies over it. It starts at 440px, 480px from 1920px. The width chosen is kept in the
+  browser and fitted to the window without being rewritten. shadcn's Resizable divides sibling
+  panels of the page and the chat is a portalled sheet, so the handle is its own component.

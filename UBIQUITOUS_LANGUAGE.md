@@ -1138,6 +1138,11 @@ for it, and the reply or the reason there is none, with the typed and estimated 
 reply. Written once when asked, settled once.
 _Avoid_: turn (the model side of one question, in code), message, prompt
 
+**Chat effort** (pt-BR: _Esforço_):
+How hard the model works on a question of a conversation: low, medium (the default) or high
+(ADR-0095). Chosen per browser, stored with each exchange and named under its reply.
+_Avoid_: thinking level, quality, reasoning budget
+
 **Chat tool**:
 One of the closed list of reads the model may ask for while answering: it calls the engine or a read
 model, returns facts and changes nothing. `search_web`, offered only with web search on, is the one

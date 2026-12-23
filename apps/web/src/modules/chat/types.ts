@@ -55,6 +55,10 @@ export const MAX_TITLE_CHARS = 80;
 export const MAX_CONVERSATION_EXCHANGES = 30;
 export const MAX_WEB_SEARCHES = 3;
 
+export const chatEfforts = ["low", "medium", "high"] as const;
+export type ChatEffort = (typeof chatEfforts)[number];
+export const DEFAULT_CHAT_EFFORT: ChatEffort = "medium";
+
 export interface ChatModelOption {
   // Opaque to the panel; the server resolves it to a provider, a key and a model.
   id: string;
@@ -109,6 +113,7 @@ export type ChatExchangeState =
       status: "answered";
       reply: string;
       model: string;
+      effort: ChatEffort;
       reads: ChatReadLabel[];
       // The sessions of the market data behind the reply, what it read now and what it took from
       // earlier questions; empty when it used none.
@@ -178,6 +183,7 @@ export interface AskChatBody {
   question: string;
   modelId: string;
   webSearch: boolean;
+  effort: ChatEffort;
 }
 
 export type ChatProgressStep =
