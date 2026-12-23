@@ -126,6 +126,31 @@ const en = {
       volatilityUnavailable: "Not enough data to solve the implied volatility on these sessions.",
     },
   },
+  optionRegistryBehind: (date: string) =>
+    `Fetha's list of option series is from ${date}: series created since then are missing here.`,
+  closingChain: {
+    title: (ticker: string) => `${ticker} options`,
+    subtitle: (ticker: string, close: string, session: string) =>
+      `${ticker} closed at ${close} on ${session}. Every price is from that session.`,
+    expiryLabel: "Expiry",
+    expires: (date: string, sessions: number, from: string) =>
+      `Expires ${date}, ${sessions === 1 ? "1 session" : `${String(sessions)} sessions`} after ${from}.`,
+    call: "Call",
+    strike: "Strike",
+    put: "Put",
+    nearest: "nearest the close",
+    noTrade: "did not trade",
+    noTradeOrUnlisted: "did not trade, or is missing from Fetha's list of series",
+    openSeries: (series: string, right: string, strike: string, price: string) =>
+      `${series}, ${right} strike ${strike}, ${price}`,
+    footnote: (dash: string) =>
+      `Click a price to open its series. Only strikes that traded in the session are listed; the highlighted one is nearest the close. Dash: ${dash}.`,
+    notListed: (ticker: string) => `${ticker} has no listed options.`,
+    notOnList: (ticker: string) => `Fetha knows no listed options on ${ticker}.`,
+    noTrades: (ticker: string, session: string) =>
+      `No monthly option on ${ticker} traded on ${session}.`,
+    fullList: "Search every series in the builder",
+  },
   exchangeRate: {
     overline: "Exchange rate",
     pairLabel: { USDBRL: "Dollar", EURBRL: "Euro" },
@@ -394,6 +419,31 @@ const ptBR = {
       volatilityUnavailable:
         "Não há dados suficientes para calcular a volatilidade implícita nestes pregões.",
     },
+  },
+  optionRegistryBehind: (date: string) =>
+    `A lista de séries de opções do Fetha é de ${date}: séries criadas depois disso não aparecem aqui.`,
+  closingChain: {
+    title: (ticker: string) => `Opções de ${ticker}`,
+    subtitle: (ticker: string, close: string, session: string) =>
+      `${ticker} fechou a ${close} em ${session}. Todos os preços são desse pregão.`,
+    expiryLabel: "Vencimento",
+    expires: (date: string, sessions: number, from: string) =>
+      `Vence em ${date}, ${sessions === 1 ? "1 pregão" : `${String(sessions)} pregões`} depois de ${from}.`,
+    call: "Call",
+    strike: "Strike",
+    put: "Put",
+    nearest: "mais perto do fechamento",
+    noTrade: "sem negócio",
+    noTradeOrUnlisted: "sem negócio ou fora da lista de séries do Fetha",
+    openSeries: (series: string, right: string, strike: string, price: string) =>
+      `${series}, ${right} strike ${strike}, ${price}`,
+    footnote: (dash: string) =>
+      `Clique em um preço para abrir a série. Só aparecem strikes que negociaram no pregão; o destacado é o mais perto do fechamento. Traço: ${dash}.`,
+    notListed: (ticker: string) => `Não há opções listadas de ${ticker}.`,
+    notOnList: (ticker: string) => `O Fetha não conhece opções listadas de ${ticker}.`,
+    noTrades: (ticker: string, session: string) =>
+      `Nenhuma opção mensal de ${ticker} teve negócio em ${session}.`,
+    fullList: "Buscar todas as séries no montador",
   },
   exchangeRate: {
     overline: "Câmbio",

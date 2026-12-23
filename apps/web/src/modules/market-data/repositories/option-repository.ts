@@ -459,6 +459,65 @@ export async function optionChainForUnderlying(
     });
 }
 
+export interface TradedSeriesRow {
+  ticker: string;
+  right: string;
+  strike: string;
+  expiry: string;
+  close: string;
+  trades: number;
+}
+
+// The series of `underlying` that traded at `session` and expire after it, one row each. The
+// strike is the price row's own, the one in force that day (#274). The registry only says whose
+// series they are, matched on ticker and expiry because B3 reuses tickers (ADR-0017).
+export async function optionSeriesTradedAt(
+  db: Database,
+  underlying: string,
+  session: string,
+): Promise<TradedSeriesRow[]> {
+  const rows = await db
+    .selectDistinct({
+      ticker: optionDailyPrices.ticker,
+      right: optionDailyPrices.right,
+      strike: optionDailyPrices.strike,
+      expiry: optionDailyPrices.expiry,
+      close: optionDailyPrices.close,
+      trades: optionDailyPrices.trades,
+    })
+    .from(optionDailyPrices)
+    .innerJoin(
+      optionSeries,
+      and(
+        eq(optionSeries.ticker, optionDailyPrices.ticker),
+        eq(optionSeries.expiry, optionDailyPrices.expiry),
+      ),
+    )
+    .where(
+      and(
+        eq(optionSeries.underlying, underlying),
+        eq(optionDailyPrices.session, session),
+        gt(optionDailyPrices.expiry, session),
+        gt(optionDailyPrices.trades, 0),
+        isNotNull(optionDailyPrices.close),
+      ),
+    );
+  return rows.flatMap(({ close, ...row }) => (close === null ? [] : [{ ...row, close }]));
+}
+
+export async function hasLiveOptionSeries(
+  db: Database,
+  underlying: string,
+  session: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ ticker: optionSeries.ticker })
+    .from(optionSeries)
+    .where(and(eq(optionSeries.underlying, underlying), gt(optionSeries.expiry, session)))
+    .limit(1);
+  return row !== undefined;
+}
+
 export interface OptionSeriesSearchResult {
   ticker: Ticker;
   underlying: Ticker;
