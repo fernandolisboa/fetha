@@ -1,0 +1,95 @@
+---
+status: accepted
+date: 2026-12-23
+---
+
+# An expected price range from recent volatility, with its record (#481, amends 0013)
+
+## Context
+
+The owner wants Fetha to help him judge a chart by calculation. Direction barely repeats: none of
+the chart readings did better than an ordinary session (ADR-0094). The size of the moves does. So
+the engine answers "how far does this price usually go in the next sessions?", never "which way?".
+
+## Decision
+
+**One new frozen method**, `expectedRange`, over either source of daily prices: one asset of a
+market view, or the PTAX rates of a pair. Same rule, same output.
+
+### The rule
+
+- **Volatility** is the exponentially weighted average of the last 100 squared daily log returns,
+  mean taken as zero, each return weighing 0.94 of the next one (J.P. Morgan and Reuters,
+  _RiskMetrics Technical Document_, 4th ed., 1996: 0.94 for daily data). The window is fixed, so a
+  longer view changes nothing (ADR-0048's principle); the weights beyond it add up to 0.2%.
+- **The range** `h` sessions ahead is `price x exp(± k x volatility x sqrt(h))`, for `h` of 5, 10
+  and 20 and `k` of 1 and 2. It is centred on the last price: over 20 sessions any drift is small
+  next to the width, and estimating one would be a forecast of direction.
+- **An asset's prices** are closes adjusted for corporate actions, unrounded, by calendar session, as
+  in ADR-0094, and nothing is read across a price jump that interrupts. With sessions missing, a
+  return covering `n` sessions counts as `n` of them: `volatility² = Σ w r² / Σ w n`, over the
+  returns that start and end inside the last 101 sessions, `w` going by the session each ends at.
+  Fewer than 80 returns: no range.
+- **PTAX** has one rate a business day, so every step between rates is one session.
+- No volatility, and so no range, when the prices never moved.
+
+Not adjusted for dividends: an ex-date drop counts as movement, as it does for the owner's position.
+
+### The record
+
+For every past session with a range and a price exactly `h` sessions later, whether that price ended
+inside, computed by the same function. It comes back with the reading, on the same series:
+`sessions` tested, how many of them do not overlap (`windows`, the span over `h`), and the share
+inside each range. Below 10 windows it is null.
+
+**One series' record is mostly noise.** 640 sessions hold about 31 separate stretches of 20, so a
+true 64% shows anywhere from about 50% to 78%. It checks the rule on the series at hand; it does not
+rank assets by how predictable they are, and copy must not use it that way.
+
+### The options' side
+
+The IV index (ADR-0054) is what the options of the asset expect over 30 calendar days, about 20
+sessions. When its newest point is at most 5 sessions older than the last close, the reading carries
+it with the recent volatility **of that same session**, their ratio, and the 20-session range it
+implies around the last price. `higher` from a ratio of 1.10, `lower` up to 0.90, else `similar`.
+There is none for PTAX, and none for 5 or 10 sessions: the index is one tenor.
+
+**A higher implied volatility does not mean expensive options.** Measured below: when the options
+expected more than the recent movement, more movement followed, by about as much. Copy says that,
+and never "caro" or "barato" from this ratio.
+
+| Number                                            | Source                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| 0.94; zero mean                                   | RiskMetrics 1996                                              |
+| 5, 10, 20 sessions                                | the horizons ADR-0094 measures over                           |
+| 1 and 2 deviations; 252 sessions a year           | convention                                                    |
+| 100 returns; 80 at least; 10 windows; 5 sessions; | **project defaults**                                          |
+| 1.10 and 0.90                                     | **project default**, chosen before the engine's own study ran |
+
+## What it has shown
+
+STUDY
+
+**What was looked at first.** An exploratory script compared seven volatility estimates (20, 60 and
+120 sessions equally weighted, 0.94, 0.97, the whole history, and a mix of 20 and 120) on both
+pairs, over all years and since 2017, and six of them on assets in two periods. All but the whole
+history landed within a few points of each other. 0.94 was kept because it is the published value,
+not because it won: on assets from 2016 to 2023, slower ones forecast slightly better.
+
+## Considered options
+
+- **Equal weights over 20 sessions.** The proposal's first idea. Slightly worse on every PTAX
+  comparison, and it jumps when a large move leaves the window.
+- **Widening the range until 68% and 95% fall inside.** Rejected: it would fit the past. The record
+  says what the two ranges hold.
+- **GARCH, or high-low estimators.** Rejected: parameters to estimate per series, or intraday
+  extremes PTAX does not have, for a gain a layman would not see.
+- **Two methods, one per source.** Rejected: one rule and one output.
+- **The implied range as the only one.** Better informed when it exists, but PTAX and most assets have none.
+
+## Consequences
+
+- ADR-0013 gains `expectedRange`. `ENGINE_VERSION` does not move: nothing persisted changes shape.
+- The range does not know that earnings or a central bank meeting are due; the options may.
+- #479 changes how many sessions have an IV index. The implied side appears more often with it, and
+  the study below already picks expiries that traded.
