@@ -537,8 +537,15 @@
     {
       "idx": 76,
       "version": "7",
-      "when": 1798056218289,
-      "tag": "0076_naive_boomer",
+      "when": 1798048695001,
+      "tag": "0076_recovered_iv_index_points",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798059361343,
+      "tag": "0077_relative_strength",
       "breakpoints": true
     }
   ]

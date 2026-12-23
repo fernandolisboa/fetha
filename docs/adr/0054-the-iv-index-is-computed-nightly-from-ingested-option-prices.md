@@ -266,7 +266,7 @@ row depends on them.
   the existing 40%/60% budget. No new scheduling. Doing it in the migration would race the
   previous deployment: code that predates the flag counts a stale point as done and would mark
   the session succeeded again without recomputing it. A session drops out once it has no stale
-  point left.
+  point left (the 8 sessions of the #479 addendum never do).
 - **In place, never deleted first.** `computeIvIndexForSession` treats a stale point as not done,
   recomputes it and upserts over it (`stale = false`, `computed_at = now()`). A stale point keeps
   serving `iv_rank`, the radar and the suggestions until then, so no window loses a session while
@@ -361,3 +361,91 @@ stale (#275).
 **Cost.** Reopened sessions drain over several nights under the existing start budget.
 `computed_at`, which feeds `dataVersion`, changes only for the new points, so only a chunked
 `iv_rank` backtest whose window gains a point fails once with `data_version_changed`.
+
+## Addendum: the points of the registry outage are recovered once, by a migration (2026-12-23, #479)
+
+No `instruments` run exists for 2026-11-13 to 2026-11-25 (8 sessions, #473) and B3 no longer serves
+those registries to the app, so the backfill never reaches them. One missing session silences a
+63-session `iv_rank`, so the hole would have kept every recipe silent until about 2027-03-02.
+Migration `0076` inserts 914 points for 152 underlyings, computed outside the app with this
+repository's engine (`0.22.0`) from B3's public files and rounded to six decimals, as the engine
+returns them. All 35 underlyings that #484 expects to have 63 consecutive points in the sessions
+ending 2026-12-22 have the 8 of them.
+
+**The stored chain was not enough.** Traded series of each session that `option_series` lacks, or
+holds with another strike, and recovered points with a leg listed after the last registry
+(2026-11-12), which the stored chain could not give:
+
+| session    | traded series | missing | other strike | points with a later-listed leg |
+| ---------- | ------------- | ------- | ------------ | ------------------------------ |
+| 2026-11-13 | 13,236        | 115     | 59           | 2 of 106                       |
+| 2026-11-16 | 13,963        | 247     | 137          | 6 of 115                       |
+| 2026-11-17 | 14,481        | 609     | 305          | 18 of 117                      |
+| 2026-11-18 | 15,061        | 786     | 261          | 5 of 139                       |
+| 2026-11-19 | 14,003        | 1,024   | 270          | 48 of 106                      |
+| 2026-11-23 | 11,016        | 1,222   | 280          | 44 of 107                      |
+| 2026-11-24 | 11,088        | 1,425   | 315          | 53 of 111                      |
+| 2026-11-25 | 11,109        | 1,491   | 333          | 50 of 113                      |
+
+**Chain of each session.** Prices, underlying closes and the strikes of every traded series come from
+COTAHIST, which states each session's own strike. The rate is the stored CDI, 13.65% a year on all 8
+sessions. The untraded series matter too, since the nearest strike decides the leg:
+
+- 2026-11-24 and 2026-11-25: their own registries, saved before B3 dropped them;
+- 2026-11-13 to 2026-11-23, expiries from 2026-11-24 on: the series of the 2026-11-24 registry
+  listed by then (`TradgStartDt`). A series absent from it counts only on a session it traded;
+- the same sessions, expiries before 2026-11-24, which no later registry lists: the series COTAHIST
+  showed since 2026-09-21 (B3 delisted tens of thousands earlier in September, and no mass delisting
+  shows in the registry sizes after it), plus the strike nearest the forward on each side among all
+  the 2026-11-19 series `option_series` holds.
+
+**Strikes across an ex-date.** B3 lowers every strike of an underlying by the same amount on an
+ex-date. The difference between a session's COTAHIST strikes and those of the 2026-11-24 registry
+gives the amount still to come on that session, and untraded series follow it. With no trade to
+settle a session next to an ex-date, the point is computed both ways and kept only if both agree.
+
+**Left out.** 14 underlying-sessions where the nearest 2026-11-19 series had not traded since
+2026-09-21, so nothing tells whether B3 still listed it, and the point depends on the answer: `CPFE3`,
+`EZTC3`, `GMAT3`, `INBR34`, `LEVE3` and `RADL3` on 11-13, `AURA33`, `BMGB4`, `HASH11` and `WIZC3` on
+11-16, `BMGB4`, `LEVE3`, `PSSA3` and `TEND3` on 11-17. None is among the 35. `IBOV11` is left out too:
+its stored levels were wrong when the points were computed (#462), and with B3's levels it has no
+value on 11-13 and 11-23 anyway, so its 63-session window stays open until about 2027-03. Underlyings
+with no result are left with no point, as in any session.
+
+**Checks.** Each hides registries that exist and compares the recovery with the true ones:
+
+| hidden sessions                                              | cases | same value | same null | left out | wrong |
+| ------------------------------------------------------------ | ----- | ---------- | --------- | -------- | ----- |
+| 2026-11-27 to 2026-12-09, no monthly expiry inside           | 1,492 | 979        | 513       | 0        | 0     |
+| 2026-11-24 and 2026-11-25                                    | 342   | 224        | 118       | 0        | 0     |
+| 2026-12-09 to 2026-12-18, monthly expiry on the last         | 1,332 | 855        | 466       | 4        | 7     |
+| 2026-12-14 to 2026-12-18, same, 4 sessions before the expiry | 842   | 543        | 296       | 2        | 1     |
+
+The last two have the shape of the real hole, where a monthly expiry that no later registry lists comes
+after four sessions. Six of the 7 errors of the
+longer one (`RECV3`, `HASH11`, `VULC3`) come from series listed inside the hole, expiring in it, that
+had not traded by the session, which no file shows. The seventh (`BOVA11`, also the error of the
+shorter one) comes from a series listed on the last session and gone from the next registry. So a few
+of the 227 recovered points of 11-13 to 11-18 that use a 2026-11-19 leg may be wrong, and nothing in
+the files tells which. The errors found are 0.3% to 3.4% of the value, or a value where there should
+be none.
+
+Against production, 2026-11-10 to 2026-11-12 recovered as if they were in the hole, under the rule in
+force then: 189 of 191 stored points come out identical to four decimals. The other two are `RDOR3`,
+off by less than 0.001, where B3 reused a ticker and `option_series` holds both series. The recovery
+also gives 12 points production does not have: in 10, `option_series` still holds series B3 had
+delisted and the nearest strike is one of them; in 2, it holds the next session's ex-date strikes.
+That is a defect of the stored chain (#490), not of the recovered points.
+
+**Why a migration, not a recovery path in the nightly job.** The inputs outside the database (saved
+registries, listing dates) exist for this outage only, and `instruments` now looks back 20 sessions.
+They and the script that used them are not in the repository, so the values cannot be regenerated from
+it. The insert joins `candles`, so it does nothing on a database without those sessions, and
+`ON CONFLICT DO NOTHING` keeps any stored point. This is the one exception to "written only by this
+ingestion source" (Consequences). Its effects:
+
+- it writes no `ingestion_runs` row, since no run happened. These sessions stay outside the backfill,
+  so a point marked stale later (a corporate action factor recorded for that underlying) keeps its
+  value and its flag instead of being recomputed;
+- `computed_at` is the migration's time, so a chunked `iv_rank` backtest in flight whose window gains
+  a point fails once with `data_version_changed`.
