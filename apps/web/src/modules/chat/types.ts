@@ -47,6 +47,7 @@ export const chatToolNames = [
   "read_operation",
   "compare_operation",
   "read_exchange_rate",
+  "read_expected_range",
 ] as const;
 export type ChatToolName = (typeof chatToolNames)[number];
 

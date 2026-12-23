@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 
-import { candleDrawings } from "./candle-drawings";
+import { candleDrawings, expectedRangeDrawings } from "./candle-drawings";
 import type { ChartDrawing } from "./drawings";
 
 const points = [
@@ -47,5 +47,28 @@ describe("candleDrawings", () => {
 
     expect(mapped?.points).toEqual(points);
     expect(mapped?.dashed).toBe(true);
+  });
+});
+
+describe("expectedRangeDrawings", () => {
+  it("counts for the price scale, unlike a reading, and names nothing on the axis", () => {
+    const [reading] = candleDrawings([drawing("levels", { key: "support" })]);
+    const [narrow, wide] = expectedRangeDrawings([
+      { id: "narrow", dashed: false, points },
+      { id: "wide", dashed: true, points },
+    ]);
+
+    expect(reading?.inPriceScale).toBe(false);
+    expect(narrow).toEqual({
+      id: "narrow",
+      group: "expected_range",
+      points,
+      color: "--ink",
+      dashed: false,
+      width: 1,
+      title: null,
+      inPriceScale: true,
+    });
+    expect(wide?.dashed).toBe(true);
   });
 });

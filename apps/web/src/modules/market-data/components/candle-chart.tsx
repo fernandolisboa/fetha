@@ -14,8 +14,19 @@ import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
 import type { ChartMode } from "../chart-mode";
-import { formatAxisVolume, openingRange } from "./chart-formats";
-import { PRICE_FORMAT, resolvedToken, swapPriceSeries, toChartTime } from "./price-series";
+import {
+  AXIS_TITLES_FROM_PX,
+  axisTitleRoom,
+  formatAxisVolume,
+  openingRange,
+} from "./chart-formats";
+import {
+  anchorTimeAxis,
+  PRICE_FORMAT,
+  resolvedToken,
+  swapPriceSeries,
+  toChartTime,
+} from "./price-series";
 
 export interface CandleDrawing {
   id: string;
@@ -24,20 +35,24 @@ export interface CandleDrawing {
   dashed: boolean;
   width: 1 | 2;
   title: string | null;
+  // Whether the price scale stretches to fit this line, so it is never cut.
+  inPriceScale: boolean;
 }
 
 const NO_DRAWINGS: CandleDrawing[] = [];
-// Narrower than this, the names on the price axis cover the candles: only the prices stay.
-const AXIS_TITLES_FROM_PX = 560;
+const NO_SESSIONS: SessionDate[] = [];
 
 export function CandleChart({
   candles,
   mode = "candles",
   drawings = NO_DRAWINGS,
+  ahead = NO_SESSIONS,
 }: {
   candles: Candle[];
   mode?: ChartMode;
   drawings?: CandleDrawing[];
+  // Sessions after the last candle that the time axis holds empty, for a drawing to reach into.
+  ahead?: SessionDate[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -69,16 +84,20 @@ export function CandleChart({
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
 
-    volumeSeries.setData(
-      candles.map((candle) => ({
+    volumeSeries.setData([
+      ...candles.map((candle) => ({
         time: toChartTime(candle.session),
         value: candle.tradedQuantity,
         color: surface2,
       })),
-    );
-    const range = openingRange(candles.length, container.clientWidth);
+      ...ahead.map((session) => ({ time: toChartTime(session) })),
+    ]);
+    anchorTimeAxis(chart, ahead);
+    const range = openingRange(candles.length, container.clientWidth, ahead.length);
     if (range) {
-      chart.timeScale().setVisibleLogicalRange(range);
+      const room =
+        ahead.length > 0 ? axisTitleRoom(range.to - range.from + 1, container.clientWidth) : 0;
+      chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to + room });
     }
 
     chartRef.current = chart;
@@ -87,7 +106,7 @@ export function CandleChart({
       priceSeriesRef.current = null;
       chart.remove();
     };
-  }, [candles]);
+  }, [candles, ahead]);
 
   // Apart from the chart's creation, so changing the mode keeps the zoom and the scroll.
   useEffect(() => {
@@ -97,7 +116,7 @@ export function CandleChart({
     }
 
     priceSeriesRef.current = swapPriceSeries(chart, priceSeriesRef.current, candles, mode);
-  }, [candles, mode]);
+  }, [candles, ahead, mode]);
 
   // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.
   useEffect(() => {
@@ -117,7 +136,7 @@ export function CandleChart({
         priceFormat: PRICE_FORMAT,
         priceLineVisible: false,
         crosshairMarkerVisible: false,
-        autoscaleInfoProvider: () => null,
+        ...(!drawing.inPriceScale && { autoscaleInfoProvider: () => null }),
       });
       line.setData(
         drawing.points.map((point) => ({
@@ -137,7 +156,7 @@ export function CandleChart({
         chart.removeSeries(line);
       }
     };
-  }, [candles, drawings]);
+  }, [candles, ahead, drawings]);
 
   return <div ref={containerRef} className="h-[420px] w-full lg:h-[520px]" />;
 }

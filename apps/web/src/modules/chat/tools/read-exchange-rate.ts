@@ -78,7 +78,8 @@ export const readExchangeRateTool = defineTool({
     "the highest and lowest daily rate with dates and sampled rates. It also gives, always for " +
     "the latest rate whatever the period, the 20, 50 and 200 rate simple moving averages, the " +
     "trend they show, the supports and resistances of the last 120 rates and how these rules " +
-    "fared since 1999; it computes no other indicator. The PTAX is the Central " +
+    "fared since 1999; it computes no other indicator, and how far the rate usually goes ahead " +
+    "is read_expected_range. The PTAX is the Central " +
     "Bank's daily reference rate, not a market close. It holds only these two pairs, with no " +
     "intraday high, low or volume. Available whatever is on the screen.",
   schema: z.strictObject({

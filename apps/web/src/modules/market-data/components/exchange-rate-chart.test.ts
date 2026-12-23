@@ -1,16 +1,23 @@
 import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ExchangeRateChart } from "./exchange-rate-chart";
+
+const rateLine = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
+
+vi.mock("./rate-line-chart", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./rate-line-chart")>()),
+  RateLineChart: rateLine,
+}));
 
 const point = {
   date: sessionDateSchema.parse("2026-12-22"),
   value: decimalStringSchema.parse("5.0000"),
 };
 
-const legend = (averages: number[], levels: number) =>
+const legend = (averages: number[], levels: number, ranged = false) =>
   renderToStaticMarkup(
     createElement(ExchangeRateChart, {
       points: [],
@@ -22,6 +29,7 @@ const legend = (averages: number[], levels: number) =>
         role: "support" as const,
         rate: point.value,
       })),
+      expected: ranged ? { lines: [], ahead: [] } : null,
     }),
   );
 
@@ -35,6 +43,27 @@ describe("the legend of the exchange-rate chart", () => {
       expect(html).toContain(`var(${token})`);
     }
     expect(html.match(/aria-checked="true"/g)).toHaveLength(4);
+  });
+
+  it("hands the expected range's lines and future dates to the line chart", () => {
+    const expected = { lines: [], ahead: [point.date] };
+    renderToStaticMarkup(
+      createElement(ExchangeRateChart, { points: [], averages: [], levels: [], expected }),
+    );
+
+    expect(rateLine.mock.lastCall?.[0]).toMatchObject({
+      expectedLines: expected.lines,
+      ahead: expected.ahead,
+    });
+  });
+
+  it("adds the expected range when there is one to draw, on too", () => {
+    const html = legend([], 0, true);
+
+    expect(html).toContain("Faixa esperada");
+    expect(html).toContain("var(--ink)");
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(legend([], 0)).not.toContain("Faixa esperada");
   });
 
   it("leaves out an average with no value yet, and the levels when there are none", () => {

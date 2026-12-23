@@ -10,7 +10,7 @@ import {
 import { figureId, levelRole } from "./reading-parts";
 
 export type ChartDrawingGroup =
-  "levels" | "breakout" | "retracement" | "head_and_shoulders" | "double";
+  "levels" | "breakout" | "retracement" | "head_and_shoulders" | "double" | "expected_range";
 
 export type ChartDrawingLabel =
   | { key: "support" | "resistance" | "channel_high" | "channel_low" }

@@ -21,7 +21,9 @@ and the trading calendar from public B3 and Bacen sources, ingested nightly as s
 data. An optional intraday tier per user (live quotes, chain, 15/30/60-minute candles) fetched with
 the user's own provider token, refreshed only while the app is in use. Each exchange-rate page
 shows the PTAX's moving averages, trend, supports and resistances, with what was found to have
-followed them since 1999.
+followed them since 1999. Each asset and exchange-rate page also shows the expected range: how far
+the price usually goes in the next 5, 10 and 20 sessions or rates, never which way, with what that
+range has shown in the past, on the screen and on the chart.
 
 ### 2. Engine
 
@@ -119,7 +121,8 @@ has saved a key; the command search and the forex lessons in Aprender link to it
     (held, saved or planned, suggested, or still in the builder): a conversation about what is on
     screen, answered with the engine's figures at the latest close or at the prices of now the user
     types, billed to the user's own AI key. On an exchange rate it also reads those averages and
-    levels and says what their record shows. With "Buscar na web" turned on, it may also read a list
+    levels and says what their record shows. On an asset or an exchange rate it can read the expected
+    range. With "Buscar na web" turned on, it may also read a list
     of trusted sites and links what it used. It can end at the simulator or at the decision form,
     both pressed by the user.
 

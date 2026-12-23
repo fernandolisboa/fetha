@@ -39,6 +39,7 @@ import {
   forexMissedEntryReasons,
   forexSizeLimits,
   forexSpreadSources,
+  impliedComparisons,
   impliedVolatilityIndexMethods,
   impliedVolatilityLabels,
   limitModes,
@@ -78,6 +79,8 @@ import {
   type ChartReadings,
   type ChartSwingKind,
   type BacktestProgress,
+  type ImpliedComparison,
+  type ExpectedRange,
   type BacktestProgressStatus,
   type Capabilities,
   type FillAt,
@@ -169,7 +172,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the twenty-two frozen methods (ADR-0101 adds exchangeRateReading, ADR-0094 the chart readings and their outcomes, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
+  it("exposes exactly the twenty-three frozen methods (ADR-0102 adds expectedRange, ADR-0101 exchangeRateReading, ADR-0094 the chart readings, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -185,6 +188,7 @@ describe("engine public interface", () => {
       | "assetReading"
       | "chartReadings"
       | "chartReadingOutcomes"
+      | "expectedRange"
       | "proposeRebalance"
       | "priceForexOperation"
       | "markForexAccount"
@@ -231,6 +235,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["chartReadings"]>>().toEqualTypeOf<
       Promise<Result<ChartReadings>>
+    >();
+    expectTypeOf<ReturnType<Engine["expectedRange"]>>().toEqualTypeOf<
+      Promise<Result<ExpectedRange>>
     >();
     expectTypeOf<ReturnType<Engine["chartReadingOutcomes"]>>().toEqualTypeOf<
       Promise<Result<ChartReadingOutcomes>>
@@ -570,6 +577,8 @@ describe("closed vocabularies", () => {
       "worse_than_ordinary",
       "insufficient_sample",
     ]);
+    expectTypeOf<(typeof impliedComparisons)[number]>().toEqualTypeOf<ImpliedComparison>();
+    expect(impliedComparisons).toEqual(["higher", "similar", "lower"]);
   });
 
   it("derives the sessions a chart reading needs and the critical value of its outcomes", () => {
@@ -760,6 +769,7 @@ describe("closed vocabularies", () => {
     ["chartFigureKinds", chartFigureKinds],
     ["chartSwingKinds", chartSwingKinds],
     ["chartOutcomeVerdicts", chartOutcomeVerdicts],
+    ["impliedComparisons", impliedComparisons],
     ["momentumLabels", momentumLabels],
     ["rangeLabels", rangeLabels],
     ["impliedVolatilityLabels", impliedVolatilityLabels],

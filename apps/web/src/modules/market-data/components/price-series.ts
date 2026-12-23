@@ -29,6 +29,15 @@ export function toChartTime(session: string): UTCTimestamp {
   return (new Date(`${session}T00:00:00Z`).getTime() / 1000) as UTCTimestamp;
 }
 
+// The view hangs from the newest bar that has a value, which empty points are not: without this
+// hidden one on the last empty session, removing a line that reaches there would move the view.
+export function anchorTimeAxis(chart: IChartApi, ahead: readonly string[]): void {
+  const end = ahead.at(-1);
+  if (!end) return;
+  const anchor = chart.addSeries(LineSeries, { visible: false, priceScaleId: "" });
+  anchor.setData([{ time: toChartTime(end), value: 0 }]);
+}
+
 function addPriceSeries(
   chart: IChartApi,
   candles: Candle[],
