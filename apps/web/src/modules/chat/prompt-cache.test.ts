@@ -267,7 +267,7 @@ describe("prompt cache layout", () => {
     });
     const stable = chatTools.length + 1;
     const exchangeRate = await firstRequest({ kind: "exchange_rate", ticker: "USDBRL" });
-    expect(chatTools).toHaveLength(12);
+    expect(chatTools).toHaveLength(13);
     expect(exchangeRate.slice(0, stable)).toEqual(asset.slice(0, stable));
     expect(operation.slice(0, stable)).toEqual(asset.slice(0, stable));
     expect(operation[stable]).not.toEqual(asset[stable]);

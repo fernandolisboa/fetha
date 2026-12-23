@@ -1,4 +1,4 @@
-import { exchangeRatePairCode } from "@/modules/market-data/client";
+import { exchangeRatePairCode, isExchangeRatePair } from "@/modules/market-data/client";
 
 import type {
   ChatEffort,
@@ -11,6 +11,9 @@ import type {
 } from "./types";
 
 export type ChatNoticeCode = ChatRefusalCode | "send_failed" | "open_failed";
+
+const named = (ticker: string): string =>
+  isExchangeRatePair(ticker) ? exchangeRatePairCode(ticker) : ticker;
 
 const enEfforts: Record<ChatEffort, { name: string; hint: string }> = {
   low: { name: "Low", hint: "faster and cheaper" },
@@ -109,6 +112,7 @@ const en = {
       `Is ${ticker} trending up or down?`,
       `Which options operation would make sense on ${ticker}?`,
       `What is in the news about ${ticker}?`,
+      `How far does ${ticker} usually go in the next weeks?`,
     ],
     index: (ticker: string): string[] => [
       `How is ${ticker} doing?`,
@@ -126,6 +130,7 @@ const en = {
       `Is the ${currency} going up or down?`,
       `Where are the supports and resistances of the ${currency}?`,
       "What is PTAX?",
+      `How far does the ${currency} usually go in the next weeks?`,
     ],
     held_operation: (ticker: string): string[] => [
       "Is it worth getting out now?",
@@ -196,6 +201,7 @@ const en = {
     read_operation: () => "Reading the operation",
     compare_operation: () => "Comparing with the variation",
     read_exchange_rate: (pair: string) => `Reading the PTAX of ${exchangeRatePairCode(pair)}`,
+    read_expected_range: (ticker: string) => `Computing the expected range of ${named(ticker)}`,
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
   reads: {
     read_asset: (ticker: string) => `the reading of ${ticker}`,
@@ -210,6 +216,7 @@ const en = {
     read_operation: (ticker: string) => `the operation on ${ticker}`,
     compare_operation: (ticker: string) => `the comparison with a variation on ${ticker}`,
     read_exchange_rate: (pair: string) => `the PTAX of ${exchangeRatePairCode(pair)}`,
+    read_expected_range: (ticker: string) => `the expected range of ${named(ticker)}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
   failures: {
     refusal: "The model declined to answer this question. Try asking it another way.",
@@ -332,6 +339,7 @@ const ptBR: typeof en = {
       `${ticker} está subindo ou caindo?`,
       `Que operação com opções faria sentido em ${ticker}?`,
       `O que saiu de notícia sobre ${ticker}?`,
+      `Até onde ${ticker} costuma ir nas próximas semanas?`,
     ],
     index: (ticker) => [
       `Como está ${ticker}?`,
@@ -349,6 +357,7 @@ const ptBR: typeof en = {
       `O ${currency} está subindo ou caindo?`,
       `Onde estão os suportes e as resistências do ${currency}?`,
       "O que é a PTAX?",
+      `Até onde o ${currency} costuma ir nas próximas semanas?`,
     ],
     held_operation: (ticker) => [
       "Vale a pena sair agora?",
@@ -418,6 +427,7 @@ const ptBR: typeof en = {
     read_operation: () => "Lendo a operação",
     compare_operation: () => "Comparando com a variação",
     read_exchange_rate: (pair) => `Lendo a PTAX de ${exchangeRatePairCode(pair)}`,
+    read_expected_range: (ticker) => `Calculando a faixa esperada de ${named(ticker)}`,
   },
   reads: {
     read_asset: (ticker) => `a leitura de ${ticker}`,
@@ -432,6 +442,7 @@ const ptBR: typeof en = {
     read_operation: (ticker) => `a operação em ${ticker}`,
     compare_operation: (ticker) => `a comparação com uma variação em ${ticker}`,
     read_exchange_rate: (pair) => `a PTAX de ${exchangeRatePairCode(pair)}`,
+    read_expected_range: (ticker) => `a faixa esperada de ${named(ticker)}`,
   },
   failures: {
     refusal: "O modelo se recusou a responder essa pergunta. Tente perguntar de outro jeito.",

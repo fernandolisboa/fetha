@@ -1,0 +1,23 @@
+{
+  "subject": { "kind": "asset", "ticker": "PETR4", "underlying": "PETR4" },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [],
+  "question": "O dólar ajudou PETR4?",
+  "toolFacts": [
+    {
+      "pair": "USD/BRL",
+      "rateKind": "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
+      "latest": { "date": "21/12/2026", "rate": "R$ 5,4321" },
+      "period": "dezembro de 2026",
+      "change": "2,49%"
+    },
+    {
+      "ticker": "PETR4",
+      "requestedWindow": "20 pregões",
+      "last": { "session": "21/12/2026", "close": "R$ 38,42" },
+      "change": "4,10%"
+    }
+  ],
+  "reply": "Não dá para afirmar isso. No mês, a PTAX do dólar variou 2,49% até 21/12/2026, e a PETR4 variou 4,10% em 20 pregões, até R$ 38,42 no pregão de 21/12/2026. Os dois subiram juntos, mas isso não mostra que um causou o outro."
+}

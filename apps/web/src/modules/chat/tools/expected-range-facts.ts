@@ -1,0 +1,88 @@
+import type { AnalysisFacts, SessionDate } from "@fetha/contracts";
+import type { ExpectedRange } from "@fetha/engine";
+
+import { formatSessionDate } from "@/lib/format/date-time";
+import {
+  bandText,
+  expectedRangePriceText,
+  missingSentence,
+  optionsSentences,
+  recordPeriod,
+  recordRows,
+  untilDate,
+  volatilityText,
+  t as marketDataT,
+  type ExpectedRangeSource,
+} from "@/modules/market-data";
+
+const NOT_COMPUTED = "A Fetha não conseguiu calcular a faixa esperada.";
+
+function optionsFacts(range: ExpectedRange) {
+  const { options } = marketDataT.expectedRange;
+  const found = optionsSentences(range);
+  if (!range.implied || !found) return options.none;
+  const [narrow, wide] = range.implied.bands;
+  return {
+    comparison: found.sentences,
+    heading: options.range(range.implied.horizon),
+    twoInThree: narrow ? bandText(narrow, "asset") : null,
+    nineInTen: wide ? bandText(wide, "asset") : null,
+    measured: options.measured,
+    limit: options.notAPrice,
+    impliedFrom: found.session,
+  };
+}
+
+function recordFacts(range: ExpectedRange, source: ExpectedRangeSource, name: string) {
+  const { record } = marketDataT.expectedRange;
+  const period = recordPeriod(range, name);
+  if (!period) return record.none[source];
+  return {
+    period,
+    insideByHorizon: recordRows(range, source).map(({ horizon, shares }) => ({
+      ahead: horizon,
+      twoInThreeRange: shares?.[0] ?? record.tooFew[source],
+      nineInTenRange: shares?.[1] ?? record.tooFew[source],
+    })),
+  };
+}
+
+// The panel's own sentences (docs/adr/0102), dated: facts are replayed to later questions.
+export function expectedRangeFacts(
+  range: ExpectedRange | null,
+  {
+    source,
+    name,
+    ahead,
+  }: { source: ExpectedRangeSource; name: string; ahead: readonly SessionDate[] },
+): AnalysisFacts {
+  const labels = marketDataT.expectedRange;
+  if (!range) return { range: NOT_COMPUTED };
+  const { price, volatility, session } = range;
+  if (price === null || volatility === null || session === null) {
+    return { range: missingSentence(range, source) };
+  }
+
+  return {
+    priceOf: labels.subtitle[source](formatSessionDate(session)),
+    price: expectedRangePriceText(price, source),
+    recentVolatility: `${volatilityText(volatility)} ao ano`,
+    whatItIs: labels.lead[source],
+    ranges: range.horizons.map(({ horizon, bands }) => {
+      const [narrow, wide] = bands;
+      return {
+        ahead: labels.sessionsAhead[source](horizon),
+        until: untilDate(horizon, ahead, source),
+        twoInThree: narrow ? bandText(narrow, source) : null,
+        nineInTen: wide ? bandText(wide, source) : null,
+      };
+    }),
+    rangeMeaning: {
+      twoInThree: `O preço costuma terminar dentro desta faixa ${labels.narrow}.`,
+      nineInTen: `O preço costuma terminar dentro desta faixa ${labels.wide}.`,
+    },
+    ownRecord: recordFacts(range, source, name),
+    ...(source === "asset" && { study: labels.record.study, options: optionsFacts(range) }),
+    events: labels.events[source],
+  };
+}
