@@ -163,6 +163,7 @@ const en = {
       legend: "Chart lines",
       average: (length: number) => `Average ${String(length)}`,
       levels: "Supports and resistances",
+      expectedRange: "Expected range",
       role: { support: "Support", resistance: "Resistance" },
     },
     reading: {
@@ -228,6 +229,101 @@ const en = {
           `A support or resistance is a zone where the rate turned, up or down, at least ${String(turns)} times in the last ${String(lookback)} rates; a turn is confirmed only ${String(wait)} rates later.`,
         oneFigure: "PTAX is one figure a day, so a turn within the day is not seen.",
         lastLength: (first: string, last: string) => `${first} or ${last}`,
+      },
+    },
+  },
+  expectedRange: {
+    title: "Expected range",
+    subtitle: {
+      asset: (date: string) => `From the ${date} close`,
+      exchange_rate: (date: string) => `From the PTAX of ${date}`,
+    },
+    unavailable: "Couldn't compute the range. Try again later.",
+    lead: {
+      asset:
+        "How far the price usually goes, given how much it has been moving. It doesn't say which way.",
+      exchange_rate:
+        "How far the rate usually goes, given how much it has been moving. It doesn't say which way.",
+    },
+    horizon: {
+      asset: (sessions: number) => `In ${String(sessions)} sessions`,
+      exchange_rate: (rates: number) => `In ${String(rates)} rates`,
+    },
+    sessionsAhead: {
+      asset: (sessions: number) => `${String(sessions)} sessions`,
+      exchange_rate: (rates: number) => `${String(rates)} rates`,
+    },
+    until: (date: string) => `up to ${date}`,
+    narrow: "2 times in 3",
+    wide: "9 times in 10",
+    band: (low: string, high: string) => `${low} to ${high}`,
+    events: {
+      asset: "It doesn't know about scheduled events, such as earnings and rate decisions.",
+      exchange_rate:
+        "It doesn't know about scheduled events, such as elections and rate decisions.",
+    },
+    missing: {
+      asset: (minimum: number, lookback: number) =>
+        `It can't be computed yet: it takes at least ${String(minimum)} daily returns in the last ${String(lookback)} sessions, and a price that has moved.`,
+      exchange_rate: (minimum: number, lookback: number) =>
+        `It can't be computed yet: it takes at least ${String(minimum)} daily returns in the last ${String(lookback)} rates, and a rate that has moved.`,
+    },
+    options: {
+      title: "What the options expect",
+      higher: {
+        expects: (implied: string, recent: string) =>
+          `The options expect more movement than the recent one: implied volatility of ${implied} a year, against ${recent}.`,
+        followed: "When that was so, the price moved more than it had been moving 70% of the time.",
+      },
+      similar: {
+        expects: (implied: string, recent: string) =>
+          `The options expect a movement like the recent one: implied volatility of ${implied} a year, against ${recent}.`,
+        followed: "When that was so, the price moved more than it had been moving 42% of the time.",
+      },
+      lower: {
+        expects: (implied: string, recent: string) =>
+          `The options expect less movement than the recent one: implied volatility of ${implied} a year, against ${recent}.`,
+        followed:
+          "When that was so, the price moved more than it had been moving only 19% of the time.",
+      },
+      range: (sessions: number) => `In ${String(sessions)} sessions, by the options`,
+      measured: "Measured on 20 assets, from 2018 to 2026.",
+      notAPrice: "This comparison doesn't say whether the options are expensive or cheap.",
+      session: (date: string) => `Implied volatility of ${date}.`,
+      none: "There is no recent implied volatility for this asset, so there is nothing to compare.",
+    },
+    record: {
+      title: "What this has shown",
+      horizon: "Ahead",
+      narrow: "Narrow range",
+      wide: "Wide range",
+      period: (name: string, from: string, to: string) =>
+        `How often the price ended inside: ${name}, from ${from} to ${to}.`,
+      tooFew: {
+        asset: "too few sessions to measure",
+        exchange_rate: "too few rates to measure",
+      },
+      none: {
+        asset: "There aren't enough sessions yet to measure what this range has shown.",
+        exchange_rate: "There aren't enough rates yet to measure what this range has shown.",
+      },
+      study: [
+        "On the 99 most traded B3 shares of each year, since 2017, the price ended inside the narrow one 67% to 71% of the time and the wide one 93% to 94%.",
+        "The difference from one asset to another is usually chance.",
+      ],
+    },
+    how: {
+      title: "How it is computed",
+      volatility: (returns: number, decay: string) =>
+        `How much the price has been moving comes from the last ${String(returns)} daily returns, the newest weighing more (RiskMetrics, ${decay}).`,
+      widths: (narrow: number, wide: number) =>
+        `The narrow range is ${String(narrow)} standard deviation and the wide one ${String(wide)}; both open with the square root of the number of sessions.`,
+      dividends: "A fall on a dividend date counts as movement.",
+      record: {
+        asset: (windows: number) =>
+          `The record counts, on each past session, whether the price that many sessions later was inside the range; under ${String(windows)} separate windows there is no figure.`,
+        exchange_rate: (windows: number) =>
+          `The record counts, on each past rate, whether the rate that many rates later was inside the range; under ${String(windows)} separate windows there is no figure.`,
       },
     },
   },
@@ -457,6 +553,7 @@ const ptBR = {
       legend: "Linhas do gráfico",
       average: (length: number) => `Média ${String(length)}`,
       levels: "Suportes e resistências",
+      expectedRange: "Faixa esperada",
       role: { support: "Suporte", resistance: "Resistência" },
     },
     reading: {
@@ -523,6 +620,101 @@ const ptBR = {
           `Suporte ou resistência é uma faixa em que a cotação mudou de direção, para cima ou para baixo, pelo menos ${String(turns)} vezes nas últimas ${String(lookback)} cotações. Uma mudança de direção só é confirmada ${String(wait)} cotações depois.`,
         oneFigure: "A PTAX é um número só por dia: o que a cotação fez durante o dia não aparece.",
         lastLength: (first: string, last: string) => `${first} ou ${last}`,
+      },
+    },
+  },
+  expectedRange: {
+    title: "Faixa esperada",
+    subtitle: {
+      asset: (date) => `Pelo fechamento de ${date}`,
+      exchange_rate: (date) => `Pela PTAX de ${date}`,
+    },
+    unavailable: "Não foi possível calcular a faixa. Tente mais tarde.",
+    lead: {
+      asset: "Até onde o preço costuma ir, pelo quanto ele vem se mexendo. Não diz para que lado.",
+      exchange_rate:
+        "Até onde a cotação costuma ir, pelo quanto ela vem se mexendo. Não diz para que lado.",
+    },
+    horizon: {
+      asset: (sessions) => `Em ${String(sessions)} sessões`,
+      exchange_rate: (rates) => `Em ${String(rates)} cotações`,
+    },
+    sessionsAhead: {
+      asset: (sessions) => `${String(sessions)} sessões`,
+      exchange_rate: (rates) => `${String(rates)} cotações`,
+    },
+    until: (date) => `até ${date}`,
+    narrow: "2 em cada 3 vezes",
+    wide: "9 em cada 10 vezes",
+    band: (low, high) => `${low} a ${high}`,
+    events: {
+      asset: "Ela não sabe de eventos marcados, como balanços e decisões de juros.",
+      exchange_rate: "Ela não sabe de eventos marcados, como eleições e decisões de juros.",
+    },
+    missing: {
+      asset: (minimum, lookback) =>
+        `Ainda não dá para calcular: são necessários pelo menos ${String(minimum)} retornos diários nas últimas ${String(lookback)} sessões, e um preço que tenha se mexido.`,
+      exchange_rate: (minimum, lookback) =>
+        `Ainda não dá para calcular: são necessários pelo menos ${String(minimum)} retornos diários nas últimas ${String(lookback)} cotações, e uma cotação que tenha se mexido.`,
+    },
+    options: {
+      title: "O que as opções esperam",
+      higher: {
+        expects: (implied, recent) =>
+          `As opções esperam mais movimento do que o recente: volatilidade implícita de ${implied} ao ano, contra ${recent}.`,
+        followed:
+          "Quando foi assim, o preço se mexeu mais do que vinha se mexendo em 70% das vezes.",
+      },
+      similar: {
+        expects: (implied, recent) =>
+          `As opções esperam um movimento parecido com o recente: volatilidade implícita de ${implied} ao ano, contra ${recent}.`,
+        followed:
+          "Quando foi assim, o preço se mexeu mais do que vinha se mexendo em 42% das vezes.",
+      },
+      lower: {
+        expects: (implied, recent) =>
+          `As opções esperam menos movimento do que o recente: volatilidade implícita de ${implied} ao ano, contra ${recent}.`,
+        followed:
+          "Quando foi assim, o preço se mexeu mais do que vinha se mexendo em só 19% das vezes.",
+      },
+      range: (sessions) => `Em ${String(sessions)} sessões, pelas opções`,
+      measured: "Medido em 20 ativos, de 2018 a 2026.",
+      notAPrice: "Esta comparação não diz se as opções estão caras ou baratas.",
+      session: (date) => `Volatilidade implícita de ${date}.`,
+      none: "Não há volatilidade implícita recente deste ativo, então não há o que comparar.",
+    },
+    record: {
+      title: "O que isso já mostrou",
+      horizon: "Prazo",
+      narrow: "Faixa estreita",
+      wide: "Faixa larga",
+      period: (name, from, to) =>
+        `Quantas vezes o preço terminou dentro: ${name}, de ${from} a ${to}.`,
+      tooFew: {
+        asset: "poucas sessões para medir",
+        exchange_rate: "poucas cotações para medir",
+      },
+      none: {
+        asset: "Ainda não há sessões suficientes para medir o que essa faixa já mostrou.",
+        exchange_rate: "Ainda não há cotações suficientes para medir o que essa faixa já mostrou.",
+      },
+      study: [
+        "Nas 99 ações mais negociadas da B3 a cada ano, desde 2017, o preço ficou dentro da estreita em 67% a 71% das vezes e da larga em 93% a 94%.",
+        "A diferença de um ativo para outro costuma ser acaso.",
+      ],
+    },
+    how: {
+      title: "Como se calcula",
+      volatility: (returns, decay) =>
+        `O quanto o preço vem se mexendo sai dos últimos ${String(returns)} retornos diários, com mais peso nos mais novos (RiskMetrics, ${decay}).`,
+      widths: (narrow, wide) =>
+        `A faixa estreita é de ${String(narrow)} desvio-padrão e a larga, de ${String(wide)}; as duas abrem com a raiz quadrada do número de sessões.`,
+      dividends: "Uma queda na data de um provento conta como movimento.",
+      record: {
+        asset: (windows) =>
+          `O histórico conta, em cada sessão passada, se o preço tantas sessões depois ficou dentro da faixa; com menos de ${String(windows)} janelas separadas, não há número.`,
+        exchange_rate: (windows) =>
+          `O histórico conta, em cada cotação passada, se a cotação tantas cotações depois ficou dentro da faixa; com menos de ${String(windows)} janelas separadas, não há número.`,
       },
     },
   },
