@@ -68,7 +68,116 @@ and never "caro" or "barato" from this ratio.
 
 ## What it has shown
 
-STUDY
+`src/bench/expected-range.calibration.ts`, computed with the engine's own functions. **PTAX**: Bacen
+SGS 1 (7,024 USD/BRL rates) and 21619 (7,020 EUR/BRL rates), 1999-01-04 to 2026-12-22. **Assets**:
+B3 COTAHIST daily closes, not adjusted for corporate actions (price jumps interrupt them), 2,726
+sessions from 2016-01-04 to 2026-12-22; a session of year Y counts for the 100 tickers most traded
+over the 21 sessions before that year (201 tickers in all, 199 with a session tested, years 2017 to
+2026). **Options**: COTAHIST option series with 5 or more trades within 8% of the close, on 20
+underlyings, from 2018-01-02, with the Selic as the rate; 35,789 IV index points, 34,906 of them
+with a range and 20 later sessions, the last on 2026-11-24. "Inside 1" and "Inside 2" are the shares
+of sessions whose later price ended within 1 and 2 deviations.
+
+PTAX, share of sessions whose later rate ended inside
+
+| Pair    | Period     | Sessions ahead | Sessions | Inside 1 | Inside 2 |
+| ------- | ---------- | -------------- | -------- | -------- | -------- |
+| USD/BRL | all years  | 5              | 6939     | 66.1%    | 92.1%    |
+| USD/BRL | all years  | 10             | 6934     | 65.3%    | 91.4%    |
+| USD/BRL | all years  | 20             | 6924     | 63.8%    | 89.6%    |
+| USD/BRL | since 2017 | 5              | 2497     | 66.0%    | 92.8%    |
+| USD/BRL | since 2017 | 10             | 2492     | 65.5%    | 92.5%    |
+| USD/BRL | since 2017 | 20             | 2482     | 65.5%    | 92.3%    |
+| EUR/BRL | all years  | 5              | 6935     | 68.4%    | 93.0%    |
+| EUR/BRL | all years  | 10             | 6930     | 68.1%    | 93.0%    |
+| EUR/BRL | all years  | 20             | 6920     | 66.3%    | 92.6%    |
+| EUR/BRL | since 2017 | 5              | 2495     | 69.7%    | 92.8%    |
+| EUR/BRL | since 2017 | 10             | 2490     | 68.6%    | 93.4%    |
+| EUR/BRL | since 2017 | 20             | 2480     | 68.9%    | 92.8%    |
+
+PTAX, lowest and highest calendar year, 20 sessions
+
+| Pair    | Period     | Lowest year, 1 | Highest year, 1 | Lowest year, 2 | Highest year, 2 |
+| ------- | ---------- | -------------- | --------------- | -------------- | --------------- |
+| USD/BRL | all years  | 44.4% (2001)   | 78.7% (2006)    | 75.5% (2002)   | 99.2% (2023)    |
+| USD/BRL | since 2017 | 52.8% (2018)   | 77.1% (2023)    | 81.3% (2020)   | 99.2% (2023)    |
+| EUR/BRL | all years  | 46.6% (2005)   | 88.0% (2023)    | 78.3% (2002)   | 100.0% (2023)   |
+| EUR/BRL | since 2017 | 57.2% (2020)   | 88.0% (2023)    | 83.1% (2018)   | 100.0% (2023)   |
+
+PTAX, correlation of log recent volatility with log realized volatility of the next 20
+
+| Pair    | Period     | Sessions | Correlation |
+| ------- | ---------- | -------- | ----------- |
+| USD/BRL | all years  | 6924     | 0.65        |
+| USD/BRL | since 2017 | 2482     | 0.51        |
+| EUR/BRL | all years  | 6920     | 0.60        |
+| EUR/BRL | since 2017 | 2480     | 0.55        |
+
+Assets, share of sessions whose later close ended inside
+
+| Period  | Sessions ahead | Sessions | Inside 1 | Inside 2 |
+| ------- | -------------- | -------- | -------- | -------- |
+| 2017 on | 5              | 232737   | 70.8%    | 93.8%    |
+| 2017 on | 10             | 231752   | 69.4%    | 93.3%    |
+| 2017 on | 20             | 229805   | 67.4%    | 92.9%    |
+| 2024 on | 5              | 69365    | 70.2%    | 93.2%    |
+| 2024 on | 10             | 68725    | 67.3%    | 92.3%    |
+| 2024 on | 20             | 67462    | 65.0%    | 91.8%    |
+
+Assets, lowest and highest calendar year, 20 sessions
+
+| Period  | Lowest year, 1 | Highest year, 1 | Lowest year, 2 | Highest year, 2 |
+| ------- | -------------- | --------------- | -------------- | --------------- |
+| 2017 on | 59.4% (2026)   | 72.0% (2020)    | 87.9% (2026)   | 95.0% (2021)    |
+
+Assets, correlation of log recent volatility with log realized volatility of the next 20
+
+| Period  | Sessions | Correlation |
+| ------- | -------- | ----------- |
+| 2017 on | 229805   | 0.66        |
+| 2024 on | 67462    | 0.69        |
+
+Assets, sessions that ended outside 2 deviations, by side, 2017 on
+
+| Sessions ahead | Above | Below |
+| -------------- | ----- | ----- |
+| 5              | 3.0%  | 3.2%  |
+| 10             | 3.2%  | 3.4%  |
+| 20             | 3.3%  | 3.9%  |
+
+Assets, share inside at 20 sessions by ticker, 126 tickers with 640 sessions or more tested
+
+| Deviations | 5th percentile | 50th  | 95th  |
+| ---------- | -------------- | ----- | ----- |
+| 1          | 62.1%          | 67.7% | 74.6% |
+| 2          | 89.1%          | 93.1% | 96.0% |
+
+Options, implied against recent volatility as a forecast of the next 20 sessions
+
+| Period    | Volatility | Sessions | Correlation | QLIKE  | Inside 1 | Inside 2 |
+| --------- | ---------- | -------- | ----------- | ------ | -------- | -------- |
+| all years | implied    | 34906    | 0.74        | -0.924 | 66.1%    | 93.4%    |
+| all years | recent     | 34906    | 0.64        | -0.811 | 65.8%    | 92.2%    |
+| 2024 on   | implied    | 13344    | 0.79        | -1.242 | 63.8%    | 92.1%    |
+| 2024 on   | recent     | 13344    | 0.68        | -1.093 | 64.0%    | 90.6%    |
+
+Options, share of sessions the implied ended above the realized
+
+| Period    | Share |
+| --------- | ----- |
+| all years | 57.9% |
+| 2024 on   | 52.2% |
+
+Options, by comparison label
+
+| Period    | Label   | Sessions | Distinct dates | Median realized/recent | Median implied/realized | Implied above realized |
+| --------- | ------- | -------- | -------------- | ---------------------- | ----------------------- | ---------------------- |
+| all years | higher  | 11566    | 1777           | 1.16                   | 1.07                    | 59.6%                  |
+| all years | similar | 14357    | 1903           | 0.95                   | 1.05                    | 57.9%                  |
+| all years | lower   | 8983     | 1774           | 0.74                   | 1.04                    | 55.4%                  |
+| 2024 on   | higher  | 4406     | 672            | 1.20                   | 1.04                    | 55.6%                  |
+| 2024 on   | similar | 5156     | 718            | 0.98                   | 1.02                    | 52.3%                  |
+| 2024 on   | lower   | 3782     | 669            | 0.76                   | 0.99                    | 48.2%                  |
 
 **What was looked at first.** An exploratory script compared seven volatility estimates (20, 60 and
 120 sessions equally weighted, 0.94, 0.97, the whole history, and a mix of 20 and 120) on both
