@@ -4,15 +4,17 @@ import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/db/client";
 import { formatExchangeRateBRL } from "@/lib/format/brl";
-import { formatDate } from "@/lib/format/date-time";
+import { formatDate, formatSessionDate } from "@/lib/format/date-time";
 import { requireUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
+  ExchangeRateChart,
   exchangeRatePairCode,
   exchangeRatePairSchema,
+  ExchangeRateReadingPanel,
   exchangeRateSeries,
   latestExchangeRate,
-  RateLineChart,
+  readExchangeRates,
   sessionDateToDisplayDate,
   t,
 } from "@/modules/market-data";
@@ -43,6 +45,7 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     latestExchangeRate(db, pair),
     exchangeRateSeries(db, pair),
   ]);
+  const reading = points.length === 0 ? null : await readExchangeRates(points, new Date());
 
   return (
     <div className="flex flex-col gap-8 px-5 py-8">
@@ -67,29 +70,57 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
         </li>
       </ul>
 
-      <Panel>
-        {latest ? (
-          <div className="flex flex-col gap-1">
-            <p className="text-muted-foreground text-xs">
-              {labels.lastRate(formatDate(sessionDateToDisplayDate(latest.date)))}
-            </p>
-            <p className="font-mono text-[22px] font-semibold tabular-nums">
-              {formatExchangeRateBRL(latest.rate)}
-            </p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">{labels.noData}</p>
-        )}
-        <p className="text-faint text-xs">{labels.note}</p>
-      </Panel>
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-[14px]">
+            <Panel>
+              {latest ? (
+                <div className="flex flex-col gap-1">
+                  <p className="text-muted-foreground text-xs">
+                    {labels.lastRate(formatDate(sessionDateToDisplayDate(latest.date)))}
+                  </p>
+                  <p className="font-mono text-[22px] font-semibold tabular-nums">
+                    {formatExchangeRateBRL(latest.rate)}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-muted-foreground text-sm">{labels.noData}</p>
+              )}
+              <p className="text-faint text-xs">{labels.note}</p>
+            </Panel>
 
-      <Panel>
-        {points.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{labels.noData}</p>
-        ) : (
-          <RateLineChart points={points.map((point) => ({ date: point.date, rate: point.rate }))} />
-        )}
-      </Panel>
+            <Panel>
+              {points.length === 0 ? (
+                <p className="text-muted-foreground text-sm">{labels.noData}</p>
+              ) : (
+                <ExchangeRateChart
+                  points={points.map(({ date, rate }) => ({ date, rate }))}
+                  averages={(reading?.averages ?? []).map(({ length, points }) => ({
+                    length,
+                    points,
+                  }))}
+                  levels={(reading?.levels ?? []).map(({ role, rate }) => ({ role, rate }))}
+                />
+              )}
+            </Panel>
+          </div>
+
+          {points.length > 0 && (
+            <Panel
+              title={labels.reading.title}
+              subtitle={
+                reading?.date ? labels.reading.subtitle(formatSessionDate(reading.date)) : undefined
+              }
+            >
+              {reading ? (
+                <ExchangeRateReadingPanel reading={reading} pair={pair} />
+              ) : (
+                <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
+              )}
+            </Panel>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

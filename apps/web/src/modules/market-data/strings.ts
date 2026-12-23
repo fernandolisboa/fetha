@@ -131,6 +131,77 @@ const en = {
     note: "PTAX is the Central Bank's daily fixing, published around 1pm on Bacen's own business-day calendar; it is not a market close.",
     lastRate: (date: string) => `Last PTAX, ${date}`,
     noData: "No PTAX point for this pair yet.",
+    chart: {
+      legend: "Chart lines",
+      average: (length: number) => `Average ${String(length)}`,
+      levels: "Supports and resistances",
+      role: { support: "Support", resistance: "Resistance" },
+    },
+    reading: {
+      title: "Averages and supports",
+      subtitle: (date: string) => `From the PTAX of ${date}`,
+      unavailable: "Couldn't compute the reading of this PTAX.",
+      trend: {
+        title: "Trend",
+        label: { up: "Up", down: "Down", sideways: "No clear trend" },
+        sentence: {
+          up: (short: number, long: number) =>
+            `The PTAX is above its ${String(short)}-rate average, and that average is above the ${String(long)} one.`,
+          down: (short: number, long: number) =>
+            `The PTAX is below its ${String(short)}-rate average, and that average is below the ${String(long)} one.`,
+          sideways: (short: number, long: number) =>
+            `The PTAX and its ${String(short)} and ${String(long)} rate averages don't agree on a side.`,
+        },
+        missing: (length: number) =>
+          `The trend needs ${String(length)} rates, and there aren't that many yet.`,
+      },
+      averages: {
+        title: "Moving averages",
+        above: (percent: string) => `${percent} above`,
+        below: (percent: string) => `${percent} below`,
+        equal: "equal",
+        against: (distance: string) => `PTAX ${distance}`,
+        missing: (length: number) => `needs ${String(length)} rates`,
+      },
+      levels: {
+        title: "Supports and resistances",
+        zone: (low: string, high: string) => `Zone from ${low} to ${high}`,
+        point: (rate: string) => `Zone at ${rate}`,
+        turns: (times: number, date: string) =>
+          `The rate turned there ${String(times)} times, last on ${date}.`,
+        entered: "The latest PTAX entered this zone.",
+        inside: "The PTAX is inside this zone.",
+        none: {
+          support: (rates: number) =>
+            `No support below the PTAX in the last ${String(rates)} rates.`,
+          resistance: (rates: number) =>
+            `No resistance above the PTAX in the last ${String(rates)} rates.`,
+        },
+        missing: (rates: number) =>
+          `Looking for supports and resistances takes ${String(rates)} rates.`,
+      },
+      record: {
+        title: "What this has shown",
+        tested: "We tested these rules on every PTAX from 1999 to 2026.",
+        ordinary:
+          "After a support, a resistance or a downtrend, the rate moved as it did on any ordinary day.",
+        pair: {
+          USDBRL:
+            "The dollar's uptrend was the only one with some edge, but it came from the older years and has nearly gone since 2017.",
+          EURBRL: "With the euro, the uptrend made no difference either.",
+        },
+        use: "Use the lines to place the rate, not as a forecast.",
+      },
+      how: {
+        title: "How it is computed",
+        averages: (lengths: string) =>
+          `A moving average is the simple mean of the latest ${lengths} rates.`,
+        levels: (turns: number, lookback: number, wait: number) =>
+          `A support or resistance is a rate turned at least ${String(turns)} times in about the same place in the last ${String(lookback)} rates; a turn counts only ${String(wait)} rates later.`,
+        oneFigure: "PTAX is one figure a day, so a turn within the day is not seen.",
+        lastLength: (first: string, last: string) => `${first} or ${last}`,
+      },
+    },
   },
   corporateActionPanel: {
     title: "Corporate-action factors",
@@ -326,6 +397,77 @@ const ptBR = {
     note: "A PTAX é a taxa de referência do Banco Central, divulgada por volta das 13h no calendário de dias úteis do próprio Bacen; não é um fechamento de mercado.",
     lastRate: (date: string) => `Última PTAX, ${date}`,
     noData: "Ainda não há cotação PTAX para este par.",
+    chart: {
+      legend: "Linhas do gráfico",
+      average: (length: number) => `Média ${String(length)}`,
+      levels: "Suportes e resistências",
+      role: { support: "Suporte", resistance: "Resistência" },
+    },
+    reading: {
+      title: "Médias e suportes",
+      subtitle: (date: string) => `Pela PTAX de ${date}`,
+      unavailable: "Não foi possível calcular a leitura desta PTAX.",
+      trend: {
+        title: "Tendência",
+        label: { up: "Alta", down: "Baixa", sideways: "Sem tendência clara" },
+        sentence: {
+          up: (short: number, long: number) =>
+            `A PTAX está acima da média de ${String(short)} cotações, e essa média está acima da média de ${String(long)}.`,
+          down: (short: number, long: number) =>
+            `A PTAX está abaixo da média de ${String(short)} cotações, e essa média está abaixo da média de ${String(long)}.`,
+          sideways: (short: number, long: number) =>
+            `A PTAX e as médias de ${String(short)} e de ${String(long)} cotações não apontam para o mesmo lado.`,
+        },
+        missing: (length: number) =>
+          `A tendência precisa de ${String(length)} cotações, e ainda não há tantas.`,
+      },
+      averages: {
+        title: "Médias móveis",
+        above: (percent: string) => `${percent} acima`,
+        below: (percent: string) => `${percent} abaixo`,
+        equal: "igual",
+        against: (distance: string) => `PTAX ${distance}`,
+        missing: (length: number) => `precisa de ${String(length)} cotações`,
+      },
+      levels: {
+        title: "Suportes e resistências",
+        zone: (low: string, high: string) => `Faixa de ${low} a ${high}`,
+        point: (rate: string) => `Faixa em ${rate}`,
+        turns: (times: number, date: string) =>
+          `A cotação virou ali ${String(times)} vezes, a última em ${date}.`,
+        entered: "A última PTAX entrou nessa faixa.",
+        inside: "A PTAX está dentro dessa faixa.",
+        none: {
+          support: (rates: number) =>
+            `Nenhum suporte abaixo da PTAX nas últimas ${String(rates)} cotações.`,
+          resistance: (rates: number) =>
+            `Nenhuma resistência acima da PTAX nas últimas ${String(rates)} cotações.`,
+        },
+        missing: (rates: number) =>
+          `Para procurar suportes e resistências são necessárias ${String(rates)} cotações.`,
+      },
+      record: {
+        title: "O que isso já mostrou",
+        tested: "Testamos estas regras em todas as PTAX de 1999 a 2026.",
+        ordinary:
+          "Depois de um suporte, de uma resistência ou de uma tendência de baixa, a cotação andou como em um dia qualquer.",
+        pair: {
+          USDBRL:
+            "A tendência de alta do dólar foi a única com alguma vantagem, mas ela veio dos anos antigos e quase sumiu desde 2017.",
+          EURBRL: "Com o euro, a tendência de alta também não fez diferença.",
+        },
+        use: "Use as linhas para se situar, não como previsão.",
+      },
+      how: {
+        title: "Como se calcula",
+        averages: (lengths: string) =>
+          `A média móvel é a média simples das cotações mais recentes: ${lengths} delas.`,
+        levels: (turns: number, lookback: number, wait: number) =>
+          `Suporte ou resistência é uma cotação em que o preço virou pelo menos ${String(turns)} vezes, mais ou menos no mesmo lugar, nas últimas ${String(lookback)} cotações. Uma virada só conta ${String(wait)} cotações depois.`,
+        oneFigure: "A PTAX é um número só por dia: uma virada dentro do próprio dia não aparece.",
+        lastLength: (first: string, last: string) => `${first} ou ${last}`,
+      },
+    },
   },
   corporateActionPanel: {
     title: "Fatores de evento corporativo",

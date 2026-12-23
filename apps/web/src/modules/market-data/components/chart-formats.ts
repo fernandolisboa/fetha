@@ -2,9 +2,14 @@ const price = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+const rate = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 4,
+  maximumFractionDigits: 4,
+});
 const volume = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 
 export const formatAxisPrice = (value: number): string => price.format(value);
+export const formatAxisRate = (value: number): string => rate.format(value);
 export const formatAxisVolume = (value: number): string => volume.format(value);
 
 // About the sessions the chart readings look at, fewer where a candle would get under 6 px.
