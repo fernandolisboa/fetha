@@ -1,8 +1,16 @@
+import { RETRY_DELAY_MS, fetchWithOneRetry, type HttpAnswer } from "../http";
 import type { SessionOpen } from "./parser";
 import { parseSgsResponse, splitIntoTenYearWindows } from "./parser";
 import { parsePtaxResponse } from "./ptax-parser";
+import { parseRealDollarIndex, type RealDollarIndexPoint } from "./real-dollar-parser";
 import type { ExchangeRatePair, ExchangeRatePoint, MacroPoint, MacroSeriesKind } from "./schema";
-import { ptaxSgsCodes, sgsNotFoundBodySchema, sgsSeriesCodes } from "./schema";
+import {
+  REAL_DOLLAR_INDEX_SGS_CODE,
+  REAL_DOLLAR_INDEX_SINCE,
+  ptaxSgsCodes,
+  sgsNotFoundBodySchema,
+  sgsSeriesCodes,
+} from "./schema";
 
 export class SgsFetchError extends Error {
   constructor(
@@ -31,76 +39,6 @@ export class SgsNotPublishedError extends SgsFetchError {
   }
 }
 
-const RETRY_DELAY_MS = 1_000;
-// Well under the cron's maxDuration, so a stalled connection still leaves
-// time for the retry and every source after this one.
-const REQUEST_TIMEOUT_MS = 15_000;
-
-interface SgsAnswer {
-  status: number;
-  ok: boolean;
-  contentType: string;
-  text: string;
-}
-
-// The header is server-controlled text that ends up in the nightly report
-// (ADR-0045), so only a well-formed media type is kept.
-function mediaTypeOf(response: Response): string {
-  const mediaType = (response.headers.get("content-type") ?? "")
-    .split(";")[0]
-    ?.trim()
-    .toLowerCase();
-  return mediaType !== undefined && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(mediaType)
-    ? mediaType
-    : "unknown";
-}
-
-// Node's fetch rejects with a TypeError ("fetch failed", "terminated") for
-// DNS, connect, reset and mid-body failures, and the timeout signal with a
-// TimeoutError; any other rejection is a bug, not a transient fault.
-function isTransient(error: unknown): boolean {
-  return (
-    error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
-  );
-}
-
-async function requestOnce(url: string, fetchImpl: typeof fetch): Promise<SgsAnswer> {
-  const response = await fetchImpl(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  return {
-    status: response.status,
-    ok: response.ok,
-    contentType: mediaTypeOf(response),
-    text: await response.text(),
-  };
-}
-
-async function fetchWithOneRetry(
-  label: string,
-  url: string,
-  fetchImpl: typeof fetch,
-  retryDelayMs: number,
-): Promise<SgsAnswer> {
-  try {
-    const answer = await requestOnce(url, fetchImpl);
-    if (answer.status < 500) {
-      return answer;
-    }
-  } catch (error) {
-    if (!isTransient(error)) {
-      throw error;
-    }
-  }
-  await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-  try {
-    return await requestOnce(url, fetchImpl);
-  } catch (error) {
-    if (!isTransient(error)) {
-      throw error;
-    }
-    throw new SgsFetchError(`SGS request failed for series ${label} (network error)`);
-  }
-}
-
 function jsonBodyOf(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
@@ -109,7 +47,7 @@ function jsonBodyOf(text: string): unknown {
   }
 }
 
-function readSgsBody(label: string, answer: SgsAnswer): unknown {
+function readSgsBody(label: string, answer: HttpAnswer): unknown {
   const { status, contentType } = answer;
   const body = jsonBodyOf(answer.text);
   const mayBeNotPublished = answer.ok || status === 404;
@@ -166,10 +104,24 @@ async function fetchSgsWindows(
   const bodies: unknown[] = [];
   for (const window of windows) {
     const url = sgsUrlForCode(code, window.from, window.to);
-    const answer = await fetchWithOneRetry(label, url, fetchImpl, retryDelayMs);
-    bodies.push(readSgsBody(label, answer));
+    bodies.push(await fetchSgsBody(url, label, fetchImpl, retryDelayMs));
   }
   return bodies;
+}
+
+async function fetchSgsBody(
+  url: string,
+  label: string,
+  fetchImpl: typeof fetch,
+  retryDelayMs: number,
+): Promise<unknown> {
+  const answer = await fetchWithOneRetry(
+    url,
+    fetchImpl,
+    retryDelayMs,
+    () => new SgsFetchError(`SGS request failed for series ${label} (network error)`),
+  );
+  return readSgsBody(label, answer);
 }
 
 export async function fetchSgsSeries(
@@ -203,4 +155,15 @@ export async function fetchPtaxSeries(
 ): Promise<ExchangeRatePoint[]> {
   const bodies = await fetchSgsWindows(ptaxSgsCodes[pair], pair, from, to, fetchImpl, retryDelayMs);
   return bodies.flatMap((body) => parsePtaxResponse(pair, body));
+}
+
+// SGS 11753 is monthly, so the 10-year window limit of the daily series does not apply: the
+// whole series since the real started to float answers in one request (verified 2026-12-23).
+export async function fetchRealDollarIndex(
+  to: string,
+  fetchImpl: typeof fetch = fetch,
+  retryDelayMs = RETRY_DELAY_MS,
+): Promise<RealDollarIndexPoint[]> {
+  const url = sgsUrlForCode(REAL_DOLLAR_INDEX_SGS_CODE, REAL_DOLLAR_INDEX_SINCE, to);
+  return parseRealDollarIndex(await fetchSgsBody(url, "usd_real_index", fetchImpl, retryDelayMs));
 }
