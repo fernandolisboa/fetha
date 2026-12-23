@@ -271,8 +271,10 @@ header tabs), StatusBar (Studio's foot), MarketBar, PageHeader, Panel,
 StatBlock, LegsTable (side, quantity, instrument, type, strike, expiry, price, delta, IV),
 PayoffChart, GreeksPanel, ErrorNotice (the Error state over the shadcn Alert; field validation
 stays a plain inline message), RiskNotice (warning with the breached limit and the "record anyway"
-rule), DecisionBar, ChatPanel (right sheet, `--chat-panel-width`: 440px, 480px from 1920px; pushes
-the page from 1280px, overlays it below, full screen on phones; under a reply, the prices the
+rule), DecisionBar, ChatPanel (right sheet, `--chat-panel-width`: 440px, 480px from 1920px, resized from
+768px by a hairline grip on its left edge, `--accent` on hover, focus and drag, from 360px to 960px;
+pushes the page from 1280px, overlays it below, full screen on phones; the composer has the web
+search switch on one row and model, effort and send on the next; under a reply, the prices the
 investor typed or the engine estimated, each beside its last close, then the links to the simulator
 and the decision form), AnalysisPanel (thesis, counter-thesis, risks, invalidation, confidence,
 outlook, inputs cited, prompt version and model), CandleChart (`lightweight-charts`), SignalRow (strategy,

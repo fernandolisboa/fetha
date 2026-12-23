@@ -1,13 +1,13 @@
-import { browserSetting } from "@/lib/browser-setting";
+import { createBrowserSetting } from "@/lib/browser-setting";
 
 export const chartModes = ["candles", "bars", "line", "area"] as const;
 export type ChartMode = (typeof chartModes)[number];
 
 const DEFAULT_MODE: ChartMode = "candles";
-const setting = browserSetting("fetha.chart.mode");
+const setting = createBrowserSetting("fetha.chart.mode");
 
 export function chartModeSnapshot(): ChartMode {
-  const stored = setting.read();
+  const stored = setting.snapshot();
   return chartModes.find((mode) => mode === stored) ?? DEFAULT_MODE;
 }
 
@@ -16,7 +16,9 @@ export function serverChartModeSnapshot(): ChartMode {
 }
 
 export function setChartMode(mode: ChartMode): void {
-  setting.write(mode);
+  setting.set(mode);
 }
 
-export const subscribeToChartMode = setting.subscribe;
+export function subscribeToChartMode(listener: () => void): () => void {
+  return setting.subscribe(listener);
+}

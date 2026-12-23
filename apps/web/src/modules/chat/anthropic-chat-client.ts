@@ -22,6 +22,10 @@ import type {
 
 // Thinking included.
 const MAX_OUTPUT_TOKENS = 16_000;
+// The top-level effort of every request: a change there invalidates the prompt cache, so another
+// level goes in a system message after the question
+// (https://platform.claude.com/docs/en/build-with-claude/effort-per-message).
+const BASE_EFFORT = "medium";
 const END_TURN_STOP_REASONS = new Set(["end_turn", "stop_sequence"]);
 
 export interface AnthropicChatClientConfig {
@@ -101,6 +105,10 @@ function toolAdditions(tools: readonly ChatTool[]): BetaMessageParam {
   };
 }
 
+function effortChange(effort: ChatModelRequest["effort"]): BetaMessageParam {
+  return { role: "system", content: [], output_config: { effort } };
+}
+
 function stepFrom(message: BetaMessage): ChatModelStep {
   const usage = usageOf(message);
   if (message.stop_reason === "refusal") return { kind: "refusal", usage };
@@ -153,12 +161,15 @@ export function createAnthropicChatClient(
   return {
     open(request: ChatModelRequest): ChatModelTurn {
       const messages = toMessages(request.messages, { markHistory: true });
+      const changesEffort = request.effort !== BASE_EFFORT;
+      if (changesEffort) messages.push(effortChange(request.effort));
       if (request.questionTools.length > 0) messages.push(toolAdditions(request.questionTools));
       const tools = request.tools.map(toTool);
       // Haiku has no server-side fallback (docs/adr/0068).
       const fallback = family !== "haiku";
       const betas = [
         ...(fallback ? ["server-side-fallback-2026-07-01"] : []),
+        ...(changesEffort ? ["mid-conversation-output-config-2026-07-01"] : []),
         ...(request.questionTools.length > 0 ? ["inline-tools-2026-09-15"] : []),
       ];
       let toolsWithheld = false;
@@ -174,7 +185,7 @@ export function createAnthropicChatClient(
             tools,
             messages: [...messages],
             thinking: { type: "adaptive" },
-            output_config: { effort: "medium" },
+            output_config: { effort: BASE_EFFORT },
             // Listed but not callable: dropping the tools would change the cached prefix.
             ...(toolsWithheld ? { tool_choice: { type: "none" as const } } : {}),
             ...(betas.length > 0 ? { betas } : {}),

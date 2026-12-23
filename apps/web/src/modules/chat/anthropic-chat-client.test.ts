@@ -22,6 +22,7 @@ const request: ChatModelRequest = {
     { role: "user", text: "agora" },
   ],
   questionTools: [],
+  effort: "medium",
 };
 
 function message(overrides: {
@@ -355,5 +356,72 @@ describe("createAnthropicChatClient with a tool for the question", () => {
     await open(api, { family: "haiku" }).next({ kind: "start" }, wait);
     expect(sent[0]?.params).not.toHaveProperty("betas");
     expect(sent[0]?.params).not.toHaveProperty("fallbacks");
+  });
+});
+
+describe("createAnthropicChatClient at another effort", () => {
+  const high = { ...request, effort: "high" as const };
+  const effortMessage = { role: "system", content: [], output_config: { effort: "high" } };
+  const searching = {
+    ...high,
+    questionTools: [{ name: "search_web", description: "searches", inputSchema: {} }],
+  };
+  const beta = "mid-conversation-output-config-2026-07-01";
+
+  it.each([
+    ["sonnet", ["server-side-fallback-2026-07-01", beta]],
+    ["haiku", [beta]],
+  ] as const)(
+    "sends it after the question, leaving the top level alone, on %s",
+    async (family, betas) => {
+      const { api, sent } = stub(message({}));
+      await open(api, { family }, high).next({ kind: "start" }, wait);
+      expect(sent[0]?.params.messages).toHaveLength(4);
+      expect(sent[0]?.params.messages[3]).toEqual(effortMessage);
+      expect(sent[0]?.params.output_config).toEqual({ effort: "medium" });
+      expect(sent[0]?.params.betas).toEqual(betas);
+    },
+  );
+
+  it("sends low the same way", async () => {
+    const { api, sent } = stub(message({}));
+    await open(api, {}, { ...request, effort: "low" }).next({ kind: "start" }, wait);
+    expect(sent[0]?.params.messages[3]).toEqual({
+      ...effortMessage,
+      output_config: { effort: "low" },
+    });
+  });
+
+  it("puts it before the tool added for web search", async () => {
+    const { api, sent } = stub(message({}));
+    await open(api, {}, searching).next({ kind: "start" }, wait);
+    expect(sent[0]?.params.messages[3]).toEqual(effortMessage);
+    expect(sent[0]?.params.messages[4]).toMatchObject({
+      role: "system",
+      content: [{ type: "tool_addition" }],
+    });
+    expect(sent[0]?.params.betas).toEqual([
+      "server-side-fallback-2026-07-01",
+      beta,
+      "inline-tools-2026-09-15",
+    ]);
+  });
+
+  it("keeps it over tool rounds, the final answer and a correction", async () => {
+    const round = () => message({ stop_reason: "tool_use", content: [toolUse] });
+    const { api, sent } = stub(round(), round(), message({}), message({}));
+    const turn = open(api, {}, high);
+    const results = [{ callId: "tu_1", content: "{}", isError: false }];
+    await turn.next({ kind: "start" }, wait);
+    await turn.next({ kind: "tool_results", results, finalAnswer: false }, wait);
+    await turn.next({ kind: "tool_results", results, finalAnswer: true }, wait);
+    await turn.next({ kind: "correction", text: "reescreva" }, wait);
+    expect(sent).toHaveLength(4);
+    for (const { params } of sent) {
+      expect(params.messages[3]).toEqual(effortMessage);
+      expect(params.messages.filter(({ role }) => role === "system")).toHaveLength(1);
+      expect(params.output_config).toEqual({ effort: "medium" });
+      expect(params.betas).toContain(beta);
+    }
   });
 });

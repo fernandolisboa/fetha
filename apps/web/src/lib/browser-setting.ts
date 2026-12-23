@@ -1,10 +1,23 @@
-export function browserSetting(key: string) {
+// A choice kept in this browser, shared by whatever on the page reads it.
+export function createBrowserSetting(key: string) {
   const listeners = new Set<() => void>();
   // Holds the choice for this tab when the browser refuses to store it.
   let unsaved: string | null = null;
 
+  function store(value: string | null): void {
+    try {
+      if (value === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+      unsaved = null;
+    } catch {
+      unsaved = value ?? "";
+    }
+    for (const listener of listeners) listener();
+  }
+
   return {
-    read: (): string => {
+    // "" when nothing is chosen.
+    snapshot(): string {
       if (unsaved !== null) return unsaved;
       try {
         return window.localStorage.getItem(key) ?? "";
@@ -12,16 +25,13 @@ export function browserSetting(key: string) {
         return "";
       }
     },
-    write: (value: string): void => {
-      try {
-        window.localStorage.setItem(key, value);
-        unsaved = null;
-      } catch {
-        unsaved = value;
-      }
-      for (const listener of listeners) listener();
+    set(value: string): void {
+      store(value);
     },
-    subscribe: (listener: () => void): (() => void) => {
+    clear(): void {
+      store(null);
+    },
+    subscribe(listener: () => void): () => void {
       listeners.add(listener);
       window.addEventListener("storage", listener);
       return () => {
