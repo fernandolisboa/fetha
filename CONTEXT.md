@@ -57,7 +57,8 @@ exposing module's interface, never through its tables.
    calendar, then computes the implied-volatility index for that session from those same sources
    (`iv_index`, no new provider, ADR-0054; eligible only once cotahist and instruments have both
    succeeded for the session and `indexes` either succeeded or was never attempted for it this
-   run, with a time-budgeted backfill for sessions that predate it), and reads the CVM's filings
+   run, with a time-budgeted backfill for sessions that predate it; a session computed under an
+   older rule version is reopened and only its missing points are filled, ADR-0054), and reads the CVM's filings
    of listed companies and each company's sector (`cvm_filings`, ADR-0060, ADR-0087)
    (corporate-action factors are entered by the owner on `/configuracoes`, not this job, #50,
    ADR-0052; the engine derives adjusted series point in time from whatever factors exist,

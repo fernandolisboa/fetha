@@ -303,3 +303,61 @@ computes the session again under the existing budget, skipping every underlying
 that already has a fresh point and retrying the ones that had none. The reopening holds the
 `cotahist` lock, not `iv_index`'s: an overlapping invocation already computing that same session
 from the old level could mark it succeeded again. Accepted, since the runs are hours apart.
+
+## Addendum: the nearest solvable expiry on each side, not the nearest listed one (2026-12-23, #484)
+
+B3 lists weekly expiries weeks ahead and most have no trade at the money yet, so bracketing with
+the nearest listed expiries gave `null` beside heavily traded monthlies. On each side of 30
+calendar days the index now uses the nearest expiry whose at-the-money volatility can be solved,
+counting a call or put only with its strike within 20% of that expiry's forward (ADR-0013,
+`ENGINE_VERSION` `0.22.0`).
+
+**Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions), the engine before and after
+this change run on the same views:
+
+- 4,613 points before, 7,101 after: 2,688 new ones. Underlyings with all 63 points go from 0 to 35
+  (PETR4 from 22, VALE3 from 18, BOVA11 from 35);
+- 4,384 of the 4,613 earlier points come out identical. The other 229 used a strike more than 20%
+  from the forward: 200 would have no point and 29 another value. They sit on 39 thinly traded
+  underlyings, 7 of them in the 35 above;
+- the new points are about as steady as the earlier ones. Against the median of the six
+  neighbouring sessions, 4.9% of them are more than 25% away (earlier points: 4.4%), 90th
+  percentile 0.160 in log terms (0.158).
+
+The simulation is optimistic before 2026-11-24: series that never traded and had expired by then
+are missing from the public files.
+
+**Why 20%.** Without the limit the walk reaches far expiries with sparse strikes: 23% of the legs 41
+to 130 business days out, and 37% beyond that, were more than 20% from the forward. CVCB3 read 0.97
+on 2026-12-10, between 0.69 and 0.82, from a call struck at 3.50 with the stock at 0.73. 20% keeps
+all 35 full windows; 10% loses one and 5% two, and both drop more of the earlier points.
+
+**No bound on days.** The far leg's weight shrinks as it moves away, and the extra noise came from
+strikes, not from distance. A cap of 64 business days on the upper leg would keep every earlier
+point but leave 30 full windows instead of 35; a floor of 5 business days would drop 666 earlier
+points.
+
+**Narrowed read** (supersedes steps 2 and 3 of the #334 addendum). Only the session's own prices
+reach the engine, so an expiry with no price on the session can never be solved.
+`buildIvIndexMarketView` reads the chain of the expiries with a close or average in
+`option_daily_prices` on that session (the price row's own expiry), every strike of them, each
+ticker with every one of its visible rows (ADR-0017). It gives the same point whenever the full
+view gives a value or a null: there is no target date to mirror and no full-read fallback. No
+price on the session gives an empty chain. Over 3,175 underlying-sessions the full chain is 1,153k
+rows, this read 912k, the previous narrowing 606k.
+
+**Reopening.** A session computed under the previous rule has a `succeeded` run and would never be
+revisited. `ingestion_runs.rule_version` (default 1) records the rule a run was computed under;
+`startRun` writes the current one (`iv_index` is 2). `ingest()`, on non single-session runs,
+deletes `succeeded` `iv_index` runs of an older version, next to the stale-point reopening (#275).
+A migration deleting them once would not do: the previous deployment can still run after it and
+mark a session succeeded under the old rule, and its rows default to 1, so they are reopened.
+Existing points are neither marked stale nor recomputed: the owner approved filling the missing
+points, not rewriting stored ones, so the few that used a strike beyond the 20% limit keep their
+value until a separate decision. A later rule change that can give a point where there
+was none must bump `RULE_VERSIONS.iv_index`; one that alters existing values must also mark them
+stale (#275).
+
+**Cost.** Reopened sessions drain over several nights under the existing start budget.
+`computed_at`, which feeds `dataVersion`, changes only for the new points, so only a chunked
+`iv_rank` backtest whose window gains a point fails once with `data_version_changed`.

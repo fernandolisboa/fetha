@@ -4,6 +4,12 @@ import type { Database } from "@/db/client";
 import type { IngestionSource, IngestionStatus } from "../schema";
 import { ingestionRuns } from "../schema";
 
+const RULE_VERSIONS: Partial<Record<IngestionSource, number>> = { iv_index: 2 };
+
+function ruleVersionOf(source: IngestionSource): number {
+  return RULE_VERSIONS[source] ?? 1;
+}
+
 export interface IngestionRun {
   id: string;
   source: IngestionSource;
@@ -55,7 +61,13 @@ export async function startRun(
 ): Promise<string> {
   const [row] = await db
     .insert(ingestionRuns)
-    .values({ source, session, status: "running", startedAt })
+    .values({
+      source,
+      session,
+      status: "running",
+      startedAt,
+      ruleVersion: ruleVersionOf(source),
+    })
     .returning({ id: ingestionRuns.id });
   if (!row) {
     throw new Error("failed to start ingestion run");
@@ -155,6 +167,23 @@ export async function deleteSucceededRuns(
         eq(ingestionRuns.source, source),
         eq(ingestionRuns.status, "succeeded"),
         inArray(ingestionRuns.session, [...sessions]),
+      ),
+    );
+}
+
+// A migration cannot do this once: the previous deployment can still run after it and mark a
+// session succeeded under the old rule (ADR-0054, #484).
+export async function deleteSucceededRunsOfOlderRules(
+  db: Database,
+  source: IngestionSource,
+): Promise<void> {
+  await db
+    .delete(ingestionRuns)
+    .where(
+      and(
+        eq(ingestionRuns.source, source),
+        eq(ingestionRuns.status, "succeeded"),
+        lt(ingestionRuns.ruleVersion, ruleVersionOf(source)),
       ),
     );
 }

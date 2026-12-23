@@ -1902,6 +1902,165 @@ describe("ingest", () => {
     120_000,
   );
 
+  it.each([
+    { ruleVersion: 1, reopened: true, label: "reopens" },
+    { ruleVersion: 2, reopened: false, label: "leaves closed" },
+  ])(
+    "$label an iv_index session that succeeded under rule version $ruleVersion, never recomputing its points (#484)",
+    async ({ ruleVersion, reopened }) => {
+      const db = getDb();
+      const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+
+      await ingest(db, { session: TEST_SESSION, now, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      const oldSessions = await db
+        .select()
+        .from(tradingSessions)
+        .where(lte(tradingSessions.date, "2024-06-01"))
+        .orderBy(asc(tradingSessions.date))
+        .limit(50);
+      const oldSession = oldSessions[0]?.date ?? "";
+      const expiries = [oldSessions[20]?.date ?? "", oldSessions[40]?.date ?? ""];
+      const oldSessionClose = oldSessions[0]?.close ?? new Date(0);
+      const computedAt = new Date("2024-06-02T00:00:00.000Z");
+
+      const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 4).toUpperCase();
+      const kept = `ZRK${suffix}`;
+      const gained = `ZRG${suffix}`;
+      const chain = [kept, gained].flatMap((underlying) =>
+        expiries.map((expiry, index) => ({
+          underlying,
+          ticker: `${underlying}C${String(index)}`,
+          expiry,
+          premium: index === 0 ? "1.500000" : "2.500000",
+        })),
+      );
+
+      await db.insert(ingestionRuns).values(
+        (["cotahist", "instruments", "iv_index"] as const).map((source) => ({
+          source,
+          session: oldSession,
+          status: "succeeded" as const,
+          startedAt: now,
+          finishedAt: now,
+          rowCount: 1,
+          ruleVersion: source === "iv_index" ? ruleVersion : 1,
+        })),
+      );
+      await db.insert(macroPoints).values({
+        series: "cdi",
+        date: oldSession,
+        asOf: oldSessionClose,
+        annualRate: "0.00000000",
+      });
+      await ensureMonthlyPartition(db, "candles", oldSession);
+      await db.insert(candles).values(
+        [kept, gained].map((ticker) => ({
+          ticker,
+          timeframe: "1d" as const,
+          session: oldSession,
+          asOf: oldSessionClose,
+          open: "50",
+          high: "50",
+          low: "50",
+          close: "50",
+          tradedQuantity: 1,
+        })),
+      );
+      await db.insert(optionSeries).values(
+        chain.map(({ underlying, ticker, expiry }) => ({
+          isin: `ISIN-${ticker}`,
+          ticker,
+          underlying,
+          right: "call" as const,
+          strike: "50.00000000",
+          expiry,
+          style: "european" as const,
+          asOf: oldSessionClose,
+        })),
+      );
+      await ensureMonthlyPartition(db, "option_daily_prices", oldSession);
+      await db.insert(optionDailyPrices).values(
+        chain.map(({ ticker, expiry, premium }) => ({
+          ticker,
+          session: oldSession,
+          asOf: oldSessionClose,
+          right: "call" as const,
+          strike: "50.00000000",
+          expiry,
+          average: premium,
+          close: premium,
+          trades: 1,
+          tradedQuantity: 100,
+        })),
+      );
+      await db.insert(impliedVolatilityIndexPoints).values({
+        underlying: kept,
+        session: oldSession,
+        asOf: oldSessionClose,
+        impliedVolatility: "0.99000000",
+        method: "atm_30d_variance_interpolated",
+        computedAt,
+      });
+
+      try {
+        await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
+
+        const points = await ivIndexPointsInRange(db, [kept, gained], oldSession, oldSession);
+        expect(points.map((point) => point.underlying).sort()).toEqual(
+          reopened ? [gained, kept] : [kept],
+        );
+        const untouched = points.find((point) => point.underlying === kept);
+        expect(untouched?.impliedVolatility).toBe("0.99000000");
+        expect(untouched?.computedAt).toEqual(computedAt);
+
+        const [run] = await db
+          .select()
+          .from(ingestionRuns)
+          .where(and(eq(ingestionRuns.source, "iv_index"), eq(ingestionRuns.session, oldSession)));
+        expect(run?.status).toBe("succeeded");
+        expect(run?.ruleVersion).toBe(2);
+      } finally {
+        await db.delete(ingestionRuns).where(eq(ingestionRuns.session, oldSession));
+        await db.delete(macroPoints).where(eq(macroPoints.date, oldSession));
+        await db.delete(candles).where(inArray(candles.ticker, [kept, gained]));
+        await db.delete(optionSeries).where(inArray(optionSeries.underlying, [kept, gained]));
+        await db.delete(optionDailyPrices).where(
+          inArray(
+            optionDailyPrices.ticker,
+            chain.map((series) => series.ticker),
+          ),
+        );
+        await db
+          .delete(impliedVolatilityIndexPoints)
+          .where(inArray(impliedVolatilityIndexPoints.underlying, [kept, gained]));
+      }
+    },
+    120_000,
+  );
+
+  it("recomputes a reopened newest session in the newest-session slot, even with the older sessions' budget elapsed (#484)", async () => {
+    const db = getDb();
+    const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+    const newestIvIndexRun = and(
+      eq(ingestionRuns.source, "iv_index"),
+      eq(ingestionRuns.session, TEST_SESSION),
+    );
+    await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
+    await db.update(ingestionRuns).set({ ruleVersion: 1 }).where(newestIvIndexRun);
+
+    const result = await ingest(db, {
+      now,
+      fetchImpl: fakeFetchAnySession(),
+      ivIndexBudgetMs: 0,
+    });
+
+    const ivIndex = result.sources.find((s) => s.source === "iv_index");
+    expect(ivIndex?.newestSessionComputed).toBe(true);
+    const runs = await db.select().from(ingestionRuns).where(newestIvIndexRun);
+    expect(runs.map((run) => [run.status, run.ruleVersion])).toEqual([["succeeded", 2]]);
+  }, 120_000);
+
   it("two concurrent invocations for the same session never both record a failed run", async () => {
     const db = getDb();
     const fetchSpy = fakeFetch(TEST_SESSION);

@@ -92,7 +92,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.21.0";
+export const ENGINE_VERSION = "0.22.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -4652,3 +4652,15 @@ New types: `ExchangeRateObservation`, `ExchangeRateReadingInput`, `ExchangeRateR
 (`ExchangeRateReadingThresholds`). Rates, averages and zones carry four decimal places, the
 precision PTAX is published with. Nothing checkpointed or persisted changes shape, so
 `ENGINE_VERSION` does not move.
+
+## Addendum: the IV index skips expiries it cannot solve; `ENGINE_VERSION` bumped to `0.22.0` (2026-12-23, #484, see ADR-0054)
+
+`impliedVolatilityIndex` (`atm_30d_variance_interpolated`) no longer brackets 30 calendar days
+with the two nearest listed expiries. On each side it walks outward from 30 days and uses the
+first expiry whose at-the-money volatility can be solved. The call and put are still the ones
+with strike nearest the forward `F`, and either counts only when its resolved strike satisfies
+`|strike / F - 1| <= 0.2`, on every expiry including the nearest and an exact 30-day one; outside
+that bound it is skipped like a series with no price. An exact 30-day expiry that solves is used
+alone; one that does not falls through to the bracket. There is no bound on how far in days an
+expiry may be. `impliedVolatility` is `null` with `iv_index_not_bracketed` when one side has no
+solvable expiry. No type changes.

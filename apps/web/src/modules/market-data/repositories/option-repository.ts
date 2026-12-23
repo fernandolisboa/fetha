@@ -1061,39 +1061,48 @@ export async function optionPricesForCycle(
     .limit(limit);
 }
 
-// `optionSeriesForUnderlyingAt` narrowed for the IV index (#334): only the tickers with a
-// visible row expiring on or before the first expiry strictly after `after`, each with every
-// one of its own rows, so a ticker's latest epoch stays the one the full read would collapse
-// to even when B3 reused it for a later cycle (ADR-0017). `buildIvIndexMarketView` checks the
-// result still brackets and falls back to the full read when it does not.
-export async function optionSeriesForUnderlyingThroughExpiryAfter(
+// `optionSeriesForUnderlyingAt` narrowed for the IV index: only the expiries with a price on
+// `session`, since no other can be solved from that session's prices (ADR-0054, #484). Every
+// strike of such an expiry is read, traded or not, and each ticker with every one of its own
+// rows, so its latest epoch stays the full read's even when B3 reused it (ADR-0017).
+export async function optionSeriesForUnderlyingPricedOn(
   db: Database,
   underlying: string,
   at: Date,
   expiryFloor: string | undefined,
-  after: string,
+  session: string,
 ): Promise<OptionSeriesEpochRow[]> {
   const visible = and(
     eq(optionSeries.underlying, underlying),
     epochAsOfCondition(at),
     ...(expiryFloor ? [gte(optionSeries.expiry, expiryFloor)] : []),
   );
-  const firstExpiryAfter = db
-    .select({ expiry: min(optionSeries.expiry) })
+  const underlyingTickers = db
+    .select({ ticker: optionSeries.ticker })
     .from(optionSeries)
-    .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, gt(optionSeries.expiry, after)));
-  const tickersThrough = db
+    .where(eq(optionSeries.underlying, underlying));
+  const pricedExpiries = db
+    .select({ expiry: optionDailyPrices.expiry })
+    .from(optionDailyPrices)
+    .where(
+      and(
+        eq(optionDailyPrices.session, session),
+        lte(optionDailyPrices.asOf, at),
+        or(isNotNull(optionDailyPrices.close), isNotNull(optionDailyPrices.average)),
+        inArray(optionDailyPrices.ticker, underlyingTickers),
+      ),
+    );
+  const tickersOfPricedExpiries = db
     .selectDistinct({ ticker: optionSeries.ticker })
     .from(optionSeries)
     .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, lte(optionSeries.expiry, sql`(${firstExpiryAfter})`)));
+    .where(and(visible, inArray(optionSeries.expiry, pricedExpiries)));
 
   return db
     .select(epochColumns)
     .from(optionSeries)
     .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, inArray(optionSeries.ticker, tickersThrough)));
+    .where(and(visible, inArray(optionSeries.ticker, tickersOfPricedExpiries)));
 }
 
 // The latest day price per ticker visible at `at`, collapsed in SQL and bounded below by the
