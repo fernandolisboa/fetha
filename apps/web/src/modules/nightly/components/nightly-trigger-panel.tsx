@@ -51,8 +51,6 @@ function relativeStrengthLine(
   switch (relativeStrength.status) {
     case "ok":
       return t.panel.relativeStrength(relativeStrength.ranked, relativeStrength.compared);
-    case "kept":
-      return t.panel.relativeStrengthKept;
     case "superseded":
       return t.panel.relativeStrengthSuperseded;
     case "deadline":

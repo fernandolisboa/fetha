@@ -1,5 +1,5 @@
 import { instantSchema } from "@fetha/contracts";
-import { engine, engineErrorCodes, relativeStrengthThresholds } from "@fetha/engine";
+import { engine, engineErrorCodes } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
 import { safeDbErrorMessage } from "@/db/pg-error";
@@ -10,7 +10,7 @@ import {
 } from "@/modules/market-data";
 
 import { RELATIVE_STRENGTH_COMPANIES } from "./record";
-import { replaceRanking, storedRankingSize } from "./repository";
+import { replaceRanking, storedSession } from "./repository";
 
 export const relativeStrengthErrors = [
   ...engineErrorCodes,
@@ -20,11 +20,12 @@ export const relativeStrengthErrors = [
 ] as const;
 export type RelativeStrengthError = (typeof relativeStrengthErrors)[number];
 
+// Only `ok` writes. `superseded`: a newer session is stored. `deadline`: no time left to start.
+export const relativeStrengthStatuses = ["ok", "deadline", "superseded", "failed"] as const;
+
 export interface RelativeStrengthOutcome {
   session: string;
-  // Only `ok` writes. `kept`: this session is already stored with enough stocks ranked. `deadline`: no time left to start.
-  // `superseded`: a newer session is stored.
-  status: "ok" | "kept" | "deadline" | "superseded" | "failed";
+  status: (typeof relativeStrengthStatuses)[number];
   compared: number;
   ranked: number;
   error: RelativeStrengthError | null;
@@ -56,11 +57,8 @@ export async function computeRelativeStrength(
   }
 
   try {
-    const stored = await storedRankingSize(db);
-    if (stored && stored.session > session) return outcome(session, { status: "superseded" });
-    if (stored?.session === session && stored.ranked >= relativeStrengthThresholds.minimumRanked) {
-      return outcome(session, { status: "kept" });
-    }
+    const stored = await storedSession(db);
+    if (stored !== null && stored > session) return outcome(session, { status: "superseded" });
 
     const trading = await tradingSessionForDate(db, session);
     if (!trading) return outcome(session, { status: "failed", error: "missing_session" });

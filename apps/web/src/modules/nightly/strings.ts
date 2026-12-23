@@ -43,7 +43,6 @@ const en = {
     fundamentalsSkipped: "Fundamentals: not run",
     relativeStrength: (ranked: number, compared: number) =>
       `Relative strength: ${String(ranked)} of ${String(compared)} stocks ranked`,
-    relativeStrengthKept: "Relative strength: already computed for this close",
     relativeStrengthSuperseded:
       "Relative strength: the stored ranking is from a newer close and was kept",
     relativeStrengthNotComputed: "Relative strength: not computed, last ranking kept",
@@ -96,7 +95,6 @@ const ptBR = {
     fundamentalsSkipped: "Fundamentos: não rodou",
     relativeStrength: (ranked: number, compared: number) =>
       `Força relativa: ${String(ranked)} de ${String(compared)} ações ordenadas`,
-    relativeStrengthKept: "Força relativa: já estava calculada para este fechamento",
     relativeStrengthSuperseded:
       "Força relativa: o ranking guardado é de um fechamento mais recente e foi mantido",
     relativeStrengthNotComputed: "Força relativa: não calculada, segue valendo o ranking anterior",

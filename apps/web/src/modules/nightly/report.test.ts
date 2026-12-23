@@ -437,23 +437,6 @@ describe("buildNightlyRunReport relative strength step", () => {
     });
   });
 
-  it("records a session already ranked as kept (#491)", () => {
-    const report = buildNightlyRunReport({
-      ...baseOutcome(),
-      relativeStrength: {
-        session: "2026-09-08",
-        status: "kept",
-        compared: 0,
-        ranked: 0,
-        error: null,
-      },
-    });
-
-    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
-      relativeStrength: { status: "kept" },
-    });
-  });
-
   it("still parses a run recorded before the step existed", () => {
     const older = Object.fromEntries(
       Object.entries(buildNightlyRunReport(baseOutcome())).filter(

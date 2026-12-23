@@ -169,7 +169,7 @@ export async function runNightlyJob(
     cotahistSucceeded(result) && result.session
       ? await computeFundamentalsSnapshot(db, { session: result.session, deadlineAt })
       : null;
-  // The relative-strength ranking of the newest session (docs/adr/0103), kept once stored.
+  // The relative-strength ranking of the newest session (docs/adr/0103).
   const relativeStrength =
     cotahistSucceeded(result) && result.session
       ? await computeRelativeStrength(db, { session: result.session, deadlineAt })

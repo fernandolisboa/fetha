@@ -126,7 +126,7 @@ describe("computeRelativeStrength", () => {
     expect(reading?.ranked.map((row) => row.ticker)).toEqual(["ZRDD3", "ZRCC11", "ZRBB3", "ZRAA4"]);
   });
 
-  it("keeps a session already stored with enough stocks ranked", async () => {
+  it("reads a stored session again, so a corrected factor reaches the ranking", async () => {
     await replaceRanking(getDb(), {
       session: last,
       reading: e2eRanking(last, "ZRAA4"),
@@ -134,17 +134,10 @@ describe("computeRelativeStrength", () => {
     });
 
     expect(await computeRelativeStrength(getDb(), { session: last })).toMatchObject({
-      status: "kept",
-    });
-  });
-
-  it("reads again a session stored with too few stocks ranked", async () => {
-    await computeRelativeStrength(getDb(), { session: last });
-
-    expect(await computeRelativeStrength(getDb(), { session: last })).toMatchObject({
       status: "ok",
       ranked: 4,
     });
+    expect((await loadRelativeStrength(getDb()))?.ranked).toHaveLength(4);
   });
 
   it("only moves forward", async () => {

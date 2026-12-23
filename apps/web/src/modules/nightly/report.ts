@@ -3,7 +3,7 @@ import { z } from "zod";
 import { safeDbErrorMessage } from "@/db/pg-error";
 import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
-import { relativeStrengthErrors } from "@/modules/relative-strength";
+import { relativeStrengthErrors, relativeStrengthStatuses } from "@/modules/relative-strength";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
 
@@ -104,7 +104,7 @@ const fundamentalsReportSchema = z.object({
 });
 
 const relativeStrengthReportSchema = z.object({
-  status: z.enum(["ok", "kept", "deadline", "superseded", "failed"]),
+  status: z.enum(relativeStrengthStatuses),
   compared: z.number().int().nonnegative(),
   ranked: z.number().int().nonnegative(),
   error: z.enum(relativeStrengthErrors).nullable(),
