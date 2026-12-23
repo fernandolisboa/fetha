@@ -554,6 +554,13 @@
       "when": 1798063953378,
       "tag": "0078_relative_strength",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798067482766,
+      "tag": "0079_exchange_rate_context",
+      "breakpoints": true
     }
   ]
 }
