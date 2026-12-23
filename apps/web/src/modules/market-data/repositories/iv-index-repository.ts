@@ -64,11 +64,20 @@ export async function deleteStaleIvIndexPoints(
 export async function markIvIndexPointsStale(
   db: Database | Transaction,
   underlying: string,
+  sessions?: readonly string[],
 ): Promise<void> {
+  if (sessions?.length === 0) {
+    return;
+  }
   await db
     .update(impliedVolatilityIndexPoints)
     .set({ stale: true })
-    .where(eq(impliedVolatilityIndexPoints.underlying, underlying));
+    .where(
+      and(
+        eq(impliedVolatilityIndexPoints.underlying, underlying),
+        sessions ? inArray(impliedVolatilityIndexPoints.session, [...sessions]) : undefined,
+      ),
+    );
 }
 
 export async function sessionsWithStaleIvIndexPoints(db: Database): Promise<string[]> {

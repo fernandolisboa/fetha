@@ -152,3 +152,8 @@ See docs/adr/0067.
 `sentiment.provider.status` gains `budget_spent`: the paid provider's rolling 24-hour budget was
 spent before the step finished. Like `rate_limited`, it is routine, not trouble for the manual
 trigger, since the next run with budget picks the deferred tickers up.
+
+## Amendment (2026-12-22, ADR-0062 addendum, #462)
+
+A source entry gains an optional `correctedRows` (`indexes` only): how many stored index levels
+differed from B3's published ones and were overwritten. The manual trigger logs it as trouble.

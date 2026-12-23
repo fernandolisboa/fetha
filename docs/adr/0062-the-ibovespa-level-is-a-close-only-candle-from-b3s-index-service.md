@@ -7,7 +7,8 @@ date: 2026-10-13
 
 ## Context
 
-COTAHIST carries no index row, so the app has no Ibovespa level: index options (`IBOVA183`,
+COTAHIST carries no index close (it does carry an `IBOV11` row, see the 2026-12-22 addendum), so
+the app has no Ibovespa level: index options (`IBOVA183`,
 market types 070/080, registry category `OPTION ON INDEX`) are ingested with their underlying set
 to `IBOV11` — the asset code B3's own registry assigns to the index (`Asst` column) — yet nothing
 prices them, `IBOV11` cannot be followed (`addToWatchlistAction` needs a candle), the series page
@@ -94,7 +95,7 @@ timeout and one retry, so a stalled B3 costs at most about 31 s per calendar yea
 normally one request of about 10 KB. Older gap sessions stop starting at 40% of `maxDurationMs`
 (`INDEXES_START_BUDGET_FRACTION`), the newest at `iv_index`'s own 60% hard stop — the split `sgs`
 uses (#298). Each session writes cumulatively from the day after the latest stored `IBOV11`
-candle (first ever: `SGS_DEFAULT_SINCE`, 2024-01-01, so the whole 2024..today history lands on the
+candle, superseded by the 2026-12-22 addendum: `indexes` now reconciles (first ever: `SGS_DEFAULT_SINCE`, 2024-01-01, so the whole 2024..today history lands on the
 first night and no backfill queue exists, unlike `iv_index`). A published date with no trading
 session is skipped and counted (`skippedRows`). The processed session's own date missing from the
 document is `pending` on the newest gap session (rows for earlier dates are still written, no
@@ -145,12 +146,48 @@ the owner call the Ibovespa.
   — another index is a new entry in the constant and a request per year, not a design change.
   Cash settlement is booked against `IBOV11`'s daily close, while B3 settles an expiring index
   option against its own settlement index for that expiry (an intraday average); the booked
-  amount can differ from the broker statement. `indexes` writes cumulatively from the day after
-  the latest stored `IBOV11` candle: a value B3 revises later, or a session that was `null` when
-  a later one had already been published, is never re-read on its own — correcting it means
-  deleting that candle row and re-running.
+  amount can differ from the broker statement. A value B3 revises
+  in a year `indexes` no longer reads is never re-read on its own (2026-12-22 addendum).
 - Sources enumerated by name (`freshness.ts`, the nightly report, the manual panel) pick up
   `indexes` from `ingestionSourceValues` unchanged.
 - The instruments registry parser (ADR-0063) now refuses an `OPTION ON INDEX` row with a blank,
   unparsable or non-positive `PricFctr` instead of ever defaulting it to 1 — a cash-settled series
   mispriced 100x is worse than one dropped and retried the next run.
+
+## Addendum: COTAHIST does carry an `IBOV11` row, and `indexes` now reconciles (2026-12-22, #462)
+
+The Context above first said COTAHIST has no index row. It has one on most sessions: `TPMERC` 010,
+`FATCOT` 100, a traded price in points that is not the index close (2026-12-21: 167,060.00 against
+a published 167,388.40). `cotahist` stored it as a stock, divided by 100, before `indexes` ran;
+`indexes` started after the latest stored `IBOV11` candle, found nothing to do and reported `ok`
+with 0 rows. In production that left 79 of the 80 stored sessions (2026-08-26 to 2026-12-21) at
+1/100 of a wrong price, and the 2024 to August 2026 history was never loaded. The only right row was
+2026-10-22, whose COTAHIST has no `IBOV11` line. No `IBOV11` IV point existed, and no user row
+referred to the index.
+
+- **`cotahist` never writes a market index.** `ingest()` drops `isMarketIndex` rows before
+  `upsertDailyCandles`; `parseCotahist` stays a faithful reader of the file.
+- **`indexes` reconciles instead of appending.** This replaces "cumulatively from the day after the
+  latest stored `IBOV11` candle" above. It reads B3's documents from the year of the earliest
+  trading session with no level of its own through the processed session's year, compares every
+  stored candle of those years with the published level, and writes only what is missing or
+  different. An index level is the only daily candle with `traded_quantity = 0`, so a row COTAHIST
+  wrote counts as missing. The first run therefore repairs the whole history from 2024-01-02 in one
+  transaction, with no deletion and no manual step; later runs read one document. A session B3
+  never publishes would keep its year being read every night (up to one request per year, in
+  parallel, and one failed document fails the source for the night, as on the first repair run,
+  until a later run succeeds); the documents and the calendar matched on all 744 sessions through 2026-12-22.
+- **A mismatch is reported.** `correctedRows` on the source's outcome and in the stored nightly
+  report (ADR-0045) counts the stored levels that differed and were overwritten, and the owner's
+  manual trigger logs it. It does not turn the run red: the value is already right when it is
+  reported. It also covers a level B3 revises within a year being read, which this ADR first listed
+  as a limitation; a revision in an earlier year is still not re-read.
+- **The IV index follows.** In the same transaction, every session whose level was written has its
+  `IBOV11` point marked stale and its `succeeded` `iv_index` run deleted, so ADR-0054's backfill
+  computes it again within its nightly budget. The run is reopened, not only the point, because a
+  spot 100 times below the strikes produced no point to mark. Only sessions whose `cotahist` and
+  `instruments` runs succeeded can be computed, so older repaired levels get no point.
+- **Computed on read, right as soon as the candles are:** the market bar, the instrument page and
+  its reading, the watchlist, the chat's asset tool, option pricing and greeks, payoff, held
+  operations and the paper portfolio's IBOV benchmark. Recorded snapshots (decisions, analyses,
+  chat answers) are never rewritten; none in production held the index.

@@ -40,6 +40,7 @@ const computeIvIndexForSessionMock = vi.mocked(computeIvIndexForSession);
 
 const TEST_SESSION = "2026-06-15";
 const STOCK_TICKER = "ZZT3";
+const LOT_QUOTED_TICKER = "ZZTL11";
 const OPTION_TICKER = "ZZTW999";
 const OPTION_ISIN = "BRZZZTOPTW01";
 
@@ -50,8 +51,15 @@ function padLeft(value: string, length: number): string {
   return value.slice(0, length).padStart(length, "0");
 }
 
-function buildCotahistFixture(session: string): Uint8Array {
-  function baseRow(tpmerc: string, ticker: string): string {
+// B3's own 2026-12-21 line for the index, re-dated to the requested session (#462).
+function ibov11CotahistLine(session: string): string {
+  const line =
+    "012026122102IBOV11      010IBOVESPA    IBO/         R$  000001670600000000167060000000016706000000001670600000000167060000000000000000000000000000000002000000000000030689000000005126904340000000000000009999123100001000000000000000BRIBOVINDM18023";
+  return line.replace("20261221", session.replaceAll("-", ""));
+}
+
+function buildCotahistFixture(session: string, withIndexLine = false): Uint8Array {
+  function baseRow(tpmerc: string, ticker: string, factor = "1"): string {
     let row = "01";
     row += session.replaceAll("-", "");
     row += "02";
@@ -80,7 +88,7 @@ function buildCotahistFixture(session: string): Uint8Array {
       row += padLeft("0", 13);
       row += "0";
       row += padRight("", 8);
-      row += padLeft("1", 7);
+      row += padLeft(factor, 7);
     }
     row += padLeft("0", 13);
     row += padRight("BRZZZTESTE01", 12);
@@ -95,7 +103,10 @@ function buildCotahistFixture(session: string): Uint8Array {
   const stock = baseRow("010", STOCK_TICKER);
   const option = baseRow("070", OPTION_TICKER);
   const trailer = padRight("9900003", 245);
-  const content = [header, stock, option, trailer].join("\r\n");
+  const indexLines = withIndexLine
+    ? [ibov11CotahistLine(session), baseRow("010", LOT_QUOTED_TICKER, "1000")]
+    : [];
+  const content = [header, stock, ...indexLines, option, trailer].join("\r\n");
   return zipSync({
     [`COTAHIST_D${session.split("-").reverse().join("")}.TXT`]: new TextEncoder().encode(content),
   });
@@ -186,6 +197,32 @@ function buildIndexYearFixture(close = "100.000,00"): string {
     return row;
   });
   return JSON.stringify({ min: null, max: null, results });
+}
+
+// Like `fakeFetch`, but B3 publishes every calendar day of the requested year, so no session is
+// left without a level.
+function fetchWithEveryIndexDay(session: string, onIndexRequest = () => {}): typeof fetch {
+  const base = fakeFetch(session);
+  return ((input: string) => {
+    if (!input.includes("indexStatisticsProxy")) {
+      return base(input);
+    }
+    onIndexRequest();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const { year } = JSON.parse(
+      Buffer.from(input.split("/").at(-1) ?? "", "base64").toString("utf8"),
+    ) as { year: string };
+    const results = Array.from({ length: 31 }, (_, index) => {
+      const day = index + 1;
+      const row: Record<string, unknown> = { day };
+      for (let month = 1; month <= 12; month += 1) {
+        const exists = day <= new Date(Date.UTC(Number(year), month, 0)).getUTCDate();
+        row[`rateValue${String(month)}`] = exists ? `1${pad(month)}.0${pad(day)},00` : null;
+      }
+      return row;
+    });
+    return Promise.resolve(new Response(JSON.stringify({ min: null, max: null, results })));
+  }) as unknown as typeof fetch;
 }
 
 const CVM_FIXTURES = path.join(import.meta.dirname, "adapters", "cvm", "fixtures");
@@ -286,7 +323,10 @@ const WINDOW_FLOOR = "2026-05-01";
 
 async function cleanup(): Promise<void> {
   const db = getDb();
-  await db.delete(candles).where(eq(candles.ticker, STOCK_TICKER));
+  await db.delete(candles).where(inArray(candles.ticker, [STOCK_TICKER, LOT_QUOTED_TICKER]));
+  await db
+    .delete(impliedVolatilityIndexPoints)
+    .where(eq(impliedVolatilityIndexPoints.underlying, "IBOV11"));
   await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, OPTION_TICKER));
   await db.delete(optionSeries).where(eq(optionSeries.isin, OPTION_ISIN));
   await db
@@ -753,6 +793,211 @@ describe("ingest", () => {
     // includes at least one weekend day across 2024..2026 that the ANBIMA calendar never lists
     // as a trading session.
     expect(indexes?.skippedRows).toBeGreaterThan(0);
+  });
+
+  it("writes no candle from COTAHIST's own IBOV11 line, and still scales another row quoted per lot (#462)", async () => {
+    const db = getDb();
+    const published = fakeFetch(TEST_SESSION);
+    const indexLineOnly = ((input: string) => {
+      if (input.includes("InstDados/SerHist")) {
+        return Promise.resolve(
+          new Response(buildCotahistFixture(TEST_SESSION, true) as unknown as BodyInit),
+        );
+      }
+      return input.includes("indexStatisticsProxy")
+        ? Promise.resolve(new Response('{"min":null,"max":null,"results":null}'))
+        : published(input);
+    }) as unknown as typeof fetch;
+
+    const result = await ingest(db, {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: indexLineOnly,
+    });
+
+    expect(result.sources.find((s) => s.source === "cotahist")?.error).toBeUndefined();
+    expect(await db.select().from(candles).where(eq(candles.ticker, "IBOV11"))).toEqual([]);
+    const [lotQuoted] = await db
+      .select()
+      .from(candles)
+      .where(eq(candles.ticker, LOT_QUOTED_TICKER));
+    expect(lotQuoted?.close).toBe("0.001080");
+  });
+
+  it("overwrites wrong IBOV11 candles on a past and on the newest session, reopens their IV index, and writes nothing on the next run (#462)", async () => {
+    const db = getDb();
+    const pastSession = "2025-03-10";
+    const correctSession = "2025-03-11";
+    const nextSession = "2026-06-16";
+    for (const session of [pastSession, correctSession, TEST_SESSION]) {
+      await ensureMonthlyPartition(db, "candles", session);
+      const isCorrect = session === correctSession;
+      const price = isCorrect ? "103011" : "1670.60";
+      await db.insert(candles).values({
+        ticker: "IBOV11",
+        timeframe: "1d",
+        session,
+        asOf: new Date(`${session}T20:00:00.000Z`),
+        open: price,
+        high: price,
+        low: price,
+        close: price,
+        tradedQuantity: isCorrect ? 0 : 30689,
+      });
+      await db.insert(impliedVolatilityIndexPoints).values({
+        underlying: "IBOV11",
+        session,
+        asOf: new Date(`${session}T20:00:00.000Z`),
+        impliedVolatility: "0.2",
+        method: "atm_30d_variance_interpolated",
+      });
+    }
+    await db.insert(ingestionRuns).values(
+      [pastSession, correctSession].map((session) => ({
+        source: "iv_index" as const,
+        session,
+        status: "succeeded" as const,
+        startedAt: new Date(`${session}T22:00:00.000Z`),
+        finishedAt: new Date(`${session}T22:01:00.000Z`),
+        rowCount: 1,
+      })),
+    );
+    const levels = () =>
+      db
+        .select({
+          session: candles.session,
+          close: candles.close,
+          quantity: candles.tradedQuantity,
+        })
+        .from(candles)
+        .where(eq(candles.ticker, "IBOV11"))
+        .orderBy(asc(candles.session));
+
+    try {
+      const first = await ingest(db, {
+        session: TEST_SESSION,
+        now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+        fetchImpl: fetchWithEveryIndexDay(TEST_SESSION),
+      });
+
+      expect(first.ok).toBe(true);
+      expect(first.sources.find((s) => s.source === "indexes")?.correctedRows).toBe(2);
+      const afterFirst = await levels();
+      expect(afterFirst[0]?.session).toBe("2024-01-02");
+      expect(afterFirst.at(-1)?.session).toBe(TEST_SESSION);
+      const closeOf = (session: string) => `1${session.slice(5, 7)}0${session.slice(8, 10)}.000000`;
+      expect(
+        afterFirst.every((row) => row.close === closeOf(row.session) && row.quantity === 0),
+      ).toBe(true);
+      const points = await db
+        .select({
+          session: impliedVolatilityIndexPoints.session,
+          stale: impliedVolatilityIndexPoints.stale,
+        })
+        .from(impliedVolatilityIndexPoints)
+        .where(eq(impliedVolatilityIndexPoints.underlying, "IBOV11"))
+        .orderBy(asc(impliedVolatilityIndexPoints.session));
+      expect(points.slice(0, 2)).toEqual([
+        { session: pastSession, stale: true },
+        { session: correctSession, stale: false },
+      ]);
+      const ivRuns = await db
+        .select({ session: ingestionRuns.session })
+        .from(ingestionRuns)
+        .where(
+          and(
+            eq(ingestionRuns.source, "iv_index"),
+            inArray(ingestionRuns.session, [pastSession, correctSession]),
+          ),
+        );
+      expect(ivRuns).toEqual([{ session: correctSession }]);
+
+      await db.delete(ingestionRuns).where(eq(ingestionRuns.source, "indexes"));
+      const second = await ingest(db, {
+        session: TEST_SESSION,
+        now: new Date(`${TEST_SESSION}T23:00:00.000Z`),
+        fetchImpl: fetchWithEveryIndexDay(TEST_SESSION),
+      });
+      const secondIndexes = second.sources.find((s) => s.source === "indexes");
+      expect(secondIndexes).toMatchObject({ skipped: false, rowCount: 0 });
+      expect(secondIndexes).not.toHaveProperty("error");
+      expect(secondIndexes).not.toHaveProperty("pending");
+      expect(secondIndexes).not.toHaveProperty("correctedRows");
+
+      let indexRequests = 0;
+      const third = await ingest(db, {
+        session: nextSession,
+        now: new Date(`${nextSession}T22:00:00.000Z`),
+        fetchImpl: fetchWithEveryIndexDay(nextSession, () => {
+          indexRequests += 1;
+        }),
+      });
+      expect(third.sources.find((s) => s.source === "indexes")?.rowCount).toBe(1);
+      expect(indexRequests).toBe(1);
+    } finally {
+      await db
+        .delete(ingestionRuns)
+        .where(inArray(ingestionRuns.session, [pastSession, correctSession, nextSession]));
+    }
+  });
+
+  it("still reports corrected levels when an older session then fails as unpublished (#462)", async () => {
+    const db = getDb();
+    await ensureMonthlyPartition(db, "candles", OLDER_SESSION);
+    await db.insert(candles).values({
+      ticker: "IBOV11",
+      timeframe: "1d",
+      session: "2026-05-04",
+      asOf: new Date("2026-05-04T20:00:00.000Z"),
+      open: "1670.60",
+      high: "1670.60",
+      low: "1670.60",
+      close: "1670.60",
+      tradedQuantity: 30689,
+    });
+    const anySession = fakeFetchAnySession();
+    const onlyMayFourth = ((input: string) =>
+      input.includes("indexStatisticsProxy")
+        ? Promise.resolve(
+            new Response(JSON.stringify({ results: [{ day: 4, rateValue5: "100.000,00" }] })),
+          )
+        : anySession(input)) as unknown as typeof fetch;
+
+    const result = await ingest(db, {
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: onlyMayFourth,
+    });
+
+    const indexes = result.sources.find((s) => s.source === "indexes");
+    expect(indexes?.error).toContain("has not published IBOV");
+    expect(indexes?.correctedRows).toBe(1);
+  }, 120_000);
+
+  it("corrects and reports a stored level B3 has since revised, in the year it reads (#462)", async () => {
+    const db = getDb();
+    const options = {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl: fakeFetch(TEST_SESSION),
+    };
+    await ingest(db, options);
+    await db
+      .update(candles)
+      .set({ open: "99000", high: "99000", low: "99000", close: "99000" })
+      .where(and(eq(candles.ticker, "IBOV11"), eq(candles.session, OLDER_SESSION)));
+    await db.delete(ingestionRuns).where(eq(ingestionRuns.source, "indexes"));
+
+    const result = await ingest(db, options);
+
+    expect(result.sources.find((s) => s.source === "indexes")).toMatchObject({
+      rowCount: 1,
+      correctedRows: 1,
+    });
+    const [row] = await db
+      .select()
+      .from(candles)
+      .where(and(eq(candles.ticker, "IBOV11"), eq(candles.session, OLDER_SESSION)));
+    expect(row?.close).toBe("100000.000000");
   });
 
   it("leaves iv_index pending for a session indexes attempted this run and did not succeed on", async () => {

@@ -12,12 +12,12 @@ import type { IndexClosePoint } from "./adapters/b3-indexes/schema";
 import { fetchCotahist } from "./adapters/cotahist/fetch";
 import { runProventos } from "./cash-distributions-source";
 import { gaps, latestSession } from "./freshness";
-import { ibovespa } from "./market-index";
+import { ibovespa, isMarketIndex } from "./market-index";
 import { withSourceLock } from "./repositories/advisory-lock";
 import {
-  latestCandle,
+  firstSessionWithoutIndexCandle,
+  reconcileIndexCandles,
   upsertDailyCandles,
-  upsertIndexCandles,
 } from "./repositories/candle-repository";
 import {
   deleteUnlistedTradingSessions,
@@ -43,7 +43,10 @@ import {
 import { ingestCvmFilings } from "./cvm-filings-source";
 import { backfillCvmFundamentals, ingestCvmFundamentals } from "./cvm-fundamentals-source";
 import { computeIvIndexForSession } from "./iv-index-compute";
-import { sessionsWithStaleIvIndexPoints } from "./repositories/iv-index-repository";
+import {
+  markIvIndexPointsStale,
+  sessionsWithStaleIvIndexPoints,
+} from "./repositories/iv-index-repository";
 import { latestMacroPointDate, upsertMacroPoints } from "./repositories/macro-repository";
 import { upsertOptionDailyPrices, upsertOptionSeries } from "./repositories/option-repository";
 import { hasListedShares, upsertListedShares } from "./repositories/listed-share-repository";
@@ -139,6 +142,9 @@ export interface SourceOutcome {
   // instruments registry's out-of-scope commodity/FX option rows) rather
   // than a write failure; only sources that can partially skip rows set it.
   skippedRows?: number;
+  // indexes only: stored levels that differed from the ones B3 publishes and were
+  // overwritten (docs/adr/0062). Absent when every stored level already matched.
+  correctedRows?: number;
   // The provider has not published this session's data yet (#216): not an
   // error, and not succeeded either, so the session stays a gap the next
   // run retries (docs/adr/0017).
@@ -519,7 +525,11 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
         throw new Error(`no trading session recorded for ${session}`);
       }
       const rows = await fetchCotahist(session, fetchImpl);
-      const stocks = rows.filter((row) => row.kind === "stock");
+      // COTAHIST lists the index as a cash-market row too, divided by its FATCOT of 100 and at a
+      // price that is not the index close: only `indexes` below writes its level (docs/adr/0062).
+      const stocks = rows
+        .filter((row) => row.kind === "stock")
+        .filter((row) => !isMarketIndex(row.ticker));
       const optionRows = rows.filter((row) => row.kind === "option");
       const candleCount = await upsertDailyCandles(db, session, trading.close, stocks);
       const optionCount = await upsertOptionDailyPrices(db, session, trading.close, optionRows);
@@ -557,8 +567,9 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // Runs after `instruments` and before `sgs` (docs/adr/0062): each calendar year touched is
   // fetched at most once per invocation, success or failure alike, so a stalled B3 is paid once
   // per year rather than once per gap session (the same per-invocation memo `cvmSnapshot` below
-  // uses for its own cumulative file). Cumulative from the day after the latest stored IBOV11
-  // candle, floored at `SGS_DEFAULT_SINCE` like every other reference series.
+  // uses for its own cumulative file). It reads from the year of the earliest session with no
+  // level of its own, so a gap or a row another source wrote is filled on the next run, and
+  // compares every stored level of those years with B3's.
   const indexYearFetches = new Map<number, Promise<IndexClosePoint[]>>();
   function fetchIndexYearMemoised(year: number): Promise<IndexClosePoint[]> {
     const existing = indexYearFetches.get(year);
@@ -571,45 +582,42 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   }
 
   const indexesSessions = await resolveSessions("indexes");
+  // Counted outside the run's own result: the levels are already corrected when an older session
+  // then fails as unpublished, and the report must still say so.
+  let correctedIndexRows = 0;
   const indexesRun = async (session: string): Promise<RunResult> => {
-    const latest = await latestCandle(db, ibovespa.ticker);
-    const from = resolveSgsFromDate(latest?.session);
-    if (from > session) {
-      return 0;
-    }
-    const fromYear = Number(from.slice(0, 4));
+    const from = await firstSessionWithoutIndexCandle(db, ibovespa.ticker, session);
+    const fromYear = Number((from ?? session).slice(0, 4));
     const toYear = Number(session.slice(0, 4));
     const years = Array.from({ length: toYear - fromYear + 1 }, (_, index) => fromYear + index);
     const bodies = await Promise.all(years.map((year) => fetchIndexYearMemoised(year)));
-    const points = bodies
-      .flat()
-      .filter((point) => point.date >= from && point.date <= session)
-      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    const points = bodies.flat().filter((point) => point.date <= session);
 
-    const sessionCloses = await sessionClosesFrom(db, from);
-    const closeByDate = new Map(sessionCloses.map((row) => [row.date, row.close]));
-    const asOfBySession = new Map<string, Date>();
-    let skippedRows = 0;
-    const writable: IndexClosePoint[] = [];
-    for (const point of points) {
-      const close = closeByDate.get(point.date);
-      if (!close) {
-        // A published date the ANBIMA calendar never lists as a trading session is a
-        // calendar discrepancy worth seeing in the report, like the registry's own skips
-        // (ADR-0062), not a write.
-        skippedRows += 1;
-        continue;
-      }
-      asOfBySession.set(point.date, close);
-      writable.push(point);
-    }
+    const firstDate = `${String(fromYear)}-01-01`;
+    const sessionCloses = await sessionClosesFrom(db, firstDate);
+    const asOfBySession = new Map(sessionCloses.map((row) => [row.date, row.close]));
+    // A published date the ANBIMA calendar never lists as a trading session is a calendar
+    // discrepancy worth seeing in the report, like the registry's own skips (ADR-0062), not a
+    // write. Only the dates this run was missing count, so an old one is not reported every night.
+    const skippedRows = points.filter(
+      (point) => !asOfBySession.has(point.date) && point.date >= (from ?? session),
+    ).length;
+    const levels = points.filter((point) => asOfBySession.has(point.date));
 
-    const rowCount = await withSourceLock(db, "cotahist", (tx) =>
-      upsertIndexCandles(tx, writable, ibovespa.ticker, asOfBySession),
-    );
+    // A session whose level changed gets its IV index again (docs/adr/0054): the point computed
+    // from the old level goes stale, and one the old level never produced needs the session's
+    // run reopened, since nothing stale would.
+    const { written, corrected } = await withSourceLock(db, "cotahist", async (tx) => {
+      const reconciled = await reconcileIndexCandles(tx, levels, ibovespa.ticker, asOfBySession);
+      await markIvIndexPointsStale(tx, ibovespa.ticker, reconciled.written);
+      await deleteSucceededRuns(tx, "iv_index", reconciled.written);
+      return reconciled;
+    });
+    correctedIndexRows += corrected.length;
+    const rowCount = written.length;
 
     const published = points.some((point) => point.date === session);
-    if (published || session < from) {
+    if (published || from === null) {
       return { rowCount, skippedRows };
     }
     // The processed session's own date is missing from its year's file: not yet published
@@ -638,7 +646,10 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
     ivIndexHardStopAt,
   );
   const indexesResult = {
-    outcome: mergeOutcomes("indexes", [indexesOlderResult.outcome, indexesNewestResult.outcome]),
+    outcome: {
+      ...mergeOutcomes("indexes", [indexesOlderResult.outcome, indexesNewestResult.outcome]),
+      ...(correctedIndexRows > 0 ? { correctedRows: correctedIndexRows } : {}),
+    },
     okSessions: [...indexesOlderResult.okSessions, ...indexesNewestResult.okSessions],
   };
 
