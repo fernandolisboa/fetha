@@ -8,10 +8,11 @@ import { and, eq, gte, lte } from "drizzle-orm";
 
 import { getDb } from "@/db/client";
 import { user } from "@/modules/auth/schema";
-import { candles, tradingSessions } from "@/modules/market-data/schema";
+import { candles, optionDailyPrices, tradingSessions } from "@/modules/market-data/schema";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
 import { upsertTradingSessions } from "@/modules/market-data/repositories/calendar-repository";
+import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
 import { WatchlistRepository } from "@/modules/watchlist";
 
 let currentUser: CurrentUser | null = null;
@@ -828,6 +829,164 @@ describe("createBacktestRunAction", () => {
     });
 
     expect(result).toEqual({ status: "error", error: "archived" });
+  });
+});
+
+describe("startBacktestRun with option history starting after the candles", () => {
+  // Older than any other file's rows, so the price planted here is the table's global minimum.
+  const sessions = businessDays(10, 1980, 3, 3);
+  const firstOptionSession = sessions[4] ?? "";
+  const optionTicker = "ZQACC100";
+
+  afterEach(async () => {
+    const db = getDb();
+    await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, optionTicker));
+    await db
+      .delete(candles)
+      .where(and(eq(candles.ticker, TICKER), lte(candles.session, sessions.at(-1) ?? "")));
+    await db
+      .delete(tradingSessions)
+      .where(
+        and(
+          gte(tradingSessions.date, sessions[0] ?? ""),
+          lte(tradingSessions.date, sessions.at(-1) ?? ""),
+        ),
+      );
+  });
+
+  async function seedMarket(): Promise<void> {
+    const db = getDb();
+    await upsertTradingSessions(
+      db,
+      sessions.map((date) => ({
+        date,
+        open: `${date}T13:00:00.000Z`,
+        close: `${date}T20:00:00.000Z`,
+      })),
+    );
+    const close = decimalString("10.00");
+    for (const session of sessions) {
+      await upsertDailyCandles(db, session, new Date(`${session}T20:00:00.000Z`), [
+        {
+          kind: "stock",
+          session,
+          ticker: TICKER,
+          open: close,
+          high: close,
+          low: close,
+          average: close,
+          close,
+          trades: 10,
+          tradedQuantity: 1000,
+        },
+      ]);
+    }
+    await ensureMonthlyPartition(db, "option_daily_prices", firstOptionSession);
+    await db.insert(optionDailyPrices).values({
+      ticker: optionTicker,
+      session: firstOptionSession,
+      asOf: new Date(`${firstOptionSession}T20:00:00.000Z`),
+      right: "call",
+      strike: "10",
+      expiry: sessions.at(-1) ?? "",
+      average: "1",
+      close: "1",
+      trades: 1,
+      tradedQuantity: 100,
+    });
+  }
+
+  async function startRun(strategyDefinition: StrategyDefinition, from: string, to: string) {
+    vi.resetModules();
+    const { startBacktestRun, startBacktestRunInputSchema } = await import("./start-run");
+    const { RiskProfileRepository } = await import("@/modules/portfolio");
+    const { StrategiesRepository } = await import("@/modules/strategies");
+    const { BacktestRunRepository } = await import("./backtest-run-repository");
+
+    const db = getDb();
+    const email = uniqueEmail("option-history");
+    createdEmails.push(email);
+    const owner = await insertBareUser(email);
+    currentUser = owner;
+    await new RiskProfileRepository(db, owner).declare({
+      declaredCapital: centavos(500_000_00),
+      limits: {
+        maxLossPerOperation: decimalString("0.02"),
+        maxExposurePerOperation: decimalString("0.1"),
+        maxOpenOperations: 3,
+        maxPremiumBought: decimalString("0.05"),
+      },
+    });
+    await new WatchlistRepository(db, owner).add(TICKER);
+    const strategy = await new StrategiesRepository(db, owner).createWithVersion(
+      strategyDefinition,
+    );
+    const result = await startBacktestRun(
+      startBacktestRunInputSchema.parse({
+        strategyId: strategy.id,
+        strategyVersionId: strategy.versions[0]?.id,
+        universe: [TICKER],
+        from,
+        to,
+        initialCapital: 500_000_00,
+        limits: "warn",
+        costModel: "b3_default",
+        walkForwardWindowSessions: 63,
+      }),
+    );
+    const runs = await new BacktestRunRepository(db, owner).listMineForStrategy(strategy.id);
+    return { result, periods: runs.map((run) => run.period) };
+  }
+
+  function longCall(): StrategyDefinition {
+    return {
+      ...definition(),
+      structureId: "long-call",
+      strikes: [{ kind: "moneyness", percent: decimalString("0") }],
+      expiry: { kind: "business_days", min: 20, max: 60 },
+    };
+  }
+
+  function stockWithIvRank(): StrategyDefinition {
+    return {
+      ...definition(),
+      entry: {
+        kind: "compare",
+        left: { kind: "indicator", indicator: { kind: "iv_rank", lookbackSessions: 63 } },
+        comparator: "<",
+        right: { kind: "constant", value: decimalString("50") },
+      },
+    };
+  }
+
+  it.each([
+    ["an option-leg strategy at the first option price", longCall, firstOptionSession],
+    [
+      "a stock strategy with iv_rank at the first option price",
+      stockWithIvRank,
+      firstOptionSession,
+    ],
+    ["a stock strategy without iv_rank at the first candle", definition, sessions[0]],
+  ])("starts %s", async (_, strategyDefinition, expectedFrom) => {
+    await seedMarket();
+
+    const { result, periods } = await startRun(
+      strategyDefinition(),
+      sessions[0] ?? "",
+      sessions.at(-1) ?? "",
+    );
+
+    expect(result.status).toBe("ok");
+    expect(periods).toEqual([{ from: expectedFrom, to: sessions.at(-1) }]);
+  });
+
+  it("refuses an option strategy asked for a period wholly before the first option price", async () => {
+    await seedMarket();
+
+    const { result, periods } = await startRun(longCall(), sessions[0] ?? "", sessions[3] ?? "");
+
+    expect(result).toEqual({ status: "error", error: "invalid" });
+    expect(periods).toEqual([]);
   });
 });
 

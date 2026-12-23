@@ -151,3 +151,8 @@ the other nine. Item 3's table is corrected and extended:
 - Consequence: the per-recipe backtest integration test's sideways scenario moved from an
   IV-agnostic market to a rising-IV one, since every sideways recipe now needs IV rank ≥ 50 to
   enter.
+
+## Addendum: the two years are a ceiling (2026-12-23, #492)
+
+Every recipe has option legs, so its backtest, and the check made before copying it, start no earlier
+than the first stored option price (ADR-0017 addendum on the daily candles since 2024-01-02).

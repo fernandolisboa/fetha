@@ -15,12 +15,15 @@ import { getDb } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { forCurrentUser, withAuthenticatedAction } from "@/modules/auth";
 import {
+  backtestCandleBounds,
   DEFAULT_WALK_FORWARD_WINDOW,
   reportHref,
+  resolveStructure,
   startBacktestRun,
+  StructureNotFoundError,
   type StartBacktestRunError,
 } from "@/modules/backtests";
-import { candleSessionBoundsInRange, isMarketIndex } from "@/modules/market-data";
+import { isMarketIndex } from "@/modules/market-data";
 import { getCurrentRiskProfile } from "@/modules/portfolio";
 import {
   createStrategyAction,
@@ -137,9 +140,24 @@ async function startRecipe(
 
   const to = todaySaoPauloDate();
   const from = yearsBefore(to, RECIPE_BACKTEST_YEARS);
-  // Checked before anything is written: a ticker with no candle in the window
-  // can never start a run, and each retry would leave another strategy.
-  if (!(await candleSessionBoundsInRange(getDb(), [ticker], { from, to }))) {
+  const structure = await resolveStructure(getDb(), recipeDefinition.structureId).catch(
+    (error: unknown) => {
+      if (error instanceof StructureNotFoundError) return null;
+      throw error;
+    },
+  );
+  if (!structure) {
+    return { status: "error", error: "invalid" };
+  }
+  // Checked before anything is written: a ticker with no candle in the window since option
+  // prices began can never start a run, and each retry would leave another strategy.
+  const bounds = await backtestCandleBounds(
+    getDb(),
+    { definition: recipeDefinition, structure },
+    [ticker],
+    { from, to },
+  );
+  if (!bounds) {
     return { status: "error", error: "no_data" };
   }
 

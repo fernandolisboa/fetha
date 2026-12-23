@@ -138,6 +138,17 @@ function parseDailyQuotationLine(
   return null;
 }
 
+export function cashQuotationSession(line: string): string | undefined {
+  if (slice(line, RECORD_TYPE) !== "01" || !CASH_MARKET_TYPES.has(slice(line, MARKET_TYPE))) {
+    return undefined;
+  }
+  return toIsoDate(slice(line, REFERENCE_DATE));
+}
+
+export function isTrailerLine(line: string): boolean {
+  return slice(line, RECORD_TYPE) === "99";
+}
+
 export function parseCotahist(content: string, expectedSession?: string): CotahistRow[] {
   const rows: CotahistRow[] = [];
   const lines = content.split(/\r?\n/).filter((line) => line.length > 0);
