@@ -1,0 +1,529 @@
+{
+  "groups": [
+    {
+      "id": "trend",
+      "title": { "en": "Direction and trend", "pt": "Direção e tendência" }
+    },
+    {
+      "id": "reversion",
+      "title": { "en": "Excess and reversion", "pt": "Excesso e reversão" }
+    },
+    {
+      "id": "levels",
+      "title": { "en": "Levels and chart figures", "pt": "Níveis e figuras no gráfico" }
+    },
+    {
+      "id": "volatility",
+      "title": { "en": "Volatility and options", "pt": "Volatilidade e opções" }
+    },
+    {
+      "id": "context",
+      "title": { "en": "Value and context", "pt": "Valor e contexto" }
+    }
+  ],
+  "techniques": [
+    {
+      "id": "moving-averages",
+      "group": "trend",
+      "name": { "en": "Moving averages (SMA, EMA)", "pt": "Médias móveis (SMA, EMA)" },
+      "howItWorks": {
+        "en": "The average of the latest prices smooths out the noise. Price above the average suggests an uptrend; below it, a downtrend. The EMA gives more weight to recent prices.",
+        "pt": "A média dos últimos preços suaviza o ruído. Preço acima da média sugere tendência de alta; abaixo, de baixa. A EMA dá mais peso aos preços recentes."
+      },
+      "coverage": ["stocks", "exchange-rates", "forex"],
+      "planned": false,
+      "where": {
+        "en": "SMA: asset reading, dollar and euro pages, and the Forex module's strategies. SMA and EMA: strategy editor and chat",
+        "pt": "SMA: leitura do ativo, páginas do dólar e do euro e estratégias do módulo Forex. SMA e EMA: editor de estratégias e chat"
+      },
+      "evidence": {
+        "en": "On PTAX from 1999 to 2026, only the dollar's uptrend had any edge, small and only over the next 5 rates. It may be chance, and it has almost vanished since 2017. On stocks, Fetha has not measured it on its own yet.",
+        "pt": "Na PTAX de 1999 a 2026, só a tendência de alta do dólar teve alguma vantagem, pequena e só nas 5 cotações seguintes. Pode ser acaso, e quase sumiu desde 2017. Em ações, o Fetha ainda não mediu a técnica em separado."
+      },
+      "sources": [],
+      "indicators": ["sma", "ema"],
+      "chartReadings": []
+    },
+    {
+      "id": "adx",
+      "group": "trend",
+      "name": { "en": "ADX", "pt": "ADX" },
+      "howItWorks": {
+        "en": "Measures how strong the trend is, from 0 to 100, without saying whether it points up or down. Low values suggest a market without a clear direction.",
+        "pt": "Mede a força da tendência, de 0 a 100, sem dizer se ela é de alta ou de baixa. Valores baixos sugerem um mercado sem direção clara."
+      },
+      "coverage": ["stocks", "forex"],
+      "planned": false,
+      "where": {
+        "en": "Chat and the Forex module's strategies",
+        "pt": "Chat e estratégias do módulo Forex"
+      },
+      "evidence": {
+        "en": "Fetha has not measured it on its own yet.",
+        "pt": "O Fetha ainda não mediu a técnica em separado."
+      },
+      "sources": [],
+      "indicators": ["adx"],
+      "chartReadings": []
+    },
+    {
+      "id": "relative-strength-momentum",
+      "group": "trend",
+      "name": {
+        "en": "Relative strength (12-month momentum)",
+        "pt": "Força relativa (momentum de 12 meses)"
+      },
+      "howItWorks": {
+        "en": "Ranks stocks by their return over the last 12 months, leaving out the latest one. The bet is that the strongest keep ahead for a few more months.",
+        "pt": "Ordena as ações pelo retorno dos últimos 12 meses, sem contar o mais recente. A aposta é que as mais fortes continuem na frente por mais alguns meses."
+      },
+      "coverage": [],
+      "planned": true,
+      "evidence": {
+        "en": "It worked on American stocks. In Brazil, one study from 1995 to 2017 found no significant gain in the full strategy, only in the stocks that had risen the most; another, from 2000 to 2020, found returns above the Ibovespa's, except in the 2008 crisis.",
+        "pt": "Funcionou em ações americanas. No Brasil, um estudo de 1995 a 2017 não achou ganho significativo na estratégia completa, só nas ações que mais tinham subido; outro, de 2000 a 2020, achou retorno acima do Ibovespa, menos na crise de 2008."
+      },
+      "sources": [
+        {
+          "label": "Jegadeesh e Titman (1993)",
+          "url": "https://econpapers.repec.org/RePEc:bla:jfinan:v:48:y:1993:i:1:p:65-91"
+        },
+        { "label": "Grincho (2018)", "url": "https://run.unl.pt/handle/10362/49551" },
+        {
+          "label": "Leite (2022)",
+          "url": "https://repositorio.ufu.br/handle/123456789/35341"
+        }
+      ],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "macd",
+      "group": "trend",
+      "name": { "en": "MACD", "pt": "MACD" },
+      "howItWorks": {
+        "en": "Follows the difference between a short and a long moving average. When that difference crosses its own average, the trend may be turning.",
+        "pt": "Acompanha a diferença entre uma média curta e uma longa. Quando essa diferença cruza a própria média, a tendência pode estar virando."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "Fetha has not measured it. It is a variation of moving averages, which Fetha already computes.",
+        "pt": "O Fetha não mediu. É uma variação das médias móveis, que o Fetha já calcula."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "ichimoku",
+      "group": "trend",
+      "name": { "en": "Ichimoku", "pt": "Ichimoku" },
+      "howItWorks": {
+        "en": "Draws five lines, most of them midpoints between highs and lows. Two of them form a cloud, read as support or resistance and as the side of the trend.",
+        "pt": "Traça cinco linhas, a maioria com pontos médios entre máximas e mínimas. Duas delas formam uma nuvem, lida como suporte ou resistência e como lado da tendência."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "Fetha has not measured it.",
+        "pt": "O Fetha não mediu."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "rsi",
+      "group": "reversion",
+      "name": { "en": "RSI", "pt": "IFR (RSI)" },
+      "howItWorks": {
+        "en": "Compares recent rises with recent falls, from 0 to 100. Above 70 the price has risen a lot in a short time; below 30 it has fallen a lot. Some expect a correction from there.",
+        "pt": "Compara as altas com as baixas recentes, de 0 a 100. Acima de 70, o preço subiu muito em pouco tempo; abaixo de 30, caiu muito. Há quem espere uma correção a partir daí."
+      },
+      "coverage": ["stocks", "forex"],
+      "planned": false,
+      "where": {
+        "en": "Asset reading, strategy editor, chat and the Forex module's strategies",
+        "pt": "Leitura do ativo, editor de estratégias, chat e estratégias do módulo Forex"
+      },
+      "evidence": {
+        "en": "Fetha has not measured it on its own yet.",
+        "pt": "O Fetha ainda não mediu a técnica em separado."
+      },
+      "sources": [],
+      "indicators": ["rsi"],
+      "chartReadings": []
+    },
+    {
+      "id": "bollinger-bands",
+      "group": "reversion",
+      "name": { "en": "Bollinger bands", "pt": "Bandas de Bollinger" },
+      "howItWorks": {
+        "en": "Draws a band around a moving average, usually two standard deviations to each side. Touching the edge means the price has moved away from the average more than usual.",
+        "pt": "Traça uma faixa em volta de uma média móvel, em geral de dois desvios-padrão para cada lado. Tocar a borda quer dizer que o preço se afastou da média mais do que o normal."
+      },
+      "coverage": ["stocks", "forex"],
+      "planned": false,
+      "where": {
+        "en": "Chat and the Forex module's strategies",
+        "pt": "Chat e estratégias do módulo Forex"
+      },
+      "evidence": {
+        "en": "Fetha has not measured it on its own yet.",
+        "pt": "O Fetha ainda não mediu a técnica em separado."
+      },
+      "sources": [],
+      "indicators": ["bollinger_upper", "bollinger_lower"],
+      "chartReadings": []
+    },
+    {
+      "id": "stochastic",
+      "group": "reversion",
+      "name": { "en": "Stochastic", "pt": "Estocástico" },
+      "howItWorks": {
+        "en": "Shows where the price stands between the low and the high of the period. Near the high it is read as stretched; near the low, as beaten down.",
+        "pt": "Mostra onde o preço está entre a mínima e a máxima do período. Perto da máxima, é lido como esticado; perto da mínima, como castigado."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "Fetha has not measured it. It resembles the RSI, which Fetha already computes, but reaches the extremes more often.",
+        "pt": "O Fetha não mediu. É parecido com o IFR, que o Fetha já calcula, mas chega aos extremos com mais frequência."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "pairs-trading",
+      "group": "reversion",
+      "name": { "en": "Pairs (long & short)", "pt": "Pares (long & short)" },
+      "howItWorks": {
+        "en": "Two assets that usually move together drift apart. You buy the one that lagged and sell short the one that ran ahead, betting they come back together.",
+        "pt": "Dois ativos que costumam andar juntos se afastam. Você compra o que ficou para trás e vende a descoberto o que disparou, apostando que voltem a se aproximar."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "A study on the São Paulo exchange from 2005 to 2012 reported an excess return of 16.38% a year. It requires selling short.",
+        "pt": "Um estudo com ações da Bovespa de 2005 a 2012 relatou retorno excedente de 16,38% ao ano. Exige vender a descoberto."
+      },
+      "sources": [
+        {
+          "label": "Caldeira e Moura (2013)",
+          "url": "https://ideas.repec.org/a/brf/journl/v11y2013i1p49-80.html"
+        }
+      ],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "support-and-resistance",
+      "group": "levels",
+      "name": { "en": "Support and resistance", "pt": "Suporte e resistência" },
+      "howItWorks": {
+        "en": "Price zones where the market has already turned more than once. Below the price, the zone is a support, where a fall may stop; above it, a resistance, where a rise may stop.",
+        "pt": "Faixas de preço onde o mercado já virou mais de uma vez. Abaixo do preço, a faixa é um suporte, onde a queda pode parar; acima, uma resistência, onde a alta pode parar."
+      },
+      "coverage": ["stocks", "exchange-rates"],
+      "planned": false,
+      "where": {
+        "en": "Chart and Chart readings on the asset page, dollar and euro pages, and chat",
+        "pt": "Gráfico e Leituras do gráfico na página do ativo, páginas do dólar e do euro, e chat"
+      },
+      "evidence": {
+        "en": "No difference from an ordinary day, both on the 100 most traded B3 assets (2024 to 2026) and on PTAX (1999 to 2026).",
+        "pt": "Sem diferença para um dia comum, tanto nos 100 ativos mais negociados da B3 (2024 a 2026) quanto na PTAX (1999 a 2026)."
+      },
+      "sources": [],
+      "lessonId": "chart-methods-and-evidence",
+      "indicators": [],
+      "chartReadings": ["support_test", "resistance_test"]
+    },
+    {
+      "id": "breakout",
+      "group": "levels",
+      "name": { "en": "Breakout (Donchian)", "pt": "Rompimento (Donchian)" },
+      "howItWorks": {
+        "en": "The price closes above the high or below the low of the previous 20 sessions. The bet is that it keeps going the same way.",
+        "pt": "O preço fecha acima da máxima ou abaixo da mínima dos 20 pregões anteriores. A aposta é que ele continue para o mesmo lado."
+      },
+      "coverage": ["stocks", "forex"],
+      "planned": false,
+      "where": {
+        "en": "Chart readings on the asset page, chat and the Forex module's strategies",
+        "pt": "Leituras do gráfico na página do ativo, chat e estratégias do módulo Forex"
+      },
+      "evidence": {
+        "en": "No difference from an ordinary day on the 100 most traded B3 assets (2024 to 2026).",
+        "pt": "Sem diferença para um dia comum nos 100 ativos mais negociados da B3 (2024 a 2026)."
+      },
+      "sources": [],
+      "lessonId": "chart-methods-and-evidence",
+      "indicators": ["donchian_high", "donchian_low"],
+      "chartReadings": ["breakout_up", "breakout_down"]
+    },
+    {
+      "id": "fibonacci",
+      "group": "levels",
+      "name": { "en": "Fibonacci", "pt": "Fibonacci" },
+      "howItWorks": {
+        "en": "After a strong move, the price would tend to give back between 38% and 62% of it before resuming its course.",
+        "pt": "Depois de um movimento forte, o preço tenderia a devolver entre 38% e 62% dele antes de retomar o rumo."
+      },
+      "coverage": ["stocks"],
+      "planned": false,
+      "where": {
+        "en": "Chart readings on the asset page, and chat",
+        "pt": "Leituras do gráfico na página do ativo, e chat"
+      },
+      "evidence": {
+        "en": "No difference from an ordinary day on the 100 most traded B3 assets (2024 to 2026).",
+        "pt": "Sem diferença para um dia comum nos 100 ativos mais negociados da B3 (2024 a 2026)."
+      },
+      "sources": [],
+      "lessonId": "chart-methods-and-evidence",
+      "indicators": [],
+      "chartReadings": ["upswing_retracement", "downswing_retracement"]
+    },
+    {
+      "id": "reversal-figures",
+      "group": "levels",
+      "name": {
+        "en": "Head and shoulders, double top and bottom",
+        "pt": "Ombro-cabeça-ombro, topo e fundo duplos"
+      },
+      "howItWorks": {
+        "en": "Drawings formed by two or three tops or troughs in a row, which would mark the end of a trend once the price crosses the line through the troughs between the tops, or through the tops between the troughs.",
+        "pt": "Desenhos formados por dois ou três topos ou fundos seguidos, que marcariam o fim de uma tendência quando o preço cruza a linha que passa pelos fundos entre os topos, ou pelos topos entre os fundos."
+      },
+      "coverage": ["stocks"],
+      "planned": false,
+      "where": {
+        "en": "Chart readings on the asset page, and chat",
+        "pt": "Leituras do gráfico na página do ativo, e chat"
+      },
+      "evidence": {
+        "en": "No difference from an ordinary day on the 100 most traded B3 assets (2024 to 2026).",
+        "pt": "Sem diferença para um dia comum nos 100 ativos mais negociados da B3 (2024 a 2026)."
+      },
+      "sources": [],
+      "lessonId": "chart-methods-and-evidence",
+      "indicators": [],
+      "chartReadings": [
+        "head_and_shoulders",
+        "inverse_head_and_shoulders",
+        "double_top",
+        "double_bottom"
+      ]
+    },
+    {
+      "id": "candle-patterns",
+      "group": "levels",
+      "name": {
+        "en": "Candle patterns (hammer, engulfing)",
+        "pt": "Padrões de candle (martelo, engolfo)"
+      },
+      "howItWorks": {
+        "en": "The shape of one to three candles in a row would show that the price is about to turn.",
+        "pt": "O formato de um a três candles seguidos indicaria que o preço está prestes a virar."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "In a study of large American stocks, it generally made no profit.",
+        "pt": "Em um estudo com grandes ações americanas, em geral não deu lucro."
+      },
+      "sources": [
+        {
+          "label": "Marshall, Young e Rose",
+          "url": "https://econpapers.repec.org/RePEc:ris:jofitr:0834"
+        }
+      ],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "volume-profile",
+      "group": "levels",
+      "name": { "en": "Volume by price", "pt": "Volume por preço" },
+      "howItWorks": {
+        "en": "Shows at which prices the most was traded. Prices with a lot of trading are read as areas where the market tends to stop.",
+        "pt": "Mostra em que preços mais se negociou. Preços com muitos negócios são lidos como regiões onde o mercado tende a parar."
+      },
+      "coverage": [],
+      "planned": false,
+      "evidence": {
+        "en": "It needs trades from within the day, which Fetha does not have.",
+        "pt": "Precisa dos negócios de dentro do dia, que o Fetha não tem."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "atr",
+      "group": "volatility",
+      "name": { "en": "ATR", "pt": "ATR" },
+      "howItWorks": {
+        "en": "The average range of one day, in the asset's own price. It helps set how far to place a stop.",
+        "pt": "A amplitude média de um dia, no preço do próprio ativo. Ajuda a definir a que distância colocar o stop."
+      },
+      "coverage": ["stocks", "forex"],
+      "planned": false,
+      "where": {
+        "en": "Asset reading, strategy editor, chat and the Forex module's strategies",
+        "pt": "Leitura do ativo, editor de estratégias, chat e estratégias do módulo Forex"
+      },
+      "evidence": {
+        "en": "It describes how much the price moves. It does not predict the direction.",
+        "pt": "Descreve quanto o preço anda. Não prevê a direção."
+      },
+      "sources": [],
+      "indicators": ["atr"],
+      "chartReadings": []
+    },
+    {
+      "id": "implied-volatility",
+      "group": "volatility",
+      "name": {
+        "en": "Implied volatility and IV rank",
+        "pt": "Volatilidade implícita e IV rank"
+      },
+      "howItWorks": {
+        "en": "The movement built into option prices. The IV rank says whether it is high or low for the asset's own history, that is, whether its options are expensive or cheap.",
+        "pt": "A oscilação embutida no preço das opções. O IV rank diz se ela está alta ou baixa para o histórico do próprio ativo, ou seja, se as opções estão caras ou baratas."
+      },
+      "coverage": ["options"],
+      "planned": false,
+      "where": {
+        "en": "Asset reading, option page, strategy editor and chat. The IV rank only appears with enough history without gaps",
+        "pt": "Leitura do ativo, página da opção, editor de estratégias e chat. O IV rank só aparece com histórico suficiente e sem falhas"
+      },
+      "evidence": {
+        "en": "It shows whether the option is expensive against its own past. It does not say where the price goes.",
+        "pt": "Mostra se a opção está cara em relação ao próprio histórico. Não diz para onde o preço vai."
+      },
+      "sources": [],
+      "lessonId": "implied-volatility-and-iv-rank",
+      "indicators": ["iv_rank"],
+      "chartReadings": []
+    },
+    {
+      "id": "greeks-and-probability",
+      "group": "volatility",
+      "name": { "en": "Greeks and chance of profit", "pt": "Gregas e chance de lucro" },
+      "howItWorks": {
+        "en": "How much an option reacts to the price, to time and to volatility, and the chance of the operation ending in profit at expiry.",
+        "pt": "Quanto uma opção reage ao preço, ao tempo e à volatilidade, e a chance de a operação terminar no lucro no vencimento."
+      },
+      "coverage": ["options"],
+      "planned": false,
+      "where": {
+        "en": "Suggestions and chat. The operations on the asset page show only the chance of profit; the portfolio, only the greeks",
+        "pt": "Sugestões e chat. As operações na página do ativo mostram só a chance de lucro; a carteira, só as gregas"
+      },
+      "evidence": {
+        "en": "It is a pricing model's calculation, not a forecast.",
+        "pt": "É conta de um modelo de preços, não previsão."
+      },
+      "sources": [],
+      "lessonId": "delta-and-gamma",
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "expected-range",
+      "group": "volatility",
+      "name": { "en": "Expected price range", "pt": "Faixa esperada de preço" },
+      "howItWorks": {
+        "en": "Projects the recent movement over the next days to estimate how far the price usually goes, up or down. Against the options' implied volatility, it helps judge whether the premium is expensive.",
+        "pt": "Projeta a oscilação recente para os próximos dias e estima até onde o preço costuma ir, para cima ou para baixo. Comparada com a volatilidade implícita, ajuda a avaliar se o prêmio está caro."
+      },
+      "coverage": [],
+      "planned": true,
+      "evidence": {
+        "en": "The size of a move is easier to predict than its direction. The HAR model did well in its original study, and on PTAX, combining it with implied volatility improved the forecast.",
+        "pt": "O tamanho do movimento é mais previsível que a direção. O modelo HAR foi bem no estudo original e, na PTAX, combiná-lo com a volatilidade implícita melhorou a previsão."
+      },
+      "sources": [
+        {
+          "label": "Corsi (2009)",
+          "url": "https://econpapers.repec.org/RePEc:oup:jfinec:v:7:y:2009:i:2:p:174-196"
+        },
+        {
+          "label": "Scalioni (2026)",
+          "url": "https://repositorio.ufu.br/handle/123456789/49406"
+        }
+      ],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "fundamental-analysis",
+      "group": "context",
+      "name": { "en": "Fundamental analysis", "pt": "Análise fundamentalista" },
+      "howItWorks": {
+        "en": "Looks at the company's profit, debt and price. The Magic Formula, for instance, ranks first the companies that are cheap and profitable at once.",
+        "pt": "Olha lucro, dívida e preço da empresa. A Magic Formula, por exemplo, põe na frente as empresas baratas e rentáveis ao mesmo tempo."
+      },
+      "coverage": ["stocks"],
+      "planned": false,
+      "where": {
+        "en": "Fundamentals tab on the watchlist, asset page and chat",
+        "pt": "Aba Fundamentos da Watchlist, página do ativo e chat"
+      },
+      "evidence": {
+        "en": "Fetha has not measured it. It is for horizons of months or years, not for next week.",
+        "pt": "O Fetha não mediu. Serve para horizontes de meses ou anos, não para a semana que vem."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "real-exchange-rate",
+      "group": "context",
+      "name": {
+        "en": "Real exchange rate and interest differential",
+        "pt": "Câmbio real e diferença de juros"
+      },
+      "howItWorks": {
+        "en": "Takes the inflation of both countries out of the exchange rate and compares their interest rates, to tell whether the dollar is expensive or cheap against its own past.",
+        "pt": "Desconta do câmbio a inflação dos dois países e compara as taxas de juros, para dizer se o dólar está caro ou barato em relação ao próprio histórico."
+      },
+      "coverage": [],
+      "planned": true,
+      "evidence": {
+        "en": "It is for horizons of months or years. In a classic study, economic models did no better than guessing that the rate stays where it is.",
+        "pt": "Serve para horizontes de meses ou anos. Em um estudo clássico, modelos econômicos não foram melhores que o palpite de que o câmbio fica onde está."
+      },
+      "sources": [{ "label": "Meese e Rogoff (1985)", "url": "https://www.nber.org/papers/w1732" }],
+      "indicators": [],
+      "chartReadings": []
+    },
+    {
+      "id": "news-and-sentiment",
+      "group": "context",
+      "name": { "en": "News and sentiment", "pt": "Notícias e sentimento" },
+      "howItWorks": {
+        "en": "Sorts the company's filings and the news about it as positive, neutral or negative.",
+        "pt": "Classifica os comunicados da empresa e as notícias sobre ela como positivos, neutros ou negativos."
+      },
+      "coverage": ["stocks"],
+      "planned": false,
+      "where": {
+        "en": "Sentiment panel on the asset page, and chat",
+        "pt": "Painel Sentimento na página do ativo, e chat"
+      },
+      "evidence": {
+        "en": "It gives context. It is not a forecast.",
+        "pt": "Dá contexto. Não é previsão."
+      },
+      "sources": [],
+      "indicators": [],
+      "chartReadings": []
+    }
+  ]
+}
