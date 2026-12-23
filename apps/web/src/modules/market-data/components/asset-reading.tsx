@@ -90,7 +90,7 @@ function ReadingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="border-line-soft grid gap-1 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+    <div className="border-line-soft grid gap-1 border-t py-3 first:border-t-0 first:pt-0 @md:grid-cols-[180px_minmax(0,1fr)] @md:gap-4">
       <dt className="flex flex-col gap-1">
         <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
           {name}
@@ -227,7 +227,7 @@ export function AssetReadingPanel({
       <p className="text-muted-foreground text-xs">
         {strings.subtitle(displaySession(reading.session))}
       </p>
-      <dl className="flex flex-col">
+      <dl className="@container flex flex-col">
         {trendRow(reading, isIndex)}
         {momentumRow(reading)}
         {/* The range row is ATR, computed from the synthetic open=high=low=close
