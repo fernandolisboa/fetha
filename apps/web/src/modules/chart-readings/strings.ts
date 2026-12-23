@@ -26,6 +26,7 @@ const en = {
     shortHistory: (sessions: number) =>
       `Not enough history yet: ${String(sessions)} sessions are needed.`,
     nothing: "No reading at the last close.",
+    allTechniques: "See every technique",
     state: { started: "Started this session", holding: "Holding", drawn: "Drawing only" },
     history: { show: "See the history", hide: "Hide the history" },
     names: {
@@ -202,6 +203,7 @@ const ptBR: typeof en = {
     shortHistory: (sessions) =>
       `Ainda não há histórico suficiente: são precisos ${String(sessions)} pregões.`,
     nothing: "Nenhuma leitura no último fechamento.",
+    allTechniques: "Ver todas as técnicas",
     state: { started: "Começou neste pregão", holding: "Valendo", drawn: "Só no desenho" },
     history: { show: "Ver o histórico", hide: "Esconder o histórico" },
     names: {
