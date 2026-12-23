@@ -65,12 +65,12 @@ describe("the candle chart's wiring", () => {
     ]);
   });
 
-  it("anchors the axis on the last future session and ends the opening view there", () => {
+  it("anchors the axis on the last future session and opens past it, with room for the names", () => {
     const chart = draw({ ahead });
     const anchor = chart.series.find((series) => series.options.visible === false);
 
     expect(anchor?.setData).toHaveBeenCalledExactlyOnceWith([{ time: anchorTime, value: 0 }]);
-    expect(chart.setVisibleLogicalRange).toHaveBeenCalledExactlyOnceWith({ from: 0, to: 2 });
+    expect(chart.setVisibleLogicalRange).toHaveBeenCalledExactlyOnceWith({ from: 0, to: 3 });
   });
 
   it("lets a line marked for it stretch the price scale, and no other", () => {

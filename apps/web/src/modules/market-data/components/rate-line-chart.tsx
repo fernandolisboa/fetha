@@ -14,7 +14,7 @@ import type { ExchangeRateLevel, ExchangeRateReadingThresholds } from "@fetha/en
 
 import type { ExpectedRangeLine } from "../expected-range-projection";
 import { t } from "../strings";
-import { formatAxisRate } from "./chart-formats";
+import { AXIS_TITLES_FROM_PX, axisTitleRoom, formatAxisRate } from "./chart-formats";
 import { anchorTimeAxis } from "./price-series";
 
 export interface RatePoint {
@@ -39,8 +39,6 @@ export const averageColors: Record<AverageLength, `--${string}`> = {
 
 const OPENING_RATES = 250;
 const PRICE_FORMAT = { type: "custom", minMove: 0.0001, formatter: formatAxisRate } as const;
-// Narrower than this, the names on the price axis cover the line: only the rates stay.
-const AXIS_TITLES_FROM_PX = 560;
 const NO_AVERAGES: RateAverage[] = [];
 const NO_LEVELS: RateLevel[] = [];
 const NO_LINES: ExpectedRangeLine[] = [];
@@ -109,9 +107,9 @@ export function RateLineChart({
     anchorTimeAxis(chart, ahead);
     const total = points.length + ahead.length;
     if (exchangeRate && (ahead.length > 0 || total > OPENING_RATES)) {
-      chart
-        .timeScale()
-        .setVisibleLogicalRange({ from: Math.max(0, total - OPENING_RATES), to: total - 1 });
+      const from = Math.max(0, total - OPENING_RATES);
+      const room = ahead.length > 0 ? axisTitleRoom(total - from, container.clientWidth) : 0;
+      chart.timeScale().setVisibleLogicalRange({ from, to: total - 1 + room });
     }
 
     chartRef.current = { chart, rates: series };
@@ -148,7 +146,7 @@ export function RateLineChart({
     });
     const projected = expectedLines.map((expected) => {
       const series = chart.addSeries(LineSeries, {
-        color: resolvedToken("--greek-delta"),
+        color: resolvedToken("--ink"),
         lineWidth: 1,
         lineStyle: expected.dashed ? LineStyle.Dashed : LineStyle.Solid,
         priceFormat: PRICE_FORMAT,

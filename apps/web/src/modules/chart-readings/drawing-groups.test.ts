@@ -30,7 +30,7 @@ describe("visibleDrawings", () => {
 
     expect(visibleDrawings(drawings, ["expected_range"], false)).toEqual([drawing("levels")]);
     expect(chartDrawingGroups.at(-1)).toBe("expected_range");
-    expect(chartDrawingColors.expected_range).toBe("--greek-delta");
+    expect(chartDrawingColors.expected_range).toBe("--ink");
   });
 
   it("draws nothing on the nominal price", () => {

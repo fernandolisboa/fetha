@@ -63,7 +63,7 @@ describe("expectedRangeDrawings", () => {
       id: "narrow",
       group: "expected_range",
       points,
-      color: "--greek-delta",
+      color: "--ink",
       dashed: false,
       width: 1,
       title: null,

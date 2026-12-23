@@ -118,24 +118,8 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                 />
               )}
             </Panel>
-          </div>
 
-          {points.length > 0 && (
-            <div className="flex min-w-0 flex-col gap-[14px]">
-              <Panel
-                title={labels.reading.title}
-                subtitle={
-                  reading?.date
-                    ? labels.reading.subtitle(formatSessionDate(reading.date))
-                    : undefined
-                }
-              >
-                {reading ? (
-                  <ExchangeRateReadingPanel reading={reading} pair={pair} />
-                ) : (
-                  <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
-                )}
-              </Panel>
+            {points.length > 0 && (
               <Panel
                 title={t.expectedRange.title}
                 subtitle={
@@ -151,7 +135,22 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                   ahead={sessionsAhead}
                 />
               </Panel>
-            </div>
+            )}
+          </div>
+
+          {points.length > 0 && (
+            <Panel
+              title={labels.reading.title}
+              subtitle={
+                reading?.date ? labels.reading.subtitle(formatSessionDate(reading.date)) : undefined
+              }
+            >
+              {reading ? (
+                <ExchangeRateReadingPanel reading={reading} pair={pair} />
+              ) : (
+                <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
+              )}
+            </Panel>
           )}
         </div>
       </div>

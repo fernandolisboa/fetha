@@ -46,10 +46,10 @@ function Bands({ bands, source }: { bands: ExpectedRangeBand[]; source: Expected
       {bands.map((band) => (
         <div
           key={band.deviations}
-          className="flex flex-wrap items-baseline justify-between gap-x-2"
+          className="flex flex-wrap items-baseline justify-between gap-x-2 @3xl:flex-col"
         >
           <dt className="text-muted-foreground text-xs">{bandLabel(band.deviations)}</dt>
-          <dd className="ml-auto text-right font-mono tabular-nums">
+          <dd className="ml-auto text-right font-mono tabular-nums @3xl:ml-0 @3xl:text-left">
             {keepCurrencyTogether(bandText(band, source))}
           </dd>
         </div>
@@ -94,7 +94,7 @@ function Record({
   return (
     <Section title={labels.record.title}>
       {period ? (
-        <Table className="text-xs">
+        <Table className="text-xs @3xl:max-w-md">
           <caption className="text-muted-foreground caption-bottom pt-1 text-left text-xs">
             {period}
           </caption>
@@ -156,24 +156,28 @@ export function ExpectedRangePanel({
     return <p className="text-muted-foreground text-sm">{missingSentence(range, source)}</p>;
   }
   return (
-    <div className="flex flex-col gap-3 text-[13px]">
+    <div className="@container flex flex-col gap-3 text-[13px]">
       <p>{labels.lead[source]}</p>
       {outdatedFrom && (
         <p className="text-muted-foreground text-xs">{outdatedSentence(outdatedFrom)}</p>
       )}
 
-      {range.horizons.map(({ horizon, bands }) => {
-        const until = untilDate(horizon, ahead, source);
-        return (
-          <div key={horizon} className="border-line-soft flex flex-col gap-1 border-t pt-3">
-            <h3 className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <span className="font-medium">{horizonHeading(horizon, source)}</span>
-              {until && <span className="text-muted-foreground text-xs font-normal">{until}</span>}
-            </h3>
-            <Bands bands={bands} source={source} />
-          </div>
-        );
-      })}
+      <div className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-3 @3xl:gap-x-6">
+        {range.horizons.map(({ horizon, bands }) => {
+          const until = untilDate(horizon, ahead, source);
+          return (
+            <div key={horizon} className="border-line-soft flex flex-col gap-1 border-t pt-3">
+              <h3 className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="font-medium">{horizonHeading(horizon, source)}</span>
+                {until && (
+                  <span className="text-muted-foreground text-xs font-normal">{until}</span>
+                )}
+              </h3>
+              <Bands bands={bands} source={source} />
+            </div>
+          );
+        })}
+      </div>
       <p className="text-muted-foreground text-xs">{labels.events[source]}</p>
 
       {source === "asset" && <Options range={range} source={source} />}

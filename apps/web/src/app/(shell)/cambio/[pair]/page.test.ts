@@ -139,7 +139,7 @@ describe("the reading of an exchange-rate page", () => {
     ]);
   });
 
-  it("shows the expected range under the reading and draws it on the chart", async () => {
+  it("shows the expected range under the chart and draws it on the chart", async () => {
     stored(300);
     loadSessionsAhead.mockResolvedValueOnce({
       ahead: Array.from(
@@ -151,7 +151,7 @@ describe("the reading of an exchange-rate page", () => {
 
     const html = await render("USDBRL");
 
-    expect(html.indexOf("Faixa esperada")).toBeGreaterThan(html.indexOf("Médias e suportes"));
+    expect(html.indexOf("Faixa esperada")).toBeLessThan(html.indexOf("Médias e suportes"));
     for (const said of ["Em 5 cotações", "2 em cada 3 vezes", "eleições e decisões de juros"]) {
       expect(html).toContain(said);
     }

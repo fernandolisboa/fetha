@@ -19,7 +19,7 @@ export const chartDrawingColors = {
   retracement: "--greek-gamma",
   head_and_shoulders: "--greek-vega",
   double: "--greek-theta",
-  expected_range: "--greek-delta",
+  expected_range: "--ink",
 } as const satisfies Record<ChartDrawingGroup, `--${string}`>;
 
 export function visibleDrawings(

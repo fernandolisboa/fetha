@@ -61,7 +61,7 @@ describe("the legend of the exchange-rate chart", () => {
     const html = legend([], 0, true);
 
     expect(html).toContain("Faixa esperada");
-    expect(html).toContain("var(--greek-delta)");
+    expect(html).toContain("var(--ink)");
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(legend([], 0)).not.toContain("Faixa esperada");
   });

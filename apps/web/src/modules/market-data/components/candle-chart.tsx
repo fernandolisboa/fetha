@@ -14,7 +14,12 @@ import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
 import type { ChartMode } from "../chart-mode";
-import { formatAxisVolume, openingRange } from "./chart-formats";
+import {
+  AXIS_TITLES_FROM_PX,
+  axisTitleRoom,
+  formatAxisVolume,
+  openingRange,
+} from "./chart-formats";
 import {
   anchorTimeAxis,
   PRICE_FORMAT,
@@ -36,8 +41,6 @@ export interface CandleDrawing {
 
 const NO_DRAWINGS: CandleDrawing[] = [];
 const NO_SESSIONS: SessionDate[] = [];
-// Narrower than this, the names on the price axis cover the candles: only the prices stay.
-const AXIS_TITLES_FROM_PX = 560;
 
 export function CandleChart({
   candles,
@@ -92,7 +95,9 @@ export function CandleChart({
     anchorTimeAxis(chart, ahead);
     const range = openingRange(candles.length, container.clientWidth, ahead.length);
     if (range) {
-      chart.timeScale().setVisibleLogicalRange(range);
+      const room =
+        ahead.length > 0 ? axisTitleRoom(range.to - range.from + 1, container.clientWidth) : 0;
+      chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to + room });
     }
 
     chartRef.current = chart;

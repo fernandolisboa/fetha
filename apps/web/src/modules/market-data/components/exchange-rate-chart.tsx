@@ -39,9 +39,7 @@ export function ExchangeRateChart({
         color: averageColors[length],
       })),
     ...(levels.length > 0 ? [{ id: "levels", label: labels.levels, color: "--muted" }] : []),
-    ...(expected
-      ? [{ id: "expected_range", label: labels.expectedRange, color: "--greek-delta" }]
-      : []),
+    ...(expected ? [{ id: "expected_range", label: labels.expectedRange, color: "--ink" }] : []),
   ];
   const visibleAverages = useMemo(
     () => averages.filter(({ length }) => !hidden.includes(String(length))),

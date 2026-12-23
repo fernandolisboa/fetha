@@ -30,6 +30,15 @@ export function openingRange(
   return { from: Math.max(0, total - shown), to: total - 1 };
 }
 
+// Narrower than this, the names on the price axis cover the drawing: only the prices stay.
+export const AXIS_TITLES_FROM_PX = 560;
+const AXIS_TITLE_PX = 90;
+
+// Empty bars after the last session, so the names on the price axis don't cover what is drawn there.
+export function axisTitleRoom(shown: number, width: number): number {
+  return width >= AXIS_TITLES_FROM_PX ? Math.ceil((shown * AXIS_TITLE_PX) / width) : 0;
+}
+
 // A canvas resolves neither color-mix() nor var(): takes a resolved 6-digit hex token.
 export function withOpacity(hex: string, opacity: number): string {
   const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));

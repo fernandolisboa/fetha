@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  axisTitleRoom,
   formatAxisPrice,
   formatAxisRate,
   formatAxisVolume,
@@ -43,6 +44,16 @@ describe("openingRange", () => {
     [500, 0, null],
   ])("keeps the same room on %i candles at %i px with 20 sessions ahead", (count, width, range) => {
     expect(openingRange(count, width, 20)).toEqual(range);
+  });
+});
+
+describe("axisTitleRoom", () => {
+  it.each([
+    [130, 780, 15],
+    [250, 1200, 19],
+    [93, 559, 0],
+  ])("leaves room for the names beside %i bars on a %i px chart", (shown, width, room) => {
+    expect(axisTitleRoom(shown, width)).toBe(room);
   });
 });
 

@@ -55,12 +55,12 @@ describe("the rate chart's wiring", () => {
     ]);
   });
 
-  it("anchors the axis on the last future date and ends the opening view there", () => {
+  it("anchors the axis on the last future date and opens past it, with room for the names", () => {
     const chart = draw({ ahead });
     const anchor = chart.series.find((series) => series.options.visible === false);
 
     expect(anchor?.setData).toHaveBeenCalledExactlyOnceWith([{ time: anchorTime, value: 0 }]);
-    expect(chart.setVisibleLogicalRange).toHaveBeenCalledExactlyOnceWith({ from: 0, to: 2 });
+    expect(chart.setVisibleLogicalRange).toHaveBeenCalledExactlyOnceWith({ from: 0, to: 3 });
   });
 
   it("counts the expected range in the price scale, and leaves the levels out of it", () => {

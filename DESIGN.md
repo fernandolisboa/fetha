@@ -261,10 +261,11 @@ three series tokens separate every pair under colour-vision deficiency (ADR-0023
 tokens are the same in every theme and never stand for gain, loss or risk.
 
 The expected range (ADR-0102) is one more group, last in the legend, on by default and remembered
-like the others: four 1px `--greek-delta` lines from the last close through 5, 10 and 20 sessions
+like the others: four 1px `--ink` lines from the last close through 5, 10 and 20 sessions
 ahead, the narrow range solid and the wide one dashed, with no axis title. It is the one drawing
 that does change the price scale, so that it is never cut. The time axis holds the future sessions
-whether or not it is shown, and the opening view counts them among its candles. The exchange-rate
+whether or not it is shown, and the opening view counts them among its candles. From 560px of chart up it
+also leaves empty room after them, so the names on the price axis cover none of the lines. The exchange-rate
 chart draws the same four lines under a "Faixa esperada" legend entry; the Ibovespa's does not.
 
 The exchange-rate chart (ADR-0101) keeps the PTAX in `--chart-stroke` and draws over it 1px
