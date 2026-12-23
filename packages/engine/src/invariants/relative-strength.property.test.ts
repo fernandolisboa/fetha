@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { Candle, MarketView, RelativeStrength } from "../api";
+import type { Candle, CorporateActionFactor, MarketView, RelativeStrength } from "../api";
 import { computeRelativeStrength } from "../internal/relative-strength/relative-strength";
 import { candle, chartView, sessionAt, weekdayCalendar } from "../test/chart-fixture";
 
@@ -20,6 +20,23 @@ const stretches = fc.array(
 );
 const market = fc.array(stretches, { minLength: 1, maxLength: 5 });
 const tickerAt = (i: number): string => `TST${String(i)}3`;
+
+// Announced only after the reading, though its ex-date may fall inside the window.
+const laterFactor = fc.record({
+  exDate: fc.integer({ min: 1, max: calendar.length - 1 }),
+  announced: fc.integer({ min: s + 1, max: calendar.length - 1 }),
+  factor: fc.constantFrom("0.1", "0.5", "2", "10"),
+});
+
+const factorOf = (
+  ticker: string,
+  later: { exDate: number; announced: number; factor: string },
+): CorporateActionFactor => ({
+  ticker,
+  exDate: sessionAt(calendar, later.exDate).date,
+  asOf: sessionAt(calendar, later.announced).open,
+  factor: later.factor as CorporateActionFactor["factor"],
+});
 
 const candlesOf = (ticker: string, prices: readonly (number | null)[], scale = 1): Candle[] =>
   calendar.flatMap((session, i) => {
@@ -49,14 +66,15 @@ const momentums = (reading: RelativeStrength) =>
 describe("relativeStrength invariants", () => {
   it("never looks ahead", () => {
     fc.assert(
-      fc.property(market, (prices) => {
+      fc.property(market, laterFactor, (prices, later) => {
         const tickers = prices.map((_, i) => tickerAt(i));
         const view = viewOf(prices);
         const past = {
           ...view,
           candles: view.candles.filter((c) => c.asOf <= sessionAt(calendar, s).close),
         };
-        expect(ignoringDrops(read(view, tickers))).toEqual(ignoringDrops(read(past, tickers)));
+        const future = { ...view, corporateActions: [factorOf(tickerAt(0), later)] };
+        expect(ignoringDrops(read(future, tickers))).toEqual(ignoringDrops(read(past, tickers)));
       }),
       { numRuns: 30 },
     );

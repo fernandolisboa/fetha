@@ -32,7 +32,8 @@ declare const console: { log(text: string): void };
 
 // ADR-0103's study, on data outside the repository: run it with
 // `RELATIVE_STRENGTH_STUDY=<dir> pnpm --filter @fetha/engine calibrate relative-strength`, the
-// directory holding the gunzipped COTAHIST file and NEFIN's two monthly factor files.
+// directory holding `cotahist-stocks.json`, built as ADR-0103's Source paragraph describes, and
+// NEFIN's two monthly factor files.
 const directory = process.env.RELATIVE_STRENGTH_STUDY;
 
 const HORIZONS = [21, 63, 126] as const;
@@ -52,6 +53,8 @@ const PERIODS = [
   ["2010-2016", 2010, 2016],
   ["2017 on", 2017, 9999],
 ] as const;
+// NEFIN's files start in 2001, so their first period is shorter than the study's.
+const nefinLabel = (period: string): string => (period === "1998-2009" ? "2001-2009" : period);
 
 type CandleRow = [date: string, open: string, high: string, low: string, close: string];
 type StocksFile = {
@@ -337,7 +340,7 @@ function nefinTable(): string {
         const values = within(months, from, to).map((m) => m.wml);
         return [
           weighting,
-          period,
+          nefinLabel(period),
           String(values.length),
           ...edgeAndT(values, 0),
           percent(values.filter((v) => v > 0).length / values.length, 1),
