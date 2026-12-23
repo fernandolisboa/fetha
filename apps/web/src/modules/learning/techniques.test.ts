@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { indicatorKinds, techniqueState } from "@fetha/contracts";
 import { chartReadingKinds } from "@fetha/engine";
 
+import { relativeStrengthRecord } from "@/modules/relative-strength";
+
 import { getLesson } from "./catalog";
 import { techniqueCount, techniqueGroups } from "./techniques";
 
@@ -88,6 +90,20 @@ describe("the technique list", () => {
     for (const text of texts) {
       expect(text.en.trim()).not.toBe("");
       expect(text.pt.trim()).not.toBe("");
+    }
+  });
+});
+
+describe("the relative strength technique", () => {
+  it.each(["en", "pt"] as const)("quotes the same record as the screens, in %s", (locale) => {
+    const text = techniques.find((technique) => technique.id === "relative-strength-momentum")
+      ?.evidence[locale];
+    const { strongestEdgePoints, strongestBeatShare, fromYear, toYear, failureYears } =
+      relativeStrengthRecord;
+    const edge = locale === "en" ? strongestEdgePoints.replace(",", ".") : strongestEdgePoints;
+
+    for (const figure of [edge, strongestBeatShare, fromYear, toYear, ...failureYears]) {
+      expect(text).toContain(String(figure));
     }
   });
 });

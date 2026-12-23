@@ -77,11 +77,15 @@
         "en": "Ranks stocks by their return over the last 12 months, leaving out the latest one. The bet is that the strongest keep ahead for a few more months.",
         "pt": "Ordena as ações pelo retorno dos últimos 12 meses, sem contar o mais recente. A aposta é que as mais fortes continuem na frente por mais alguns meses."
       },
-      "coverage": [],
-      "planned": true,
+      "coverage": ["stocks"],
+      "planned": false,
+      "where": {
+        "en": "Relative strength tab of the watchlist page, asset page and chat",
+        "pt": "Aba Força relativa da Watchlist, página do ativo e chat"
+      },
       "evidence": {
-        "en": "It worked on American stocks. In Brazil, one study from 1995 to 2017 found no significant gain in the full strategy, only in the stocks that had risen the most; another, from 2000 to 2020, found returns above the Ibovespa's, except in the 2008 crisis.",
-        "pt": "Funcionou em ações americanas. No Brasil, um estudo de 1995 a 2017 não achou ganho significativo na estratégia completa, só nas ações que mais tinham subido; outro, de 2000 a 2020, achou retorno acima do Ibovespa, menos na crise de 2008."
+        "en": "Fetha measured it on B3 from 1999 to 2026: over the following month, the strongest third returned 0.37 percentage points more than the average, and one of its stocks landed in the better-performing half the following month 51% of the time, close to a coin toss. The figures are without dividends, costs or taxes. It failed in 2009 and 2016. Studies on Brazil disagree.",
+        "pt": "O Fetha mediu na B3, de 1999 a 2026: no mês seguinte, o terço das mais fortes rendeu 0,37 ponto percentual a mais que a média, e uma ação dele ficou na metade que mais rendeu no mês seguinte em 51% das vezes, quase cara ou coroa. São números sem dividendos, custos nem impostos. Falhou em 2009 e 2016. Os estudos sobre o Brasil divergem."
       },
       "sources": [
         {

@@ -64,6 +64,7 @@ beforeEach(() => {
       errors: [],
     },
     fundamentals: null,
+    relativeStrength: null,
     radar: null,
     chartReadings: null,
     analysisScoring: {

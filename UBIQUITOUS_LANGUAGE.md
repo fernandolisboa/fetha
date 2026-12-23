@@ -752,6 +752,8 @@ The set of instruments a backtest run evaluates the strategy over. The radar's u
 is a different, global set: the liquid optionable underlyings it reads nightly.
 The sentiment universe (ADR-0065) is a third set: the watched tickers plus up to 40 underlyings the
 radar found in its last five read sessions.
+Relative strength compares a fourth set: the 100 most traded companies, one share or unit each
+(ADR-0103).
 _Avoid_: watchlist (that is the live list), basket
 
 **Cost model**:
@@ -913,6 +915,14 @@ How far a daily price usually goes over the next 5, 10 or 20 sessions, at 1 and 
 recent volatility, around the last price (ADR-0102). Never which way. Computed by the engine and
 shown with its _record_: how often the later price ended inside, on the same series.
 _Avoid_: forecast, target, "previsão", "alvo"
+
+**Relative strength** (pt-BR: _Força relativa_):
+How one stock's twelve-month momentum, the latest month left out, compares with that of the other
+stocks ranked with it: its rank, the third it falls in (strongest, middle, weakest) and the group's
+median (ADR-0103). Its twelve-month momentum is the return from 252 to 21 sessions ago, and is not the
+asset reading's _momentum_ label (RSI 14). A comparison among stocks, not with an index, and not a
+forecast. Computed by the engine.
+_Avoid_: RSI/IFR (another thing: an indicator of one price alone), "aposta", "recomendação"
 
 **Greeks**:
 The sensitivities of an option's fair value: delta, gamma, theta, vega, rho. Computed per leg and

@@ -23,7 +23,9 @@ the user's own provider token, refreshed only while the app is in use. Each exch
 shows the PTAX's moving averages, trend, supports and resistances, with what was found to have
 followed them since 1999. Each asset and exchange-rate page also shows the expected range: how far
 the price usually goes in the next 5, 10 and 20 sessions or rates, never which way, with what that
-range has shown in the past, on the screen and on the chart.
+range has shown in the past, on the screen and on the chart. Each night the most traded stocks are
+ranked by twelve-month momentum (relative strength), shown on the start page and on each asset page
+with what the technique has shown.
 
 ### 2. Engine
 

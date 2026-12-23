@@ -41,6 +41,12 @@ const en = {
     fundamentalsKept: "Fundamentals: not computed, last snapshot kept",
     fundamentalsSuperseded: "Fundamentals: the stored snapshot is from a newer close and was kept",
     fundamentalsSkipped: "Fundamentals: not run",
+    relativeStrength: (ranked: number, compared: number) =>
+      `Relative strength: ${String(ranked)} of ${String(compared)} stocks ranked`,
+    relativeStrengthSuperseded:
+      "Relative strength: the stored ranking is from a newer close and was kept",
+    relativeStrengthNotComputed: "Relative strength: not computed, last ranking kept",
+    relativeStrengthSkipped: "Relative strength: not run",
     evaluationErrors: (count: number) => `${countFormatterEn.format(count)} evaluation errors`,
     scoringErrors: (count: number) => `${countFormatterEn.format(count)} scoring errors`,
   },
@@ -87,6 +93,12 @@ const ptBR = {
     fundamentalsSuperseded:
       "Fundamentos: o retrato guardado é de um fechamento mais recente e foi mantido",
     fundamentalsSkipped: "Fundamentos: não rodou",
+    relativeStrength: (ranked: number, compared: number) =>
+      `Força relativa: ${String(ranked)} de ${String(compared)} ações ordenadas`,
+    relativeStrengthSuperseded:
+      "Força relativa: o ranking guardado é de um fechamento mais recente e foi mantido",
+    relativeStrengthNotComputed: "Força relativa: não calculada, segue valendo o ranking anterior",
+    relativeStrengthSkipped: "Força relativa: não rodou",
     evaluationErrors: (count: number) => `${countFormatterPtBR.format(count)} erros na avaliação`,
     scoringErrors: (count: number) => `${countFormatterPtBR.format(count)} erros na pontuação`,
   },

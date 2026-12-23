@@ -19,7 +19,7 @@ import {
   type Result,
   type TruncationReport,
 } from "../../api";
-import { collectionTruncationReport } from "../batch-truncation";
+import { unlistedTickerReports } from "../batch-truncation";
 import { positivePriceError } from "../candle-series";
 import { tradingCalendar } from "../data-window";
 import { PROBABILITY_SCALE, RATIO_SCALE, parseDecimal, toDecimalString } from "../decimal";
@@ -82,7 +82,7 @@ export function computeChartReadingOutcomes(
     priceJumps.push(...series.value.priceJumps);
     truncated.push(...series.value.truncated);
   }
-  truncated.push(...unlistedTickers({ view, tickers, at }));
+  truncated.push(...unlistedTickerReports(view, tickers, at));
 
   return {
     ok: true,
@@ -219,20 +219,4 @@ function occurrencesOf(
       })),
     ),
   );
-}
-
-// The listed tickers' own drops come with their series.
-function unlistedTickers({ view, tickers, at }: ChartReadingOutcomesInput): TruncationReport[] {
-  const { candles, corporateActions } = view;
-  return [
-    ...collectionTruncationReport(candles, tickerOf, (c) => c.asOf, "candles", tickers, at),
-    ...collectionTruncationReport(
-      corporateActions,
-      tickerOf,
-      (f) => f.asOf,
-      "corporateActions",
-      tickers,
-      at,
-    ),
-  ].filter((report) => report.reason === "unreferenced_instrument");
 }

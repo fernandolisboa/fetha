@@ -3,6 +3,7 @@ import { z } from "zod";
 import { safeDbErrorMessage } from "@/db/pg-error";
 import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
+import { relativeStrengthErrors, relativeStrengthStatuses } from "@/modules/relative-strength";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
 
@@ -102,6 +103,13 @@ const fundamentalsReportSchema = z.object({
   error: z.enum(fundamentalsSnapshotErrors).nullable(),
 });
 
+const relativeStrengthReportSchema = z.object({
+  status: z.enum(relativeStrengthStatuses),
+  compared: z.number().int().nonnegative(),
+  ranked: z.number().int().nonnegative(),
+  error: z.enum(relativeStrengthErrors).nullable(),
+});
+
 const radarReportSchema = z.object({
   status: z.enum(["ok", "pending", "failed"]),
   universe: z.number().int().nonnegative(),
@@ -148,6 +156,8 @@ const completedReportSchema = z.object({
   sentiment: sentimentReportSchema.optional(),
   // Absent from runs recorded before #409.
   fundamentals: fundamentalsReportSchema.nullable().optional(),
+  // Absent from runs recorded before #491.
+  relativeStrength: relativeStrengthReportSchema.nullable().optional(),
   radar: radarReportSchema.nullable(),
   // Absent from runs recorded before #454.
   chartReadings: chartReadingsReportSchema.nullable().optional(),
@@ -250,6 +260,14 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
           companies: outcome.fundamentals.companies,
           computed: outcome.fundamentals.computed,
           error: outcome.fundamentals.error,
+        }
+      : null,
+    relativeStrength: outcome.relativeStrength
+      ? {
+          status: outcome.relativeStrength.status,
+          compared: outcome.relativeStrength.compared,
+          ranked: outcome.relativeStrength.ranked,
+          error: outcome.relativeStrength.error,
         }
       : null,
     radar: outcome.radar

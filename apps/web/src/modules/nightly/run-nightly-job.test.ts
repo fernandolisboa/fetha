@@ -16,6 +16,7 @@ const scoreDueResearchMock = vi.hoisted(() => vi.fn());
 const evaluatePlanSignalsMock = vi.hoisted(() => vi.fn());
 const evaluateRebalancesMock = vi.hoisted(() => vi.fn());
 const computeFundamentalsSnapshotMock = vi.hoisted(() => vi.fn());
+const computeRelativeStrengthMock = vi.hoisted(() => vi.fn());
 const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
 const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
@@ -37,6 +38,9 @@ vi.mock("@/modules/sentiment", () => ({ runSentimentJob: runSentimentJobMock }))
 vi.mock("@/modules/plans", () => ({ evaluatePlanSignals: evaluatePlanSignalsMock }));
 vi.mock("@/modules/fundamentals", () => ({
   computeFundamentalsSnapshot: computeFundamentalsSnapshotMock,
+}));
+vi.mock("@/modules/relative-strength", () => ({
+  computeRelativeStrength: computeRelativeStrengthMock,
 }));
 vi.mock("@/modules/radar", () => ({
   scanRadar: scanRadarMock,
@@ -97,6 +101,7 @@ describe("runNightlyJob", () => {
         errors: 0,
       }),
     );
+    computeRelativeStrengthMock.mockReset();
     computeFundamentalsSnapshotMock
       .mockReset()
       .mockImplementation((_db: unknown, input: { session: string }) =>
@@ -729,6 +734,44 @@ describe("runNightlyJob", () => {
       computed: 2,
       error: null,
     });
+  });
+
+  it("ranks relative strength on the newest session between fundamentals and the radar (#491)", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: ["2026-09-09"],
+      ok: true,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 10 }],
+    });
+    computeRelativeStrengthMock.mockResolvedValue({ status: "ok" });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    const { deadlineAt } = evaluateSignalsMock.mock.calls[0]?.[2] as { deadlineAt: number };
+    expect(computeRelativeStrengthMock).toHaveBeenCalledWith(fakeDb, {
+      session: "2026-09-09",
+      deadlineAt,
+    });
+    const order = computeRelativeStrengthMock.mock.invocationCallOrder[0] ?? 0;
+    expect(order).toBeGreaterThan(computeFundamentalsSnapshotMock.mock.invocationCallOrder[0] ?? 0);
+    expect(order).toBeLessThan(scanRadarMock.mock.invocationCallOrder[0] ?? 0);
+    expect(outcome.relativeStrength).toEqual({ status: "ok" });
+  });
+
+  it("skips relative strength when cotahist failed (#491)", async () => {
+    ingestMock.mockResolvedValue({
+      session: "2026-09-09",
+      okSessions: [],
+      ok: false,
+      sources: [{ source: "cotahist", skipped: false, rowCount: 0, error: "boom" }],
+    });
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    expect(computeRelativeStrengthMock).not.toHaveBeenCalled();
+    expect(outcome.relativeStrength).toBeNull();
   });
 
   it("skips the fundamentals snapshot when cotahist failed", async () => {

@@ -3,7 +3,12 @@ const en = {
     overline: "Watchlist",
     title: "Watchlist",
   },
-  tabs: { watchlist: "Watchlist", radar: "Radar", fundamentals: "Fundamentals" },
+  tabs: {
+    watchlist: "Watchlist",
+    radar: "Radar",
+    fundamentals: "Fundamentals",
+    relativeStrength: "Relative strength",
+  },
   add: {
     trigger: "Add instrument",
     placeholder: "Search by ticker",
@@ -69,7 +74,12 @@ const ptBR = {
     overline: "Watchlist",
     title: "Watchlist",
   },
-  tabs: { watchlist: "Watchlist", radar: "Radar", fundamentals: "Fundamentos" },
+  tabs: {
+    watchlist: "Watchlist",
+    radar: "Radar",
+    fundamentals: "Fundamentos",
+    relativeStrength: "Força relativa",
+  },
   add: {
     trigger: "Adicionar ativo",
     placeholder: "Buscar pelo código",

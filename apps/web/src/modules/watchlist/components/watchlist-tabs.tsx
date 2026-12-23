@@ -21,11 +21,14 @@ export function WatchlistTabs({ tab }: { tab: WatchlistTab }) {
         router.push(watchlistTabHref(isTab(value) ? value : "watchlist"));
       }}
     >
-      <TabsList variant="line">
-        <TabsTrigger value="watchlist">{t.tabs.watchlist}</TabsTrigger>
-        <TabsTrigger value="radar">{t.tabs.radar}</TabsTrigger>
-        <TabsTrigger value="fundamentals">{t.tabs.fundamentals}</TabsTrigger>
-      </TabsList>
+      <div className="overflow-x-auto pb-1.5">
+        <TabsList variant="line">
+          <TabsTrigger value="watchlist">{t.tabs.watchlist}</TabsTrigger>
+          <TabsTrigger value="radar">{t.tabs.radar}</TabsTrigger>
+          <TabsTrigger value="fundamentals">{t.tabs.fundamentals}</TabsTrigger>
+          <TabsTrigger value="relativeStrength">{t.tabs.relativeStrength}</TabsTrigger>
+        </TabsList>
+      </div>
     </Tabs>
   );
 }

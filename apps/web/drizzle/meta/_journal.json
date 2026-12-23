@@ -547,6 +547,13 @@
       "when": 1798058776801,
       "tag": "0077_option_series_last_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798063953378,
+      "tag": "0078_relative_strength",
+      "breakpoints": true
     }
   ]
 }

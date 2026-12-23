@@ -13,6 +13,7 @@ import * as chatV4 from "./chat/v4";
 import * as chatV5 from "./chat/v5";
 import * as chatV6 from "./chat/v6";
 import * as chatV7 from "./chat/v7";
+import * as chatV8 from "./chat/v8";
 import * as chatWebSearchV1 from "./chat-web-search/v1";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
@@ -321,9 +322,41 @@ describe("released prompt versions", () => {
     );
   });
 
-  it("new chat questions use chat@7", () => {
-    expect(chatPrompt.version).toBe(chatV7.version);
-    expect(chatPrompt.system).toBe(chatV7.system);
+  it("chat@8 is frozen", () => {
+    expect(chatV8.version).toBe("chat@8");
+    expect(createHash("sha256").update(chatV8.system).digest("hex")).toBe(
+      "9b3864d8502fd8b020f8ce1101568fb8fd32d25b84c7e663a7d68e58cd5da0a2",
+    );
+    const subject = { kind: "exchange_rate", ticker: "USDBRL", underlying: "USDBRL" } as const;
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
+    const problems = {
+      uncitedFigures: ["1,00", "<2>"],
+      needSource: ["3,00"],
+      unknownSources: ["w9"],
+      noSource: true,
+    };
+    const rendered = [
+      chatV8.renderQuestion({
+        question: "q <&>",
+        subject,
+        today: "22/12/2026",
+        newestClose: "21/12/2026",
+      }),
+      chatV8.renderPastQuestion({ ...past, facts: [{ rate: "R$ 5,00" }], web: [{ id: "w1" }] }),
+      chatV8.renderPastQuestion({ ...past, facts: [], web: [{ id: "w1" }] }),
+      chatV8.renderPastQuestion({ ...past, facts: null, web: [{ id: "w1" }] }),
+      chatV8.renderToolFacts({ rate: "<R$ 5,00>" }),
+      chatV8.renderCorrection(problems, { canRead: true }),
+      chatV8.renderCorrection(problems, { canRead: false }),
+    ];
+    expect(createHash("sha256").update(rendered.join("\n\u0000\n")).digest("hex")).toBe(
+      "1af91b7f4f237e9e0f416f86342a939e8aba8defe7c0be0f49f62e5ca8db2998",
+    );
+  });
+
+  it("new chat questions use chat@8", () => {
+    expect(chatPrompt.version).toBe(chatV8.version);
+    expect(chatPrompt.system).toBe(chatV8.system);
   });
 
   it("chat-web-search@1 is frozen", () => {

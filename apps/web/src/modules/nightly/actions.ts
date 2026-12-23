@@ -6,6 +6,7 @@ import { isOwner } from "@/modules/auth";
 import type { ReadChartsOutcome } from "@/modules/chart-readings";
 import type { FundamentalsSnapshotOutcome } from "@/modules/fundamentals";
 import { isOffCriticalPathSource } from "@/modules/market-data";
+import type { RelativeStrengthOutcome } from "@/modules/relative-strength";
 
 import { runNightlyJobRecorded } from "./recorded-run";
 import { sourceRunStatus } from "./report";
@@ -27,6 +28,7 @@ export interface TriggerNightlyJobSummary {
   decisionsScored: number;
   analysesScored: number;
   fundamentals: Pick<FundamentalsSnapshotOutcome, "status" | "companies" | "computed"> | null;
+  relativeStrength: Pick<RelativeStrengthOutcome, "status" | "compared" | "ranked"> | null;
   radar: { read: number; universe: number; matches: number } | null;
   chartReadings: Pick<ReadChartsOutcome, "readThisRun" | "pending" | "outcomes"> | null;
   evaluationErrorCount: number;
@@ -106,6 +108,9 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
   ) {
     return true;
   }
+  if (outcome.relativeStrength?.status === "failed") {
+    return true;
+  }
   if (outcome.fundamentals?.status === "failed") {
     return true;
   }
@@ -135,6 +140,13 @@ function summarize(
           status: outcome.fundamentals.status,
           companies: outcome.fundamentals.companies,
           computed: outcome.fundamentals.computed,
+        }
+      : null,
+    relativeStrength: outcome.relativeStrength
+      ? {
+          status: outcome.relativeStrength.status,
+          compared: outcome.relativeStrength.compared,
+          ranked: outcome.relativeStrength.ranked,
         }
       : null,
     radar: outcome.radar

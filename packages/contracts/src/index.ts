@@ -385,3 +385,9 @@ export {
   type StoredRebalanceProposal,
   type TradeMarket,
 } from "./rebalance";
+export {
+  relativeStrengthExclusionSchema,
+  relativeStrengthGroupSchema,
+  relativeStrengthReadingSchema,
+  type RelativeStrengthReading,
+} from "./relative-strength";

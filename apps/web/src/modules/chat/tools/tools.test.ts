@@ -38,10 +38,17 @@ const market = vi.hoisted(() => ({
   readExpectedExchangeRate: vi.fn(),
 }));
 const priceOperationNow = vi.hoisted(() => vi.fn());
+const loadRelativeStrength = vi.hoisted(() => vi.fn());
 const sentimentForInstrument = vi.hoisted(() => vi.fn());
 const loadTickerFundamentals = vi.hoisted(() => vi.fn());
 const chart = vi.hoisted(() => ({ loadChartReadings: vi.fn(), loadChartOutcomes: vi.fn() }));
 
+vi.mock("@/modules/relative-strength", async () => ({
+  ...(await vi.importActual("@/modules/relative-strength/standing")),
+  ...(await vi.importActual("@/modules/relative-strength/sentences")),
+  ...(await vi.importActual("@/modules/relative-strength/strings")),
+  loadRelativeStrength,
+}));
 vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/market-index")),
   ...(await vi.importActual("@/modules/market-data/close-freshness")),
@@ -145,6 +152,11 @@ vi.mock("@/modules/fundamentals", async () => ({
 }));
 
 const { chatTools } = await import("./index");
+const { NO_INDEX_STRENGTH } = await import("./read-relative-strength");
+const { readingFixture } = await vi.importActual<
+  typeof import("@/modules/relative-strength/reading.fixtures")
+>("@/modules/relative-strength/reading.fixtures");
+const { recordSentences, t: strengthStrings } = await import("@/modules/relative-strength");
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
@@ -216,6 +228,7 @@ const VALID_INPUTS: Record<(typeof chatToolNames)[number], Record<string, unknow
   compare_operation: { legs: [{ side: "buy", ticker: "PETR4", quantity: 100 }] },
   read_exchange_rate: { pair: "USDBRL", period: "month_to_date" },
   read_expected_range: { ticker: "PETR4" },
+  read_relative_strength: { ticker: "PETR4" },
 };
 
 const MARKET_TOOLS = chatToolNames.filter(
@@ -1635,5 +1648,67 @@ describe("read_expected_range", () => {
 
     market.exchangeRateSeries.mockResolvedValue([]);
     expect(errorOf(await read("EURBRL"))).toBe(NO_EXCHANGE_RATE);
+  });
+});
+
+describe("read_relative_strength", () => {
+  const read = (ticker: string) => tool("read_relative_strength").run(context, { ticker });
+
+  beforeEach(() => {
+    loadRelativeStrength.mockClear();
+    market.latestCandle.mockResolvedValue(CANDLE);
+    loadRelativeStrength.mockResolvedValue(readingFixture());
+  });
+
+  it("gives the standing, the record and the two ends of the ranking, dated", async () => {
+    const outcome = await read("FTAA3");
+    const given = facts(outcome) as Record<string, unknown>;
+
+    expect(given).toMatchObject({
+      rankingSession: "22/12/2026",
+      returnsFrom: "05/01/2025",
+      returnsTo: "05/12/2025",
+    });
+    expect(given.standing).toContain("Está em 1º lugar entre 30 ações, no terço das mais fortes.");
+    expect(given.record).toEqual([
+      ...recordSentences("strongest"),
+      strengthStrings.record.measured,
+    ]);
+    expect(given.tenStrongest).toHaveLength(10);
+    expect((given.tenStrongest as unknown[])[0]).toEqual({ ticker: "FTAA3", return: "+15,0%" });
+    expect((given.tenWeakestWorstFirst as unknown[])[0]).toMatchObject({ return: "−14,0%" });
+    for (const text of leaves(facts(outcome))) expect(text.length).toBeLessThanOrEqual(200);
+    expect(JSON.stringify(given)).not.toMatch(/último mês|\bhoje\b|…/);
+    expect(outcome).toMatchObject({ sessions: [{ ticker: "FTAA3", session: "2026-12-22" }] });
+  });
+
+  it("lists no stock when too few are ranked", async () => {
+    const reading = readingFixture();
+    loadRelativeStrength.mockResolvedValue({ ...reading, ranked: reading.ranked.slice(0, 5) });
+
+    const given = facts(await read("PETR4"));
+
+    expect(given).not.toHaveProperty("tenStrongest");
+    expect(JSON.stringify(given)).toContain("12 meses");
+  });
+
+  it("says when there is no ranking yet", async () => {
+    loadRelativeStrength.mockResolvedValue(null);
+
+    expect(facts(await read("PETR4"))).toEqual({
+      ticker: "PETR4",
+      ranking: "O ranking aparece depois da próxima atualização da noite.",
+      record: [...recordSentences(null), strengthStrings.record.measured],
+    });
+  });
+
+  it("refuses a market index, and an option series or pair Fetha holds no candle of", async () => {
+    market.latestCandle.mockResolvedValue({ ...CANDLE, ticker: "IBOV11" });
+    expect(errorOf(await read("IBOV11"))).toBe(NO_INDEX_STRENGTH);
+
+    market.latestCandle.mockResolvedValue(null);
+    expect((await read("PETRA300")).ok).toBe(false);
+    expect((await read("USDBRL")).ok).toBe(false);
+    expect(loadRelativeStrength).not.toHaveBeenCalled();
   });
 });

@@ -22,7 +22,8 @@ The engine exposes one `Engine` interface with exactly ten methods (fifteen sinc
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
 twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
-`exchangeRateReading` one, twenty-three since the `expectedRange` one), one constant
+`exchangeRateReading` one, twenty-three since the `expectedRange` one, twenty-four since the
+`relativeStrength` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -1854,6 +1855,57 @@ export type ExpectedRange = {
   provenance: Provenance;
 };
 
+// ADR-0103: stocks ranked among themselves by twelve-month momentum, the latest month left out.
+// The sources of each number are listed in the ADR.
+export const relativeStrengthThresholds = {
+  formationSessions: 252,
+  skippedSessions: 21,
+  maximumAge: 5,
+  minimumTradedShare: "0.8",
+  groups: 3,
+  minimumRanked: 30,
+} as const;
+export type RelativeStrengthThresholds = typeof relativeStrengthThresholds;
+
+export type RelativeStrengthGroup = "strongest" | "middle" | "weakest";
+export const relativeStrengthGroups = [
+  "strongest",
+  "middle",
+  "weakest",
+] as const satisfies readonly RelativeStrengthGroup[];
+
+export type RelativeStrengthExclusion =
+  "no_recent_price" | "short_history" | "thin_trading" | "price_jump";
+export const relativeStrengthExclusions = [
+  "no_recent_price",
+  "short_history",
+  "thin_trading",
+  "price_jump",
+] as const satisfies readonly RelativeStrengthExclusion[];
+
+// `group` is null when too few tickers are ranked to be split into thirds.
+export type RankedStrength = {
+  ticker: Ticker;
+  momentum: DecimalString;
+  rank: number;
+  group: RelativeStrengthGroup | null;
+};
+
+// `session` is the newest calendar session closed at the instant; `from` and `to` are the sessions
+// the return is measured between, null when the calendar is too short. `ranked` is by rank and
+// `excluded` by ticker.
+export type RelativeStrength = {
+  session: SessionDate | null;
+  from: SessionDate | null;
+  to: SessionDate | null;
+  ranked: RankedStrength[];
+  excluded: { ticker: Ticker; reason: RelativeStrengthExclusion }[];
+  median: DecimalString | null;
+  thresholds: RelativeStrengthThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 export type MarkToMarketInput = {
   view: MarketView;
   at: Instant;
@@ -1889,6 +1941,8 @@ export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; a
 export type ExpectedRangeInput =
   | { source: "asset"; view: MarketView; ticker: Ticker; at: Instant }
   | { source: "exchange_rate"; rates: ExchangeRateObservation[]; at: Instant };
+
+export type RelativeStrengthInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
 // One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
 // traded price (ADR-0101).
@@ -1981,6 +2035,7 @@ export interface Engine {
   chartReadings(input: ChartReadingsInput): Promise<Result<ChartReadings>>;
   chartReadingOutcomes(input: ChartReadingOutcomesInput): Promise<Result<ChartReadingOutcomes>>;
   expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>>;
+  relativeStrength(input: RelativeStrengthInput): Promise<Result<RelativeStrength>>;
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>>;
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>>;
   markForexAccount(input: MarkForexAccountInput): Promise<Result<ForexAccountValuation>>;
@@ -4758,3 +4813,19 @@ decimal places for a rate; volatilities and ratios six; shares four, as probabil
 (ADR-0082). A rate row published after the instant is left out and, having no
 `MarketViewCollection`, is not reported in `provenance.truncated`. Nothing checkpointed or
 persisted changes shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: `relativeStrength` (2026-12-23, #491, see ADR-0103)
+
+One more method, so the twenty-three become twenty-four:
+
+- `relativeStrength(input: RelativeStrengthInput): Promise<Result<RelativeStrength>>` ranks the
+  tickers it is given among themselves by twelve-month momentum at the newest session closed at the
+  instant, the latest month left out, with the thirds they fall in, the median of the ranked, and why
+  each of the others is not ranked. A ticker listed twice is `invalid_input`; a calendar with fewer
+  than 253 closed sessions leaves every ticker `short_history`.
+
+New types: `RelativeStrengthInput`, `RelativeStrength`, `RankedStrength`; the const
+`relativeStrengthThresholds` (`RelativeStrengthThresholds`); and the vocabularies
+`RelativeStrengthGroup`/`relativeStrengthGroups` and
+`RelativeStrengthExclusion`/`relativeStrengthExclusions`. Momentums and the median carry six decimal
+places. Nothing checkpointed or persisted changes shape, so `ENGINE_VERSION` does not move.

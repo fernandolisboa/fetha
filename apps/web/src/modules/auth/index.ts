@@ -22,6 +22,7 @@ export { AcceptTermsForm } from "./components/accept-terms-form";
 export { AuthShell } from "./components/auth-shell";
 export { readE2EVerificationLink } from "./e2e-verification-link";
 export {
+  isProductionDatabaseHost,
   isProductionDeployment,
   readE2EChatReplay,
   readE2EForexReplay,
