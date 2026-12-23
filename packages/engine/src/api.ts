@@ -1053,6 +1053,47 @@ export type ChartReadings = {
   provenance: Provenance;
 };
 
+// ADR-0100. Every length counts published rates. The averages' two trend lengths are ADR-0059's and
+// the level rule is ADR-0094's; `levelTolerance` is a project default, half of the candles' one.
+export const exchangeRateReadingThresholds = {
+  averageLengths: [20, 50, 200],
+  trendLengths: [50, 200],
+  turnRates: 5,
+  lookbackRates: 120,
+  levelTurns: 2,
+  levelTolerance: "0.0075",
+} as const;
+export type ExchangeRateReadingThresholds = typeof exchangeRateReadingThresholds;
+
+export type ExchangeRateLevel = {
+  role: "support" | "resistance";
+  rate: DecimalString;
+  low: DecimalString;
+  high: DecimalString;
+  turns: number;
+  firstTurn: SessionDate;
+  lastTurn: SessionDate;
+  test: Extract<ChartReadingKind, "support_test" | "resistance_test"> | null;
+};
+
+// `points` holds the dates an average exists on. `lookback` is null, and `levels` empty, with fewer
+// than `lookbackRates` rates.
+export type ExchangeRateReading = {
+  date: SessionDate | null;
+  rate: DecimalString | null;
+  averages: {
+    length: number;
+    latest: DecimalString | null;
+    points: { date: SessionDate; value: DecimalString }[];
+  }[];
+  trend: TrendLabel | null;
+  lookback: { from: SessionDate; rates: number } | null;
+  levels: ExchangeRateLevel[];
+  thresholds: ExchangeRateReadingThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 // ADR-0094: `criticalValue` is the normal quantile that keeps the chance of a single false edge
 // over every kind and horizon of one call at 5% (0.05 / 30, two-sided). A sample needs occurrences on
 // `minimumSessions` sessions, worth at least `minimumWindows` separate windows of
@@ -1715,6 +1756,12 @@ export type ChartReadingsInput = { view: MarketView; ticker: Ticker; at: Instant
 
 export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
+// One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
+// traded price (ADR-0100).
+export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
+
+export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
+
 export type RebalanceAsset = {
   ticker: Ticker;
   // An integer share count, not money; zero is allowed, so not a Quantity.
@@ -1805,5 +1852,6 @@ export interface Engine {
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>;
   fillAt(input: FillAtInput): FillAt;
 }
