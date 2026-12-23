@@ -35,6 +35,7 @@ import {
   MAX_WEB_SEARCHES,
   type AskChatBody,
   type ChatAssumedPrice,
+  type ChatEffort,
   type ChatFailureReason,
   type ChatProgressStep,
   type ChatReadSession,
@@ -49,8 +50,12 @@ import { markedSourceIds } from "./web-sources";
 export const MAX_TOOL_ROUNDS = 6;
 export const MAX_TOOL_CALLS = 16;
 export const MAX_REPLY_CHARS = 6000;
-export const QUESTION_DEADLINE_MS = 240_000;
-export const CHAT_CALL_TIMEOUT_MS = 100_000;
+const USUAL_LIMITS = { callTimeoutMs: 100_000, questionDeadlineMs: 240_000 };
+export const CHAT_LIMITS: Record<ChatEffort, typeof USUAL_LIMITS> = {
+  low: USUAL_LIMITS,
+  medium: USUAL_LIMITS,
+  high: { callTimeoutMs: 200_000, questionDeadlineMs: 480_000 },
+};
 export const MAX_REPLAY_CHARS = 120_000;
 export const WEB_SEARCH_TIMEOUT_MS = 45_000;
 
@@ -371,6 +376,7 @@ interface Conversation {
   subject: ChatSubjectData;
   wroteFigure: ChatToolContext["wroteFigure"];
   usageId: string;
+  effort: ChatEffort;
   deadline: number;
 }
 
@@ -389,6 +395,7 @@ async function converse(
     })),
     messages: conversation.messages,
     questionTools: conversation.webSearcher === null ? [] : [searchTool],
+    effort: conversation.effort,
   });
   const failed = (reason: ChatFailureReason): Outcome => ({ status: "failed", reason });
   let input: ChatModelInput = { kind: "start" };
@@ -449,7 +456,7 @@ async function converse(
     const timeoutMs = conversation.deadline - deps.now().getTime();
     if (timeoutMs <= 0) return failed("timeout");
     const step = await turn.next(input, {
-      timeoutMs: Math.min(CHAT_CALL_TIMEOUT_MS, timeoutMs),
+      timeoutMs: Math.min(CHAT_LIMITS[conversation.effort].callTimeoutMs, timeoutMs),
     });
     if (step.kind === "error") {
       if (step.reason === "timeout") await deps.repository.recordTimeout(conversation.usageId);
@@ -583,6 +590,7 @@ export async function askChat(
     subjectState: subjectData.state,
     promptVersion: chatPrompt.version,
     modelOptionId: body.modelId,
+    effort: body.effort,
     now: startedAt,
   });
   if (reserved.status !== "ok") return refused(reserved.status);
@@ -631,7 +639,8 @@ export async function askChat(
         subject: subjectData,
         wroteFigure: writtenFigures([body.question, ...asked]),
         usageId,
-        deadline: startedAt.getTime() + QUESTION_DEADLINE_MS,
+        effort: body.effort,
+        deadline: startedAt.getTime() + CHAT_LIMITS[body.effort].questionDeadlineMs,
       },
       gathered,
       progress,

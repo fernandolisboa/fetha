@@ -14,6 +14,7 @@ import type { ChatSubject } from "../types";
 import { onAskChat } from "./ask-chat-event";
 import { ChatPanel } from "./chat-panel";
 import { holdPageForPanel } from "./open-panel";
+import { PanelResizeHandle } from "./panel-resize-handle";
 import { useChat } from "./use-chat";
 
 const PHONE_QUERY = "(max-width: 767px)";
@@ -144,6 +145,7 @@ function ChatPanelRoot({
         finalFocus={() => !chat.superseded.current}
         className={PANEL_CLASS_NAME}
       >
+        <PanelResizeHandle />
         <ChatPanel chat={chat} composerRef={composer} decision={decision} />
       </SheetContent>
     </Sheet>

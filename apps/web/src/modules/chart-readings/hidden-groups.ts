@@ -1,18 +1,12 @@
+import { createBrowserSetting } from "@/lib/browser-setting";
+
 import { chartDrawingGroups } from "./drawing-groups";
 import type { ChartDrawingGroup } from "./drawings";
 
-const KEY = "fetha.chart-readings.hidden";
-const listeners = new Set<() => void>();
-// Holds the choice for this tab when the browser refuses to store it.
-let unsaved: string | null = null;
+const setting = createBrowserSetting("fetha.chart-readings.hidden");
 
 export function hiddenGroupsSnapshot(): string {
-  if (unsaved !== null) return unsaved;
-  try {
-    return window.localStorage.getItem(KEY) ?? "";
-  } catch {
-    return "";
-  }
+  return setting.snapshot();
 }
 
 export function serverHiddenGroupsSnapshot(): string {
@@ -32,21 +26,9 @@ export function parseHiddenGroups(raw: string): ChartDrawingGroup[] {
 
 export function setGroupHidden(group: ChartDrawingGroup, hidden: boolean): void {
   const others = parseHiddenGroups(hiddenGroupsSnapshot()).filter((other) => other !== group);
-  const next = JSON.stringify(hidden ? [...others, group] : others);
-  try {
-    window.localStorage.setItem(KEY, next);
-    unsaved = null;
-  } catch {
-    unsaved = next;
-  }
-  for (const listener of listeners) listener();
+  setting.set(JSON.stringify(hidden ? [...others, group] : others));
 }
 
 export function subscribeToHiddenGroups(listener: () => void): () => void {
-  listeners.add(listener);
-  window.addEventListener("storage", listener);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", listener);
-  };
+  return setting.subscribe(listener);
 }

@@ -71,6 +71,37 @@ test("add an asset, open its page, see its reading and the next steps", async ({
     nextSteps.getByText("Nenhuma estratégia ativa olha este ativo", { exact: false }),
   ).toBeVisible();
 
+  const chart = page.locator('[data-tour="asset-chart"]');
+  await expect(chart.getByRole("tablist", { name: "Preço" })).toBeVisible();
+  const panels = [chart, reading, page.locator("#plano"), nextSteps, chartReadings];
+  const boxes = () =>
+    Promise.all(
+      panels.map(async (panel) => {
+        const box = await panel.boundingBox();
+        if (!box) throw new Error("a panel of the asset page is not on screen");
+        return { ...box, right: box.x + box.width, bottom: box.y + box.height };
+      }),
+    );
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(async () => {
+    const [chartBox, readingBox, planBox, nextBox, readingsBox] = await boxes();
+    for (const side of [readingBox, planBox, nextBox]) {
+      expect(side?.x).toBeGreaterThanOrEqual(chartBox?.right ?? Infinity);
+    }
+    expect(readingsBox?.y).toBeGreaterThanOrEqual(chartBox?.bottom ?? Infinity);
+    expect(readingsBox?.x).toBe(chartBox?.x);
+  }).toPass();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(async () => {
+    const stacked = await boxes();
+    for (const [index, below] of stacked.slice(1).entries()) {
+      expect(below.y).toBeGreaterThanOrEqual(stacked[index]?.bottom ?? Infinity);
+    }
+  }).toPass();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await nextSteps.getByRole("link", { name: "Abrir o montador" }).click();
   await expect(page).toHaveURL(new RegExp(`/carteira/nova-operacao\\?ticker=${TICKER}`));
   await expect(page.getByLabel("Ativo-objeto", { exact: false })).toHaveValue(TICKER);

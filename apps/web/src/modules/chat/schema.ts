@@ -18,12 +18,15 @@ import { user } from "../auth/schema";
 
 import type { PricedStructure } from "./tools/tool";
 import {
+  chatEfforts,
   chatFailureReasons,
   chatStoredSubjectKinds,
   chatSubjectKinds,
+  DEFAULT_CHAT_EFFORT,
   MAX_QUESTION_CHARS,
   MAX_TITLE_CHARS,
   type ChatAssumedPrice,
+  type ChatEffort,
   type ChatOperationDraft,
   type ChatReadSession,
 } from "./types";
@@ -138,6 +141,7 @@ export const chatExchanges = pgTable(
     assumedPrices: jsonb("assumed_prices").$type<ChatAssumedPrice[]>().notNull().default([]),
     promptVersion: text("prompt_version").notNull(),
     modelOptionId: text("model_option_id").notNull(),
+    effort: text("effort").$type<ChatEffort>().notNull().default(DEFAULT_CHAT_EFFORT),
     structure: jsonb("structure").$type<PricedStructure | null>(),
     askedAt: timestamp("asked_at", { withTimezone: true }).defaultNow().notNull(),
     settledAt: timestamp("settled_at", { withTimezone: true }),
@@ -159,6 +163,7 @@ export const chatExchanges = pgTable(
       foreignColumns: [chatUsage.id, chatUsage.userId],
     }),
     check("chat_exchanges_status_check", sql`${table.status} in (${quoted(chatStatuses)})`),
+    check("chat_exchanges_effort_check", sql`${table.effort} in (${quoted(chatEfforts)})`),
     check("chat_exchanges_position_check", sql`${table.position} >= 0`),
     check(
       "chat_exchanges_question_check",

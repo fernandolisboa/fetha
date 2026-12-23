@@ -2,18 +2,20 @@
 
 import { useEffect, useRef } from "react";
 import {
-  CandlestickSeries,
   createChart,
   HistogramSeries,
   LineSeries,
   LineStyle,
   type IChartApi,
-  type UTCTimestamp,
+  type ISeriesApi,
+  type SeriesType,
 } from "lightweight-charts";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
-import { formatAxisPrice, formatAxisVolume, openingRange } from "./chart-formats";
+import type { ChartMode } from "../chart-mode";
+import { formatAxisVolume, openingRange } from "./chart-formats";
+import { PRICE_FORMAT, resolvedToken, swapPriceSeries, toChartTime } from "./price-series";
 
 export interface CandleDrawing {
   id: string;
@@ -25,33 +27,21 @@ export interface CandleDrawing {
 }
 
 const NO_DRAWINGS: CandleDrawing[] = [];
-// Per series: a chart-wide price formatter would also rewrite the volume.
-const PRICE_FORMAT = { type: "custom", minMove: 0.01, formatter: formatAxisPrice } as const;
 // Narrower than this, the names on the price axis cover the candles: only the prices stay.
 const AXIS_TITLES_FROM_PX = 560;
 
-function resolvedToken(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
-// lightweight-charts draws on a canvas: it needs resolved color strings and
-// plain numbers, not decimal.js values or CSS `var()` references (a canvas
-// 2D context does not resolve custom properties). This stays a pure
-// rendering boundary; no price arithmetic happens here (CLAUDE.md's
-// decimal-only rule governs computation, not pixel placement).
-function toChartTime(session: string): UTCTimestamp {
-  return (new Date(`${session}T00:00:00Z`).getTime() / 1000) as UTCTimestamp;
-}
-
 export function CandleChart({
   candles,
+  mode = "candles",
   drawings = NO_DRAWINGS,
 }: {
   candles: Candle[];
+  mode?: ChartMode;
   drawings?: CandleDrawing[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+  const priceSeriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -59,8 +49,6 @@ export function CandleChart({
       return;
     }
 
-    const up = resolvedToken("--up");
-    const down = resolvedToken("--down");
     const line = resolvedToken("--line");
     const lineSoft = resolvedToken("--line-soft");
     const muted = resolvedToken("--muted");
@@ -71,19 +59,9 @@ export function CandleChart({
       localization: { locale: "pt-BR" },
       layout: { background: { color: "transparent" }, textColor: muted },
       grid: { vertLines: { color: lineSoft }, horzLines: { color: lineSoft } },
-      rightPriceScale: { borderColor: line },
+      rightPriceScale: { borderColor: line, scaleMargins: { top: 0.1, bottom: 0.3 } },
       timeScale: { borderColor: line },
     });
-
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: up,
-      downColor: down,
-      wickUpColor: muted,
-      wickDownColor: muted,
-      borderVisible: false,
-      priceFormat: PRICE_FORMAT,
-    });
-    candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.3 } });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "custom", minMove: 1, formatter: formatAxisVolume },
@@ -91,15 +69,6 @@ export function CandleChart({
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
 
-    candleSeries.setData(
-      candles.map((candle) => ({
-        time: toChartTime(candle.session),
-        open: Number(candle.open),
-        high: Number(candle.high),
-        low: Number(candle.low),
-        close: Number(candle.close),
-      })),
-    );
     volumeSeries.setData(
       candles.map((candle) => ({
         time: toChartTime(candle.session),
@@ -115,9 +84,20 @@ export function CandleChart({
     chartRef.current = chart;
     return () => {
       chartRef.current = null;
+      priceSeriesRef.current = null;
       chart.remove();
     };
   }, [candles]);
+
+  // Apart from the chart's creation, so changing the mode keeps the zoom and the scroll.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) {
+      return;
+    }
+
+    priceSeriesRef.current = swapPriceSeries(chart, priceSeriesRef.current, candles, mode);
+  }, [candles, mode]);
 
   // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.
   useEffect(() => {
@@ -159,5 +139,5 @@ export function CandleChart({
     };
   }, [candles, drawings]);
 
-  return <div ref={containerRef} className="h-[420px] w-full" />;
+  return <div ref={containerRef} className="h-[420px] w-full lg:h-[520px]" />;
 }
