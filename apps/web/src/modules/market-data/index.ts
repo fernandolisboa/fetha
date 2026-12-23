@@ -111,6 +111,20 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export { ExchangeRateChart } from "./components/exchange-rate-chart";
 export { ExchangeRateReadingPanel } from "./components/exchange-rate-reading-panel";
 export { readExchangeRates } from "./exchange-rate-reading";
+export { DollarValuationPanel } from "./components/dollar-valuation-panel";
+export { dollarRecord } from "./dollar-record";
+export { readDollarValuation } from "./dollar-valuation";
+export {
+  averageSentence,
+  dollarRecordParagraphs,
+  highestSentence,
+  interestSentences,
+  lowestSentence,
+  missingValuationSentence,
+  recentSentence,
+  sinceStartStandsSentence,
+  verdictSentence,
+} from "./exchange-rate-valuation-sentences";
 export { loadExpectedRange, loadSessionsAhead, readExpectedExchangeRate } from "./expected-range";
 export { ExpectedRangePanel } from "./components/expected-range-panel";
 export { expectedRangeProjection } from "./expected-range-projection";
