@@ -1339,3 +1339,15 @@ catalog's recipes use, grouped by the market view its own recipe expects (alta, 
 movimento forte), each row linking to that structure's one lesson. Lessons outside the
 structures topic never appear here. Shares Jornada's progress and recommended-next-lesson logic.
 _Avoid_: structures view (in code; this is the canonical pt-BR name even in English prose)
+
+**Técnicas**:
+The learning track's fourth view (ADR-0081, its addendum on the list of analysis techniques): every
+analysis technique in groups, each with how it works, where Fetha computes it and what it has
+shown. It lists techniques, not lessons, so it has no progress and no recommended next one.
+_Avoid_: techniques view (in code `tecnicas`; this is the canonical pt-BR name)
+
+**Technique**:
+One way of analysing a price, an option or a company that the investor may hear of, whether or not
+Fetha computes it. Its state is derived: computed (for some markets), planned or not computed.
+pt-BR: "técnica".
+_Avoid_: indicator (for the wider thing), strategy, lesson

@@ -78,3 +78,24 @@ test("opens the Estruturas tab and one structure's own lesson", async ({
   await expect(page).toHaveURL(/\/aprender\/long-call$/);
   await expect(page.getByRole("heading", { level: 1, name: "Compra de call" })).toBeVisible();
 });
+
+test("opens the Técnicas tab with what Fetha computes and what it does not", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  await page.goto("/aprender");
+  await page.getByRole("tab", { name: "Técnicas" }).click();
+  await expect(page).toHaveURL(/\?ver=tecnicas$/);
+
+  const computed = page.getByRole("row", { name: /Médias móveis \(SMA, EMA\)/ });
+  await expect(computed).toBeVisible();
+  await expect(computed.getByText("Ações", { exact: true })).toBeVisible();
+
+  const notComputed = page.getByRole("row", { name: /MACD/ });
+  await expect(notComputed.getByText("Não calcula", { exact: true })).toBeVisible();
+
+  await expect(page.getByRole("heading", { name: "Continuar" })).toHaveCount(0);
+});
