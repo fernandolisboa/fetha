@@ -33,7 +33,7 @@ export function ExchangeRateChart({
       .map(({ length }) => ({
         id: String(length),
         label: labels.average(length),
-        color: averageColors[length],
+        color: averageColors[length] ?? "--muted",
       })),
     ...(levels.length > 0 ? [{ id: "levels", label: labels.levels, color: "--muted" }] : []),
   ];

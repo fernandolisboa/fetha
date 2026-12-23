@@ -139,7 +139,7 @@ const { chatTools } = await import("./index");
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
-const { readExchangeRates } = await import("@/modules/market-data/exchange-rate-reading");
+const { readExchangeRates } = await import("@/modules/market-data");
 
 const context = {
   db: null as unknown as ReturnType<typeof getDb>,
@@ -1456,7 +1456,7 @@ describe("read_exchange_rate's reading of the latest PTAX", () => {
     }
     expect(previous.averages).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ ptaxAgainstIt: expect.stringContaining("abaixo") }),
+        expect.objectContaining({ ptaxAgainstIt: expect.stringContaining("abaixo") as string }),
       ]),
     );
   });
@@ -1489,7 +1489,7 @@ describe("read_exchange_rate's reading of the latest PTAX", () => {
       levelsReadOver: "sem dados suficientes",
     });
     expect(said.averages).toEqual([
-      expect.objectContaining({ ptaxAgainstIt: expect.stringMatching(/^PTAX /) }),
+      expect.objectContaining({ ptaxAgainstIt: expect.stringMatching(/^PTAX /) as string }),
       expect.objectContaining({ value: "sem dados suficientes", ptaxAgainstIt: null }),
       expect.objectContaining({ value: "sem dados suficientes", ptaxAgainstIt: null }),
     ]);

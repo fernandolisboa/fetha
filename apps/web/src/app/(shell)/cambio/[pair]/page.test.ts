@@ -3,7 +3,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const chart = vi.hoisted(() => vi.fn((_: Record<string, unknown[]>) => null));
+const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown[]>) => null>(() => null));
 const readExchangeRates = vi.hoisted(() => vi.fn());
 const { ChatPanelButton, exchangeRateSeries, latestExchangeRate } = vi.hoisted(() => ({
   ChatPanelButton: vi.fn(() => null),
