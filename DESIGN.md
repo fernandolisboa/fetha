@@ -261,7 +261,7 @@ three series tokens separate every pair under colour-vision deficiency (ADR-0023
 tokens are the same in every theme and never stand for gain, loss or risk.
 
 The expected range (ADR-0102) is one more group, last in the legend, on by default and remembered
-like the others: four 1px `--ink` lines from the last close through 5, 10 and 20 sessions
+like the others: four 1px `--ink` lines (shared with the breakout, which lies before the last close) from the last close through 5, 10 and 20 sessions
 ahead, the narrow range solid and the wide one dashed, with no axis title. It is the one drawing
 that does change the price scale, so that it is never cut. The time axis holds the future sessions
 whether or not it is shown, and the opening view counts them among its candles. From 560px of chart up it

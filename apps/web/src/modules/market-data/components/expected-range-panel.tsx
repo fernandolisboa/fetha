@@ -159,7 +159,7 @@ export function ExpectedRangePanel({
     <div className="@container flex flex-col gap-3 text-[13px]">
       <p>{labels.lead[source]}</p>
       {outdatedFrom && (
-        <p className="text-muted-foreground text-xs">{outdatedSentence(outdatedFrom)}</p>
+        <p className="text-muted-foreground text-xs">{outdatedSentence(outdatedFrom, source)}</p>
       )}
 
       <div className="flex flex-col gap-3 @3xl:grid @3xl:grid-cols-3 @3xl:gap-x-6">

@@ -1614,7 +1614,7 @@ describe("read_expected_range", () => {
     expect(text).toContain("A cotação costuma terminar dentro desta faixa");
     expect(text).not.toContain("08/01/2027");
     expect(text).not.toContain("opções");
-    expect(text).not.toContain("99 ações");
+    expect(text).not.toContain("99 ativos");
     expect(market.latestCandle).not.toHaveBeenCalled();
   });
 

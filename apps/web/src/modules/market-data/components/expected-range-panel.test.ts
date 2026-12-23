@@ -31,12 +31,12 @@ describe("the expected range panel", () => {
     expect(html).toContain("67% a 71%");
   });
 
-  it("says since when a ticker has not traded, with no dates", () => {
+  it("says which day an old price is from, with no dates", () => {
     const html = panel({ ahead: [], outdatedFrom: sessionOf("2026-12-22") });
 
     expect(html).toContain("O último preço guardado é de 22/12/2026.");
     expect(html).not.toContain("até 08/01/2027");
-    expect(panel()).not.toContain("Sem negociação");
+    expect(panel()).not.toContain("preço guardado");
   });
 
   it("says there is nothing to compare without a recent implied volatility", () => {

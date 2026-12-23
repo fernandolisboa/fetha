@@ -75,7 +75,7 @@ export function expectedRangeFacts(
       volatilityText(volatility),
       formatSessionDate(session),
     ),
-    ...(outdatedFrom && { trading: outdatedSentence(outdatedFrom) }),
+    ...(outdatedFrom && { trading: outdatedSentence(outdatedFrom, source) }),
     whatItIs: labels.lead[source],
     ranges: range.horizons.map(({ horizon, bands }) => {
       const [narrow, wide] = bands;

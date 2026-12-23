@@ -264,7 +264,10 @@ const en = {
         "It doesn't take into account events with a set date, such as elections and rate decisions.",
     },
     notComputed: "Fetha couldn't compute the expected range.",
-    outdated: (date: string) => `The last price stored is from ${date}.`,
+    outdated: {
+      asset: (date: string) => `The last price stored is from ${date}.`,
+      exchange_rate: (date: string) => `The last rate stored is from ${date}.`,
+    },
     recentVolatility: {
       asset: (volatility: string, date: string) => `${volatility} a year, at the ${date} close`,
       exchange_rate: (volatility: string, date: string) =>
@@ -345,7 +348,7 @@ const en = {
           `The narrow range is ${String(narrow)} standard deviation and the wide one ${String(wide)}. Both get wider with the horizon, in proportion to the square root of the number of rates.`,
       },
       dividends:
-        "The fall in price when the share pays dividends or interest on equity also counts as movement.",
+        "The fall in price on the ex-date of dividends or interest on equity also counts as movement.",
       listed: (first: string, last: string) => `${first} or ${last}`,
       record: {
         asset: (horizons: string, windows: number) =>
@@ -681,7 +684,10 @@ const ptBR = {
         "Ela não considera eventos com data marcada, como eleições e decisões de juros.",
     },
     notComputed: "A Fetha não conseguiu calcular a faixa esperada.",
-    outdated: (date) => `O último preço guardado é de ${date}.`,
+    outdated: {
+      asset: (date) => `O último preço guardado é de ${date}.`,
+      exchange_rate: (date) => `A última cotação guardada é de ${date}.`,
+    },
     recentVolatility: {
       asset: (volatility, date) => `${volatility} ao ano, no fechamento de ${date}`,
       exchange_rate: (volatility, date) => `${volatility} ao ano, na PTAX de ${date}`,
@@ -760,8 +766,7 @@ const ptBR = {
         exchange_rate: (narrow, wide) =>
           `A faixa estreita é de ${String(narrow)} desvio padrão e a larga, de ${String(wide)}. As duas ficam mais largas com o prazo, na proporção da raiz quadrada do número de cotações.`,
       },
-      dividends:
-        "A queda do preço quando a ação paga dividendos ou JCP também conta como movimento.",
+      dividends: "A queda do preço na data-ex de dividendos ou JCP também conta como movimento.",
       listed: (first, last) => `${first} ou ${last}`,
       record: {
         asset: (horizons, windows) =>

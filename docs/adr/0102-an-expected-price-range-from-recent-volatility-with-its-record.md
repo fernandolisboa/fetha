@@ -220,11 +220,13 @@ better, and on PTAX since 2017 the mix of 20 and 120 did too.
    there is room. A horizon carries a date only on an
    asset: PTAX follows Bacen's calendar, not B3's. When the 5-session date is already
    past, the price is old (the asset stopped trading, or the ingestion did): no date and no drawing,
-   and an asset's panel and the chat say which day the last price is from.
+   and the panel and the chat say
+   which day the last price is from.
    The pooled figures are of "ativos", since the sample holds ETFs and BDRs.
 3. **Chart.** Four lines from the last close through the 5, 10 and 20 sessions the B3 calendar
    holds next, for PTAX too: narrow solid, wide dashed, `--ink` (the greek and
-   series tokens collide with the averages or, in every theme, with the accent), only the engine's points.
+   series tokens collide with the averages or, in every theme, with the accent; the breakout is `--ink` too,
+   but lies before the last close and the range after it), only the engine's points.
    They count for the price scale, so they are never cut. No drawing when the calendar holds fewer
    than 20 further sessions, when the last candle is not the reading's session, or on the nominal
    price. The empty future sessions stay on the time axis when the lines are hidden, held by an
