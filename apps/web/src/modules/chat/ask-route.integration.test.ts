@@ -181,6 +181,7 @@ function body(overrides: Partial<AskChatBody> = {}): AskChatBody {
     subject,
     question: "Como fechou?",
     modelId: "anthropic:sonnet",
+    webSearch: false,
     ...overrides,
   };
 }

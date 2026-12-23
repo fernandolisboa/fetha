@@ -28,6 +28,7 @@ import {
   type ChatReadSession,
 } from "./types";
 import type { StoredRead } from "./stored-read";
+import type { StoredWebSearch } from "./stored-web";
 
 export const chatStatuses = ["pending", "answered", "failed"] as const;
 export type ChatStatus = (typeof chatStatuses)[number];
@@ -95,6 +96,7 @@ export const chatUsage = pgTable(
     cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
     modelReplies: integer("model_replies").notNull().default(0),
+    webSearches: integer("web_searches").notNull().default(0),
     estimatedCostUsd: numeric("estimated_cost_usd", { mode: "string" }),
     // A billed call is missing from the estimate: no known price, or no answer to read it from.
     costPartial: boolean("cost_partial").notNull().default(false),
@@ -105,7 +107,7 @@ export const chatUsage = pgTable(
     check("chat_usage_status_check", sql`${table.status} in (${quoted(chatStatuses)})`),
     check(
       "chat_usage_counts_check",
-      sql`${table.uncachedInputTokens} >= 0 and ${table.cachedInputTokens} >= 0 and ${table.cacheWriteTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.modelReplies} >= 0`,
+      sql`${table.uncachedInputTokens} >= 0 and ${table.cachedInputTokens} >= 0 and ${table.cacheWriteTokens} >= 0 and ${table.outputTokens} >= 0 and ${table.modelReplies} >= 0 and ${table.webSearches} >= 0`,
     ),
   ],
 );
@@ -126,6 +128,7 @@ export const chatExchanges = pgTable(
     status: text("status").$type<ChatStatus>().notNull().default("pending"),
     facts: jsonb("facts").$type<StoredRead[]>().notNull().default([]),
     reply: text("reply"),
+    webSearches: jsonb("web_searches").$type<StoredWebSearch[]>().notNull().default([]),
     failureReason: text("failure_reason"),
     // The newest session in the market when asked, and the sessions behind the reply.
     newestClose: date("newest_close", { mode: "string" }),

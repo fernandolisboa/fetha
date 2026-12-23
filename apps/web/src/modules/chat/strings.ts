@@ -122,12 +122,22 @@ const en = {
       `${ticker} is at [price]: what changes?`,
     ],
   },
+  web: {
+    toggle: "Search the web",
+    cost: (max: number) =>
+      `Up to ${String(max)} searches per question, about US$ 0.01 each plus tokens, on your key.`,
+    searched: (queries: string) => `Searched the web: ${queries}`,
+    quoted: (query: string) => `“${query}”`,
+    sources: "Web sources (outside Fetha's data)",
+    unused: "The answer used nothing the search found.",
+    open: (site: string, title: string) => `${site}: ${title} (opens in a new tab)`,
+  },
   // The part of a suggested question the investor types over.
   pricePlaceholder: "[price]",
   disclaimer:
-    "Answers use Fetha's closing data and can be wrong. The decision is yours. Your question goes to the AI provider (Anthropic) using your key.",
+    "Answers use Fetha's closing data, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question goes to the AI provider (Anthropic) using your key.",
   operationDisclaimer:
-    "Answers use Fetha's closing data, or the prices you type, and can be wrong. The decision is yours. Your question and the operation's data go to the AI provider (Anthropic) using your key.",
+    "Answers use Fetha's closing data, or the prices you type, plus web pages if you turn the search on, and can be wrong. The decision is yours. Your question and the operation's data go to the AI provider (Anthropic) using your key.",
   composer: {
     label: "Your question",
     placeholder: (ticker: string) => `Ask about ${ticker}`,
@@ -140,7 +150,8 @@ const en = {
   progress: {
     thinking: () => "Thinking",
     checking: () => "Checking the figures",
-    correcting: () => "A figure did not match, redoing the answer",
+    correcting: () => "Something did not check out, redoing the answer",
+    searching_web: () => "Searching the web",
     read_asset: (ticker: string) => `Reading ${ticker}`,
     read_price_history: (ticker: string) => `Looking at the price history of ${ticker}`,
     compute_indicators: (ticker: string) => `Computing indicators of ${ticker}`,
@@ -171,7 +182,7 @@ const en = {
     truncated: "The answer got too long and was cut off. Try a narrower question.",
     timeout: "The answer took too long. Try again.",
     unverified:
-      "Fetha discarded the answer because it had a figure that could not be confirmed in the data. Try again.",
+      "Fetha discarded the answer because it could not confirm a figure or the source of something in it. Try again.",
     key_rejected: "The AI provider rejected your key.",
     provider_busy: "The AI provider is overloaded. Wait a little and try again.",
     provider_error: "The AI provider failed. Try again.",
@@ -315,11 +326,21 @@ const ptBR: typeof en = {
       `${ticker} está a [preço]: como fica?`,
     ],
   },
+  web: {
+    toggle: "Buscar na web",
+    cost: (max) =>
+      `Até ${String(max)} buscas por pergunta, cerca de US$ 0,01 cada, mais os tokens, cobrados na sua chave.`,
+    searched: (queries) => `Buscou na web: ${queries}`,
+    quoted: (query) => `“${query}”`,
+    sources: "Fontes da web (fora dos dados do Fetha)",
+    unused: "A resposta não usou nada do que a busca encontrou.",
+    open: (site, title) => `${site}: ${title} (abre em nova aba)`,
+  },
   pricePlaceholder: "[preço]",
   disclaimer:
-    "As respostas usam os dados de fechamento do Fetha e podem estar erradas. A decisão é sua. Sua pergunta vai para o provedor de IA (Anthropic), usando a sua chave.",
+    "As respostas usam os dados de fechamento do Fetha (e páginas da web, se você ligar a busca) e podem estar erradas. A decisão é sua. Sua pergunta vai para o provedor de IA (Anthropic), usando a sua chave.",
   operationDisclaimer:
-    "As respostas usam os dados de fechamento do Fetha, ou os preços que você digitar, e podem estar erradas. A decisão é sua. Sua pergunta e os dados da operação vão para o provedor de IA (Anthropic), usando a sua chave.",
+    "As respostas usam os dados de fechamento do Fetha, ou os preços que você digitar (e páginas da web, se você ligar a busca), e podem estar erradas. A decisão é sua. Sua pergunta e os dados da operação vão para o provedor de IA (Anthropic), usando a sua chave.",
   composer: {
     label: "Sua pergunta",
     placeholder: (ticker) => `Pergunte sobre ${ticker}`,
@@ -332,7 +353,8 @@ const ptBR: typeof en = {
   progress: {
     thinking: () => "Pensando",
     checking: () => "Conferindo os números",
-    correcting: () => "Um número não bateu, refazendo a resposta",
+    correcting: () => "Algo não conferiu, refazendo a resposta",
+    searching_web: () => "Buscando na web",
     read_asset: (ticker) => `Lendo ${ticker}`,
     read_price_history: (ticker) => `Vendo o histórico de preços de ${ticker}`,
     compute_indicators: (ticker) => `Calculando indicadores de ${ticker}`,
@@ -363,7 +385,7 @@ const ptBR: typeof en = {
     truncated: "A resposta ficou longa demais e foi cortada. Tente uma pergunta mais específica.",
     timeout: "A resposta demorou demais. Tente de novo.",
     unverified:
-      "O Fetha descartou a resposta porque ela trazia um número que não deu para confirmar nos dados. Tente de novo.",
+      "O Fetha descartou a resposta porque não deu para confirmar um número ou a fonte de uma informação. Tente de novo.",
     key_rejected: "O provedor de IA recusou a sua chave.",
     provider_busy: "O provedor de IA está sobrecarregado. Espere um pouco e tente de novo.",
     provider_error: "O provedor de IA falhou. Tente de novo.",

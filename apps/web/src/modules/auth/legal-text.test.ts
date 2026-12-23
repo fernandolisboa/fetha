@@ -29,6 +29,37 @@ describe("legal text", () => {
     }
   });
 
+  it("says in both documents what a web search sends (docs/adr/0098)", () => {
+    for (const [language, phrases] of [
+      [
+        "en",
+        [
+          "a short query written by the AI goes to Anthropic's search",
+          "Fetha refuses a query with amounts, option series or the name or e-mail of your account",
+          "can still name the assets and people the conversation is about",
+        ],
+      ],
+      [
+        "ptBR",
+        [
+          "uma consulta curta escrita pela IA vai para a busca da Anthropic",
+          "O Fetha recusa consultas com valores, séries de opção ou o nome ou o e-mail da sua conta",
+          "ainda pode citar os ativos e as pessoas de que a conversa trata",
+        ],
+      ],
+    ] as const) {
+      const { terms, privacy } = legalText[language];
+      const summary = termsChangeSummaryFor(CURRENT_TERMS_VERSION)[language];
+      const texts = [terms, privacy].map((document) =>
+        document.sections.flatMap((section) => section.paragraphs).join(" "),
+      );
+      for (const text of [...texts, summary]) {
+        for (const phrase of phrases) expect(text).toContain(phrase);
+        expect(text).not.toMatch(/no amounts|sem valores/);
+      }
+    }
+  });
+
   it("ships the same structure in both languages", () => {
     for (const key of ["terms", "privacy"] as const) {
       const en = legalText.en[key].sections.map((section) => section.paragraphs.length);

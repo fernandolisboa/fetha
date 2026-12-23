@@ -6,7 +6,7 @@ import type { Executor } from "@/db/client";
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 import { modelDisplayName } from "@/modules/ai-models/client";
 
-import type { ChatCallUsage } from "./model-client";
+import type { ChatCallUsage, WebSearchUsage } from "./model-client";
 import { chatConversations, chatExchanges, chatUsage } from "./schema";
 import {
   parseAssumedPrices,
@@ -14,6 +14,7 @@ import {
   parseStoredReads,
   type StoredRead,
 } from "./stored-read";
+import { parseStoredWebSearches, type StoredWebSearch, type StoredWebSource } from "./stored-web";
 import { subjectColumns, subjectOfRow } from "./subject-row";
 import type { PricedStructure } from "./tools/tool";
 import {
@@ -30,7 +31,9 @@ import {
   type ChatReadLabel,
   type ChatReadSession,
   type ChatSubject,
+  type ChatWebSource,
 } from "./types";
+import { markedSourceIds } from "./web-sources";
 
 export const MONTHLY_QUESTION_CAP = 300;
 export const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -64,6 +67,7 @@ export type SettleQuestionInput = {
   usageId: string;
   facts: StoredRead[];
   sessions: ChatReadSession[];
+  webSearches: StoredWebSearch[];
   assumedPrices: ChatAssumedPrice[];
   now: Date;
 } & (
@@ -77,6 +81,7 @@ export interface PastAnsweredExchange {
   newestClose: SessionDate | null;
   subjectState: string | null;
   reads: StoredRead[];
+  webSearches: StoredWebSearch[];
   assumedPrices: ChatAssumedPrice[];
 }
 
@@ -108,21 +113,41 @@ function readLabels(reads: readonly StoredRead[]): ChatReadLabel[] {
   return [...labels.values()];
 }
 
+// The queries of the exchange, and the sources its reply marks, found for it or an earlier one.
+function queriesOf(row: typeof chatExchanges.$inferSelect): string[] {
+  return parseStoredWebSearches(row.webSearches).map((search) => search.query);
+}
+
+function webOf(
+  row: typeof chatExchanges.$inferSelect,
+  sources: ReadonlyMap<string, StoredWebSource>,
+): { queries: string[]; sources: ChatWebSource[] } {
+  return {
+    queries: queriesOf(row),
+    sources: markedSourceIds(row.reply ?? "").flatMap((id) => {
+      const source = sources.get(id);
+      return source ? [{ id, url: source.url, site: source.site, title: source.title }] : [];
+    }),
+  };
+}
+
 function toState(
   row: typeof chatExchanges.$inferSelect,
   model: string | null,
+  sources: ReadonlyMap<string, StoredWebSource>,
   now: Date,
 ): ChatExchangeState {
   switch (row.status) {
     case "pending":
       return now.getTime() - row.askedAt.getTime() > PENDING_TTL_MS
-        ? { status: "failed", reason: "interrupted" }
+        ? { status: "failed", reason: "interrupted", queries: queriesOf(row) }
         : { status: "pending" };
     case "failed":
       return {
         status: "failed",
         reason:
           chatFailureReasons.find((reason) => reason === row.failureReason) ?? "provider_error",
+        queries: queriesOf(row),
       };
     case "answered":
       return {
@@ -131,6 +156,7 @@ function toState(
         model: modelDisplayName(model ?? ""),
         reads: readLabels(parseStoredReads(row.facts)),
         sessions: parseReadSessions(row.sessions),
+        web: webOf(row, sources),
         assumedPrices: parseAssumedPrices(row.assumedPrices),
         builder: row.structure
           ? { href: `/carteira/nova-operacao?conversa=${row.id}`, structure: row.structure.name }
@@ -182,13 +208,21 @@ export class ChatRepository extends UserScopedRepository {
     const costs = rows.flatMap((row) =>
       row.estimatedCostUsd === null ? [] : [new Decimal(row.estimatedCostUsd)],
     );
+    // A failed question's ids can be given again, so only answered rows name a source.
+    const sources = new Map(
+      rows
+        .filter(({ exchange }) => exchange.status === "answered")
+        .flatMap(({ exchange }) => parseStoredWebSearches(exchange.webSearches))
+        .flatMap((search) => search.sources)
+        .map((source) => [source.id, source]),
+    );
     return {
       summary,
       exchanges: rows.map(({ exchange, model }) => ({
         id: exchange.id,
         question: exchange.question,
         askedAt: exchange.askedAt,
-        state: toState(exchange, model, now),
+        state: toState(exchange, model, sources, now),
       })),
       cost: {
         estimatedUsd:
@@ -219,6 +253,7 @@ export class ChatRepository extends UserScopedRepository {
       newestClose: row.newestClose === null ? null : sessionDateSchema.parse(row.newestClose),
       subjectState: row.subjectState,
       reads: parseStoredReads(row.facts),
+      webSearches: parseStoredWebSearches(row.webSearches),
       assumedPrices: parseAssumedPrices(row.assumedPrices),
     }));
   }
@@ -360,6 +395,24 @@ export class ChatRepository extends UserScopedRepository {
       .where(this.ownUsage(usageId));
   }
 
+  // The separate call of a search: its tokens stay out of the token columns, which measure the
+  // conversation's cache (docs/adr/0098 section 8).
+  async recordWebSearch(usageId: string, usage: WebSearchUsage | null): Promise<void> {
+    const cost = usage?.estimatedCostUsd ?? null;
+    await this.db
+      .update(chatUsage)
+      .set({
+        webSearches: sql`${chatUsage.webSearches} + ${usage?.searches ?? 0}`,
+        ...(cost === null || usage?.partial ? { costPartial: true } : {}),
+        ...(cost === null
+          ? {}
+          : {
+              estimatedCostUsd: sql`coalesce(${chatUsage.estimatedCostUsd}, 0) + ${cost}::numeric`,
+            }),
+      })
+      .where(this.ownUsage(usageId));
+  }
+
   // A call that timed out may have been billed: the question counts, at an unknown cost.
   async recordTimeout(usageId: string): Promise<void> {
     await this.db
@@ -387,6 +440,7 @@ export class ChatRepository extends UserScopedRepository {
           status: input.status,
           facts: input.facts,
           sessions: input.sessions,
+          webSearches: input.webSearches,
           assumedPrices: input.assumedPrices,
           settledAt: input.now,
           ...(input.status === "answered"

@@ -1,4 +1,5 @@
 import type { ModelFamily } from "@fetha/contracts";
+import { webSearchFamily } from "@fetha/prompts";
 
 import { modelDisplayName } from "./display-name";
 import { defaultModelCatalog, type ModelCatalog } from "./model-catalog";
@@ -72,6 +73,8 @@ export type ChatModelResolution =
       model: string;
       family: ModelFamily;
       markRejected: (modelId: string) => void;
+      // What runs a web search, on the same key (docs/adr/0098).
+      search: { model: string; markRejected: (modelId: string) => void };
     }
   | { status: "own_key_missing" }
   | { status: "own_key_unreadable" }
@@ -90,6 +93,9 @@ export async function resolveChatModelForCurrentUser(
   if (!family) {
     return { status: "model_unavailable" };
   }
-  const resolved = await resolveListedModel(family, billable.apiKey);
-  return { status: "ok", apiKey: billable.apiKey, family, ...resolved };
+  const [resolved, search] = await Promise.all([
+    resolveListedModel(family, billable.apiKey),
+    resolveListedModel(webSearchFamily, billable.apiKey),
+  ]);
+  return { status: "ok", apiKey: billable.apiKey, family, ...resolved, search };
 }

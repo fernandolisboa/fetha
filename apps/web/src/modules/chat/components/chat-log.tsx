@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import type { ProgressLine } from "../panel-state";
 import { t } from "../strings";
 import type { ChatExchange } from "../types";
-import { AnswerFooter } from "./answer-footer";
+import { AnswerFooter, SearchedLine } from "./answer-footer";
 import { ReplyText } from "./markdown";
 import type { Chat } from "./use-chat";
 
@@ -124,6 +124,7 @@ function Answer({
       return (
         <div className="flex flex-col items-start gap-2">
           <ErrorNotice live={false}>{t.failures[state.reason]}</ErrorNotice>
+          <SearchedLine queries={state.queries} className="text-muted-foreground text-xs" />
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" className="max-md:h-11" onClick={onRetry}>
               {t.retry}
@@ -143,7 +144,7 @@ function Answer({
       return (
         <div className="flex flex-col items-start gap-2">
           <span className="sr-only">{`${t.fetha}: `}</span>
-          <ReplyText text={state.reply} />
+          <ReplyText text={state.reply} sources={state.web.sources} />
           <AnswerFooter state={state} decision={decision} />
         </div>
       );

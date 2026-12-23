@@ -84,3 +84,11 @@ export function estimateCostUsd(model: string, usage: BilledTokens): string | nu
     .dividedBy(1_000_000)
     .toFixed();
 }
+
+// The provider's web search fee, US$ 10 per 1,000 searches beside the tokens, from its web search
+// tool documentation read on 2026-12-22.
+const WEB_SEARCH_FEE_USD = "0.01";
+
+export function webSearchFeeUsd(searches: number): string {
+  return new Decimal(WEB_SEARCH_FEE_USD).times(searches).toFixed();
+}

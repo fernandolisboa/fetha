@@ -42,3 +42,8 @@ Conversations are now part of the AI layer, beside the on-demand analyses: the m
 reads from a closed list of tools, and the rule that it never produces numbers is checked over
 everything a conversation has read. A chat reply does not follow the analysis output contract. See
 docs/adr/0095.
+
+## Amendment (2026-12-22, ADR-0098)
+
+With web search on, the chat may also quote figures that are not the engine's: each one only on a
+line that marks the web source holding it, never as an input to a calculation. See docs/adr/0098.

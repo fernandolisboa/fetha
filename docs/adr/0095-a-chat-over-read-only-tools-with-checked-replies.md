@@ -144,3 +144,10 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 The closed list of section 4 gains `read_chart_readings`, so `chat` also depends on
 `chart-readings`, never the other way. A question can reach the composer from a button or a link on
 another part of the app; it is only drafted, and the user sends it.
+
+## Amendment (2026-12-22, ADR-0098)
+
+A user may turn web search on for a question. One more tool is then offered, outside the cached
+prefix, and it runs as a separate call behind a query gate; the figure check also accepts a figure
+of a web source marked on its line; `chat_exchanges` and `chat_usage` hold the searches. With the
+switch off, this ADR applies as written. See docs/adr/0098.

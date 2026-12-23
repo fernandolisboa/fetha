@@ -44,12 +44,27 @@ const exchangeSchema = z.object({
       model: z.string(),
       reads: z.array(z.object({ tool: z.enum(chatToolNames), ticker: z.string() })),
       sessions: z.array(z.object({ ticker: z.string(), session: sessionDateSchema })),
+      web: z.object({
+        queries: z.array(z.string()),
+        sources: z.array(
+          z.object({
+            id: z.string(),
+            url: z.string().startsWith("https://"),
+            site: z.string(),
+            title: z.string(),
+          }),
+        ),
+      }),
       assumedPrices: z.array(assumedPriceSchema),
       builder: z
         .object({ href: z.string().startsWith("/carteira/"), structure: z.string() })
         .nullable(),
     }),
-    z.object({ status: z.literal("failed"), reason: z.enum(chatFailureReasons) }),
+    z.object({
+      status: z.literal("failed"),
+      reason: z.enum(chatFailureReasons),
+      queries: z.array(z.string()),
+    }),
   ]),
 });
 
@@ -66,7 +81,7 @@ const eventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("progress"),
-    step: z.enum(["thinking", "checking", "correcting", ...chatToolNames]),
+    step: z.enum(["thinking", "checking", "correcting", "searching_web", ...chatToolNames]),
     ticker: z.string().nullable(),
   }),
   z.object({

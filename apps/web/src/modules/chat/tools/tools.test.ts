@@ -1038,6 +1038,35 @@ describe("read_fundamentals", () => {
   });
 });
 
+function numericPaths(schema: unknown, path: string): string[] {
+  if (Array.isArray(schema)) return schema.flatMap((entry) => numericPaths(entry, path));
+  if (typeof schema !== "object" || schema === null) return [];
+  const { type, properties, ...rest } = schema as Record<string, unknown>;
+  const own = [type].flat().some((value) => value === "number" || value === "integer");
+  const named = Object.entries((properties ?? {}) as Record<string, unknown>);
+  return [
+    ...(own ? [path] : []),
+    ...named.flatMap(([name, entry]) => numericPaths(entry, `${path}.${name}`)),
+    ...Object.values(rest).flatMap((entry) => numericPaths(entry, path)),
+  ];
+}
+
+// No rate or market figure comes from the model, so none can come from a web page (docs/adr/0098
+// section 7). The prices the tools take are text, and used only when the investor wrote them
+// (docs/adr/0097). A new entry here must be a quantity or a length, or be held to that same rule.
+describe("numbers the tools take from the model", () => {
+  it("are quantities and indicator lengths only", () => {
+    const taken = chatTools.flatMap((chatTool) =>
+      numericPaths(chatTool.inputSchema, chatTool.name),
+    );
+    expect([...new Set(taken)].sort()).toEqual([
+      "compare_operation.legs.quantity",
+      "compute_indicators.indicators.length",
+      "price_structure.legs.quantity",
+    ]);
+  });
+});
+
 describe("read_chart_readings", () => {
   const price = (value: string) => decimalStringSchema.parse(value);
   const day = (value: string) => sessionDateSchema.parse(value);

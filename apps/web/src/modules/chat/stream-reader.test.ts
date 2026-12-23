@@ -22,6 +22,12 @@ const settled = {
       model: "claude-sonnet-5-6",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
       sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+      web: {
+        queries: ["PETR4 dividendos"],
+        sources: [
+          { id: "w1", url: "https://www.b3.com.br/a", site: "b3.com.br", title: "Dividendos" },
+        ],
+      },
       assumedPrices: [
         {
           ticker: "PETR4",
@@ -73,6 +79,25 @@ async function read(chunks: Uint8Array[]): Promise<ChatStreamEvent[]> {
 }
 
 describe("readChatStream", () => {
+  it("reads the search step and the sources, refusing an address that is not https", async () => {
+    const searching = { type: "progress", step: "searching_web", ticker: null };
+    const events = await read(split([JSON.stringify(searching), lines.at(-1)].join("\n"), 64));
+    expect(events[0]).toEqual(searching);
+    expect(JSON.stringify(events[1])).toContain("https://www.b3.com.br/a");
+    const unsafe = JSON.stringify(settled).replace(
+      "https://www.b3.com.br/a",
+      "javascript:alert(1)",
+    );
+    await expect(read(split(unsafe, 64))).rejects.toThrow();
+  });
+
+  it("reads the queries of a failed question", async () => {
+    const state = { status: "failed", reason: "unverified", queries: ["PETR4 dividendos"] };
+    const failed = { ...settled, exchange: { ...settled.exchange, state } };
+    const [event] = await read(split(JSON.stringify(failed), 64));
+    expect(event?.type === "settled" && event.exchange.state).toEqual(state);
+  });
+
   it.each([1, 3, 7, 64, 100_000])(
     "reads every event with chunks of %i bytes, blank lines included",
     async (size) => {
@@ -141,6 +166,7 @@ describe("askChatQuestion", () => {
     subject: { kind: "asset", ticker: "PETR4" },
     question: "Como está?",
     modelId: "anthropic:sonnet",
+    webSearch: false,
   };
 
   it("posts the question as JSON and hands back the stream", async () => {

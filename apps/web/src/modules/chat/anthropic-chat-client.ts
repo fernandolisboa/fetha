@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type {
   BetaMessage,
   BetaMessageParam,
+  BetaTool,
   MessageCreateParamsNonStreaming,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { ModelFamily } from "@fetha/contracts";
@@ -16,6 +17,7 @@ import type {
   ChatModelRequest,
   ChatModelStep,
   ChatModelTurn,
+  ChatTool,
 } from "./model-client";
 
 // Thinking included.
@@ -79,6 +81,26 @@ function toMessages(
   }));
 }
 
+function toTool(tool: ChatTool): BetaTool {
+  return {
+    name: tool.name,
+    description: tool.description,
+    input_schema: { ...tool.inputSchema, type: "object" },
+  };
+}
+
+// Appended after the question, a tool reaches the model without changing `tools`, which opens the
+// cached prefix (docs/adr/0098 section 5).
+function toolAdditions(tools: readonly ChatTool[]): BetaMessageParam {
+  return {
+    role: "system",
+    content: tools.map((tool) => ({
+      type: "tool_addition",
+      tool: { type: "tool_definition", definition: toTool(tool) },
+    })),
+  };
+}
+
 function stepFrom(message: BetaMessage): ChatModelStep {
   const usage = usageOf(message);
   if (message.stop_reason === "refusal") return { kind: "refusal", usage };
@@ -131,11 +153,14 @@ export function createAnthropicChatClient(
   return {
     open(request: ChatModelRequest): ChatModelTurn {
       const messages = toMessages(request.messages, { markHistory: true });
-      const tools = request.tools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        input_schema: { ...tool.inputSchema, type: "object" as const },
-      }));
+      if (request.questionTools.length > 0) messages.push(toolAdditions(request.questionTools));
+      const tools = request.tools.map(toTool);
+      // Haiku has no server-side fallback (docs/adr/0068).
+      const fallback = family !== "haiku";
+      const betas = [
+        ...(fallback ? ["server-side-fallback-2026-07-01"] : []),
+        ...(request.questionTools.length > 0 ? ["inline-tools-2026-09-15"] : []),
+      ];
       let toolsWithheld = false;
       let answeringModel: string | null = null;
 
@@ -152,10 +177,8 @@ export function createAnthropicChatClient(
             output_config: { effort: "medium" },
             // Listed but not callable: dropping the tools would change the cached prefix.
             ...(toolsWithheld ? { tool_choice: { type: "none" as const } } : {}),
-            // Haiku has no server-side fallback (docs/adr/0068).
-            ...(family === "haiku"
-              ? {}
-              : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
+            ...(betas.length > 0 ? { betas } : {}),
+            ...(fallback ? { fallbacks: "default" as const } : {}),
           },
           { timeout: timeoutMs, maxRetries: 0 },
         );

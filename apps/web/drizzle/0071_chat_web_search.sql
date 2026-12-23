@@ -1,0 +1,4 @@
+ALTER TABLE "chat_usage" DROP CONSTRAINT "chat_usage_counts_check";--> statement-breakpoint
+ALTER TABLE "chat_exchanges" ADD COLUMN "web_searches" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "chat_usage" ADD COLUMN "web_searches" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "chat_usage" ADD CONSTRAINT "chat_usage_counts_check" CHECK ("chat_usage"."uncached_input_tokens" >= 0 and "chat_usage"."cached_input_tokens" >= 0 and "chat_usage"."cache_write_tokens" >= 0 and "chat_usage"."output_tokens" >= 0 and "chat_usage"."model_replies" >= 0 and "chat_usage"."web_searches" >= 0);

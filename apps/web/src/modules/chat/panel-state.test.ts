@@ -43,6 +43,7 @@ const answered: ChatExchange = {
     model: "claude-sonnet-5-6",
     reads: [{ tool: "read_asset", ticker: "PETR4" }],
     sessions: [],
+    web: { queries: [], sources: [] },
     assumedPrices: [],
     builder: null,
   },
@@ -277,6 +278,56 @@ describe("reopening a past conversation", () => {
     expect(state.conversationId).toBeNull();
     expect(state.subject).toEqual(petr);
     expect(state.conversations.map((item) => item.id)).toEqual(["petr"]);
+  });
+});
+
+describe("the web search switch", () => {
+  const on: PanelEvent = { type: "web_search_toggled", on: true };
+
+  it("starts off", () => {
+    expect(run(open).webSearch).toBe(false);
+  });
+
+  it("stays on between the questions of one conversation", () => {
+    const state = run([
+      ...open,
+      on,
+      ...ask,
+      accepted,
+      {
+        type: "settled",
+        exchange: answered,
+        cost: { estimatedUsd: "0.030000", partial: false },
+        quota: { used: 13, cap: 300 },
+      },
+    ]);
+
+    expect(state.webSearch).toBe(true);
+  });
+
+  it("can be turned off again", () => {
+    expect(run([...open, on, { type: "web_search_toggled", on: false }]).webSearch).toBe(false);
+  });
+
+  it("stays on when the panel is reopened on a question still in flight", () => {
+    expect(run([...open, on, ...ask, accepted, { type: "opened" }]).webSearch).toBe(true);
+  });
+
+  it.each<[string, PanelEvent[]]>([
+    ["a new conversation", [{ type: "new_conversation" }]],
+    ["a past conversation being opened", [{ type: "conversation_opening", id: "petr" }]],
+    [
+      "a past conversation once opened",
+      [
+        { type: "conversation_opening", id: "petr" },
+        { type: "web_search_toggled", on: true },
+        { type: "conversation_opening", id: "vale" },
+        { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+      ],
+    ],
+    ["the panel reopened", [{ type: "opened" }]],
+  ])("is off again on %s", (_, events) => {
+    expect(run([...open, on, ...events]).webSearch).toBe(false);
   });
 });
 

@@ -22,6 +22,8 @@ import type {
   ChatModelInput,
   ChatModelRequest,
   ChatModelStep,
+  WebSearchStep,
+  WebSearchUsage,
 } from "./model-client";
 import type {
   ChatToolContext,
@@ -113,6 +115,7 @@ interface Setup {
   modelStatus?: "own_key_missing" | "own_key_unreadable" | "model_unavailable";
   clock?: () => Date;
   failingSettles?: number;
+  search?: (query: string, timeoutMs: number) => WebSearchStep | Promise<WebSearchStep>;
   // The subject the conversation was stored with.
   stored?: ChatSubject;
   asked?: string[];
@@ -128,6 +131,8 @@ function setup(options: Setup = {}) {
   const logged: string[] = [];
   const settled: Parameters<ChatRepositoryPort["settle"]>[0][] = [];
   const timeouts: number[] = [];
+  const queries: { query: string; timeoutMs: number }[] = [];
+  const searchUsage: (WebSearchUsage | null)[] = [];
   const allowed: number[] = [];
   const askedUnder: Parameters<ChatRepositoryPort["questionsAskedUnder"]>[] = [];
   const read: ChatSubject[] = [];
@@ -164,6 +169,10 @@ function setup(options: Setup = {}) {
     },
     recordCall: (_id, call) => {
       recorded.push(call);
+      return Promise.resolve();
+    },
+    recordWebSearch: (_id, usage) => {
+      searchUsage.push(usage);
       return Promise.resolve();
     },
     recordTimeout: () => {
@@ -212,6 +221,13 @@ function setup(options: Setup = {}) {
           ? { status: options.modelStatus }
           : {
               status: "ok",
+              webSearcher: {
+                search: async (query, { timeoutMs }) => {
+                  queries.push({ query, timeoutMs });
+                  if (!options.search) throw new Error("no search scripted");
+                  return options.search(query, timeoutMs);
+                },
+              },
               client: {
                 open(request) {
                   requests.push(request);
@@ -229,6 +245,7 @@ function setup(options: Setup = {}) {
             },
       ),
     tools: options.tools ?? [readAsset],
+    identity: ["Maria Silva", "maria@example.com"],
     now: options.clock ?? (() => NOW),
     logToolFailure: (name) => logged.push(name),
   };
@@ -240,6 +257,7 @@ function setup(options: Setup = {}) {
         subject: { kind: "asset", ticker: "PETR4" },
         question: "Como está a PETR4?",
         modelId: "anthropic:sonnet",
+        webSearch: false,
         ...body,
       },
       (event) => events.push(event),
@@ -261,6 +279,8 @@ function setup(options: Setup = {}) {
     reserve,
     timeouts,
     allowed,
+    queries,
+    searchUsage,
     askedUnder,
     read,
   };
@@ -279,6 +299,7 @@ const past = (overrides: Partial<PastAnsweredExchange> = {}): PastAnsweredExchan
       assumedPrices: [],
     },
   ],
+  webSearches: [],
   assumedPrices: [],
   subjectState: null,
   ...overrides,
@@ -728,6 +749,7 @@ describe("askChat: failures", () => {
       reason: "provider_error",
       facts: [],
       sessions: [],
+      webSearches: [],
     });
     expect(run.events.at(-1)?.type).toBe("settled");
   });
@@ -849,6 +871,273 @@ describe("askChat: refusals", () => {
     expect(run.events).toEqual([]);
     expect(run.requests).toEqual([]);
     expect(run.settled).toEqual([]);
+  });
+});
+
+const searched = (url = "https://www.b3.com.br/a"): WebSearchStep => ({
+  kind: "found",
+  usage: { searches: 1, estimatedCostUsd: "0.012", partial: false },
+  pages: [
+    {
+      url,
+      title: "Dividendos",
+      updatedAt: null,
+      passages: ["Dividendo de R$ 1,23 por ação."],
+      notes: ["Houve anúncio."],
+    },
+  ],
+});
+const searchCall = (query: string): [string, unknown] => ["search_web", { query }];
+const webOn = { webSearch: true };
+const contentsOf = (input: ChatModelInput | undefined) =>
+  input?.kind === "tool_results" ? input.results : [];
+
+const storedSource = (id: string) => ({
+  id,
+  url: "https://www.b3.com.br/a",
+  site: "b3.com.br",
+  title: "Dividendos",
+  updatedAt: null,
+  passages: ["Dividendo de R$ 1,23 por ação."],
+  notes: [],
+});
+const searchedBefore = (id = "w4") =>
+  past({
+    reply: `Dividendo de R$ 1,23 [${id}].`,
+    webSearches: [{ query: "PETR4 dividendos", sources: [storedSource(id)] }],
+  });
+
+describe("askChat: web search", () => {
+  it("offers no search and knows no such tool with the switch off", async () => {
+    const run = setup({ steps: [callTools(searchCall("PETR4 dividendos")), reply("Ok.")] });
+    await run.ask();
+    expect(run.requests[0]?.questionTools).toEqual([]);
+    expect(run.requests[0]?.tools.map((offered) => offered.name)).toEqual(["read_asset"]);
+    expect(contentsOf(run.inputs[1])[0]).toMatchObject({
+      content: "Essa ferramenta não existe.",
+      isError: true,
+    });
+    expect(run.queries).toEqual([]);
+  });
+
+  it("searches with the switch on, and stores the query with the sources found", async () => {
+    const run = setup({
+      search: () => searched(),
+      steps: [
+        callTools(searchCall("PETR4 dividendos")),
+        reply("Na web: dividendo de R$ 1,23 [w1]."),
+      ],
+    });
+    await run.ask(webOn);
+
+    expect(run.requests[0]?.questionTools.map((offered) => offered.name)).toEqual(["search_web"]);
+    expect(run.queries).toEqual([{ query: "PETR4 dividendos", timeoutMs: 45_000 }]);
+    expect(run.events).toContainEqual({ type: "progress", step: "searching_web", ticker: null });
+    expect(run.searchUsage).toEqual([{ searches: 1, estimatedCostUsd: "0.012", partial: false }]);
+    expect(contentsOf(run.inputs[1])[0]?.content).toContain('"id":"w1"');
+    expect(contentsOf(run.inputs[1])[0]?.content).not.toContain("https://");
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      facts: [],
+      webSearches: [{ query: "PETR4 dividendos", sources: [{ id: "w1" }] }],
+    });
+  });
+
+  it("gives ids in the order asked, after the highest the conversation has", async () => {
+    let release: () => void = () => undefined;
+    const second = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const run = setup({
+      history: [searchedBefore("w4")],
+      newestClose: "2026-12-22",
+      search: async (query) => {
+        if (query === "primeira") await second;
+        else release();
+        return searched(`https://www.b3.com.br/${query}`);
+      },
+      steps: [
+        callTools(searchCall("primeira"), searchCall("segunda")),
+        reply("Nada a destacar. [sem web]"),
+      ],
+    });
+    await run.ask({ ...webOn, conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({
+      reply: "Nada a destacar.",
+      webSearches: [
+        { query: "primeira", sources: [{ id: "w5" }] },
+        { query: "segunda", sources: [{ id: "w6" }] },
+      ],
+    });
+  });
+
+  it("refuses a leaking query without searching, and counts it as no search", async () => {
+    const run = setup({
+      search: () => searched(),
+      steps: [
+        callTools(searchCall("minhas 500 PETR4")),
+        callTools(searchCall("alfa"), searchCall("beta"), searchCall("gama")),
+        callTools(searchCall("delta")),
+        reply("Nada. [sem web]"),
+      ],
+    });
+    await run.ask(webOn);
+    expect(run.queries.map(({ query }) => query)).toEqual(["alfa", "beta", "gama"]);
+    expect(contentsOf(run.inputs[1])[0]).toMatchObject({ isError: true });
+    expect(contentsOf(run.inputs[3])[0]?.content).toContain("Limite de buscas");
+    const settled = run.outcome();
+    expect(settled.status === "answered" && settled.webSearches.map(({ query }) => query)).toEqual([
+      "alfa",
+      "beta",
+      "gama",
+    ]);
+  });
+
+  it("bounds a search by what is left of the question", async () => {
+    let elapsed = 0;
+    const run = setup({
+      clock: () => new Date(NOW.getTime() + elapsed),
+      search: () => searched(),
+      steps: [
+        () => {
+          elapsed = QUESTION_DEADLINE_MS - 3_000;
+          return callTools(searchCall("PETR4"));
+        },
+        reply("Nada. [sem web]"),
+      ],
+    });
+    await run.ask(webOn);
+    expect(run.queries[0]?.timeoutMs).toBe(3_000);
+  });
+
+  it("records a failed search, keeping its query with no source", async () => {
+    const run = setup({
+      search: () => ({ kind: "error", reason: "timeout", usage: null }),
+      steps: [callTools(searchCall("PETR4")), reply("Não consegui buscar.")],
+    });
+    await run.ask(webOn);
+    expect(run.searchUsage).toEqual([null]);
+    expect(run.outcome()).toMatchObject({ webSearches: [{ query: "PETR4", sources: [] }] });
+  });
+
+  it("corrects a web figure written without its source, then gives up", async () => {
+    const run = setup({
+      search: () => searched(),
+      steps: [
+        callTools(searchCall("PETR4")),
+        reply("Dividendo de R$ 1,23."),
+        reply("Dividendo de R$ 1,23."),
+      ],
+    });
+    await run.ask(webOn);
+    const correction = run.inputs[2];
+    expect(correction?.kind === "correction" && correction.text).toContain("from the web");
+    expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
+  });
+
+  it("does not let a web figure into a later line without its source", async () => {
+    const run = setup({
+      history: [searchedBefore()],
+      steps: [reply("Dividendo de R$ 1,23."), reply("Dividendo de R$ 1,23 [w4].")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    const [first] = run.requests[0]?.messages ?? [];
+    expect(first?.text).toContain("<web_read>");
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      reply: "Dividendo de R$ 1,23 [w4].",
+      webSearches: [],
+    });
+  });
+
+  it("leaves a past exchange's sources out with its facts", async () => {
+    const run = setup({
+      history: [searchedBefore()],
+      newestClose: "2026-12-22",
+      steps: [reply("Dividendo de R$ 1,23 [w4]."), reply("Dividendo de R$ 1,23 [w4].")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    const [first] = run.requests[0]?.messages ?? [];
+    expect(first?.text).not.toContain("<web_read>");
+    expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
+  });
+
+  it("keeps what a failed question searched", async () => {
+    const run = setup({
+      search: () => searched(),
+      steps: [
+        callTools(searchCall("PETR4")),
+        reply("Dividendo de R$ 1,23."),
+        reply("Dividendo de R$ 1,23."),
+      ],
+    });
+    await run.ask(webOn);
+    expect(run.outcome()).toMatchObject({
+      status: "failed",
+      reason: "unverified",
+      webSearches: [{ query: "PETR4", sources: [{ id: "w1" }] }],
+    });
+  });
+
+  it("keeps the searches of a question that throws after them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const run = setup({
+      search: () => searched(),
+      steps: [
+        callTools(searchCall("PETR4")),
+        () => {
+          throw new Error("boom");
+        },
+      ],
+    });
+    await run.ask(webOn);
+    expect(run.outcome()).toMatchObject({
+      status: "failed",
+      reason: "provider_error",
+      webSearches: [{ query: "PETR4" }],
+    });
+  });
+
+  it("does not date or price a reply that speaks only from the web", async () => {
+    const [read] = past().reads;
+    const typed = assumed("PETR4", "38.2");
+    const earlier = past({
+      reads: read ? [{ ...read, assumedPrices: [typed] }] : [],
+      assumedPrices: [typed],
+    });
+    const run = setup({
+      history: [earlier],
+      search: () => searched(),
+      steps: [callTools(searchCall("PETR4 dividendos")), reply("Dividendo de R$ 1,23 [w1].")],
+    });
+    await run.ask({ conversationId: "conversation-1", ...webOn });
+    expect(run.outcome()).toMatchObject({ status: "answered", sessions: [], assumedPrices: [] });
+  });
+
+  it("refuses a follow-up that restates a replayed web claim unmarked", async () => {
+    const restated = reply("Houve anúncio de dividendo.");
+    const run = setup({ history: [searchedBefore()], steps: [restated, restated] });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.inputs[1]).toMatchObject({ kind: "correction" });
+    expect(run.outcome()).toMatchObject({ status: "failed", reason: "unverified" });
+  });
+
+  it("accepts the same follow-up saying it used no source, without the tag", async () => {
+    const run = setup({
+      history: [searchedBefore()],
+      steps: [reply("Houve anúncio de dividendo. [sem web]")],
+    });
+    await run.ask({ conversationId: "conversation-1" });
+    expect(run.outcome()).toMatchObject({
+      status: "answered",
+      reply: "Houve anúncio de dividendo.",
+    });
+  });
+
+  it("fails a reply that is only the statement that nothing was used", async () => {
+    const run = setup({ steps: [reply("[sem web]")] });
+    await run.ask(webOn);
+    expect(run.outcome()).toMatchObject({ status: "failed", reason: "provider_error" });
   });
 });
 

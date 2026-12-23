@@ -14,10 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 import { t, type ChatNoticeCode } from "../strings";
-import { MAX_QUESTION_CHARS } from "../types";
+import { MAX_QUESTION_CHARS, MAX_WEB_SEARCHES } from "../types";
 import { isSubmitKey } from "./submit-key";
 import type { Chat } from "./use-chat";
 
@@ -52,6 +53,38 @@ function ModelSelect({ chat }: { chat: Chat }) {
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+function WebSearchSwitch({ chat, disabled }: { chat: Chat; disabled: boolean }) {
+  const id = useId();
+  const on = chat.state.webSearch;
+  return (
+    <div className="flex flex-col">
+      {on ? (
+        <p
+          id={`${id}-cost`}
+          className="text-muted-foreground text-xs leading-tight text-pretty tabular-nums"
+        >
+          {t.web.cost(MAX_WEB_SEARCHES)}
+        </p>
+      ) : null}
+      <div className="flex min-h-8 items-center gap-2 max-md:min-h-11">
+        <Switch
+          id={id}
+          size="sm"
+          checked={on}
+          disabled={disabled}
+          aria-describedby={on ? `${id}-cost` : undefined}
+          onCheckedChange={(checked) => {
+            chat.dispatch({ type: "web_search_toggled", on: checked });
+          }}
+        />
+        <Label htmlFor={id} className="self-stretch text-xs font-normal">
+          {t.web.toggle}
+        </Label>
+      </div>
+    </div>
   );
 }
 
@@ -134,6 +167,7 @@ export function ChatComposer({
           }
         }}
       />
+      <WebSearchSwitch chat={chat} disabled={disabled} />
       <div className="flex items-center gap-2">
         <ModelSelect chat={chat} />
         <p

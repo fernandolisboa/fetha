@@ -498,6 +498,13 @@
       "when": 1797981433021,
       "tag": "0070_chat_operation_subjects",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797983508120,
+      "tag": "0071_chat_web_search",
+      "breakpoints": true
     }
   ]
 }

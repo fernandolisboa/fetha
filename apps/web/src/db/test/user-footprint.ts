@@ -702,7 +702,7 @@ export async function seedUserFootprint(
   const usage = only(
     await db
       .insert(chatUsage)
-      .values({ userId, status: "answered", model: "footprint", modelReplies: 1 })
+      .values({ userId, status: "answered", model: "footprint", modelReplies: 1, webSearches: 1 })
       .returning({ id: chatUsage.id }),
   );
   await db.insert(chatExchanges).values({
@@ -713,6 +713,7 @@ export async function seedUserFootprint(
     question: "footprint",
     status: "answered",
     reply: "footprint",
+    webSearches: [{ query: "footprint", sources: [] }],
     assumedPrices: [
       { ticker: "PETR4", price: decimalStringSchema.parse("38.2"), origin: "typed", close: null },
     ],
