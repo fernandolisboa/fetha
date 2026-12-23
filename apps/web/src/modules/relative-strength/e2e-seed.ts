@@ -1,5 +1,5 @@
 import type { Database } from "@/db/client";
-import { isProductionDeployment, readE2ESecret } from "@/modules/auth";
+import { isProductionDatabaseHost, isProductionDeployment, readE2ESecret } from "@/modules/auth";
 import { latestCandle } from "@/modules/market-data";
 
 import { e2eRanking } from "./e2e-ranking";
@@ -15,7 +15,7 @@ export async function seedE2ERelativeStrength(
   db: Database,
   ticker: string,
 ): Promise<SeedE2ERelativeStrengthResult> {
-  if (isProductionDeployment() || !readE2ESecret()) {
+  if (isProductionDeployment() || isProductionDatabaseHost() || !readE2ESecret()) {
     return { ok: false, reason: "e2e_not_available" };
   }
   const candle = await latestCandle(db, ticker);
