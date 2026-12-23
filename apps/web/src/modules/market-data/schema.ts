@@ -71,6 +71,9 @@ export const optionSeries = pgTable(
     // The registry's own category (`OPTION ON INDEX` -> "cash", anything else -> "physical",
     // ADR-0063): never inferred from `priceFactor`, a separate registry fact.
     settlementStyle: text("settlement_style").notNull().default("physical"),
+    // The session of the registry the current values come from, so reading an older session
+    // later never overwrites them (ADR-0017). Null on rows written before the column.
+    registrySession: date("registry_session", { mode: "string" }),
   },
   (table) => [
     // Backs the palette's `LIKE '<PREFIX>%'` series search (#241) the same

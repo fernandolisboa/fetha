@@ -12,3 +12,5 @@ docs/design/workstation/*.dc.html
 docs/design/workstation/fetha-workstation.html
 docs/design/design-system/previews
 packages/engine/src/invariants/__golden__
+apps/web/e2e/fixtures/b3-instruments
+apps/web/src/modules/market-data/adapters/b3-instruments/fixtures
