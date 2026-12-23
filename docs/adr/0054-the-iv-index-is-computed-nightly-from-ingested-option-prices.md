@@ -313,9 +313,10 @@ calendar days the index now uses the nearest expiry whose at-the-money volatilit
 
 **Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions):
 
-- the 4,618 points the previous rule gives are identical under this one; 2,852 points are new;
-  underlyings with all 63 points go from 0 to 35;
-- on 7,470 points, replacing one leg with the next solvable expiries farther away moves the index
+- the engine before and after this change, run on the same views: the 4,613 points the previous
+  rule gives are identical under this one; 2,843 points are new; underlyings with all 63 points go
+  from 0 to 35;
+- with an independent Black-Scholes implementation, on 7,470 points, replacing one leg with the next solvable expiries farther away moves the index
   by a median of 3.5-5% and a p90 of 15-20%, and this does not grow with distance (upper leg at
   50-64 business days: median 3.5%, p90 15%; at 130-300: 3.8% and 17%). The index itself moves a
   median of 6% a day, p90 20%.
