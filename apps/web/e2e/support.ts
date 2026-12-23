@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 // `/sign-up/email` and `/sign-in/email` each get their own rate-limit
@@ -41,6 +41,27 @@ async function throttleSignUp(): Promise<void> {
     windowStartedAt = Date.now();
   }
   signUpsInWindow += 1;
+}
+
+// Polls instead of racing `waitFor`s: a losing `waitFor` stays in flight for its whole timeout, and
+// two locator waits that meet the tour's `addLocatorHandler` card at once hang one of them, because
+// playwright-core 1.65 replaces the handler's pending promise (`_performLocatorHandlersCheckpoint`).
+async function waitForUrlOrAlert(
+  page: Page,
+  reached: (url: URL) => boolean,
+  alerts: readonly Locator[],
+): Promise<void> {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (reached(new URL(page.url()))) {
+      await page.waitForLoadState("load");
+      return;
+    }
+    for (const alert of alerts) {
+      if (await alert.isVisible()) return;
+    }
+    await page.waitForTimeout(100);
+  }
 }
 
 export interface SignUpFields {
@@ -86,10 +107,9 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
 
   for (let attempt = 1; attempt <= SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
     await createAccountButton.click();
-    await Promise.race([
-      page.waitForURL(/\/verificar-email\?email=/, { timeout: 15_000 }).catch(() => undefined),
-      rateLimitedAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
-      termsAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+    await waitForUrlOrAlert(page, (url) => /\/verificar-email\?email=/.test(url.href), [
+      rateLimitedAlert,
+      termsAlert,
     ]);
     if (!page.url().includes("/cadastro")) {
       break;
@@ -135,12 +155,9 @@ export async function signIn(page: Page, fields: SignInFields): Promise<void> {
 
   for (let attempt = 1; attempt <= SIGN_IN_MAX_ATTEMPTS; attempt += 1) {
     await signInButton.click();
-    await Promise.race([
-      page
-        .waitForURL((url) => !url.pathname.includes("/entrar"), { timeout: 15_000 })
-        .catch(() => undefined),
-      invalidCredentialsAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
-      rateLimitedAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+    await waitForUrlOrAlert(page, (url) => !url.pathname.includes("/entrar"), [
+      invalidCredentialsAlert,
+      rateLimitedAlert,
     ]);
 
     if (!page.url().includes("/entrar")) {
@@ -241,10 +258,7 @@ export async function requestMagicLink(page: Page, email: string): Promise<void>
     await page.goto("/link-magico");
     await page.getByLabel("E-mail").fill(email);
     await page.getByRole("button", { name: "Enviar link mágico" }).click();
-    await Promise.race([
-      page.waitForURL(verifyPage, { timeout: 15_000 }).catch(() => undefined),
-      rateLimitedAlert.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
-    ]);
+    await waitForUrlOrAlert(page, (url) => verifyPage.test(url.href), [rateLimitedAlert]);
     if (verifyPage.test(page.url()) || attempt === MAGIC_LINK_MAX_ATTEMPTS) {
       break;
     }

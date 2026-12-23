@@ -8,4 +8,7 @@ export type OperationChatButton = ComponentType<{
     ticker: string;
     draft: { legs: ContemplatedLeg[]; recipeId: string | null };
   };
+  // Tells apart the buttons of a list: what names this object besides its subject.
+  label?: string;
+  size?: "default" | "sm";
 }>;

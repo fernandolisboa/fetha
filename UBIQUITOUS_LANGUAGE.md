@@ -393,6 +393,13 @@ suggestion. The engine part is computed on each click, rate limited and never or
 the verdicts on it are **Fetha's research** (below), which is what stores it.
 _Avoid_: screener, scan, new suggestions, recommendation, refresh
 
+**Operations for one asset** (pt-BR: _Operações para <código>_, the button "Ver operações
+possíveis"):
+The on-demand check of every recipe of the book on one asset at its newest close (ADR-0100), each
+priced for one standard lot. It shows what holds, what was left out and why, what failed and what
+lacks data, in the book's order. Engine only, nothing stored; not a suggestion and not an idea.
+_Avoid_: recommendation, ranking, screener
+
 **Fetha's research** (pt-BR: _Pesquisa do Fetha_, panel "Pesquisas do Fetha" in the journal):
 The suggestion research plus one AI call, the analysis subject `research`, that gives each idea a
 **research verdict** and a justification (ADR-0076). Stored per user with its ideas when the AI
