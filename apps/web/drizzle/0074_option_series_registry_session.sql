@@ -1,0 +1,1 @@
+ALTER TABLE "option_series" ADD COLUMN "registry_session" date;

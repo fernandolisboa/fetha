@@ -49,7 +49,7 @@ describe("isB3MonthlyExpiry", () => {
   });
 
   // Pinned to real B3 instrument data: `apps/web/e2e/fixtures/b3-instruments/
-  // 2026-09-18.csv` lists PETR4 monthly series expiring 2026-11-19 and 2028-04-20 — the third
+  // 2026-09-18.json` lists PETR4 monthly series expiring 2026-11-19 and 2028-04-20 — the third
   // Friday of each month (2026-11-20, 2028-04-21) is a B3 holiday (Consciência Negra, Tiradentes),
   // so the real expiry falls on the trading session immediately before it, confirming the
   // backward walk above, not a forward one.

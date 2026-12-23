@@ -3,16 +3,31 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { instrumentsTableSchema, parseInstrumentsRegistry } from "../b3-instruments/parser";
+
 import { applyQuotationFactor, CotahistParseError, parseCotahist } from "./parser";
 
 const fixture = readFileSync(path.join(import.meta.dirname, "fixtures", "cotahist-sample.txt"), {
   encoding: "latin1",
 });
 
-const registryFixture = readFileSync(
-  path.join(import.meta.dirname, "..", "b3-instruments", "fixtures", "instruments-sample.csv"),
-  { encoding: "latin1" },
+const registry = parseInstrumentsRegistry(
+  instrumentsTableSchema.parse(
+    JSON.parse(
+      readFileSync(
+        path.join(
+          import.meta.dirname,
+          "..",
+          "b3-instruments",
+          "fixtures",
+          "instruments-sample.json",
+        ),
+        "utf8",
+      ),
+    ),
+  ),
 );
+const registryIbov = registry.series.find((row) => row.ticker === "IBOVA183");
 
 describe("parseCotahist", () => {
   it("parses stock rows (TPMERC 010) with OHLC and traded quantity", () => {
@@ -150,11 +165,7 @@ describe("parseCotahist", () => {
       );
       expect(ibov?.strike).toBe("183000.000000");
 
-      const registryLine = registryFixture
-        .split(/\r?\n/)
-        .find((line) => line.startsWith("2026-09-08;IBOVA183;"));
-      const exrcPric = registryLine?.split(";")[35];
-      expect(exrcPric).toBe("183000");
+      expect(registryIbov?.strike).toBe("183000");
     });
 
     it("FATCOT equals the instruments registry's PricFctr for IBOVA183 (ADR-0063)", () => {
@@ -165,12 +176,7 @@ describe("parseCotahist", () => {
       );
       expect(ibov?.factor).toBe("100");
 
-      const registryLines = registryFixture.split(/\r?\n/);
-      const header = registryLines[1]?.split(";") ?? [];
-      const pricFctrIndex = header.indexOf("PricFctr");
-      const registryLine = registryLines.find((line) => line.startsWith("2026-09-08;IBOVA183;"));
-      const pricFctr = registryLine?.split(";")[pricFctrIndex];
-      expect(pricFctr).toBe("100");
+      expect(registryIbov?.priceFactor).toBe("100");
     });
   });
 });
