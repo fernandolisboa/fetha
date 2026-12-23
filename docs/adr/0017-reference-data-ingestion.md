@@ -697,14 +697,21 @@ backfill. The nightly run looks back at most twenty sessions, so it never asks f
 
 **Yearly against daily files.** For the 81 sessions already in production the yearly file gave the
 same 117,517 candles, except the traded quantity of five stocks on 2026-12-08, which B3 revised after
-publishing the daily file. The stored rows were left as they were.
+publishing the daily file. The stored rows were left as they were. The loaded history is therefore
+as revised by B3, not as first published. It includes the 565 tickers that stopped trading before
+2026-08-26, so a backtest over it is not limited to survivors.
 
 **Backtests that read option data start at the first option price.** A run's `from` is clamped to the
 first candle of its universe, which used to be the first option price too. With the older candles, an
 option strategy would spend more than two years unable to trade, and its CAGR, Sharpe and exposure
 would be diluted. A strategy with an option leg or an `iv_rank` condition is now clamped to the
-first session with a stored option price; any other strategy uses the whole candle history.
+first session with a stored option price; any other strategy uses the whole candle history. The floor
+is one date for the whole table, right while every underlying's option prices start together; loading
+older ones unevenly (#441) needs a floor per underlying. An `iv_rank` still has to warm up over its own
+lookback after that floor, as before.
 
 **Splits.** The prices are nominal. Until a split or bonus since 2024 is recorded as a corporate-action
-factor (ADR-0052), any average or range that spans it is wrong for that ticker. Before the load a
-200-session average did not exist for anyone; now it does, and it is wrong for those tickers.
+factor (ADR-0052), whatever spans it is wrong for that ticker: averages, and the equity, drawdown and
+stops of a backtest. Chart readings and the expected range read nothing across a price jump that
+interrupts (ADR-0094, ADR-0102), but a bonus under 30% is below that threshold. Before the load a
+200-session average did not exist for anyone.

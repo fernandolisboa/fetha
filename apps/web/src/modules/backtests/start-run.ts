@@ -161,9 +161,7 @@ export async function startBacktestRun(
   // for this universe: an earlier fix closed this for `to` only; `from` had the identical
   // exposure and was the larger one: `FIRST_INGESTED_CALENDAR_YEAR` seeds
   // the ANBIMA calendar far
-  // earlier than COTAHIST candle history actually starts (candle ingestion
-  // began whenever this app first ran it, then back-fills only
-  // `RECENT_SESSION_WINDOW` sessions on top of that), so a `from` before
+  // earlier than a ticker's own candle history may start, so a `from` before
   // that start bought hundreds of candle-less period sessions with no
   // note, diluting CAGR, Sharpe and exposure on an immutable run. One
   // `MIN()`/`MAX()` aggregate query against the `(ticker, timeframe,

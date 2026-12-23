@@ -9,7 +9,7 @@ export async function backtestCandleBounds(
   strategy: Pick<BacktestConfig["strategy"], "definition" | "structure">,
   universe: Ticker[],
   period: { from: SessionDate; to: SessionDate },
-): Promise<{ first: string; last: string } | undefined> {
+): ReturnType<typeof candleSessionBoundsInRange> {
   // Only `collections` is read, and it depends on neither the calendar nor the instant.
   const { collections } = engine.dataWindow({
     strategy: { id: strategy.structure.id, ...strategy },

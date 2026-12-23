@@ -117,8 +117,9 @@ exposing module's interface, never through its tables.
 4. **Start from a recipe.** On the asset page the user says what they expect the instrument to
    do and how much they accept to lose per operation; Fetha lists the matching recipes (ADR-0064),
    copies the chosen one into the user's strategies as a new inactive strategy, adds the
-   instrument to the watchlist, backtests it over the last two years and opens the report. The
-   user turns the strategy on from there.
+   instrument to the watchlist, backtests it over the last two years, starting no earlier than the
+   first stored option price (ADR-0017), and opens the report. The user turns the strategy on from
+   there.
 5. **Backtest.** A strategy version, a universe, a period, an initial capital, a cost model and a
    sizing rule produce an immutable, reproducible run: simulated operations and fills, equity
    curve, metrics, walk-forward view. Fills happen in the next session of a daily run (ADR-0004)

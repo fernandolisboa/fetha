@@ -834,7 +834,7 @@ describe("createBacktestRunAction", () => {
 
 describe("startBacktestRun with option history starting after the candles", () => {
   // Older than any other file's rows, so the price planted here is the table's global minimum.
-  const sessions = businessDays(10, 1985, 3, 4);
+  const sessions = businessDays(10, 1980, 3, 3);
   const firstOptionSession = sessions[4] ?? "";
   const optionTicker = "ZQACC100";
 

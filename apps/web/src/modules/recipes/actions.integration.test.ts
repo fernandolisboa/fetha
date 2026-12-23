@@ -275,8 +275,8 @@ describe("startRecipeAction", () => {
 
   it("creates nothing when every candle of the ticker precedes the option history", async () => {
     // Older than any other file's option rows, so no stored option price can precede these candles.
-    const sessions = businessDays("1986-03-03", 5);
-    const firstOptionSession = "1987-03-02";
+    const sessions = businessDays("1981-03-02", 5);
+    const firstOptionSession = "1982-03-01";
     const optionTicker = `${TICKER.slice(0, 4)}C100`;
     today = sessionDateSchema.parse(sessions.at(-1));
     const db = getDb();
@@ -291,7 +291,7 @@ describe("startRecipeAction", () => {
       asOf: new Date(`${firstOptionSession}T20:00:00.000Z`),
       right: "call",
       strike: "10",
-      expiry: "1987-04-20",
+      expiry: "1982-04-19",
       average: "1",
       close: "1",
       trades: 1,
