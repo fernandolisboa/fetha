@@ -79,15 +79,15 @@ SGS 1 (7,024 USD/BRL rates) and 21619 (7,020 EUR/BRL rates), 1999-01-04 to 2026-
 B3 COTAHIST daily closes, 2,726 sessions from 2016-01-04 to 2026-12-22, adjusted by factors read off
 COTAHIST itself: a changed distribution number with an open at 70% or less, or 1/70% or more, of the
 previous close; or every strike of the options already listed rescaled by one ratio of 0.92 or less,
-or by the 1/1.05 of a 5% bonus. A bonus under 30% on an asset without options is still read as a
-move. A session of year Y counts for the tickers most traded over the 21 sessions before that year,
-99 a year with the index row left out (200 tickers in all, 198 with a session tested, years 2017 to
-2026). **Options**: COTAHIST option series with 5 or more trades within 8% of the close and expiries
-5 to 66 business days ahead, from 2018-01-02, with the Selic as the rate, on the 20 underlyings with
-the most sessions of traded options over the whole of 2018 to 2026, so the sample carries hindsight;
-35,789 IV index points, 35,284 of them with a range and 20 later sessions, the last on 2026-11-24.
-"Inside 1" and "Inside 2" are the shares of sessions whose later price ended within 1 and 2
-deviations.
+or by the 1/1.05 of a 5% bonus. The strikes were read only for the 20 underlyings of the options
+sample, so a bonus under 30% on any other asset is still read as a move. A session of year Y counts
+for the tickers most traded over the 21 sessions before that year, 99 a year with the index row left
+out (200 tickers in all, 198 with a session tested, years 2017 to 2026). **Options**: COTAHIST
+option series with 5 or more trades within 8% of the close and expiries 5 to 66 business days ahead,
+from 2018-01-02, with the Selic as the rate, on the 20 underlyings with the most sessions of traded
+options over the whole of 2018 to 2026, so the sample carries hindsight; 35,789 IV index points,
+35,284 of them with a range and 20 later sessions, the last on 2026-11-24. "Inside 1" and "Inside 2"
+are the shares of sessions whose later price ended within 1 and 2 deviations.
 
 PTAX, share of sessions whose later rate ended inside
 
