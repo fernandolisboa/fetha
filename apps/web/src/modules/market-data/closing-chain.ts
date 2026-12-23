@@ -10,10 +10,10 @@ import {
 
 import type { Database } from "@/db/client";
 
+import { optionRegistryBehindSince } from "./freshness";
 import { toTradingSession } from "./market-view";
 import { isB3MonthlyExpiry } from "./monthly-expiry";
 import { sessionsInRange } from "./repositories/calendar-repository";
-import { newestSucceededSession } from "./repositories/ingestion-run-repository";
 import {
   hasLiveOptionSeries,
   optionSeriesTradedAt,
@@ -44,8 +44,6 @@ export interface ClosingChainExpiry {
 export interface ClosingChain {
   listed: boolean;
   expiries: ClosingChainExpiry[];
-  // The newest registry session, set only when it trails the chain's own: a series listed since
-  // then has prices but no known underlying, so it is missing from the chain.
   registryBehindSince: SessionDate | null;
 }
 
@@ -124,6 +122,11 @@ export function openingExpiry(
     ?.expiry;
 }
 
+function endOfMonth(date: string): Date {
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month, 1) - 1);
+}
+
 // The closing chain (UBIQUITOUS_LANGUAGE.md) of `underlying` at `session`, cut to the strikes
 // around `close`: only series that traded in that very session, at the strike they traded under.
 // The registry strike is not read: it can trail a corporate action COTAHIST already reflects.
@@ -133,14 +136,10 @@ export async function loadClosingChain(
   { session, close }: { session: SessionDate; close: DecimalString },
   now: Date = new Date(),
 ): Promise<ClosingChain> {
-  const [rows, registrySession] = await Promise.all([
+  const [rows, registryBehindSince] = await Promise.all([
     optionSeriesTradedAt(db, underlying, session),
-    newestSucceededSession(db, "instruments"),
+    optionRegistryBehindSince(db, session),
   ]);
-  const registryBehindSince =
-    registrySession !== undefined && registrySession < session
-      ? sessionDateSchema.parse(registrySession)
-      : null;
 
   const lastExpiry = rows
     .map((row) => row.expiry)
@@ -153,10 +152,12 @@ export async function loadClosingChain(
       registryBehindSince,
     };
   }
+  // Through the end of that month: the monthly rule walks back from the third Friday, which a
+  // calendar cut at a weekly expiry would not hold.
   const sessions = await sessionsInRange(
     db,
     new Date(`${session}T00:00:00.000Z`),
-    new Date(`${lastExpiry}T23:59:59.999Z`),
+    endOfMonth(lastExpiry),
   );
   return {
     listed: true,

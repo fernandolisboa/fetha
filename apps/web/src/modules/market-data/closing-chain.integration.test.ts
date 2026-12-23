@@ -173,6 +173,29 @@ describe("loadClosingChain", () => {
     ]);
   });
 
+  it("does not take a weekly for the month's monthly when it is the last expiry that traded", async () => {
+    const root = uniqueRoot();
+    const underlying = newUnderlying(root);
+    await seedCalendar();
+    const weekly = {
+      ticker: `${root}A410W2`,
+      right: "call",
+      strike: "41.00",
+      expiry: "2099-01-09",
+    };
+    await seedSeries(underlying, { ...weekly, right: "call" });
+    await seedPrice({ ...weekly, right: "call", close: "1.10", trades: 5 });
+
+    const chain = await loadClosingChain(
+      getDb(),
+      underlying,
+      { session: SESSION, close: CLOSE },
+      NOW,
+    );
+
+    expect(chain).toMatchObject({ listed: true, expiries: [] });
+  });
+
   it("does not read a reused ticker's price as another cycle's", async () => {
     const root = uniqueRoot();
     const underlying = newUnderlying(root);

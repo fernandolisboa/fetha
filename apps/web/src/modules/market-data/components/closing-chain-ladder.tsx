@@ -27,16 +27,18 @@ function QuoteCell({
   quote,
   right,
   strike,
+  dash,
 }: {
   quote: ClosingChainQuote | null;
   right: string;
   strike: DecimalString;
+  dash: string;
 }) {
   if (!quote) {
     return (
       <TableCell className="text-muted-foreground text-right font-mono">
         <span aria-hidden>—</span>
-        <span className="sr-only">{labels.noTrade}</span>
+        <span className="sr-only">{dash}</span>
       </TableCell>
     );
   }
@@ -59,9 +61,13 @@ function QuoteCell({
 export function ClosingChainLadder({
   expiries,
   opening,
+  session,
+  dash,
 }: {
   expiries: ClosingChainExpiry[];
   opening: SessionDate;
+  session: SessionDate;
+  dash: string;
 }) {
   const [selected, setSelected] = useState(opening);
   const current = expiries.find(({ expiry }) => expiry === selected) ?? expiries[0];
@@ -86,7 +92,11 @@ export function ClosingChainLadder({
         ))}
       </div>
       <p className="text-muted-foreground" aria-live="polite">
-        {labels.expiresIn(formatSessionDate(current.expiry), current.sessionsAhead)}
+        {labels.expires(
+          formatSessionDate(current.expiry),
+          current.sessionsAhead,
+          formatSessionDate(session),
+        )}
       </p>
       <Table className="table-fixed text-[13px]">
         <TableHeader>
@@ -99,7 +109,7 @@ export function ClosingChainLadder({
         <TableBody>
           {current.rungs.map(({ strike, call, put, nearest }) => (
             <TableRow key={strike} className={cn(nearest && "bg-(--accent-soft)")}>
-              <QuoteCell quote={call} right={labels.call} strike={strike} />
+              <QuoteCell quote={call} right={labels.call} strike={strike} dash={dash} />
               <TableHead
                 scope="row"
                 className="text-foreground text-center font-mono text-[13px] tracking-normal normal-case tabular-nums"
@@ -107,12 +117,12 @@ export function ClosingChainLadder({
                 {formatDecimal(strike)}
                 {nearest && <span className="sr-only"> ({labels.nearest})</span>}
               </TableHead>
-              <QuoteCell quote={put} right={labels.put} strike={strike} />
+              <QuoteCell quote={put} right={labels.put} strike={strike} dash={dash} />
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="text-muted-foreground text-xs">{labels.footnote}</p>
+      <p className="text-muted-foreground text-xs">{labels.footnote(dash)}</p>
     </>
   );
 }

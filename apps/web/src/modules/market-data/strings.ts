@@ -123,25 +123,27 @@ const en = {
       volatilityUnavailable: "Not enough data to solve the implied volatility on these sessions.",
     },
   },
+  optionRegistryBehind: (date: string) =>
+    `Fetha's list of option series is from ${date}: series created since then are missing here.`,
   closingChain: {
     title: (ticker: string) => `${ticker} options`,
     subtitle: (ticker: string, close: string, session: string) =>
       `${ticker} closed at ${close} on ${session}. Every price is from that session.`,
     expiryLabel: "Expiry",
-    expiresIn: (date: string, sessions: number) =>
-      `Expires ${date}, ${sessions === 1 ? "1 session" : `${String(sessions)} sessions`} ahead.`,
+    expires: (date: string, sessions: number, from: string) =>
+      `Expires ${date}, ${sessions === 1 ? "1 session" : `${String(sessions)} sessions`} after ${from}.`,
     call: "Call",
     strike: "Strike",
     put: "Put",
     nearest: "nearest the close",
     noTrade: "did not trade",
+    noTradeOrUnlisted: "did not trade, or is missing from Fetha's list of series",
     openSeries: (series: string, right: string, strike: string, price: string) =>
       `${series}, ${right} strike ${strike}, ${price}`,
-    footnote:
-      "Click a price to open its series. Only strikes that traded in the session are listed; the highlighted one is nearest the close, and a dash means that side did not trade.",
-    registryBehind: (date: string) =>
-      `B3's list of series stopped updating on ${date}: series created since then are missing here.`,
+    footnote: (dash: string) =>
+      `Click a price to open its series. Only strikes that traded in the session are listed; the highlighted one is nearest the close. Dash: ${dash}.`,
     notListed: (ticker: string) => `${ticker} has no listed options.`,
+    notOnList: (ticker: string) => `Fetha knows no listed options on ${ticker}.`,
     noTrades: (ticker: string, session: string) =>
       `No monthly option on ${ticker} traded on ${session}.`,
     fullList: "Search every series in the builder",
@@ -341,27 +343,27 @@ const ptBR = {
         "Não há dados suficientes para calcular a volatilidade implícita nestes pregões.",
     },
   },
+  optionRegistryBehind: (date: string) =>
+    `A lista de séries de opções do Fetha é de ${date}: séries criadas depois disso não aparecem aqui.`,
   closingChain: {
     title: (ticker: string) => `Opções de ${ticker}`,
     subtitle: (ticker: string, close: string, session: string) =>
       `${ticker} fechou a ${close} em ${session}. Todos os preços são desse pregão.`,
     expiryLabel: "Vencimento",
-    expiresIn: (date: string, sessions: number) =>
-      sessions === 1
-        ? `Vence em ${date}, no próximo pregão.`
-        : `Vence em ${date}, daqui a ${String(sessions)} pregões.`,
+    expires: (date: string, sessions: number, from: string) =>
+      `Vence em ${date}, ${sessions === 1 ? "1 pregão" : `${String(sessions)} pregões`} depois de ${from}.`,
     call: "Call",
     strike: "Strike",
     put: "Put",
     nearest: "mais perto do fechamento",
     noTrade: "sem negócio",
+    noTradeOrUnlisted: "sem negócio ou fora da lista de séries do Fetha",
     openSeries: (series: string, right: string, strike: string, price: string) =>
       `${series}, ${right} strike ${strike}, ${price}`,
-    footnote:
-      "Clique em um preço para abrir a série. Só aparecem strikes que negociaram no pregão; o destacado é o mais perto do fechamento, e o traço indica o lado sem negócio.",
-    registryBehind: (date: string) =>
-      `A lista de séries da B3 parou de atualizar em ${date}: séries criadas depois disso não aparecem aqui.`,
+    footnote: (dash: string) =>
+      `Clique em um preço para abrir a série. Só aparecem strikes que negociaram no pregão; o destacado é o mais perto do fechamento. Traço: ${dash}.`,
     notListed: (ticker: string) => `Não há opções listadas de ${ticker}.`,
+    notOnList: (ticker: string) => `O Fetha não conhece opções listadas de ${ticker}.`,
     noTrades: (ticker: string, session: string) =>
       `Nenhuma opção mensal de ${ticker} teve negócio em ${session}.`,
     fullList: "Buscar todas as séries no montador",

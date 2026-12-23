@@ -23,7 +23,8 @@ export async function ClosingChainPanel({
 }) {
   const chain = await loadClosingChain(getDb(), ticker, lastClose);
   const session = formatSessionDate(lastClose.session);
-  if (!chain.listed) {
+  const behind = chain.registryBehindSince;
+  if (!chain.listed && !behind) {
     return <p className="text-muted-foreground text-[13px]">{labels.notListed(ticker)}</p>;
   }
   const opening = openingExpiry(chain.expiries, minSessionsAhead);
@@ -36,14 +37,21 @@ export async function ClosingChainPanel({
               labels.subtitle(ticker, formatPriceBRL(lastClose.close), session),
             )}
           </p>
-          <ClosingChainLadder expiries={chain.expiries} opening={opening} />
+          <ClosingChainLadder
+            expiries={chain.expiries}
+            opening={opening}
+            session={lastClose.session}
+            dash={behind ? labels.noTradeOrUnlisted : labels.noTrade}
+          />
         </>
       ) : (
-        <p className="text-muted-foreground">{labels.noTrades(ticker, session)}</p>
+        <p className="text-muted-foreground">
+          {chain.listed ? labels.noTrades(ticker, session) : labels.notOnList(ticker)}
+        </p>
       )}
-      {chain.registryBehindSince && (
+      {behind && (
         <p className="text-muted-foreground text-xs">
-          {labels.registryBehind(formatSessionDate(chain.registryBehindSince))}
+          {t.optionRegistryBehind(formatSessionDate(behind))}
         </p>
       )}
       <Link
