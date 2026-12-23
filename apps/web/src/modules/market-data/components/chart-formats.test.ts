@@ -39,7 +39,8 @@ describe("openingRange", () => {
     [500, 1200, { from: 390, to: 519 }],
     [500, 340, { from: 464, to: 519 }],
     [120, 1200, { from: 10, to: 139 }],
-    [100, 1200, null],
+    [100, 1200, { from: 0, to: 119 }],
+    [500, 0, null],
   ])("keeps the same room on %i candles at %i px with 20 sessions ahead", (count, width, range) => {
     expect(openingRange(count, width, 20)).toEqual(range);
   });

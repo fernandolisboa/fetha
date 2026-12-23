@@ -16,8 +16,9 @@ export const formatAxisVolume = (value: number): string => volume.format(value);
 const OPENING_CANDLES = 130;
 const MIN_CANDLE_PX = 6;
 
-// Null leaves the chart's own range: too few candles to cut, or a width not known yet. The empty
-// sessions `ahead` of the last candle take their place among the ones shown.
+// Null leaves the chart's own range: a width not known yet, or too few candles to cut with no empty
+// sessions `ahead` of the last one. With those, the range is explicit and ends at the last of them,
+// which the chart's own range would leave off screen.
 export function openingRange(
   count: number,
   width: number,
@@ -25,7 +26,8 @@ export function openingRange(
 ): { from: number; to: number } | null {
   const shown = Math.min(OPENING_CANDLES, Math.floor(width / MIN_CANDLE_PX));
   const total = count + ahead;
-  return shown > 0 && total > shown ? { from: total - shown, to: total - 1 } : null;
+  if (shown <= 0 || (ahead === 0 && total <= shown)) return null;
+  return { from: Math.max(0, total - shown), to: total - 1 };
 }
 
 // A canvas resolves neither color-mix() nor var(): takes a resolved 6-digit hex token.

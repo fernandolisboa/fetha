@@ -108,8 +108,10 @@ export function RateLineChart({
     ]);
     anchorTimeAxis(chart, ahead);
     const total = points.length + ahead.length;
-    if (exchangeRate && total > OPENING_RATES) {
-      chart.timeScale().setVisibleLogicalRange({ from: total - OPENING_RATES, to: total - 1 });
+    if (exchangeRate && (ahead.length > 0 || total > OPENING_RATES)) {
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: Math.max(0, total - OPENING_RATES), to: total - 1 });
     }
 
     chartRef.current = { chart, rates: series };
