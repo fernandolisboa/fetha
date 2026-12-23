@@ -1903,8 +1903,8 @@ describe("ingest", () => {
   );
 
   it.each([
-    { ruleVersion: 1, reopened: true, label: "reopens" },
-    { ruleVersion: 2, reopened: false, label: "leaves closed" },
+    { ruleVersion: 2, reopened: true, label: "reopens" },
+    { ruleVersion: 3, reopened: false, label: "leaves closed" },
   ])(
     "$label an iv_index session that succeeded under rule version $ruleVersion, never recomputing its points (#484)",
     async ({ ruleVersion, reopened }) => {
@@ -2019,7 +2019,7 @@ describe("ingest", () => {
           .from(ingestionRuns)
           .where(and(eq(ingestionRuns.source, "iv_index"), eq(ingestionRuns.session, oldSession)));
         expect(run?.status).toBe("succeeded");
-        expect(run?.ruleVersion).toBe(2);
+        expect(run?.ruleVersion).toBe(3);
       } finally {
         await db.delete(ingestionRuns).where(eq(ingestionRuns.session, oldSession));
         await db.delete(macroPoints).where(eq(macroPoints.date, oldSession));
@@ -2047,7 +2047,7 @@ describe("ingest", () => {
       eq(ingestionRuns.session, TEST_SESSION),
     );
     await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
-    await db.update(ingestionRuns).set({ ruleVersion: 1 }).where(newestIvIndexRun);
+    await db.update(ingestionRuns).set({ ruleVersion: 2 }).where(newestIvIndexRun);
 
     const result = await ingest(db, {
       now,
@@ -2058,7 +2058,7 @@ describe("ingest", () => {
     const ivIndex = result.sources.find((s) => s.source === "iv_index");
     expect(ivIndex?.newestSessionComputed).toBe(true);
     const runs = await db.select().from(ingestionRuns).where(newestIvIndexRun);
-    expect(runs.map((run) => [run.status, run.ruleVersion])).toEqual([["succeeded", 2]]);
+    expect(runs.map((run) => [run.status, run.ruleVersion])).toEqual([["succeeded", 3]]);
   }, 120_000);
 
   it("two concurrent invocations for the same session never both record a failed run", async () => {

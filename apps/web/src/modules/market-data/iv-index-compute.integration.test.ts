@@ -1055,6 +1055,7 @@ describe("computeIvIndexForSession", () => {
       expiry: string,
       asOfSession: string,
       strike = "50.00000000",
+      registrySession: string | null = null,
     ): Promise<void> {
       cleanupOptionTickers.push(ticker);
       await getDb()
@@ -1070,6 +1071,7 @@ describe("computeIvIndexForSession", () => {
           asOf: new Date(`${asOfSession}T${SESSION_OPEN_UTC}`),
           priceFactor: "1",
           settlementStyle: "physical",
+          registrySession,
         });
     }
 
@@ -1183,6 +1185,91 @@ describe("computeIvIndexForSession", () => {
       const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
       expect(fromNarrowed?.impliedVolatility).toBeNull();
       expect(fromNarrowed).toEqual(await ivFrom(full, underlying, session0, at));
+    });
+
+    it("leaves out a series whose last registry came before the session, so a delisted strike never takes the leg (#490)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("DLS", 75);
+      const lower = `${underlying}CL`;
+      const upper = `${underlying}CH`;
+      const delisted = `${underlying}CD`;
+      const listed = `${underlying}CK`;
+      const expiry = sessions[21] ?? "";
+      await seedTraded(underlying, lower, session0, expiry, 20 / 252, 0.2);
+      await seedTraded(underlying, upper, session0, sessions[51] ?? "", 50 / 252, 0.4);
+      await seedSeries(underlying, listed, expiry, prevSession, "60.00000000", session0);
+      const { narrowed: before } = await bothViews(underlying, at);
+      const expected = await ivFrom(before, underlying, session0, at);
+      // Same strike as the lower leg and a ticker that sorts first, so it would win the tie.
+      await seedSeries(underlying, delisted, expiry, prevSession, "50.00000000", prevSession);
+
+      const { narrowed } = await bothViews(underlying, at);
+
+      expect(tickersOf(narrowed)).toEqual([upper, listed, lower].sort());
+      const fromNarrowed = await ivFrom(narrowed, underlying, session0, at);
+      expect(fromNarrowed?.impliedVolatility).not.toBeNull();
+      expect(fromNarrowed).toEqual(expected);
+    });
+
+    it("leaves out a delisted series B3 lists again later under a new ISIN, though both share the strike epoch (#490)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("RLN", 75);
+      const lower = `${underlying}CL`;
+      const upper = `${underlying}CH`;
+      const relisted = `${underlying}CD`;
+      const expiry = sessions[21] ?? "";
+      await seedTraded(underlying, lower, session0, expiry, 20 / 252, 0.2);
+      await seedTraded(underlying, upper, session0, sessions[51] ?? "", 50 / 252, 0.4);
+      await seedSeries(underlying, relisted, expiry, prevSession, "50.00000000", prevSession);
+      const later = sessions[5] ?? "";
+      await getDb()
+        .insert(optionSeries)
+        .values({
+          isin: `ISIN-${relisted}-NEW`,
+          ticker: relisted,
+          underlying,
+          right: "call",
+          strike: "50.00000000",
+          expiry,
+          style: "european",
+          asOf: new Date(`${later}T${SESSION_CLOSE_UTC}`),
+          registrySession: later,
+        });
+      await getDb()
+        .insert(optionSeriesStrikes)
+        .values({
+          ticker: relisted,
+          expiry,
+          right: "call",
+          strike: "50.00000000",
+          asOf: new Date(`${prevSession}T${SESSION_CLOSE_UTC}`),
+        });
+
+      const { narrowed } = await bothViews(underlying, at);
+
+      expect(tickersOf(narrowed)).toEqual([upper, lower].sort());
+    });
+
+    it("keeps the later cycle of a reused ticker when the earlier one is delisted (#490, ADR-0017)", async () => {
+      const { sessions, prevSession, session0, underlying, at } = await setUpChain("RDL", 75);
+      const reused = `${underlying}CR`;
+      const upper = `${underlying}CH`;
+      await seedTraded(underlying, reused, session0, sessions[21] ?? "", 20 / 252, 0.2);
+      await seedTraded(underlying, upper, session0, sessions[51] ?? "", 50 / 252, 0.4);
+      await seedSeries(
+        underlying,
+        reused,
+        sessions[71] ?? "",
+        prevSession,
+        "50.00000000",
+        prevSession,
+      );
+
+      const { narrowed } = await bothViews(underlying, at);
+
+      expect(
+        narrowed.optionSeries
+          .filter((series) => series.ticker === reused)
+          .map((series) => series.expiry),
+      ).toEqual([sessions[21]]);
     });
 
     it("reads no chain when nothing is priced on the session (#484)", async () => {

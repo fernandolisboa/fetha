@@ -540,6 +540,13 @@
       "when": 1798048695001,
       "tag": "0076_recovered_iv_index_points",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798058776801,
+      "tag": "0077_option_series_last_registry",
+      "breakpoints": true
     }
   ]
 }

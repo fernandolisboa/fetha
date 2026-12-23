@@ -678,6 +678,9 @@ evaluation reads it. The older gaps follow, oldest first, and none starts past 2
 conflict the row takes the incoming ticker, underlying, right, strike, expiry, style, price factor
 and settlement style only when the stored `registry_session` is null (a row written before the
 column) or not after the incoming one. `as_of` keeps moving only backward, and strike epochs are
+recorded from every read, as before. A series B3 delisted keeps the last registry that listed it;
+the IV index reads that as the end of its listing (ADR-0054, #490).
+
 recorded from every read, as before.
 
 ## Addendum: loading the daily candles since 2024-01-02 (2026-12-23, #492)

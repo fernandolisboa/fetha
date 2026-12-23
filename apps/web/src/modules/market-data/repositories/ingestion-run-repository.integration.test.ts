@@ -15,7 +15,7 @@ afterEach(async () => {
 
 describe("startRun", () => {
   it.each([
-    { source: "iv_index", ruleVersion: 2 },
+    { source: "iv_index", ruleVersion: 3 },
     { source: "cotahist", ruleVersion: 1 },
   ] as const)("records rule version $ruleVersion for $source (#484)", async (expected) => {
     const db = getDb();
