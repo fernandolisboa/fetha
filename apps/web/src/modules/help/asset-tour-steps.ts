@@ -8,13 +8,13 @@ import type { TourStep } from "./tour-steps";
 export const assetTourSteps: readonly TourStep[] = [
   {
     id: "assetReading",
-    targets: [{ selector: '[data-tour="asset-reading"]', side: "right" }],
+    targets: [{ selector: '[data-tour="asset-reading"]', side: "left" }],
     title: t.assetTour.steps.assetReading.title,
     body: t.assetTour.steps.assetReading.body,
   },
   {
     id: "assetNextSteps",
-    targets: [{ selector: '[data-tour="asset-next-steps"]', side: "right" }],
+    targets: [{ selector: '[data-tour="asset-next-steps"]', side: "left" }],
     title: t.assetTour.steps.assetNextSteps.title,
     body: t.assetTour.steps.assetNextSteps.body,
   },

@@ -63,8 +63,8 @@ const en = {
         body: "Keep following the asset, study an operation in the builder, or wait for a ready-made recipe. A strategy is optional: it only adds the nightly evaluation that can raise a signal in Sinais.",
       },
       assetChart: {
-        title: "The candle chart",
-        body: "Toggle between adjusted (splits and dividends folded in) and nominal (the price as traded) whenever the comparison matters. On a stock, the lines over the candles come from fixed rules, and the Chart readings panel below explains each one.",
+        title: "The chart",
+        body: "Choose between candles, bars, line and area. Toggle between adjusted (splits and dividends folded in) and nominal (the price as traded) whenever the comparison matters. On a stock, the lines over the price come from fixed rules, and the Chart readings panel further down explains each one.",
       },
     },
   },
@@ -231,8 +231,8 @@ const ptBR = {
         body: "Continue acompanhando o ativo, estude uma operação no montador, ou espere por uma receita pronta. Uma estratégia é opcional: ela só soma a avaliação noturna, que pode gerar um sinal em Sinais.",
       },
       assetChart: {
-        title: "O gráfico de candles",
-        body: "Alterne entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado) sempre que a comparação importar. Em uma ação, as linhas sobre os candles saem de regras fixas, e o painel Leituras do gráfico, logo abaixo, explica cada uma.",
+        title: "O gráfico",
+        body: "Escolha entre candles, barras, linha e área. Alterne entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado) sempre que a comparação importar. Em uma ação, as linhas sobre o preço saem de regras fixas, e o painel Leituras do gráfico, mais abaixo, explica cada uma.",
       },
     },
   },

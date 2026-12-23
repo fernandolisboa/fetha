@@ -2,18 +2,23 @@
 
 import { useEffect, useRef } from "react";
 import {
+  AreaSeries,
+  BarSeries,
   CandlestickSeries,
   createChart,
   HistogramSeries,
   LineSeries,
   LineStyle,
   type IChartApi,
+  type ISeriesApi,
+  type SeriesType,
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
-import { formatAxisPrice, formatAxisVolume, openingRange } from "./chart-formats";
+import type { ChartMode } from "../chart-mode";
+import { formatAxisPrice, formatAxisVolume, openingRange, withOpacity } from "./chart-formats";
 
 export interface CandleDrawing {
   id: string;
@@ -43,11 +48,80 @@ function toChartTime(session: string): UTCTimestamp {
   return (new Date(`${session}T00:00:00Z`).getTime() / 1000) as UTCTimestamp;
 }
 
+function addPriceSeries(
+  chart: IChartApi,
+  candles: Candle[],
+  mode: ChartMode,
+): ISeriesApi<SeriesType> {
+  const ohlc = () =>
+    candles.map((candle) => ({
+      time: toChartTime(candle.session),
+      open: Number(candle.open),
+      high: Number(candle.high),
+      low: Number(candle.low),
+      close: Number(candle.close),
+    }));
+  const closes = () =>
+    candles.map((candle) => ({
+      time: toChartTime(candle.session),
+      value: Number(candle.close),
+    }));
+
+  switch (mode) {
+    case "candles": {
+      const wick = resolvedToken("--muted");
+      const series = chart.addSeries(CandlestickSeries, {
+        upColor: resolvedToken("--up"),
+        downColor: resolvedToken("--down"),
+        wickUpColor: wick,
+        wickDownColor: wick,
+        borderVisible: false,
+        priceFormat: PRICE_FORMAT,
+      });
+      series.setData(ohlc());
+      return series;
+    }
+    case "bars": {
+      const series = chart.addSeries(BarSeries, {
+        upColor: resolvedToken("--up"),
+        downColor: resolvedToken("--down"),
+        priceFormat: PRICE_FORMAT,
+      });
+      series.setData(ohlc());
+      return series;
+    }
+    case "line": {
+      const series = chart.addSeries(LineSeries, {
+        color: resolvedToken("--chart-stroke"),
+        lineWidth: 2,
+        priceFormat: PRICE_FORMAT,
+      });
+      series.setData(closes());
+      return series;
+    }
+    case "area": {
+      const stroke = resolvedToken("--chart-stroke");
+      const fill = withOpacity(stroke, 0.12);
+      const series = chart.addSeries(AreaSeries, {
+        lineColor: stroke,
+        lineWidth: 2,
+        topColor: fill,
+        bottomColor: fill,
+        priceFormat: PRICE_FORMAT,
+      });
+      series.setData(closes());
+      return series;
+    }
+  }
+}
+
 export function CandleChart({
   candles,
+  mode = "candles",
   drawings = NO_DRAWINGS,
 }: {
   candles: Candle[];
+  mode?: ChartMode;
   drawings?: CandleDrawing[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -59,8 +133,6 @@ export function CandleChart({
       return;
     }
 
-    const up = resolvedToken("--up");
-    const down = resolvedToken("--down");
     const line = resolvedToken("--line");
     const lineSoft = resolvedToken("--line-soft");
     const muted = resolvedToken("--muted");
@@ -71,19 +143,9 @@ export function CandleChart({
       localization: { locale: "pt-BR" },
       layout: { background: { color: "transparent" }, textColor: muted },
       grid: { vertLines: { color: lineSoft }, horzLines: { color: lineSoft } },
-      rightPriceScale: { borderColor: line },
+      rightPriceScale: { borderColor: line, scaleMargins: { top: 0.1, bottom: 0.3 } },
       timeScale: { borderColor: line },
     });
-
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: up,
-      downColor: down,
-      wickUpColor: muted,
-      wickDownColor: muted,
-      borderVisible: false,
-      priceFormat: PRICE_FORMAT,
-    });
-    candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.1, bottom: 0.3 } });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "custom", minMove: 1, formatter: formatAxisVolume },
@@ -91,15 +153,6 @@ export function CandleChart({
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
 
-    candleSeries.setData(
-      candles.map((candle) => ({
-        time: toChartTime(candle.session),
-        open: Number(candle.open),
-        high: Number(candle.high),
-        low: Number(candle.low),
-        close: Number(candle.close),
-      })),
-    );
     volumeSeries.setData(
       candles.map((candle) => ({
         time: toChartTime(candle.session),
@@ -118,6 +171,25 @@ export function CandleChart({
       chart.remove();
     };
   }, [candles]);
+
+  // Apart from the chart's creation, so changing the mode keeps the zoom and the scroll.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) {
+      return;
+    }
+
+    const series = addPriceSeries(chart, candles, mode);
+    // Behind the volume and the drawings, whenever it is added.
+    series.setSeriesOrder(0);
+
+    return () => {
+      // A chart already removed took its series with it.
+      if (chartRef.current === chart) {
+        chart.removeSeries(series);
+      }
+    };
+  }, [candles, mode]);
 
   // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.
   useEffect(() => {
@@ -159,5 +231,5 @@ export function CandleChart({
     };
   }, [candles, drawings]);
 
-  return <div ref={containerRef} className="h-[420px] w-full" />;
+  return <div ref={containerRef} className="h-[420px] w-full lg:h-[520px]" />;
 }
