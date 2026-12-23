@@ -184,7 +184,8 @@ function notBracketed(
       notes: [
         {
           code: "iv_index_not_bracketed",
-          message: "fewer than two listed expiries bracket 30 calendar days ahead",
+          message:
+            "no pair of expiries with a solvable at-the-money volatility brackets 30 calendar days ahead",
         },
       ],
       provenance: { ...provenanceBase, truncated: [] },
@@ -220,9 +221,23 @@ function toResult(
   };
 }
 
-// ADR-0013 "impliedVolatilityIndex" (atm_30d_variance_interpolated): bracket the 30-calendar-day
-// point between the two nearest listed expiries and interpolate linearly in total variance
-// (Ts^2), which is the standard construction for a fixed-tenor volatility index (cf. VIX).
+type SolvedBracket = AtmBracket & { solution: AtmSolution };
+
+function firstSolvable(
+  nearestFirst: readonly AtmBracket[],
+  solve: (bracket: AtmBracket) => AtmOutcome,
+): Result<SolvedBracket | null> {
+  for (const bracket of nearestFirst) {
+    const solved = solve(bracket);
+    if (!solved.ok) return solved;
+    if (solved.value) return { ok: true, value: { ...bracket, solution: solved.value } };
+  }
+  return { ok: true, value: null };
+}
+
+// ADR-0013 "impliedVolatilityIndex" (atm_30d_variance_interpolated): interpolate linearly in
+// total variance (Ts^2), the standard fixed-tenor construction (cf. VIX), between the nearest
+// solvable expiries around 30 calendar days (ADR-0054, #484).
 export function computeImpliedVolatilityIndex(
   view: MarketView,
   underlying: Ticker,
@@ -308,49 +323,47 @@ export function computeImpliedVolatilityIndex(
   if (exact) {
     const solved = solve(exact);
     if (!solved.ok) return err(solved.error);
-    if (!solved.value) return notBracketed(underlying, atSession.date, provenanceBase);
-    return toResult(
-      underlying,
-      atSession.date,
-      solved.value.volatility,
-      solved.value.seriesUsed,
-      provenanceBase,
-      solved.value.anyDerived,
-      solved.value.anyUnconfirmed,
-      staleAcrossAction(),
-    );
+    if (solved.value) {
+      return toResult(
+        underlying,
+        atSession.date,
+        solved.value.volatility,
+        solved.value.seriesUsed,
+        provenanceBase,
+        solved.value.anyDerived,
+        solved.value.anyUnconfirmed,
+        staleAcrossAction(),
+      );
+    }
   }
 
-  let lower: AtmBracket | null = null;
-  let upper: AtmBracket | null = null;
-  for (const bracket of brackets) {
-    if (bracket.years <= t30) lower = bracket;
-    if (bracket.years > t30 && !upper) upper = bracket;
-  }
-  if (!lower || !upper) return notBracketed(underlying, atSession.date, provenanceBase);
-
-  const solvedLower = solve(lower);
-  if (!solvedLower.ok) return err(solvedLower.error);
-  const solvedUpper = solve(upper);
-  if (!solvedUpper.ok) return err(solvedUpper.error);
-  if (!solvedLower.value || !solvedUpper.value) {
-    return notBracketed(underlying, atSession.date, provenanceBase);
-  }
+  const others = brackets.filter((bracket) => bracket !== exact);
+  const lowerResult = firstSolvable(others.filter((b) => b.years <= t30).reverse(), solve);
+  if (!lowerResult.ok) return err(lowerResult.error);
+  const lower = lowerResult.value;
+  if (!lower) return notBracketed(underlying, atSession.date, provenanceBase);
+  const upperResult = firstSolvable(
+    others.filter((b) => b.years > t30),
+    solve,
+  );
+  if (!upperResult.ok) return err(upperResult.error);
+  const upper = upperResult.value;
+  if (!upper) return notBracketed(underlying, atSession.date, provenanceBase);
 
   const w = (upper.years - t30) / (upper.years - lower.years);
   const variance =
-    (w * solvedLower.value.volatility ** 2 * lower.years +
-      (1 - w) * solvedUpper.value.volatility ** 2 * upper.years) /
+    (w * lower.solution.volatility ** 2 * lower.years +
+      (1 - w) * upper.solution.volatility ** 2 * upper.years) /
     t30;
 
   return toResult(
     underlying,
     atSession.date,
     Math.sqrt(variance),
-    [...solvedLower.value.seriesUsed, ...solvedUpper.value.seriesUsed],
+    [...lower.solution.seriesUsed, ...upper.solution.seriesUsed],
     provenanceBase,
-    solvedLower.value.anyDerived || solvedUpper.value.anyDerived,
-    solvedLower.value.anyUnconfirmed || solvedUpper.value.anyUnconfirmed,
+    lower.solution.anyDerived || upper.solution.anyDerived,
+    lower.solution.anyUnconfirmed || upper.solution.anyUnconfirmed,
     staleAcrossAction(),
   );
 }

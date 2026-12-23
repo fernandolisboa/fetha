@@ -31,7 +31,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.21.0";
+export const ENGINE_VERSION = "0.22.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 

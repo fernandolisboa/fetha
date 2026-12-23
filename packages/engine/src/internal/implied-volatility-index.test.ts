@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { CorporateActionFactor, MarketView, OptionSeries, TradingSession } from "../api";
 import { bsmPriceRaw } from "./black-scholes";
@@ -1215,5 +1216,134 @@ describe("computeImpliedVolatilityIndex across a split ex-dated on the evaluatio
     if (!result.ok) return;
     expect(result.value.impliedVolatility).toBeNull();
     expect(result.value.seriesUsed).toEqual([]);
+  });
+});
+
+function atmCalls(
+  chain: readonly { index: number; sigma: number; premium?: string | null }[],
+): MarketView {
+  return {
+    ...baseView,
+    optionSeries: chain.map(({ index }) =>
+      callSeries(`PETR4C${String(index)}`, "50.00", sessionAt(index).date),
+    ),
+    optionPrices: chain.flatMap(({ index, sigma, premium }) => {
+      if (premium === null) return [];
+      const price = bsmPriceRaw({
+        s: 50,
+        k: 50,
+        t: index / 252,
+        r: 0,
+        q: 0,
+        sigma,
+        right: "call",
+      });
+      return [
+        {
+          ticker: `PETR4C${String(index)}`,
+          session: sessionAt(0).date,
+          asOf: at,
+          average: null,
+          close: decimalString(premium ?? price.toFixed(2)),
+          trades: 1,
+          tradedQuantity: 1,
+        },
+      ];
+    }),
+  };
+}
+
+function indexOf(view: MarketView) {
+  const result = computeImpliedVolatilityIndex(view, "PETR4", at, testProvenanceBase);
+  assertDefined(result.ok ? true : undefined, "expected an ok result");
+  return result;
+}
+
+function seriesUsedBy(view: MarketView): string[] {
+  const result = indexOf(view);
+  return result.ok ? [...result.value.seriesUsed] : [];
+}
+
+describe("computeImpliedVolatilityIndex, expiries that cannot be solved (#484)", () => {
+  const near = { index: 25, sigma: 0.5, premium: null };
+  const lower = { index: 20, sigma: 0.2 };
+  const upper = { index: 40, sigma: 0.4 };
+  const next = { index: 35, sigma: 0.5, premium: null };
+
+  it.each([
+    { side: "below", chain: [lower, near, upper] },
+    { side: "above", chain: [lower, next, upper] },
+    { side: "on both sides", chain: [lower, near, next, upper] },
+  ])("skips an unsolved nearer expiry $side of 30 days", ({ chain }) => {
+    expect(seriesUsedBy(atmCalls(chain))).toEqual(["PETR4C20", "PETR4C40"]);
+    expect(indexOf(atmCalls(chain))).toEqual(indexOf(atmCalls([lower, upper])));
+  });
+
+  it("skips an expiry whose premium admits no volatility, not only an unpriced one", () => {
+    const impossible = { index: 25, sigma: 0.5, premium: "60.00" };
+    expect(indexOf(atmCalls([lower, impossible, upper]))).toEqual(
+      indexOf(atmCalls([lower, upper])),
+    );
+  });
+
+  it("falls through to the bracket when the exact-30-day expiry cannot be solved", () => {
+    const exact = { index: 30, sigma: 0.5, premium: null };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it("uses a solvable exact-30-day expiry alone even between solvable neighbours", () => {
+    const exact = { index: 30, sigma: 0.3 };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C30"]);
+  });
+
+  it.each([
+    { side: "lower", chain: [near, upper, { index: 50, sigma: 0.3 }] },
+    { side: "upper", chain: [{ index: 10, sigma: 0.3 }, lower, next] },
+  ])("is null when the $side side has no solvable expiry", ({ chain }) => {
+    const result = indexOf(atmCalls(chain));
+    expect(result.ok && result.value.impliedVolatility).toBeNull();
+    expect(result.ok && result.value.notes).toContainEqual(
+      expect.objectContaining({ code: "iv_index_not_bracketed" }),
+    );
+  });
+
+  it("does not go past the nearest solvable expiry on either side", () => {
+    const view = atmCalls([{ index: 10, sigma: 0.6 }, lower, upper, { index: 50, sigma: 0.7 }]);
+    const broken: MarketView = {
+      ...view,
+      optionSeries: view.optionSeries.map((series) =>
+        series.ticker === "PETR4C10" || series.ticker === "PETR4C50"
+          ? { ...series, priceFactor: decimalString("-1") }
+          : series,
+      ),
+    };
+    expect(seriesUsedBy(broken)).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it("equals the index over the solvable expiries alone, and exists iff they cover 30 days", () => {
+    const chains = fc.uniqueArray(
+      fc.record({
+        index: fc.integer({ min: 1, max: 59 }),
+        sigma: fc.double({ min: 0.15, max: 0.8, noNaN: true }),
+        priced: fc.boolean(),
+      }),
+      { selector: (expiry) => expiry.index, maxLength: 8 },
+    );
+    fc.assert(
+      fc.property(chains, (chain) => {
+        const expiries = chain.map(({ index, sigma, priced }) => ({
+          index,
+          sigma,
+          ...(priced ? {} : { premium: null }),
+        }));
+        const solvable = chain.filter((expiry) => expiry.priced);
+        const result = indexOf(atmCalls(expiries));
+        expect(result).toEqual(indexOf(atmCalls(expiries.filter((e) => !("premium" in e)))));
+        const covered =
+          solvable.some((e) => e.index === 30) ||
+          (solvable.some((e) => e.index < 30) && solvable.some((e) => e.index > 30));
+        expect(result.ok && result.value.impliedVolatility !== null).toBe(covered);
+      }),
+    );
   });
 });

@@ -91,7 +91,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.21.0";
+export const ENGINE_VERSION = "0.22.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -4586,3 +4586,13 @@ vocabularies `ChartReadingKind`/`chartReadingKinds`, `ChartDirection`/`chartDire
 `ChartOutcomeVerdict`/`chartOutcomeVerdicts`. Rates and their errors carry four decimal places, as
 probabilities do (ADR-0082); returns and ratios six. Nothing checkpointed or persisted changes
 shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: the IV index skips expiries it cannot solve; `ENGINE_VERSION` bumped to `0.22.0` (2026-12-23, #484, see ADR-0054)
+
+`impliedVolatilityIndex` (`atm_30d_variance_interpolated`) no longer brackets 30 calendar days
+with the two nearest listed expiries. On each side it walks outward from 30 days and uses the
+first expiry whose at-the-money volatility can be solved, with the call and put selection
+unchanged. An expiry exactly at 30 days that solves is used alone; one that does not falls through
+to the bracket. There is no bound on how far an expiry may be. `impliedVolatility` is `null` with
+`iv_index_not_bracketed` when one side has no solvable expiry. No type changes; a point that
+existed before keeps its value.
