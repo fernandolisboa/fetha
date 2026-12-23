@@ -1882,11 +1882,96 @@ export type ExpectedRangeInput =
 
 export type RelativeStrengthInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
+// ADR-0104: the PTAX against the real exchange rate since the real floated, and the change that
+// would make 12 months in dollars pay what the CDI pays. The thirds are compared as counts times 3,
+// never as a rounded share.
+export const exchangeRateValuationThresholds = {
+  since: "1999-01-01",
+  recentMonths: 120,
+  minimumMonths: 60,
+  verdictThirds: { cheap: 1, expensive: 2 },
+  maximumMonthsBehind: 6,
+  minimumRatesInMonth: 15,
+  breakEvenMonths: 12,
+} as const;
+export type ExchangeRateValuationThresholds = typeof exchangeRateValuationThresholds;
+
+export type ExchangeRateVerdict = "cheap" | "middle" | "expensive";
+export const exchangeRateVerdicts = [
+  "cheap",
+  "middle",
+  "expensive",
+] as const satisfies readonly ExchangeRateVerdict[];
+
+export type ExchangeRateValuationGap =
+  "no_rate" | "no_index" | "index_too_old" | "index_month_without_rates" | "too_few_months";
+export const exchangeRateValuationGaps = [
+  "no_rate",
+  "no_index",
+  "index_too_old",
+  "index_month_without_rates",
+  "too_few_months",
+] as const satisfies readonly ExchangeRateValuationGap[];
+
+// `month` is the month's first day, as Bacen dates it.
+export type MonthlyValue = { month: SessionDate; value: DecimalString };
+
+// An annual rate as a fraction.
+export type DatedRate = { date: SessionDate; annualRate: DecimalString };
+
+export type ExchangeRateStanding = {
+  from: SessionDate;
+  to: SessionDate;
+  months: number;
+  shareBelow: DecimalString;
+  average: DecimalString;
+  distance: DecimalString;
+  verdict: ExchangeRateVerdict;
+};
+
+export type ExchangeRateBreakEven = { change: DecimalString; rate: DecimalString };
+
+// `points`, `highest`, `lowest` and `average` are in reais of `indexMonth`, the money in which
+// `rate` itself is today's real rate. `missing` says why `real` is null.
+export type ExchangeRateValuation = {
+  date: SessionDate | null;
+  rate: DecimalString | null;
+  real: null | {
+    indexMonth: SessionDate;
+    monthsBehind: number;
+    points: MonthlyValue[];
+    highest: MonthlyValue;
+    lowest: MonthlyValue;
+    all: ExchangeRateStanding;
+    recent: ExchangeRateStanding | null;
+  };
+  missing: ExchangeRateValuationGap | null;
+  interest: null | {
+    domestic: DatedRate;
+    foreign: DatedRate;
+    foreignEffective: DecimalString;
+    breakEven: { invested: ExchangeRateBreakEven; idle: ExchangeRateBreakEven };
+  };
+  thresholds: ExchangeRateValuationThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 // One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
 // traded price (ADR-0101).
 export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
 
 export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
+
+export type ExchangeRateValuationInput = {
+  rates: ExchangeRateObservation[];
+  // Bacen gives the index no publication instant, so `at` cannot cut it: a reader looking at the
+  // past must cut the series itself.
+  realIndex: MonthlyValue[];
+  // `foreign` is quoted simple over 360 days, as the EFFR is; `domestic` is effective.
+  interest: { domestic: DatedRate; foreign: DatedRate } | null;
+  at: Instant;
+};
 
 export type RebalanceAsset = {
   ticker: Ticker;
@@ -1981,5 +2066,6 @@ export interface Engine {
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
   exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>;
+  exchangeRateValuation(input: ExchangeRateValuationInput): Promise<Result<ExchangeRateValuation>>;
   fillAt(input: FillAtInput): FillAt;
 }

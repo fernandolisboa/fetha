@@ -17,6 +17,8 @@ import type {
   Evaluation,
   ExchangeRateReading,
   ExchangeRateReadingInput,
+  ExchangeRateValuation,
+  ExchangeRateValuationInput,
   ExpectedRange,
   ExpectedRangeInput,
   FillAt,
@@ -60,6 +62,7 @@ import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
 import { computeExchangeRateReading } from "./internal/exchange-rate-reading";
+import { computeExchangeRateValuation } from "./internal/exchange-rate-valuation";
 import { computeExpectedRange } from "./internal/expected-range/expected-range";
 import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
@@ -213,6 +216,10 @@ export const engine: Engine = {
 
   exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>> {
     return Promise.resolve(computeExchangeRateReading(input, viewlessProvenance));
+  },
+
+  exchangeRateValuation(input: ExchangeRateValuationInput): Promise<Result<ExchangeRateValuation>> {
+    return Promise.resolve(computeExchangeRateValuation(input, viewlessProvenance));
   },
 
   fillAt(input: FillAtInput): FillAt {
