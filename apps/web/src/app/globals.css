@@ -413,16 +413,9 @@
   }
 }
 
-/* The chat panel (docs/adr/0095) and the room the page gives it share one width. From 1280px up
-   the page makes way for the panel; below that the panel lies over it. */
-:root {
-  --chat-panel-width: 440px;
-}
-@media (width >= 120rem) {
-  :root {
-    --chat-panel-width: 480px;
-  }
-}
+/* The chat panel (docs/adr/0095) and the room the page gives it share one width, which the panel's
+   resize handle sets. From 1280px up the page makes way for the panel; below that the panel lies
+   over it. */
 @media (width >= 80rem) {
   html[data-chat-open] main {
     padding-right: var(--chat-panel-width);
