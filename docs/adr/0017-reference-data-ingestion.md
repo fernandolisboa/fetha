@@ -43,7 +43,8 @@ migration in this round of review; corporate-action factors are the owner's own 
 ADR-0052), not written by this table's ingestion.
 
 Instruments and COTAHIST each pick **their own** target sessions per run: every un-succeeded
-session in the last 10 closed trading sessions on or before `at` ("Session selection" below); the
+session in the last 10 closed trading sessions on or before `at` ("Session selection" below;
+instruments takes 20, newest first, since the 2026-12-23 addendum); the
 calendar keys each year's ingestion on a marker session derived from that year's holiday list
 ("Session selection" below), since a calendar ingestion covers a whole year, not one trading
 session.
@@ -145,6 +146,9 @@ session (`CotahistParseError`), so a stale or mismatched download fails loudly i
 mis-dating every row it ingests.
 
 ## Instruments registry (`adapters/b3-instruments/fetch.ts`, `.../parser.ts`)
+
+The endpoint, file format and write order described here were replaced: see the 2026-12-23
+addendum (#473).
 
 The documented single-URL SPA endpoint serves HTML, not CSV. The real flow, verified 2026-09-09,
 is a two-step token exchange: `GET .../api/download/requestname?fileName=InstrumentsConsolidatedFile&date=YYYY-MM-DD&recaptchaToken=`
@@ -610,7 +614,7 @@ registry recorded there (`adapters/b3-instruments/replay.ts`) in place of the li
 The nightly job passes it only when `E2E_B3_INSTRUMENTS_DIR` is set and neither the deployment
 nor `DATABASE_URL` is production (`readE2EInstrumentsRecordingsDirectory`), and only CI's e2e job
 sets that variable. The recordings
-(`apps/web/e2e/fixtures/b3-instruments/<session>.csv`) are B3's real files for the suite's fixed
+(`apps/web/e2e/fixtures/b3-instruments/<session>.json` since the 2026-12-23 addendum) are B3's real files for the suite's fixed
 sessions, cut to PETR4's option rows and the columns the parser reads; a session without its own
 recording replays the newest one before it. Production keeps fetching the live registry, with no
 retry added: a failed run leaves the session a gap, and the next cron entry (three a night,
@@ -643,3 +647,34 @@ year of the earliest session with no level of its own, compares the stored level
 the published ones, and writes only what is missing or different. `cotahist` drops any
 `isMarketIndex` ticker: B3's file carries an `IBOV11` row that is not the index close. See
 ADR-0062's addendum.
+
+## Addendum: the instruments registry comes from B3's table export (2026-12-23, #473)
+
+**Endpoint.** `InstrumentsConsolidatedFile`, the two-step token download, answers 400 since session
+2026-11-13. B3 serves the same registry in one request, `POST
+https://arquivos.b3.com.br/bdi/table/export` with `{"Name":"InstrumentsEquities","Date":<session>,
+"FinalDate":<session>,"ClientId":"","Filters":{}}`. The answer is `columns` plus positional
+`values`, with the column names the CSV had, JSON numbers for `ExrcPric`, `PricFctr` and
+`MktCptlstn`, and dates as `YYYY-MM-DDT...`. The filtering and validation rules above still apply.
+An empty table (a date that is not a session or is not published yet) and a row whose `RptDt` is
+not the requested session fail the whole read. The first read of a date takes 10 to 17 s and B3
+sometimes answers 500 after 30 s, so the request times out at 45 s. A session's table is published
+around 00:42 BRT of that day. E2E recordings and test fixtures use the same table shape.
+
+**Lost sessions.** B3 serves the table only for the last 21 sessions. The registries of 2026-11-13
+to 2026-11-23 are lost, and 2026-11-24 and 2026-11-25 fall outside the 20-session window below on
+the first run after this change, so the IV index points of 2026-11-13 to 2026-11-25 stay missing.
+
+**Window and order.** `instruments` looks back 20 closed sessions (`freshness.ts`); the other
+sources keep 10. A session missed for up to a month is still recovered, and none that B3 no longer
+serves is asked for every night. The newest gap goes first with no start deadline, because tonight's
+evaluation reads it. The older gaps follow, oldest first, and none starts past 25% of the route's
+`maxDuration`, since twenty first reads would outlast the route. The ones left are reported as
+`deferred`, stay gaps for the next run and are not trouble for the owner's trigger.
+
+**Order of writes.** Because an older session can now be read after a newer one,
+`option_series.registry_session` records which registry a row's current values come from. On
+conflict the row takes the incoming ticker, underlying, right, strike, expiry, style, price factor
+and settlement style only when the stored `registry_session` is null (a row written before the
+column) or not after the incoming one. `as_of` keeps moving only backward, and strike epochs are
+recorded from every read, as before.

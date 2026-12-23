@@ -512,6 +512,13 @@
       "when": 1797988398362,
       "tag": "0072_chat_exchange_rate_subject",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798022603107,
+      "tag": "0073_option_series_registry_session",
+      "breakpoints": true
     }
   ]
 }

@@ -175,7 +175,7 @@ implement.
   leave all three of those the same while still moving the numbers the user was shown, and that
   move is exactly what `savePlanAction`'s "plan_changed" refusal exists to catch.
 - **Monthly expiry walks backward off a holiday, evidenced**: `apps/web/e2e/fixtures/
-b3-instruments/2026-09-18.csv` lists real PETR4 monthly series expiring 2026-11-19 and
+b3-instruments/2026-09-18.json` lists real PETR4 monthly series expiring 2026-11-19 and
   2028-04-20; the third Friday of each of those months (2026-11-20, 2028-04-21) is a B3 holiday
   (Consciência Negra, Tiradentes), confirming `isB3MonthlyExpiry`'s backward walk — not a forward
   one — matches the real calendar, pinned in `monthly-expiry.test.ts`.
