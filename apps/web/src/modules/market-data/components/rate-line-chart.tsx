@@ -158,7 +158,11 @@ export function RateLineChart({
   return (
     <div
       ref={containerRef}
-      className={exchangeRate ? "h-[360px] w-full lg:h-[560px]" : "h-[360px] w-full"}
+      className={
+        exchangeRate
+          ? "h-[360px] w-full lg:h-[clamp(360px,calc(100vh-440px),560px)]"
+          : "h-[360px] w-full"
+      }
     />
   );
 }

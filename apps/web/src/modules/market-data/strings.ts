@@ -463,7 +463,7 @@ const ptBR = {
         averages: (lengths: string) =>
           `A média móvel é a média simples das cotações mais recentes: ${lengths} delas.`,
         levels: (turns: number, lookback: number, wait: number) =>
-          `Suporte ou resistência é uma cotação em que o preço virou pelo menos ${String(turns)} vezes, mais ou menos no mesmo lugar, nas últimas ${String(lookback)} cotações. Uma virada só conta ${String(wait)} cotações depois.`,
+          `Suporte ou resistência é um valor em que a cotação virou pelo menos ${String(turns)} vezes, mais ou menos no mesmo lugar, nas últimas ${String(lookback)} cotações. Uma virada só conta ${String(wait)} cotações depois.`,
         oneFigure: "A PTAX é um número só por dia: uma virada dentro do próprio dia não aparece.",
         lastLength: (first: string, last: string) => `${first} ou ${last}`,
       },
