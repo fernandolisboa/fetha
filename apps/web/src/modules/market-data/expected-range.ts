@@ -8,6 +8,7 @@ import {
 
 import type { Database } from "@/db/client";
 import { safeDbErrorMessage } from "@/db/pg-error";
+import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { buildChartOutcomesView } from "./chart-reading-view";
 import { toEngineIvIndexPoint } from "./market-view";
@@ -16,10 +17,6 @@ import type { ExchangeRateRow } from "./repositories/exchange-rate-repository";
 import { ivIndexPointsInRange } from "./repositories/iv-index-repository";
 
 const SESSIONS_AHEAD = Math.max(...expectedRangeThresholds.horizons);
-// Sessions the newest candle may trail the calendar by, on top of the age the engine accepts for
-// an index point.
-const INGESTION_LAG_SESSIONS = 5;
-const IV_SESSIONS_BACK = expectedRangeThresholds.impliedMaximumAge + INGESTION_LAG_SESSIONS;
 
 export async function buildExpectedRangeView(
   db: Database,
@@ -31,7 +28,9 @@ export async function buildExpectedRangeView(
   const end = view.calendar.at(-1)?.date;
   if (!newest || !end) return view;
   const newestAt = view.calendar.findIndex((session) => session.date === newest);
-  const from = view.calendar[Math.max(0, newestAt - IV_SESSIONS_BACK)]?.date ?? newest;
+  const from =
+    view.calendar[Math.max(0, newestAt - expectedRangeThresholds.impliedMaximumAge)]?.date ??
+    newest;
   const points = await ivIndexPointsInRange(db, [ticker], from, end);
   return { ...view, impliedVolatilityIndex: points.map(toEngineIvIndexPoint) };
 }
@@ -79,6 +78,19 @@ export async function readExpectedExchangeRate(
   return null;
 }
 
+async function sessionsAfter(db: Database, session: SessionDate): Promise<SessionDate[]> {
+  try {
+    const rows = await sessionsFrom(db, session);
+    return rows
+      .filter((row) => row.date > session)
+      .slice(0, SESSIONS_AHEAD)
+      .map((row) => sessionDateSchema.parse(row.date));
+  } catch (error) {
+    console.error("sessions ahead read failed", safeDbErrorMessage(error));
+    return [];
+  }
+}
+
 // The B3 sessions the longest range reaches, or none when the stored calendar stops short: a
 // horizon then has no date and the chart draws nothing.
 export async function loadSessionsAhead(
@@ -86,14 +98,19 @@ export async function loadSessionsAhead(
   session: SessionDate | null,
 ): Promise<SessionDate[]> {
   if (session === null) return [];
-  try {
-    const rows = await sessionsFrom(db, session);
-    const ahead = rows.filter((row) => row.date > session).slice(0, SESSIONS_AHEAD);
-    return ahead.length < SESSIONS_AHEAD
-      ? []
-      : ahead.map((row) => sessionDateSchema.parse(row.date));
-  } catch (error) {
-    console.error("sessions ahead read failed", safeDbErrorMessage(error));
-    return [];
-  }
+  const ahead = await sessionsAfter(db, session);
+  return ahead.length < SESSIONS_AHEAD ? [] : ahead;
+}
+
+// An asset whose shortest horizon is already past has stopped trading: it gets no future session.
+export async function loadAssetSessionsAhead(
+  db: Database,
+  session: SessionDate | null,
+  now: Date,
+): Promise<{ ahead: SessionDate[]; stoppedSince: SessionDate | null }> {
+  if (session === null) return { ahead: [], stoppedSince: null };
+  const ahead = await sessionsAfter(db, session);
+  const shortest = ahead[expectedRangeThresholds.horizons[0] - 1];
+  if (shortest && shortest < todaySaoPauloDate(now)) return { ahead: [], stoppedSince: session };
+  return { ahead: ahead.length < SESSIONS_AHEAD ? [] : ahead, stoppedSince: null };
 }

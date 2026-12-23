@@ -9,13 +9,12 @@ import {
   optionsSentences,
   recordPeriod,
   recordRows,
+  stoppedSentence,
   untilDate,
   volatilityText,
   t as marketDataT,
   type ExpectedRangeSource,
 } from "@/modules/market-data";
-
-const NOT_COMPUTED = "A Fetha não conseguiu calcular a faixa esperada.";
 
 function optionsFacts(range: ExpectedRange) {
   const { options } = marketDataT.expectedRange;
@@ -35,7 +34,7 @@ function optionsFacts(range: ExpectedRange) {
 
 function recordFacts(range: ExpectedRange, source: ExpectedRangeSource, name: string) {
   const { record } = marketDataT.expectedRange;
-  const period = recordPeriod(range, name);
+  const period = recordPeriod(range, name, source);
   if (!period) return record.none[source];
   return {
     period,
@@ -54,10 +53,16 @@ export function expectedRangeFacts(
     source,
     name,
     ahead,
-  }: { source: ExpectedRangeSource; name: string; ahead: readonly SessionDate[] },
+    stoppedSince = null,
+  }: {
+    source: ExpectedRangeSource;
+    name: string;
+    ahead: readonly SessionDate[];
+    stoppedSince?: SessionDate | null;
+  },
 ): AnalysisFacts {
   const labels = marketDataT.expectedRange;
-  if (!range) return { range: NOT_COMPUTED };
+  if (!range) return { range: labels.notComputed };
   const { price, volatility, session } = range;
   if (price === null || volatility === null || session === null) {
     return { range: missingSentence(range, source) };
@@ -66,7 +71,11 @@ export function expectedRangeFacts(
   return {
     priceOf: labels.subtitle[source](formatSessionDate(session)),
     price: expectedRangePriceText(price, source),
-    recentVolatility: `${volatilityText(volatility)} ao ano`,
+    recentVolatility: labels.recentVolatility[source](
+      volatilityText(volatility),
+      formatSessionDate(session),
+    ),
+    ...(stoppedSince && { trading: stoppedSentence(stoppedSince) }),
     whatItIs: labels.lead[source],
     ranges: range.horizons.map(({ horizon, bands }) => {
       const [narrow, wide] = bands;
@@ -78,8 +87,8 @@ export function expectedRangeFacts(
       };
     }),
     rangeMeaning: {
-      twoInThree: `O preço costuma terminar dentro desta faixa ${labels.narrow}.`,
-      nineInTen: `O preço costuma terminar dentro desta faixa ${labels.wide}.`,
+      twoInThree: labels.meaning[source](labels.narrow),
+      nineInTen: labels.meaning[source](labels.wide),
     },
     ownRecord: recordFacts(range, source, name),
     ...(source === "asset" && { study: labels.record.study, options: optionsFacts(range) }),

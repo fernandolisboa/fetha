@@ -64,7 +64,7 @@ const en = {
       },
       assetChart: {
         title: "The chart",
-        body: "This is the asset's history. On a stock, you can draw it as candles, bars, line or area, and switch between adjusted (splits and dividends folded in) and nominal (the price as traded). The lines over the price come from fixed rules, and the Chart readings panel further down explains each one. Lines that reach past the last close belong to the Expected range panel, beside the chart.",
+        body: "This is the asset's history. On a stock, you can draw it as candles, bars, line or area, and switch between adjusted (splits, reverse splits and bonus shares already discounted) and nominal (the price as traded). The lines over the price come from fixed rules, and the Chart readings panel further down explains each one. Lines that reach past the last close belong to the Expected range panel.",
       },
     },
   },
@@ -232,7 +232,7 @@ const ptBR = {
       },
       assetChart: {
         title: "O gráfico",
-        body: "Aqui fica o histórico do ativo. Em uma ação, você pode vê-lo em candles, barras, linha ou área e alternar entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado). As linhas sobre o preço saem de regras fixas: o painel Leituras do gráfico, mais abaixo, explica as de leitura, e o painel Faixa esperada, ao lado, explica as que avançam além do último fechamento.",
+        body: "Aqui fica o histórico do ativo. Em uma ação, você pode vê-lo em candles, barras, linha ou área e alternar entre ajustada (com desdobramentos, grupamentos e bonificações já descontados) e nominal (o preço como foi negociado). As linhas sobre o preço saem de regras fixas: o painel Leituras do gráfico, mais abaixo, explica as de leitura, e o painel Faixa esperada explica as que avançam além do último fechamento.",
       },
     },
   },

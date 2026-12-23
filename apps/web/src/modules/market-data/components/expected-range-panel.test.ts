@@ -2,7 +2,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { aheadSessions, expectedRange } from "../expected-range.fixtures";
+import { aheadSessions, expectedRange, sessionOf } from "../expected-range.fixtures";
 import { ExpectedRangePanel } from "./expected-range-panel";
 
 const panel = (props: Partial<ComponentProps<typeof ExpectedRangePanel>> = {}) =>
@@ -31,10 +31,18 @@ describe("the expected range panel", () => {
     expect(html).toContain("67% a 71%");
   });
 
+  it("says since when a ticker has not traded, with no dates", () => {
+    const html = panel({ ahead: [], stoppedSince: sessionOf("2026-12-22") });
+
+    expect(html).toContain("Sem negociação desde 22/12/2026.");
+    expect(html).not.toContain("até 08/01/2027");
+    expect(panel()).not.toContain("Sem negociação");
+  });
+
   it("says there is nothing to compare without a recent implied volatility", () => {
     const html = panel({ range: expectedRange({ implied: null }) });
 
-    expect(html).toContain("não há o que comparar");
+    expect(html).toContain("Ainda não dá para comparar com o que as opções esperam");
     expect(html).not.toContain("O que as opções esperam");
   });
 
@@ -58,7 +66,7 @@ describe("the expected range panel", () => {
   it("says what is missing, and when it could not be computed", () => {
     const short = expectedRange({ volatility: null, horizons: [] });
 
-    expect(panel({ range: short })).toContain("pelo menos 80 retornos");
+    expect(panel({ range: short })).toContain("pelo menos 80 variações diárias");
     expect(panel({ range: null })).toContain("Não foi possível calcular a faixa");
   });
 });

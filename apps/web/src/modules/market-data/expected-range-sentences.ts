@@ -10,6 +10,7 @@ import type {
 
 import { formatExchangeRateBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
+import { formatPercent } from "@/lib/format/percent";
 
 import { t } from "./strings";
 
@@ -28,7 +29,8 @@ export function volatilityText(fraction: DecimalString): string {
 }
 
 function wholePercent(fraction: DecimalString): string {
-  return `${new Decimal(fraction).times(100).toFixed(0, Decimal.ROUND_HALF_UP)}%`;
+  const rounded = new Decimal(fraction).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  return formatPercent(rounded.toFixed() as DecimalString);
 }
 
 export function priceText(price: DecimalString, source: ExpectedRangeSource): string {
@@ -66,6 +68,10 @@ export function missingSentence(
   source: ExpectedRangeSource,
 ): string {
   return labels.missing[source](thresholds.minimumReturns, thresholds.lookbackReturns);
+}
+
+export function stoppedSentence(session: SessionDate): string {
+  return labels.stopped(formatSessionDate(session));
 }
 
 export function optionsSentences(
@@ -108,6 +114,7 @@ export function recordRows(
 export function recordPeriod(
   { horizons }: Pick<ExpectedRange, "horizons">,
   name: string,
+  source: ExpectedRangeSource,
 ): string | null {
   const records = horizons
     .map(({ record }) => record)
@@ -118,7 +125,7 @@ export function recordPeriod(
     .sort()
     .at(-1);
   return from && to
-    ? labels.record.period(name, formatSessionDate(from), formatSessionDate(to))
+    ? labels.record.period[source](name, formatSessionDate(from), formatSessionDate(to))
     : null;
 }
 
@@ -126,12 +133,15 @@ export function howSentences(
   { thresholds }: Pick<ExpectedRange, "thresholds">,
   source: ExpectedRangeSource,
 ): string[] {
-  const { lookbackReturns, decay, deviations, minimumWindows } = thresholds;
+  const { lookbackReturns, decay, deviations, horizons, minimumWindows } = thresholds;
   const [narrow, wide] = deviations;
   return [
-    labels.how.volatility(lookbackReturns, decay.replace(".", ",")),
-    labels.how.widths(narrow, wide),
+    labels.how.volatility[source](lookbackReturns, decay.replace(".", ",")),
+    labels.how.widths[source](narrow, wide),
     ...(source === "asset" ? [labels.how.dividends] : []),
-    labels.how.record[source](minimumWindows),
+    labels.how.record[source](
+      labels.how.listed(horizons.slice(0, -1).join(", "), String(horizons.at(-1))),
+      minimumWindows,
+    ),
   ];
 }

@@ -20,6 +20,7 @@ import {
   horizonHeading,
   howSentences,
   missingSentence,
+  stoppedSentence,
   optionsSentences,
   recordPeriod,
   recordRows,
@@ -89,7 +90,7 @@ function Record({
   source: ExpectedRangeSource;
   name: string;
 }) {
-  const period = recordPeriod(range, name);
+  const period = recordPeriod(range, name, source);
   return (
     <Section title={labels.record.title}>
       {period ? (
@@ -139,12 +140,14 @@ export function ExpectedRangePanel({
   source,
   name,
   ahead,
+  stoppedSince = null,
 }: {
   range: ExpectedRange | null;
   source: ExpectedRangeSource;
   // The ticker or the pair, as the record's caption names it.
   name: string;
   ahead: readonly SessionDate[];
+  stoppedSince?: SessionDate | null;
 }) {
   if (!range) {
     return <p className="text-muted-foreground text-sm">{labels.unavailable}</p>;
@@ -155,6 +158,9 @@ export function ExpectedRangePanel({
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <p>{labels.lead[source]}</p>
+      {stoppedSince && (
+        <p className="text-muted-foreground text-xs">{stoppedSentence(stoppedSince)}</p>
+      )}
 
       {range.horizons.map(({ horizon, bands }) => {
         const until = untilDate(horizon, ahead, source);

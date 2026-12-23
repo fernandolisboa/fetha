@@ -109,7 +109,12 @@ export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
 export { ExchangeRateChart } from "./components/exchange-rate-chart";
 export { ExchangeRateReadingPanel } from "./components/exchange-rate-reading-panel";
 export { readExchangeRates } from "./exchange-rate-reading";
-export { loadExpectedRange, loadSessionsAhead, readExpectedExchangeRate } from "./expected-range";
+export {
+  loadAssetSessionsAhead,
+  loadExpectedRange,
+  loadSessionsAhead,
+  readExpectedExchangeRate,
+} from "./expected-range";
 export { ExpectedRangePanel } from "./components/expected-range-panel";
 export { expectedRangeProjection } from "./expected-range-projection";
 export {
@@ -120,6 +125,7 @@ export {
   priceText as expectedRangePriceText,
   recordPeriod,
   recordRows,
+  stoppedSentence,
   subtitleSentence,
   untilDate,
   volatilityText,

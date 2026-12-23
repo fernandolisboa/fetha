@@ -42,14 +42,16 @@ describe("the expected range's sentences", () => {
   });
 
   it.each([
-    ["higher", "mais movimento do que o recente", "em 70% das vezes"],
-    ["similar", "um movimento parecido com o recente", "em 42% das vezes"],
-    ["lower", "menos movimento do que o recente", "em só 19% das vezes"],
+    ["higher", "o preço oscile mais do que vem oscilando", "em 70% das vezes"],
+    ["similar", "continue oscilando mais ou menos como vem oscilando", "em 42% das vezes"],
+    ["lower", "o preço oscile menos do que vem oscilando", "só em 19% das vezes"],
   ] as const)("says what %s implied volatility was followed by", (comparison, expects, share) => {
     const found = optionsSentences(expectedRange({ implied: implied(comparison) }));
 
     expect(found?.sentences[0]).toContain(expects);
-    expect(found?.sentences[0]).toContain("volatilidade implícita de 30,0% ao ano, contra 24,5%");
+    expect(found?.sentences[0]).toContain(
+      "volatilidade implícita de 30,0% ao ano, contra 24,5% de volatilidade recente",
+    );
     expect(found?.sentences[1]).toContain(share);
     expect(found?.session).toBeNull();
     expect(found?.sentences.join(" ")).not.toMatch(/car[oa]s?\b|barat/);
@@ -58,7 +60,7 @@ describe("the expected range's sentences", () => {
   it("names the implied volatility's session when it is an earlier one", () => {
     const found = optionsSentences(expectedRange({ implied: implied("higher", "2026-12-18") }));
 
-    expect(found?.session).toBe("Volatilidade implícita de 18/12/2026.");
+    expect(found?.session).toBe("As duas volatilidades desta comparação são de 18/12/2026.");
     expect(optionsSentences(expectedRange({ implied: null }))).toBeNull();
   });
 
@@ -68,16 +70,21 @@ describe("the expected range's sentences", () => {
       { horizon: "10 sessões", shares: ["69%", "93%"] },
       { horizon: "20 sessões", shares: null },
     ]);
-    expect(recordPeriod(expectedRange(), "PETR4")).toContain("PETR4, de 01/03/2017 a 20/11/2026");
+    expect(recordPeriod(expectedRange(), "PETR4", "asset")).toBe(
+      "Com que frequência PETR4 terminou dentro da faixa, de 01/03/2017 a 20/11/2026",
+    );
+    expect(recordPeriod(expectedRange(), "USD/BRL", "exchange_rate")).toContain(
+      "a cotação de USD/BRL",
+    );
     const unmeasured = expectedRange().horizons.map((horizon) => ({ ...horizon, record: null }));
-    expect(recordPeriod(expectedRange({ horizons: unmeasured }), "PETR4")).toBeNull();
+    expect(recordPeriod(expectedRange({ horizons: unmeasured }), "PETR4", "asset")).toBeNull();
   });
 
   it("says what is missing with the engine's own numbers", () => {
     const range = expectedRange({ price: null, volatility: null, session: null });
 
     expect(missingSentence(range, "asset")).toContain(
-      "pelo menos 80 retornos diários nas últimas 100 sessões",
+      "pelo menos 80 variações diárias nas últimas 100 sessões",
     );
     expect(missingSentence(range, "exchange_rate")).toContain("nas últimas 100 cotações");
   });
@@ -86,11 +93,15 @@ describe("the expected range's sentences", () => {
     const asset = howSentences(expectedRange(), "asset").join(" ");
     const rate = howSentences(expectedRange(), "exchange_rate").join(" ");
 
-    expect(asset).toContain("últimos 100 retornos");
+    expect(asset).toContain("últimas 100 variações diárias");
     expect(asset).toContain("RiskMetrics, 0,94");
-    expect(asset).toContain("1 desvio-padrão e a larga, de 2");
-    expect(asset).toContain("menos de 10 janelas");
-    expect(asset).toContain("provento");
-    expect(rate).not.toContain("provento");
+    expect(asset).toContain("1 desvio padrão e a larga, de 2");
+    expect(asset).toContain("5, 10 ou 20 sessões depois");
+    expect(rate).toContain("5, 10 ou 20 cotações depois");
+    expect(rate).toContain("do número de cotações");
+    expect(rate).not.toContain("sessões");
+    expect(asset).toContain("menos de 10 períodos que não se sobrepõem");
+    expect(asset).toContain("dividendos ou JCP");
+    expect(rate).not.toContain("dividendos");
   });
 });

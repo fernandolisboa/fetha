@@ -34,7 +34,7 @@ const market = vi.hoisted(() => ({
   optionSeriesHistory: vi.fn(),
   exchangeRateSeries: vi.fn(),
   loadExpectedRange: vi.fn(),
-  loadSessionsAhead: vi.fn(),
+  loadAssetSessionsAhead: vi.fn(),
   readExpectedExchangeRate: vi.fn(),
 }));
 const priceOperationNow = vi.hoisted(() => vi.fn());
@@ -1538,7 +1538,7 @@ describe("read_expected_range", () => {
 
   beforeEach(() => {
     market.latestCandle.mockResolvedValue(CANDLE);
-    market.loadSessionsAhead.mockResolvedValue(aheadSessions);
+    market.loadAssetSessionsAhead.mockResolvedValue({ ahead: aheadSessions, stoppedSince: null });
   });
 
   it("gives an asset's ranges, record and options side, dated", async () => {
@@ -1549,16 +1549,16 @@ describe("read_expected_range", () => {
 
     for (const part of [
       "Pelo fechamento de 22/12/2026",
-      "24,5% ao ano",
+      "24,5% ao ano, no fechamento de 22/12/2026",
       '"until":"até 08/01/2027"',
       "R$ 36,50 a R$ 39,50",
       "2 em cada 3 vezes",
       '"twoInThreeRange":"68%"',
       "poucas sessões para medir",
-      "costuma ser acaso",
+      "costuma ser só acaso",
       "em 70% das vezes",
       "Em 20 sessões, pelas opções",
-      "Ela não sabe de eventos marcados",
+      "Ela não considera eventos com data marcada",
       "Não diz para que lado",
     ]) {
       expect(text).toContain(part);
@@ -1570,7 +1570,7 @@ describe("read_expected_range", () => {
   it("says there is nothing to compare without implied volatility", async () => {
     market.loadExpectedRange.mockResolvedValue(expectedRange({ implied: null }));
 
-    expect(said(await read())).toContain("não há o que comparar");
+    expect(said(await read())).toContain("Ainda não dá para comparar");
   });
 
   it("names an earlier implied volatility's session", async () => {
@@ -1578,7 +1578,22 @@ describe("read_expected_range", () => {
       expectedRange({ implied: implied("lower", "2026-12-18") }),
     );
 
-    expect(said(await read())).toContain("Volatilidade implícita de 18/12/2026.");
+    expect(said(await read())).toContain(
+      "As duas volatilidades desta comparação são de 18/12/2026.",
+    );
+  });
+
+  it("says a ticker stopped trading and dates no horizon", async () => {
+    market.loadExpectedRange.mockResolvedValue(expectedRange());
+    market.loadAssetSessionsAhead.mockResolvedValue({
+      ahead: [],
+      stoppedSince: sessionDateSchema.parse("2026-12-22"),
+    });
+
+    const text = said(await read());
+
+    expect(text).toContain("Sem negociação desde 22/12/2026.");
+    expect(text).not.toContain("até ");
   });
 
   it("gives a PTAX's ranges with no date, options or study of shares", async () => {
@@ -1596,6 +1611,7 @@ describe("read_expected_range", () => {
 
     expect(text).toContain("Pela PTAX de 22/12/2026");
     expect(text).toContain("5 cotações");
+    expect(text).toContain("A cotação costuma terminar dentro desta faixa");
     expect(text).not.toContain("08/01/2027");
     expect(text).not.toContain("opções");
     expect(text).not.toContain("99 ações");
@@ -1606,7 +1622,7 @@ describe("read_expected_range", () => {
     market.loadExpectedRange.mockResolvedValue(
       expectedRange({ price: null, volatility: null, horizons: [] }),
     );
-    expect(said(await read())).toContain("pelo menos 80 retornos diários");
+    expect(said(await read())).toContain("pelo menos 80 variações diárias");
 
     market.loadExpectedRange.mockResolvedValue(null);
     expect(said(await read())).toContain("não conseguiu calcular");
