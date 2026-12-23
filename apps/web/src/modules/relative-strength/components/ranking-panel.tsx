@@ -48,7 +48,7 @@ function GroupTable({
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-10 text-right">{columns.position}</TableHead>
             <TableHead>{columns.ticker}</TableHead>
-            <TableHead className="text-right">{columns.return}</TableHead>
+            <TableHead className="text-right whitespace-normal">{columns.return}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

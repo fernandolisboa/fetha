@@ -80,12 +80,12 @@
       "coverage": ["stocks"],
       "planned": false,
       "where": {
-        "en": "Força relativa tab of the start page, asset page and chat",
-        "pt": "Aba Força relativa do Início, página do ativo e chat"
+        "en": "Relative strength tab of the watchlist page, asset page and chat",
+        "pt": "Aba Força relativa da Watchlist, página do ativo e chat"
       },
       "evidence": {
-        "en": "Fetha measured it on B3 from 1999 to 2026: over the following month, the strongest third returned 0.37 percentage points more than the average, and one of its stocks beat the middle one 51% of the time, close to a coin toss. It failed in 2009 and 2016. Studies on Brazil disagree.",
-        "pt": "O Fetha mediu na B3, de 1999 a 2026: no mês seguinte, o terço das mais fortes rendeu 0,37 ponto percentual a mais que a média, e uma ação dele superou a do meio em 51% das vezes, quase cara ou coroa. Falhou em 2009 e 2016. Os estudos sobre o Brasil divergem."
+        "en": "Fetha measured it on B3 from 1999 to 2026: over the following month, the strongest third returned 0.37 percentage points more than the average, and one of its stocks landed in the better-performing half the following month 51% of the time, close to a coin toss. The figures are without dividends, costs or taxes. It failed in 2009 and 2016. Studies on Brazil disagree.",
+        "pt": "O Fetha mediu na B3, de 1999 a 2026: no mês seguinte, o terço das mais fortes rendeu 0,37 ponto percentual a mais que a média, e uma ação dele ficou na metade que mais rendeu no mês seguinte em 51% das vezes, quase cara ou coroa. São números sem dividendos, custos nem impostos. Falhou em 2009 e 2016. Os estudos sobre o Brasil divergem."
       },
       "sources": [
         {

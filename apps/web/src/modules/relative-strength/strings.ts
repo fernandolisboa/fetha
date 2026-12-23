@@ -18,7 +18,7 @@ const en = {
       middle: "In the middle",
       weakest: "Weakest",
     } satisfies Record<RelativeStrengthGroup, string>,
-    columns: { position: "#", ticker: "Ticker", return: "Over 12 months" },
+    columns: { position: "#", ticker: "Ticker", return: "12 months, less the latest" },
     excludedTitle: (count: number) => `Outside the order (${String(count)})`,
     howTitle: "How it is calculated",
   },
@@ -57,9 +57,9 @@ const en = {
     groups: (from: number, to: number, strongest: string, weakest: string) =>
       `From ${String(from)} to ${String(to)}, over the following month, the strongest third returned on average ${strongest} percentage points more than the average of the stocks compared, and the weakest, ${weakest} points less.`,
     oneStockStrongest: (share: string) =>
-      `This holds for a group, not for one stock: a stock of the strongest third beat the one in the middle of the list ${share} of the time, close to a coin toss.`,
+      `This holds for a group, not for one stock: a stock of the strongest third landed in the better-performing half the following month ${share} of the time, close to a coin toss.`,
     oneStockWeakest: (share: string) =>
-      `This holds for a group, not for one stock: a stock of the weakest third beat the one in the middle of the list ${share} of the time, close to a coin toss.`,
+      `This holds for a group, not for one stock: a stock of the weakest third landed in the better-performing half the following month ${share} of the time, close to a coin toss.`,
     failure: (first: number, second: number) =>
       `It tends to fail when the market recovers from a sharp fall: in ${String(first)} and in ${String(second)}, the weakest were the ones that rose the most.`,
     recent: (from: number) =>
@@ -81,7 +81,7 @@ const ptBR = {
       `Fechamento de ${date} · ${String(count)} ações comparadas`,
     lead: "As ações mais negociadas da B3, uma por empresa, na ordem de quanto o preço subiu nos últimos 12 meses, sem contar o mais recente.",
     groups: { strongest: "Mais fortes", middle: "No meio", weakest: "Mais fracas" },
-    columns: { position: "#", ticker: "Ativo", return: "Em 12 meses" },
+    columns: { position: "#", ticker: "Ativo", return: "12 meses, sem o último" },
     excludedTitle: (count: number) => `Fora da ordem (${String(count)})`,
     howTitle: "Como se calcula",
   },
@@ -121,9 +121,9 @@ const ptBR = {
     groups: (from, to, strongest, weakest) =>
       `De ${String(from)} a ${String(to)}, no mês seguinte, o terço das mais fortes rendeu em média ${strongest} ponto percentual a mais que a média das ações comparadas, e o das mais fracas, ${weakest} ponto a menos.`,
     oneStockStrongest: (share) =>
-      `Isso vale para um grupo, não para uma ação: uma ação do terço das mais fortes superou a do meio da lista em ${share} das vezes, quase cara ou coroa.`,
+      `Isso vale para um grupo, não para uma ação: uma ação do terço das mais fortes ficou na metade que mais rendeu no mês seguinte em ${share} das vezes, quase cara ou coroa.`,
     oneStockWeakest: (share) =>
-      `Isso vale para um grupo, não para uma ação: uma ação do terço das mais fracas superou a do meio da lista em ${share} das vezes, quase cara ou coroa.`,
+      `Isso vale para um grupo, não para uma ação: uma ação do terço das mais fracas ficou na metade que mais rendeu no mês seguinte em ${share} das vezes, quase cara ou coroa.`,
     failure: (first, second) =>
       `Costuma falhar quando a bolsa se recupera de uma queda forte: em ${String(first)} e em ${String(second)}, as mais fracas foram as que mais subiram.`,
     recent: (from) =>

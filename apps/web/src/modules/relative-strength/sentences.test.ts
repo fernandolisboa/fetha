@@ -88,7 +88,7 @@ describe("recordSentences", () => {
 
     expect(groups).toContain("0,37 ponto percentual a mais");
     expect(groups).toContain("0,47 ponto a menos");
-    expect(one).toContain("das mais fracas superou a do meio da lista em 47%");
+    expect(one).toContain("das mais fracas ficou na metade que mais rendeu no mês seguinte em 47%");
     expect(failure).toContain("em 2009 e em 2016");
     expect(recent).toContain("Só de 2017 para cá");
   });
@@ -97,7 +97,7 @@ describe("recordSentences", () => {
     "speaks of the strongest third for %s",
     (group) => {
       expect(recordSentences(group)[1]).toContain(
-        "das mais fortes superou a do meio da lista em 51%",
+        "das mais fortes ficou na metade que mais rendeu no mês seguinte em 51%",
       );
     },
   );
