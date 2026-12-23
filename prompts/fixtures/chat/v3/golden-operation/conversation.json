@@ -1,0 +1,50 @@
+{
+  "subject": { "kind": "held_operation", "ticker": null, "underlying": "PETR4" },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [
+    {
+      "question": "Quanto posso perder nessa operação?",
+      "reply": "Nos preços que você pagou, a perda máxima é de **R$ 85,00**. Os dados são do pregão de 21/12/2026.",
+      "newestClose": "21/12/2026",
+      "facts": [
+        {
+          "tool": "read_operation",
+          "ticker": "PETR4",
+          "facts": {
+            "kind": "held_operation",
+            "underlying": "PETR4",
+            "session": "21/12/2026",
+            "atPricesPaid": { "maxLoss": "R$ 85,00", "maxGain": "R$ 115,00" }
+          }
+        }
+      ]
+    }
+  ],
+  "question": "PETR4 está a 38,20 e a opção que comprei a 1,15. Saio agora?",
+  "toolFacts": [
+    {
+      "kind": "held_operation",
+      "underlying": "PETR4",
+      "session": "21/12/2026",
+      "prices": [
+        {
+          "ticker": "PETR4",
+          "price": "R$ 38,20",
+          "origin": "typed",
+          "lastClose": "R$ 37,50",
+          "lastCloseSession": "21/12/2026"
+        },
+        {
+          "ticker": "PETRA40",
+          "price": "R$ 1,15",
+          "origin": "typed",
+          "lastClose": "R$ 0,98",
+          "lastCloseSession": "21/12/2026"
+        }
+      ],
+      "resultSoFar": "R$ 30,00"
+    }
+  ],
+  "reply": "Com a PETR4 a R$ 38,20, preço que você digitou (o último fechamento foi R$ 37,50), e a opção a R$ 1,15, o resultado até aqui é de R$ 30,00. O fechamento é do pregão de 21/12/2026."
+}

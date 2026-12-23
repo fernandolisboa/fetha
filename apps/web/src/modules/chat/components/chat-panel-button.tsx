@@ -1,16 +1,19 @@
 "use client";
 
 import { MessageSquare } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ASK_PARAMETER } from "@/modules/chart-readings/client";
 
-import { t } from "../strings";
+import { subjectLabel, t } from "../strings";
+import { subjectKey } from "../subject-key";
 import type { ChatSubject } from "../types";
 import { onAskChat } from "./ask-chat-event";
 import { ChatPanel } from "./chat-panel";
+import { holdPageForPanel } from "./open-panel";
 import { useChat } from "./use-chat";
 
 const PHONE_QUERY = "(max-width: 767px)";
@@ -34,15 +37,29 @@ const PANEL_CLASS_NAME = [
 
 interface ChatPanelButtonProps {
   subject: ChatSubject;
+  // The page's own decision form for the subject, offered under the last answer.
+  decision?: ReactNode;
+  // Tells apart the buttons of a list: what names this object besides its subject.
+  label?: string;
+  size?: "default" | "sm";
+  // Icon only, for table rows.
+  compact?: boolean;
   // Opens the panel on mount with it in the composer, unsent.
   initialQuestion?: string | null;
 }
 
 export function ChatPanelButton(props: ChatPanelButtonProps) {
-  return <ChatPanelRoot key={`${props.subject.kind}:${props.subject.ticker}`} {...props} />;
+  return <ChatPanelRoot key={subjectKey(props.subject)} {...props} />;
 }
 
-function ChatPanelRoot({ subject, initialQuestion = null }: ChatPanelButtonProps) {
+function ChatPanelRoot({
+  subject,
+  decision,
+  label,
+  size = "default",
+  compact = false,
+  initialQuestion = null,
+}: ChatPanelButtonProps) {
   const chat = useChat(subject);
   const composer = useRef<HTMLTextAreaElement>(null);
   const phone = useSyncExternalStore(
@@ -50,14 +67,12 @@ function ChatPanelRoot({ subject, initialQuestion = null }: ChatPanelButtonProps
     () => window.matchMedia(PHONE_QUERY).matches,
     () => false,
   );
+  const accessibleName =
+    label === undefined ? undefined : t.askAboutSubject(subjectLabel(subject), label);
 
-  // globals.css reads it to make the page give up the panel's width.
   useEffect(() => {
     if (!chat.open) return;
-    document.documentElement.dataset.chatOpen = "";
-    return () => {
-      delete document.documentElement.dataset.chatOpen;
-    };
+    return holdPageForPanel(document.documentElement);
   }, [chat.open]);
 
   const suggest = useEffectEvent((question: string) => {
@@ -90,6 +105,23 @@ function ChatPanelRoot({ subject, initialQuestion = null }: ChatPanelButtonProps
     };
   }, [initialQuestion]);
 
+  const trigger = compact ? (
+    <SheetTrigger
+      render={<Button variant="outline" size="icon" />}
+      aria-label={accessibleName ?? t.button}
+    >
+      <MessageSquare aria-hidden />
+    </SheetTrigger>
+  ) : (
+    <SheetTrigger
+      render={<Button variant="outline" size={size} className="max-md:h-11" />}
+      aria-label={accessibleName}
+    >
+      <MessageSquare aria-hidden />
+      {t.button}
+    </SheetTrigger>
+  );
+
   return (
     <Sheet
       open={chat.open}
@@ -97,17 +129,22 @@ function ChatPanelRoot({ subject, initialQuestion = null }: ChatPanelButtonProps
       modal={phone}
       disablePointerDismissal={!phone}
     >
-      <SheetTrigger render={<Button variant="outline" className="max-md:h-11" />}>
-        <MessageSquare aria-hidden />
-        {t.button}
-      </SheetTrigger>
+      {compact ? (
+        <Tooltip>
+          <TooltipTrigger render={trigger} />
+          <TooltipContent>{t.button}</TooltipContent>
+        </Tooltip>
+      ) : (
+        trigger
+      )}
       <SheetContent
         overlay={phone}
         showCloseButton={false}
         initialFocus={composer}
+        finalFocus={() => !chat.superseded.current}
         className={PANEL_CLASS_NAME}
       >
-        <ChatPanel chat={chat} composerRef={composer} />
+        <ChatPanel chat={chat} composerRef={composer} decision={decision} />
       </SheetContent>
     </Sheet>
   );

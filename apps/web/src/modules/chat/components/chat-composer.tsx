@@ -90,7 +90,7 @@ export function ChatComposer({
               {link.label}
             </Link>
           ) : null}
-          {notice === "conversation_full" ? (
+          {notice === "conversation_full" || notice === "subject_gone" ? (
             <Button
               type="button"
               variant="outline"
@@ -117,7 +117,11 @@ export function ChatComposer({
         disabled={disabled}
         aria-describedby={`${id}-hint`}
         aria-invalid={length > MAX_QUESTION_CHARS}
-        placeholder={t.composer.placeholder(state.subject.ticker)}
+        placeholder={
+          state.subject.kind === "asset" || state.subject.kind === "option"
+            ? t.composer.placeholder(state.subject.ticker)
+            : t.composer.operationPlaceholder
+        }
         className="max-h-40 min-h-14 resize-none"
         onChange={(event) => {
           dispatch({ type: "draft_changed", value: event.target.value });

@@ -196,7 +196,15 @@ afterAll(async () => {
 async function run(name: ChatToolName, input: unknown): Promise<ChatToolOutcome> {
   const tool = chatTools.find((candidate) => candidate.name === name);
   if (!tool) throw new Error(`no tool ${name}`);
-  return tool.run({ db: getDb(), now: new Date() }, input);
+  return tool.run(
+    {
+      db: getDb(),
+      now: new Date(),
+      subject: { kind: "asset", ticker: UNDERLYING },
+      wroteFigure: () => false,
+    },
+    input,
+  );
 }
 
 async function facts(name: ChatToolName, input: unknown) {

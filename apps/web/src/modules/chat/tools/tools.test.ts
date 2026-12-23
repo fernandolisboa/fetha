@@ -11,6 +11,8 @@ import { chartOutcomeThresholds, chartReadingThresholds, type ChartReadings } fr
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { OperationPricing } from "@fetha/engine";
+
 import { getDb } from "@/db/client";
 
 import { chatToolNames } from "../types";
@@ -42,7 +44,64 @@ vi.mock("@/modules/chart-readings", async () => ({
   ...(await vi.importActual("@/modules/chart-readings/facts")),
   ...chart,
 }));
-vi.mock("@/modules/portfolio", () => ({ priceOperationNow }));
+const getMyHeldOperation = vi.hoisted(() => vi.fn());
+const getMyOperation = vi.hoisted(() => vi.fn());
+const readInstants = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/modules/portfolio", () => ({
+  priceOperationNow,
+  getMyHeldOperation,
+  getMyOperation,
+  mixesMoments: () => false,
+  HeldOperationNotFoundError: class extends Error {},
+  ContemplatedOperationNotFoundError: class extends Error {},
+  // The pricing the tests set for the builder's path, read as the operation reading: the typed
+  // prices themselves are the integration test's.
+  readOperationNow: async ({
+    underlying,
+    legs,
+    at,
+  }: {
+    underlying: string;
+    legs: unknown[];
+    at?: string;
+  }) => {
+    readInstants.push(at);
+    const pricing = (await priceOperationNow(underlying, legs)) as OperationPricing | null;
+    if (!pricing) return { status: "unavailable" };
+    if (pricing.notes.some((note) => note.code === "no_market_price")) {
+      return { status: "no_market_price" };
+    }
+    const prices = [
+      { ticker: underlying, session: "2026-12-21" },
+      ...(legs as { ticker: string }[]).map(({ ticker }) => ({
+        ticker,
+        session:
+          pricing.legs.find((priced) => priced.leg.ticker === ticker)?.stale?.session ??
+          "2026-12-21",
+      })),
+    ].filter(
+      (price, index, all) => all.findIndex((other) => other.ticker === price.ticker) === index,
+    );
+    return {
+      status: "ok",
+      reading: {
+        pricing,
+        comparable: true,
+        prices: prices.map(({ ticker, session: read }) => ({
+          ticker,
+          price: "1.000000",
+          origin: "close",
+          close: { price: "1.000000", session: read },
+        })),
+      },
+    };
+  },
+}));
+vi.mock("@/modules/radar", () => ({
+  getSuggestion: vi.fn(),
+  SuggestionNotFoundError: class extends Error {},
+}));
+vi.mock("@/modules/plans", () => ({ getMyPlanRulesByOperation: vi.fn(), planRulesFor: vi.fn() }));
 vi.mock("@/modules/decisions", () => vi.importActual("@/modules/decisions/analysis-facts"));
 vi.mock("@/modules/strategies", async () => {
   const { catalog } = await vi.importActual<typeof import("@/modules/strategies/catalog")>(
@@ -71,6 +130,8 @@ const { thirdPartyText, clipped } = await import("./shared");
 const context = {
   db: null as unknown as ReturnType<typeof getDb>,
   now: new Date("2026-12-22T15:00:00.000Z"),
+  subject: { kind: "asset" as const, ticker: "PETR4" },
+  wroteFigure: () => true,
 };
 
 function tool(name: (typeof chatToolNames)[number]) {
@@ -124,7 +185,13 @@ const VALID_INPUTS: Record<(typeof chatToolNames)[number], Record<string, unknow
   read_filings_and_news: { ticker: "PETR4" },
   read_fundamentals: { ticker: "PETR4" },
   read_chart_readings: { ticker: "PETR4" },
+  read_operation: {},
+  compare_operation: { legs: [{ side: "buy", ticker: "PETR4", quantity: 100 }] },
 };
+
+const MARKET_TOOLS = chatToolNames.filter(
+  (name) => name !== "read_operation" && name !== "compare_operation",
+);
 
 afterEach(() => vi.resetAllMocks());
 
@@ -148,11 +215,148 @@ describe("chatTools", () => {
     expect(market.optionSeriesDetail).not.toHaveBeenCalled();
   });
 
-  it.each(chatToolNames)("%s answers an unknown ticker with no figure", async (name) => {
+  it.each(MARKET_TOOLS)("%s answers an unknown ticker with no figure", async (name) => {
     market.latestCandle.mockResolvedValue(null);
     market.optionSeriesDetail.mockResolvedValue(null);
 
     expect(errorOf(await tool(name).run(context, VALID_INPUTS[name]))).toContain("Unknown ticker");
+  });
+});
+
+describe("operation tools", () => {
+  const held = {
+    ...context,
+    subject: { kind: "held_operation" as const, ticker: "PETR4", id: "x" },
+  };
+
+  it.each(["read_operation", "compare_operation"] as const)(
+    "%s says an asset or an option is not an operation",
+    async (name) => {
+      for (const kind of ["asset", "option"] as const) {
+        const outcome = await tool(name).run(
+          { ...context, subject: { kind, ticker: "PETR4" } },
+          VALID_INPUTS[name],
+        );
+
+        expect(errorOf(outcome)).toBe("The subject on the screen is not an operation.");
+      }
+    },
+  );
+
+  it.each(["read_operation", "compare_operation"] as const)(
+    "%s answers a closed or foreign operation as gone",
+    async (name) => {
+      const { HeldOperationNotFoundError } = await import("@/modules/portfolio");
+      getMyHeldOperation.mockRejectedValue(new HeldOperationNotFoundError());
+
+      expect(errorOf(await tool(name).run(held, VALID_INPUTS[name]))).toBe(
+        "The operation is no longer there.",
+      );
+    },
+  );
+
+  it.each([
+    ["price_structure", VALID_INPUTS.price_structure],
+    ["read_operation", {}],
+    ["compare_operation", VALID_INPUTS.compare_operation],
+  ] as const)("%s refuses a price the investor did not write", async (name, input) => {
+    getMyHeldOperation.mockResolvedValue({ underlying: "PETR4", legs: [] });
+
+    const outcome = await tool(name).run(
+      { ...held, wroteFigure: () => false },
+      { ...input, prices: [{ ticker: "PETR4", price: "38,20" }] },
+    );
+
+    expect(errorOf(outcome)).toBe(
+      "Only a price the investor wrote in this conversation can be used. Ask for it.",
+    );
+    expect(priceOperationNow).not.toHaveBeenCalled();
+  });
+
+  it("compare_operation reads both sides at one instant", async () => {
+    const legs = [{ role: "stock", side: "buy", ticker: "PETR4", quantity: 100 }];
+    getMyOperation.mockResolvedValue({ underlying: "PETR4", legs });
+    market.latestCandle.mockResolvedValue(CANDLE);
+    priceOperationNow.mockResolvedValue(PRICING);
+    readInstants.length = 0;
+
+    await tool("compare_operation").run(
+      { ...context, subject: { kind: "contemplated_operation", ticker: "PETR4", id: "x" } },
+      VALID_INPUTS.compare_operation,
+    );
+
+    expect(readInstants).toEqual(["2026-12-22T15:00:00.000Z", "2026-12-22T15:00:00.000Z"]);
+  });
+
+  it.each(["135.000", "1.234", "1.155", "38,000"])(
+    "refuses %s, which reads as a thousands separator",
+    async (price) => {
+      const outcome = await tool("price_structure").run(context, {
+        ...VALID_INPUTS.price_structure,
+        prices: [{ ticker: "PETR4", price }],
+      });
+
+      expect(errorOf(outcome)).toBe("Invalid input for this tool. Follow its input schema.");
+    },
+  );
+
+  it.each(["135000", "38.20", "1,155", "0.155"])("takes %s as a plain decimal", async (price) => {
+    const seen: string[] = [];
+
+    await tool("price_structure").run(
+      {
+        ...context,
+        wroteFigure: (value) => {
+          seen.push(value);
+          return false;
+        },
+      },
+      { ...VALID_INPUTS.price_structure, prices: [{ ticker: "PETR4", price }] },
+    );
+
+    expect(seen).toEqual([String(Number(price.replace(",", ".")))]);
+  });
+
+  it("tells the model how to write a price", () => {
+    expect(JSON.stringify(tool("price_structure").inputSchema)).toContain(
+      "no thousands separator, e.g. 135000 or 38.20",
+    );
+  });
+
+  it("refuses a written price for a ticker outside the operation", async () => {
+    const outcome = await tool("price_structure").run(context, {
+      ...VALID_INPUTS.price_structure,
+      prices: [{ ticker: "VALE3", price: "38.20" }],
+    });
+
+    expect(errorOf(outcome)).toBe("A price is for a ticker that is not part of this operation.");
+  });
+
+  it.each(["0", "0,00", "-1", "38,20001", "1.000,00", "R$ 38", ""])(
+    "rejects the price %s",
+    async (price) => {
+      const outcome = await tool("price_structure").run(context, {
+        ...VALID_INPUTS.price_structure,
+        prices: [{ ticker: "PETR4", price }],
+      });
+
+      expect(errorOf(outcome)).toBe("Invalid input for this tool. Follow its input schema.");
+    },
+  );
+
+  it("rejects two prices for one ticker and more than eight", async () => {
+    const price = { ticker: "PETR4", price: "38" };
+    for (const prices of [
+      [price, price],
+      Array.from({ length: 9 }, (_, index) => ({ ticker: `PETRA${String(index)}`, price: "1" })),
+    ]) {
+      const outcome = await tool("price_structure").run(context, {
+        ...VALID_INPUTS.price_structure,
+        prices,
+      });
+
+      errorOf(outcome);
+    }
   });
 });
 

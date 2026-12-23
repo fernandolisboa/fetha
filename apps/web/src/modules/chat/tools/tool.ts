@@ -1,11 +1,16 @@
-import type { AnalysisFact, ContemplatedLeg } from "@fetha/contracts";
+import type { AnalysisFact, ContemplatedLeg, DecimalString } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
-import type { ChatReadSession, ChatToolName } from "../types";
+import type { ChatAssumedPrice, ChatReadSession, ChatSubject, ChatToolName } from "../types";
 
 export interface ChatToolContext {
   db: Database;
   now: Date;
+  // As the server read it: the operation tools act on it and take no id from the model.
+  subject: ChatSubject;
+  // Whether the investor wrote this figure in a question of this conversation since the newest
+  // close. A price the model brings from anywhere else is refused (docs/adr/0097 section 4).
+  wroteFigure: (price: DecimalString) => boolean;
 }
 
 // Legs the engine priced, when they form a catalog structure the builder can open.
@@ -28,6 +33,7 @@ export type ChatToolOutcome =
       // Each ticker whose market price or figure is in the facts, with that price's session; empty
       // when no market data was read. The first pair stands for the read when the reply names none.
       sessions: ChatReadSession[];
+      assumedPrices: ChatAssumedPrice[];
       structure: PricedStructure | null;
     }
   | { ok: false; error: string };

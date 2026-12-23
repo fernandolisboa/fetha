@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ErrorNotice } from "@/components/error-notice";
+import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatQuantity } from "@/lib/format/quantity";
 import { exitText } from "@/modules/recipes/client";
@@ -97,10 +98,12 @@ export function PlanAdjuster({
   outcome,
   riskLimitCentavos,
   input,
+  ChatButton,
 }: {
   outcome: Ok;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
+  ChatButton?: OperationChatButton;
 }) {
   const [original] = useState<Ok>(outcome);
   const [current, setCurrent] = useState<Ok>(outcome);
@@ -616,13 +619,34 @@ export function PlanAdjuster({
         )}
       </section>
 
-      <SavePlanButton
-        input={input}
-        fingerprint={current.fingerprint}
-        adjustment={
-          changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
-        }
-      />
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex min-w-48 flex-1 flex-col">
+          <SavePlanButton
+            input={input}
+            fingerprint={current.fingerprint}
+            adjustment={
+              changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
+            }
+          />
+        </div>
+        {ChatButton && (
+          <ChatButton
+            subject={{
+              kind: "draft_operation",
+              ticker: plan.underlying,
+              draft: {
+                legs: plan.legs.map(({ leg: { role, side, ticker, quantity } }) => ({
+                  role,
+                  side,
+                  ticker,
+                  quantity,
+                })),
+                recipeId: current.recipeId,
+              },
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

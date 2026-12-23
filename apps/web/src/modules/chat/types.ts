@@ -1,14 +1,35 @@
 import type { SessionDate } from "@fetha/contracts";
+import type { z } from "zod";
+
+import type { chatDraftSchema } from "./request-schema";
+import type { assumedPriceSchema } from "./stored-read";
 
 // Client-safe view types shared by the panel, the actions and the route (docs/adr/0095).
 
-export const chatSubjectKinds = ["asset", "option"] as const;
+export const chatMarketSubjectKinds = ["asset", "option"] as const;
+// Kept somewhere, and named by the id its own module gives it.
+export const chatStoredSubjectKinds = [
+  "held_operation",
+  "contemplated_operation",
+  "suggestion",
+] as const;
+export const chatSubjectKinds = [
+  ...chatMarketSubjectKinds,
+  ...chatStoredSubjectKinds,
+  "draft_operation",
+] as const;
 export type ChatSubjectKind = (typeof chatSubjectKinds)[number];
 
-export interface ChatSubject {
-  kind: ChatSubjectKind;
-  ticker: string;
-}
+// An operation on the screen that was not saved: the builder's or a plan's, with the recipe a plan
+// came from, whose exit and roll rules go with it.
+export type ChatOperationDraft = z.infer<typeof chatDraftSchema>;
+
+// `ticker` is the underlying for every kind but "option". The server never trusts the one sent
+// beside an id: it stores the one it reads.
+export type ChatSubject =
+  | { kind: (typeof chatMarketSubjectKinds)[number]; ticker: string }
+  | { kind: (typeof chatStoredSubjectKinds)[number]; ticker: string; id: string }
+  | { kind: "draft_operation"; ticker: string; draft: ChatOperationDraft };
 
 export const chatToolNames = [
   "read_asset",
@@ -20,6 +41,8 @@ export const chatToolNames = [
   "read_filings_and_news",
   "read_fundamentals",
   "read_chart_readings",
+  "read_operation",
+  "compare_operation",
 ] as const;
 export type ChatToolName = (typeof chatToolNames)[number];
 
@@ -68,6 +91,11 @@ export interface ChatReadSession {
   session: SessionDate;
 }
 
+// A price behind a reply that is not a close: the investor's own, or the one the engine gives an
+// option whose underlying the investor moved.
+// `close` is the one it stands in for, null when Fetha holds none.
+export type ChatAssumedPrice = z.infer<typeof assumedPriceSchema>;
+
 export type ChatExchangeState =
   | { status: "pending" }
   | {
@@ -78,6 +106,7 @@ export type ChatExchangeState =
       // The sessions of the market data behind the reply, what it read now and what it took from
       // earlier questions; empty when it used none.
       sessions: ChatReadSession[];
+      assumedPrices: ChatAssumedPrice[];
       // Opens the structure the reply priced, when it is a catalog structure.
       builder: { href: string; structure: string } | null;
     }
@@ -120,6 +149,7 @@ export const chatRefusalCodes = [
   "terms_required",
   "invalid",
   "not_found",
+  "subject_gone",
   "own_key_missing",
   "own_key_unreadable",
   "model_unavailable",
@@ -131,7 +161,8 @@ export const chatRefusalCodes = [
 export type ChatRefusalCode = (typeof chatRefusalCodes)[number];
 
 export interface AskChatBody {
-  // Null starts a conversation about `subject`; otherwise the conversation keeps its own subject.
+  // Null starts a conversation about `subject`; otherwise the conversation keeps its own subject,
+  // except that a draft on the same underlying is replaced by the one on the screen.
   conversationId: string | null;
   subject: ChatSubject;
   question: string;

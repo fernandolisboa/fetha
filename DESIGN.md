@@ -266,7 +266,9 @@ StatBlock, LegsTable (side, quantity, instrument, type, strike, expiry, price, d
 PayoffChart, GreeksPanel, ErrorNotice (the Error state over the shadcn Alert; field validation
 stays a plain inline message), RiskNotice (warning with the breached limit and the "record anyway"
 rule), DecisionBar, ChatPanel (right sheet, `--chat-panel-width`: 440px, 480px from 1920px; pushes
-the page from 1280px, overlays it below, full screen on phones), AnalysisPanel (thesis, counter-thesis, risks, invalidation, confidence,
+the page from 1280px, overlays it below, full screen on phones; under a reply, the prices the
+investor typed or the engine estimated, each beside its last close, then the links to the simulator
+and the decision form), AnalysisPanel (thesis, counter-thesis, risks, invalidation, confidence,
 outlook, inputs cited, prompt version and model), CandleChart (`lightweight-charts`), SignalRow (strategy,
 instrument, evaluation time, late flag, proposal summary), StrategyEditor (closed vocabulary
 forms), ChartWithReadings (CandleChart plus the drawing legend), ChartReadingsPanel (name and

@@ -1,3 +1,4 @@
+import { quantitySchema, tickerSchema } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -42,6 +43,7 @@ const answered: ChatExchange = {
     model: "claude-sonnet-5-6",
     reads: [{ tool: "read_asset", ticker: "PETR4" }],
     sessions: [],
+    assumedPrices: [],
     builder: null,
   },
 };
@@ -244,9 +246,10 @@ describe("reopening a past conversation", () => {
     expect(panelView(state).cost).toBe("≈ US$ 0,03");
   });
 
-  it("flags that it is about another ticker", () => {
-    expect(panelView(run(openVale)).foreignTicker).toBe("VALE3");
-    expect(panelView(run(open)).foreignTicker).toBeNull();
+  it("flags that it is about another subject", () => {
+    expect(panelView(run(openVale)).foreign).toEqual(vale);
+    expect(panelView(run(openVale)).aboutScreen).toBe(false);
+    expect(panelView(run(open)).foreign).toBeNull();
   });
 
   it("ignores an answer that arrives after a new conversation was started", () => {
@@ -274,6 +277,68 @@ describe("reopening a past conversation", () => {
     expect(state.conversationId).toBeNull();
     expect(state.subject).toEqual(petr);
     expect(state.conversations.map((item) => item.id)).toEqual(["petr"]);
+  });
+});
+
+describe("operations on screen", () => {
+  const held = (id: string): ChatSubject => ({ kind: "held_operation", ticker: "PETR4", id });
+  const draft = (quantity: number): ChatSubject => ({
+    kind: "draft_operation",
+    ticker: "PETR4",
+    draft: {
+      legs: [
+        {
+          role: "stock",
+          side: "buy",
+          ticker: tickerSchema.parse("PETR4"),
+          quantity: quantitySchema.parse(quantity),
+        },
+      ],
+      recipeId: null,
+    },
+  });
+  const stored = (subject: ChatSubject): ChatConversation => ({
+    ...conversation("petr", [answered]),
+    subject,
+  });
+  const reopen = (screen: ChatSubject, subject: ChatSubject) =>
+    run(
+      [
+        ...open,
+        { type: "conversation_opening", id: "petr" },
+        { type: "conversation_opened", conversation: stored(subject) },
+      ],
+      initialPanelState(screen),
+    );
+
+  it("tells apart two operations on one ticker", () => {
+    const view = panelView(reopen(held("a"), held("b")));
+
+    expect(view.aboutScreen).toBe(false);
+    expect(view.foreign).toEqual(held("b"));
+  });
+
+  it("puts the draft on screen in the place of the one a conversation kept", () => {
+    expect(reopen(draft(200), draft(100)).subject).toEqual(draft(200));
+  });
+
+  it("follows the legs on screen without losing the conversation", () => {
+    const state = run(
+      [{ type: "screen_changed", screen: draft(300) }],
+      reopen(draft(100), draft(100)),
+    );
+
+    expect(state.conversationId).toBe("petr");
+    expect(state.exchanges).toEqual([answered]);
+    expect(state.subject).toEqual(draft(300));
+    expect(state.screen).toEqual(draft(300));
+  });
+
+  it("leaves a conversation about something else alone when the legs change", () => {
+    const state = run([{ type: "screen_changed", screen: draft(300) }], reopen(draft(100), vale));
+
+    expect(state.subject).toEqual(vale);
+    expect(state.screen).toEqual(draft(300));
   });
 });
 

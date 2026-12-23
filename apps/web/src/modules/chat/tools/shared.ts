@@ -8,7 +8,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 import { isMarketIndex, latestCandle, type CandleRow } from "@/modules/market-data";
 
-import type { ChatReadSession, ChatToolName } from "../types";
+import type { ChatAssumedPrice, ChatReadSession, ChatToolName } from "../types";
 import type { ChatToolContext, ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tool";
 
 export const INVALID_INPUT = "Invalid input for this tool. Follow its input schema.";
@@ -50,8 +50,9 @@ export function marketFacts(
   sessions: ChatReadSession[],
   facts: AnalysisFacts,
   structure: PricedStructure | null = null,
+  assumedPrices: ChatAssumedPrice[] = [],
 ): ChatToolOutcome {
-  return { ok: true, ticker, facts, sessions, structure };
+  return { ok: true, ticker, facts, sessions, assumedPrices, structure };
 }
 
 // The newest candle is what makes a ticker an asset Fetha knows; option series have none.

@@ -19,9 +19,12 @@ import { user } from "../auth/schema";
 import type { PricedStructure } from "./tools/tool";
 import {
   chatFailureReasons,
+  chatStoredSubjectKinds,
   chatSubjectKinds,
   MAX_QUESTION_CHARS,
   MAX_TITLE_CHARS,
+  type ChatAssumedPrice,
+  type ChatOperationDraft,
   type ChatReadSession,
 } from "./types";
 import type { StoredRead } from "./stored-read";
@@ -43,6 +46,10 @@ export const chatConversations = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     subjectKind: text("subject_kind").notNull(),
     subjectTicker: text("subject_ticker").notNull(),
+    // No foreign key: a closed or deleted operation must leave the conversation readable
+    // (docs/adr/0097 section 8).
+    subjectId: text("subject_id"),
+    subjectDraft: jsonb("subject_draft").$type<ChatOperationDraft>(),
     title: text("title").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     lastAskedAt: timestamp("last_asked_at", { withTimezone: true }).defaultNow().notNull(),
@@ -53,6 +60,14 @@ export const chatConversations = pgTable(
     check(
       "chat_conversations_subject_kind_check",
       sql`${table.subjectKind} in (${quoted(chatSubjectKinds)})`,
+    ),
+    check(
+      "chat_conversations_subject_id_check",
+      sql`(${table.subjectKind} in (${quoted(chatStoredSubjectKinds)})) = (${table.subjectId} is not null)`,
+    ),
+    check(
+      "chat_conversations_subject_draft_check",
+      sql`(${table.subjectKind} = 'draft_operation') = (${table.subjectDraft} is not null)`,
     ),
     check(
       "chat_conversations_title_check",
@@ -114,7 +129,10 @@ export const chatExchanges = pgTable(
     failureReason: text("failure_reason"),
     // The newest session in the market when asked, and the sessions behind the reply.
     newestClose: date("newest_close", { mode: "string" }),
+    // What the operation tools read about the subject when asked; null for an asset or an option.
+    subjectState: text("subject_state"),
     sessions: jsonb("sessions").$type<ChatReadSession[]>().notNull().default([]),
+    assumedPrices: jsonb("assumed_prices").$type<ChatAssumedPrice[]>().notNull().default([]),
     promptVersion: text("prompt_version").notNull(),
     modelOptionId: text("model_option_id").notNull(),
     structure: jsonb("structure").$type<PricedStructure | null>(),

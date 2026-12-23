@@ -1,10 +1,12 @@
-import { sessionDateSchema } from "@fetha/contracts";
+import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { z } from "zod";
 
+import { chatDraftSchema } from "./request-schema";
 import {
   chatFailureReasons,
+  chatMarketSubjectKinds,
   chatRefusalCodes,
-  chatSubjectKinds,
+  chatStoredSubjectKinds,
   chatToolNames,
   type AskChatBody,
   type ChatRefusalCode,
@@ -12,6 +14,23 @@ import {
 } from "./types";
 
 const dateSchema = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
+
+const assumedPriceSchema = z.object({
+  ticker: z.string(),
+  price: decimalStringSchema,
+  origin: z.enum(["typed", "estimated"]),
+  close: z.object({ price: decimalStringSchema, session: sessionDateSchema }).nullable(),
+});
+
+const subjectSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(chatMarketSubjectKinds), ticker: z.string() }),
+  z.object({ kind: z.enum(chatStoredSubjectKinds), ticker: z.string(), id: z.string() }),
+  z.object({
+    kind: z.literal("draft_operation"),
+    ticker: z.string(),
+    draft: chatDraftSchema,
+  }),
+]);
 
 const exchangeSchema = z.object({
   id: z.string(),
@@ -25,6 +44,7 @@ const exchangeSchema = z.object({
       model: z.string(),
       reads: z.array(z.object({ tool: z.enum(chatToolNames), ticker: z.string() })),
       sessions: z.array(z.object({ ticker: z.string(), session: sessionDateSchema })),
+      assumedPrices: z.array(assumedPriceSchema),
       builder: z
         .object({ href: z.string().startsWith("/carteira/"), structure: z.string() })
         .nullable(),
@@ -39,7 +59,7 @@ const eventSchema = z.discriminatedUnion("type", [
     conversation: z.object({
       id: z.string(),
       title: z.string(),
-      subject: z.object({ kind: z.enum(chatSubjectKinds), ticker: z.string() }),
+      subject: subjectSchema,
       lastAskedAt: dateSchema,
     }),
     exchangeId: z.string(),

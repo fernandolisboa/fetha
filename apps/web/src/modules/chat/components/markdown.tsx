@@ -23,16 +23,20 @@ function blocksOf(text: string): Block[] {
   return blocks;
 }
 
+// Non-breaking, so a line never ends between "R$" and its number.
 function inline(text: string): ReactNode[] {
-  return text.split(/\*\*([^*\n]+)\*\*/).map((part, index) =>
-    index % 2 === 1 ? (
-      <strong key={index} className="font-semibold">
-        {part}
-      </strong>
-    ) : (
-      part
-    ),
-  );
+  return text
+    .replace(/R\$ (?=[-−]?\d)/g, "R$\u00a0")
+    .split(/\*\*([^*\n]+)\*\*/)
+    .map((part, index) =>
+      index % 2 === 1 ? (
+        <strong key={index} className="font-semibold">
+          {part}
+        </strong>
+      ) : (
+        part
+      ),
+    );
 }
 
 // The reply is model output: it only ever becomes text nodes inside these few elements, never

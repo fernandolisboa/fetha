@@ -117,6 +117,7 @@ export type BuildPlanOutcome =
   | {
       status: "ok";
       plan: GeneratedPlan;
+      recipeId: string;
       seriesByTicker: Record<string, PlanLegSeries>;
       fingerprint: string;
       riskLimitCentavos: number;
@@ -481,6 +482,7 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
     return {
       status: "ok",
       plan: result.plan,
+      recipeId: built.target.recipe.id,
       seriesByTicker: Object.fromEntries(built.seriesByTicker),
       fingerprint: planFingerprint(result.plan),
       riskLimitCentavos: built.riskLimitCentavos,

@@ -8,6 +8,7 @@ import * as analysisV2 from "./analysis/v2";
 import * as analysisV3 from "./analysis/v3";
 import * as chatV1 from "./chat/v1";
 import * as chatV2 from "./chat/v2";
+import * as chatV3 from "./chat/v3";
 import * as filingLabelV1 from "./filing-label/v1";
 import * as forexResearchV1 from "./forex-research/v1";
 import * as researchV1 from "./research/v1";
@@ -161,8 +162,33 @@ describe("released prompt versions", () => {
     expect(chatV2.renderCorrection).toBe(chatV1.renderCorrection);
   });
 
-  it("new chat questions use chat@2", () => {
-    expect(chatPrompt.version).toBe(chatV2.version);
-    expect(chatPrompt.system).toBe(chatV2.system);
+  it("chat@3 is frozen", () => {
+    expect(chatV3.version).toBe("chat@3");
+    const subject = { kind: "held_operation", ticker: null, underlying: "PETR4" } as const;
+    const past = { question: "p", reply: "r", newestClose: "21/12/2026" };
+    const rendered = [
+      chatV3.renderQuestion({
+        question: "q <&>",
+        subject,
+        today: "22/12/2026",
+        newestClose: "21/12/2026",
+      }),
+      chatV3.renderPastQuestion({ ...past, facts: [{ close: "R$ 1,00" }] }),
+      chatV3.renderPastQuestion({ ...past, facts: [] }),
+      chatV3.renderPastQuestion({ ...past, facts: null }),
+      chatV3.renderToolFacts({ close: "<R$ 1,00>" }),
+      chatV3.renderCorrection(["1,00", "<2>"], { canRead: true }),
+      chatV3.renderCorrection(["1,00"], { canRead: false }),
+    ];
+    expect(
+      createHash("sha256")
+        .update([chatV3.system, ...rendered].join("\n\u0000\n"))
+        .digest("hex"),
+    ).toBe("f3501a1a314c5b49d77a290c29604231938978383a4203f976c096a5e4883b6a");
+  });
+
+  it("new chat questions use chat@3", () => {
+    expect(chatPrompt.version).toBe(chatV3.version);
+    expect(chatPrompt.system).toBe(chatV3.system);
   });
 });

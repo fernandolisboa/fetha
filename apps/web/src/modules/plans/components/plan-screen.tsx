@@ -1,3 +1,4 @@
+import type { OperationChatButton } from "@/components/operation-chat-button";
 import { lessonHrefForStructure } from "@/modules/learning";
 import { StructureLessonLink } from "@/modules/learning/client";
 import { catalog } from "@/modules/strategies";
@@ -13,10 +14,12 @@ export function PlanScreen({
   outcome,
   riskLimitCentavos,
   input,
+  ChatButton,
 }: {
   outcome: Extract<BuildPlanOutcome, { status: "ok" }>;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
+  ChatButton?: OperationChatButton;
 }) {
   const lessonHref = lessonHrefForStructure(outcome.plan.structureId);
   const structureName =
@@ -26,7 +29,12 @@ export function PlanScreen({
     <div className="flex flex-col gap-6">
       <p className="text-[15px] text-pretty">{outcome.plan.summary}</p>
       <StructureLessonLink href={lessonHref} name={structureName} />
-      <PlanAdjuster outcome={outcome} riskLimitCentavos={riskLimitCentavos} input={input} />
+      <PlanAdjuster
+        outcome={outcome}
+        riskLimitCentavos={riskLimitCentavos}
+        input={input}
+        ChatButton={ChatButton}
+      />
     </div>
   );
 }

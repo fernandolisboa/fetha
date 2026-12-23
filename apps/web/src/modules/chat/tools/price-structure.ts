@@ -1,41 +1,35 @@
 import { z } from "zod";
-import {
-  legSides,
-  quantitySchema,
-  tickerSchema,
-  type ContemplatedLeg,
-  type DecimalString,
-  type SessionDate,
-} from "@fetha/contracts";
+import { tickerSchema } from "@fetha/contracts";
 
 import { formatSessionDate } from "@/lib/format/date-time";
-import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
-import { pricingFacts } from "@/modules/decisions";
-import { isMarketIndex, optionSeriesDetail } from "@/modules/market-data";
-import { getStructures, matchStructure } from "@/modules/strategies";
+import { readOperationNow } from "@/modules/portfolio";
 
-import { priceLegs } from "./price-legs";
+import {
+  assumedPricesOf,
+  operationPricingFacts,
+  optionSeriesFacts,
+  priceListFacts,
+  pricesSchema,
+  readingError,
+  refusedPrices,
+  sessionsOf,
+} from "./prices";
+import {
+  catalogMatch,
+  contemplated,
+  FOREIGN_LEG,
+  legsInputSchema,
+  MAX_LEGS,
+  resolveLegs,
+} from "./resolve-legs";
 import {
   assetCandle,
   CONTRACT_SIZE,
   defineTool,
   failed,
   marketFacts,
-  NO_MARKET_PRICE,
-  priceText,
-  UNAVAILABLE,
   UNKNOWN_TICKER,
 } from "./shared";
-
-const MAX_LEGS = 4;
-const MAX_QUANTITY = 1_000_000;
-const FOREIGN_LEG =
-  "A leg is neither the underlying itself nor a listed, unexpired option series of it.";
-
-type ResolvedLeg = ContemplatedLeg & {
-  strike: DecimalString | null;
-  expiry: SessionDate | null;
-};
 
 export const priceStructureTool = defineTool({
   name: "price_structure",
@@ -44,97 +38,50 @@ export const priceStructureTool = defineTool({
     "close: net premium, max loss, max gain, break-evens, greeks, payoff samples and the names " +
     "of the user's risk limits it breaches. Each leg is a side, a ticker (the underlying for " +
     "shares, or one of its option series) and a quantity in units, where one option contract " +
-    `is ${String(CONTRACT_SIZE)}. It only computes: nothing is saved or sent to a broker.`,
+    `is ${String(CONTRACT_SIZE)}. Optional prices replace closes with prices the investor wrote ` +
+    "in this conversation, never any other. It only computes: nothing is saved or sent to a broker.",
   schema: z.strictObject({
     underlying: tickerSchema,
-    legs: z
-      .array(
-        z.strictObject({
-          side: z.enum(legSides),
-          ticker: tickerSchema,
-          quantity: z.int().min(1).max(MAX_QUANTITY),
-        }),
-      )
-      .min(1)
-      .max(MAX_LEGS),
+    legs: legsInputSchema,
+    prices: pricesSchema,
   }),
-  async execute({ db, now }, { underlying, legs }) {
+  async execute(context, { underlying, legs, prices: typed = [] }) {
+    const { db, now } = context;
+    const refused = refusedPrices(context, typed, [underlying, ...legs.map((leg) => leg.ticker)]);
+    if (refused) return failed(refused);
     const candle = await assetCandle(db, underlying);
     if (!candle) return failed(UNKNOWN_TICKER);
+    const known = await resolveLegs(db, now, underlying, legs);
+    if (!known) return failed(FOREIGN_LEG);
 
-    const today = todaySaoPauloDate(now);
-    const resolved = await Promise.all(
-      legs.map(async (leg): Promise<ResolvedLeg | null> => {
-        const quantity = quantitySchema.parse(leg.quantity);
-        const base = { side: leg.side, ticker: leg.ticker, quantity };
-        if (leg.ticker === underlying) {
-          return isMarketIndex(underlying)
-            ? null
-            : { ...base, role: "stock", strike: null, expiry: null };
-        }
-        const series = await optionSeriesDetail(db, leg.ticker, today, 1);
-        if (!series || series.underlying !== underlying || series.expired) return null;
-        return { ...base, role: series.right, strike: series.strike, expiry: series.expiry };
-      }),
-    );
-    const known = resolved.filter((leg) => leg !== null);
-    if (known.length !== legs.length) return failed(FOREIGN_LEG);
-
-    const contemplated = ({ role, side, ticker, quantity }: ResolvedLeg): ContemplatedLeg => ({
-      role,
-      side,
-      ticker,
-      quantity,
+    const result = await readOperationNow({
+      underlying,
+      legs: known.map(contemplated),
+      typed,
     });
-    const pricing = await priceLegs(underlying, known.map(contemplated));
-    if (!pricing) return failed(UNAVAILABLE);
-
-    if (pricing.notes.some((note) => note.code === "no_market_price")) {
-      return failed(NO_MARKET_PRICE);
-    }
-    const match = matchStructure(await getStructures(), known);
-    // The engine says when a leg's price is older than the close it prices at.
-    const options = [
-      ...new Map(
-        known.map((leg) => [
-          leg.ticker,
-          {
-            ...leg,
-            session:
-              pricing.legs.find((priced) => priced.leg.ticker === leg.ticker)?.stale?.session ??
-              candle.session,
-          },
-        ]),
-      ).values(),
-    ].flatMap(({ ticker, strike, expiry, session }) =>
-      strike && expiry ? [{ ticker, strike, expiry, session }] : [],
-    );
+    if (result.status !== "ok") return failed(readingError(result.status));
+    const { reading } = result;
+    const match = await catalogMatch(underlying, known);
+    const assumed = assumedPricesOf(reading.prices);
+    const sessions = [
+      { ticker: underlying, session: candle.session },
+      ...sessionsOf(reading.prices).filter((read) => read.ticker !== underlying),
+    ];
 
     return marketFacts(
       underlying,
-      [
-        { ticker: underlying, session: candle.session },
-        ...options.map(({ ticker, session }) => ({ ticker, session })),
-      ],
+      sessions,
       {
         underlying,
         session: formatSessionDate(candle.session),
-        structure: match?.structure.name ?? null,
+        structure: match.name,
         contractSize: String(CONTRACT_SIZE),
-        optionSeries: options.map(({ ticker, strike, expiry, session }) => ({
-          ticker,
-          strike: priceText(underlying, strike),
-          expiry: formatSessionDate(expiry),
-          session: formatSessionDate(session),
-        })),
-        pricing: pricingFacts(pricing),
+        optionSeries: optionSeriesFacts(underlying, known, reading.prices),
+        ...(assumed.length > 0 ? { prices: priceListFacts(underlying, reading.prices) } : {}),
+        pricing: operationPricingFacts(reading),
       },
-      match && {
-        underlying,
-        structureId: match.structure.id,
-        name: match.structure.name,
-        legs: match.legs.map(contemplated),
-      },
+      match.structure,
+      assumed,
     );
   },
 });

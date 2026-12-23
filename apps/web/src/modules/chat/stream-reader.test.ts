@@ -22,6 +22,14 @@ const settled = {
       model: "claude-sonnet-5-6",
       reads: [{ tool: "read_asset", ticker: "PETR4" }],
       sessions: [{ ticker: "PETR4", session: "2026-12-21" }],
+      assumedPrices: [
+        {
+          ticker: "PETR4",
+          price: "38.2",
+          origin: "typed",
+          close: { price: "37.5", session: "2026-12-21" },
+        },
+      ],
       builder: {
         href: "/carteira/nova-operacao?conversa=e1",
         structure: "Trava de alta com calls",
@@ -93,6 +101,23 @@ describe("readChatStream", () => {
       ...settled,
       exchange: { ...settled.exchange, askedAt: new Date(settled.exchange.askedAt) },
     });
+  });
+
+  it.each([
+    { kind: "held_operation", ticker: "PETR4", id: "op-1" },
+    {
+      kind: "draft_operation",
+      ticker: "PETR4",
+      draft: {
+        legs: [{ role: "stock", side: "buy", ticker: "PETR4", quantity: 100 }],
+        recipeId: null,
+      },
+    },
+  ])("keeps what tells a $kind apart", async (subject) => {
+    const line = { type: "accepted", conversation: { ...conversation, subject }, exchangeId: "e1" };
+    const [event] = await read(split(JSON.stringify(line), 32));
+
+    expect(event?.type === "accepted" && event.conversation.subject).toEqual(subject);
   });
 
   it("reads a last line that has no newline", async () => {
