@@ -23,6 +23,7 @@ function render(
         status: "answered",
         reply: "ok",
         model: "claude-sonnet-5-6",
+        effort: "medium",
         reads: [],
         sessions,
         web,
@@ -194,5 +195,11 @@ describe("AnswerFooter on a PTAX", () => {
     const html = render([session("PETR4", "2026-12-21"), session("USDBRL", "2026-12-21")]);
 
     expect(html).toContain("PETR4: pregão de 21/12/2026 · USD/BRL: PTAX de 21/12/2026");
+  });
+});
+
+describe("AnswerFooter on the model", () => {
+  it("names the effort beside it", () => {
+    expect(render([])).toContain("Modelo: Claude Sonnet 5.6 · esforço médio");
   });
 });

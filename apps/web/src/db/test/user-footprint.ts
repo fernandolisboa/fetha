@@ -719,6 +719,7 @@ export async function seedUserFootprint(
     ],
     promptVersion: "footprint",
     modelOptionId: "footprint",
+    effort: "high",
   });
 
   return { strategyId, strategyVersionId, cleanup: seen.cleanup };

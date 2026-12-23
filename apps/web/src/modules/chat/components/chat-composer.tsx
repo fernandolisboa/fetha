@@ -18,7 +18,12 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 import { subjectLabel, t, type ChatNoticeCode } from "../strings";
-import { chatMarketSubjectKinds, MAX_QUESTION_CHARS, MAX_WEB_SEARCHES } from "../types";
+import {
+  chatEfforts,
+  chatMarketSubjectKinds,
+  MAX_QUESTION_CHARS,
+  MAX_WEB_SEARCHES,
+} from "../types";
 import { isSubmitKey } from "./submit-key";
 import type { Chat } from "./use-chat";
 
@@ -42,7 +47,7 @@ function ModelSelect({ chat }: { chat: Chat }) {
         if (id !== null) chat.dispatch({ type: "model_selected", id });
       }}
     >
-      <SelectTrigger size="sm" aria-label={t.model} className="max-md:h-11">
+      <SelectTrigger size="sm" aria-label={t.model} className="min-w-0 text-xs max-md:h-11">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -56,7 +61,41 @@ function ModelSelect({ chat }: { chat: Chat }) {
   );
 }
 
-function WebSearchSwitch({ chat, disabled }: { chat: Chat; disabled: boolean }) {
+function EffortSelect({ chat }: { chat: Chat }) {
+  return (
+    <Select
+      items={chatEfforts.map((effort) => ({ value: effort, label: t.effortChosen(effort) }))}
+      value={chat.effort}
+      onValueChange={(effort) => {
+        if (effort !== null) chat.setEffort(effort);
+      }}
+    >
+      <SelectTrigger size="sm" aria-label={t.effort} className="shrink-0 text-xs max-md:h-11">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {chatEfforts.map((effort) => (
+          <SelectItem key={effort} value={effort} className="max-md:min-h-11">
+            <span className="flex flex-col">
+              {t.efforts[effort].name}
+              <span className="text-muted-foreground text-xs">{t.efforts[effort].hint}</span>
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function WebSearchSwitch({
+  chat,
+  disabled,
+  hintId,
+}: {
+  chat: Chat;
+  disabled: boolean;
+  hintId: string;
+}) {
   const id = useId();
   const on = chat.state.webSearch;
   return (
@@ -80,9 +119,15 @@ function WebSearchSwitch({ chat, disabled }: { chat: Chat; disabled: boolean }) 
             chat.dispatch({ type: "web_search_toggled", on: checked });
           }}
         />
-        <Label htmlFor={id} className="self-stretch text-xs font-normal">
+        <Label htmlFor={id} className="shrink-0 self-stretch text-xs font-normal">
           {t.web.toggle}
         </Label>
+        <p
+          id={hintId}
+          className="text-muted-foreground min-w-0 flex-1 text-right text-xs leading-tight text-balance pointer-coarse:invisible"
+        >
+          {t.composer.hint}
+        </p>
       </div>
     </div>
   );
@@ -167,15 +212,11 @@ export function ChatComposer({
           }
         }}
       />
-      <WebSearchSwitch chat={chat} disabled={disabled} />
-      <div className="flex items-center gap-2">
+      <WebSearchSwitch chat={chat} disabled={disabled} hintId={`${id}-hint`} />
+      <div className="flex items-center gap-1.5">
         <ModelSelect chat={chat} />
-        <p
-          id={`${id}-hint`}
-          className="text-muted-foreground min-w-0 flex-1 text-xs leading-tight text-pretty pointer-coarse:invisible"
-        >
-          {t.composer.hint}
-        </p>
+        <EffortSelect chat={chat} />
+        <span className="flex-1" />
         {length >= COUNTER_FROM ? (
           <span
             className={

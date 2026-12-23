@@ -12,7 +12,7 @@ import type { PastAnsweredExchange, ReserveQuestionResult } from "./chat-reposit
 import {
   askChat,
   MAX_REPLAY_CHARS,
-  QUESTION_DEADLINE_MS,
+  CHAT_LIMITS,
   replayHistory,
   type AskChatDeps,
   type ChatRepositoryPort,
@@ -258,6 +258,7 @@ function setup(options: Setup = {}) {
         question: "Como está a PETR4?",
         modelId: "anthropic:sonnet",
         webSearch: false,
+        effort: "medium",
         ...body,
       },
       (event) => events.push(event),
@@ -702,7 +703,7 @@ describe("askChat: failures", () => {
       clock: () => new Date(NOW.getTime() + elapsed),
       steps: [
         () => {
-          elapsed = QUESTION_DEADLINE_MS;
+          elapsed = CHAT_LIMITS.medium.questionDeadlineMs;
           return callTools(["read_asset", {}]);
         },
       ],
@@ -721,20 +722,34 @@ describe("askChat: failures", () => {
     expect(busy.timeouts).toHaveLength(0);
   });
 
-  it("gives each call at most 100 s, and no more than what is left", async () => {
-    let elapsed = 0;
-    const run = setup({
-      clock: () => new Date(NOW.getTime() + elapsed),
-      steps: [
-        () => {
-          elapsed = QUESTION_DEADLINE_MS - 5_000;
-          return callTools(["read_asset", {}]);
-        },
-        reply("Ok."),
-      ],
-    });
-    await run.ask();
-    expect(run.allowed).toEqual([100_000, 5_000]);
+  it.each([
+    ["low", 100_000, 240_000],
+    ["medium", 100_000, 240_000],
+    ["high", 200_000, 480_000],
+  ] as const)(
+    "at %s effort gives each call at most %i ms of %i, and no more than what is left",
+    async (effort, callTimeout, deadline) => {
+      let elapsed = 0;
+      const run = setup({
+        clock: () => new Date(NOW.getTime() + elapsed),
+        steps: [
+          () => {
+            elapsed = deadline - 5_000;
+            return callTools(["read_asset", {}]);
+          },
+          reply("Ok."),
+        ],
+      });
+      await run.ask({ effort });
+      expect(run.allowed).toEqual([callTimeout, 5_000]);
+    },
+  );
+
+  it("hands the effort to the model and keeps it with the question", async () => {
+    const run = setup();
+    await run.ask({ effort: "high" });
+    expect(run.requests[0]?.effort).toBe("high");
+    expect(run.reserve.mock.calls[0]?.[0].effort).toBe("high");
   });
 
   it("does not leave the exchange pending when storing the answer fails", async () => {
@@ -1000,7 +1015,7 @@ describe("askChat: web search", () => {
       search: () => searched(),
       steps: [
         () => {
-          elapsed = QUESTION_DEADLINE_MS - 3_000;
+          elapsed = CHAT_LIMITS.medium.questionDeadlineMs - 3_000;
           return callTools(searchCall("PETR4"));
         },
         reply("Nada. [sem web]"),

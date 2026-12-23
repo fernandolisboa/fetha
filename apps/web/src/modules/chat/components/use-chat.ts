@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { loadChatPanelAction, openChatConversationAction } from "../actions";
+import { effortSnapshot, setEffort, subscribeToEffort } from "../effort-setting";
 import { followExchange } from "../follow";
 import { initialPanelState, panelReducer, panelView } from "../panel-state";
 import { askChatQuestion, readChatStream } from "../stream-reader";
-import type { ChatSubject } from "../types";
+import { DEFAULT_CHAT_EFFORT, type ChatSubject } from "../types";
 import { takeOverPanel } from "./open-panel";
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -14,6 +15,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export function useChat(screen: ChatSubject) {
   const [state, dispatch] = useReducer(panelReducer, screen, initialPanelState);
   const [open, setOpen] = useState(false);
+  const effort = useSyncExternalStore(subscribeToEffort, effortSnapshot, () => DEFAULT_CHAT_EFFORT);
   // Set when another panel of the page took over, so closing this one leaves the focus there.
   const superseded = useRef(false);
   const following = useRef(new Set<string>());
@@ -94,6 +96,7 @@ export function useChat(screen: ChatSubject) {
       question,
       modelId,
       webSearch,
+      effort,
     });
     if (result.kind === "refused") {
       dispatch({ type: "refused", localId, code: result.code });
@@ -165,6 +168,8 @@ export function useChat(screen: ChatSubject) {
     superseded,
     onOpenChange,
     dispatch,
+    effort,
+    setEffort,
     send,
     load,
     openConversation,

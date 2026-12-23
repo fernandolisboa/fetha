@@ -2,8 +2,10 @@ import { contemplatedLegSchema, tickerSchema } from "@fetha/contracts";
 import { z } from "zod";
 
 import {
+  chatEfforts,
   chatMarketSubjectKinds,
   chatStoredSubjectKinds,
+  DEFAULT_CHAT_EFFORT,
   MAX_QUESTION_CHARS,
   MAX_TITLE_CHARS,
 } from "./types";
@@ -44,4 +46,5 @@ export const askChatBodySchema = z.strictObject({
   question: storableText(MAX_QUESTION_CHARS),
   modelId: z.string().min(1).max(100),
   webSearch: z.boolean().default(false),
+  effort: z.enum(chatEfforts).default(DEFAULT_CHAT_EFFORT),
 });
