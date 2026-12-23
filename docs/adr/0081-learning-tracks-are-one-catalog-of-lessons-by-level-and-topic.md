@@ -298,6 +298,7 @@ whose rules are secret or vague still stays out. It also stops saying forex stra
    has it. A technique that is neither (a price range, a ranking) has no such guard: the ticket that
    ships it edits its entry, moving it from `planned` to a `coverage` and a `where`.
 4. **What it has shown carries its source.** The evidence is either Fetha's own measurement, dated
-   by the period it covers (ADR-0094 for B3's chart readings), or a published study, linked. These
+   by the period it covers (B3's chart readings by ADR-0094's method, where all 30 comparisons of
+   December 2026 came out "no difference", PR #461), or a published study, linked. These
    figures are citations of a finished measurement, not prices, so decision 3's placeholder rule
    does not apply. A technique nobody measured says so.

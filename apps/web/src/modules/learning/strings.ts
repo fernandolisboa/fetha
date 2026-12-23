@@ -45,8 +45,8 @@ const en = {
     note: {
       title: "How to read “What it has shown”",
       paragraphs: [
-        "“No difference” means that, after the signal, the price went the expected way about as often as on an ordinary day, and chance explains the gap. The signal still helps you get your bearings, choose strikes and decide where to give up on the operation.",
-        "The measurements on B3 and on PTAX are Fetha's own. The others come from the studies linked on each row.",
+        "“No difference” means the measurement could not tell the signal from an ordinary day: the gap between them fits within chance. The signal helps you get your bearings on the chart and settle beforehand the price at which to give up on the operation. It is not a forecast, and nothing measured shows that a strike behind a support is safer.",
+        "When a row links a study, the result is that study's. The measurements on the 100 most traded B3 assets and on every PTAX since 1999 are Fetha's own; each asset's page shows B3's latest one.",
       ],
     },
   },
@@ -100,7 +100,7 @@ const ptBR = {
       technique: "Técnica",
       howItWorks: "Como funciona",
       inFetha: "No Fetha",
-      evidence: "O que já se mostrou",
+      evidence: "O que já mostrou",
     },
     markets: {
       stocks: "Ações",
@@ -113,10 +113,10 @@ const ptBR = {
     seeLessonOf: (technique: string) => `Ver a lição: ${technique}`,
     opensAnotherSite: (source: string) => `${source} (abre outro site)`,
     note: {
-      title: "Como ler “O que já se mostrou”",
+      title: "Como ler “O que já mostrou”",
       paragraphs: [
-        "“Sem diferença” quer dizer que, depois do sinal, o preço foi para o lado esperado quase tantas vezes quanto em um dia comum, e o acaso explica a diferença. O sinal ainda serve para se situar, escolher strikes e definir onde desistir da operação.",
-        "As medições na B3 e na PTAX são do próprio Fetha. As outras vêm dos estudos ligados em cada linha.",
+        "“Sem diferença” quer dizer que a medição não conseguiu distinguir o sinal de um dia comum: a distância entre os dois cabe no acaso. O sinal ajuda a se situar no gráfico e a decidir antes em que preço desistir da operação. Não é previsão, e nenhuma medição mostrou que um strike atrás de um suporte seja mais seguro.",
+        "Quando a linha traz o link de um estudo, o resultado é desse estudo. As medições nos 100 ativos mais negociados da B3 e em todas as PTAX desde 1999 são do próprio Fetha; a página de cada ativo mostra a mais recente da B3.",
       ],
     },
   },

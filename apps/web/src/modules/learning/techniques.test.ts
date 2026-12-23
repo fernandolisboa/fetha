@@ -11,7 +11,7 @@ const owners = (kind: string, of: (technique: (typeof techniques)[number]) => re
   techniques.filter((technique) => of(technique).includes(kind)).map((technique) => technique.id);
 
 describe("the technique list", () => {
-  it("returns the groups and their techniques in file order", () => {
+  it("returns the groups in file order", () => {
     expect(groups.map((group) => group.id)).toEqual([
       "trend",
       "reversion",
@@ -19,9 +19,32 @@ describe("the technique list", () => {
       "volatility",
       "context",
     ]);
-    expect(groups[0]?.techniques.map((technique) => technique.id).slice(0, 2)).toEqual([
+  });
+
+  it("keeps every technique of the list the owner asked for", () => {
+    expect(techniques.map((technique) => technique.id)).toEqual([
       "moving-averages",
       "adx",
+      "relative-strength-momentum",
+      "macd",
+      "ichimoku",
+      "rsi",
+      "bollinger-bands",
+      "stochastic",
+      "pairs-trading",
+      "support-and-resistance",
+      "breakout",
+      "fibonacci",
+      "reversal-figures",
+      "candle-patterns",
+      "volume-profile",
+      "atr",
+      "implied-volatility",
+      "greeks-and-probability",
+      "expected-range",
+      "fundamental-analysis",
+      "real-exchange-rate",
+      "news-and-sentiment",
     ]);
   });
 

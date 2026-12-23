@@ -33,12 +33,12 @@
       "coverage": ["stocks", "exchange-rates", "forex"],
       "planned": false,
       "where": {
-        "en": "Asset reading, dollar and euro pages (SMA only), strategy editor, chat and the Forex module's strategies",
-        "pt": "Leitura do ativo, páginas do dólar e do euro (só SMA), editor de estratégias, chat e estratégias do módulo Forex"
+        "en": "SMA: asset reading, dollar and euro pages, and the Forex module's strategies. SMA and EMA: strategy editor and chat",
+        "pt": "SMA: leitura do ativo, páginas do dólar e do euro e estratégias do módulo Forex. SMA e EMA: editor de estratégias e chat"
       },
       "evidence": {
-        "en": "On PTAX from 1999 to 2026, only the dollar's uptrend had any edge: a small one, possibly chance, which has almost vanished since 2017. On stocks, Fetha has not measured it on its own yet.",
-        "pt": "Na PTAX de 1999 a 2026, só a tendência de alta do dólar teve alguma vantagem, pequena, que pode ser acaso e quase sumiu desde 2017. Em ações, o Fetha ainda não mediu a técnica em separado."
+        "en": "On PTAX from 1999 to 2026, only the dollar's uptrend had any edge, small and only over the next 5 rates. It may be chance, and it has almost vanished since 2017. On stocks, Fetha has not measured it on its own yet.",
+        "pt": "Na PTAX de 1999 a 2026, só a tendência de alta do dólar teve alguma vantagem, pequena e só nas 5 cotações seguintes. Pode ser acaso, e quase sumiu desde 2017. Em ações, o Fetha ainda não mediu a técnica em separado."
       },
       "sources": [],
       "indicators": ["sma", "ema"],
@@ -80,8 +80,8 @@
       "coverage": [],
       "planned": true,
       "evidence": {
-        "en": "It worked on American stocks. In Brazil, one study from 1995 to 2017 found no significant gain in the full strategy, only in the stocks that had risen the most; another, from 2000 to 2020, found high returns except in the 2008 crisis.",
-        "pt": "Funcionou em ações americanas. No Brasil, um estudo de 1995 a 2017 não achou ganho significativo na estratégia completa, só nas ações que mais tinham subido; outro, de 2000 a 2020, achou retorno alto, menos na crise de 2008."
+        "en": "It worked on American stocks. In Brazil, one study from 1995 to 2017 found no significant gain in the full strategy, only in the stocks that had risen the most; another, from 2000 to 2020, found returns above the Ibovespa's, except in the 2008 crisis.",
+        "pt": "Funcionou em ações americanas. No Brasil, um estudo de 1995 a 2017 não achou ganho significativo na estratégia completa, só nas ações que mais tinham subido; outro, de 2000 a 2020, achou retorno acima do Ibovespa, menos na crise de 2008."
       },
       "sources": [
         {
@@ -108,8 +108,8 @@
       "coverage": [],
       "planned": false,
       "evidence": {
-        "en": "It is a variation of moving averages, which Fetha already computes.",
-        "pt": "É uma variação das médias móveis, que o Fetha já calcula."
+        "en": "Fetha has not measured it. It is a variation of moving averages, which Fetha already computes.",
+        "pt": "O Fetha não mediu. É uma variação das médias móveis, que o Fetha já calcula."
       },
       "sources": [],
       "indicators": [],
@@ -120,8 +120,8 @@
       "group": "trend",
       "name": { "en": "Ichimoku", "pt": "Ichimoku" },
       "howItWorks": {
-        "en": "Draws five lines, most of them midpoints between highs and lows. Two of them form a cloud, read as a support area and as the side of the trend.",
-        "pt": "Traça cinco linhas, a maioria com pontos médios entre máximas e mínimas. Duas delas formam uma nuvem, lida como região de suporte e como lado da tendência."
+        "en": "Draws five lines, most of them midpoints between highs and lows. Two of them form a cloud, read as support or resistance and as the side of the trend.",
+        "pt": "Traça cinco linhas, a maioria com pontos médios entre máximas e mínimas. Duas delas formam uma nuvem, lida como suporte ou resistência e como lado da tendência."
       },
       "coverage": [],
       "planned": false,
@@ -188,8 +188,8 @@
       "coverage": [],
       "planned": false,
       "evidence": {
-        "en": "It says almost the same as the RSI, which Fetha already computes.",
-        "pt": "Diz quase o mesmo que o IFR, que o Fetha já calcula."
+        "en": "Fetha has not measured it. It resembles the RSI, which Fetha already computes, but reaches the extremes more often.",
+        "pt": "O Fetha não mediu. É parecido com o IFR, que o Fetha já calcula, mas chega aos extremos com mais frequência."
       },
       "sources": [],
       "indicators": [],
@@ -295,8 +295,8 @@
         "pt": "Ombro-cabeça-ombro, topo e fundo duplos"
       },
       "howItWorks": {
-        "en": "Drawings formed by two or three tops or troughs in a row, which would mark the end of a trend once the price crosses the line between them.",
-        "pt": "Desenhos formados por dois ou três topos ou fundos seguidos, que marcariam o fim de uma tendência quando o preço cruza a linha entre eles."
+        "en": "Drawings formed by two or three tops or troughs in a row, which would mark the end of a trend once the price crosses the line through the troughs between the tops, or through the tops between the troughs.",
+        "pt": "Desenhos formados por dois ou três topos ou fundos seguidos, que marcariam o fim de uma tendência quando o preço cruza a linha que passa pelos fundos entre os topos, ou pelos topos entre os fundos."
       },
       "coverage": ["stocks"],
       "planned": false,
@@ -350,7 +350,7 @@
       "name": { "en": "Volume by price", "pt": "Volume por preço" },
       "howItWorks": {
         "en": "Shows at which prices the most was traded. Prices with a lot of trading are read as areas where the market tends to stop.",
-        "pt": "Mostra em que preços mais se negociou. Preços com muito negócio são lidos como regiões onde o mercado tende a parar."
+        "pt": "Mostra em que preços mais se negociou. Preços com muitos negócios são lidos como regiões onde o mercado tende a parar."
       },
       "coverage": [],
       "planned": false,
@@ -403,7 +403,7 @@
       },
       "evidence": {
         "en": "It shows whether the option is expensive against its own past. It does not say where the price goes.",
-        "pt": "Mostra se a opção está cara perto do próprio passado. Não diz para onde o preço vai."
+        "pt": "Mostra se a opção está cara em relação ao próprio histórico. Não diz para onde o preço vai."
       },
       "sources": [],
       "lessonId": "implied-volatility-and-iv-rank",
@@ -421,8 +421,8 @@
       "coverage": ["options"],
       "planned": false,
       "where": {
-        "en": "Suggestions, portfolio operations and chat",
-        "pt": "Sugestões, operações da carteira e chat"
+        "en": "Suggestions and chat. The portfolio shows the greeks only",
+        "pt": "Sugestões e chat. A carteira mostra só as gregas"
       },
       "evidence": {
         "en": "It is a pricing model's calculation, not a forecast.",
@@ -438,8 +438,8 @@
       "group": "volatility",
       "name": { "en": "Expected price range", "pt": "Faixa esperada de preço" },
       "howItWorks": {
-        "en": "Projects the recent movement over the next days to estimate how far the price usually goes, up or down. Against the options' implied volatility, it shows whether the premium is expensive.",
-        "pt": "Projeta a oscilação recente para os próximos dias e estima até onde o preço costuma ir, para cima ou para baixo. Comparada com a volatilidade implícita, mostra se o prêmio está caro."
+        "en": "Projects the recent movement over the next days to estimate how far the price usually goes, up or down. Against the options' implied volatility, it helps judge whether the premium is expensive.",
+        "pt": "Projeta a oscilação recente para os próximos dias e estima até onde o preço costuma ir, para cima ou para baixo. Comparada com a volatilidade implícita, ajuda a avaliar se o prêmio está caro."
       },
       "coverage": [],
       "planned": true,
@@ -491,7 +491,7 @@
       },
       "howItWorks": {
         "en": "Takes the inflation of both countries out of the exchange rate and compares their interest rates, to tell whether the dollar is expensive or cheap against its own past.",
-        "pt": "Desconta do câmbio a inflação dos dois países e compara as taxas de juros, para dizer se o dólar está caro ou barato perto do próprio passado."
+        "pt": "Desconta do câmbio a inflação dos dois países e compara as taxas de juros, para dizer se o dólar está caro ou barato em relação ao próprio histórico."
       },
       "coverage": [],
       "planned": true,

@@ -156,7 +156,7 @@ const en = {
       "/aprender": {
         summary: "Short lessons on options, from the basics to B3's own rules, each with a quiz.",
         steps: [
-          "“Ver por” switches between Jornada (by level), Temas (by subject) and Estruturas (by option structure), which list the same lessons, and Técnicas.",
+          "“Ver por” switches between Jornada (by level) and Temas (by subject), which list the same lessons, Estruturas (only the ones on option structures) and Técnicas.",
           "Técnicas lists the analysis techniques, what Fetha computes and what each one has shown.",
           "“Continuar” opens the first lesson you have not yet passed, in Jornada order.",
           "A lesson is done once its quiz scores 75% or more; retry it any time to improve the score.",
@@ -329,7 +329,7 @@ const ptBR = {
         summary:
           "Lições curtas sobre opções, do básico às regras da própria B3, cada uma com um quiz.",
         steps: [
-          "“Ver por” alterna entre Jornada (por nível), Temas (por assunto) e Estruturas (por estrutura de opções), que listam as mesmas lições, e Técnicas.",
+          "“Ver por” alterna entre Jornada (por nível) e Temas (por assunto), que listam as mesmas lições, Estruturas (só as de estruturas de opções) e Técnicas.",
           "Técnicas lista as técnicas de análise, o que o Fetha calcula e o que cada uma já mostrou.",
           "“Continuar” abre a primeira lição que você ainda não passou, na ordem da Jornada.",
           "Uma lição fica concluída quando o quiz acerta 75% ou mais; refaça quando quiser para melhorar a nota.",
