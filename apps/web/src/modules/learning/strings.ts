@@ -45,7 +45,7 @@ const en = {
     note: {
       title: "How to read “What it has shown”",
       paragraphs: [
-        "“No difference” means that, after the signal, the price went the expected way as often as on an ordinary day. The signal still helps you get your bearings, choose strikes and decide where to give up on the operation.",
+        "“No difference” means that, after the signal, the price went the expected way about as often as on an ordinary day, and chance explains the gap. The signal still helps you get your bearings, choose strikes and decide where to give up on the operation.",
         "The measurements on B3 and on PTAX are Fetha's own. The others come from the studies linked on each row.",
       ],
     },
@@ -115,7 +115,7 @@ const ptBR = {
     note: {
       title: "Como ler “O que já se mostrou”",
       paragraphs: [
-        "“Sem diferença” quer dizer que, depois do sinal, o preço foi para o lado esperado tantas vezes quanto em um dia comum. O sinal ainda serve para se situar, escolher strikes e definir onde desistir da operação.",
+        "“Sem diferença” quer dizer que, depois do sinal, o preço foi para o lado esperado quase tantas vezes quanto em um dia comum, e o acaso explica a diferença. O sinal ainda serve para se situar, escolher strikes e definir onde desistir da operação.",
         "As medições na B3 e na PTAX são do próprio Fetha. As outras vêm dos estudos ligados em cada linha.",
       ],
     },

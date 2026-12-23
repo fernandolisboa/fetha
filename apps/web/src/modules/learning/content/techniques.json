@@ -33,12 +33,12 @@
       "coverage": ["stocks", "exchange-rates", "forex"],
       "planned": false,
       "where": {
-        "en": "Asset reading, dollar and euro pages, strategy editor, chat and the Forex module's strategies",
-        "pt": "Leitura do ativo, páginas do dólar e do euro, editor de estratégias, chat e estratégias do módulo Forex"
+        "en": "Asset reading, dollar and euro pages (SMA only), strategy editor, chat and the Forex module's strategies",
+        "pt": "Leitura do ativo, páginas do dólar e do euro (só SMA), editor de estratégias, chat e estratégias do módulo Forex"
       },
       "evidence": {
-        "en": "On PTAX from 1999 to 2026, only the dollar's uptrend had any edge, and it has almost vanished since 2017. On stocks, Fetha has not measured it on its own yet.",
-        "pt": "Na PTAX de 1999 a 2026, só a tendência de alta do dólar teve alguma vantagem, que quase sumiu desde 2017. Em ações, o Fetha ainda não mediu a técnica em separado."
+        "en": "On PTAX from 1999 to 2026, only the dollar's uptrend had any edge: a small one, possibly chance, which has almost vanished since 2017. On stocks, Fetha has not measured it on its own yet.",
+        "pt": "Na PTAX de 1999 a 2026, só a tendência de alta do dólar teve alguma vantagem, pequena, que pode ser acaso e quase sumiu desde 2017. Em ações, o Fetha ainda não mediu a técnica em separado."
       },
       "sources": [],
       "indicators": ["sma", "ema"],

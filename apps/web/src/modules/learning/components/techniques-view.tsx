@@ -10,7 +10,7 @@ export function TechniquesView() {
   const { computed, total } = techniqueCount();
   return (
     <div className="flex flex-col gap-[14px]">
-      <p className="max-w-[56ch] text-[13px] text-pretty">{strings.intro(computed, total)}</p>
+      <p className="max-w-[90ch] text-[13px] text-pretty">{strings.intro(computed, total)}</p>
       {techniqueGroups().map((group) => (
         <TechniqueGroupSection key={group.id} group={group} />
       ))}
