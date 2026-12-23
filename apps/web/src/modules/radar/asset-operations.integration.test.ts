@@ -78,7 +78,7 @@ const CRASHED: Scenario = {
 const IV_GAP: Scenario = {
   ...HOLDS,
   ticker: ticker("ZOG"),
-  ivPointOn: (index) => index !== NEWEST,
+  ivPointOn: (index) => index !== NEWEST - 5,
 };
 // Options traded at the newest close only: far below the radar's liquidity rule.
 const THIN: Scenario = {
@@ -236,8 +236,7 @@ describe("findAssetOperations (#469)", () => {
     const row = operations.notEvaluable.find((entry) => entry.recipeId === LONG_CALL);
     const texts = row?.conditions.flat().map((line) => line.text) ?? [];
 
-    expect(texts).toHaveLength(1);
-    expect(texts[0]).toContain("IV");
+    expect(texts).toEqual(["Ranking de IV (63 sessões) < 50"]);
     expect(operations.notHolding.map((entry) => entry.recipeId)).not.toContain(LONG_CALL);
   }, 120_000);
 

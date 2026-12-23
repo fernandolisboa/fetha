@@ -312,7 +312,12 @@ export async function findAssetOperations(
       ...named,
       kind: operationKind(legs),
       legCount: legs.length,
-      conditions: conditionTexts(parts, factsFor(recipe, read.series)),
+      // A series ranks the points it has; the engine refuses a window with a gap. On a condition it
+      // could not decide, that figure would contradict "missing data".
+      conditions: conditionTexts(
+        parts,
+        state === "not_evaluable" ? null : factsFor(recipe, read.series),
+      ),
       figures:
         priced?.assessment.kind === "idea"
           ? { maxLoss: priced.lot.maxLoss, maxGain: priced.lot.pricing.maxGain }
