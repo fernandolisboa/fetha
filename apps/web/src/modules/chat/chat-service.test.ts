@@ -1098,6 +1098,22 @@ describe("askChat: web search", () => {
     });
   });
 
+  it("does not date or price a reply that speaks only from the web", async () => {
+    const [read] = past().reads;
+    const typed = assumed("PETR4", "38.2");
+    const earlier = past({
+      reads: read ? [{ ...read, assumedPrices: [typed] }] : [],
+      assumedPrices: [typed],
+    });
+    const run = setup({
+      history: [earlier],
+      search: () => searched(),
+      steps: [callTools(searchCall("PETR4 dividendos")), reply("Dividendo de R$ 1,23 [w1].")],
+    });
+    await run.ask({ conversationId: "conversation-1", ...webOn });
+    expect(run.outcome()).toMatchObject({ status: "answered", sessions: [], assumedPrices: [] });
+  });
+
   it("refuses a follow-up that restates a replayed web claim unmarked", async () => {
     const restated = reply("Houve anúncio de dividendo.");
     const run = setup({ history: [searchedBefore()], steps: [restated, restated] });

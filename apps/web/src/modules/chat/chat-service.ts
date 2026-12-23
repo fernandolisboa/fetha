@@ -44,6 +44,7 @@ import {
   type ChatToolName,
 } from "./types";
 import { runWebSearch, searchTool, sourceFact, type WebSearchRun } from "./web-search";
+import { markedSourceIds } from "./web-sources";
 
 export const MAX_TOOL_ROUNDS = 6;
 export const MAX_TOOL_CALLS = 16;
@@ -641,10 +642,11 @@ export async function askChat(
 
   const settlement = { exchangeId, usageId };
   // Replayed reads are behind a reply that needed their figures, or that read no market data of
-  // its own and so can only be speaking from theirs.
+  // its own nor cites the web, and so can only be speaking from theirs.
+  const citesWeb = outcome.status === "answered" && markedSourceIds(outcome.reply).length > 0;
   const leansOnReplayed =
     gathered.replayedFigures.length > 0 ||
-    gathered.reads.every((read) => read.sessions.length === 0);
+    (!citesWeb && gathered.reads.every((read) => read.sessions.length === 0));
   try {
     await deps.repository.settle({
       ...settlement,
