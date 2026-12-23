@@ -30,7 +30,7 @@ const labels = t.exchangeRate.valuation;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="border-line-soft flex max-w-[72ch] flex-col gap-2 border-t pt-3">
+    <div className="border-line-soft flex flex-col gap-2 border-t pt-3 [&>p]:max-w-[72ch]">
       <h3 className="text-muted-foreground text-xs font-medium">{title}</h3>
       {children}
     </div>

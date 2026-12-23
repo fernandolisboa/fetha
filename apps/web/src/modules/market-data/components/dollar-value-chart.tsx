@@ -9,12 +9,13 @@ import { Line, LinePath } from "@visx/shape";
 import type { DecimalString } from "@fetha/contracts";
 import type { MonthlyValue } from "@fetha/engine";
 
-import { evenlySpaced, ticksThatFit } from "@/lib/chart-ticks";
+import { ticksThatFit } from "@/lib/chart-ticks";
 import { formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
 import { formatMonth } from "@/lib/format/date-time";
 
 import { t } from "../strings";
 import { nearestIndex } from "./option-series-history-chart";
+import { yearTicks } from "./year-ticks";
 
 const labels = t.exchangeRate.valuation.chart;
 
@@ -68,7 +69,6 @@ function Chart({
   const xScale = scalePoint<string>({ domain: months, range: [0, innerWidth] });
   const x = (point: MonthlyValue) => xScale(point.month) ?? 0;
   const y = (point: MonthlyValue) => yScale(Number(point.value));
-  const januaries = months.filter((month) => month.slice(5, 7) === "01");
   const marked = hovered === null ? null : (points[hovered] ?? null);
   const level = (value: DecimalString) => ({
     from: { x: 0, y: yScale(Number(value)) },
@@ -120,7 +120,7 @@ function Chart({
           stroke="var(--line-soft)"
           tickStroke="var(--line-soft)"
           tickLabelProps={TICK_LABEL}
-          tickValues={evenlySpaced(januaries, ticksThatFit(innerWidth, YEAR_TICK_SPACING, 10))}
+          tickValues={yearTicks(months, ticksThatFit(innerWidth, YEAR_TICK_SPACING, 10))}
           tickFormat={(month) => month.slice(0, 4)}
         />
         <rect
