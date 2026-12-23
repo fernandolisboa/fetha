@@ -1665,8 +1665,8 @@ describe("read_relative_strength", () => {
 
     expect(given).toMatchObject({
       rankingSession: "22/12/2026",
-      returnsFrom: "01/12/2025",
-      returnsTo: "23/11/2026",
+      returnsFrom: "05/01/2025",
+      returnsTo: "05/12/2025",
     });
     expect(given.standing).toContain("Está em 1º lugar entre 30 ações, no terço das mais fortes.");
     expect(given.record).toHaveLength(3);

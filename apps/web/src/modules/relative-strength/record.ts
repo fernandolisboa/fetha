@@ -10,4 +10,5 @@ export const relativeStrengthRecord = {
   strongestBeatShare: "51%",
   weakestBeatShare: "47%",
   failureYears: [2009, 2016],
+  recentYear: 2017,
 } as const;

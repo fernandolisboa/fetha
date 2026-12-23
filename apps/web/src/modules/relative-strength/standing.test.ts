@@ -17,8 +17,8 @@ describe("standingOf", () => {
       group: "strongest",
       count: 30,
       median: "0.005000",
-      from: "2025-12-01",
-      to: "2026-11-23",
+      from: "2025-01-05",
+      to: "2025-12-05",
     });
   });
 

@@ -12,13 +12,18 @@ export interface RankingRow {
   engineVersion: string;
 }
 
-export async function storedRankingSession(db: Database): Promise<string | null> {
+export async function storedRankingSize(
+  db: Database,
+): Promise<{ session: string; ranked: number } | null> {
   const [row] = await db
-    .select({ session: relativeStrengthRankings.session })
+    .select({
+      session: relativeStrengthRankings.session,
+      ranked: sql<number>`jsonb_array_length(${relativeStrengthRankings.reading} -> 'ranked')`,
+    })
     .from(relativeStrengthRankings)
     .orderBy(desc(relativeStrengthRankings.session))
     .limit(1);
-  return row?.session ?? null;
+  return row ?? null;
 }
 
 // The reading as stored: whatever an engine wrote on some night, parsed by the reader.

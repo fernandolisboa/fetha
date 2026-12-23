@@ -51,6 +51,30 @@ One per company: PETR3 and PETR4 move together, and counting both would count on
 
 ## What it has shown
 
+**A small edge for a group, almost none for one stock.** Over 21 sessions the strongest third returned
+0.37 points more than the average of the ranked stocks and the weakest 0.47 less (t 2.4 and -2.7).
+But a stock of the strongest third beat the day's median in 51.4% of the cases, and one of the weakest
+in 47.0%: the edge lies in how large some moves are, not in how often a stock wins, so a position says
+close to nothing about a single stock.
+
+**It is not steady.** Between 1999 and 2009 it cannot be told from chance, and neither can the strongest
+third's edge from 2017 on alone (t 1.5), though its size is about the same. It fails hardest when the
+market rebounds: in 2009 the weakest third rose 160% and the strongest 60%, in 2016 103% and 43%.
+At 126 sessions nothing can be told from chance over all years.
+
+**NEFIN's factor agrees.** It includes dividends and a wider set of stocks, and is positive over
+2001 to 2026 (t 2.1 weighted by value, 3.7 with equal weights). An exploratory monthly version of the rule
+above moved with the equally weighted one with a correlation of 0.87.
+
+**What was looked at.** The rule was fixed before any return was computed. The exploratory script then read
+it at three horizons and four periods, with 60 and 150 companies, with fifths, with every share class of a
+company, with a liquidity floor of R$ 1 million a day since 2006, and starting at each of the 21 possible
+sessions: the difference between the strongest and the weakest group stayed between 0.6 and 1.0 points a
+month in all of them. None of these replaced the rule.
+
+**Costs.** About 23% of the strongest third changes every 21 sessions, so its average edge over holding all
+the stocks disappears at a cost of 0.81% of each trade. Taxes are not counted.
+
 Source: `packages/engine/src/bench/relative-strength.calibration.ts` over B3's COTAHIST cash rows of company shares and units, 1998-03-16 to 2026-12-22 (641 tickers, 7,130 sessions, prices per share, delisted ones included), and NEFIN's monthly WML files, 2001-01 to 2026-08. Splits are read from COTAHIST itself: a new distribution number (DISMES) with an opening price at or beyond 0.7 times, or 1/0.7 times, the close before it. Every 21 sessions from 1999-03-25 to 2026-12-08 (328 dates), the 100 companies of the set above were ranked with the engine's own functions, and nine of those dates were checked against `relativeStrength` itself. The return over the next h sessions is that of the adjusted close, the last one at or before each date (a delisted stock keeps its last price), jumps included; a date without h complete sessions is left out of that h. No dividends and no costs. A t is Newey-West's with lag h/21 - 1. Periods go by the year of the date. All figures are in %, except counts and t.
 
 A. Mean return of each third less that of all ranked, in %
@@ -167,7 +191,7 @@ F. Share of dates x tickers not ranked, by reason, in %
 - A `relative-strength` module (depends on `market-data` only) owns the step, the table
   `relative_strength_rankings` (shared reference data: the newest session's reading only, moving
   forward only), the reader, the sentences and the two panels. The nightly step runs after the
-  fundamentals snapshot and keeps a session already stored.
+  fundamentals snapshot and keeps a session already stored, unless that ranking had too few stocks.
 - "Força relativa" is a tab of Início (the thirds, who is out and why, how it is calculated) and a
   side panel of the asset page (the stock's place, or why it has none). Both quote the record above
   at 21 sessions, from constants in one file, and colour no third as good or bad.
@@ -182,12 +206,13 @@ F. Share of dates x tickers not ranked, by reason, in %
 - **Rank every asset, ETFs and BDRs included.** Rejected: the evidence, here and abroad, is about stocks.
 - **Risk-adjusted momentum, 6-month momentum, or a mix.** Rejected: a choice among variants on the same
   history would be fitted to it.
-- **A nightly record of outcomes, as ADR-0096.** Rejected: production holds about three years, where a
-  monthly edge this small cannot be told from chance. The study is quoted instead.
+- **A nightly record of outcomes, as ADR-0096.** Rejected: production holds daily prices only since
+  August 2026 (since 2024 once #492 is done), and a monthly edge this small needs decades to be told from chance. The study is quoted instead.
 - **Computing on request.** Rejected: 25,000 candles a page view.
 
 ## Consequences
 
 - ADR-0013 gains `relativeStrength`. `ENGINE_VERSION` does not move.
 - A stock whose ticker changed has no history under the new one and is not ranked for a year.
+- Until production holds 253 sessions of prices (#492) the ranking is empty and the screens say so.
 - The nightly report gains `relativeStrength` (ADR-0045).

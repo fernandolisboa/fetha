@@ -62,6 +62,8 @@ const en = {
       `This holds for a group, not for one stock: a stock of the weakest third beat the one in the middle of the list ${share} of the time, close to a coin toss.`,
     failure: (first: number, second: number) =>
       `It tends to fail when the market recovers from a sharp fall: in ${String(first)} and in ${String(second)}, the weakest were the ones that rose the most.`,
+    recent: (from: number) =>
+      `Since ${String(from)} alone the difference is about the same size, but cannot be told from chance.`,
     measured: "Measured in Fetha on B3 prices, without dividends, costs or taxes.",
   },
   how: (formation: number, skipped: number, volume: number, companies: number) => [
@@ -124,6 +126,8 @@ const ptBR = {
       `Isso vale para um grupo, não para uma ação: uma ação do terço das mais fracas superou a do meio da lista em ${share} das vezes, quase cara ou coroa.`,
     failure: (first, second) =>
       `Costuma falhar quando a bolsa se recupera de uma queda forte: em ${String(first)} e em ${String(second)}, as mais fracas foram as que mais subiram.`,
+    recent: (from) =>
+      `Só de ${String(from)} para cá, a diferença é parecida, mas não dá para separá-la do acaso.`,
     measured: "Medido no Fetha com preços da B3, sem dividendos, custos nem impostos.",
   },
   how: (formation, skipped, volume, companies) => [

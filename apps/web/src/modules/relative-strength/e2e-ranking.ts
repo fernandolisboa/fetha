@@ -12,8 +12,8 @@ export function e2eRanking(session: string, ticker: string): RelativeStrengthRea
   const third = size / groups;
   return relativeStrengthReadingSchema.parse({
     session,
-    from: "2025-12-01",
-    to: "2026-11-23",
+    from: `${String(Number(session.slice(0, 4)) - 1)}-01-05`,
+    to: `${String(Number(session.slice(0, 4)) - 1)}-12-05`,
     ranked: [ticker, ...others].map((name, index) => ({
       ticker: name,
       momentum: new Decimal(size / 2 - index).div(100).toFixed(6),

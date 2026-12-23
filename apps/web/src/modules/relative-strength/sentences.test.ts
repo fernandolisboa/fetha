@@ -41,7 +41,7 @@ describe("standingSentences", () => {
         ranked({ momentum: decimal("0.342000"), rank: 12, count: 96, median: decimal("0.081000") }),
       ),
     ).toEqual([
-      "PETR4 subiu 34,2% entre 01/12/2025 e 23/11/2026.",
+      "PETR4 subiu 34,2% entre 05/01/2025 e 05/12/2025.",
       "Está em 12º lugar entre 96 ações, no terço das mais fortes.",
       "A ação do meio da lista subiu 8,1% no mesmo período.",
     ]);
@@ -84,12 +84,13 @@ describe("standingSentences", () => {
 
 describe("recordSentences", () => {
   it("quotes the record, with the weakest third's share for a stock in it", () => {
-    const [groups, one, failure] = recordSentences("weakest");
+    const [groups, one, failure, recent] = recordSentences("weakest");
 
     expect(groups).toContain("0,37 ponto percentual a mais");
     expect(groups).toContain("0,47 ponto a menos");
     expect(one).toContain("das mais fracas superou a do meio da lista em 47%");
     expect(failure).toContain("em 2009 e em 2016");
+    expect(recent).toContain("Só de 2017 para cá");
   });
 
   it.each(["strongest", "middle", null] as const)(

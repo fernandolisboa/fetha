@@ -1,5 +1,5 @@
 import { instantSchema } from "@fetha/contracts";
-import { engine, engineErrorCodes } from "@fetha/engine";
+import { engine, engineErrorCodes, relativeStrengthThresholds } from "@fetha/engine";
 
 import type { Database } from "@/db/client";
 import { safeDbErrorMessage } from "@/db/pg-error";
@@ -10,7 +10,7 @@ import {
 } from "@/modules/market-data";
 
 import { RELATIVE_STRENGTH_COMPANIES } from "./record";
-import { replaceRanking, storedRankingSession } from "./repository";
+import { replaceRanking, storedRankingSize } from "./repository";
 
 export const relativeStrengthErrors = [
   ...engineErrorCodes,
@@ -22,7 +22,7 @@ export type RelativeStrengthError = (typeof relativeStrengthErrors)[number];
 
 export interface RelativeStrengthOutcome {
   session: string;
-  // Only `ok` writes. `kept`: this session is already stored. `deadline`: no time left to start.
+  // Only `ok` writes. `kept`: this session is already stored with enough stocks ranked. `deadline`: no time left to start.
   // `superseded`: a newer session is stored.
   status: "ok" | "kept" | "deadline" | "superseded" | "failed";
   compared: number;
@@ -56,9 +56,11 @@ export async function computeRelativeStrength(
   }
 
   try {
-    const stored = await storedRankingSession(db);
-    if (stored === session) return outcome(session, { status: "kept" });
-    if (stored !== null && stored > session) return outcome(session, { status: "superseded" });
+    const stored = await storedRankingSize(db);
+    if (stored && stored.session > session) return outcome(session, { status: "superseded" });
+    if (stored?.session === session && stored.ranked >= relativeStrengthThresholds.minimumRanked) {
+      return outcome(session, { status: "kept" });
+    }
 
     const trading = await tradingSessionForDate(db, session);
     if (!trading) return outcome(session, { status: "failed", error: "missing_session" });

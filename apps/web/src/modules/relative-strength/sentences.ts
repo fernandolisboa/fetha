@@ -74,6 +74,7 @@ export function recordSentences(group: RelativeStrengthGroup | null): string[] {
       ? record.oneStockWeakest(relativeStrengthRecord.weakestBeatShare)
       : record.oneStockStrongest(relativeStrengthRecord.strongestBeatShare),
     record.failure(first, second),
+    record.recent(relativeStrengthRecord.recentYear),
   ];
 }
 

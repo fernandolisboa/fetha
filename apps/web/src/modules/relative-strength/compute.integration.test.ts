@@ -11,6 +11,7 @@ import { upsertListedShares } from "@/modules/market-data/repositories/listed-sh
 import { candles, listedShares, tradingSessions } from "@/modules/market-data/schema";
 
 import { computeRelativeStrength } from "./compute";
+import { e2eRanking } from "./e2e-ranking";
 import { loadRelativeStrength } from "./queries";
 import { replaceRanking } from "./repository";
 import { relativeStrengthRankings } from "./schema";
@@ -125,11 +126,24 @@ describe("computeRelativeStrength", () => {
     expect(reading?.ranked.map((row) => row.ticker)).toEqual(["ZRDD3", "ZRCC11", "ZRBB3", "ZRAA4"]);
   });
 
-  it("keeps a session already stored", async () => {
-    await computeRelativeStrength(getDb(), { session: last });
+  it("keeps a session already stored with enough stocks ranked", async () => {
+    await replaceRanking(getDb(), {
+      session: last,
+      reading: e2eRanking(last, "ZRAA4"),
+      engineVersion: "test",
+    });
 
     expect(await computeRelativeStrength(getDb(), { session: last })).toMatchObject({
       status: "kept",
+    });
+  });
+
+  it("reads again a session stored with too few stocks ranked", async () => {
+    await computeRelativeStrength(getDb(), { session: last });
+
+    expect(await computeRelativeStrength(getDb(), { session: last })).toMatchObject({
+      status: "ok",
+      ranked: 4,
     });
   });
 
