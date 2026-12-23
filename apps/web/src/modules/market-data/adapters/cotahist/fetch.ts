@@ -29,7 +29,7 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
 // the latin1 file, one byte past the fixed width, and one such line used to fail the whole
 // session. A line that is not RECORD_LENGTH wide in latin1 is read as UTF-8 instead when that
 // gives the fixed width back; anything else is left for the parser to reject.
-function decodeLine(bytes: Uint8Array): string {
+export function decodeLine(bytes: Uint8Array): string {
   const text = latin1.decode(bytes);
   if (text.length === RECORD_LENGTH) return text;
   try {

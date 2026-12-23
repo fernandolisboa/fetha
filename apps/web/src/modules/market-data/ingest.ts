@@ -12,7 +12,7 @@ import type { IndexClosePoint } from "./adapters/b3-indexes/schema";
 import { fetchCotahist } from "./adapters/cotahist/fetch";
 import { runProventos } from "./cash-distributions-source";
 import { gaps, latestSession } from "./freshness";
-import { ibovespa, isMarketIndex } from "./market-index";
+import { ibovespa } from "./market-index";
 import { withSourceLock } from "./repositories/advisory-lock";
 import {
   firstSessionWithoutIndexCandle,
@@ -43,6 +43,7 @@ import {
 } from "./repositories/ingestion-run-repository";
 import { ingestCvmFilings } from "./cvm-filings-source";
 import { backfillCvmFundamentals, ingestCvmFundamentals } from "./cvm-fundamentals-source";
+import { stockCandleRows } from "./stock-candle-rows";
 import { computeIvIndexForSession } from "./iv-index-compute";
 import {
   markIvIndexPointsStale,
@@ -533,11 +534,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
         throw new Error(`no trading session recorded for ${session}`);
       }
       const rows = await fetchCotahist(session, fetchImpl);
-      // COTAHIST lists the index as a cash-market row too, divided by its FATCOT of 100 and at a
-      // price that is not the index close: only `indexes` below writes its level (docs/adr/0062).
-      const stocks = rows
-        .filter((row) => row.kind === "stock")
-        .filter((row) => !isMarketIndex(row.ticker));
+      const stocks = stockCandleRows(rows);
       const optionRows = rows.filter((row) => row.kind === "option");
       const candleCount = await upsertDailyCandles(db, session, trading.close, stocks);
       const optionCount = await upsertOptionDailyPrices(db, session, trading.close, optionRows);

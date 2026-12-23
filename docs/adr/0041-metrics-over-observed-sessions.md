@@ -149,3 +149,8 @@ not by itself justify a bump.
   a `0.3.0` run with `sessions` meaning two different things; `provenance.engineVersion` is the only
   signal that distinguishes them, and nothing in this ticket teaches a comparison view to read it.
   A migration or a versioned-metrics badge on such a view is a follow-up, not addressed here.
+
+## Addendum: a floor for strategies that read option data (2026-12-23, #492)
+
+The union bound stays. For a strategy with an option leg or an `iv_rank` condition its `from` is first
+raised to the first stored option price, since candles now go further back (ADR-0017 addendum).

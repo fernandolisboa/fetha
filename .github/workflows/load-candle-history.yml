@@ -1,0 +1,57 @@
+name: Load candle history
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: First session to load (YYYY-MM-DD)
+        required: true
+        type: string
+      to:
+        description: Last session to load (YYYY-MM-DD)
+        required: true
+        type: string
+      dry_run:
+        description: Report what would be inserted without writing
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: load-candle-history
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load-candle-history:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Load the candles
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
+          DATABASE_PRODUCTION_HOST: ${{ vars.DATABASE_PRODUCTION_HOST }}
+          ALLOW_PRODUCTION_DATABASE: "1"
+          FROM_SESSION: ${{ inputs.from }}
+          TO_SESSION: ${{ inputs.to }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: pnpm --filter @fetha/web exec tsx scripts/load-candle-history.ts "$FROM_SESSION" "$TO_SESSION" "$DRY_RUN"

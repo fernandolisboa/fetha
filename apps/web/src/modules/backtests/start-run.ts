@@ -6,7 +6,7 @@ import {
   enforceAccountRateLimit,
   requireUser,
 } from "@/modules/auth";
-import { calendarUpTo, candleSessionBoundsInRange, isMarketIndex } from "@/modules/market-data";
+import { calendarUpTo, isMarketIndex } from "@/modules/market-data";
 import { getCurrentRiskProfile } from "@/modules/portfolio";
 import { StrategiesRepository, StrategyNotFoundError } from "@/modules/strategies";
 import { WatchlistRepository } from "@/modules/watchlist";
@@ -16,6 +16,7 @@ import {
   BacktestRunRepository,
   type BacktestRunRecord,
 } from "./backtest-run-repository";
+import { backtestCandleBounds } from "./candle-bounds";
 import { COST_MODEL_PRESETS, costModelPresetIds, walkForwardWindowOptions } from "./default-config";
 import { resolveStructure, StructureNotFoundError } from "./run-chunk";
 
@@ -160,9 +161,7 @@ export async function startBacktestRun(
   // for this universe: an earlier fix closed this for `to` only; `from` had the identical
   // exposure and was the larger one: `FIRST_INGESTED_CALENDAR_YEAR` seeds
   // the ANBIMA calendar far
-  // earlier than COTAHIST candle history actually starts (candle ingestion
-  // began whenever this app first ran it, then back-fills only
-  // `RECENT_SESSION_WINDOW` sessions on top of that), so a `from` before
+  // earlier than a ticker's own candle history may start, so a `from` before
   // that start bought hundreds of candle-less period sessions with no
   // note, diluting CAGR, Sharpe and exposure on an immutable run. One
   // `MIN()`/`MAX()` aggregate query against the `(ticker, timeframe,
@@ -177,10 +176,14 @@ export async function startBacktestRun(
   // own bounds, which #92/ADR-0041 has the engine exclude from
   // `metrics.sessions` (and note) rather than this clamp trying to bound it
   // away.
-  const candleBounds = await candleSessionBoundsInRange(db, parsed.universe, {
-    from: parsed.from,
-    to: lastCalendarSession.date,
-  });
+  // Option history starts later than candle history: a strategy that reads option data
+  // cannot trade before it, so its `from` is clamped to the first option price too.
+  const candleBounds = await backtestCandleBounds(
+    db,
+    { definition: version.definition, structure },
+    parsed.universe,
+    { from: parsed.from, to: lastCalendarSession.date },
+  );
   if (!candleBounds) {
     return { status: "error", error: "invalid" };
   }

@@ -42,8 +42,9 @@ export {
   type MarketViewWithCalendarVersion,
 } from "./market-view";
 // Market data is read-only to user-facing code (CLAUDE.md principle 5):
-// upsertDailyCandles/upsertTradingSessions stay module-private, written
-// only from ./ingest; tests that need to seed rows import the repository
+// upsertDailyCandles/upsertTradingSessions stay module-private: candles are
+// written only from ./ingest and ./candle-history (the hand-started load of
+// old daily candles), and tests that need to seed rows import the repository
 // path directly (see watchlist/actions.integration.test.ts).
 export {
   candleSessionBoundsInRange,
@@ -65,6 +66,7 @@ export {
 } from "./market-view";
 export {
   expiryByTicker,
+  firstOptionPriceSession,
   latestExpiredTradedSeries,
   optionChainForUnderlying,
   optionSeriesDetail,

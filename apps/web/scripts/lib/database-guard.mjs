@@ -80,8 +80,9 @@ export function assertDisposableDatabase(env, action) {
   );
 }
 
-// Production is migrated and seeded only by migrate-production.yml, and gets
-// its invites only by hand, each opting in with ALLOW_PRODUCTION_DATABASE=1;
+// Production is migrated and seeded only by migrate-production.yml, gets its
+// invites only by hand, and its old daily candles only from the hand-started
+// load-candle-history.yml, each opting in with ALLOW_PRODUCTION_DATABASE=1;
 // the opt-in reaches the production host and nothing else, so it can never be
 // used to write to an unknown database.
 export function assertWritableDatabase(env, action) {
