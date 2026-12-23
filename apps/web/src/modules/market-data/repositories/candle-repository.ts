@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gte,
@@ -101,6 +102,20 @@ function dedupeByTicker(rows: CotahistStockRow[]): CotahistStockRow[] {
   return [...byTicker.values()];
 }
 
+function toDailyCandleValues(asOf: Date, rows: CotahistStockRow[]) {
+  return rows.map((row) => ({
+    ticker: row.ticker,
+    timeframe: DAILY_TIMEFRAME,
+    session: row.session,
+    asOf,
+    open: row.open,
+    high: row.high,
+    low: row.low,
+    close: row.close,
+    tradedQuantity: row.tradedQuantity,
+  }));
+}
+
 export async function upsertDailyCandles(
   db: Database,
   session: string,
@@ -116,19 +131,7 @@ export async function upsertDailyCandles(
   for (const batch of chunk(deduped, CHUNK_SIZE)) {
     await db
       .insert(candles)
-      .values(
-        batch.map((row) => ({
-          ticker: row.ticker,
-          timeframe: DAILY_TIMEFRAME,
-          session: row.session,
-          asOf,
-          open: row.open,
-          high: row.high,
-          low: row.low,
-          close: row.close,
-          tradedQuantity: row.tradedQuantity,
-        })),
-      )
+      .values(toDailyCandleValues(asOf, batch))
       .onConflictDoUpdate({
         target: [candles.ticker, candles.timeframe, candles.session],
         set: {
@@ -143,6 +146,47 @@ export async function upsertDailyCandles(
   }
 
   return deduped.length;
+}
+
+// The history load never changes a stored candle, unlike the nightly upsert above. It calls this
+// inside the `cotahist` lock's transaction, and ensures the month's partition before it: partition
+// DDL stays outside that transaction.
+export async function insertMissingDailyCandles(
+  db: Database,
+  asOf: Date,
+  rows: CotahistStockRow[],
+): Promise<number> {
+  let inserted = 0;
+  for (const batch of chunk(dedupeByTicker(rows), CHUNK_SIZE)) {
+    const result = await db
+      .insert(candles)
+      .values(toDailyCandleValues(asOf, batch))
+      .onConflictDoNothing({ target: [candles.ticker, candles.timeframe, candles.session] });
+    inserted += result.rowCount ?? 0;
+  }
+  return inserted;
+}
+
+export async function countMissingDailyCandles(
+  db: Database,
+  session: string,
+  rows: CotahistStockRow[],
+): Promise<{ candles: number; missing: number }> {
+  const tickers = dedupeByTicker(rows).map((row) => row.ticker);
+  if (tickers.length === 0) {
+    return { candles: 0, missing: 0 };
+  }
+  const [row] = await db
+    .select({ stored: count() })
+    .from(candles)
+    .where(
+      and(
+        inArray(candles.ticker, tickers),
+        eq(candles.timeframe, DAILY_TIMEFRAME),
+        eq(candles.session, session),
+      ),
+    );
+  return { candles: tickers.length, missing: tickers.length - (row?.stored ?? 0) };
 }
 
 // A market index's level, O=H=L=C and zero traded quantity (ADR-0062): the four

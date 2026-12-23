@@ -91,3 +91,10 @@ tables sat in `apps/web/src/db/schema/*.ts`; the rule "import other modules only
 - **Renaming `apps/web` to `apps/fetha`**: deferred. It touches the Vercel root directory, CI and
   about twenty doc links for a cosmetic gain.
 - **A README per module**: rejected, see Consequences.
+
+## Addendum: operational scripts may import a module-private writer (2026-12-23, #492)
+
+A hand-started operational script under `apps/web/scripts/` may import one module-private writer by
+relative path, for the reason integration tests may: market data stays read-only to user-facing
+code, so the writer is not exported from `index.ts`. The first is `load-candle-history.ts`, which
+imports `market-data/candle-history`.

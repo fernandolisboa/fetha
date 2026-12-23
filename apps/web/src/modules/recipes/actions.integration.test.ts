@@ -89,6 +89,8 @@ const PROFILE: RiskProfile = {
   },
 };
 
+const OPTION_TICKER = `${TICKER.slice(0, 4)}C100`;
+
 const createdEmails: string[] = [];
 const insertedSessions: string[] = [];
 
@@ -100,6 +102,7 @@ afterEach(async () => {
     await deleteTestUser(db, email);
   }
   await db.delete(candles).where(eq(candles.ticker, TICKER));
+  await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, OPTION_TICKER));
   const sessions = insertedSessions.splice(0);
   if (sessions.length > 0) {
     await db.delete(tradingSessions).where(inArray(tradingSessions.date, sessions));
@@ -162,6 +165,25 @@ async function seedCandles(sessionDates: string[] = SESSIONS): Promise<void> {
   }
 }
 
+// An option strategy starts at the first option price stored for any ticker, so a test that
+// starts one plants its own rather than depending on what other files left in the table.
+async function seedOptionPrice(session: string): Promise<void> {
+  const db = getDb();
+  await ensureMonthlyPartition(db, "option_daily_prices", session);
+  await db.insert(optionDailyPrices).values({
+    ticker: OPTION_TICKER,
+    session,
+    asOf: new Date(`${session}T20:00:00.000Z`),
+    right: "call",
+    strike: "10",
+    expiry: session,
+    average: "1",
+    close: "1",
+    trades: 1,
+    tradedQuantity: 100,
+  });
+}
+
 async function startExpectingRedirect(input: unknown): Promise<string> {
   try {
     const result = await startRecipeAction(input);
@@ -182,6 +204,7 @@ async function startExpectingRedirect(input: unknown): Promise<string> {
 describe("startRecipeAction", () => {
   it("copies the recipe into the user's strategies, adds the ticker and opens a pending run", async () => {
     await seedCandles();
+    await seedOptionPrice(SESSIONS[0] ?? "");
     const owner = await insertUser("owner");
     currentUser = owner;
     await new RiskProfileRepository(getDb(), owner).declare(PROFILE);
@@ -219,6 +242,7 @@ describe("startRecipeAction", () => {
 
   it("keeps the copy in its user's space: another user can neither read the strategy nor the run", async () => {
     await seedCandles();
+    await seedOptionPrice(SESSIONS[0] ?? "");
     const owner = await insertUser("isolation-a");
     const other = await insertUser("isolation-b");
     await new RiskProfileRepository(getDb(), owner).declare(PROFILE);
@@ -277,40 +301,23 @@ describe("startRecipeAction", () => {
     // Older than any other file's option rows, so no stored option price can precede these candles.
     const sessions = businessDays("1981-03-02", 5);
     const firstOptionSession = "1982-03-01";
-    const optionTicker = `${TICKER.slice(0, 4)}C100`;
     today = sessionDateSchema.parse(sessions.at(-1));
     const db = getDb();
     const owner = await insertUser("before-options");
     currentUser = owner;
     await new RiskProfileRepository(db, owner).declare(PROFILE);
     await seedCandles(sessions);
-    await ensureMonthlyPartition(db, "option_daily_prices", firstOptionSession);
-    await db.insert(optionDailyPrices).values({
-      ticker: optionTicker,
-      session: firstOptionSession,
-      asOf: new Date(`${firstOptionSession}T20:00:00.000Z`),
-      right: "call",
-      strike: "10",
-      expiry: "1982-04-19",
-      average: "1",
-      close: "1",
-      trades: 1,
-      tradedQuantity: 100,
+    await seedOptionPrice(firstOptionSession);
+
+    const result = await startRecipeAction({
+      recipeId: "long-call-low-iv",
+      ticker: TICKER,
+      riskFraction: "0.02",
     });
 
-    try {
-      const result = await startRecipeAction({
-        recipeId: "long-call-low-iv",
-        ticker: TICKER,
-        riskFraction: "0.02",
-      });
-
-      expect(result).toEqual({ status: "error", error: "no_data" });
-      expect(await new StrategiesRepository(db, owner).listMine()).toEqual([]);
-      expect(await new WatchlistRepository(db, owner).list()).toEqual([]);
-    } finally {
-      await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, optionTicker));
-    }
+    expect(result).toEqual({ status: "error", error: "no_data" });
+    expect(await new StrategiesRepository(db, owner).listMine()).toEqual([]);
+    expect(await new WatchlistRepository(db, owner).list()).toEqual([]);
   });
 
   it("ADR-0062: refuses a market index before any write (no strategy, no watchlist row), even with a declared risk profile", async () => {

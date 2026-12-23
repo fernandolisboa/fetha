@@ -680,26 +680,39 @@ and settlement style only when the stored `registry_session` is null (a row writ
 column) or not after the incoming one. `as_of` keeps moving only backward, and strike epochs are
 recorded from every read, as before.
 
-## Addendum: daily candles since 2024-01-02, loaded once (2026-12-23, #492)
+## Addendum: loading the daily candles since 2024-01-02 (2026-12-23, #492)
 
-`cotahist` only reads the last ten sessions, so production held daily prices from 2026-08-26 on while
-the calendar and the Ibovespa went back to 2024-01-02. The candles of the 663 sessions from 2024-01-02
-to 2026-08-25 were loaded once, outside the nightly run, from B3's yearly COTAHIST files.
+`cotahist` only reads the last ten sessions, so production holds daily prices from 2026-08-26 on
+while the calendar and the Ibovespa go back to 2024-01-02. The candles of the 663 sessions from
+2024-01-02 to 2026-08-25 are loaded once, outside the nightly run, from B3's yearly COTAHIST files,
+by the hand-started workflow below.
 
-**Rules.** The rows went through this app's own COTAHIST parser and its index filter, with `as_of` at
-the session's close like any other candle. The load is insert-only: a stored candle is never touched,
-and running it again adds nothing. It takes the `cotahist` lock, one transaction per month.
+**Rules.** The load is the `load-candle-history.yml` workflow, the only way it writes production
+(ADR-0016). Its script is TypeScript run with `tsx`, unlike the other plain JS scripts, so that it
+reuses the app's parser and repository instead of copying them. The rows go through this app's own
+COTAHIST parser and the nightly run's row filter, with `as_of` at the calendar's fixed 17:00 close
+of the session, as for every candle. It is insert-only: a stored candle is never touched, and running
+it again adds nothing. It takes the `cotahist` lock, one transaction per session. It refuses to run
+when the calendar and a yearly file disagree on the sessions of the range, or when the new rows would
+take the database past 900 MB. Start it with no backtest in progress: a chunked run's `dataVersion`
+is `max(asOf)`, which older candles do not move.
+
+**Two more exclusions.** Both apply to the nightly run too. `SMLL11`, the Small Cap index's exercise
+rows, is not a tradable instrument. A row whose open, high, low or close stores as zero at six
+decimals is dropped (`AZUL14` on 2026-03-19 and 2026-03-20), because a zero price is not a price and
+breaks every return.
 
 **What it leaves out.** Option prices, option series and IV index points still start on 2026-08-26.
 No `ingestion_runs` row was written for the loaded sessions, on purpose: they lack their option
 prices, and a succeeded `cotahist` run would say otherwise and offer the session to the IV index
 backfill. The nightly run looks back at most twenty sessions, so it never asks for them.
 
-**Yearly against daily files.** For the 81 sessions already in production the yearly file gave the
-same 117,517 candles, except the traded quantity of five stocks on 2026-12-08, which B3 revised after
-publishing the daily file. The stored rows were left as they were. The loaded history is therefore
-as revised by B3, not as first published. It includes the 565 tickers that stopped trading before
-2026-08-26, so a backtest over it is not limited to survivors.
+**Yearly against daily files.** In a local rehearsal against the stored production rows, the yearly
+file gave the same 117,517 candles for the 81 sessions already in production, except the traded
+quantity of five stocks on 2026-12-08, which B3 revised after publishing the daily file. The stored
+rows were left as they were. The loaded history is therefore as revised by B3, not as first
+published. It includes the 565 tickers that stopped trading before 2026-08-26, so a backtest over it
+is not limited to survivors.
 
 **Backtests that read option data start at the first option price.** A run's `from` is clamped to the
 first candle of its universe, which used to be the first option price too. With the older candles, an

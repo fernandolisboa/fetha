@@ -54,9 +54,11 @@ Code outside a module may import exactly three paths, enforced by ESLint
 Inside a module imports are relative, never through the module's own `@/modules/<m>` alias.
 `src/app` and `src/db` import only entry points; `src/lib` and `src/components` import no module
 at all. The only
-exemption is `*.integration.test.ts` and `src/db/test/**`, which seed reference data through
-`market-data`'s private repositories on purpose: market data is read-only to user-facing code
-(CLAUDE.md principle 5), so no entry point exposes a writer.
+exemptions are `*.integration.test.ts` and `src/db/test/**`, which seed reference data through
+`market-data`'s private repositories, and a hand-started operational script under
+`apps/web/scripts/`, which may import one module-private writer by relative path (ADR-0019
+addendum). Both exist on purpose: market data is read-only to user-facing code (CLAUDE.md principle
+5), so no entry point exposes a writer.
 
 Cycles are not forbidden by lint, and none exists: `shell` depends on `market-data` (the market
 bar formats close freshness with `market-data/client`), never the reverse. `InstrumentMarketBar`,
