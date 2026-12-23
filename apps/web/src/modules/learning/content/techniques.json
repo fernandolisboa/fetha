@@ -421,8 +421,8 @@
       "coverage": ["options"],
       "planned": false,
       "where": {
-        "en": "Suggestions and chat. The portfolio shows the greeks only",
-        "pt": "Sugestões e chat. A carteira mostra só as gregas"
+        "en": "Suggestions and chat. The operations on the asset page show only the chance of profit; the portfolio, only the greeks",
+        "pt": "Sugestões e chat. As operações na página do ativo mostram só a chance de lucro; a carteira, só as gregas"
       },
       "evidence": {
         "en": "It is a pricing model's calculation, not a forecast.",
