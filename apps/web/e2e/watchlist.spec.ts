@@ -121,7 +121,7 @@ test("add an instrument to the watchlist and open its chart", async ({
   await row.getByRole("link", { name: TICKER }).click();
 
   await expect(page).toHaveURL(new RegExp(`/ativos/${TICKER}`));
-  await expect(page.getByRole("heading", { name: TICKER })).toBeVisible();
+  await expect(page.getByRole("heading", { name: TICKER, exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Ajustada" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Nominal" })).toBeVisible();
 
