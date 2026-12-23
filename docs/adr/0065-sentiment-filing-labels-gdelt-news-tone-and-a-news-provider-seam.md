@@ -287,3 +287,18 @@ third what is left.
 
 **Table class.** Operational and system-written, no `user_id` (ADR-0016's `invites` /
 `mail_outbox` class): no isolation test, no user-facing read.
+
+## Addendum (2026-12-23): the free plan is 25 requests a day, the budget 20
+
+Marketaux kept emailing "daily API request limit reached" every day after the rolling budget
+shipped. The nightly reports from 2026-12-03 to 2026-12-23 show why: each day's 01:00 UTC run
+got 21 to 25 answers and then a limit, and the 03:30 and 09:00 runs were limited on their first
+request. Marketaux's pricing page now lists the free plan at 25 requests a day, not 100; the
+limit answer is `usage_limit_reached` (HTTP 402), and it appears to reset at 00:00 UTC.
+
+**Decision.** `REQUESTS_PER_24_HOURS` drops from 80 to 20. Everything else in the previous
+addendum stands: the rolling window, the ledger, the advisory lock, every request counted
+whatever its answer, `budget_spent` as routine. The 5 left of the 25 are for the same key used
+outside Fetha. With 20 a day and the 20-hour refresh, the first run of each night takes the 20
+oldest fetches, watched tickers first, and the later runs stop as `budget_spent` without a
+request.
