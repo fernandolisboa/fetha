@@ -3,11 +3,42 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseInstrumentsRegistry } from "./parser";
+import { instrumentsTableSchema, parseInstrumentsRegistry } from "./parser";
+import { instrumentsTable } from "./table-test-support";
 
-const fixture = readFileSync(path.join(import.meta.dirname, "fixtures", "instruments-sample.csv"), {
-  encoding: "latin1",
-});
+function recorded(name: string) {
+  const content = readFileSync(path.join(import.meta.dirname, "fixtures", `${name}.json`), "utf8");
+  return instrumentsTableSchema.parse(JSON.parse(content));
+}
+
+const fixture = recorded("instruments-sample");
+
+const OPTION_COLUMNS =
+  "RptDt TckrSymb Asst ISIN XprtnDt OptnStyle ExrcPric OptnTp SctyCtgyNm PricFctr";
+
+function optionRow(overrides: {
+  ticker?: string;
+  isin?: string | null;
+  strike?: number;
+  category?: string;
+  priceFactor?: number | null;
+}) {
+  return [
+    "2026-09-08T00:00:00",
+    overrides.ticker ?? "PETRA1",
+    "PETR4",
+    overrides.isin === undefined ? "BRPETR4A1TF9" : overrides.isin,
+    "2028-01-21T20:59:59",
+    "AMER",
+    overrides.strike ?? 43.94,
+    "Call",
+    overrides.category ?? "OPTION ON EQUITIES",
+    overrides.priceFactor === undefined ? 1 : overrides.priceFactor,
+  ];
+}
+
+const indexRow = (priceFactor: number | null) =>
+  optionRow({ ticker: "IBOVA183", category: "OPTION ON INDEX", strike: 183000, priceFactor });
 
 describe("parseInstrumentsRegistry", () => {
   it("parses call and put option series with underlying, strike, expiry, style and isin", () => {
@@ -38,13 +69,13 @@ describe("parseInstrumentsRegistry", () => {
     });
   });
 
-  it("converts the comma decimal separator in ExrcPric to a dot", () => {
+  it("writes ExrcPric's JSON number as its exact decimal string", () => {
     const { series } = parseInstrumentsRegistry(fixture);
     const withComma = series.find((row) => row.ticker === "VALEA108");
     expect(withComma?.strike).toBe("106.24");
   });
 
-  it("skips non-option rows (stocks) and the leading status line", () => {
+  it("skips non-option rows (stocks)", () => {
     const { series } = parseInstrumentsRegistry(fixture);
     expect(series.every((row) => row.ticker !== "PETR4")).toBe(true);
     expect(series).toHaveLength(13);
@@ -68,9 +99,8 @@ describe("parseInstrumentsRegistry", () => {
     });
   });
 
-  it("returns an empty series array and zero skipped for a status + header only file", () => {
-    const [status, header] = fixture.split("\n");
-    expect(parseInstrumentsRegistry(`${status ?? ""}\n${header ?? ""}`)).toEqual({
+  it("returns an empty series array and zero skipped for a table with no rows", () => {
+    expect(parseInstrumentsRegistry(instrumentsTable(OPTION_COLUMNS))).toEqual({
       series: [],
       listedShares: [],
       skipped: 0,
@@ -79,79 +109,116 @@ describe("parseInstrumentsRegistry", () => {
 
   it("throws if a required column is missing", () => {
     expect(() =>
-      parseInstrumentsRegistry("Status do Arquivo: Final\nTckrSymb;Asst\nPETR4;PETR"),
+      parseInstrumentsRegistry(instrumentsTable("TckrSymb Asst", ["PETR4", "PETR"])),
     ).toThrow(/RptDt/);
   });
 
   it("counts non-conforming in-scope rows as skipped instead of only logging them", () => {
-    const header = "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm";
-    const missingIsin = "2026-09-08;ZZZW1;ZZZ3;;2026-10-16;AMER;5,00;Call;OPTION ON EQUITIES";
-    const content = ["Status do Arquivo: Final", header, missingIsin].join("\n");
-
-    const { series, skipped } = parseInstrumentsRegistry(content);
+    const { series, skipped } = parseInstrumentsRegistry(
+      instrumentsTable(OPTION_COLUMNS, optionRow({ isin: null })),
+    );
     expect(series).toEqual([]);
     expect(skipped).toBe(1);
   });
 
-  it("drops a cash-settled (index-option) row with a blank PricFctr instead of defaulting it to 1", () => {
-    const header = "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm;PricFctr";
-    const blankFactor =
-      "2026-09-08;IBOVA183;IBOV11;BRIBOV9A0WC1;2027-01-13;EURO;183000;Call;OPTION ON INDEX;";
-    const content = ["Status do Arquivo: Final", header, blankFactor].join("\n");
-
-    const { series, skipped } = parseInstrumentsRegistry(content);
+  it("drops a cash-settled (index-option) row with a null PricFctr instead of defaulting it to 1", () => {
+    const { series, skipped } = parseInstrumentsRegistry(
+      instrumentsTable(OPTION_COLUMNS, indexRow(null)),
+    );
     expect(series).toEqual([]);
     expect(skipped).toBe(1);
   });
 
   it("drops a cash-settled row with a non-positive PricFctr instead of a wrong-sign factor", () => {
-    const header = "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm;PricFctr";
-    const zeroFactor =
-      "2026-09-08;IBOVA183;IBOV11;BRIBOV9A0WC1;2027-01-13;EURO;183000;Call;OPTION ON INDEX;0";
-    const content = ["Status do Arquivo: Final", header, zeroFactor].join("\n");
-
-    const { series, skipped } = parseInstrumentsRegistry(content);
+    const { series, skipped } = parseInstrumentsRegistry(
+      instrumentsTable(OPTION_COLUMNS, indexRow(0)),
+    );
     expect(series).toEqual([]);
     expect(skipped).toBe(1);
   });
 
-  it("keeps the default factor of 1 for a physically-settled row with no PricFctr column at all", () => {
-    const header = "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm";
-    const equityRow =
-      "2026-09-08;PETRA1;PETR4;BRPETR4A1TF9;2028-01-21;AMER;43,94;Call;OPTION ON EQUITIES";
-    const content = ["Status do Arquivo: Final", header, equityRow].join("\n");
-
-    const { series, skipped } = parseInstrumentsRegistry(content);
+  it("keeps the default factor of 1 for a physically-settled row with a null PricFctr", () => {
+    const { series, skipped } = parseInstrumentsRegistry(
+      instrumentsTable(OPTION_COLUMNS, optionRow({ priceFactor: null })),
+    );
     expect(skipped).toBe(0);
     expect(series[0]?.priceFactor).toBe("1");
   });
 
   it("throws instead of silently returning a registry with more skips than the threshold allows", () => {
-    const header = "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm";
-    const missingIsin = "2026-09-08;ZZZW1;ZZZ3;;2026-10-16;AMER;5,00;Call;OPTION ON EQUITIES";
-    const rows = Array.from({ length: 11 }, () => missingIsin);
-    const content = ["Status do Arquivo: Final", header, ...rows].join("\n");
+    const rows = Array.from({ length: 11 }, () => optionRow({ isin: null }));
 
-    expect(() => parseInstrumentsRegistry(content)).toThrow(/skipped/i);
+    expect(() => parseInstrumentsRegistry(instrumentsTable(OPTION_COLUMNS, ...rows))).toThrow(
+      /skipped/i,
+    );
   });
 });
 
-const CASH_HEADER =
-  "RptDt;TckrSymb;Asst;SgmtNm;MktNm;SctyCtgyNm;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SpcfctnCd;MktCptlstn";
+describe("parseInstrumentsRegistry on B3's InstrumentsEquities table of 2026-12-23", () => {
+  const parsed = parseInstrumentsRegistry(recorded("instruments-table-2026-12-23"));
+
+  it("reads weekly and monthly PETR4 calls and puts and an IBOV index option", () => {
+    expect(parsed.skipped).toBe(0);
+    expect(
+      parsed.series.map((row) => [
+        row.ticker,
+        row.underlying,
+        row.right,
+        row.strike,
+        row.expiry,
+        row.style,
+        row.priceFactor,
+        row.settlementStyle,
+      ]),
+    ).toEqual([
+      ["PETRA359W1", "PETR4", "call", "33.66", "2027-01-08", "american", "1", "physical"],
+      ["PETRM359W1", "PETR4", "put", "33.66", "2027-01-08", "european", "1", "physical"],
+      ["PETRA359", "PETR4", "call", "33.69", "2027-01-15", "european", "1", "physical"],
+      ["PETRM359", "PETR4", "put", "33.69", "2027-01-15", "european", "1", "physical"],
+      ["IBOVB153", "IBOV11", "call", "153000", "2027-02-17", "european", "100", "cash"],
+    ]);
+    expect(new Set(parsed.series.map((row) => row.asOf))).toEqual(new Set(["2026-12-23"]));
+  });
+
+  it("reads the PETR4 share and the TAEE11 unit with their shares issued", () => {
+    expect(parsed.listedShares).toEqual([
+      { ticker: "PETR4", shareClass: "pn", shares: "5446501379", session: "2026-12-23" },
+      { ticker: "TAEE11", shareClass: "unit", shares: "183273108", session: "2026-12-23" },
+    ]);
+  });
+});
+
+const CASH_COLUMNS =
+  "RptDt TckrSymb Asst SgmtNm MktNm SctyCtgyNm ISIN XprtnDt OptnStyle ExrcPric OptnTp SpcfctnCd MktCptlstn PricFctr";
 
 function cashRow(
   ticker: string,
-  specification: string,
-  shares: string,
+  specification: string | null,
+  shares: number | null,
   category = "SHARES",
   segment = "CASH",
   market = "EQUITY-CASH",
-): string {
-  return `2026-11-12;${ticker};${ticker.slice(0, 4)};${segment};${market};${category};BR${ticker}XXX0;;;;;${specification};${shares}`;
+) {
+  return [
+    "2026-11-12T00:00:00",
+    ticker,
+    ticker.slice(0, 4),
+    segment,
+    market,
+    category,
+    `BR${ticker}XXX0`,
+    null,
+    null,
+    null,
+    null,
+    specification,
+    shares,
+    null,
+  ];
 }
 
-function registry(...rows: string[]): string {
-  return ["Status do Arquivo: Parcial", CASH_HEADER, ...rows].join("\r\n");
+function registry(...rows: ReturnType<typeof cashRow>[]) {
+  return instrumentsTable(CASH_COLUMNS, ...rows);
 }
 
 describe("parseInstrumentsRegistry listed shares", () => {
@@ -169,13 +236,13 @@ describe("parseInstrumentsRegistry listed shares", () => {
   it("classes a share by its specification's first token, a trailing asterisk allowed", () => {
     const { listedShares } = parseInstrumentsRegistry(
       registry(
-        cashRow("ABCD3", "ON      N2", "100"),
-        cashRow("ABCD5", "PNA*    EDJ N1", "200"),
-        cashRow("ABCD6", "PNB", "200"),
-        cashRow("ABCD7", "PNC*", "300"),
-        cashRow("ABCD8", "PND*", "400"),
-        cashRow("ABCD4", "PN  EJ  N1", "500"),
-        cashRow("ABCD11", "UNT     N2", "600", "UNIT"),
+        cashRow("ABCD3", "ON      N2", 100),
+        cashRow("ABCD5", "PNA*    EDJ N1", 200),
+        cashRow("ABCD6", "PNB", 200),
+        cashRow("ABCD7", "PNC*", 300),
+        cashRow("ABCD8", "PND*", 400),
+        cashRow("ABCD4", "PN  EJ  N1", 500),
+        cashRow("ABCD11", "UNT     N2", 600, "UNIT"),
       ),
     );
     expect(listedShares.map((row) => [row.ticker, row.shareClass, row.shares])).toEqual([
@@ -192,17 +259,17 @@ describe("parseInstrumentsRegistry listed shares", () => {
   it("leaves out rows whose class and suffix disagree, other classes, segments or categories", () => {
     const parsed = parseInstrumentsRegistry(
       registry(
-        cashRow("ABCD4", "ON      N2", "100"),
-        cashRow("ABCD3", "PN      N2", "100"),
-        cashRow("ABCD11", "ON      N2", "100", "UNIT"),
-        cashRow("ABCD3", "UNT     N2", "100"),
-        cashRow("ABCD34", "DRN", "100", "BDR"),
-        cashRow("ABCD3", "DIA", "100"),
-        cashRow("ABCD6", "PRB", "100"),
-        cashRow("ABCD3", "ON", "100", "SHARES", "EQUITY CALL"),
-        cashRow("ABCD3", "ON", "100", "SHARES", "CASH", "EQUITY-DERIVATE"),
-        cashRow("ABCD3", "ON", "100", "FUNDS"),
-        cashRow("ABCD3", "", "100"),
+        cashRow("ABCD4", "ON      N2", 100),
+        cashRow("ABCD3", "PN      N2", 100),
+        cashRow("ABCD11", "ON      N2", 100, "UNIT"),
+        cashRow("ABCD3", "UNT     N2", 100),
+        cashRow("ABCD34", "DRN", 100, "BDR"),
+        cashRow("ABCD3", "DIA", 100),
+        cashRow("ABCD6", "PRB", 100),
+        cashRow("ABCD3", "ON", 100, "SHARES", "EQUITY CALL"),
+        cashRow("ABCD3", "ON", 100, "SHARES", "CASH", "EQUITY-DERIVATE"),
+        cashRow("ABCD3", "ON", 100, "FUNDS"),
+        cashRow("ABCD3", null, 100),
       ),
     );
     expect(parsed).toEqual({ series: [], listedShares: [], skipped: 0 });
@@ -211,12 +278,11 @@ describe("parseInstrumentsRegistry listed shares", () => {
   it("leaves out a share whose count is not a positive whole number, without counting it skipped", () => {
     const parsed = parseInstrumentsRegistry(
       registry(
-        cashRow("ABCD3", "ON", "0"),
-        cashRow("ABCE3", "ON", ""),
-        cashRow("ABCF3", "ON", "12,5"),
-        cashRow("ABCG3", "ON", "-3"),
-        cashRow("ABCH3", "ON", "000"),
-        cashRow("ABCI3", "ON", "0042"),
+        cashRow("ABCD3", "ON", 0),
+        cashRow("ABCE3", "ON", null),
+        cashRow("ABCF3", "ON", 12.5),
+        cashRow("ABCG3", "ON", -3),
+        cashRow("ABCI3", "ON", 42),
       ),
     );
     expect(parsed.skipped).toBe(0);
@@ -227,11 +293,7 @@ describe("parseInstrumentsRegistry listed shares", () => {
 
   it("leaves out a count of exactly 1, the registry's placeholder for a capital it does not carry", () => {
     const parsed = parseInstrumentsRegistry(
-      registry(
-        cashRow("ABCD3", "ON", "1"),
-        cashRow("ABCE3", "ON", "0001"),
-        cashRow("ABCF3", "ON", "2"),
-      ),
+      registry(cashRow("ABCD3", "ON", 1), cashRow("ABCF3", "ON", 2)),
     );
     expect(parsed.skipped).toBe(0);
     expect(parsed.listedShares).toEqual([
@@ -240,12 +302,7 @@ describe("parseInstrumentsRegistry listed shares", () => {
   });
 
   it("reads no listed share from a recording cut down to the option columns", () => {
-    const header = "RptDt;TckrSymb;Asst;SctyCtgyNm;XprtnDt;ISIN;OptnTp;ExrcPric;OptnStyle;PricFctr";
-    const option =
-      "2026-09-08;PETRA1;PETR4;OPTION ON EQUITIES;2028-01-21;BRPETR4A1TF9;Call;43,94;AMER;1";
-    const parsed = parseInstrumentsRegistry(
-      ["Status do Arquivo: Final", header, option].join("\n"),
-    );
+    const parsed = parseInstrumentsRegistry(instrumentsTable(OPTION_COLUMNS, optionRow({})));
     expect(parsed.series).toHaveLength(1);
     expect(parsed.listedShares).toEqual([]);
   });

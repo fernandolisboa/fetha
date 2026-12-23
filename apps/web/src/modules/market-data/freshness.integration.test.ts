@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { ingestionRuns, tradingSessions } from "./schema";
 
-import { freshness, latestIngestedSession, latestSession } from "./freshness";
+import { allGaps, freshness, gaps, latestIngestedSession, latestSession } from "./freshness";
 
 const SESSION = "2026-03-10";
 const OTHER_SESSION = "2026-03-09";
@@ -124,5 +124,35 @@ describe("latestIngestedSession", () => {
         run(OLDER, "succeeded", "2099-12-30T23:00:00.000Z"),
       ]);
     await expect(latestIngestedSession(db)).resolves.toBe(INGESTED);
+  });
+});
+
+describe("gaps", () => {
+  const WINDOW_SESSIONS = Array.from(
+    { length: 25 },
+    (_, index) => `2098-03-${String(index + 1).padStart(2, "0")}`,
+  );
+  const at = new Date("2098-03-25T21:00:00.000Z");
+
+  afterEach(async () => {
+    await getDb().delete(tradingSessions).where(inArray(tradingSessions.date, WINDOW_SESSIONS));
+  });
+
+  it("looks back 20 closed sessions for instruments and 10 for the other sources, in allGaps too", async () => {
+    const db = getDb();
+    await db.insert(tradingSessions).values(
+      WINDOW_SESSIONS.map((date) => ({
+        date,
+        open: new Date(`${date}T13:00:00.000Z`),
+        close: new Date(`${date}T20:00:00.000Z`),
+      })),
+    );
+
+    await expect(gaps(db, "instruments", at)).resolves.toEqual(WINDOW_SESSIONS.slice(-20));
+    await expect(gaps(db, "cotahist", at)).resolves.toEqual(WINDOW_SESSIONS.slice(-10));
+    const all = await allGaps(db, at);
+    expect(all.instruments).toEqual(WINDOW_SESSIONS.slice(-20));
+    expect(all.cotahist).toEqual(WINDOW_SESSIONS.slice(-10));
+    expect(all.sgs).toEqual(WINDOW_SESSIONS.slice(-10));
   });
 });

@@ -5,8 +5,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { replayInstrumentsRegistry } from "./replay";
+import { instrumentsTable } from "./table-test-support";
 
-const sample = path.join(import.meta.dirname, "fixtures", "instruments-sample.csv");
+const sample = path.join(import.meta.dirname, "fixtures", "instruments-sample.json");
 const e2eRecordings = path.join(
   import.meta.dirname,
   "..",
@@ -18,16 +19,19 @@ const e2eRecordings = path.join(
   "fixtures",
   "b3-instruments",
 );
-const header =
-  "Status do Arquivo: Final\nRptDt;TckrSymb;Asst;SctyCtgyNm;XprtnDt;ISIN;OptnTp;ExrcPric;OptnStyle\n";
+const emptyTable = JSON.stringify(
+  instrumentsTable(
+    "RptDt TckrSymb Asst SctyCtgyNm XprtnDt ISIN OptnTp ExrcPric OptnStyle PricFctr",
+  ),
+);
 
 describe("replayInstrumentsRegistry", () => {
   let directory: string;
 
   beforeEach(async () => {
     directory = await mkdtemp(path.join(tmpdir(), "recorded-instruments-"));
-    await copyFile(sample, path.join(directory, "2026-09-08.csv"));
-    await writeFile(path.join(directory, "2026-09-18.csv"), header, { encoding: "latin1" });
+    await copyFile(sample, path.join(directory, "2026-09-08.json"));
+    await writeFile(path.join(directory, "2026-09-18.json"), emptyTable);
     await writeFile(path.join(directory, "notes.txt"), "not a recording");
   });
 

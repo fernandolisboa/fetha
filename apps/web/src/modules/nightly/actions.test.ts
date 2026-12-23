@@ -627,6 +627,24 @@ describe("triggerNightlyJobAction", () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
+  it("never logs instruments only leaving older sessions for a later run (#473)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      sources: [
+        ...(run.sources as unknown[]),
+        { source: "instruments", skipped: false, rowCount: 8, pending: true, deferred: 12 },
+      ],
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "ok", summary: { ok: true } });
+  });
+
   it("logs the full outcome server-side when a stored index level differed from B3's (#462)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({

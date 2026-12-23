@@ -1,7 +1,5 @@
-import { z } from "zod";
-
 import type { ParsedInstrumentsRegistry } from "./parser";
-import { parseInstrumentsRegistry } from "./parser";
+import { columnIndex, instrumentsTableSchema, parseInstrumentsRegistry } from "./parser";
 
 export class InstrumentsFetchError extends Error {
   constructor(
@@ -13,40 +11,43 @@ export class InstrumentsFetchError extends Error {
   }
 }
 
-// Verified 2026-09-09 (docs/adr/0017): the SPA URL serves HTML, not CSV. B3's
-// real flow is a two-step download token exchange.
-export function requestNameUrl(reportDate: string): string {
-  return `https://arquivos.b3.com.br/api/download/requestname?fileName=InstrumentsConsolidatedFile&date=${reportDate}&recaptchaToken=`;
-}
+const TABLE_EXPORT_URL = "https://arquivos.b3.com.br/bdi/table/export";
 
-export function downloadUrl(token: string): string {
-  return `https://arquivos.b3.com.br/api/download/?token=${token}`;
-}
-
-const requestNameResponseSchema = z.object({ token: z.string().min(1) });
+// The first read of a date takes 10-17 s, and B3 can hold one for 30 s before answering 500.
+const TIMEOUT_MS = 45_000;
 
 export async function fetchInstrumentsRegistry(
-  reportDate: string,
+  session: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ParsedInstrumentsRegistry> {
-  const tokenResponse = await fetchImpl(requestNameUrl(reportDate));
-  if (!tokenResponse.ok) {
+  const response = await fetchImpl(TABLE_EXPORT_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      Name: "InstrumentsEquities",
+      Date: session,
+      FinalDate: session,
+      ClientId: "",
+      Filters: {},
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) {
     throw new InstrumentsFetchError(
-      `instruments registry token request failed for ${reportDate}`,
-      tokenResponse.status,
+      `instruments registry download failed for ${session}`,
+      response.status,
     );
   }
-  const tokenBody: unknown = await tokenResponse.json();
-  const { token } = requestNameResponseSchema.parse(tokenBody);
-
-  const downloadResponse = await fetchImpl(downloadUrl(token));
-  if (!downloadResponse.ok) {
+  const body: unknown = await response.json();
+  const table = instrumentsTableSchema.parse(body);
+  if (table.values.length === 0) {
+    throw new InstrumentsFetchError(`instruments registry has no rows for ${session}`);
+  }
+  const reportDate = columnIndex(table, "RptDt");
+  if (table.values.some((row) => !String(row[reportDate]).startsWith(session))) {
     throw new InstrumentsFetchError(
-      `instruments registry download failed for ${reportDate}`,
-      downloadResponse.status,
+      `instruments registry has rows of another session than ${session}`,
     );
   }
-  const bytes = new Uint8Array(await downloadResponse.arrayBuffer());
-  const content = new TextDecoder("latin1").decode(bytes);
-  return parseInstrumentsRegistry(content);
+  return parseInstrumentsRegistry(table);
 }
