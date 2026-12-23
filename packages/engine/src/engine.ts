@@ -15,6 +15,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  ExpectedRange,
+  ExpectedRangeInput,
   FillAt,
   FillAtInput,
   ForexAccountValuation,
@@ -53,6 +55,7 @@ import { computeChartReadings } from "./internal/chart/chart-readings";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeExpectedRange } from "./internal/expected-range/expected-range";
 import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
@@ -69,6 +72,13 @@ import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
 
 const pricingModelKind = pricingModels[0];
+
+const viewlessProvenanceBase: ReturnType<typeof provenanceBaseFor> = {
+  engineVersion: ENGINE_VERSION,
+  pricingModel: pricingModelKind,
+  dataVersion: null,
+  datasetNotes: [],
+};
 
 // Every method that computes an artifact stamps it with the same four fields, read off the
 // view it was handed: one place instead of five copies of the same object
@@ -152,15 +162,17 @@ export const engine: Engine = {
     return Promise.resolve(computeChartReadingOutcomes(input, provenanceBaseFor(input.view)));
   },
 
-  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
+  expectedRange(input: ExpectedRangeInput): Promise<Result<ExpectedRange>> {
     return Promise.resolve(
-      computeProposeRebalance(input, {
-        engineVersion: ENGINE_VERSION,
-        pricingModel: pricingModelKind,
-        dataVersion: null,
-        datasetNotes: [],
-      }),
+      computeExpectedRange(
+        input,
+        input.source === "asset" ? provenanceBaseFor(input.view) : viewlessProvenanceBase,
+      ),
     );
+  },
+
+  proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
+    return Promise.resolve(computeProposeRebalance(input, viewlessProvenanceBase));
   },
 
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>> {
