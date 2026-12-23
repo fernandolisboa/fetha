@@ -79,14 +79,15 @@ not the trades that bring the ones kept back to equal weights. Taxes are not cou
 Source: `packages/engine/src/bench/relative-strength.calibration.ts` over B3's COTAHIST cash rows of company shares and units, 1998-03-16 to 2026-12-22 (641 tickers, 7,130 sessions, prices per share, delisted ones included), and NEFIN's monthly WML files, 2001-01 to 2026-08. Splits are read from COTAHIST itself: a new distribution number (DISMES) with an opening price at or beyond 0.7 times, or 1/0.7 times, the close before it. Every 21 sessions from 1999-03-25 to 2026-12-08 (328 dates), the 100 companies of the set above were ranked with the engine's own functions, and nine of those dates were checked against `relativeStrength` itself. The return over the next h sessions is that of the adjusted close, the last one at or before each date (a delisted stock keeps its last price), jumps included; a date without h complete sessions is left out of that h. No dividends and no costs. A t is Newey-West's with lag h/21 - 1. Periods go by the year of the date. All figures are in %, except counts and t.
 
 The data is not in the repository (as for ADR-0102). `cotahist-stocks.json` is built from B3's yearly
-COTAHIST files, 1997 to 2026:
+COTAHIST files, 1997 to 2026 (no row before 1998-03-16 passes: tickers had another form until then):
 
 - **Rows**: record type 01, market 010, BDI 02, 05, 06, 07, 08, 09 or 11, specification ON, PN or UN,
   ticker `[A-Z][A-Z0-9]{3}([3-8]|11)`, a unit (UN) only with the suffix 11, close above 0; one row per
   ticker and date.
-- **Prices**: the file's integers divided by 100 and by the quotation factor (FATCOT).
+- **Prices**: the file's integers divided by 100 and by the quotation factor (FATCOT, 0 read as 1),
+  written with at most 8 decimals.
 - **Factors**: when a ticker's DISMES differs from its previous row's and the ratio of the open to the
-  previous close is at most 0.7 or at least 1/0.7, that ratio is the factor, ex-date that day.
+  previous close is at most 0.7 or at least 1/0.7, that ratio is the factor (6 decimals), ex-date that day.
 - **Universe**: every 21 sessions from the 253rd, the 100 largest sums of VOLTOT over the 21 sessions
   ending there, one per first four characters of the ticker.
 - **JSON**: the calibration file's `StocksFile` type, with the candles and factors of the tickers that
@@ -209,7 +210,7 @@ F. Share of dates x tickers not ranked, by reason, in %
   forward only), the reader, the sentences and the two panels. The nightly step runs after the
   fundamentals snapshot and reads the newest session again on every run, so a split factor corrected during
   the night is picked up by a rerun.
-- "Força relativa" is a tab of Início (the thirds, who is out and why, how it is calculated) and a
+- "Força relativa" is a tab of the start page, labelled Watchlist (the thirds, who is out and why, how it is calculated) and a
   side panel of the asset page (the stock's place, or why it has none). Both quote the record above
   at 21 sessions, from constants in one file, and colour no third as good or bad. The technique's text in
   Aprender is the second place that quotes the record, tied to those constants by a test.
