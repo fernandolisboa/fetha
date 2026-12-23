@@ -20,6 +20,7 @@ describe("askChatBodySchema subjects", () => {
   it.each([
     ["an asset", { kind: "asset", ticker: "PETR4" }],
     ["an option", { kind: "option", ticker: "PETRA40" }],
+    ["an exchange rate", { kind: "exchange_rate", ticker: "USDBRL" }],
     ["a held operation", { kind: "held_operation", ticker: "PETR4", id: "a" }],
     ["a contemplated operation", { kind: "contemplated_operation", ticker: "PETR4", id: "a" }],
     ["a suggestion", { kind: "suggestion", ticker: "PETR4", id: "a" }],
@@ -30,6 +31,7 @@ describe("askChatBodySchema subjects", () => {
   });
 
   it.each([
+    ["an exchange rate with an id", { kind: "exchange_rate", ticker: "USDBRL", id: "a" }],
     ["an asset with an id", { kind: "asset", ticker: "PETR4", id: "a" }],
     ["an operation with no id", { kind: "held_operation", ticker: "PETR4" }],
     ["an empty id", { kind: "suggestion", ticker: "PETR4", id: "" }],

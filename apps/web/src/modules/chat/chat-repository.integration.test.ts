@@ -573,10 +573,47 @@ const draftSubject = (quantity: number) => ({
   },
 });
 
+describe("ChatRepository: an exchange-rate subject", () => {
+  const subject = { kind: "exchange_rate" as const, ticker: "USDBRL" };
+
+  it("stores, lists, reopens, exports and deletes the conversation", async () => {
+    const { owner, repository } = await repositoryOfNewUser();
+    const first = ok(await repository.reserve(question({ subject })));
+    await answer(repository, first);
+    const conversationId = first.conversation.id;
+
+    await expect(repository.listConversations()).resolves.toMatchObject([{ subject }]);
+    await expect(repository.getConversation(conversationId, NOW)).resolves.toMatchObject({
+      summary: { subject },
+    });
+    const tables = await new ChatDataExport(getDb(), owner).tables();
+    expect(tables.chat_conversations).toMatchObject([
+      { subjectKind: "exchange_rate", subjectTicker: "USDBRL" },
+    ]);
+    await expect(repository.deleteConversation(conversationId)).resolves.toBe(true);
+    await expect(repository.listConversations()).resolves.toEqual([]);
+  });
+
+  it("user A cannot read or write user B's conversation on a pair", async () => {
+    const a = await repositoryOfNewUser();
+    const b = await repositoryOfNewUser();
+    const { conversation } = ok(await b.repository.reserve(question({ subject })));
+
+    await expect(a.repository.listConversations()).resolves.toEqual([]);
+    await expect(a.repository.getConversation(conversation.id, NOW)).resolves.toBeNull();
+    await expect(
+      a.repository.reserve(question({ conversationId: conversation.id, subject })),
+    ).resolves.toEqual({ status: "not_found" });
+    await expect(a.repository.deleteConversation(conversation.id)).resolves.toBe(false);
+    await expect(b.repository.listConversations()).resolves.toHaveLength(1);
+  });
+});
+
 describe("ChatRepository: operation subjects", () => {
   it.each([
     { kind: "held_operation" as const, ticker: "PETR4", id: "operation-1" },
     { kind: "suggestion" as const, ticker: "PETR4", id: "suggestion-1" },
+    { kind: "option" as const, ticker: "PETRA40" },
     draftSubject(100),
   ])("stores a $kind and reads it back", async (subject) => {
     const { repository } = await repositoryOfNewUser();

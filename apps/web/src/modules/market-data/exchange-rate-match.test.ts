@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { exchangeRateHref, matchExchangeRates } from "./exchange-rate-match";
+import {
+  exchangeRateHref,
+  exchangeRatePairCode,
+  isExchangeRatePair,
+  matchExchangeRates,
+} from "./exchange-rate-match";
+
+describe("exchange rate pairs", () => {
+  it.each(["USDBRL", "EURBRL"])("knows %s", (ticker) => {
+    expect(isExchangeRatePair(ticker)).toBe(true);
+  });
+
+  it.each(["GBPBRL", "PETR4", "usdbrl", ""])("does not know %s", (ticker) => {
+    expect(isExchangeRatePair(ticker)).toBe(false);
+  });
+
+  it("writes a pair as two currency codes", () => {
+    expect(exchangeRatePairCode("USDBRL")).toBe("USD/BRL");
+  });
+});
 
 describe("matchExchangeRates", () => {
   it("matches the pair code by prefix, case-insensitively", () => {

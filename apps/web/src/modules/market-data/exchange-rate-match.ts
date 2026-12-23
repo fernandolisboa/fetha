@@ -20,6 +20,14 @@ function normalize(value: string): string {
   return stripDiacritics(value).toLowerCase().trim();
 }
 
+export function isExchangeRatePair(ticker: string): ticker is ExchangeRatePair {
+  return (exchangeRatePairValues as readonly string[]).includes(ticker);
+}
+
+export function exchangeRatePairCode(pair: string): string {
+  return `${pair.slice(0, 3)}/${pair.slice(3)}`;
+}
+
 export function exchangeRateHref(pair: ExchangeRatePair): string {
   return `/cambio/${pair}`;
 }

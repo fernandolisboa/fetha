@@ -41,6 +41,7 @@ async function load(subject: ChatToolContext["subject"]): Promise<OperationSubje
   switch (subject.kind) {
     case "asset":
     case "option":
+    case "exchange_rate":
       return null;
     case "held_operation": {
       const held = await getMyHeldOperation(subject.id);

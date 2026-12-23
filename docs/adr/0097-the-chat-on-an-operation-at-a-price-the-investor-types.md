@@ -90,3 +90,8 @@ decision recorded from the chat points back to the conversation.
   under the reply shows which price was used.
 - An estimate assumes the volatility did not move.
 - Research idea cards and backtests have no chat button.
+
+## Amendment (2026-12-23, ADR-0099)
+
+The subject state of section 1 is no longer only an operation's: a conversation on an exchange rate
+keeps the newest PTAX there, and its facts are left out once that changes.

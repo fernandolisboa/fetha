@@ -8,7 +8,8 @@ import type { StoredWebSource } from "./stored-web";
 
 // Client-safe view types shared by the panel, the actions and the route (docs/adr/0095).
 
-export const chatMarketSubjectKinds = ["asset", "option"] as const;
+// Named by ticker; an exchange rate's ticker is its pair ("USDBRL").
+export const chatMarketSubjectKinds = ["asset", "option", "exchange_rate"] as const;
 // Kept somewhere, and named by the id its own module gives it.
 export const chatStoredSubjectKinds = [
   "held_operation",
@@ -45,6 +46,7 @@ export const chatToolNames = [
   "read_chart_readings",
   "read_operation",
   "compare_operation",
+  "read_exchange_rate",
 ] as const;
 export type ChatToolName = (typeof chatToolNames)[number];
 

@@ -1,8 +1,10 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   analysisFactsSchema,
+  decimalStringSchema,
   riskProfileSchema,
+  sessionDateSchema,
   tickerSchema,
   type RiskProfile,
 } from "@fetha/contracts";
@@ -14,9 +16,11 @@ import type { CurrentUser } from "@/modules/auth";
 import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
+import { upsertExchangeRates } from "@/modules/market-data/repositories/exchange-rate-repository";
 import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
 import {
   candles,
+  exchangeRates,
   optionDailyPrices,
   optionSeries,
   tradingSessions,
@@ -53,6 +57,7 @@ const UNDERLYING = tickerSchema.parse(`ZCT${suffix}3`);
 const CALL_LOW = tickerSchema.parse(`ZCT${suffix}A30`);
 const CALL_HIGH = tickerSchema.parse(`ZCT${suffix}A32`);
 const DAY_MS = 24 * 60 * 60 * 1000;
+const RATE_DATE = "2099-12-18";
 
 function businessDaysAround(now: Date, past: number, future: number): string[] {
   return Array.from({ length: past + future + 1 }, (_, index) => {
@@ -178,6 +183,14 @@ beforeAll(async () => {
 
   tight = await newUser("tight", "0.000001");
   loose = await newUser("loose", "1");
+  await upsertExchangeRates(db, [
+    {
+      pair: "USDBRL",
+      date: sessionDateSchema.parse(RATE_DATE),
+      asOf: `${RATE_DATE}T16:00:00.000Z` as never,
+      rate: decimalStringSchema.parse("5.4321"),
+    },
+  ]);
 }, 120_000);
 
 afterAll(async () => {
@@ -188,6 +201,9 @@ afterAll(async () => {
     .where(inArray(optionDailyPrices.ticker, [CALL_LOW, CALL_HIGH]));
   await db.delete(optionSeries).where(eq(optionSeries.underlying, UNDERLYING));
   await db.delete(candles).where(eq(candles.ticker, UNDERLYING));
+  await db
+    .delete(exchangeRates)
+    .where(and(eq(exchangeRates.pair, "USDBRL"), eq(exchangeRates.date, RATE_DATE)));
   if (seededSessions.length > 0) {
     await db.delete(tradingSessions).where(inArray(tradingSessions.date, seededSessions));
   }
@@ -243,6 +259,7 @@ const EVERY_CALL: [ChatToolName, unknown][] = [
   ["read_filings_and_news", { ticker: UNDERLYING }],
   ["read_fundamentals", { ticker: UNDERLYING }],
   ["read_chart_readings", { ticker: UNDERLYING }],
+  ["read_exchange_rate", { pair: "USDBRL", period: "last_20" }],
 ];
 
 async function rowCounts(): Promise<Record<string, string>> {

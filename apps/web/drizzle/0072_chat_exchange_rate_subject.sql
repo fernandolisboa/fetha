@@ -1,0 +1,2 @@
+ALTER TABLE "chat_conversations" DROP CONSTRAINT "chat_conversations_subject_kind_check";--> statement-breakpoint
+ALTER TABLE "chat_conversations" ADD CONSTRAINT "chat_conversations_subject_kind_check" CHECK ("chat_conversations"."subject_kind" in ('asset', 'option', 'exchange_rate', 'held_operation', 'contemplated_operation', 'suggestion', 'draft_operation'));

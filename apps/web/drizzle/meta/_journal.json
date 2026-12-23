@@ -505,6 +505,13 @@
       "when": 1797983508120,
       "tag": "0071_chat_web_search",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797988398362,
+      "tag": "0072_chat_exchange_rate_subject",
+      "breakpoints": true
     }
   ]
 }

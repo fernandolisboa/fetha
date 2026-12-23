@@ -202,3 +202,35 @@ describe("askChatQuestion", () => {
     });
   });
 });
+
+describe("readChatStream on an exchange rate", () => {
+  it("reads the subject, the progress of its tool and the read behind the answer", async () => {
+    const events: ChatStreamEvent[] = [];
+    const sent = [
+      {
+        type: "accepted",
+        conversation: { ...conversation, subject: { kind: "exchange_rate", ticker: "USDBRL" } },
+        exchangeId: "e1",
+      },
+      { type: "progress", step: "read_exchange_rate", ticker: "USDBRL" },
+      {
+        ...settled,
+        exchange: {
+          ...settled.exchange,
+          state: {
+            ...settled.exchange.state,
+            reads: [{ tool: "read_exchange_rate", ticker: "USDBRL" }],
+          },
+        },
+      },
+    ];
+    await readChatStream(
+      streamOf([new TextEncoder().encode(sent.map((line) => JSON.stringify(line)).join("\n"))]),
+      (event) => events.push(event),
+    );
+    expect(events).toHaveLength(3);
+    expect(events[0]).toMatchObject({
+      conversation: { subject: { kind: "exchange_rate", ticker: "USDBRL" } },
+    });
+  });
+});

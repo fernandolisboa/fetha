@@ -17,8 +17,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-import { t, type ChatNoticeCode } from "../strings";
-import { MAX_QUESTION_CHARS, MAX_WEB_SEARCHES } from "../types";
+import { subjectLabel, t, type ChatNoticeCode } from "../strings";
+import { chatMarketSubjectKinds, MAX_QUESTION_CHARS, MAX_WEB_SEARCHES } from "../types";
 import { isSubmitKey } from "./submit-key";
 import type { Chat } from "./use-chat";
 
@@ -151,8 +151,8 @@ export function ChatComposer({
         aria-describedby={`${id}-hint`}
         aria-invalid={length > MAX_QUESTION_CHARS}
         placeholder={
-          state.subject.kind === "asset" || state.subject.kind === "option"
-            ? t.composer.placeholder(state.subject.ticker)
+          chatMarketSubjectKinds.some((kind) => kind === state.subject.kind)
+            ? t.composer.placeholder(subjectLabel(state.subject))
             : t.composer.operationPlaceholder
         }
         className="max-h-40 min-h-14 resize-none"

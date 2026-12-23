@@ -6,6 +6,7 @@ describe("subjectKey", () => {
   it("names a market subject and a draft by their ticker", () => {
     expect(subjectKey({ kind: "asset", ticker: "PETR4" })).toBe("asset:PETR4");
     expect(subjectKey({ kind: "option", ticker: "PETRI512" })).toBe("option:PETRI512");
+    expect(subjectKey({ kind: "exchange_rate", ticker: "USDBRL" })).toBe("exchange_rate:USDBRL");
     expect(
       subjectKey({ kind: "draft_operation", ticker: "PETR4", draft: { legs: [], recipeId: null } }),
     ).toBe("draft_operation:PETR4");

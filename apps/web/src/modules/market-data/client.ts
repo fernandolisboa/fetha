@@ -11,6 +11,8 @@ export {
 } from "./close-freshness";
 export {
   exchangeRateHref,
+  exchangeRatePairCode,
+  isExchangeRatePair,
   matchExchangeRates,
   type ExchangeRateSearchHit,
 } from "./exchange-rate-match";

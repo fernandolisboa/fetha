@@ -65,7 +65,8 @@ export interface ChatSubjectData {
   // As the server read it, and what the model is told of it.
   subject: ChatSubject;
   facts: ChatSubjectFacts;
-  // What the tools would read about an operation now, as a digest; null for an asset or option.
+  // What the facts depend on besides the market's close: a digest of an operation's legs, the
+  // newest rate of an exchange rate; null for an asset or option.
   state: string | null;
   // The newest session in the market.
   newestClose: SessionDate | null;
@@ -288,8 +289,8 @@ function lastSourceNumber(history: readonly PastAnsweredExchange[]): number {
 
 function progressTicker(input: unknown): string | null {
   if (typeof input !== "object" || input === null) return null;
-  const { ticker, underlying } = input as Record<string, unknown>;
-  const parsed = tickerSchema.safeParse(ticker ?? underlying);
+  const { ticker, underlying, pair } = input as Record<string, unknown>;
+  const parsed = tickerSchema.safeParse(ticker ?? underlying ?? pair);
   return parsed.success ? parsed.data : null;
 }
 

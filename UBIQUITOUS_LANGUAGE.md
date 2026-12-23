@@ -1110,10 +1110,10 @@ never scored and no analysis.
 _Avoid_: thread, session (a trading day), chat log
 
 **Conversation subject**:
-What a conversation is about: an asset, an option, a held operation, a contemplated operation (a
-saved plan is one), a suggestion or a draft operation (ADR-0097). The first two are named by ticker,
-the next three by the id their own module gives them, read again at every question; a conversation
-keeps its subject.
+What a conversation is about: an asset, an option, an exchange rate (ADR-0099), a held operation, a
+contemplated operation (a saved plan is one), a suggestion or a draft operation (ADR-0097). The first
+three are named by ticker (an exchange rate's is its pair, `USDBRL`), the next three by the id their
+own module gives them, read again at every question; a conversation keeps its subject.
 _Avoid_: context (the block a question carries), topic, object
 
 **Draft operation as subject** (pt-BR: _Operação na tela_):

@@ -4,21 +4,26 @@ import { sessionDateSchema, tickerSchema, type Ticker } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
-import { latestCandle, latestIngestedSession, optionSeriesDetail } from "@/modules/market-data";
+import {
+  isExchangeRatePair,
+  latestCandle,
+  latestExchangeRate,
+  latestIngestedSession,
+  optionSeriesDetail,
+} from "@/modules/market-data";
 import { getMyHeldOperation, getMyOperation } from "@/modules/portfolio";
 import { getSuggestion } from "@/modules/radar";
 
 import type { ChatSubjectData } from "./chat-service";
 import { isOperationNotFound } from "./tools/operation-subject";
 import { resolveLegs } from "./tools/resolve-legs";
-import type { ChatSubject } from "./types";
+import { chatMarketSubjectKinds, type ChatSubject } from "./types";
 
 type StoredSubject = Extract<ChatSubject, { id: string }>;
 
 interface Found {
   underlying: string;
-  // What the tools read about an operation; null for an asset or an option.
-  operation: { legs: readonly StateLeg[]; recipeId: string | null } | null;
+  state: ChatSubjectData["state"];
 }
 
 interface StateLeg {
@@ -29,12 +34,27 @@ interface StateLeg {
   entryPrice?: string;
 }
 
-const market = (underlying: string): Found => ({ underlying, operation: null });
+// Independent of the order the legs come in.
+function stateOf(legs: readonly StateLeg[], recipeId: string | null): string {
+  const rows = legs
+    .map(({ role, side, ticker, quantity, entryPrice }) =>
+      JSON.stringify([role, side, ticker, quantity, entryPrice ?? null]),
+    )
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([rows, recipeId]))
+    .digest("hex");
+}
+
+const market = (underlying: string, state: Found["state"] = null): Found => ({
+  underlying,
+  state,
+});
 const operationOn = (
   underlying: string,
   legs: readonly StateLeg[],
   recipeId: string | null = null,
-): Found => ({ underlying, operation: { legs, recipeId } });
+): Found => ({ underlying, state: stateOf(legs, recipeId) });
 
 async function storedOperation({ kind, id }: StoredSubject): Promise<Found | null> {
   if (id.includes("\u0000")) return null;
@@ -75,6 +95,11 @@ async function find(
       const series = await optionSeriesDetail(db, ticker, todaySaoPauloDate(now), 1);
       return series ? market(series.underlying) : null;
     }
+    // The rate is the state: a newer or revised PTAX can arrive with no new market close.
+    case "exchange_rate": {
+      const latest = isExchangeRatePair(ticker) ? await latestExchangeRate(db, ticker) : undefined;
+      return latest ? market(ticker, `${latest.date}|${latest.rate}`) : null;
+    }
     case "draft_operation": {
       const { legs, recipeId } = subject.draft;
       if (legs.length === 0 || !(await latestCandle(db, ticker))) return null;
@@ -90,25 +115,14 @@ async function find(
   }
 }
 
-// Independent of the order the legs come in.
-function stateOf({ legs, recipeId }: NonNullable<Found["operation"]>): string {
-  const rows = legs
-    .map(({ role, side, ticker, quantity, entryPrice }) =>
-      JSON.stringify([role, side, ticker, quantity, entryPrice ?? null]),
-    )
-    .sort();
-  return createHash("sha256")
-    .update(JSON.stringify([rows, recipeId]))
-    .digest("hex");
-}
-
 function normalized(subject: ChatSubject, underlying: Ticker): ChatSubject {
   return subject.kind === "option" ? subject : { ...subject, ticker: underlying };
 }
 
 // Null when Fetha does not know the object, or it is not the user's: an asset (or index) with no
-// candle, a series never listed, an operation closed since, a draft leg that is not listed under
-// its underlying. Operations are read through the modules that take the user from the session.
+// candle, a series never listed, a pair with no rate, an operation closed since, a draft leg that
+// is not listed under its underlying. Operations are read through the modules that take the user
+// from the session.
 export async function readChatSubject(
   db: Database,
   subject: ChatSubject,
@@ -126,10 +140,10 @@ export async function readChatSubject(
     subject: normalized(subject, underlying),
     facts: {
       kind: subject.kind,
-      ticker: subject.kind === "asset" || subject.kind === "option" ? ticker.data : null,
+      ticker: chatMarketSubjectKinds.some((kind) => kind === subject.kind) ? ticker.data : null,
       underlying,
     },
-    state: found.operation && stateOf(found.operation),
+    state: found.state,
     newestClose: newest === null ? null : sessionDateSchema.parse(newest),
   };
 }

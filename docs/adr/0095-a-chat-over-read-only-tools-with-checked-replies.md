@@ -151,3 +151,9 @@ A user may turn web search on for a question. One more tool is then offered, out
 prefix, and it runs as a separate call behind a query gate; the figure check also accepts a figure
 of a web source marked on its line; `chat_exchanges` and `chat_usage` hold the searches. With the
 switch off, this ADR applies as written. See docs/adr/0098.
+
+## Amendment (2026-12-23, ADR-0099)
+
+The closed list of section 4 gains `read_exchange_rate`, offered in every conversation, and the
+exchange-rate pages gain a subject named by its pair. Such a conversation also leaves its facts out
+once the newest PTAX changes. See docs/adr/0099.

@@ -103,3 +103,4 @@ supersedes or amends them and says so.
 | 0096 | Chart readings: read nightly over the 100 most traded tickers, drawn live, always shown with their record (#454, amends 0045, 0095)                                         |
 | 0097 | The chat on an operation, at a price the investor types (#455, amends 0057, 0095)                                                                                           |
 | 0098 | Optional web search in the chat: a separate call behind a query gate, quoted by source (#456, amends 0009, 0095)                                                            |
+| 0099 | The chat on an exchange rate, over the PTAX series (#463, amends 0095, 0097)                                                                                                |
