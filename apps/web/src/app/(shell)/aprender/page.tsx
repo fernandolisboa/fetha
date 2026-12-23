@@ -5,9 +5,11 @@ import {
   ContinueCard,
   getMyLessonsOverview,
   LessonGroupSection,
+  lessonsViewOf,
   LevelSection,
   moduleHrefForTopic,
   t,
+  TechniquesView,
   ViewSwitch,
   type LessonsView,
 } from "@/modules/learning";
@@ -20,26 +22,12 @@ function columns<T>(items: readonly T[]): [T[], T[]] {
   return [items.slice(0, half), items.slice(half)];
 }
 
-export default async function LearnPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  await requireUser();
-  const params = await searchParams;
-  const view: LessonsView =
-    params.ver === "temas" ? "temas" : params.ver === "estruturas" ? "estruturas" : "jornada";
-
+async function LessonViews({ view }: { view: Exclude<LessonsView, "tecnicas"> }) {
   const { progress, jornadaGroups, temasGroups, estruturasGroups, recommended } =
     await getMyLessonsOverview();
 
   return (
-    <div className="flex flex-col gap-8 px-5 py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader overline={t.overline} headline={t.headline} />
-        <ViewSwitch view={view} />
-      </div>
-
+    <>
       <ContinueCard lesson={recommended} />
 
       {view === "jornada" ? (
@@ -77,6 +65,26 @@ export default async function LearnPage({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export default async function LearnPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await requireUser();
+  const view = lessonsViewOf((await searchParams).ver);
+
+  return (
+    <div className="flex flex-col gap-8 px-5 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader overline={t.overline} headline={t.headline} />
+        <ViewSwitch view={view} />
+      </div>
+
+      {view === "tecnicas" ? <TechniquesView /> : <LessonViews view={view} />}
     </div>
   );
 }

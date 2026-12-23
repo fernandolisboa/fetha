@@ -8,6 +8,7 @@ const en = {
     jornada: "Journey",
     temas: "Topics",
     estruturas: "Structures",
+    tecnicas: "Techniques",
   },
   continueCard: {
     title: "Continue",
@@ -21,6 +22,33 @@ const en = {
   lessonMinutes: (minutes: number) => `${String(minutes)} min`,
   lessonList: {
     title: "Lessons",
+  },
+  techniques: {
+    intro: (computed: number, total: number) =>
+      `Fetha computes ${String(computed)} of the ${String(total)} techniques on this list. The ones marked “Coming soon” are next.`,
+    columns: {
+      technique: "Technique",
+      howItWorks: "How it works",
+      inFetha: "In Fetha",
+      evidence: "What it has shown",
+    },
+    markets: {
+      stocks: "Stocks",
+      options: "Options",
+      "exchange-rates": "Dollar and euro",
+      forex: "Forex",
+    },
+    notComputed: "Not computed",
+    seeLesson: "See the lesson",
+    seeLessonOf: (technique: string) => `See the lesson: ${technique}`,
+    opensAnotherSite: (source: string) => `${source} (opens another site)`,
+    note: {
+      title: "How to read “What it has shown”",
+      paragraphs: [
+        "“No difference” means that, after the signal, the price went the expected way as often as on an ordinary day. The signal still helps you get your bearings, choose strikes and decide where to give up on the operation.",
+        "The measurements on B3 and on PTAX are Fetha's own. The others come from the studies linked on each row.",
+      ],
+    },
   },
   quiz: {
     title: "Quiz",
@@ -50,6 +78,7 @@ const ptBR = {
     jornada: "Jornada",
     temas: "Temas",
     estruturas: "Estruturas",
+    tecnicas: "Técnicas",
   },
   continueCard: {
     title: "Continuar",
@@ -63,6 +92,33 @@ const ptBR = {
   lessonMinutes: (minutes: number) => `${String(minutes)} min`,
   lessonList: {
     title: "Lições",
+  },
+  techniques: {
+    intro: (computed: number, total: number) =>
+      `O Fetha calcula ${String(computed)} das ${String(total)} técnicas desta lista. As marcadas com “Em breve” são as próximas.`,
+    columns: {
+      technique: "Técnica",
+      howItWorks: "Como funciona",
+      inFetha: "No Fetha",
+      evidence: "O que já se mostrou",
+    },
+    markets: {
+      stocks: "Ações",
+      options: "Opções",
+      "exchange-rates": "Dólar e euro",
+      forex: "Forex",
+    },
+    notComputed: "Não calcula",
+    seeLesson: "Ver a lição",
+    seeLessonOf: (technique: string) => `Ver a lição: ${technique}`,
+    opensAnotherSite: (source: string) => `${source} (abre outro site)`,
+    note: {
+      title: "Como ler “O que já se mostrou”",
+      paragraphs: [
+        "“Sem diferença” quer dizer que, depois do sinal, o preço foi para o lado esperado tantas vezes quanto em um dia comum. O sinal ainda serve para se situar, escolher strikes e definir onde desistir da operação.",
+        "As medições na B3 e na PTAX são do próprio Fetha. As outras vêm dos estudos ligados em cada linha.",
+      ],
+    },
   },
   quiz: {
     title: "Quiz",
