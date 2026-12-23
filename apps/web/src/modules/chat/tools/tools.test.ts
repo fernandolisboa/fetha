@@ -24,6 +24,7 @@ import { chatToolNames } from "../types";
 import type { ChatToolOutcome } from "./tool";
 
 const market = vi.hoisted(() => ({
+  readDollarValuation: vi.fn(),
   latestCandle: vi.fn(),
   loadCandleSeries: vi.fn(),
   loadCandleView: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-reading")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-sentences")),
+  ...(await vi.importActual("@/modules/market-data/exchange-rate-valuation-sentences")),
   ...(await vi.importActual("@/modules/market-data/strings")),
   ...(await vi.importActual("@/modules/market-data/expected-range-sentences")),
   expectedRangePriceText: (
@@ -160,6 +162,14 @@ const { recordSentences, t: strengthStrings } = await import("@/modules/relative
 const { thirdPartyText, clipped } = await import("./shared");
 const { NO_EXCHANGE_RATE, NO_RATE_IN_PERIOD } = await import("./read-exchange-rate");
 const { exchangeRateReadingFacts } = await import("./exchange-rate-reading-facts");
+const { exchangeRateValuationFacts } = await import("./exchange-rate-valuation-facts");
+const {
+  valuation: dollarValuation,
+  realReading,
+  recentStanding,
+} = await vi.importActual<typeof import("@/modules/market-data/valuation.fixtures")>(
+  "@/modules/market-data/valuation.fixtures",
+);
 const { NO_INDEX_RANGE } = await import("./read-expected-range");
 const { aheadSessions, expectedRange, implied } = await vi.importActual<
   typeof import("@/modules/market-data/expected-range.fixtures")
@@ -1324,6 +1334,7 @@ describe("read_exchange_rate", () => {
 
     expect(facts(outcome)).toEqual({
       ...exchangeRateReadingFacts(await readExchangeRates(series, context.now), "USDBRL"),
+      ...exchangeRateValuationFacts(null, "USDBRL"),
       pair: "USD/BRL",
       rateKind:
         "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
@@ -1412,6 +1423,78 @@ describe("read_exchange_rate", () => {
       "Invalid input for this tool. Follow its input schema.",
     );
     expect(market.exchangeRateSeries).not.toHaveBeenCalled();
+  });
+});
+
+describe("read_exchange_rate's valuation of the dollar", () => {
+  const rows = [
+    {
+      pair: "USDBRL",
+      date: sessionDateSchema.parse("2026-12-21"),
+      asOf: new Date("2026-12-21T16:00:00.000Z"),
+      rate: decimalStringSchema.parse("5.656800"),
+    },
+  ];
+  const read = async (pair: string) => {
+    market.exchangeRateSeries.mockResolvedValue(rows.map((row) => ({ ...row, pair })));
+    return facts(await tool("read_exchange_rate").run(context, { pair, period: "last_20" }));
+  };
+
+  it("gives the panel's sentences with every period named by its months", async () => {
+    market.readDollarValuation.mockResolvedValue(dollarValuation);
+
+    const { valuation } = await read("USDBRL");
+
+    expect(market.readDollarValuation).toHaveBeenCalledWith(context.db, rows, context.now);
+    const said = leaves(valuation ?? "").join("\n");
+    for (const expected of [
+      "Caro em relação ao próprio histórico",
+      "85% dos meses desde janeiro de 1999",
+      "De outubro de 2016 a setembro de 2026, também",
+      "A média de janeiro de 1999 a setembro de 2026, em dinheiro de setembro de 2026, é R$ 4,41.",
+      "Mais alto: R$ 7,39 em outubro de 2002.",
+      "Para empatar, o dólar precisa subir 8,98% e chegar a R$ 6,16.",
+      "Pelas taxas de 22/12/2026",
+      "Caro não quer dizer que vai cair.",
+    ]) {
+      expect(said.replaceAll("\u00a0", " ")).toContain(expected);
+    }
+    expect(said).not.toMatch(/últimos \d+ anos/);
+  });
+
+  it.each([
+    ["the longest words", { ...realReading, recent: recentStanding({ verdict: "cheap" }) }],
+    ["no index", null],
+  ])("builds quotable facts with %s", async (_, real) => {
+    market.readDollarValuation.mockResolvedValue({
+      ...dollarValuation,
+      real,
+      missing: real ? null : "no_index",
+    });
+
+    const said = await read("USDBRL");
+    const reply = leaves(said).join("\n");
+
+    expect(
+      checkReply({ reply, trusted: { known: [], replayed: [], read: [said] }, sources: [] }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("says in the facts when the rates or the calculation are missing", async () => {
+    market.readDollarValuation.mockResolvedValue({ ...dollarValuation, interest: null });
+    expect(JSON.stringify((await read("USDBRL")).valuation)).toContain(
+      "Sem as taxas de juros atualizadas",
+    );
+
+    market.readDollarValuation.mockResolvedValue(null);
+    expect((await read("USDBRL")).valuation).toBe("Não foi possível fazer essa conta agora.");
+  });
+
+  it("is of the dollar only, and reads nothing for the euro", async () => {
+    const said = await read("EURBRL");
+
+    expect(market.readDollarValuation).not.toHaveBeenCalled();
+    expect(said.valuation).toBe("A Fetha mede se uma moeda está cara ou barata só para o dólar.");
   });
 });
 

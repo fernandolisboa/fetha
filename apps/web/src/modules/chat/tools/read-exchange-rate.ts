@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 
 import { formatExchangeRateBRL } from "@/lib/format/brl";
-import { formatSessionDate } from "@/lib/format/date-time";
+import { formatMonth, formatSessionDate } from "@/lib/format/date-time";
 import { MINUS_SIGN } from "@/lib/format/minor-units";
 import { sampleEvenly } from "@/lib/sample-evenly";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
@@ -11,10 +11,12 @@ import {
   exchangeRatePairCode,
   exchangeRatePairSchema,
   exchangeRateSeries,
+  readDollarValuation,
   readExchangeRates,
 } from "@/modules/market-data";
 
 import { exchangeRateReadingFacts } from "./exchange-rate-reading-facts";
+import { exchangeRateValuationFacts } from "./exchange-rate-valuation-facts";
 import {
   calendarBounds,
   exchangeRatePeriods,
@@ -31,19 +33,13 @@ export const NO_RATE_IN_PERIOD =
 
 const MAX_POINTS = 40;
 
-const monthFormatter = new Intl.DateTimeFormat("pt-BR", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 // Named by its own month or year, never "this month": facts are replayed to later questions,
 // which can come after the month turned with no new PTAX (docs/adr/0099 section 3).
 function periodLabel(period: ExchangeRatePeriod, today: SessionDate): string {
   switch (period) {
     case "month_to_date":
     case "previous_month":
-      return monthFormatter.format(new Date(calendarBounds(period, today)[0]));
+      return formatMonth(calendarBounds(period, today)[0]);
     case "year_to_date":
       return `ano de ${today.slice(0, 4)}`;
     case "last_20":
@@ -78,8 +74,9 @@ export const readExchangeRateTool = defineTool({
     "the highest and lowest daily rate with dates and sampled rates. It also gives, always for " +
     "the latest rate whatever the period, the 20, 50 and 200 rate simple moving averages, the " +
     "trend they show, the supports and resistances of the last 120 rates and how these rules " +
-    "fared since 1999; it computes no other indicator, and how far the rate usually goes ahead " +
-    "is read_expected_range. The PTAX is the Central " +
+    "fared since 1999. For the dollar it also says whether it is expensive against its real " +
+    "exchange rate and what it must do in 12 months to tie with the CDI. It computes no other " +
+    "indicator, and how far the rate usually goes ahead is read_expected_range. The PTAX is the Central " +
     "Bank's daily reference rate, not a market close. It holds only these two pairs, with no " +
     "intraday high, low or volume. Available whatever is on the screen.",
   schema: z.strictObject({
@@ -115,6 +112,10 @@ export const readExchangeRateTool = defineTool({
       lowest: point(lowest),
       sampledRates: sampleEvenly(rates, MAX_POINTS).map(point),
       ...exchangeRateReadingFacts(await readExchangeRates(series, now), pair),
+      ...exchangeRateValuationFacts(
+        pair === "USDBRL" ? await readDollarValuation(db, series, now) : null,
+        pair,
+      ),
     });
   },
 });
