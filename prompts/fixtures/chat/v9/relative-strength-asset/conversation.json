@@ -1,0 +1,44 @@
+{
+  "subject": {
+    "kind": "asset",
+    "ticker": "PETR4",
+    "underlying": "PETR4"
+  },
+  "today": "23/12/2026",
+  "newestClose": "22/12/2026",
+  "history": [],
+  "question": "PETR4 está forte? Melhor que as outras?",
+  "toolFacts": [
+    {
+      "ticker": "PETR4",
+      "rankingSession": "22/12/2026",
+      "standing": [
+        "PETR4 subiu 34,2% entre 15/12/2025 e 23/11/2026.",
+        "Está em 12º lugar entre 96 ações, no terço das mais fortes.",
+        "A ação do meio da lista subiu 8,1% no mesmo período."
+      ],
+      "record": [
+        "De 1999 a 2026, no mês seguinte, o terço das mais fortes rendeu em média 0,37 ponto percentual a mais que a média das ações comparadas, e o das mais fracas, 0,47 ponto a menos.",
+        "Isso vale para um grupo, não para uma ação: uma ação do terço das mais fortes ficou na metade que mais rendeu no mês seguinte em 51% das vezes, quase cara ou coroa.",
+        "Costuma falhar quando a bolsa se recupera de uma queda forte: em 2009 e em 2016, as mais fracas foram as que mais subiram.",
+        "Olhando só de 2017 para cá, a diferença entre os grupos é parecida, mas não dá para separá-la do acaso.",
+        "Medido no Fetha com preços da B3, sem dividendos, custos nem impostos."
+      ],
+      "returnsFrom": "15/12/2025",
+      "returnsTo": "23/11/2026",
+      "tenStrongest": [
+        {
+          "ticker": "AAAA3",
+          "return": "+90,0%"
+        }
+      ],
+      "tenWeakestWorstFirst": [
+        {
+          "ticker": "ZZZZ3",
+          "return": "−40,5%"
+        }
+      ]
+    }
+  ],
+  "reply": "PETR4 subiu 34,2% entre 15/12/2025 e 23/11/2026 e está em 12º lugar entre 96 ações, no terço das mais fortes. A ação do meio da lista subiu 8,1%.\n\nIsso não é uma previsão para PETR4. A vantagem que medi é de um grupo: de 1999 a 2026, o terço das mais fortes rendeu em média 0,37 ponto percentual a mais, no mês seguinte. Para uma ação sozinha é quase cara ou coroa: 51% das vezes. E a técnica falhou em 2009 e em 2016."
+}
