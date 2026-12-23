@@ -22,3 +22,4 @@ export { evaluatePlanSignals, type EvaluatePlanSignalsOutcome } from "./evaluate
 export { getMyPlanSignals, type PlanSignalListEntry } from "./plan-signals-queries";
 export { PlanSignalsPanel } from "./components/plan-signals-panel";
 export { planRulesFor } from "./plan-rules-for";
+export { PLAN_MIN_SESSIONS_AHEAD } from "./plan-selection";

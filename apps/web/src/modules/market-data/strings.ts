@@ -123,6 +123,29 @@ const en = {
       volatilityUnavailable: "Not enough data to solve the implied volatility on these sessions.",
     },
   },
+  closingChain: {
+    title: (ticker: string) => `${ticker} options`,
+    subtitle: (ticker: string, close: string, session: string) =>
+      `${ticker} closed at ${close} on ${session}. Every price is from that session.`,
+    expiryLabel: "Expiry",
+    expiresIn: (date: string, sessions: number) =>
+      `Expires ${date}, ${sessions === 1 ? "1 session" : `${String(sessions)} sessions`} ahead.`,
+    call: "Call",
+    strike: "Strike",
+    put: "Put",
+    nearest: "nearest the close",
+    noTrade: "did not trade",
+    openSeries: (series: string, right: string, strike: string, price: string) =>
+      `${series}, ${right} strike ${strike}, ${price}`,
+    footnote:
+      "Click a price to open its series. Only strikes that traded in the session are listed; the highlighted one is nearest the close, and a dash means that side did not trade.",
+    registryBehind: (date: string) =>
+      `B3's list of series stopped updating on ${date}: series created since then are missing here.`,
+    notListed: (ticker: string) => `${ticker} has no listed options.`,
+    noTrades: (ticker: string, session: string) =>
+      `No monthly option on ${ticker} traded on ${session}.`,
+    fullList: "Search every series in the builder",
+  },
   exchangeRate: {
     overline: "Exchange rate",
     pairLabel: { USDBRL: "Dollar", EURBRL: "Euro" },
@@ -317,6 +340,31 @@ const ptBR = {
       volatilityUnavailable:
         "Não há dados suficientes para calcular a volatilidade implícita nestes pregões.",
     },
+  },
+  closingChain: {
+    title: (ticker: string) => `Opções de ${ticker}`,
+    subtitle: (ticker: string, close: string, session: string) =>
+      `${ticker} fechou a ${close} em ${session}. Todos os preços são desse pregão.`,
+    expiryLabel: "Vencimento",
+    expiresIn: (date: string, sessions: number) =>
+      sessions === 1
+        ? `Vence em ${date}, no próximo pregão.`
+        : `Vence em ${date}, daqui a ${String(sessions)} pregões.`,
+    call: "Call",
+    strike: "Strike",
+    put: "Put",
+    nearest: "mais perto do fechamento",
+    noTrade: "sem negócio",
+    openSeries: (series: string, right: string, strike: string, price: string) =>
+      `${series}, ${right} strike ${strike}, ${price}`,
+    footnote:
+      "Clique em um preço para abrir a série. Só aparecem strikes que negociaram no pregão; o destacado é o mais perto do fechamento, e o traço indica o lado sem negócio.",
+    registryBehind: (date: string) =>
+      `A lista de séries da B3 parou de atualizar em ${date}: séries criadas depois disso não aparecem aqui.`,
+    notListed: (ticker: string) => `Não há opções listadas de ${ticker}.`,
+    noTrades: (ticker: string, session: string) =>
+      `Nenhuma opção mensal de ${ticker} teve negócio em ${session}.`,
+    fullList: "Buscar todas as séries no montador",
   },
   exchangeRate: {
     overline: "Câmbio",

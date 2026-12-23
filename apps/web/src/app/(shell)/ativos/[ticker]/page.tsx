@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { candleForms, chartReadingKinds, type CandleForm } from "@fetha/engine";
@@ -22,6 +23,8 @@ import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
   CandleFormToggle,
+  ClosingChainPanel,
+  ClosingChainSkeleton,
   CompanyFilingsList,
   companyFilingsForInstrument,
   isMarketIndex,
@@ -31,7 +34,7 @@ import {
   RateLineChart,
   t,
 } from "@/modules/market-data";
-import { PlanPanel } from "@/modules/plans";
+import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
 import { RecipePanel } from "@/modules/recipes";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
@@ -229,15 +232,30 @@ export default async function InstrumentPage({
               </>
             )}
           </div>
-          <div data-tour="asset-next-steps">
-            <Panel title={watchlistStrings.nextSteps.title}>
-              <AssetNextSteps
-                ticker={ticker}
-                onWatchlist={onWatchlist}
-                hasActiveStrategy={hasActiveStrategy}
-                isIndex={isIndex}
-              />
-            </Panel>
+          <div className="flex min-w-0 flex-col gap-[14px]">
+            <div data-tour="asset-next-steps">
+              <Panel title={watchlistStrings.nextSteps.title}>
+                <AssetNextSteps
+                  ticker={ticker}
+                  onWatchlist={onWatchlist}
+                  hasActiveStrategy={hasActiveStrategy}
+                  isIndex={isIndex}
+                />
+              </Panel>
+            </div>
+            {lastClose && !isIndex && (
+              <div id="opcoes" className="scroll-mt-16">
+                <Panel title={t.closingChain.title(ticker)}>
+                  <Suspense fallback={<ClosingChainSkeleton />}>
+                    <ClosingChainPanel
+                      ticker={ticker}
+                      lastClose={lastClose}
+                      minSessionsAhead={PLAN_MIN_SESSIONS_AHEAD}
+                    />
+                  </Suspense>
+                </Panel>
+              </div>
+            )}
           </div>
         </div>
       </div>
