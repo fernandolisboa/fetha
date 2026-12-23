@@ -35,6 +35,24 @@ export {
   type TopicId,
 } from "./lesson-catalog";
 export {
+  techniqueCatalogSchema,
+  techniqueGroupEntrySchema,
+  techniqueGroupIds,
+  techniqueGroupIdSchema,
+  techniqueMarkets,
+  techniqueMarketSchema,
+  techniqueSchema,
+  techniqueSourceSchema,
+  techniqueState,
+  type Technique,
+  type TechniqueCatalog,
+  type TechniqueGroupEntry,
+  type TechniqueGroupId,
+  type TechniqueMarket,
+  type TechniqueSource,
+  type TechniqueState,
+} from "./technique-catalog";
+export {
   centavosSchema,
   confidenceSchema,
   decimalStringSchema,

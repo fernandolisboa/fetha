@@ -345,6 +345,17 @@ describe("a drawn row's record", () => {
       }),
     );
 
+  it("links the list of every technique, with readings or without them", () => {
+    const empty = renderToStaticMarkup(
+      createElement(ChartReadingsPanel, { readings: null, outcomes: null }),
+    );
+
+    for (const html of [render([]), empty]) {
+      expect(html).toContain('href="/aprender?ver=tecnicas"');
+      expect(html).toContain("Ver todas as técnicas");
+    }
+  });
+
   it("keeps the verdict and folds the table away", () => {
     const html = render([]);
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 
@@ -153,6 +154,9 @@ export function ChartReadingsPanel({
         }
       >
         <Body readings={readings} outcomes={outcomes} ask={ask} />
+        <Link href="/aprender?ver=tecnicas" className={`${textAction} self-start`}>
+          {strings.allTechniques}
+        </Link>
       </Panel>
     </div>
   );
