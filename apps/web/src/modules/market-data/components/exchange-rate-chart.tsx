@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
+import type { ExpectedRangeProjection } from "../expected-range-projection";
 import { t } from "../strings";
 import {
   averageColors,
@@ -20,10 +21,12 @@ export function ExchangeRateChart({
   points,
   averages,
   levels,
+  expected,
 }: {
   points: RatePoint[];
   averages: RateAverage[];
   levels: RateLevel[];
+  expected: ExpectedRangeProjection | null;
 }) {
   const ids = useId();
   const [hidden, setHidden] = useState<readonly string[]>([]);
@@ -36,12 +39,19 @@ export function ExchangeRateChart({
         color: averageColors[length],
       })),
     ...(levels.length > 0 ? [{ id: "levels", label: labels.levels, color: "--muted" }] : []),
+    ...(expected
+      ? [{ id: "expected_range", label: labels.expectedRange, color: "--greek-delta" }]
+      : []),
   ];
   const visibleAverages = useMemo(
     () => averages.filter(({ length }) => !hidden.includes(String(length))),
     [averages, hidden],
   );
   const visibleLevels = useMemo(() => (hidden.includes("levels") ? [] : levels), [levels, hidden]);
+  const expectedLines = useMemo(
+    () => (hidden.includes("expected_range") ? undefined : expected?.lines),
+    [expected, hidden],
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -50,6 +60,8 @@ export function ExchangeRateChart({
         points={points}
         averages={visibleAverages}
         levels={visibleLevels}
+        expectedLines={expectedLines}
+        ahead={expected?.ahead}
       />
       {groups.length > 0 && (
         <ul aria-label={labels.legend} className="flex flex-wrap gap-x-4 gap-y-2">

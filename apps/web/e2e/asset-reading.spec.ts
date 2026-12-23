@@ -58,6 +58,15 @@ test("add an asset, open its page, see its reading and the next steps", async ({
       .first(),
   ).toBeVisible();
 
+  // The seed holds too few candles for a range; a longer database shows it.
+  const expectedRange = page.locator("#faixa-esperada");
+  await expect(
+    expectedRange.getByRole("heading", { name: "Faixa esperada", exact: true }),
+  ).toBeVisible();
+  await expect(
+    expectedRange.getByText(/Ainda não dá para calcular|Até onde o preço costuma ir/),
+  ).toBeVisible();
+
   // Which expiries and strikes traded depends on the session the database holds; the panel, its
   // date and the way to the full list do not.
   const options = page.locator("#opcoes");
@@ -75,7 +84,7 @@ test("add an asset, open its page, see its reading and the next steps", async ({
 
   const chart = page.locator('[data-tour="asset-chart"]');
   await expect(chart.getByRole("tablist", { name: "Preço" })).toBeVisible();
-  const panels = [chart, reading, page.locator("#plano"), nextSteps, chartReadings];
+  const panels = [chart, reading, expectedRange, page.locator("#plano"), nextSteps, chartReadings];
   const boxes = () =>
     Promise.all(
       panels.map(async (panel) => {
@@ -87,8 +96,8 @@ test("add an asset, open its page, see its reading and the next steps", async ({
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(async () => {
-    const [chartBox, readingBox, planBox, nextBox, readingsBox] = await boxes();
-    for (const side of [readingBox, planBox, nextBox]) {
+    const [chartBox, readingBox, rangeBox, planBox, nextBox, readingsBox] = await boxes();
+    for (const side of [readingBox, rangeBox, planBox, nextBox]) {
       expect(side?.x).toBeGreaterThanOrEqual(chartBox?.right ?? Infinity);
     }
     expect(readingsBox?.y).toBeGreaterThanOrEqual(chartBox?.bottom ?? Infinity);

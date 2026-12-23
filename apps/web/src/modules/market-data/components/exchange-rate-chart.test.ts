@@ -10,7 +10,7 @@ const point = {
   value: decimalStringSchema.parse("5.0000"),
 };
 
-const legend = (averages: number[], levels: number) =>
+const legend = (averages: number[], levels: number, ranged = false) =>
   renderToStaticMarkup(
     createElement(ExchangeRateChart, {
       points: [],
@@ -22,6 +22,7 @@ const legend = (averages: number[], levels: number) =>
         role: "support" as const,
         rate: point.value,
       })),
+      expected: ranged ? { lines: [], ahead: [] } : null,
     }),
   );
 
@@ -35,6 +36,15 @@ describe("the legend of the exchange-rate chart", () => {
       expect(html).toContain(`var(${token})`);
     }
     expect(html.match(/aria-checked="true"/g)).toHaveLength(4);
+  });
+
+  it("adds the expected range when there is one to draw, on too", () => {
+    const html = legend([], 0, true);
+
+    expect(html).toContain("Faixa esperada");
+    expect(html).toContain("var(--greek-delta)");
+    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(legend([], 0)).not.toContain("Faixa esperada");
   });
 
   it("leaves out an average with no value yet, and the levels when there are none", () => {

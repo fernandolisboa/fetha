@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
+import type { SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,11 +27,13 @@ import { t } from "../strings";
 export function ChartWithReadings({
   candles,
   drawings,
+  ahead,
   adjustedHref,
   priceControl,
 }: {
   candles: Candle[];
   drawings: GroupedCandleDrawing[];
+  ahead?: SessionDate[];
   adjustedHref: string | null;
   priceControl: ReactNode;
 }) {
@@ -56,7 +59,7 @@ export function ChartWithReadings({
         <ChartModeToggle mode={mode} />
         <div className="md:ml-auto">{priceControl}</div>
       </div>
-      <CandleChart candles={candles} mode={mode} drawings={visible} />
+      <CandleChart candles={candles} mode={mode} drawings={visible} ahead={ahead} />
       {adjustedHref ? (
         <p className="text-muted-foreground text-xs">
           {t.nominalNotice}{" "}

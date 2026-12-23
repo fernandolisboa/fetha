@@ -13,9 +13,14 @@ import {
   exchangeRatePairSchema,
   ExchangeRateReadingPanel,
   exchangeRateSeries,
+  expectedRangeProjection,
+  ExpectedRangePanel,
   latestExchangeRate,
+  loadSessionsAhead,
   readExchangeRates,
+  readExpectedExchangeRate,
   sessionDateToDisplayDate,
+  subtitleSentence,
   t,
 } from "@/modules/market-data";
 import { PageHeader, Panel } from "@/modules/shell";
@@ -45,7 +50,12 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     latestExchangeRate(db, pair),
     exchangeRateSeries(db, pair),
   ]);
-  const reading = points.length === 0 ? null : await readExchangeRates(points, new Date());
+  const now = new Date();
+  const [reading, expectedRange] =
+    points.length === 0
+      ? [null, null]
+      : await Promise.all([readExchangeRates(points, now), readExpectedExchangeRate(points, now)]);
+  const sessionsAhead = await loadSessionsAhead(db, expectedRange?.session ?? null);
 
   return (
     <div className="flex flex-col gap-8 px-5 py-8">
@@ -100,24 +110,48 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                     points,
                   }))}
                   levels={(reading?.levels ?? []).map(({ role, rate }) => ({ role, rate }))}
+                  expected={expectedRangeProjection(
+                    expectedRange,
+                    sessionsAhead,
+                    points.at(-1)?.date,
+                  )}
                 />
               )}
             </Panel>
           </div>
 
           {points.length > 0 && (
-            <Panel
-              title={labels.reading.title}
-              subtitle={
-                reading?.date ? labels.reading.subtitle(formatSessionDate(reading.date)) : undefined
-              }
-            >
-              {reading ? (
-                <ExchangeRateReadingPanel reading={reading} pair={pair} />
-              ) : (
-                <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
-              )}
-            </Panel>
+            <div className="flex min-w-0 flex-col gap-[14px]">
+              <Panel
+                title={labels.reading.title}
+                subtitle={
+                  reading?.date
+                    ? labels.reading.subtitle(formatSessionDate(reading.date))
+                    : undefined
+                }
+              >
+                {reading ? (
+                  <ExchangeRateReadingPanel reading={reading} pair={pair} />
+                ) : (
+                  <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
+                )}
+              </Panel>
+              <Panel
+                title={t.expectedRange.title}
+                subtitle={
+                  expectedRange?.session
+                    ? subtitleSentence(expectedRange.session, "exchange_rate")
+                    : undefined
+                }
+              >
+                <ExpectedRangePanel
+                  range={expectedRange}
+                  source="exchange_rate"
+                  name={exchangeRatePairCode(pair)}
+                  ahead={sessionsAhead}
+                />
+              </Panel>
+            </div>
           )}
         </div>
       </div>

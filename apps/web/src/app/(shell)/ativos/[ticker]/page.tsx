@@ -30,8 +30,12 @@ import {
   isMarketIndex,
   latestCandle,
   loadAssetReading,
+  ExpectedRangePanel,
   loadCandleSeries,
+  loadExpectedRange,
+  loadSessionsAhead,
   RateLineChart,
+  subtitleSentence,
   t,
 } from "@/modules/market-data";
 import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
@@ -93,6 +97,7 @@ export default async function InstrumentPage({
     fundamentals,
     chartReadings,
     chartOutcomes,
+    expectedRange,
   ] = await Promise.all([
     latestCandle(db, ticker),
     loadCandleSeries(db, ticker, form),
@@ -104,7 +109,9 @@ export default async function InstrumentPage({
     isIndex ? Promise.resolve(null) : loadTickerFundamentals(db, ticker),
     isIndex ? Promise.resolve(null) : loadChartReadings(db, ticker),
     isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
+    isIndex ? Promise.resolve(null) : loadExpectedRange(db, ticker),
   ]);
+  const sessionsAhead = await loadSessionsAhead(db, expectedRange?.session ?? null);
   const preferences = await getPreferences();
 
   if (!seriesResult.ok) {
@@ -188,6 +195,8 @@ export default async function InstrumentPage({
                     form={form}
                     candles={seriesResult.value.candles}
                     readings={chartReadings}
+                    expectedRange={expectedRange}
+                    ahead={sessionsAhead}
                   />
                 )}
               </Panel>
@@ -211,6 +220,25 @@ export default async function InstrumentPage({
                 <AssetReadingPanel reading={reading} isIndex={isIndex} />
               </Panel>
             </div>
+            {lastClose && !isIndex && (
+              <div id="faixa-esperada" className="scroll-mt-16">
+                <Panel
+                  title={t.expectedRange.title}
+                  subtitle={
+                    expectedRange?.session
+                      ? subtitleSentence(expectedRange.session, "asset")
+                      : undefined
+                  }
+                >
+                  <ExpectedRangePanel
+                    range={expectedRange}
+                    source="asset"
+                    name={ticker}
+                    ahead={sessionsAhead}
+                  />
+                </Panel>
+              </div>
+            )}
             {lastClose && !isIndex && (
               <div id="opcoes" className="scroll-mt-16">
                 <Panel title={t.closingChain.title(ticker)}>

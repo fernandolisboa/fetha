@@ -12,8 +12,10 @@ import {
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { ExchangeRateLevel, ExchangeRateReadingThresholds } from "@fetha/engine";
 
+import type { ExpectedRangeLine } from "../expected-range-projection";
 import { t } from "../strings";
 import { formatAxisRate } from "./chart-formats";
+import { anchorTimeAxis } from "./price-series";
 
 export interface RatePoint {
   date: SessionDate;
@@ -41,6 +43,8 @@ const PRICE_FORMAT = { type: "custom", minMove: 0.0001, formatter: formatAxisRat
 const AXIS_TITLES_FROM_PX = 560;
 const NO_AVERAGES: RateAverage[] = [];
 const NO_LEVELS: RateLevel[] = [];
+const NO_LINES: ExpectedRangeLine[] = [];
+const NO_DATES: SessionDate[] = [];
 
 function resolvedToken(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -59,11 +63,16 @@ export function RateLineChart({
   exchangeRate = false,
   averages = NO_AVERAGES,
   levels = NO_LEVELS,
+  expectedLines = NO_LINES,
+  ahead = NO_DATES,
 }: {
   points: RatePoint[];
   exchangeRate?: boolean;
   averages?: RateAverage[];
   levels?: RateLevel[];
+  expectedLines?: ExpectedRangeLine[];
+  // Dates after the last rate that the time axis holds empty, for the expected range.
+  ahead?: SessionDate[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<{ chart: IChartApi; rates: ISeriesApi<"Line"> } | null>(null);
@@ -93,13 +102,14 @@ export function RateLineChart({
       lineWidth: 2,
       ...(exchangeRate && { priceFormat: PRICE_FORMAT }),
     });
-    series.setData(
-      points.map((point) => ({ time: toChartTime(point.date), value: Number(point.rate) })),
-    );
-    if (exchangeRate && points.length > OPENING_RATES) {
-      chart
-        .timeScale()
-        .setVisibleLogicalRange({ from: points.length - OPENING_RATES, to: points.length - 1 });
+    series.setData([
+      ...points.map((point) => ({ time: toChartTime(point.date), value: Number(point.rate) })),
+      ...ahead.map((date) => ({ time: toChartTime(date) })),
+    ]);
+    anchorTimeAxis(chart, ahead);
+    const total = points.length + ahead.length;
+    if (exchangeRate && total > OPENING_RATES) {
+      chart.timeScale().setVisibleLogicalRange({ from: total - OPENING_RATES, to: total - 1 });
     }
 
     chartRef.current = { chart, rates: series };
@@ -107,7 +117,7 @@ export function RateLineChart({
       chartRef.current = null;
       chart.remove();
     };
-  }, [points, exchangeRate]);
+  }, [points, exchangeRate, ahead]);
 
   // Apart from the chart's creation, so showing or hiding a line keeps the zoom.
   useEffect(() => {
@@ -134,6 +144,24 @@ export function RateLineChart({
       );
       return series;
     });
+    const projected = expectedLines.map((expected) => {
+      const series = chart.addSeries(LineSeries, {
+        color: resolvedToken("--greek-delta"),
+        lineWidth: 1,
+        lineStyle: expected.dashed ? LineStyle.Dashed : LineStyle.Solid,
+        priceFormat: PRICE_FORMAT,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      series.setData(
+        expected.points.map((point) => ({
+          time: toChartTime(point.session),
+          value: Number(point.price),
+        })),
+      );
+      return series;
+    });
     const titled = (containerRef.current?.clientWidth ?? 0) >= AXIS_TITLES_FROM_PX;
     // Price lines, which never stretch the price scale.
     const priceLines = levels.map((level) =>
@@ -152,10 +180,10 @@ export function RateLineChart({
       if (chartRef.current !== current) {
         return;
       }
-      for (const series of lines) chart.removeSeries(series);
+      for (const series of [...lines, ...projected]) chart.removeSeries(series);
       for (const priceLine of priceLines) rates.removePriceLine(priceLine);
     };
-  }, [points, exchangeRate, averages, levels]);
+  }, [points, exchangeRate, ahead, averages, levels, expectedLines]);
 
   return (
     <div
