@@ -27,6 +27,7 @@ export {
   buildChartReadingView,
   mostTradedTickers,
 } from "./chart-reading-view";
+export { buildRelativeStrengthView, mostTradedStocks } from "./relative-strength-view";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,

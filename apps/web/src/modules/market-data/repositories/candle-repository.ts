@@ -26,7 +26,7 @@ import {
 } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
-import { candles, tradingSessions } from "../schema";
+import { candles, tradingSessions, listedShares } from "../schema";
 
 import type { CotahistStockRow } from "../adapters/cotahist/schema";
 import type { IndexClosePoint } from "../adapters/b3-indexes/schema";
@@ -357,6 +357,36 @@ export async function tickersByFinancialVolume(
     )
     .groupBy(candles.ticker)
     .orderBy(desc(volume), asc(candles.ticker))
+    .limit(input.limit);
+  return rows.map((row) => tickerSchema.parse(row.ticker));
+}
+
+// One per company (the first four characters of a ticker): its most traded share or unit, the
+// companies ordered by that ticker's volume (docs/adr/0103).
+export async function stocksByFinancialVolume(
+  db: Database,
+  input: { fromSession: string; toSession: string; limit: number },
+): Promise<Ticker[]> {
+  const volume = sql`sum(${candles.close} * ${candles.tradedQuantity})`;
+  const company = sql`left(${candles.ticker}, 4)`;
+  const byCompany = db
+    .selectDistinctOn([company], { ticker: candles.ticker, volume: volume.as("volume") })
+    .from(candles)
+    .innerJoin(listedShares, eq(listedShares.ticker, candles.ticker))
+    .where(
+      and(
+        eq(candles.timeframe, DAILY_TIMEFRAME),
+        gte(candles.session, input.fromSession),
+        lte(candles.session, input.toSession),
+      ),
+    )
+    .groupBy(candles.ticker)
+    .orderBy(company, desc(volume), asc(candles.ticker))
+    .as("by_company");
+  const rows = await db
+    .select({ ticker: byCompany.ticker })
+    .from(byCompany)
+    .orderBy(desc(byCompany.volume), asc(byCompany.ticker))
     .limit(input.limit);
   return rows.map((row) => tickerSchema.parse(row.ticker));
 }
