@@ -6,7 +6,7 @@ type TourStepId = keyof typeof t.tour.steps;
 
 export interface TourTarget {
   selector: string;
-  side: "bottom" | "right" | "top";
+  side: "bottom" | "left" | "right" | "top";
 }
 
 // Targets in order of preference: the first one on screen anchors the card,
