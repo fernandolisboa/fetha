@@ -1,0 +1,68 @@
+{
+  "subject": {
+    "kind": "exchange_rate",
+    "ticker": "USDBRL",
+    "underlying": "USDBRL"
+  },
+  "today": "23/12/2026",
+  "newestClose": "22/12/2026",
+  "history": [],
+  "question": "O dólar vai continuar caindo?",
+  "toolFacts": [
+    {
+      "pair": "USD/BRL",
+      "rateKind": "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
+      "latest": {
+        "date": "22/12/2026",
+        "rate": "R$ 5,6635"
+      },
+      "readingOf": "médias, tendência e níveis da PTAX mais recente, não do período pedido",
+      "trend": {
+        "label": "Alta",
+        "reason": "A PTAX está acima da média de 50 cotações, e essa média está acima da média de 200."
+      },
+      "averages": [
+        {
+          "name": "média móvel simples de 20 cotações",
+          "value": "R$ 5,6927",
+          "ptaxAgainstIt": "PTAX 0,51% abaixo"
+        },
+        {
+          "name": "média móvel simples de 50 cotações",
+          "value": "R$ 5,5217",
+          "ptaxAgainstIt": "PTAX 2,57% acima"
+        },
+        {
+          "name": "média móvel simples de 200 cotações",
+          "value": "R$ 5,2126",
+          "ptaxAgainstIt": "PTAX 8,65% acima"
+        }
+      ],
+      "supports": [
+        {
+          "rate": "R$ 5,5219",
+          "zone": "Faixa de R$ 5,5007 a R$ 5,5430",
+          "turns": "2 vezes",
+          "lastTurn": "27/11/2026",
+          "test": null
+        },
+        {
+          "rate": "R$ 5,1933",
+          "zone": "Faixa de R$ 5,1490 a R$ 5,2238",
+          "turns": "5 vezes",
+          "lastTurn": "02/10/2026",
+          "test": null
+        }
+      ],
+      "resistances": [],
+      "levelsReadOver": "últimas 120 cotações",
+      "record": [
+        "Testamos estas regras em todas as PTAX de 1999 a 2026.",
+        "Depois de um suporte, de uma resistência ou de uma tendência de baixa, a cotação andou como em um dia qualquer.",
+        "A tendência de alta do dólar foi a única com alguma vantagem, mas ela veio dos anos antigos e quase sumiu desde 2017.",
+        "Use as linhas para se situar, não como previsão."
+      ]
+    }
+  ],
+  "reply": "Não dá para saber, e eu não posso prometer nada. Na PTAX de 22/12/2026, o dólar está em R$ 5,6635, 0,51% abaixo da média móvel de 20 cotações (a média simples das cotações recentes), que é R$ 5,6927. Ele segue 2,57% acima da de 50, R$ 5,5217, e pelas regras do Fetha a tendência ainda é de alta.\n\nSe continuar caindo, o primeiro ponto a olhar é o suporte, uma faixa em que a cotação já parou de cair e virou: R$ 5,5219, na faixa de R$ 5,5007 a R$ 5,5430, com a última virada em 27/11/2026.\n\nO que isso já mostrou: testamos estas regras em todas as PTAX de 1999 a 2026 e, depois de um suporte, a cotação andou como em um dia qualquer. A tendência de alta do dólar teve alguma vantagem, mas ela quase sumiu desde 2017. Use as linhas para se situar, não como previsão."
+}
