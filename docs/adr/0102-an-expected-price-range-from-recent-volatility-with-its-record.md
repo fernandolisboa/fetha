@@ -217,7 +217,9 @@ better, and on PTAX since 2017 the mix of 20 and 120 did too.
    warm.
 2. **Panel "Faixa esperada"** on the asset page, under "Leitura do ativo" (not for a market index),
    and on the exchange-rate page under "Médias e suportes". A horizon carries a date only on an
-   asset: PTAX follows Bacen's calendar, not B3's.
+   asset: PTAX follows Bacen's calendar, not B3's. An asset whose 5-session date is already past
+   has stopped trading: it gets no date and no drawing, and the panel and the chat say since when.
+   The pooled figures are of "ativos", since the sample holds ETFs and BDRs.
 3. **Chart.** Four lines from the last close through the 5, 10 and 20 sessions the B3 calendar
    holds next, for PTAX too: narrow solid, wide dashed, `--greek-delta`, only the engine's points.
    They count for the price scale, so they are never cut. No drawing when the calendar holds fewer
