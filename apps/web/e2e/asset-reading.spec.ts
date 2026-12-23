@@ -58,6 +58,15 @@ test("add an asset, open its page, see its reading and the next steps", async ({
       .first(),
   ).toBeVisible();
 
+  // Which expiries and strikes traded depends on the session the database holds; the panel, its
+  // date and the way to the full list do not.
+  const options = page.locator("#opcoes");
+  await expect(options.getByRole("heading", { name: `Opções de ${TICKER}` })).toBeVisible();
+  await expect(options.getByText(/Todos os preços são desse pregão|teve negócio em/)).toBeVisible();
+  await expect(
+    options.getByRole("link", { name: "Buscar todas as séries no montador" }),
+  ).toHaveAttribute("href", `/carteira/nova-operacao?ticker=${TICKER}`);
+
   const nextSteps = page.locator('[data-tour="asset-next-steps"]');
   await expect(nextSteps.getByText("Está na sua watchlist", { exact: false })).toBeVisible();
   await expect(

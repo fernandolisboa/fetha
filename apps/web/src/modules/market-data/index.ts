@@ -4,6 +4,7 @@ export {
   gaps,
   latestIngestedSession,
   latestSession,
+  optionRegistryBehindSince,
   type SourceFreshness,
 } from "./freshness";
 export {
@@ -84,6 +85,7 @@ export { filterToMonthlyExpiries, isB3MonthlyExpiry } from "./monthly-expiry";
 export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
 export { searchOptionSeriesAction, type SearchOptionSeriesResult } from "./actions";
 export { OptionSeriesPricesTable } from "./components/option-series-prices-table";
+export { ClosingChainPanel, ClosingChainSkeleton } from "./components/closing-chain-panel";
 export { OptionSeriesHistoryCharts } from "./components/option-series-history-charts";
 export { optionSeriesHistory, type OptionSeriesHistoryPoint } from "./option-series-history";
 export {

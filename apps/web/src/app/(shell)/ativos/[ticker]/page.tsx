@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { candleForms, chartReadingKinds, type CandleForm } from "@fetha/engine";
@@ -22,6 +23,8 @@ import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
   CandleFormToggle,
+  ClosingChainPanel,
+  ClosingChainSkeleton,
   CompanyFilingsList,
   companyFilingsForInstrument,
   isMarketIndex,
@@ -31,7 +34,7 @@ import {
   RateLineChart,
   t,
 } from "@/modules/market-data";
-import { PlanPanel } from "@/modules/plans";
+import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
 import { RecipePanel } from "@/modules/recipes";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
@@ -192,6 +195,19 @@ export default async function InstrumentPage({
                 <AssetReadingPanel reading={reading} isIndex={isIndex} />
               </Panel>
             </div>
+            {lastClose && !isIndex && (
+              <div id="opcoes" className="scroll-mt-16">
+                <Panel title={t.closingChain.title(ticker)}>
+                  <Suspense fallback={<ClosingChainSkeleton />}>
+                    <ClosingChainPanel
+                      ticker={ticker}
+                      lastClose={lastClose}
+                      minSessionsAhead={PLAN_MIN_SESSIONS_AHEAD}
+                    />
+                  </Suspense>
+                </Panel>
+              </div>
+            )}
             {lastClose && !isIndex && (
               <div id="plano" className="scroll-mt-16">
                 <PlanPanel ticker={ticker} />

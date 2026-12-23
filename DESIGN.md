@@ -291,7 +291,9 @@ state on the left, sentences and, per kind, the verdict sentence in `--ink` 13px
 record on the right; all neutral ink),
 ChartNoticeList (watchlist tab: ticker, sentence, `nova` chip, muted verdict in words, links; six
 rows, the rest behind a Collapsible whose trigger turns into "Ver menos"; a line counts the tickers
-not read yet), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
+not read yet), ClosingChainPanel (asset page side column: month chips, then call price, strike and put
+price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
+trade), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
 declared limits), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
