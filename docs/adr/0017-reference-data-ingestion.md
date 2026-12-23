@@ -590,9 +590,9 @@ it is not session-bound, and each sub-step paces itself by when each subject was
 
 ## Addendum: an eighth source, `indexes` (2026-10-13, #307, ADR-0062)
 
-| source              | adapter (`apps/web/src/modules/market-data/adapters/`) | natural key                | cadence                                                                                  |
-| ------------------- | ------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------- |
-| B3 index statistics | `b3-indexes` (`fetch.ts`, `parser.ts`)                 | `(ticker, session)` candle | incremental since the last stored `IBOV11` candle, one request per calendar year touched |
+| source              | adapter (`apps/web/src/modules/market-data/adapters/`) | natural key                | cadence                                                                                                                            |
+| ------------------- | ------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| B3 index statistics | `b3-indexes` (`fetch.ts`, `parser.ts`)                 | `(ticker, session)` candle | incremental since the last stored `IBOV11` candle (superseded, see the 2026-12-22 addendum), one request per calendar year touched |
 
 `indexes` runs after `instruments` and before `sgs` — not last, like `ptax` — because `iv_index`
 decides its universe from the candles present on a session and never revisits one it skipped; a
@@ -635,3 +635,11 @@ and when that table is empty it reads once more the registry of the newest sessi
 ingested. `cvm_filings` also reads the FCA's general table into `company_sectors`. Both row counts
 join their source's own. A nightly step after the sources, not a source, computes the fundamentals
 snapshot from them (ADR-0087).
+
+## Addendum: `indexes` reconciles and `cotahist` never writes an index (2026-12-22, #462, ADR-0062)
+
+`indexes` no longer starts after the latest stored `IBOV11` candle. It reads B3's documents from the
+year of the earliest session with no level of its own, compares the stored levels of those years with
+the published ones, and writes only what is missing or different. `cotahist` drops any
+`isMarketIndex` ticker: B3's file carries an `IBOV11` row that is not the index close. See
+ADR-0062's addendum.

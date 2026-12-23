@@ -16,6 +16,7 @@ const sourceReportSchema = z.object({
   status: z.enum(["ok", "skipped", "pending", "failed"]),
   rowCount: z.number().int().nonnegative(),
   skippedRows: z.number().int().nonnegative().optional(),
+  correctedRows: z.number().int().positive().optional(),
   deferred: z.number().int().nonnegative().optional(),
   newestSessionComputed: z.boolean().optional(),
   error: z.string().optional(),
@@ -183,6 +184,7 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
       status: sourceRunStatus(source),
       rowCount: source.rowCount,
       ...(source.skippedRows !== undefined ? { skippedRows: source.skippedRows } : {}),
+      ...(source.correctedRows !== undefined ? { correctedRows: source.correctedRows } : {}),
       ...(source.deferred !== undefined ? { deferred: source.deferred } : {}),
       ...(source.newestSessionComputed !== undefined
         ? { newestSessionComputed: source.newestSessionComputed }

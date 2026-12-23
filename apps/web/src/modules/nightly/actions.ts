@@ -44,6 +44,8 @@ export type TriggerNightlyJobResult =
 // next run (evaluation.strategiesDeferred/usersSkipped,
 // scoring.usersSkipped/decisionsSkipped, the same for analysisScoring), a failed iv_index (kept out of
 // `ok`, docs/adr/0054) or an evaluated session left without its IV index.
+// So is a stored index level that differed from B3's: it is already overwritten, but something
+// else wrote it or B3 revised it (docs/adr/0062).
 // None of these flip `outcome.ok` or the summary's error counts, so without
 // this check they would silently stop showing up anywhere but the cron's
 // own logs. iv_index's `deferred` is not trouble: the backfill defers
@@ -64,6 +66,7 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
       (source) =>
         source.error !== undefined ||
         source.newestSessionComputed === false ||
+        source.correctedRows !== undefined ||
         (!isOffCriticalPathSource(source.source) && source.deferred !== undefined),
     )
   ) {

@@ -1,5 +1,20 @@
-import { and, asc, desc, eq, gte, inArray, like, lte, max, min, notInArray, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  like,
+  lte,
+  max,
+  min,
+  notExists,
+  notInArray,
+  or,
+} from "drizzle-orm";
 import { sql } from "drizzle-orm";
+import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   sessionDateSchema,
@@ -11,7 +26,7 @@ import {
 } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
-import { candles } from "../schema";
+import { candles, tradingSessions } from "../schema";
 
 import type { CotahistStockRow } from "../adapters/cotahist/schema";
 import type { IndexClosePoint } from "../adapters/b3-indexes/schema";
@@ -23,6 +38,8 @@ import { ensureMonthlyPartition } from "./partitions";
 // carries (ADR-0013), which every reader maps to regardless of this value.
 export const DAILY_TIMEFRAME = "1d";
 const CHUNK_SIZE = 1000;
+// Marks a row as a published index level: every row COTAHIST writes traded something (ADR-0062).
+const INDEX_LEVEL_TRADED_QUANTITY = 0;
 
 export interface CandleRow {
   ticker: Ticker;
@@ -129,8 +146,8 @@ export async function upsertDailyCandles(
 }
 
 // A market index's level, O=H=L=C and zero traded quantity (ADR-0062): the four
-// equal prices are a close repeated, not fabricated highs and lows, and nothing that reads
-// `high`, `low` or `tradedQuantity` ever sees this row (indexes never enter an evaluated
+// equal prices are a close repeated, not fabricated highs and lows, and no evaluation that
+// reads `high`, `low` or `tradedQuantity` ever sees this row (indexes never enter an evaluated
 // universe). One batch of `upsertIndexCandles` can span more than one calendar month (the first
 // backfill brings in 2024..today in one call), so every distinct month is partitioned first.
 export async function upsertIndexCandles(
@@ -166,7 +183,7 @@ export async function upsertIndexCandles(
             high: row.close,
             low: row.close,
             close: row.close,
-            tradedQuantity: 0,
+            tradedQuantity: INDEX_LEVEL_TRADED_QUANTITY,
           };
         }),
       )
@@ -184,6 +201,67 @@ export async function upsertIndexCandles(
   }
 
   return rows.length;
+}
+
+// A row COTAHIST once wrote for the index (ADR-0062) counts as missing here.
+export async function firstSessionWithoutIndexCandle(
+  db: Database,
+  ticker: Ticker,
+  toSession: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ first: min(tradingSessions.date) })
+    .from(tradingSessions)
+    .where(
+      and(
+        lte(tradingSessions.date, toSession),
+        notExists(
+          db
+            .select({ session: candles.session })
+            .from(candles)
+            .where(
+              and(
+                eq(candles.ticker, ticker),
+                eq(candles.timeframe, DAILY_TIMEFRAME),
+                eq(candles.session, tradingSessions.date),
+                eq(candles.tradedQuantity, INDEX_LEVEL_TRADED_QUANTITY),
+              ),
+            ),
+        ),
+      ),
+    );
+  return row?.first ?? null;
+}
+
+function isStoredLevel(row: CandleRow, close: string): boolean {
+  return (
+    row.tradedQuantity === INDEX_LEVEL_TRADED_QUANTITY &&
+    [row.open, row.high, row.low, row.close].every((price) => new Decimal(price).equals(close))
+  );
+}
+
+export async function reconcileIndexCandles(
+  db: Database,
+  points: IndexClosePoint[],
+  ticker: Ticker,
+  asOfBySession: Map<string, Date>,
+): Promise<{ written: string[]; corrected: string[] }> {
+  const dates = points.map((point) => point.date).sort();
+  const [first] = dates;
+  const last = dates.at(-1);
+  if (first === undefined || last === undefined) {
+    return { written: [], corrected: [] };
+  }
+  const stored = new Map<string, CandleRow>(
+    (await candlesInSessionRange(db, [ticker], first, last)).map((row) => [row.session, row]),
+  );
+  const changed = points.filter((point) => {
+    const row = stored.get(point.date);
+    return row === undefined || !isStoredLevel(row, point.close);
+  });
+  await upsertIndexCandles(db, changed, ticker, asOfBySession);
+  const written = changed.map((point) => point.date);
+  return { written, corrected: written.filter((date) => stored.has(date)) };
 }
 
 // Every daily candle for `tickers` whose session falls in [fromSession,
