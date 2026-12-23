@@ -44,7 +44,7 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   chips (expiry and sessions left, pricing model), primary and secondary actions on the right.
   Content is a two-column grid `minmax(0,1fr) 320px`: work on the left (tables, charts), results
   and risk on the right. Sections are hairline-bordered panels with a 13px title row. The asset
-  page puts the chart first, "Leitura do ativo", "Faixa esperada", "Montar plano" and "Próximos passos" in the side
+  page puts the chart first, "Leitura do ativo", "Faixa esperada", "Força relativa", "Montar plano" and "Próximos passos" in the side
   column, and every other panel under the chart; stacked, the order is chart, side panels, the rest.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in

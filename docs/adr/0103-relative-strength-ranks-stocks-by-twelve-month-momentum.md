@@ -162,6 +162,18 @@ F. Share of dates x tickers not ranked, by reason, in %
 | 2010-2016 | 8200            | 0.16            | 5.54          | 0.16         | 0.10       | 5.95           |
 | 2017 on   | 11800           | 0.14            | 5.25          | 0.08         | 0.14       | 5.60           |
 
+## On the screens and in the chat
+
+- A `relative-strength` module (depends on `market-data` only) owns the step, the table
+  `relative_strength_rankings` (shared reference data: the newest session's reading only, moving
+  forward only), the reader, the sentences and the two panels. The nightly step runs after the
+  fundamentals snapshot and keeps a session already stored.
+- "Força relativa" is a tab of Início (the thirds, who is out and why, how it is calculated) and a
+  side panel of the asset page (the stock's place, or why it has none). Both quote the record above
+  at 21 sessions, from constants in one file, and colour no third as good or bad.
+- The chat reads it with `read_relative_strength`, and `chat@8` has the model say that the edge is a
+  group's, nearly a coin toss for one stock, and that it failed in 2009 and 2016.
+
 ## Considered options
 
 - **Return against the Ibovespa.** The usual meaning of "relative strength". Rejected: the index is a few
