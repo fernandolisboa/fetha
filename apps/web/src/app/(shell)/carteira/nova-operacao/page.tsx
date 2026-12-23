@@ -14,7 +14,13 @@ import {
   t,
 } from "@/modules/portfolio";
 import { OperationBuilderForm } from "@/modules/portfolio/client";
-import { getSuggestion, SuggestionNotFoundError } from "@/modules/radar";
+import { isMarketIndex } from "@/modules/market-data";
+import {
+  getSuggestion,
+  recipeLotFor,
+  SuggestionNotFoundError,
+  t as radarStrings,
+} from "@/modules/radar";
 import { getStructures } from "@/modules/strategies";
 
 export const metadata: Metadata = { title: `Fetha · ${t.builder.title}` };
@@ -27,10 +33,14 @@ export default async function NewOperationPage({
     sugestao?: string | string[];
     pesquisa?: string | string[];
     conversa?: string | string[];
+    receita?: string | string[];
   }>;
 }) {
-  await requireUser();
-  const { ticker: rawTicker, sugestao, pesquisa, conversa } = await searchParams;
+  const user = await requireUser();
+  const { ticker: rawTicker, sugestao, pesquisa, conversa, receita } = await searchParams;
+  const typedTicker = tickerSchema.safeParse(
+    typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined,
+  );
   const [structures, riskProfile, suggestion, ideaLot, chatLot, portfolios, entryWindow] =
     await Promise.all([
       getStructures(),
@@ -47,11 +57,20 @@ export default async function NewOperationPage({
       paperEntryWindow(getDb()),
     ]);
   const bounds = entryWindow ? await backdatedSessionBounds(getDb(), entryWindow) : null;
+  const recipeLot =
+    !suggestion &&
+    !ideaLot &&
+    !chatLot &&
+    typeof receita === "string" &&
+    typedTicker.success &&
+    !isMarketIndex(typedTicker.data)
+      ? await recipeLotFor(getDb(), user.email, typedTicker.data, receita)
+      : null;
   const ticker = tickerSchema.safeParse(
     suggestion?.underlying ??
       ideaLot?.underlying ??
       chatLot?.underlying ??
-      (typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined),
+      (typedTicker.success ? typedTicker.data : undefined),
   );
 
   if (structures.length === 0) {
@@ -61,6 +80,11 @@ export default async function NewOperationPage({
   return (
     <div className="flex flex-col gap-6 px-5 py-8">
       <PageHeader overline={t.builder.overline} headline={t.builder.title} />
+      {recipeLot && !recipeLot.legs && (
+        <p className="text-[13px] text-pretty" style={{ color: "var(--warning)" }}>
+          {radarStrings.assetOperations.lotUnavailable}
+        </p>
+      )}
       <OperationBuilderForm
         ChatButton={ChatPanelButton}
         refillKey={typeof conversa === "string" ? conversa : null}
@@ -68,7 +92,10 @@ export default async function NewOperationPage({
         hasRiskProfile={riskProfile !== null}
         initialUnderlying={ticker.success ? ticker.data : ""}
         initialStructureId={
-          suggestion?.structure.id ?? ideaLot?.structureId ?? chatLot?.structureId
+          suggestion?.structure.id ??
+          ideaLot?.structureId ??
+          chatLot?.structureId ??
+          recipeLot?.structureId
         }
         backdated={
           bounds
@@ -80,14 +107,18 @@ export default async function NewOperationPage({
               }
             : null
         }
-        initialLegs={(suggestion?.entryLegs ?? ideaLot?.legs ?? chatLot?.legs)?.map(
-          ({ role, side, ticker: leg, quantity }) => ({
-            role,
-            side,
-            ticker: leg,
-            quantity,
-          }),
-        )}
+        initialLegs={(
+          suggestion?.entryLegs ??
+          ideaLot?.legs ??
+          chatLot?.legs ??
+          recipeLot?.legs ??
+          undefined
+        )?.map(({ role, side, ticker: leg, quantity }) => ({
+          role,
+          side,
+          ticker: leg,
+          quantity,
+        }))}
       />
     </div>
   );

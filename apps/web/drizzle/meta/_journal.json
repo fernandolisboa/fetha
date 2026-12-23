@@ -519,6 +519,20 @@
       "when": 1798021585494,
       "tag": "0073_chat_effort",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798026288874,
+      "tag": "0074_option_series_registry_session",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798033266337,
+      "tag": "0075_known_toad",
+      "breakpoints": true
     }
   ]
 }

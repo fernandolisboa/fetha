@@ -22,10 +22,10 @@ import {
 import { DEFAULT_RISK_PROFILE, type RiskContext } from "@/modules/portfolio";
 import { recipeById } from "@/modules/strategies";
 
-import { lotLegsOf, type LotLeg } from "./lot-legs";
+import type { LotLeg } from "./lot-legs";
 import { recentFindings } from "./radar-repository";
 import { recipeStructure } from "./recipe-structure";
-import { priceRecipeLot, recipeEntryState, type PricedLot } from "./read-underlying";
+import { priceRecipeLot, recipeEntryState, researchLot } from "./read-underlying";
 import {
   assessIdea,
   dedupeCandidates,
@@ -121,26 +121,6 @@ interface UnderlyingContext {
   ticker: Ticker;
   close: SessionDate;
   at: Instant;
-}
-
-interface ResearchLot {
-  pricing: OperationPricing;
-  maxLoss: Centavos;
-  legs: LotLeg[];
-  expiry: SessionDate;
-}
-
-function researchLot(lot: PricedLot | null): ResearchLot | null {
-  const draft = lot?.suggestion;
-  if (!lot || !draft) return null;
-  const { maxLoss } = draft.pricing;
-  const legs = lotLegsOf(
-    draft.pricing.legs.map((valuation) => valuation.leg),
-    draft.pricing.legs.map((valuation) => valuation.price),
-    lot.legs,
-  );
-  if (maxLoss === "unbounded" || !legs) return null;
-  return { pricing: draft.pricing, maxLoss, legs, expiry: draft.horizon };
 }
 
 type Outcome =

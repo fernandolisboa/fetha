@@ -15,6 +15,8 @@ import type {
   Engine,
   EvaluateStrategyInput,
   Evaluation,
+  ExchangeRateReading,
+  ExchangeRateReadingInput,
   FillAt,
   FillAtInput,
   ForexAccountValuation,
@@ -53,6 +55,7 @@ import { computeChartReadings } from "./internal/chart/chart-readings";
 import { computeCompanyFundamentals } from "./internal/company-fundamentals";
 import { dataWindow as computeDataWindow } from "./internal/data-window";
 import { evaluateStrategy as computeEvaluateStrategy } from "./internal/evaluate-strategy";
+import { computeExchangeRateReading } from "./internal/exchange-rate-reading";
 import { fillCosts as computeFillCosts, slippedOptionPrice } from "./internal/fill-pricing";
 import { computeForexBacktestRun } from "./internal/forex/forex-backtest-run";
 import { computeForexCalendar } from "./internal/forex/forex-calendar";
@@ -69,6 +72,17 @@ import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
 
 const pricingModelKind = pricingModels[0];
+
+// For the methods that take no market view.
+const viewlessProvenance: Pick<
+  Provenance,
+  "engineVersion" | "pricingModel" | "dataVersion" | "datasetNotes"
+> = {
+  engineVersion: ENGINE_VERSION,
+  pricingModel: pricingModelKind,
+  dataVersion: null,
+  datasetNotes: [],
+};
 
 // Every method that computes an artifact stamps it with the same four fields, read off the
 // view it was handed: one place instead of five copies of the same object
@@ -153,14 +167,7 @@ export const engine: Engine = {
   },
 
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {
-    return Promise.resolve(
-      computeProposeRebalance(input, {
-        engineVersion: ENGINE_VERSION,
-        pricingModel: pricingModelKind,
-        dataVersion: null,
-        datasetNotes: [],
-      }),
-    );
+    return Promise.resolve(computeProposeRebalance(input, viewlessProvenance));
   },
 
   priceForexOperation(input: PriceForexOperationInput): Promise<Result<ForexOperationPricing>> {
@@ -183,6 +190,10 @@ export const engine: Engine = {
 
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>> {
     return Promise.resolve(computeRankCompanies(input));
+  },
+
+  exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>> {
+    return Promise.resolve(computeExchangeRateReading(input, viewlessProvenance));
   },
 
   fillAt(input: FillAtInput): FillAt {

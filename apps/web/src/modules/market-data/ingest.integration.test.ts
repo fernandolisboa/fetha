@@ -112,45 +112,92 @@ function buildCotahistFixture(session: string, withIndexLine = false): Uint8Arra
   });
 }
 
+function registryTable(
+  columns: string,
+  ...rows: ReadonlyArray<ReadonlyArray<string | number | null>>
+): string {
+  return JSON.stringify({ columns: columns.split(" ").map((name) => ({ name })), values: rows });
+}
+
 function buildInstrumentsFixture(session: string): string {
-  return [
-    "Status do Arquivo: Final",
-    "RptDt;TckrSymb;Asst;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SctyCtgyNm",
-    `${session};${OPTION_TICKER};ZZT3;${OPTION_ISIN};2026-10-16;AMER;5,00;Call;OPTION ON EQUITIES`,
-  ].join("\n");
+  return registryTable(
+    "RptDt TckrSymb Asst ISIN XprtnDt OptnStyle ExrcPric OptnTp SctyCtgyNm PricFctr",
+    [
+      `${session}T00:00:00`,
+      OPTION_TICKER,
+      "ZZT3",
+      OPTION_ISIN,
+      "2026-10-16T00:00:00",
+      "AMER",
+      5,
+      "Call",
+      "OPTION ON EQUITIES",
+      1,
+    ],
+  );
 }
 
 const LISTED_TICKER = "ZZZT3";
-const CASH_HEADER =
-  "RptDt;TckrSymb;Asst;SgmtNm;MktNm;SctyCtgyNm;ISIN;XprtnDt;OptnStyle;ExrcPric;OptnTp;SpcfctnCd;MktCptlstn";
+const CASH_COLUMNS =
+  "RptDt TckrSymb Asst SgmtNm MktNm SctyCtgyNm ISIN XprtnDt OptnStyle ExrcPric OptnTp SpcfctnCd MktCptlstn PricFctr";
 
-function buildCashInstrumentsFixture(session: string, shares: string): string {
-  return [
-    "Status do Arquivo: Final",
-    CASH_HEADER,
-    `${session};${LISTED_TICKER};ZZZT;CASH;EQUITY-CASH;SHARES;BRZZZTESTE01;;;;;ON      NM;${shares}`,
-    `${session};${OPTION_TICKER};ZZT3;EQUITY CALL;EQUITY-DERIVATE;OPTION ON EQUITIES;${OPTION_ISIN};2026-10-16;AMER;5,00;Call;;`,
-  ].join("\n");
+function buildCashInstrumentsFixture(session: string, shares: number): string {
+  const rptDt = `${session}T00:00:00`;
+  return registryTable(
+    CASH_COLUMNS,
+    [
+      rptDt,
+      LISTED_TICKER,
+      "ZZZT",
+      "CASH",
+      "EQUITY-CASH",
+      "SHARES",
+      "BRZZZTESTE01",
+      null,
+      null,
+      null,
+      null,
+      "ON      NM",
+      shares,
+      null,
+    ],
+    [
+      rptDt,
+      OPTION_TICKER,
+      "ZZT3",
+      "EQUITY CALL",
+      "EQUITY-DERIVATE",
+      "OPTION ON EQUITIES",
+      OPTION_ISIN,
+      "2026-10-16T00:00:00",
+      "AMER",
+      5,
+      "Call",
+      null,
+      null,
+      1,
+    ],
+  );
+}
+
+function registrySessionOf(init: RequestInit | undefined): string {
+  return (JSON.parse(init?.body as string) as { Date: string }).Date;
 }
 
 // Answers the registry of each session with `registry(session)`, or 400 when
 // it returns null, like B3 for the dates it serves no file for.
 function fetchWithRegistries(registry: (session: string) => string | null): typeof fetch {
   const base = fakeFetch(TEST_SESSION);
-  return ((input: string) => {
-    if (input.includes("requestname")) {
-      const date = new URL(input).searchParams.get("date") ?? "";
-      return Promise.resolve(new Response(JSON.stringify({ token: date }), { status: 200 }));
-    }
-    if (input.includes("api/download")) {
-      const content = registry(new URL(input).searchParams.get("token") ?? "");
+  return ((input: string, init?: RequestInit) => {
+    if (input.includes("bdi/table/export")) {
+      const content = registry(registrySessionOf(init));
       return Promise.resolve(
         content === null
           ? new Response("bad request", { status: 400 })
           : new Response(content, { status: 200 }),
       );
     }
-    return base(input as unknown as RequestInfo);
+    return base(input as unknown as RequestInfo, init);
   }) as unknown as typeof fetch;
 }
 
@@ -203,9 +250,9 @@ function buildIndexYearFixture(close = "100.000,00"): string {
 // left without a level.
 function fetchWithEveryIndexDay(session: string, onIndexRequest = () => {}): typeof fetch {
   const base = fakeFetch(session);
-  return ((input: string) => {
+  return ((input: string, init?: RequestInit) => {
     if (!input.includes("indexStatisticsProxy")) {
-      return base(input);
+      return base(input, init);
     }
     onIndexRequest();
     const pad = (value: number) => String(value).padStart(2, "0");
@@ -248,7 +295,7 @@ function cvmFixtureResponse(input: string): Response {
 }
 
 function fakeFetch(session: string): typeof fetch {
-  return ((input: string) => {
+  return ((input: string, init?: RequestInit) => {
     if (input.includes("dados.cvm.gov.br")) {
       return Promise.resolve(cvmFixtureResponse(input));
     }
@@ -257,13 +304,10 @@ function fakeFetch(session: string): typeof fetch {
         new Response(buildCotahistFixture(session) as unknown as BodyInit, { status: 200 }),
       );
     }
-    if (input.includes("requestname")) {
+    if (input.includes("bdi/table/export")) {
       return Promise.resolve(
-        new Response(JSON.stringify({ token: "test-token" }), { status: 200 }),
+        new Response(buildInstrumentsFixture(registrySessionOf(init)), { status: 200 }),
       );
-    }
-    if (input.includes("api/download")) {
-      return Promise.resolve(new Response(buildInstrumentsFixture(session), { status: 200 }));
     }
     if (input.includes("bcdata.sgs")) {
       return Promise.resolve(new Response(buildSgsFixture(input), { status: 200 }));
@@ -279,7 +323,7 @@ function fakeFetch(session: string): typeof fetch {
 // instead of closing over a single one, so it can answer for any of the
 // sessions a gap-draining invocation attempts in one call.
 function fakeFetchAnySession(): typeof fetch {
-  return ((input: string) => {
+  return ((input: string, init?: RequestInit) => {
     if (input.includes("dados.cvm.gov.br")) {
       return Promise.resolve(cvmFixtureResponse(input));
     }
@@ -292,16 +336,10 @@ function fakeFetchAnySession(): typeof fetch {
         }),
       );
     }
-    if (input.includes("requestname")) {
-      const date = new URL(input).searchParams.get("date") ?? "";
+    if (input.includes("bdi/table/export")) {
       return Promise.resolve(
-        new Response(JSON.stringify({ token: `test-token-${date}` }), { status: 200 }),
+        new Response(buildInstrumentsFixture(registrySessionOf(init)), { status: 200 }),
       );
-    }
-    if (input.includes("api/download")) {
-      const token = new URL(input).searchParams.get("token") ?? "";
-      const session = token.replace("test-token-", "");
-      return Promise.resolve(new Response(buildInstrumentsFixture(session), { status: 200 }));
     }
     if (input.includes("bcdata.sgs")) {
       const finalDate = new URL(input).searchParams.get("dataFinal") ?? "";
@@ -523,7 +561,7 @@ describe("ingest", () => {
   it("reports sgs pending, not failed, when Bacen has not published the session's CDI yet, and fills it on a later run", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const cdiNotPublished = ((input: string) =>
+    const cdiNotPublished = ((input: string, init?: RequestInit) =>
       input.includes("bcdata.sgs.12/")
         ? Promise.resolve(
             new Response(
@@ -537,7 +575,7 @@ describe("ingest", () => {
               { status: 404 },
             ),
           )
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
     const sgsRuns = () =>
       db
         .select()
@@ -580,7 +618,7 @@ describe("ingest", () => {
       .delete(ingestionRuns)
       .where(and(eq(ingestionRuns.source, "sgs"), eq(ingestionRuns.session, TEST_SESSION)));
     const published = fakeFetch(TEST_SESSION);
-    const notFoundWithOk = ((input: string) =>
+    const notFoundWithOk = ((input: string, init?: RequestInit) =>
       input.includes("bcdata.sgs.12/")
         ? Promise.resolve(
             new Response(
@@ -590,7 +628,7 @@ describe("ingest", () => {
               { status: 200 },
             ),
           )
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       session: TEST_SESSION,
@@ -610,7 +648,7 @@ describe("ingest", () => {
       .delete(macroPoints)
       .where(and(eq(macroPoints.series, "cdi"), gte(macroPoints.date, WINDOW_FLOOR)));
     const anySession = fakeFetchAnySession();
-    const cdiNeverPublished = ((input: string) =>
+    const cdiNeverPublished = ((input: string, init?: RequestInit) =>
       input.includes("bcdata.sgs.12/")
         ? Promise.resolve(
             new Response(
@@ -620,7 +658,7 @@ describe("ingest", () => {
               { status: 404 },
             ),
           )
-        : anySession(input)) as unknown as typeof fetch;
+        : anySession(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
@@ -649,7 +687,7 @@ describe("ingest", () => {
   it("reports ptax pending, not failed, when Bacen has not published USDBRL yet, and fills it on a later run", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const usdNotPublished = ((input: string) =>
+    const usdNotPublished = ((input: string, init?: RequestInit) =>
       input.includes("bcdata.sgs.1/")
         ? Promise.resolve(
             new Response(
@@ -663,7 +701,7 @@ describe("ingest", () => {
               { status: 404 },
             ),
           )
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
     const ptaxRuns = () =>
       db
         .select()
@@ -699,7 +737,7 @@ describe("ingest", () => {
   it("fails an older ptax gap whose PTAX never publishes, while the newest gap stays pending (mirrors sgs, #216)", async () => {
     const db = getDb();
     const anySession = fakeFetchAnySession();
-    const usdNeverPublished = ((input: string) =>
+    const usdNeverPublished = ((input: string, init?: RequestInit) =>
       input.includes("bcdata.sgs.1/")
         ? Promise.resolve(
             new Response(
@@ -709,7 +747,7 @@ describe("ingest", () => {
               { status: 404 },
             ),
           )
-        : anySession(input)) as unknown as typeof fetch;
+        : anySession(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
@@ -724,10 +762,10 @@ describe("ingest", () => {
   it("reports indexes pending, not failed, when B3 has not published the session yet, writes earlier rows, and never marks it succeeded", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const indexNotPublished = ((input: string) =>
+    const indexNotPublished = ((input: string, init?: RequestInit) =>
       input.includes("indexStatisticsProxy")
         ? Promise.resolve(new Response('{"min":null,"max":null,"results":null}', { status: 200 }))
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       session: TEST_SESSION,
@@ -748,10 +786,10 @@ describe("ingest", () => {
   it("fails an older indexes gap whose B3 document never lists it, while the newest gap stays pending", async () => {
     const db = getDb();
     const anySession = fakeFetchAnySession();
-    const indexAlwaysEmpty = ((input: string) =>
+    const indexAlwaysEmpty = ((input: string, init?: RequestInit) =>
       input.includes("indexStatisticsProxy")
         ? Promise.resolve(new Response('{"min":null,"max":null,"results":null}', { status: 200 }))
-        : anySession(input)) as unknown as typeof fetch;
+        : anySession(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
@@ -772,7 +810,7 @@ describe("ingest", () => {
   it("skips a published date with no trading session and counts it, not a write", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const withHoliday = ((input: string) =>
+    const withHoliday = ((input: string, init?: RequestInit) =>
       input.includes("indexStatisticsProxy")
         ? Promise.resolve(
             new Response(buildIndexYearFixture(), {
@@ -780,7 +818,7 @@ describe("ingest", () => {
               headers: { "x-fixture": "weekend-included" },
             }),
           )
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       session: TEST_SESSION,
@@ -798,7 +836,7 @@ describe("ingest", () => {
   it("writes no candle from COTAHIST's own IBOV11 line, and still scales another row quoted per lot (#462)", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const indexLineOnly = ((input: string) => {
+    const indexLineOnly = ((input: string, init?: RequestInit) => {
       if (input.includes("InstDados/SerHist")) {
         return Promise.resolve(
           new Response(buildCotahistFixture(TEST_SESSION, true) as unknown as BodyInit),
@@ -806,7 +844,7 @@ describe("ingest", () => {
       }
       return input.includes("indexStatisticsProxy")
         ? Promise.resolve(new Response('{"min":null,"max":null,"results":null}'))
-        : published(input);
+        : published(input, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -956,12 +994,12 @@ describe("ingest", () => {
       tradedQuantity: 30689,
     });
     const anySession = fakeFetchAnySession();
-    const onlyMayFourth = ((input: string) =>
+    const onlyMayFourth = ((input: string, init?: RequestInit) =>
       input.includes("indexStatisticsProxy")
         ? Promise.resolve(
             new Response(JSON.stringify({ results: [{ day: 4, rateValue5: "100.000,00" }] })),
           )
-        : anySession(input)) as unknown as typeof fetch;
+        : anySession(input, init)) as unknown as typeof fetch;
 
     const result = await ingest(db, {
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
@@ -1003,10 +1041,10 @@ describe("ingest", () => {
   it("leaves iv_index pending for a session indexes attempted this run and did not succeed on", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
-    const indexNotPublished = ((input: string) =>
+    const indexNotPublished = ((input: string, init?: RequestInit) =>
       input.includes("indexStatisticsProxy")
         ? Promise.resolve(new Response('{"min":null,"max":null,"results":null}', { status: 200 }))
-        : published(input)) as unknown as typeof fetch;
+        : published(input, init)) as unknown as typeof fetch;
 
     const first = await ingest(db, {
       session: TEST_SESSION,
@@ -1054,7 +1092,7 @@ describe("ingest", () => {
 
   it("rejects a COTAHIST file whose DATA field does not match the requested session and records the run as failed", async () => {
     const db = getDb();
-    const mismatchedFetch: typeof fetch = ((input: string) => {
+    const mismatchedFetch: typeof fetch = ((input: string, init?: RequestInit) => {
       if (input.includes("InstDados/SerHist")) {
         return Promise.resolve(
           new Response(buildCotahistFixture("2026-06-16") as unknown as BodyInit, {
@@ -1062,7 +1100,7 @@ describe("ingest", () => {
           }),
         );
       }
-      return fakeFetch(TEST_SESSION)(input as unknown as RequestInfo);
+      return fakeFetch(TEST_SESSION)(input as unknown as RequestInfo, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -1132,6 +1170,71 @@ describe("ingest", () => {
     expect(secondCotahist).toBeDefined();
     expect(secondCotahist?.skipped).toBe(true);
     expect(secondRun.session).toBe(TEST_SESSION);
+  }, 120_000);
+
+  it("reads the newest instruments gap first, then the older ones oldest first, over 20 sessions where cotahist takes 10 (#473)", async () => {
+    const registrySessions: string[] = [];
+    const cotahistUrls: string[] = [];
+    const base = fakeFetchAnySession();
+    const fetchImpl = ((input: string, init?: RequestInit) => {
+      if (input.includes("bdi/table/export")) {
+        const session = registrySessionOf(init);
+        registrySessions.push(session);
+        // Lists a share, so the listed-shares fill has nothing to read again.
+        return Promise.resolve(new Response(buildCashInstrumentsFixture(session, 1000)));
+      }
+      if (input.includes("InstDados/SerHist")) {
+        cotahistUrls.push(input);
+      }
+      return base(input, init);
+    }) as unknown as typeof fetch;
+
+    await ingest(getDb(), { now: new Date(`${TEST_SESSION}T22:00:00.000Z`), fetchImpl });
+
+    expect(cotahistUrls).toHaveLength(10);
+    expect(registrySessions).toHaveLength(20);
+    expect(registrySessions[0]).toBe(TEST_SESSION);
+    const older = registrySessions.slice(1);
+    expect(older).toEqual([...older].sort());
+    expect(older.at(-1)).toBe(OLDER_SESSION);
+  }, 120_000);
+
+  it("still reads the newest instruments session once the older ones' start budget is spent, and says it deferred them (#473)", async () => {
+    const db = getDb();
+    const registrySessions: string[] = [];
+    const base = fakeFetchAnySession();
+    const fetchImpl = ((input: string, init?: RequestInit) => {
+      if (input.includes("bdi/table/export")) {
+        const session = registrySessionOf(init);
+        registrySessions.push(session);
+        // Lists a share, so the listed-shares fill has nothing to read again.
+        return Promise.resolve(new Response(buildCashInstrumentsFixture(session, 1000)));
+      }
+      return base(input, init);
+    }) as unknown as typeof fetch;
+
+    const result = await ingest(db, {
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+      fetchImpl,
+      instrumentsBudgetMs: 0,
+    });
+
+    expect(registrySessions).toEqual([TEST_SESSION]);
+    expect(result.ok).toBe(true);
+    const instruments = result.sources.find((s) => s.source === "instruments");
+    expect(instruments).toMatchObject({ skipped: false, pending: true, deferred: 19 });
+    expect(instruments?.error).toBeUndefined();
+    const runs = await db
+      .select()
+      .from(ingestionRuns)
+      .where(
+        and(
+          eq(ingestionRuns.source, "instruments"),
+          gte(ingestionRuns.session, WINDOW_FLOOR),
+          lte(ingestionRuns.session, TEST_SESSION),
+        ),
+      );
+    expect(runs.map((run) => [run.session, run.status])).toEqual([[TEST_SESSION, "succeeded"]]);
   }, 120_000);
 
   it("downloads the CVM files once for every drained gap and keeps a CVM outage out of ok", async () => {
@@ -1267,11 +1370,11 @@ describe("ingest", () => {
   it("reports session: null, not the latest closed session, when every drained gap fails", async () => {
     const db = getDb();
     const anySession = fakeFetchAnySession();
-    const cotahistAlwaysFails: typeof fetch = ((input: string) => {
+    const cotahistAlwaysFails: typeof fetch = ((input: string, init?: RequestInit) => {
       if (input.includes("InstDados/SerHist")) {
         return Promise.resolve(new Response("not found", { status: 404 }));
       }
-      return anySession(input as unknown as RequestInfo);
+      return anySession(input as unknown as RequestInfo, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -1287,11 +1390,11 @@ describe("ingest", () => {
 
   it("reports iv_index pending, not failed, when cotahist has not succeeded for the session yet, and never writes a run row for it", async () => {
     const db = getDb();
-    const cotahistFailsForSession: typeof fetch = ((input: string) => {
+    const cotahistFailsForSession: typeof fetch = ((input: string, init?: RequestInit) => {
       if (input.includes("InstDados/SerHist")) {
         return Promise.resolve(new Response("not found", { status: 404 }));
       }
-      return fakeFetch(TEST_SESSION)(input as unknown as RequestInfo);
+      return fakeFetch(TEST_SESSION)(input as unknown as RequestInfo, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -1344,16 +1447,16 @@ describe("ingest", () => {
     const recordings = await mkdtemp(path.join(tmpdir(), "instruments-recordings-"));
     try {
       await writeFile(
-        path.join(recordings, `${TEST_SESSION}.csv`),
+        path.join(recordings, `${TEST_SESSION}.json`),
         buildInstrumentsFixture(TEST_SESSION),
       );
       const live = fakeFetch(TEST_SESSION);
       const registryRequests: string[] = [];
-      const fetchImpl = ((input: string) => {
+      const fetchImpl = ((input: string, init?: RequestInit) => {
         if (input.includes("arquivos.b3.com.br")) {
           registryRequests.push(input);
         }
-        return live(input);
+        return live(input, init);
       }) as unknown as typeof fetch;
 
       const result = await ingest(db, {
@@ -1382,7 +1485,7 @@ describe("ingest", () => {
     const result = await ingest(db, {
       session: TEST_SESSION,
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
-      fetchImpl: fetchWithRegistries((session) => buildCashInstrumentsFixture(session, "1000")),
+      fetchImpl: fetchWithRegistries((session) => buildCashInstrumentsFixture(session, 1000)),
     });
 
     const instruments = result.sources.find((s) => s.source === "instruments");
@@ -1405,7 +1508,7 @@ describe("ingest", () => {
       now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
       fetchImpl: fetchWithRegistries((session) => {
         registryDates.push(session);
-        return session === OLDER_SESSION ? buildCashInstrumentsFixture(session, "1000") : null;
+        return session === OLDER_SESSION ? buildCashInstrumentsFixture(session, 1000) : null;
       }),
     });
 
@@ -1498,11 +1601,11 @@ describe("ingest", () => {
     // Only the macro SGS codes (12/432/13522), not PTAX's (1/21619): ptaxBudgetMs
     // below defers ptax's own older gaps too (docs/adr/0061), so this test
     // only needs to track the macro codes this assertion is actually about.
-    const fetchImpl = ((input: string) => {
+    const fetchImpl = ((input: string, init?: RequestInit) => {
       if (/bcdata\.sgs\.(12|432|13522)\//.test(input)) {
         sgsFinalDates.push(new URL(input).searchParams.get("dataFinal") ?? "");
       }
-      return base(input as unknown as RequestInfo);
+      return base(input as unknown as RequestInfo, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -1547,11 +1650,11 @@ describe("ingest", () => {
     const db = getDb();
     const ptaxFinalDates: string[] = [];
     const base = fakeFetchAnySession();
-    const fetchImpl = ((input: string) => {
+    const fetchImpl = ((input: string, init?: RequestInit) => {
       if (/bcdata\.sgs\.(1|21619)\//.test(input)) {
         ptaxFinalDates.push(new URL(input).searchParams.get("dataFinal") ?? "");
       }
-      return base(input as unknown as RequestInfo);
+      return base(input as unknown as RequestInfo, init);
     }) as unknown as typeof fetch;
 
     const result = await ingest(db, {
@@ -1798,6 +1901,165 @@ describe("ingest", () => {
     },
     120_000,
   );
+
+  it.each([
+    { ruleVersion: 1, reopened: true, label: "reopens" },
+    { ruleVersion: 2, reopened: false, label: "leaves closed" },
+  ])(
+    "$label an iv_index session that succeeded under rule version $ruleVersion, never recomputing its points (#484)",
+    async ({ ruleVersion, reopened }) => {
+      const db = getDb();
+      const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+
+      await ingest(db, { session: TEST_SESSION, now, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      const oldSessions = await db
+        .select()
+        .from(tradingSessions)
+        .where(lte(tradingSessions.date, "2024-06-01"))
+        .orderBy(asc(tradingSessions.date))
+        .limit(50);
+      const oldSession = oldSessions[0]?.date ?? "";
+      const expiries = [oldSessions[20]?.date ?? "", oldSessions[40]?.date ?? ""];
+      const oldSessionClose = oldSessions[0]?.close ?? new Date(0);
+      const computedAt = new Date("2024-06-02T00:00:00.000Z");
+
+      const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 4).toUpperCase();
+      const kept = `ZRK${suffix}`;
+      const gained = `ZRG${suffix}`;
+      const chain = [kept, gained].flatMap((underlying) =>
+        expiries.map((expiry, index) => ({
+          underlying,
+          ticker: `${underlying}C${String(index)}`,
+          expiry,
+          premium: index === 0 ? "1.500000" : "2.500000",
+        })),
+      );
+
+      await db.insert(ingestionRuns).values(
+        (["cotahist", "instruments", "iv_index"] as const).map((source) => ({
+          source,
+          session: oldSession,
+          status: "succeeded" as const,
+          startedAt: now,
+          finishedAt: now,
+          rowCount: 1,
+          ruleVersion: source === "iv_index" ? ruleVersion : 1,
+        })),
+      );
+      await db.insert(macroPoints).values({
+        series: "cdi",
+        date: oldSession,
+        asOf: oldSessionClose,
+        annualRate: "0.00000000",
+      });
+      await ensureMonthlyPartition(db, "candles", oldSession);
+      await db.insert(candles).values(
+        [kept, gained].map((ticker) => ({
+          ticker,
+          timeframe: "1d" as const,
+          session: oldSession,
+          asOf: oldSessionClose,
+          open: "50",
+          high: "50",
+          low: "50",
+          close: "50",
+          tradedQuantity: 1,
+        })),
+      );
+      await db.insert(optionSeries).values(
+        chain.map(({ underlying, ticker, expiry }) => ({
+          isin: `ISIN-${ticker}`,
+          ticker,
+          underlying,
+          right: "call" as const,
+          strike: "50.00000000",
+          expiry,
+          style: "european" as const,
+          asOf: oldSessionClose,
+        })),
+      );
+      await ensureMonthlyPartition(db, "option_daily_prices", oldSession);
+      await db.insert(optionDailyPrices).values(
+        chain.map(({ ticker, expiry, premium }) => ({
+          ticker,
+          session: oldSession,
+          asOf: oldSessionClose,
+          right: "call" as const,
+          strike: "50.00000000",
+          expiry,
+          average: premium,
+          close: premium,
+          trades: 1,
+          tradedQuantity: 100,
+        })),
+      );
+      await db.insert(impliedVolatilityIndexPoints).values({
+        underlying: kept,
+        session: oldSession,
+        asOf: oldSessionClose,
+        impliedVolatility: "0.99000000",
+        method: "atm_30d_variance_interpolated",
+        computedAt,
+      });
+
+      try {
+        await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
+
+        const points = await ivIndexPointsInRange(db, [kept, gained], oldSession, oldSession);
+        expect(points.map((point) => point.underlying).sort()).toEqual(
+          reopened ? [gained, kept] : [kept],
+        );
+        const untouched = points.find((point) => point.underlying === kept);
+        expect(untouched?.impliedVolatility).toBe("0.99000000");
+        expect(untouched?.computedAt).toEqual(computedAt);
+
+        const [run] = await db
+          .select()
+          .from(ingestionRuns)
+          .where(and(eq(ingestionRuns.source, "iv_index"), eq(ingestionRuns.session, oldSession)));
+        expect(run?.status).toBe("succeeded");
+        expect(run?.ruleVersion).toBe(2);
+      } finally {
+        await db.delete(ingestionRuns).where(eq(ingestionRuns.session, oldSession));
+        await db.delete(macroPoints).where(eq(macroPoints.date, oldSession));
+        await db.delete(candles).where(inArray(candles.ticker, [kept, gained]));
+        await db.delete(optionSeries).where(inArray(optionSeries.underlying, [kept, gained]));
+        await db.delete(optionDailyPrices).where(
+          inArray(
+            optionDailyPrices.ticker,
+            chain.map((series) => series.ticker),
+          ),
+        );
+        await db
+          .delete(impliedVolatilityIndexPoints)
+          .where(inArray(impliedVolatilityIndexPoints.underlying, [kept, gained]));
+      }
+    },
+    120_000,
+  );
+
+  it("recomputes a reopened newest session in the newest-session slot, even with the older sessions' budget elapsed (#484)", async () => {
+    const db = getDb();
+    const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+    const newestIvIndexRun = and(
+      eq(ingestionRuns.source, "iv_index"),
+      eq(ingestionRuns.session, TEST_SESSION),
+    );
+    await ingest(db, { now, fetchImpl: fakeFetchAnySession() });
+    await db.update(ingestionRuns).set({ ruleVersion: 1 }).where(newestIvIndexRun);
+
+    const result = await ingest(db, {
+      now,
+      fetchImpl: fakeFetchAnySession(),
+      ivIndexBudgetMs: 0,
+    });
+
+    const ivIndex = result.sources.find((s) => s.source === "iv_index");
+    expect(ivIndex?.newestSessionComputed).toBe(true);
+    const runs = await db.select().from(ingestionRuns).where(newestIvIndexRun);
+    expect(runs.map((run) => [run.status, run.ruleVersion])).toEqual([["succeeded", 2]]);
+  }, 120_000);
 
   it("two concurrent invocations for the same session never both record a failed run", async () => {
     const db = getDb();

@@ -15,6 +15,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   decimalStringSchema,
   exerciseStyleSchema,
@@ -79,8 +80,7 @@ interface StrikeEpoch {
   asOf: Date;
 }
 
-// The registry parser passes strikes through unnormalized ("340", "100,39"
-// pre-parse): two ISINs on the same (ticker, expiry, right) whose strikes
+// The registry parser passes strikes through unnormalized: two ISINs on the same (ticker, expiry, right) whose strikes
 // differ only textually ("14.98" vs "14.980") are the same numeric column
 // value and the same conflict target, so the key must normalize or a batch
 // insert hits that target twice and Postgres refuses ("ON CONFLICT DO UPDATE
@@ -138,11 +138,17 @@ export async function boundOptionStrikeEpochs(
   return result.rows[0]?.updated ?? 0;
 }
 
+// Sessions are read newest first and a missed one can be read weeks later, so a row keeps the
+// values of the newest registry it was seen in, whatever the order of ingestion.
+function fromNewerRegistry(column: AnyPgColumn) {
+  return sql`case when ${optionSeries.registrySession} is null or ${optionSeries.registrySession} <= excluded.registry_session then excluded.${sql.identifier(column.name)} else ${column} end`;
+}
+
 // isin is the registry's stable natural key (B3 reuses option tickers and
 // adjusts strikes across cycles, ADR-0017); as_of is set once on first sight
 // and only ever moves backward on conflict (LEAST), so a re-ingested older
 // registry snapshot can never erase a newer as_of a later run already
-// recorded, while ticker/underlying/right/strike/expiry/style stay current.
+// recorded.
 export async function upsertOptionSeries(
   db: Database | Transaction,
   asOf: Date,
@@ -168,23 +174,24 @@ export async function upsertOptionSeries(
           asOf,
           priceFactor: row.priceFactor,
           settlementStyle: row.settlementStyle,
+          registrySession: row.asOf,
         })),
       )
       .onConflictDoUpdate({
         target: optionSeries.isin,
         set: {
-          ticker: sql`excluded.ticker`,
-          underlying: sql`excluded.underlying`,
-          right: sql`excluded.right`,
-          strike: sql`excluded.strike`,
-          expiry: sql`excluded.expiry`,
-          style: sql`excluded.style`,
+          ticker: fromNewerRegistry(optionSeries.ticker),
+          underlying: fromNewerRegistry(optionSeries.underlying),
+          right: fromNewerRegistry(optionSeries.right),
+          strike: fromNewerRegistry(optionSeries.strike),
+          expiry: fromNewerRegistry(optionSeries.expiry),
+          style: fromNewerRegistry(optionSeries.style),
           asOf: sql`least(${optionSeries.asOf}, excluded.as_of)`,
-          // Re-ingested nightly (ADR-0063): unlike `asOf`, these two track the registry's
-          // current value on every run rather than only the first sighting, since a
-          // half-populated earlier row must not freeze a series at the pre-existing default.
-          priceFactor: sql`excluded.price_factor`,
-          settlementStyle: sql`excluded.settlement_style`,
+          // Not frozen at first sight like `asOf` (ADR-0063): a half-populated earlier row
+          // must not keep a series at the pre-existing default.
+          priceFactor: fromNewerRegistry(optionSeries.priceFactor),
+          settlementStyle: fromNewerRegistry(optionSeries.settlementStyle),
+          registrySession: fromNewerRegistry(optionSeries.registrySession),
         },
       });
   }
@@ -450,6 +457,65 @@ export async function optionChainForUnderlying(
         lastPriceStrike: priceRow.strike !== strike ? priceRow.strike : null,
       };
     });
+}
+
+export interface TradedSeriesRow {
+  ticker: string;
+  right: string;
+  strike: string;
+  expiry: string;
+  close: string;
+  trades: number;
+}
+
+// The series of `underlying` that traded at `session` and expire after it, one row each. The
+// strike is the price row's own, the one in force that day (#274). The registry only says whose
+// series they are, matched on ticker and expiry because B3 reuses tickers (ADR-0017).
+export async function optionSeriesTradedAt(
+  db: Database,
+  underlying: string,
+  session: string,
+): Promise<TradedSeriesRow[]> {
+  const rows = await db
+    .selectDistinct({
+      ticker: optionDailyPrices.ticker,
+      right: optionDailyPrices.right,
+      strike: optionDailyPrices.strike,
+      expiry: optionDailyPrices.expiry,
+      close: optionDailyPrices.close,
+      trades: optionDailyPrices.trades,
+    })
+    .from(optionDailyPrices)
+    .innerJoin(
+      optionSeries,
+      and(
+        eq(optionSeries.ticker, optionDailyPrices.ticker),
+        eq(optionSeries.expiry, optionDailyPrices.expiry),
+      ),
+    )
+    .where(
+      and(
+        eq(optionSeries.underlying, underlying),
+        eq(optionDailyPrices.session, session),
+        gt(optionDailyPrices.expiry, session),
+        gt(optionDailyPrices.trades, 0),
+        isNotNull(optionDailyPrices.close),
+      ),
+    );
+  return rows.flatMap(({ close, ...row }) => (close === null ? [] : [{ ...row, close }]));
+}
+
+export async function hasLiveOptionSeries(
+  db: Database,
+  underlying: string,
+  session: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ ticker: optionSeries.ticker })
+    .from(optionSeries)
+    .where(and(eq(optionSeries.underlying, underlying), gt(optionSeries.expiry, session)))
+    .limit(1);
+  return row !== undefined;
 }
 
 export interface OptionSeriesSearchResult {
@@ -995,39 +1061,48 @@ export async function optionPricesForCycle(
     .limit(limit);
 }
 
-// `optionSeriesForUnderlyingAt` narrowed for the IV index (#334): only the tickers with a
-// visible row expiring on or before the first expiry strictly after `after`, each with every
-// one of its own rows, so a ticker's latest epoch stays the one the full read would collapse
-// to even when B3 reused it for a later cycle (ADR-0017). `buildIvIndexMarketView` checks the
-// result still brackets and falls back to the full read when it does not.
-export async function optionSeriesForUnderlyingThroughExpiryAfter(
+// `optionSeriesForUnderlyingAt` narrowed for the IV index: only the expiries with a price on
+// `session`, since no other can be solved from that session's prices (ADR-0054, #484). Every
+// strike of such an expiry is read, traded or not, and each ticker with every one of its own
+// rows, so its latest epoch stays the full read's even when B3 reused it (ADR-0017).
+export async function optionSeriesForUnderlyingPricedOn(
   db: Database,
   underlying: string,
   at: Date,
   expiryFloor: string | undefined,
-  after: string,
+  session: string,
 ): Promise<OptionSeriesEpochRow[]> {
   const visible = and(
     eq(optionSeries.underlying, underlying),
     epochAsOfCondition(at),
     ...(expiryFloor ? [gte(optionSeries.expiry, expiryFloor)] : []),
   );
-  const firstExpiryAfter = db
-    .select({ expiry: min(optionSeries.expiry) })
+  const underlyingTickers = db
+    .select({ ticker: optionSeries.ticker })
     .from(optionSeries)
-    .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, gt(optionSeries.expiry, after)));
-  const tickersThrough = db
+    .where(eq(optionSeries.underlying, underlying));
+  const pricedExpiries = db
+    .select({ expiry: optionDailyPrices.expiry })
+    .from(optionDailyPrices)
+    .where(
+      and(
+        eq(optionDailyPrices.session, session),
+        lte(optionDailyPrices.asOf, at),
+        or(isNotNull(optionDailyPrices.close), isNotNull(optionDailyPrices.average)),
+        inArray(optionDailyPrices.ticker, underlyingTickers),
+      ),
+    );
+  const tickersOfPricedExpiries = db
     .selectDistinct({ ticker: optionSeries.ticker })
     .from(optionSeries)
     .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, lte(optionSeries.expiry, sql`(${firstExpiryAfter})`)));
+    .where(and(visible, inArray(optionSeries.expiry, pricedExpiries)));
 
   return db
     .select(epochColumns)
     .from(optionSeries)
     .leftJoin(optionSeriesStrikes, epochJoin())
-    .where(and(visible, inArray(optionSeries.ticker, tickersThrough)));
+    .where(and(visible, inArray(optionSeries.ticker, tickersOfPricedExpiries)));
 }
 
 // The latest day price per ticker visible at `at`, collapsed in SQL and bounded below by the

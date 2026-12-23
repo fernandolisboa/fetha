@@ -4,6 +4,7 @@ export {
   gaps,
   latestIngestedSession,
   latestSession,
+  optionRegistryBehindSince,
   type SourceFreshness,
 } from "./freshness";
 export {
@@ -84,6 +85,7 @@ export { filterToMonthlyExpiries, isB3MonthlyExpiry } from "./monthly-expiry";
 export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
 export { searchOptionSeriesAction, type SearchOptionSeriesResult } from "./actions";
 export { OptionSeriesPricesTable } from "./components/option-series-prices-table";
+export { ClosingChainPanel, ClosingChainSkeleton } from "./components/closing-chain-panel";
 export { OptionSeriesHistoryCharts } from "./components/option-series-history-charts";
 export { optionSeriesHistory, type OptionSeriesHistoryPoint } from "./option-series-history";
 export {
@@ -104,6 +106,18 @@ export {
 } from "./exchange-rate-match";
 export { exchangeRatePairSchema, type ExchangeRatePair } from "./adapters/bacen-sgs/schema";
 export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
+export { ExchangeRateChart } from "./components/exchange-rate-chart";
+export { ExchangeRateReadingPanel } from "./components/exchange-rate-reading-panel";
+export { readExchangeRates } from "./exchange-rate-reading";
+export {
+  distanceFrom,
+  levelsNearestFirst,
+  missingTrendSentence,
+  recordSentences,
+  trendSentences,
+  zonePositionSentence,
+  zoneSentence,
+} from "./exchange-rate-sentences";
 export {
   exchangeRateSeries,
   latestExchangeRate,

@@ -152,6 +152,13 @@ underlying, an epoch the backfill dated before that event is not visible until t
 (ADR-0056 #272 addendum).
 _Avoid_: option contract, series code, option ticker (that is its identifier, not the concept)
 
+**Closing chain**:
+The option series of one underlying with their prices at a session's close, laid out by expiry and
+strike. On the asset page (#470) it holds only series that traded in the asset's newest session, at
+the strike the price row carries, never an earlier price or the registry's strike, which can trail
+a corporate action. When the registry itself trails that session, the page says since when.
+_Avoid_: option board, grade de opções (in code), live chain (that is the intraday tier)
+
 **Price factor**:
 An index option's own quotation unit (index points, e.g. Ibovespa) per real of premium as
 stored (B3's registry `PricFctr`; ADR-0063) — absent for every equity option, which is quoted
@@ -285,8 +292,8 @@ _Avoid_: indicator (reserved for technical indicators), rate
 Bacen's own daily fixing for a currency pair against the real (USD/BRL, EUR/BRL), the "venda"
 (selling) rate, published around 1pm on Bacen's own business-day calendar — not a B3 trading-
 session close and not a macro series (ADR-0061). Shared, read-only reference data like the macro
-series, but tracked for its own sake (findable, charted), never as a strategy input, a backtest
-instrument or an option underlying.
+series, but tracked for its own sake (findable, charted, with an exchange-rate reading of its
+own), never as a strategy input, a backtest instrument or an option underlying.
 _Avoid_: FX rate, currency quote, dollar price
 
 ### Structures and strategies
@@ -392,6 +399,13 @@ expires in fewer than 5 sessions, max loss above the declared capital). An idea 
 suggestion. The engine part is computed on each click, rate limited and never ordered by a score;
 the verdicts on it are **Fetha's research** (below), which is what stores it.
 _Avoid_: screener, scan, new suggestions, recommendation, refresh
+
+**Operations for one asset** (pt-BR: _Operações para <código>_, the button "Ver operações
+possíveis"):
+The on-demand check of every recipe of the book on one asset at its newest close (ADR-0100), each
+priced for one standard lot. It shows what holds, what was left out and why, what failed and what
+lacks data, in the book's order. Engine only, nothing stored; not a suggestion and not an idea.
+_Avoid_: recommendation, ranking, screener
 
 **Fetha's research** (pt-BR: _Pesquisa do Fetha_, panel "Pesquisas do Fetha" in the journal):
 The suggestion research plus one AI call, the analysis subject `research`, that gives each idea a
@@ -822,8 +836,10 @@ _Avoid_: IV (fine as an abbreviation in UI), vol
 
 **Implied volatility index**:
 One number per underlying per trading session summarizing its implied volatility: the
-at-the-money implied volatility for thirty calendar days, interpolated between the two nearest
-expiries. Computed by the engine from the chain, persisted with reference data and the input of
+at-the-money implied volatility for thirty calendar days, interpolated between the nearest
+expiry on each side whose at-the-money volatility can be solved from the session's prices; a
+call or put counts only with its strike within 20% of that expiry's forward.
+Computed by the engine from the chain, persisted with reference data and the input of
 `iv_rank`.
 _Avoid_: VIX (a specific index), IV surface, vol level
 
@@ -841,6 +857,13 @@ breakout, a retracement of the last swing, or a confirmed chart figure (ADR-0094
 its rule is true and _starts_ at the first session it is. Computed by the engine, never by the AI,
 and shown with its outcome.
 _Avoid_: signal (a strategy's output), pattern recognition, setup, asset reading (indicator labels)
+
+**Exchange-rate reading** (pt-BR: _Médias e suportes_):
+What written rules see on one pair's PTAX series: simple moving averages over 20, 50 and 200
+published rates, the trend they show, and the supports and resistances the rate turned at in the
+last 120 (ADR-0101). Every length counts rates, not sessions. Computed by the engine, never by the
+AI, and shown with what was found to follow it; it places the rate and is not a forecast.
+_Avoid_: chart reading (that one is over candles), asset reading, forecast, signal
 
 **Swing** (pt-BR: _Topo_, _Fundo_):
 A high or a low with five sessions clear of it on each side, known only once the five after it have

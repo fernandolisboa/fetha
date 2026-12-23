@@ -33,6 +33,7 @@ import {
 import {
   deleteRun,
   deleteSucceededRuns,
+  deleteSucceededRunsOfOlderRules,
   finishRun,
   findSucceededRun,
   newestSucceededSession,
@@ -53,6 +54,10 @@ import { hasListedShares, upsertListedShares } from "./repositories/listed-share
 import type { ParsedInstrumentsRegistry } from "./adapters/b3-instruments/parser";
 
 const DEFAULT_MAX_DURATION_MS = 300_000;
+// The first read of a registry date takes 10-17 s, up to the 45 s timeout, and twenty gap
+// sessions of them would outlast the route: the newest, which tonight's evaluation reads, goes
+// first with no start deadline, and no older one starts past 25% of maxDurationMs (ADR-0017).
+const INSTRUMENTS_START_BUDGET_FRACTION = 0.25;
 // Starting a new iv_index session is gated at 40% of the route's own
 // maxDurationMs, counted from ingest()'s own start, for every session except
 // the newest one in the recent window: that single session is the one
@@ -353,7 +358,7 @@ interface SessionBoundResult {
   okSessions: string[];
 }
 
-// Every gap in the last `RECENT_SESSION_WINDOW` window, oldest first, is
+// Every gap in the source's window (`gaps`), oldest first, is
 // attempted this invocation (not just the single oldest one): a source
 // pinned on one permanently-failing session would otherwise never make
 // progress on the sessions after it (docs/adr/0017). A source with no gaps
@@ -471,6 +476,9 @@ export interface IngestOptions {
   // without touching `maxDurationMs` itself, which `reapStaleRunningRuns`
   // also uses as a cutoff for every other source in the same invocation.
   ivIndexBudgetMs?: number;
+  // Overrides `maxDurationMs * INSTRUMENTS_START_BUDGET_FRACTION`, for the same
+  // reason as `ivIndexBudgetMs`.
+  instrumentsBudgetMs?: number;
   // Overrides `maxDurationMs * SGS_START_BUDGET_FRACTION`, for the same
   // reason as `ivIndexBudgetMs`.
   sgsBudgetMs?: number;
@@ -538,29 +546,43 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   );
 
   const instrumentsSessions = await resolveSessions("instruments");
-  const instrumentsResult = await runSessionBoundSource(
+  const instrumentsRun = async (session: string): Promise<RunResult> => {
+    const trading = await sessionByDate(db, session);
+    if (!trading) {
+      throw new Error(`no trading session recorded for ${session}`);
+    }
+    const { series, listedShares, skipped } = await loadInstrumentsRegistry(session);
+    const rowCount = await db.transaction(
+      async (tx) =>
+        (await upsertOptionSeries(tx, trading.close, series)) +
+        (await upsertListedShares(tx, listedShares)),
+    );
+    return { rowCount, skippedRows: skipped };
+  };
+  const instrumentsNewestSession = instrumentsSessions.at(-1);
+  const instrumentsNewestResult = await runSessionBoundSource(
     db,
     "instruments",
-    instrumentsSessions,
+    instrumentsNewestSession ? [instrumentsNewestSession] : [],
     maxDurationMs,
-    async (session) => {
-      const trading = await sessionByDate(db, session);
-      if (!trading) {
-        throw new Error(`no trading session recorded for ${session}`);
-      }
-      const { series, listedShares, skipped } = await loadInstrumentsRegistry(session);
-      const rowCount = await db.transaction(
-        async (tx) =>
-          (await upsertOptionSeries(tx, trading.close, series)) +
-          (await upsertListedShares(tx, listedShares)),
-      );
-      return { rowCount, skippedRows: skipped };
-    },
+    instrumentsRun,
   );
+  const instrumentsOlderResult = await runSessionBoundSource(
+    db,
+    "instruments",
+    instrumentsSessions.slice(0, -1),
+    maxDurationMs,
+    instrumentsRun,
+    startedAt + (options.instrumentsBudgetMs ?? maxDurationMs * INSTRUMENTS_START_BUDGET_FRACTION),
+  );
+  const instrumentsResult = mergeOutcomes("instruments", [
+    instrumentsOlderResult.outcome,
+    instrumentsNewestResult.outcome,
+  ]);
   const listedSharesBootstrap = await bootstrapListedShares(db, loadInstrumentsRegistry);
   const instrumentsOutcome = listedSharesBootstrap
-    ? mergeOutcomes("instruments", [instrumentsResult.outcome, listedSharesBootstrap])
-    : instrumentsResult.outcome;
+    ? mergeOutcomes("instruments", [instrumentsResult, listedSharesBootstrap])
+    : instrumentsResult;
 
   const ivIndexHardStopAt = startedAt + maxDurationMs * IV_INDEX_HARD_STOP_FRACTION;
 
@@ -717,13 +739,14 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // proxy) CDI, so it can only start once those are in. A session ineligible
   // for that reason is `pending`, never `failed` (`ivIndexRun` below), so it
   // keeps retrying every night rather than aging into a permanent gap.
-  const ivIndexRecentSessions = await resolveSessions("iv_index");
   // A session holding a stale point (#275) is reopened here, every night, rather than once by
   // the migration that marked it: a deployment that predates the flag and runs after it would
   // mark the session succeeded again without recomputing anything.
   if (!options.session) {
     await deleteSucceededRuns(db, "iv_index", await sessionsWithStaleIvIndexPoints(db));
+    await deleteSucceededRunsOfOlderRules(db, "iv_index");
   }
+  const ivIndexRecentSessions = await resolveSessions("iv_index");
   const ivIndexBackfillCandidates = options.session
     ? []
     : (await succeededSessionsMissingRun(db, ["cotahist", "instruments"], "iv_index")).filter(

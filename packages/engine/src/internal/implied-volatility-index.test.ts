@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { CorporateActionFactor, MarketView, OptionSeries, TradingSession } from "../api";
 import { bsmPriceRaw } from "./black-scholes";
@@ -25,7 +26,7 @@ function dailyCalendar(fromIso: string, count: number): TradingSession[] {
   return sessions;
 }
 
-const calendar = dailyCalendar("2024-01-01", 60);
+const calendar = dailyCalendar("2024-01-01", 300);
 function sessionAt(index: number): TradingSession {
   return assertDefined(calendar[index], "calendar index out of bounds");
 }
@@ -1215,5 +1216,208 @@ describe("computeImpliedVolatilityIndex across a split ex-dated on the evaluatio
     if (!result.ok) return;
     expect(result.value.impliedVolatility).toBeNull();
     expect(result.value.seriesUsed).toEqual([]);
+  });
+});
+
+type Leg = {
+  index: number;
+  sigma: number;
+  premium?: string | null;
+  strike?: string;
+  right?: "call" | "put";
+};
+
+function legTicker({ index, strike = "50.00", right = "call" }: Leg): string {
+  const side = right === "call" ? "C" : "P";
+  return `PETR4${side}${String(index)}${strike === "50.00" ? "" : `K${strike}`}`;
+}
+
+function atmCalls(chain: readonly Leg[]): MarketView {
+  return {
+    ...baseView,
+    optionSeries: chain.map((leg) => ({
+      ...callSeries(legTicker(leg), leg.strike ?? "50.00", sessionAt(leg.index).date),
+      right: leg.right ?? "call",
+    })),
+    optionPrices: chain.flatMap((leg) => {
+      const { index, sigma, premium, strike = "50.00", right = "call" } = leg;
+      if (premium === null) return [];
+      const price = bsmPriceRaw({
+        s: 50,
+        k: Number(strike),
+        t: index / 252,
+        r: 0,
+        q: 0,
+        sigma,
+        right,
+      });
+      return [
+        {
+          ticker: legTicker(leg),
+          session: sessionAt(0).date,
+          asOf: at,
+          average: null,
+          close: decimalString(premium ?? price.toFixed(6)),
+          trades: 1,
+          tradedQuantity: 1,
+        },
+      ];
+    }),
+  };
+}
+
+function indexOf(view: MarketView) {
+  const result = computeImpliedVolatilityIndex(view, "PETR4", at, testProvenanceBase);
+  assertDefined(result.ok ? true : undefined, "expected an ok result");
+  return result;
+}
+
+function seriesUsedBy(view: MarketView): string[] {
+  const result = indexOf(view);
+  return result.ok ? [...result.value.seriesUsed] : [];
+}
+
+describe("computeImpliedVolatilityIndex, expiries that cannot be solved (#484)", () => {
+  const near = { index: 25, sigma: 0.5, premium: null };
+  const lower = { index: 20, sigma: 0.2 };
+  const upper = { index: 40, sigma: 0.4 };
+  const next = { index: 35, sigma: 0.5, premium: null };
+
+  it.each([
+    { side: "below", chain: [lower, near, upper] },
+    { side: "above", chain: [lower, next, upper] },
+    { side: "on both sides", chain: [lower, near, next, upper] },
+  ])("skips an unsolved nearer expiry $side of 30 days", ({ chain }) => {
+    expect(seriesUsedBy(atmCalls(chain))).toEqual(["PETR4C20", "PETR4C40"]);
+    expect(indexOf(atmCalls(chain))).toEqual(indexOf(atmCalls([lower, upper])));
+  });
+
+  it("skips an expiry whose premium admits no volatility, not only an unpriced one", () => {
+    const impossible = { index: 25, sigma: 0.5, premium: "60.00" };
+    expect(indexOf(atmCalls([lower, impossible, upper]))).toEqual(
+      indexOf(atmCalls([lower, upper])),
+    );
+  });
+
+  it("falls through to the bracket when the exact-30-day expiry cannot be solved", () => {
+    const exact = { index: 30, sigma: 0.5, premium: null };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it("uses a solvable exact-30-day expiry alone even between solvable neighbours", () => {
+    const exact = { index: 30, sigma: 0.3 };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C30"]);
+  });
+
+  it.each([
+    { side: "lower", chain: [near, upper, { index: 50, sigma: 0.3 }] },
+    { side: "upper", chain: [{ index: 10, sigma: 0.3 }, lower, next] },
+  ])("is null when the $side side has no solvable expiry", ({ chain }) => {
+    const result = indexOf(atmCalls(chain));
+    expect(result.ok && result.value.impliedVolatility).toBeNull();
+    expect(result.ok && result.value.notes).toContainEqual(
+      expect.objectContaining({ code: "iv_index_not_bracketed" }),
+    );
+  });
+
+  it("does not go past the nearest solvable expiry on either side", () => {
+    const view = atmCalls([{ index: 10, sigma: 0.6 }, lower, upper, { index: 50, sigma: 0.7 }]);
+    const broken: MarketView = {
+      ...view,
+      optionSeries: view.optionSeries.map((series) =>
+        series.ticker === "PETR4C10" || series.ticker === "PETR4C50"
+          ? { ...series, priceFactor: decimalString("-1") }
+          : series,
+      ),
+    };
+    expect(seriesUsedBy(broken)).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it("skips an expiry struck far from the money for a farther one near it", () => {
+    const offMoney = { index: 40, sigma: 0.8, strike: "90.00" };
+    const farther = { index: 50, sigma: 0.4 };
+    expect(seriesUsedBy(atmCalls([lower, offMoney, farther]))).toEqual(["PETR4C20", "PETR4C50"]);
+  });
+
+  it("is null when the only upper expiry is struck far from the money", () => {
+    const offMoney = { index: 40, sigma: 0.8, strike: "90.00" };
+    const result = indexOf(atmCalls([lower, offMoney]));
+    expect(result.ok && result.value.impliedVolatility).toBeNull();
+  });
+
+  it("applies the same bound to the exact-30-day expiry", () => {
+    const exact = { index: 30, sigma: 0.8, strike: "90.00" };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it.each([
+    { dropped: "call", kept: "PETR4P40" },
+    { dropped: "put", kept: "PETR4C40" },
+  ] as const)("keeps the other side when the $dropped is struck far from the money", (side) => {
+    const legs = (["call", "put"] as const).map((right) => ({
+      index: 40,
+      sigma: 0.8,
+      right,
+      ...(right === side.dropped ? { strike: "90.00" } : {}),
+    }));
+    expect(seriesUsedBy(atmCalls([lower, ...legs]))).toEqual(["PETR4C20", side.kept]);
+  });
+
+  it.each([
+    { strike: "60.00", counted: true },
+    { strike: "40.00", counted: true },
+    { strike: "60.01", counted: false },
+    { strike: "39.99", counted: false },
+  ])("counts a strike of $strike against a forward of 50: $counted", ({ strike, counted }) => {
+    const edge = { index: 40, sigma: 0.8, strike };
+    expect(seriesUsedBy(atmCalls([lower, edge])).length > 0).toBe(counted);
+  });
+
+  it("measures the distance from the expiry's forward, not from the spot", () => {
+    const view: MarketView = {
+      ...atmCalls([lower, { index: 252, sigma: 0.4, strike: "65.00" }]),
+      macro: [{ series: "cdi", date: "2023-12-29", asOf: at, annualRate: decimalString("0.15") }],
+    };
+    expect(seriesUsedBy(view)).toEqual(["PETR4C20", "PETR4C252K65.00"]);
+  });
+
+  it("does not bound how far in days a near-the-money expiry may be", () => {
+    const farAway = { index: 270, sigma: 0.4 };
+    expect(seriesUsedBy(atmCalls([lower, farAway]))).toEqual(["PETR4C20", "PETR4C270"]);
+  });
+
+  it("equals the index over the solvable expiries alone, and exists iff they cover 30 days", () => {
+    const chains = fc.uniqueArray(
+      fc.record({
+        index: fc.integer({ min: 10, max: 59 }),
+        sigma: fc.double({ min: 0.4, max: 0.8, noNaN: true }),
+        priced: fc.boolean(),
+        strikeCents: fc.oneof(
+          fc.integer({ min: 4000, max: 6000 }),
+          fc.integer({ min: 2500, max: 10000 }),
+        ),
+      }),
+      { selector: (expiry) => expiry.index, maxLength: 8 },
+    );
+    fc.assert(
+      fc.property(chains, (chain) => {
+        const legOf = ({ index, sigma, priced, strikeCents }: (typeof chain)[number]): Leg => ({
+          index,
+          sigma,
+          strike: (strikeCents / 100).toFixed(2),
+          ...(priced ? {} : { premium: null }),
+        });
+        const solvable = chain.filter(
+          (e) => e.priced && e.strikeCents >= 4000 && e.strikeCents <= 6000,
+        );
+        const result = indexOf(atmCalls(chain.map(legOf)));
+        expect(result).toEqual(indexOf(atmCalls(solvable.map(legOf))));
+        const covered =
+          solvable.some((e) => e.index === 30) ||
+          (solvable.some((e) => e.index < 30) && solvable.some((e) => e.index > 30));
+        expect(result.ok && result.value.impliedVolatility !== null).toBe(covered);
+      }),
+      { numRuns: 500 },
+    );
   });
 });

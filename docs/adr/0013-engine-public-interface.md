@@ -21,7 +21,8 @@ tickets.
 The engine exposes one `Engine` interface with exactly ten methods (fifteen since the `assetReading`,
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
-twenty-one since the `chartReadings` and `chartReadingOutcomes` one), one constant
+twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
+`exchangeRateReading` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -91,7 +92,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.21.0";
+export const ENGINE_VERSION = "0.22.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -1113,6 +1114,47 @@ export type ChartReadings = {
   provenance: Provenance;
 };
 
+// ADR-0101. Every length counts published rates. The averages' two trend lengths are ADR-0059's and
+// the level rule is ADR-0094's; `levelTolerance` is a project default, half of the candles' one.
+export const exchangeRateReadingThresholds = {
+  averageLengths: [20, 50, 200],
+  trendLengths: [50, 200],
+  turnRates: 5,
+  lookbackRates: 120,
+  levelTurns: 2,
+  levelTolerance: "0.0075",
+} as const;
+export type ExchangeRateReadingThresholds = typeof exchangeRateReadingThresholds;
+
+export type ExchangeRateLevel = {
+  role: "support" | "resistance";
+  rate: DecimalString;
+  low: DecimalString;
+  high: DecimalString;
+  turns: number;
+  firstTurn: SessionDate;
+  lastTurn: SessionDate;
+  test: Extract<ChartReadingKind, "support_test" | "resistance_test"> | null;
+};
+
+// `points` holds the dates an average exists on. `lookback` is null, and `levels` empty, with fewer
+// than `lookbackRates` rates.
+export type ExchangeRateReading = {
+  date: SessionDate | null;
+  rate: DecimalString | null;
+  averages: {
+    length: ExchangeRateReadingThresholds["averageLengths"][number];
+    latest: DecimalString | null;
+    points: { date: SessionDate; value: DecimalString }[];
+  }[];
+  trend: TrendLabel | null;
+  lookback: { from: SessionDate; rates: number } | null;
+  levels: ExchangeRateLevel[];
+  thresholds: ExchangeRateReadingThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 // ADR-0094: `criticalValue` is the normal quantile that keeps the chance of a single false edge
 // over every kind and horizon of one call at 5% (0.05 / 30, two-sided). A sample needs occurrences on
 // `minimumSessions` sessions, worth at least `minimumWindows` separate windows of
@@ -1775,6 +1817,12 @@ export type ChartReadingsInput = { view: MarketView; ticker: Ticker; at: Instant
 
 export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
+// One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
+// traded price (ADR-0101).
+export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
+
+export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
+
 export type RebalanceAsset = {
   ticker: Ticker;
   // An integer share count, not money; zero is allowed, so not a Quantity.
@@ -1865,6 +1913,7 @@ export interface Engine {
   runForexBacktest(input: RunForexBacktestInput): Promise<Result<ForexBacktestRun>>;
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
+  exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>;
   fillAt(input: FillAtInput): FillAt;
 }
 ```
@@ -4586,3 +4635,32 @@ vocabularies `ChartReadingKind`/`chartReadingKinds`, `ChartDirection`/`chartDire
 `ChartOutcomeVerdict`/`chartOutcomeVerdicts`. Rates and their errors carry four decimal places, as
 probabilities do (ADR-0082); returns and ratios six. Nothing checkpointed or persisted changes
 shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: `exchangeRateReading` (2026-12-23, #472, see ADR-0101)
+
+One more method, so the twenty-one become twenty-two:
+
+- `exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>` reads
+  a series of published reference rates at an instant: simple averages over the last 20, 50 and 200
+  rates, the trend on the last two, and the support and resistance levels of the last 120 rates with
+  their tests. It takes no `MarketView`, so its provenance carries no `dataVersion` or
+  `datasetNotes`, and `truncated` is empty: a rate published after `at` is not read, and
+  `TruncationReport` names market view collections only.
+
+New types: `ExchangeRateObservation`, `ExchangeRateReadingInput`, `ExchangeRateReading`,
+`ExchangeRateLevel`, and the const `exchangeRateReadingThresholds`
+(`ExchangeRateReadingThresholds`). Rates, averages and zones carry four decimal places, the
+precision PTAX is published with. Nothing checkpointed or persisted changes shape, so
+`ENGINE_VERSION` does not move.
+
+## Addendum: the IV index skips expiries it cannot solve; `ENGINE_VERSION` bumped to `0.22.0` (2026-12-23, #484, see ADR-0054)
+
+`impliedVolatilityIndex` (`atm_30d_variance_interpolated`) no longer brackets 30 calendar days
+with the two nearest listed expiries. On each side it walks outward from 30 days and uses the
+first expiry whose at-the-money volatility can be solved. The call and put are still the ones
+with strike nearest the forward `F`, and either counts only when its resolved strike satisfies
+`|strike / F - 1| <= 0.2`, on every expiry including the nearest and an exact 30-day one; outside
+that bound it is skipped like a series with no price. An exact 30-day expiry that solves is used
+alone; one that does not falls through to the bracket. There is no bound on how far in days an
+expiry may be. `impliedVolatility` is `null` with `iv_index_not_bracketed` when one side has no
+solvable expiry. No type changes.

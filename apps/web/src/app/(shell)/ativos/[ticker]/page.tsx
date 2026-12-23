@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { candleForms, chartReadingKinds, type CandleForm } from "@fetha/engine";
@@ -22,6 +23,8 @@ import { AssetTour } from "@/modules/help";
 import {
   AssetReadingPanel,
   CandleFormToggle,
+  ClosingChainPanel,
+  ClosingChainSkeleton,
   CompanyFilingsList,
   companyFilingsForInstrument,
   isMarketIndex,
@@ -31,7 +34,8 @@ import {
   RateLineChart,
   t,
 } from "@/modules/market-data";
-import { PlanPanel } from "@/modules/plans";
+import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
+import { AssetOperationsPanel } from "@/modules/radar/client";
 import { RecipePanel } from "@/modules/recipes";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
@@ -39,6 +43,8 @@ import { InstrumentMarketBar, PageHeader, Panel } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
 import { AssetNextSteps, isOnMyWatchlist, t as watchlistStrings } from "@/modules/watchlist";
 import { ErrorNotice } from "@/components/error-notice";
+
+export const maxDuration = 60;
 
 export async function generateMetadata({
   params,
@@ -129,6 +135,7 @@ export default async function InstrumentPage({
         actions={
           lastClose && (
             <ChatPanelButton
+              answersPage
               subject={{ kind: "asset", ticker }}
               initialQuestion={askedKind ? readingQuestion(ticker, askedKind) : null}
             />
@@ -185,6 +192,18 @@ export default async function InstrumentPage({
                 )}
               </Panel>
             </div>
+            {lastClose && !isIndex && (
+              <div id="operacoes" className="scroll-mt-16">
+                <AssetOperationsPanel
+                  key={ticker}
+                  ticker={ticker}
+                  hasOptions={
+                    reading?.options.session ? reading.options.nextExpiries.length > 0 : null
+                  }
+                  ChatButton={ChatPanelButton}
+                />
+              </div>
+            )}
           </div>
           <div className="flex min-w-0 flex-col gap-[14px] lg:@3xl:col-start-2 lg:@3xl:row-span-2 lg:@3xl:row-start-1">
             <div data-tour="asset-reading">
@@ -192,6 +211,19 @@ export default async function InstrumentPage({
                 <AssetReadingPanel reading={reading} isIndex={isIndex} />
               </Panel>
             </div>
+            {lastClose && !isIndex && (
+              <div id="opcoes" className="scroll-mt-16">
+                <Panel title={t.closingChain.title(ticker)}>
+                  <Suspense fallback={<ClosingChainSkeleton />}>
+                    <ClosingChainPanel
+                      ticker={ticker}
+                      lastClose={lastClose}
+                      minSessionsAhead={PLAN_MIN_SESSIONS_AHEAD}
+                    />
+                  </Suspense>
+                </Panel>
+              </div>
+            )}
             {lastClose && !isIndex && (
               <div id="plano" className="scroll-mt-16">
                 <PlanPanel ticker={ticker} />

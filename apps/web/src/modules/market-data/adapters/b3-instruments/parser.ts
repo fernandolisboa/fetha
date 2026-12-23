@@ -91,23 +91,22 @@ function listedShareOf(
   session: string,
 ): ListedShare | null {
   if (
-    fields[columns.segment]?.trim() !== "CASH" ||
-    fields[columns.market]?.trim() !== "EQUITY-CASH" ||
+    fields[columns.segment] !== "CASH" ||
+    fields[columns.market] !== "EQUITY-CASH" ||
     !LISTED_SHARE_CATEGORIES.has(category)
   ) {
     return null;
   }
-  const token = (fields[columns.specification]?.trim().split(/\s+/)[0] ?? "").replace(/\*$/, "");
+  const token = (fields[columns.specification]?.split(/\s+/)[0] ?? "").replace(/\*$/, "");
   const shareClass = SHARE_CLASS_OF_TOKEN.get(token);
   const suffix = /^[A-Z0-9]{4}(\d{1,2})$/.exec(ticker)?.[1];
   if (!shareClass || suffix === undefined || !SUFFIXES_OF_CLASS[shareClass].has(suffix)) {
     return null;
   }
-  const count = fields[columns.shares]?.trim() ?? "";
   const parsed = listedShareSchema.safeParse({
     ticker,
     shareClass,
-    shares: /^\d+$/.test(count) ? count.replace(/^0+/, "") : count,
+    shares: fields[columns.shares],
     session,
   });
   return parsed.success && parsed.data.shares !== REGISTRY_PLACEHOLDER_COUNT ? parsed.data : null;
@@ -125,29 +124,52 @@ function rightFrom(optionType: string): "call" | "put" | null {
   return null;
 }
 
-function commaToDot(value: string): string {
-  return value.replaceAll(",", ".");
+type Cell = string | number | boolean | null;
+
+function isCell(value: unknown): value is Cell {
+  return value === null || ["string", "number", "boolean"].includes(typeof value);
 }
 
-// B3's InstrumentsConsolidated registry (endpoints verified 2026-09-09,
-// docs/adr/0017): semicolon-delimited latin1 CSV, first line
-// "Status do Arquivo: Final", header on the second line. Only option rows
-// (`OptnTp` "Call"/"Put") carry the fields we need; every other row (stocks,
-// ETFs, ...) is skipped since candles come from COTAHIST instead.
-export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegistry {
-  const lines = content.split(/\r?\n/).filter((line) => line.trim().length > 0);
-  if (lines.length <= 1) {
-    return { series: [], listedShares: [], skipped: 0 };
+// One check over the whole table, not a schema per cell: a changed cell shape would otherwise
+// raise an issue for each of two million cells and exhaust the route's memory.
+function isCellTable(value: unknown): value is Cell[][] {
+  return Array.isArray(value) && value.every((row) => Array.isArray(row) && row.every(isCell));
+}
+
+export const instrumentsTableSchema = z.object({
+  columns: z.array(z.object({ name: z.string() })),
+  values: z.custom<Cell[][]>(isCellTable, "instruments registry has an unreadable row"),
+});
+export type InstrumentsTable = z.infer<typeof instrumentsTableSchema>;
+
+const DATE_COLUMNS = ["RptDt", "XprtnDt"];
+
+export function columnIndex(table: InstrumentsTable, name: string): number {
+  const index = table.columns.findIndex((column) => column.name === name);
+  if (index === -1) {
+    throw new Error(`instruments registry missing column "${name}"`);
   }
-  const [, header, ...rows] = lines;
-  const columns = (header ?? "").split(";");
-  const indexOf = (name: string): number => {
-    const index = columns.indexOf(name);
-    if (index === -1) {
-      throw new Error(`instruments registry missing column "${name}"`);
-    }
-    return index;
-  };
+  return index;
+}
+
+function textRows(table: InstrumentsTable): string[][] {
+  const dates = new Set(
+    table.columns.flatMap((column, index) => (DATE_COLUMNS.includes(column.name) ? [index] : [])),
+  );
+  return table.values.map((row) =>
+    row.map((cell, index) => {
+      const text = cell === null ? "" : String(cell).trim();
+      return dates.has(index) ? text.slice(0, 10) : text;
+    }),
+  );
+}
+
+// B3's instruments registry as its `InstrumentsEquities` table (docs/adr/0017, 2026-12-23
+// addendum): positional rows under named columns. Only option rows (`OptnTp` "Call"/"Put") and
+// cash shares carry what we need; candles come from COTAHIST instead.
+export function parseInstrumentsRegistry(table: InstrumentsTable): ParsedInstrumentsRegistry {
+  const indexOf = (name: string) => columnIndex(table, name);
+  const columns = table.columns.map((column) => column.name);
 
   const reportDateIndex = indexOf("RptDt");
   const tickerIndex = indexOf("TckrSymb");
@@ -158,11 +180,7 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
   const strikeIndex = indexOf("ExrcPric");
   const optionTypeIndex = indexOf("OptnTp");
   const categoryIndex = indexOf("SctyCtgyNm");
-  // Not every registry export carries `PricFctr` (older samples, other sections of the same
-  // file); absent, every physically-settled series defaults to a factor of 1 (ADR-0062/0063),
-  // the pre-existing behaviour for equity options. A cash-settled (index-option) row never gets
-  // that default: its own factor is required, below.
-  const priceFactorIndex = columns.indexOf("PricFctr");
+  const priceFactorIndex = indexOf("PricFctr");
   // The e2e recordings are cut down to the option columns, so a registry
   // without these simply lists no shares.
   const shareColumns = listedShareColumns(columns);
@@ -170,17 +188,16 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
   const series: InstrumentOptionSeries[] = [];
   const listedShares: ListedShare[] = [];
   let skipped = 0;
-  for (const row of rows) {
-    const fields = row.split(";");
-    const category = fields[categoryIndex]?.trim() ?? "";
+  for (const fields of textRows(table)) {
+    const category = fields[categoryIndex] ?? "";
     const listedShare =
       shareColumns &&
       listedShareOf(
         fields,
         shareColumns,
         category,
-        fields[tickerIndex]?.trim() ?? "",
-        fields[reportDateIndex]?.trim() ?? "",
+        fields[tickerIndex] ?? "",
+        fields[reportDateIndex] ?? "",
       );
     if (listedShare) {
       listedShares.push(listedShare);
@@ -194,27 +211,24 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
       continue;
     }
     const style = styleFrom(fields[styleIndex] ?? "");
-    const expiry = fields[expiryIndex]?.trim();
-    const rawStrike = fields[strikeIndex]?.trim();
-    const isin = fields[isinIndex]?.trim();
+    const expiry = fields[expiryIndex];
+    const rawStrike = fields[strikeIndex];
+    const isin = fields[isinIndex];
     if (!style || !expiry || !rawStrike || !isin) {
       skipped += 1;
       continue;
     }
-    const rawPriceFactor = priceFactorIndex === -1 ? undefined : fields[priceFactorIndex]?.trim();
+    const rawPriceFactor = fields[priceFactorIndex];
     const isCashSettled = category === CASH_SETTLED_CATEGORY;
     // A cash-settled series' `PricFctr` is never defaulted (CLAUDE.md "never JavaScript number
     // for money"-adjacent invariant, ADR-0062): a blank, unparsable or non-positive factor on an
     // `OPTION ON INDEX` row would otherwise silently settle at 1/100th of the correct cash flow,
     // so the row is dropped as non-conforming instead, the same way a missing strike already is.
-    if (isCashSettled && (!rawPriceFactor || rawPriceFactor.length === 0)) {
+    if (isCashSettled && !rawPriceFactor) {
       skipped += 1;
       continue;
     }
-    const priceFactor =
-      rawPriceFactor && rawPriceFactor.length > 0
-        ? commaToDot(rawPriceFactor)
-        : DEFAULT_PRICE_FACTOR;
+    const priceFactor = rawPriceFactor || DEFAULT_PRICE_FACTOR;
     try {
       series.push(
         instrumentOptionSeriesSchema.parse({
@@ -222,7 +236,7 @@ export function parseInstrumentsRegistry(content: string): ParsedInstrumentsRegi
           isin,
           underlying: fields[underlyingIndex],
           right,
-          strike: commaToDot(rawStrike),
+          strike: rawStrike,
           expiry,
           style,
           asOf: fields[reportDateIndex],
