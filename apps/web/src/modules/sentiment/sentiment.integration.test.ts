@@ -715,7 +715,7 @@ describe("refreshProviderArticles", () => {
       deadlineAt: deadline(),
     });
 
-    expect(latestArticles).toHaveBeenCalledTimes(30);
+    expect(latestArticles).toHaveBeenCalledTimes(20);
     expect(latestArticles.mock.calls[0]?.[0]).toEqual([watchedTicker]);
   });
 
@@ -767,10 +767,10 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
     return (await getDb().select().from(newsProviderRequests)).length;
   }
 
-  it("stops at 80 requests over the last 24 hours and forgets older ones", async () => {
+  it("stops at 20 requests over the last 24 hours and forgets older ones", async () => {
     const fixture = await company();
     fixture.tickers.push(`${randomLetters(4)}3`);
-    await spentRequests(79, 23);
+    await spentRequests(19, 23);
     await spentRequests(5, 25);
     const { provider, latestArticles } = fakeProvider(() => []);
 
@@ -790,7 +790,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
       failed: 0,
       deferred: 2,
     });
-    expect(await requestsOnRecord()).toBe(80);
+    expect(await requestsOnRecord()).toBe(20);
   });
 
   it("counts a request that came back rate limited", async () => {
@@ -814,7 +814,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
   it("gives the last request to only one of two overlapping runs", async () => {
     const first = await company();
     const second = await company(1);
-    await spentRequests(79, 1);
+    await spentRequests(19, 1);
     const { provider, latestArticles } = fakeProvider(() => []);
     const run = (tickers: string[]) =>
       refreshProviderArticles(getDb(), {
@@ -832,7 +832,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
       "budget_spent",
       "budget_spent",
     ]);
-    expect(await requestsOnRecord()).toBe(80);
+    expect(await requestsOnRecord()).toBe(20);
   });
 });
 
