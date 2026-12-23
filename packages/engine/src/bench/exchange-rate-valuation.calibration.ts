@@ -28,6 +28,8 @@ const files = process.env.VALUATION_STUDY_FILES?.split(",") ?? [];
 const PUBLICATION_LAG_MONTHS = 3;
 const CARRY_ERROR_SINCE = "1999-06";
 const RECENT_STRETCH = "2017-01";
+const LASTING_FROM = "2019-08";
+const LASTING_TO = "2026-11";
 const horizons = [3, 6, 12, 24, 36] as const;
 
 type Point = { date: string; value: string };
@@ -353,6 +355,27 @@ function againstCdi(data: Data, readings: readonly Reading[]): string[] {
   ];
 }
 
+function verdictRuns(readings: readonly Reading[]): string[] {
+  const runs: { from: string; verdict: ExchangeRateVerdict; months: number }[] = [];
+  for (const { month, valuation } of readings) {
+    const verdict = valuation.real?.all.verdict;
+    if (!verdict) continue;
+    const last = runs.at(-1);
+    if (last?.verdict === verdict) last.months += 1;
+    else runs.push({ from: month, verdict, months: 1 });
+  }
+  const stretch = readings.filter(
+    ({ month, valuation }) => month >= LASTING_FROM && month <= LASTING_TO && valuation.real,
+  );
+  const expensive = stretch.filter((r) => r.valuation.real?.all.verdict === "expensive");
+  return [
+    `Expensive at ${String(expensive.length)} of the ${String(stretch.length)} month ends from ${LASTING_FROM} to ${LASTING_TO}.`,
+    "",
+    ...header(["first month", "verdict", "months"]),
+    ...runs.map((run) => row([run.from, run.verdict, run.months])),
+  ];
+}
+
 function today(data: Data): string[] {
   const date = data.ptax.at(-1)?.date ?? "";
   const { rate, real, interest } = valuationAt(data, date, monthOf(date));
@@ -413,5 +436,6 @@ describe.skipIf(files.length === 0)("the dollar against its real rate since 1999
         readings.filter((r) => r.month >= RECENT_STRETCH),
       ),
     );
+    print("6. The verdict since 1999 at each month end, as runs", verdictRuns(readings));
   });
 });
