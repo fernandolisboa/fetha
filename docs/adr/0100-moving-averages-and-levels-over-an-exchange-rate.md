@@ -32,10 +32,10 @@ rates and a price zone the rate turned at are both defined on one figure a day.
    from the far side. With no high and low, a turn within the day is not seen. Fewer than 120 rates:
    no level, `lookback: null`.
 
-5. **The tolerance is 0.75% of the average of the two rates**, half of ADR-0094's. It is a project
-   default, set by how much the series moves (from 2015 on, one standard deviation of a day is 0.93%
-   for both pairs): at 1.5% a zone is on average 2% wide, more than two ordinary days. It may not be tuned
-   to an outcome.
+5. **The tolerance is 0.75% each side of the average of the two rates**, half of ADR-0094's, so two
+   turns of one level stand at most 1.5% apart. It is a project default, set by how much the series
+   moves (from 2015 on, one standard deviation of a day is 0.93% for both pairs): at 1.5% a side a
+   zone is on average 2% wide, more than two ordinary days. It may not be tuned to an outcome.
 
 6. **The record is shown with the reading**, as ADR-0094 asks. The stored series starts in 2024,
    too short to judge a level, so the record comes from the study below, over every PTAX since 1999,
@@ -80,6 +80,14 @@ are 24 here. Run with `bench/exchange-rate-reading.calibration.ts`.
 | USD  | resistance test |           5 |         308 |       44.48% |   49.99% |        -5.51 | -14.87 to 3.86   |          0.17% |            0.10% | no difference |
 | USD  | resistance test |          10 |         308 |       47.08% |   50.64% |        -3.56 | -13.34 to 6.22   |          0.28% |            0.21% | no difference |
 | USD  | resistance test |          20 |         308 |       50.65% |   50.51% |         0.14 | -10.45 to 10.74  |          0.49% |            0.42% | no difference |
+
+**What it says.** Supports, resistances and a down trend were followed by nothing out of the
+ordinary, on either pair. Of 24 comparisons only the dollar's up trend, 5 rates ahead, leaves zero
+out, by 0.07 points. Split afterwards into three stretches, by a simpler standard error, its edge
+fades: 10.3 points from 1999 to 2007 (standard error 4.1), 5.1 from 2008 to 2016 (2.9) and 2.3 from
+2017 on (2.6), where it can no longer be told from zero. So the page and the chat say that these
+lines place the rate and have not been shown to predict it, and name that one exception with its
+fading. The words are fixed strings; running the study again with another answer changes them.
 
 ## Considered options
 
