@@ -34,7 +34,7 @@ const market = vi.hoisted(() => ({
   optionSeriesHistory: vi.fn(),
   exchangeRateSeries: vi.fn(),
   loadExpectedRange: vi.fn(),
-  loadAssetSessionsAhead: vi.fn(),
+  loadSessionsAhead: vi.fn(),
   readExpectedExchangeRate: vi.fn(),
 }));
 const priceOperationNow = vi.hoisted(() => vi.fn());
@@ -1538,7 +1538,7 @@ describe("read_expected_range", () => {
 
   beforeEach(() => {
     market.latestCandle.mockResolvedValue(CANDLE);
-    market.loadAssetSessionsAhead.mockResolvedValue({ ahead: aheadSessions, stoppedSince: null });
+    market.loadSessionsAhead.mockResolvedValue({ ahead: aheadSessions, outdatedFrom: null });
   });
 
   it("gives an asset's ranges, record and options side, dated", async () => {
@@ -1583,16 +1583,16 @@ describe("read_expected_range", () => {
     );
   });
 
-  it("says a ticker stopped trading and dates no horizon", async () => {
+  it("says the last price is old and dates no horizon", async () => {
     market.loadExpectedRange.mockResolvedValue(expectedRange());
-    market.loadAssetSessionsAhead.mockResolvedValue({
+    market.loadSessionsAhead.mockResolvedValue({
       ahead: [],
-      stoppedSince: sessionDateSchema.parse("2026-12-22"),
+      outdatedFrom: sessionDateSchema.parse("2026-12-22"),
     });
 
     const text = said(await read());
 
-    expect(text).toContain("Sem negociação desde 22/12/2026.");
+    expect(text).toContain("O último preço guardado é de 22/12/2026.");
     expect(text).not.toContain("até ");
   });
 

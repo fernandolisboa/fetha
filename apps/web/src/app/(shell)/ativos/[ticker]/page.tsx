@@ -33,7 +33,7 @@ import {
   ExpectedRangePanel,
   loadCandleSeries,
   loadExpectedRange,
-  loadAssetSessionsAhead,
+  loadSessionsAhead,
   RateLineChart,
   subtitleSentence,
   t,
@@ -111,7 +111,7 @@ export default async function InstrumentPage({
     isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
     isIndex ? Promise.resolve(null) : loadExpectedRange(db, ticker),
   ]);
-  const { ahead: sessionsAhead, stoppedSince } = await loadAssetSessionsAhead(
+  const { ahead: sessionsAhead, outdatedFrom } = await loadSessionsAhead(
     db,
     expectedRange?.session ?? null,
     new Date(),
@@ -239,7 +239,7 @@ export default async function InstrumentPage({
                     source="asset"
                     name={ticker}
                     ahead={sessionsAhead}
-                    stoppedSince={stoppedSince}
+                    outdatedFrom={outdatedFrom}
                   />
                 </Panel>
               </div>

@@ -32,9 +32,9 @@ describe("the expected range panel", () => {
   });
 
   it("says since when a ticker has not traded, with no dates", () => {
-    const html = panel({ ahead: [], stoppedSince: sessionOf("2026-12-22") });
+    const html = panel({ ahead: [], outdatedFrom: sessionOf("2026-12-22") });
 
-    expect(html).toContain("Sem negociação desde 22/12/2026.");
+    expect(html).toContain("O último preço guardado é de 22/12/2026.");
     expect(html).not.toContain("até 08/01/2027");
     expect(panel()).not.toContain("Sem negociação");
   });

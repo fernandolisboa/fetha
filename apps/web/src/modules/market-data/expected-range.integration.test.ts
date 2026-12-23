@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 
 import { cotahistStockRowSchema } from "./adapters/cotahist/schema";
-import { loadAssetSessionsAhead, loadExpectedRange, loadSessionsAhead } from "./expected-range";
+import { loadExpectedRange, loadSessionsAhead } from "./expected-range";
 import { upsertDailyCandles } from "./repositories/candle-repository";
 import { upsertIvIndexPoints } from "./repositories/iv-index-repository";
 import { candles, impliedVolatilityIndexPoints, tradingSessions } from "./schema";
@@ -118,23 +118,22 @@ describe("loadExpectedRange", () => {
     expect(range?.volatility).toBeNull();
   });
 
-  it("gives the next sessions only when the calendar holds them all", async () => {
-    const ahead = await loadSessionsAhead(getDb(), sessionDateSchema.parse(last));
-    expect(ahead).toEqual(dates.slice(TRADED));
-
-    const short = await loadSessionsAhead(getDb(), sessionDateSchema.parse("2999-01-04"));
-    expect(short).toEqual([]);
+  it("gives no future session when the calendar does not hold them all", async () => {
+    expect(await loadSessionsAhead(getDb(), sessionDateSchema.parse("2999-01-04"), now)).toEqual({
+      ahead: [],
+      outdatedFrom: null,
+    });
   });
 
-  it("gives an asset no future session once its shortest horizon is past", async () => {
+  it("gives no future session once its shortest horizon is past", async () => {
     const session = sessionDateSchema.parse(last);
 
-    expect(await loadAssetSessionsAhead(getDb(), session, now)).toEqual({
+    expect(await loadSessionsAhead(getDb(), session, now)).toEqual({
       ahead: dates.slice(TRADED),
-      stoppedSince: null,
+      outdatedFrom: null,
     });
-    expect(
-      await loadAssetSessionsAhead(getDb(), session, new Date("2013-06-03T12:00:00.000Z")),
-    ).toEqual({ ahead: [], stoppedSince: session });
+    expect(await loadSessionsAhead(getDb(), session, new Date("2013-06-03T12:00:00.000Z"))).toEqual(
+      { ahead: [], outdatedFrom: session },
+    );
   });
 });

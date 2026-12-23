@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
 const readExchangeRates = vi.hoisted(() => vi.fn());
-const loadSessionsAhead = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
+const loadSessionsAhead = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ ahead: [] as string[], outdatedFrom: null })),
+);
 const { ChatPanelButton, exchangeRateSeries, latestExchangeRate } = vi.hoisted(() => ({
   ChatPanelButton: vi.fn(() => null),
   exchangeRateSeries: vi.fn(),
@@ -139,9 +141,13 @@ describe("the reading of an exchange-rate page", () => {
 
   it("shows the expected range under the reading and draws it on the chart", async () => {
     stored(300);
-    loadSessionsAhead.mockResolvedValueOnce(
-      Array.from({ length: 20 }, (_, index) => `2026-11-${String(index + 1).padStart(2, "0")}`),
-    );
+    loadSessionsAhead.mockResolvedValueOnce({
+      ahead: Array.from(
+        { length: 20 },
+        (_, index) => `2026-11-${String(index + 1).padStart(2, "0")}`,
+      ),
+      outdatedFrom: null,
+    });
 
     const html = await render("USDBRL");
 

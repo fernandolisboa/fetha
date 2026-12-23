@@ -93,24 +93,16 @@ async function sessionsAfter(db: Database, session: SessionDate): Promise<Sessio
 
 // The B3 sessions the longest range reaches, or none when the stored calendar stops short: a
 // horizon then has no date and the chart draws nothing.
+// Prices so old that the shortest horizon is already past get no future session, whether the
+// asset stopped trading or the ingestion did.
 export async function loadSessionsAhead(
   db: Database,
   session: SessionDate | null,
-): Promise<SessionDate[]> {
-  if (session === null) return [];
-  const ahead = await sessionsAfter(db, session);
-  return ahead.length < SESSIONS_AHEAD ? [] : ahead;
-}
-
-// An asset whose shortest horizon is already past has stopped trading: it gets no future session.
-export async function loadAssetSessionsAhead(
-  db: Database,
-  session: SessionDate | null,
   now: Date,
-): Promise<{ ahead: SessionDate[]; stoppedSince: SessionDate | null }> {
-  if (session === null) return { ahead: [], stoppedSince: null };
+): Promise<{ ahead: SessionDate[]; outdatedFrom: SessionDate | null }> {
+  if (session === null) return { ahead: [], outdatedFrom: null };
   const ahead = await sessionsAfter(db, session);
   const shortest = ahead[expectedRangeThresholds.horizons[0] - 1];
-  if (shortest && shortest < todaySaoPauloDate(now)) return { ahead: [], stoppedSince: session };
-  return { ahead: ahead.length < SESSIONS_AHEAD ? [] : ahead, stoppedSince: null };
+  if (shortest && shortest < todaySaoPauloDate(now)) return { ahead: [], outdatedFrom: session };
+  return { ahead: ahead.length < SESSIONS_AHEAD ? [] : ahead, outdatedFrom: null };
 }

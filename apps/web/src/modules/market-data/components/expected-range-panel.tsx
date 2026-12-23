@@ -20,7 +20,7 @@ import {
   horizonHeading,
   howSentences,
   missingSentence,
-  stoppedSentence,
+  outdatedSentence,
   optionsSentences,
   recordPeriod,
   recordRows,
@@ -140,14 +140,14 @@ export function ExpectedRangePanel({
   source,
   name,
   ahead,
-  stoppedSince = null,
+  outdatedFrom = null,
 }: {
   range: ExpectedRange | null;
   source: ExpectedRangeSource;
   // The ticker or the pair, as the record's caption names it.
   name: string;
   ahead: readonly SessionDate[];
-  stoppedSince?: SessionDate | null;
+  outdatedFrom?: SessionDate | null;
 }) {
   if (!range) {
     return <p className="text-muted-foreground text-sm">{labels.unavailable}</p>;
@@ -158,8 +158,8 @@ export function ExpectedRangePanel({
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <p>{labels.lead[source]}</p>
-      {stoppedSince && (
-        <p className="text-muted-foreground text-xs">{stoppedSentence(stoppedSince)}</p>
+      {outdatedFrom && (
+        <p className="text-muted-foreground text-xs">{outdatedSentence(outdatedFrom)}</p>
       )}
 
       {range.horizons.map(({ horizon, bands }) => {

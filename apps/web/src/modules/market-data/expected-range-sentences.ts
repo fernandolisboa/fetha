@@ -70,8 +70,8 @@ export function missingSentence(
   return labels.missing[source](thresholds.minimumReturns, thresholds.lookbackReturns);
 }
 
-export function stoppedSentence(session: SessionDate): string {
-  return labels.stopped(formatSessionDate(session));
+export function outdatedSentence(session: SessionDate): string {
+  return labels.outdated(formatSessionDate(session));
 }
 
 export function optionsSentences(

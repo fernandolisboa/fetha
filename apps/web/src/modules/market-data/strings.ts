@@ -264,7 +264,7 @@ const en = {
         "It doesn't take into account events with a set date, such as elections and rate decisions.",
     },
     notComputed: "Fetha couldn't compute the expected range.",
-    stopped: (date: string) => `No trading since ${date}.`,
+    outdated: (date: string) => `The last price stored is from ${date}.`,
     recentVolatility: {
       asset: (volatility: string, date: string) => `${volatility} a year, at the ${date} close`,
       exchange_rate: (volatility: string, date: string) =>
@@ -681,7 +681,7 @@ const ptBR = {
         "Ela não considera eventos com data marcada, como eleições e decisões de juros.",
     },
     notComputed: "A Fetha não conseguiu calcular a faixa esperada.",
-    stopped: (date) => `Sem negociação desde ${date}.`,
+    outdated: (date) => `O último preço guardado é de ${date}.`,
     recentVolatility: {
       asset: (volatility, date) => `${volatility} ao ano, no fechamento de ${date}`,
       exchange_rate: (volatility, date) => `${volatility} ao ano, na PTAX de ${date}`,

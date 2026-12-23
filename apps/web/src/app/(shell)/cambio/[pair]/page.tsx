@@ -55,7 +55,7 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     points.length === 0
       ? [null, null]
       : await Promise.all([readExchangeRates(points, now), readExpectedExchangeRate(points, now)]);
-  const sessionsAhead = await loadSessionsAhead(db, expectedRange?.session ?? null);
+  const { ahead: sessionsAhead } = await loadSessionsAhead(db, expectedRange?.session ?? null, now);
 
   return (
     <div className="flex flex-col gap-8 px-5 py-8">

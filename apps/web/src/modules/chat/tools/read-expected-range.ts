@@ -8,7 +8,7 @@ import {
   isExchangeRatePair,
   isMarketIndex,
   loadExpectedRange,
-  loadAssetSessionsAhead,
+  loadSessionsAhead,
   readExpectedExchangeRate,
 } from "@/modules/market-data";
 
@@ -48,11 +48,11 @@ export const readExpectedRangeTool = defineTool({
     if (isMarketIndex(ticker)) return failed(NO_INDEX_RANGE);
     const range = await loadExpectedRange(db, ticker, now);
     const session = range?.session ?? candle.session;
-    const { ahead, stoppedSince } = await loadAssetSessionsAhead(db, range?.session ?? null, now);
+    const { ahead, outdatedFrom } = await loadSessionsAhead(db, range?.session ?? null, now);
     return marketFacts(ticker, [{ ticker, session }], {
       ticker,
       session: formatSessionDate(session),
-      ...expectedRangeFacts(range, { source: "asset", name: ticker, ahead, stoppedSince }),
+      ...expectedRangeFacts(range, { source: "asset", name: ticker, ahead, outdatedFrom }),
     });
   },
 });

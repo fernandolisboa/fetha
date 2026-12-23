@@ -9,7 +9,7 @@ import {
   optionsSentences,
   recordPeriod,
   recordRows,
-  stoppedSentence,
+  outdatedSentence,
   untilDate,
   volatilityText,
   t as marketDataT,
@@ -53,12 +53,12 @@ export function expectedRangeFacts(
     source,
     name,
     ahead,
-    stoppedSince = null,
+    outdatedFrom = null,
   }: {
     source: ExpectedRangeSource;
     name: string;
     ahead: readonly SessionDate[];
-    stoppedSince?: SessionDate | null;
+    outdatedFrom?: SessionDate | null;
   },
 ): AnalysisFacts {
   const labels = marketDataT.expectedRange;
@@ -75,7 +75,7 @@ export function expectedRangeFacts(
       volatilityText(volatility),
       formatSessionDate(session),
     ),
-    ...(stoppedSince && { trading: stoppedSentence(stoppedSince) }),
+    ...(outdatedFrom && { trading: outdatedSentence(outdatedFrom) }),
     whatItIs: labels.lead[source],
     ranges: range.horizons.map(({ horizon, bands }) => {
       const [narrow, wide] = bands;
