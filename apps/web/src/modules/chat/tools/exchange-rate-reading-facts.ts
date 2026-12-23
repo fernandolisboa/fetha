@@ -10,29 +10,21 @@ import {
   trendSentences,
   zonePositionSentence,
   zoneSentence,
-  marketDataT,
   type ExchangeRatePair,
 } from "@/modules/market-data";
 
 const NOT_ENOUGH = "sem dados suficientes";
 
-const KEYS = [
-  "readingOf",
-  "trend",
-  "averages",
-  "supports",
-  "resistances",
-  "levelsReadOver",
-  "record",
-] as const;
+const NOT_COMPUTED = "não foi possível calcular";
+const LEVEL = "faixa em que a cotação mudou de direção mais de uma vez, para cima ou para baixo";
 
-// Always of the latest PTAX, whatever the period read, and said so (docs/adr/0100 section 7).
+// Always of the latest PTAX, whatever the period read, and said so (docs/adr/0101 section 7).
 export function exchangeRateReadingFacts(
   reading: ExchangeRateReading | null,
   pair: ExchangeRatePair,
 ): AnalysisFacts {
   const rate = reading?.rate;
-  if (!reading || !rate) return Object.fromEntries(KEYS.map((key) => [key, NOT_ENOUGH]));
+  if (!reading || !rate) return { reading: NOT_COMPUTED, record: recordSentences(pair) };
 
   const level = (found: ExchangeRateLevel) => ({
     rate: formatExchangeRateBRL(found.rate),
@@ -51,11 +43,9 @@ export function exchangeRateReadingFacts(
     averages: reading.averages.map(({ length, latest }) => ({
       name: `média móvel simples de ${String(length)} cotações`,
       value: latest === null ? NOT_ENOUGH : formatExchangeRateBRL(latest),
-      ptaxAgainstIt:
-        latest === null
-          ? null
-          : marketDataT.exchangeRate.reading.averages.against(distanceFrom(latest, rate)),
+      ptaxAgainstIt: latest === null ? null : distanceFrom(latest, rate),
     })),
+    levelIs: LEVEL,
     supports: side("support"),
     resistances: side("resistance"),
     levelsReadOver: lookback ? `últimas ${String(lookback.rates)} cotações` : NOT_ENOUGH,

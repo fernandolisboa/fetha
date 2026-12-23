@@ -59,10 +59,12 @@ describe("trendSentences", () => {
 
 describe("distanceFrom", () => {
   it.each([
-    ["5.0000", "4.8960", "2,08% abaixo"],
-    ["5.0000", "5.1040", "2,08% acima"],
-    ["5.0000", "5.0000", "igual"],
-    ["5.0000", "5.0001", "igual"],
+    ["5.0000", "4.8960", "PTAX 2,08% abaixo da média"],
+    ["5.0000", "5.1040", "PTAX 2,08% acima da média"],
+    ["5.0000", "5.0000", "PTAX igual à média"],
+    ["5.0000", "5.0001", "PTAX menos de 0,01% acima da média"],
+    ["5.0000", "4.9999", "PTAX menos de 0,01% abaixo da média"],
+    ["5.0000", "5.0005", "PTAX 0,01% acima da média"],
   ])("puts the PTAX against an average of %s at %s: %s", (average, latest, said) => {
     expect(distanceFrom(rate(average), rate(latest))).toBe(said);
   });
@@ -95,7 +97,9 @@ describe("the sentences of a level", () => {
   });
 
   it("says how often the rate turned there and when last", () => {
-    expect(turnsSentence(level())).toBe("A cotação virou ali 3 vezes, a última em 10/12/2026.");
+    expect(turnsSentence(level())).toBe(
+      "A cotação mudou de direção ali 3 vezes, a última em 10/12/2026.",
+    );
   });
 
   it.each([
@@ -111,12 +115,12 @@ describe("the sentences of a level", () => {
 
 describe("recordSentences", () => {
   it.each([
-    ["USDBRL", /tendência de alta do dólar.*desde 2017/],
-    ["EURBRL", /Com o euro, a tendência de alta também não fez diferença/],
+    ["USDBRL", /tendência de alta do dólar.*Pode ser acaso.*desde 2017/],
+    ["EURBRL", /Com o euro, a tendência de alta também não mostrou vantagem/],
   ] as const)("says what the rules showed on %s", (pair, own) => {
     const text = recordSentences(pair).join(" ");
-    expect(text).toContain("todas as PTAX de 1999 a 2026");
-    expect(text).toContain("andou como em um dia qualquer");
+    expect(text).toContain("todas as cotações PTAX de 1999 a 2026");
+    expect(text).toContain("nenhuma vantagem que desse para distinguir do acaso");
     expect(text).toMatch(own);
     expect(text).toMatch(/Use as linhas para se situar, não como previsão\.$/);
     for (const sentence of recordSentences(pair)) expect(sentence.length).toBeLessThanOrEqual(200);

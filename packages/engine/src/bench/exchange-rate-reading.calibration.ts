@@ -20,7 +20,7 @@ declare const process: {
 };
 declare const console: { log(text: string): void };
 
-// ADR-0100's record of what followed each reading of the PTAX since 1999. PTAX_STUDY_FILES lists,
+// ADR-0101's record of what followed each reading of the PTAX since 1999. PTAX_STUDY_FILES lists,
 // comma-separated, Bacen SGS answers named <pair>-<anything>.json (series 1 for usd, 21619 for eur):
 // https://api.bcb.gov.br/dados/serie/bcdata.sgs.1/dados?formato=json&dataInicial=01/01/1999&dataFinal=31/12/2008
 const files = process.env.PTAX_STUDY_FILES?.split(",") ?? [];
@@ -103,19 +103,22 @@ function expectEngineAgrees(points: readonly RatePoint[], readings: readonly Set
 
 const percent = (value: number): string => (100 * value).toFixed(2);
 
-function rowOf(
-  pair: string,
+function sampleOf(
   { name, direction }: (typeof kinds)[number],
   horizon: number,
   points: readonly RatePoint[],
   readings: readonly Set<Kind>[],
-): string {
+  from = "",
+  before = "9999",
+): { ordinary: Observation[]; occurrences: Observation[] } {
   const ordinary: Observation[] = [];
   const occurrences: Observation[] = [];
   for (let position = firstRead; position + horizon < points.length; position += 1) {
     const now = points[position]?.close;
     const later = points[position + horizon]?.close;
-    if (!now || !later) throw new Error("study: rate within bounds");
+    const date = points[position]?.date;
+    if (!now || !later || !date) throw new Error("study: rate within bounds");
+    if (date < from || date >= before) continue;
     const observation = {
       position,
       hit: direction === "up" ? later.gt(now) : later.lt(now),
@@ -124,8 +127,19 @@ function rowOf(
     ordinary.push(observation);
     if (readings[position]?.has(name)) occurrences.push(observation);
   }
-  const edge = edgeOf([{ ordinary, occurrences }], horizon);
-  const cells = [pair.toUpperCase(), name, String(horizon), String(occurrences.length)];
+  return { ordinary, occurrences };
+}
+
+function rowOf(
+  pair: string,
+  kind: (typeof kinds)[number],
+  horizon: number,
+  points: readonly RatePoint[],
+  readings: readonly Set<Kind>[],
+): string {
+  const sample = sampleOf(kind, horizon, points, readings);
+  const edge = edgeOf([sample], horizon);
+  const cells = [pair.toUpperCase(), kind.name, String(horizon), String(sample.occurrences.length)];
   if (edge === null)
     return `| ${[...cells, "-", "-", "-", "-", "-", "-", "too few"].join(" | ")} |`;
   const verdict = edge.low > 0 ? "better" : edge.high < 0 ? "worse" : "no difference";
@@ -141,11 +155,37 @@ function rowOf(
   ].join(" | ")} |`;
 }
 
+const stretches = [
+  { name: "1999 to 2007", from: "1999", before: "2008" },
+  { name: "2008 to 2016", from: "2008", before: "2017" },
+  { name: "2017 on", from: "2017", before: "9999" },
+];
+
+function stretchRowOf(
+  pair: string,
+  stretch: (typeof stretches)[number],
+  horizon: number,
+  points: readonly RatePoint[],
+  readings: readonly Set<Kind>[],
+): string {
+  const [upTrend] = kinds;
+  const { from, before } = stretch;
+  const edge = edgeOf([sampleOf(upTrend, horizon, points, readings, from, before)], horizon);
+  const figures = edge
+    ? [percent(edge.edge), `${percent(edge.low)} to ${percent(edge.high)}`]
+    : ["-", "-"];
+  return `| ${[pair.toUpperCase(), stretch.name, String(horizon), ...figures].join(" | ")} |`;
+}
+
 describe.skipIf(files.length === 0)("exchange-rate readings over the PTAX since 1999", () => {
   it("prints what followed each reading", { timeout: 600_000 }, () => {
     const lines = [
       "| pair | reading | rates ahead | occurrences | went its way | ordinary | edge, points | interval, points | average return | ordinary average | verdict |",
       "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |",
+    ];
+    const stretchLines = [
+      "| pair | up trend, from | rates ahead | edge, points | interval, points |",
+      "| --- | --- | ---: | ---: | --- |",
     ];
     for (const pair of pairs) {
       const points = ratesOf(pair);
@@ -156,7 +196,11 @@ describe.skipIf(files.length === 0)("exchange-rate readings over the PTAX since 
       for (const kind of kinds)
         for (const horizon of chartOutcomeThresholds.horizons)
           lines.push(rowOf(pair, kind, horizon, points, readings));
+      for (const stretch of stretches)
+        for (const horizon of chartOutcomeThresholds.horizons)
+          stretchLines.push(stretchRowOf(pair, stretch, horizon, points, readings));
     }
     console.log(lines.join("\n"));
+    console.log(stretchLines.join("\n"));
   });
 });

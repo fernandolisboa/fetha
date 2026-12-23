@@ -14,7 +14,7 @@ const legend = (averages: number[], levels: number) =>
   renderToStaticMarkup(
     createElement(ExchangeRateChart, {
       points: [],
-      averages: [20, 50, 200].map((length) => ({
+      averages: ([20, 50, 200] as const).map((length) => ({
         length,
         points: averages.includes(length) ? [point] : [],
       })),

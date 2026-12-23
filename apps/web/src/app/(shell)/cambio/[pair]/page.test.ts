@@ -115,7 +115,7 @@ describe("the reading of an exchange-rate page", () => {
       "Média 200",
       "PTAX ",
       "Suportes e resistências",
-      "A cotação virou ali",
+      "A cotação mudou de direção ali",
       "O que isso já mostrou",
       "Como se calcula",
       own,

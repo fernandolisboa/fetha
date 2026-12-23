@@ -81,13 +81,31 @@ are 24 here. Run with `bench/exchange-rate-reading.calibration.ts`.
 | USD  | resistance test |          10 |         308 |       47.08% |   50.64% |        -3.56 | -13.34 to 6.22   |          0.28% |            0.21% | no difference |
 | USD  | resistance test |          20 |         308 |       50.65% |   50.51% |         0.14 | -10.45 to 10.74  |          0.49% |            0.42% | no difference |
 
-**What it says.** Supports, resistances and a down trend were followed by nothing out of the
-ordinary, on either pair. Of 24 comparisons only the dollar's up trend, 5 rates ahead, leaves zero
-out, by 0.07 points. Split afterwards into three stretches, by a simpler standard error, its edge
-fades: 10.3 points from 1999 to 2007 (standard error 4.1), 5.1 from 2008 to 2016 (2.9) and 2.3 from
-2017 on (2.6), where it can no longer be told from zero. So the page and the chat say that these
-lines place the rate and have not been shown to predict it, and name that one exception with its
-fading. The words are fixed strings; running the study again with another answer changes them.
+**What it says.** No support, resistance or down trend showed an edge that can be told from chance,
+on either pair. That is not proof that none exists: pooled over both pairs, tests of a level went
+their way about 4 points less often than an ordinary day (4.0, 3.8 and 3.9 at 5, 10 and 20 rates,
+standard errors 1.4 to 1.5), a figure looked at after the fact whose intervals still include zero.
+
+Of the 24 comparisons only the dollar's up trend, 5 rates ahead, leaves zero out, by 0.07 points.
+The same bench splits it into three stretches, afterwards, with the same `edgeOf`:
+
+| USD up trend | edge at 5 rates | at 10 rates | at 20 rates |
+| ------------ | --------------: | ----------: | ----------: |
+| 1999 to 2007 |            11.7 |        15.8 |        23.5 |
+| 2008 to 2016 |             5.7 |         6.6 |         9.1 |
+| 2017 on      |             2.7 |         1.2 |        -0.9 |
+
+Every one of these intervals includes zero, and the edge fades with time.
+
+**More was looked at than the table shows.** An exploratory script came first and made 60
+comparisons: the readings above, a 60-rate horizon, crossings of the averages, and levels at both
+0.75% and 1.5%. The tolerance was chosen from how much the series moves; both widths were then run,
+and neither showed an advantage. Counting 60 comparisons instead of 30 widens the dollar's interval
+to start at about -0.3, so that edge does not survive the count.
+
+So the page and the chat say that these lines place the rate and have not been shown to predict it,
+and name the one exception as small, short and possibly chance. The words are fixed strings; running
+the study again with another answer changes them.
 
 ## Considered options
 

@@ -10,6 +10,7 @@ import type { ExchangeRatePair } from "./adapters/bacen-sgs/schema";
 import { t } from "./strings";
 
 const labels = t.exchangeRate.reading;
+const SMALLEST_DISTANCE = "0.0001" as DecimalString;
 
 export function trendSentences(
   reading: Pick<ExchangeRateReading, "trend" | "thresholds">,
@@ -27,8 +28,10 @@ export function missingTrendSentence({ thresholds }: Pick<ExchangeRateReading, "
 // Where the rate stands against an average, read off the figures shown.
 export function distanceFrom(average: DecimalString, rate: DecimalString): string {
   const change = new Decimal(rate).minus(average).dividedBy(average);
-  const percent = formatPercent(change.abs().toFixed() as DecimalString);
-  if (percent === "0%") return labels.averages.equal;
+  if (change.isZero()) return labels.averages.equal;
+  const percent = change.abs().lt(SMALLEST_DISTANCE)
+    ? labels.averages.lessThan(formatPercent(SMALLEST_DISTANCE))
+    : formatPercent(change.abs().toFixed() as DecimalString);
   return change.isPositive() ? labels.averages.above(percent) : labels.averages.below(percent);
 }
 

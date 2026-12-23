@@ -27,7 +27,7 @@ const RATE_SCALE = 4;
 const rateOf = (value: Decimal): DecimalString => toDecimalString(value, RATE_SCALE);
 
 // A rate is the whole day: it stands for the high, the low and the last price of a bar, so the
-// candle rules apply to it as they are (ADR-0100).
+// candle rules apply to it as they are (ADR-0101).
 export type RatePoint = { date: SessionDate; high: Decimal; low: Decimal; close: Decimal };
 
 export function ratePoint(date: SessionDate, rate: Decimal): RatePoint {
@@ -60,7 +60,7 @@ export function rateLevelsAt(
   }));
 }
 
-// ADR-0100. Too short a series is a reading with nulls, not an error.
+// ADR-0101. Too short a series is a reading with nulls, not an error.
 export function computeExchangeRateReading(
   { rates, at }: ExchangeRateReadingInput,
   provenanceBase: ProvenanceBase,

@@ -110,7 +110,7 @@ export function ExchangeRateReadingPanel({
                 <span className="flex flex-col items-end">
                   <span className="font-mono tabular-nums">{formatExchangeRateBRL(latest)}</span>
                   <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                    {labels.averages.against(distanceFrom(latest, rate))}
+                    {distanceFrom(latest, rate)}
                   </span>
                 </span>
               )}

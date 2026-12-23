@@ -1114,7 +1114,7 @@ export type ChartReadings = {
   provenance: Provenance;
 };
 
-// ADR-0100. Every length counts published rates. The averages' two trend lengths are ADR-0059's and
+// ADR-0101. Every length counts published rates. The averages' two trend lengths are ADR-0059's and
 // the level rule is ADR-0094's; `levelTolerance` is a project default, half of the candles' one.
 export const exchangeRateReadingThresholds = {
   averageLengths: [20, 50, 200],
@@ -1143,7 +1143,7 @@ export type ExchangeRateReading = {
   date: SessionDate | null;
   rate: DecimalString | null;
   averages: {
-    length: number;
+    length: ExchangeRateReadingThresholds["averageLengths"][number];
     latest: DecimalString | null;
     points: { date: SessionDate; value: DecimalString }[];
   }[];
@@ -1818,7 +1818,7 @@ export type ChartReadingsInput = { view: MarketView; ticker: Ticker; at: Instant
 export type ChartReadingOutcomesInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
 // One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
-// traded price (ADR-0100).
+// traded price (ADR-0101).
 export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
 
 export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
@@ -4636,7 +4636,7 @@ vocabularies `ChartReadingKind`/`chartReadingKinds`, `ChartDirection`/`chartDire
 probabilities do (ADR-0082); returns and ratios six. Nothing checkpointed or persisted changes
 shape, so `ENGINE_VERSION` does not move.
 
-## Addendum: `exchangeRateReading` (2026-12-23, #472, see ADR-0100)
+## Addendum: `exchangeRateReading` (2026-12-23, #472, see ADR-0101)
 
 One more method, so the twenty-one become twenty-two:
 

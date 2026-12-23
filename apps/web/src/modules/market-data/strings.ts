@@ -157,10 +157,10 @@ const en = {
       },
       averages: {
         title: "Moving averages",
-        above: (percent: string) => `${percent} above`,
-        below: (percent: string) => `${percent} below`,
-        equal: "equal",
-        against: (distance: string) => `PTAX ${distance}`,
+        above: (percent: string) => `PTAX ${percent} above the average`,
+        below: (percent: string) => `PTAX ${percent} below the average`,
+        equal: "PTAX equal to the average",
+        lessThan: (percent: string) => `less than ${percent}`,
         missing: (length: number) => `needs ${String(length)} rates`,
       },
       levels: {
@@ -182,13 +182,13 @@ const en = {
       },
       record: {
         title: "What this has shown",
-        tested: "We tested these rules on every PTAX from 1999 to 2026.",
+        tested: "We tested the averages, supports and resistances on every PTAX from 1999 to 2026.",
         ordinary:
-          "After a support, a resistance or a downtrend, the rate moved as it did on any ordinary day.",
+          "When the rate entered a support or a resistance, or was in a downtrend, no edge showed that could be told from chance.",
         pair: {
           USDBRL:
-            "The dollar's uptrend was the only one with some edge, but it came from the older years and has nearly gone since 2017.",
-          EURBRL: "With the euro, the uptrend made no difference either.",
+            "The dollar's uptrend was the only one with some edge, small and only over the next 5 rates. It may be chance: it comes from the early years and has nearly gone since 2017.",
+          EURBRL: "With the euro, the uptrend showed no edge either.",
         },
         use: "Use the lines to place the rate, not as a forecast.",
       },
@@ -197,7 +197,7 @@ const en = {
         averages: (lengths: string) =>
           `A moving average is the simple mean of the latest ${lengths} rates.`,
         levels: (turns: number, lookback: number, wait: number) =>
-          `A support or resistance is a rate turned at least ${String(turns)} times in about the same place in the last ${String(lookback)} rates; a turn counts only ${String(wait)} rates later.`,
+          `A support or resistance is a zone where the rate turned, up or down, at least ${String(turns)} times in the last ${String(lookback)} rates; a turn is confirmed only ${String(wait)} rates later.`,
         oneFigure: "PTAX is one figure a day, so a turn within the day is not seen.",
         lastLength: (first: string, last: string) => `${first} or ${last}`,
       },
@@ -423,10 +423,10 @@ const ptBR = {
       },
       averages: {
         title: "Médias móveis",
-        above: (percent: string) => `${percent} acima`,
-        below: (percent: string) => `${percent} abaixo`,
-        equal: "igual",
-        against: (distance: string) => `PTAX ${distance}`,
+        above: (percent: string) => `PTAX ${percent} acima da média`,
+        below: (percent: string) => `PTAX ${percent} abaixo da média`,
+        equal: "PTAX igual à média",
+        lessThan: (percent: string) => `menos de ${percent}`,
         missing: (length: number) => `precisa de ${String(length)} cotações`,
       },
       levels: {
@@ -434,7 +434,7 @@ const ptBR = {
         zone: (low: string, high: string) => `Faixa de ${low} a ${high}`,
         point: (rate: string) => `Faixa em ${rate}`,
         turns: (times: number, date: string) =>
-          `A cotação virou ali ${String(times)} vezes, a última em ${date}.`,
+          `A cotação mudou de direção ali ${String(times)} vezes, a última em ${date}.`,
         entered: "A última PTAX entrou nessa faixa.",
         inside: "A PTAX está dentro dessa faixa.",
         none: {
@@ -448,13 +448,14 @@ const ptBR = {
       },
       record: {
         title: "O que isso já mostrou",
-        tested: "Testamos estas regras em todas as PTAX de 1999 a 2026.",
+        tested:
+          "Testamos as médias, os suportes e as resistências em todas as cotações PTAX de 1999 a 2026.",
         ordinary:
-          "Depois de um suporte, de uma resistência ou de uma tendência de baixa, a cotação andou como em um dia qualquer.",
+          "Quando a cotação entrou em um suporte ou em uma resistência, ou estava em tendência de baixa, não apareceu nenhuma vantagem que desse para distinguir do acaso.",
         pair: {
           USDBRL:
-            "A tendência de alta do dólar foi a única com alguma vantagem, mas ela veio dos anos antigos e quase sumiu desde 2017.",
-          EURBRL: "Com o euro, a tendência de alta também não fez diferença.",
+            "A tendência de alta do dólar foi a única com alguma vantagem, pequena e só nas 5 cotações seguintes. Pode ser acaso: ela vem dos primeiros anos e quase sumiu desde 2017.",
+          EURBRL: "Com o euro, a tendência de alta também não mostrou vantagem.",
         },
         use: "Use as linhas para se situar, não como previsão.",
       },
@@ -463,8 +464,8 @@ const ptBR = {
         averages: (lengths: string) =>
           `A média móvel é a média simples das cotações mais recentes: ${lengths} delas.`,
         levels: (turns: number, lookback: number, wait: number) =>
-          `Suporte ou resistência é um valor em que a cotação virou pelo menos ${String(turns)} vezes, mais ou menos no mesmo lugar, nas últimas ${String(lookback)} cotações. Uma virada só conta ${String(wait)} cotações depois.`,
-        oneFigure: "A PTAX é um número só por dia: uma virada dentro do próprio dia não aparece.",
+          `Suporte ou resistência é uma faixa em que a cotação mudou de direção, para cima ou para baixo, pelo menos ${String(turns)} vezes nas últimas ${String(lookback)} cotações. Uma mudança de direção só é confirmada ${String(wait)} cotações depois.`,
+        oneFigure: "A PTAX é um número só por dia: o que a cotação fez durante o dia não aparece.",
         lastLength: (first: string, last: string) => `${first} ou ${last}`,
       },
     },

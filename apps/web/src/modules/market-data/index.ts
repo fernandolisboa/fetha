@@ -52,7 +52,7 @@ export {
 } from "./repositories/candle-repository";
 export { CandleChart, type CandleDrawing } from "./components/candle-chart";
 export { CandleFormToggle } from "./components/candle-form-toggle";
-export { marketDataStrings, t, t as marketDataT } from "./strings";
+export { marketDataStrings, t } from "./strings";
 export {
   buildOperationMarketView,
   corporateActionFactorsForUnderlying,

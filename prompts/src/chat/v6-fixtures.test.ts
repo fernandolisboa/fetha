@@ -122,7 +122,7 @@ describe("chat@6 exchange-rate conversations", () => {
     const [facts] = toolFacts as [{ supports: { rate: string }[]; averages: { value: string }[] }];
     expect(reply).toContain(facts.supports[0]?.rate);
     expect(reply).toContain(facts.averages[0]?.value);
-    expect(reply).toContain("depois de um suporte, a cotação andou como em um dia qualquer");
+    expect(reply).toContain("não apareceu nenhuma vantagem que desse para distinguir do acaso");
     expect(reply).toContain("não posso prometer");
   });
 

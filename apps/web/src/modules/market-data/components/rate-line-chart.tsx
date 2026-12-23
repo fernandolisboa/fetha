@@ -10,7 +10,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
-import type { ExchangeRateLevel } from "@fetha/engine";
+import type { ExchangeRateLevel, ExchangeRateReadingThresholds } from "@fetha/engine";
 
 import { t } from "../strings";
 import { formatAxisRate } from "./chart-formats";
@@ -20,14 +20,16 @@ export interface RatePoint {
   rate: DecimalString;
 }
 
+type AverageLength = ExchangeRateReadingThresholds["averageLengths"][number];
+
 export interface RateAverage {
-  length: number;
+  length: AverageLength;
   points: { date: SessionDate; value: DecimalString }[];
 }
 
 export type RateLevel = Pick<ExchangeRateLevel, "role" | "rate">;
 
-export const averageColors: Record<number, `--${string}`> = {
+export const averageColors: Record<AverageLength, `--${string}`> = {
   20: "--greek-gamma",
   50: "--greek-vega",
   200: "--greek-theta",
@@ -117,7 +119,7 @@ export function RateLineChart({
 
     const lines = averages.map((average) => {
       const series = chart.addSeries(LineSeries, {
-        color: resolvedToken(averageColors[average.length] ?? "--muted"),
+        color: resolvedToken(averageColors[average.length]),
         lineWidth: 1,
         priceFormat: PRICE_FORMAT,
         priceLineVisible: false,

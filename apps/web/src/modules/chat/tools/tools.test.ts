@@ -46,7 +46,6 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-reading")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-sentences")),
-  marketDataT: (await vi.importActual<{ t: unknown }>("@/modules/market-data/strings")).t,
   ...market,
   MarketViewUnavailableError: class extends Error {},
   MarketViewTooLargeError: class extends Error {},
@@ -1503,16 +1502,10 @@ describe("read_exchange_rate's reading of the latest PTAX", () => {
     const said = await read("last_20");
 
     expect(said).toMatchObject({ pair: "USD/BRL", ratesInPeriod: "20 cotações" });
-    for (const key of [
-      "readingOf",
-      "trend",
-      "averages",
-      "supports",
-      "resistances",
-      "levelsReadOver",
-      "record",
-    ]) {
-      expect(said[key]).toBe("sem dados suficientes");
+    expect(said.reading).toBe("não foi possível calcular");
+    expect(said.record).toEqual(expect.arrayContaining([expect.stringContaining("1999")]));
+    for (const key of ["trend", "averages", "supports", "resistances"]) {
+      expect(said).not.toHaveProperty(key);
     }
   });
 });

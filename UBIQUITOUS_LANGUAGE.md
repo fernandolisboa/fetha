@@ -845,7 +845,7 @@ _Avoid_: signal (a strategy's output), pattern recognition, setup, asset reading
 **Exchange-rate reading** (pt-BR: _Médias e suportes_):
 What written rules see on one pair's PTAX series: simple moving averages over 20, 50 and 200
 published rates, the trend they show, and the supports and resistances the rate turned at in the
-last 120 (ADR-0100). Every length counts rates, not sessions. Computed by the engine, never by the
+last 120 (ADR-0101). Every length counts rates, not sessions. Computed by the engine, never by the
 AI, and shown with what was found to follow it; it places the rate and is not a forecast.
 _Avoid_: chart reading (that one is over candles), asset reading, forecast, signal
 

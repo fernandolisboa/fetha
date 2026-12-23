@@ -62,8 +62,8 @@ sessions and closes.
 - The end-to-end run ingests no PTAX, so this subject is covered by unit and integration tests, not
   by a browser test.
 
-## Amendment (2026-12-23, ADR-0100)
+## Amendment (2026-12-23, ADR-0101)
 
 Moving averages, left out above, are read over the published rates, never over a candle:
 `read_exchange_rate` also gives the latest rate's averages, trend, supports and resistances with
-their record. See docs/adr/0100.
+their record. See docs/adr/0101.
