@@ -271,3 +271,11 @@ figures.
    `advanced`, keeping Jornada order by level. `content.test.ts`'s `FOREX_LESSON_IDS` (the
    shortest/longest-option bias check, both locales) grows to cover all twelve forex lessons now
    shipped.
+
+## Addendum (#454): `chart-methods-and-evidence` version 2
+
+The lesson no longer says that methods without precise rules are simply left out: supports,
+breakouts, Fibonacci retracements, head and shoulders and double tops now have written rules
+(ADR-0094), drawn and measured on a stock's page as readings, not as catalog strategies. A method
+whose rules are secret or vague still stays out. It also stops saying forex strategies do not exist
+(ADR-0089, ADR-0090). Its version is 2 because the quiz changed.

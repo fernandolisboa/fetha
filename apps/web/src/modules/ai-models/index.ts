@@ -13,4 +13,4 @@ export { withPinnedFallback } from "./pinned-fallback";
 export { AiModelSettingsPanel } from "./components/ai-model-settings-panel";
 export { t } from "./strings";
 export { listChatModelsForCurrentUser, resolveChatModelForCurrentUser } from "./chat-models";
-export { estimateCostUsd } from "./estimate-cost";
+export { estimateCostUsd, webSearchFeeUsd } from "./estimate-cost";

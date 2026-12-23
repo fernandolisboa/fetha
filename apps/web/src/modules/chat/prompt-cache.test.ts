@@ -11,7 +11,8 @@ import { createAnthropicChatClient, type AnthropicMessagesApi } from "./anthropi
 import type { PastAnsweredExchange } from "./chat-repository";
 import { askChat, type AskChatDeps, type ChatRepositoryPort } from "./chat-service";
 import type { ChatToolDefinition } from "./tools/tool";
-import type { AskChatBody } from "./types";
+import { chatTools } from "./tools";
+import type { AskChatBody, ChatSubject } from "./types";
 
 // The provider's documented cache, replayed over the adapter's real request bodies: an entry is
 // written only at a breakpoint, holds the exact prefix up to it, and is read by looking back at
@@ -89,6 +90,7 @@ const readAsset: ChatToolDefinition = {
       ticker: "PETR4",
       facts: { close: "R$ 38,42" },
       sessions: [{ ticker: "PETR4", session: sessionDateSchema.parse("2026-12-21") }],
+      assumedPrices: [],
       structure: null,
     }),
 };
@@ -111,16 +113,29 @@ const answer = (text: string) => ({
   content: [{ type: "text", text }],
 });
 
-// Three questions ten minutes apart, each reading `rounds` times before it answers.
-async function conversation(rounds = [2, 2, 2]) {
+// Three questions ten minutes apart, each reading `rounds` times before it answers, with web
+// search on for those in `web`.
+async function conversation(
+  rounds = [2, 2, 2],
+  {
+    subject = { kind: "asset", ticker: "PETR4" },
+    tools = [readAsset],
+    web = [false, false, false],
+  }: { subject?: ChatSubject; tools?: readonly ChatToolDefinition[]; web?: boolean[] } = {},
+) {
   const cache = new PromptCache();
-  const calls: { question: number; blocks: Block[]; read: number }[] = [];
+  const calls: {
+    question: number;
+    blocks: Block[];
+    read: number;
+    params: MessageCreateParamsNonStreaming;
+  }[] = [];
   const history: PastAnsweredExchange[] = [];
   let clock = Date.parse("2026-12-22T15:00:00Z");
   let question = 0;
   const replies = rounds.flatMap((count, index) => [
     ...Array.from({ length: count }, () => toolRound),
-    answer(`Resposta ${"abc"[index] ?? ""}: R$ 38,42.`),
+    answer(`Resposta ${"abc"[index] ?? ""}${count === 0 ? "" : ": R$ 38,42"}.`),
   ]);
   const api: AnthropicMessagesApi = {
     beta: {
@@ -128,7 +143,12 @@ async function conversation(rounds = [2, 2, 2]) {
         create(params) {
           clock += 1000;
           const blocks = blocksOf(params);
-          calls.push({ question, blocks, read: cache.send(blocks, clock) });
+          calls.push({
+            question,
+            blocks,
+            read: cache.send(blocks, clock),
+            params: structuredClone(params),
+          });
           return Promise.resolve(replies.shift() as unknown as BetaMessage);
         },
       },
@@ -137,7 +157,7 @@ async function conversation(rounds = [2, 2, 2]) {
   const summary = {
     id: "c",
     title: "t",
-    subject: { kind: "asset" as const, ticker: "PETR4" },
+    subject,
     lastAskedAt: new Date(clock),
   };
   const newestClose = sessionDateSchema.parse("2026-12-21");
@@ -154,11 +174,21 @@ async function conversation(rounds = [2, 2, 2]) {
       });
     },
     answeredExchanges: () => Promise.resolve([...history]),
+    questionsAskedUnder: () => Promise.resolve(history.map((past) => past.question)),
     recordCall: () => Promise.resolve(),
     recordTimeout: () => Promise.resolve(),
+    recordWebSearch: () => Promise.resolve(),
     settle: (input) => {
       if (input.status !== "answered") throw new Error(`failed: ${input.reason}`);
-      history.push({ question: asked, reply: input.reply, newestClose, reads: input.facts });
+      history.push({
+        question: asked,
+        reply: input.reply,
+        newestClose,
+        subjectState: null,
+        reads: input.facts,
+        webSearches: input.webSearches,
+        assumedPrices: input.assumedPrices,
+      });
       return Promise.resolve(true);
     },
     getConversation: () => Promise.resolve(null),
@@ -172,9 +202,20 @@ async function conversation(rounds = [2, 2, 2]) {
     db: null as unknown as Database,
     repository,
     readSubject: (subject) =>
-      Promise.resolve({ subject: { ...subject, underlying: "PETR4" }, newestClose }),
-    openModel: () => Promise.resolve({ status: "ok", client }),
-    tools: [readAsset],
+      Promise.resolve({
+        subject,
+        facts: { kind: subject.kind, ticker: subject.ticker, underlying: "PETR4" },
+        state: null,
+        newestClose,
+      }),
+    openModel: () =>
+      Promise.resolve({
+        status: "ok",
+        client,
+        webSearcher: { search: () => Promise.reject(new Error("no search is scripted")) },
+      }),
+    tools,
+    identity: [],
     now: () => new Date(clock),
   };
   const body: AskChatBody = {
@@ -182,10 +223,12 @@ async function conversation(rounds = [2, 2, 2]) {
     subject: summary.subject,
     question: "",
     modelId: "anthropic:sonnet",
+    webSearch: false,
   };
   for (const text of ["Como fechou?", "E agora?", "E o risco?"].slice(0, rounds.length)) {
     question += 1;
-    await askChat(deps, { ...body, question: text }, () => undefined);
+    const webSearch = web[question - 1] ?? false;
+    await askChat(deps, { ...body, question: text, webSearch }, () => undefined);
     clock += 10 * 60 * 1000;
   }
   return calls;
@@ -194,7 +237,26 @@ async function conversation(rounds = [2, 2, 2]) {
 // Tools, then the system prompt.
 const STABLE_BLOCKS = 2;
 
+async function firstRequest(subject: ChatSubject): Promise<Block[]> {
+  const [call] = await conversation([0], { subject, tools: chatTools });
+  if (!call) throw new Error("no call was made");
+  return call.blocks;
+}
+
 describe("prompt cache layout", () => {
+  it("shares the tools and instructions between conversations on different subjects", async () => {
+    const asset = await firstRequest({ kind: "asset", ticker: "PETR4" });
+    const operation = await firstRequest({
+      kind: "held_operation",
+      ticker: "PETR4",
+      id: "operation-1",
+    });
+    const stable = chatTools.length + 1;
+    expect(chatTools).toHaveLength(11);
+    expect(operation.slice(0, stable)).toEqual(asset.slice(0, stable));
+    expect(operation[stable]).not.toEqual(asset[stable]);
+  });
+
   it("reads the history a later question shares, and everything inside a question", async () => {
     const calls = await conversation();
     expect(calls.map((call) => call.question)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3]);
@@ -229,6 +291,38 @@ describe("prompt cache layout", () => {
       expect(ttls.at(-1)).toBe("5m");
       expect(ttls.slice(0, -1).every((ttl) => ttl === "1h")).toBe(true);
       expect(ttls.length).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("reads at the start of each question what it reads with web search never on", async () => {
+    const off = await conversation();
+    const toggled = await conversation([2, 2, 2], { web: [false, true, false] });
+    const firstReads = (calls: typeof off) =>
+      [1, 2, 3].map((n) => calls.find((call) => call.question === n)?.read);
+    expect(firstReads(toggled)).toEqual(firstReads(off));
+    expect(firstReads(off)).toEqual([0, STABLE_BLOCKS, STABLE_BLOCKS + 2]);
+    // Inside the question with search on, each call still reads all the one before it wrote.
+    toggled.forEach((call, index) => {
+      const previous = toggled[index - 1];
+      if (previous?.question === call.question) expect(call.read).toBe(previous.blocks.length);
+    });
+  });
+
+  it("declares the search tool only in the questions with web search on", async () => {
+    const declared = (calls: Awaited<ReturnType<typeof conversation>>) =>
+      calls.filter((call) =>
+        JSON.stringify([call.params.tools, call.params.messages]).includes("search_web"),
+      );
+    expect(declared(await conversation())).toEqual([]);
+    const toggled = await conversation([2, 2, 2], { web: [false, true, false] });
+    // The instructions name the tool in every request, so only tools and messages count.
+    const offering = toggled.filter((call) =>
+      JSON.stringify([call.params.tools, call.params.messages]).includes("search_web"),
+    );
+    expect(offering.map((call) => call.question)).toEqual([2, 2, 2]);
+    for (const call of offering) {
+      expect(JSON.stringify(call.params.tools)).not.toContain("search_web");
+      expect(call.params.betas).toContain("inline-tools-2026-09-15");
     }
   });
 });

@@ -64,7 +64,7 @@ const en = {
       },
       assetChart: {
         title: "The candle chart",
-        body: "Toggle between adjusted (splits and dividends folded in) and nominal (the price as traded) whenever the comparison matters.",
+        body: "Toggle between adjusted (splits and dividends folded in) and nominal (the price as traded) whenever the comparison matters. On a stock, the lines over the candles come from fixed rules, and the Chart readings panel below explains each one.",
       },
     },
   },
@@ -112,7 +112,7 @@ const en = {
         summary: "The instruments you follow. Active strategies are evaluated on them every night.",
         steps: [
           "Click “Adicionar ativo” and search by ticker, such as PETR4.",
-          "Click a ticker to open its candle chart.",
+          "Click a ticker to open its candle chart: the “Chart readings” panel draws supports, breakouts and figures by fixed rules, with what happened after them in the past.",
           "Remove an instrument from its own row when you stop following it.",
         ],
       },
@@ -232,7 +232,7 @@ const ptBR = {
       },
       assetChart: {
         title: "O gráfico de candles",
-        body: "Alterne entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado) sempre que a comparação importar.",
+        body: "Alterne entre ajustada (com splits e dividendos já descontados) e nominal (o preço como foi negociado) sempre que a comparação importar. Em uma ação, as linhas sobre os candles saem de regras fixas, e o painel Leituras do gráfico, logo abaixo, explica cada uma.",
       },
     },
   },
@@ -281,7 +281,7 @@ const ptBR = {
           "Os ativos que você acompanha. As estratégias ativas são avaliadas neles toda noite.",
         steps: [
           "Clique em “Adicionar ativo” e busque pelo código, como PETR4.",
-          "Clique em um código para abrir o gráfico de candles.",
+          "Clique em um código para abrir o gráfico de candles: o painel “Leituras do gráfico” mostra suportes, rompimentos e figuras por regras fixas, com o que aconteceu depois deles no passado.",
           "Quando deixar de acompanhar um ativo, remova-o na própria linha.",
         ],
       },

@@ -17,6 +17,9 @@ export interface ChatModelRequest {
   tools: readonly ChatTool[];
   // Past exchanges in order, then the question being asked.
   messages: readonly ChatMessage[];
+  // Offered for this question only: an adapter keeps them out of the prefix shared with other
+  // questions (docs/adr/0098 section 5).
+  questionTools: readonly ChatTool[];
 }
 
 export interface ChatToolCall {
@@ -71,4 +74,30 @@ export interface ChatModelTurn {
 
 export interface ChatModelClient {
   open(request: ChatModelRequest): ChatModelTurn;
+}
+
+export interface FoundPage {
+  url: string;
+  title: string;
+  // dd/mm/yyyy.
+  updatedAt: string | null;
+  passages: string[];
+  notes: string[];
+}
+
+export interface WebSearchUsage {
+  searches: number;
+  // Null when no part of the cost is known; `partial` when some of it is not.
+  estimatedCostUsd: string | null;
+  partial: boolean;
+}
+
+export type WebSearchStep =
+  | { kind: "found"; pages: FoundPage[]; usage: WebSearchUsage }
+  // A null usage: it may have been billed, and nothing says how much.
+  | { kind: "error"; reason: "not_enabled" | "timeout" | "other"; usage: WebSearchUsage | null };
+
+// One search on the provider, carrying the query and nothing else (docs/adr/0098 section 1).
+export interface ChatWebSearcher {
+  search(query: string, options: { timeoutMs: number }): Promise<WebSearchStep>;
 }

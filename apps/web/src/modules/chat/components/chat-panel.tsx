@@ -1,12 +1,13 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
+import { flushSync } from "react-dom";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { t } from "../strings";
+import { subjectLabel, t } from "../strings";
 import { ChatComposer } from "./chat-composer";
 import { ChatEmptyState } from "./chat-empty-state";
 import { ChatHeader } from "./chat-header";
@@ -16,30 +17,48 @@ import type { Chat } from "./use-chat";
 export function ChatPanel({
   chat,
   composerRef,
+  decision,
 }: {
   chat: Chat;
+  decision?: ReactNode;
   composerRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const { state, view, dispatch } = chat;
   const loading = state.opening !== null || (state.load === "loading" && state.quota === null);
   const empty = !loading && state.load !== "failed" && state.exchanges.length === 0;
+  const screenLabel = subjectLabel(state.screen);
+
+  // A suggested question with a price to fill in leaves that part selected, to be typed over.
+  function pick(question: string) {
+    flushSync(() => {
+      dispatch({ type: "draft_changed", value: question });
+    });
+    const composer = composerRef.current;
+    composer?.focus();
+    const start = question.indexOf(t.pricePlaceholder);
+    if (start >= 0) composer?.setSelectionRange(start, start + t.pricePlaceholder.length);
+  }
 
   return (
     <>
       <ChatHeader chat={chat} />
-      {view.foreignTicker !== null ? (
+      {view.foreign !== null ? (
         <div className="border-warning mx-4 mt-3 flex flex-col items-start gap-2 rounded-[var(--radius)] border px-3 py-2 text-xs">
-          <p className="text-pretty">{t.otherSubject(view.foreignTicker, state.screen.ticker)}</p>
+          <p className="text-pretty">
+            {subjectLabel(view.foreign) === screenLabel
+              ? t.otherSameLabel(screenLabel)
+              : t.otherSubject(subjectLabel(view.foreign), screenLabel)}
+          </p>
           <Button
             variant="outline"
             size="sm"
-            className="max-md:h-11"
+            className="h-auto min-h-7 py-1 text-left whitespace-normal max-md:min-h-11"
             onClick={() => {
               dispatch({ type: "new_conversation" });
               composerRef.current?.focus();
             }}
           >
-            {t.otherSubjectAction(state.screen.ticker)}
+            {t.otherSubjectAction(screenLabel)}
           </Button>
         </div>
       ) : null}
@@ -64,16 +83,9 @@ export function ChatPanel({
           key={`${String(state.view)}-${state.opening ?? "shown"}`}
           chat={chat}
           composerRef={composerRef}
+          decision={view.aboutScreen ? decision : null}
         />
-        {empty ? (
-          <ChatEmptyState
-            subject={state.subject}
-            onPick={(question) => {
-              dispatch({ type: "draft_changed", value: question });
-              composerRef.current?.focus();
-            }}
-          />
-        ) : null}
+        {empty ? <ChatEmptyState subject={state.subject} onPick={pick} /> : null}
       </div>
 
       <ChatComposer chat={chat} textareaRef={composerRef} />

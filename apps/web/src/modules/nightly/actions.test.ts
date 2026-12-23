@@ -34,6 +34,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -128,6 +129,7 @@ describe("triggerNightlyJobAction", () => {
         analysesScored: 0,
         fundamentals: null,
         radar: null,
+        chartReadings: null,
         evaluationErrorCount: 0,
         scoringErrorCount: 1,
       },
@@ -165,6 +167,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "",
         usersScored: 0,
@@ -228,6 +231,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "",
         usersScored: 0,
@@ -292,6 +296,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -342,6 +347,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 1,
@@ -397,6 +403,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -448,6 +455,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -499,6 +507,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -553,6 +562,7 @@ describe("triggerNightlyJobAction", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: {
         asOfSession: "2026-09-08",
         usersScored: 0,
@@ -810,6 +820,32 @@ describe("triggerNightlyJobAction", () => {
     });
   });
 
+  it("summarizes the chart readings and logs a failed outcome server-side (#454)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      chartReadings: {
+        session: "2026-09-08",
+        status: "failed",
+        universe: 100,
+        readThisRun: 105,
+        pending: 0,
+        outcomes: "failed",
+        errors: 1,
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { chartReadings: { readThisRun: 105, pending: 0, outcomes: "failed" } },
+    });
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
   it("summarizes the fundamentals snapshot and logs a failed one server-side (#409)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({
@@ -905,6 +941,7 @@ describe("triggerNightlyJobAction", () => {
             },
             fundamentals: null,
             radar: null,
+            chartReadings: null,
             analysisScoring: {
               asOfSession: "2026-09-08",
               usersScored: 0,

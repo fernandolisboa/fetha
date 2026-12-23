@@ -80,6 +80,11 @@ export function formatPriceBRL(price: DecimalString): string {
   return formatBRL(centavos.toNumber() as Centavos);
 }
 
+// For text on screen only: a line never breaks between the symbol and its number.
+export function keepCurrencyTogether(text: string): string {
+  return text.replaceAll("R$ ", "R$\u00a0");
+}
+
 // A PTAX exchange rate (docs/adr/0061): four decimals, pt-BR grouping, the
 // same "R$" prefix formatBRL/formatPriceBRL use, but never rounded down to
 // centavos — a rate's own precision is the point, unlike a money amount.

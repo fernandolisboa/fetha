@@ -83,6 +83,30 @@ test("ask about an asset, follow up, reopen, rename and delete the conversation"
   await expect(page.getByRole("button", { name: `Excluir ${renamed}` })).toHaveCount(0);
 });
 
+test("search the web only with the switch on, and link what was used", async ({ page }) => {
+  const question = `O que saiu na web sobre ${TICKER}, rodada ${String(Date.now())}`;
+
+  await page.goto(`/ativos/${TICKER}`);
+  const panel = await openChat(page);
+  const webSearch = panel.getByRole("switch", { name: "Buscar na web" });
+  await expect(webSearch).not.toBeChecked();
+  await webSearch.click();
+  await expect(webSearch).toBeChecked();
+
+  const answer = await ask(panel, question);
+  await expect(answer).toContainText(`Buscou na web: “${TICKER} dividendos”`);
+  await expect(answer.getByRole("link", { name: /Dividendos anunciados/ }).first()).toHaveAttribute(
+    "href",
+    "https://www.b3.com.br/pt_br/noticias/dividendos.htm",
+  );
+
+  await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+  await page.getByRole("button", { name: `Excluir ${question}` }).click();
+  await page.getByRole("button", { name: "Excluir", exact: true }).click();
+  await expect(panel.getByRole("heading", { name: "Nova conversa" })).toBeVisible();
+  await expect(webSearch).not.toBeChecked();
+});
+
 test("discard an answer with a figure that no data backs", async ({ page }) => {
   await page.goto(`/ativos/${TICKER}`);
   const panel = await openChat(page);
@@ -120,6 +144,18 @@ test("open the chat on an option page, keep the page usable and close with Esc",
   await panel.getByLabel("Sua pergunta").press("Escape");
   await expect(panel).toBeHidden();
   await expect(page.getByRole("button", { name: "Perguntar ao Fetha" })).toBeFocused();
+});
+
+// The preview's history is too short for a reading, so this enters by the address Início links to.
+test("open the chat with a question about a reading, not sent", async ({ page }) => {
+  await page.goto(`/ativos/${TICKER}?perguntar=breakout_up`);
+  const panel = chatPanel(page);
+
+  await expect(panel.getByLabel("Sua pergunta")).toHaveValue(
+    `${TICKER} rompeu a máxima. O que isso quer dizer, e costuma funcionar?`,
+  );
+  await expect(panel.getByRole("article")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/ativos/${TICKER}$`));
 });
 
 test.describe("on a phone", () => {

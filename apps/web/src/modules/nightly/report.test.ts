@@ -37,6 +37,7 @@ function baseOutcome(): NightlyJobOutcome {
     },
     fundamentals: null,
     radar: null,
+    chartReadings: null,
     suggestionScoring: { asOfSession: "2026-09-08", scored: 1, skipped: 2, errors: 1 },
     researchScoring: { asOfSession: "2026-09-08", scored: 4, skipped: 0, errors: 2 },
     planSignalScoring: {
@@ -136,6 +137,7 @@ describe("buildNightlyRunReport", () => {
       },
       fundamentals: null,
       radar: null,
+      chartReadings: null,
       analysisScoring: { analysesScored: 0, usersSkipped: 0, analysesSkipped: 0, errorCount: 1 },
       suggestionScoring: { scored: 1, skipped: 2, errorCount: 1 },
       researchScoring: { scored: 4, skipped: 0, errorCount: 2 },
@@ -318,6 +320,34 @@ describe("buildNightlyRunReport radar step", () => {
         readThisRun: 10,
         pending: 10,
         matches: 7,
+        errorCount: 2,
+      },
+    });
+  });
+});
+
+describe("buildNightlyRunReport chart readings step", () => {
+  it("keeps the step's counts and statuses, with errors reduced to a count (#454)", () => {
+    const report = buildNightlyRunReport({
+      ...baseOutcome(),
+      chartReadings: {
+        session: "2026-09-08",
+        status: "pending",
+        universe: 100,
+        readThisRun: 40,
+        pending: 65,
+        outcomes: "pending",
+        errors: 2,
+      },
+    });
+
+    expect(nightlyRunReportSchema.parse(report)).toMatchObject({
+      chartReadings: {
+        status: "pending",
+        universe: 100,
+        readThisRun: 40,
+        pending: 65,
+        outcomes: "pending",
         errorCount: 2,
       },
     });

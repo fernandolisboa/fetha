@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
 import { isAnalysisAvailable } from "@/modules/ai-models";
+import { ChatPanelButton } from "@/modules/chat";
 import {
   allowedDecisionKinds,
   getMyAnalysisUsage,
@@ -101,6 +102,16 @@ export async function SuggestionList({
     suggestions.map((suggestion, index) => {
       const decision = decisions.get(suggestion.id);
       const risk = <LimitCheck result={checks[index] ?? { kind: "unpriced" }} />;
+      const decisionBar =
+        decision || suggestion.validity.archived ? null : (
+          <DecisionBar
+            originKind="suggestion"
+            targetId={suggestion.id}
+            allowedKinds={allowedDecisionKinds({ kind: "suggestion" })}
+            defaultHorizon={suggestion.horizon}
+            defaultInstrument={suggestion.underlying}
+          />
+        );
       const actionsNode = (
         <>
           {!onPage && (
@@ -123,6 +134,12 @@ export async function SuggestionList({
           >
             {t.suggestions.actions.plan}
           </Link>
+          <ChatPanelButton
+            size="sm"
+            subject={{ kind: "suggestion", ticker: suggestion.underlying, id: suggestion.id }}
+            decision={decisionBar}
+            label={`${suggestion.structure.name}, ${suggestion.recipe.definition.name}`}
+          />
           <SimulateDialog
             paperPortfolios={paperPortfolios}
             simulate={simulateSuggestionAction.bind(null, suggestion.id)}
@@ -146,13 +163,7 @@ export async function SuggestionList({
               {t.suggestions.archivedCard(formatSessionDate(suggestion.validity.supersededBy))}
             </span>
           ) : (
-            <DecisionBar
-              originKind="suggestion"
-              targetId={suggestion.id}
-              allowedKinds={allowedDecisionKinds({ kind: "suggestion" })}
-              defaultHorizon={suggestion.horizon}
-              defaultInstrument={suggestion.underlying}
-            />
+            decisionBar
           )}
         </>
       );

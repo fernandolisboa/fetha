@@ -111,6 +111,15 @@ const radarReportSchema = z.object({
   errorCount: z.number().int().nonnegative(),
 });
 
+const chartReadingsReportSchema = z.object({
+  status: z.enum(["ok", "pending", "failed"]),
+  universe: z.number().int().nonnegative(),
+  readThisRun: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  outcomes: z.enum(["stored", "kept", "pending", "failed"]),
+  errorCount: z.number().int().nonnegative(),
+});
+
 // A completed run's report: every field is a count or a closed-vocabulary
 // status, never an id, email or the raw error string evaluation/scoring
 // themselves produce (those can carry a decisionId or an engine detail
@@ -140,6 +149,8 @@ const completedReportSchema = z.object({
   // Absent from runs recorded before #409.
   fundamentals: fundamentalsReportSchema.nullable().optional(),
   radar: radarReportSchema.nullable(),
+  // Absent from runs recorded before #454.
+  chartReadings: chartReadingsReportSchema.nullable().optional(),
 });
 
 // A run that threw before it could produce a NightlyJobOutcome at all: the
@@ -249,6 +260,16 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
           pending: outcome.radar.pending,
           matches: outcome.radar.matches,
           errorCount: outcome.radar.errors,
+        }
+      : null,
+    chartReadings: outcome.chartReadings
+      ? {
+          status: outcome.chartReadings.status,
+          universe: outcome.chartReadings.universe,
+          readThisRun: outcome.chartReadings.readThisRun,
+          pending: outcome.chartReadings.pending,
+          outcomes: outcome.chartReadings.outcomes,
+          errorCount: outcome.chartReadings.errors,
         }
       : null,
   };

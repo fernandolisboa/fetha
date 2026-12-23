@@ -7,7 +7,7 @@ import { t } from "../strings";
 import type { ChatSubject } from "../types";
 
 function suggestionsFor({ kind, ticker }: ChatSubject): string[] {
-  if (kind === "option") return t.suggestions.option(ticker);
+  if (kind !== "asset") return t.suggestions[kind](ticker);
   return isMarketIndex(ticker) ? t.suggestions.index(ticker) : t.suggestions.asset(ticker);
 }
 
@@ -38,7 +38,11 @@ export function ChatEmptyState({
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-xs text-pretty">{t.disclaimer}</p>
+      <p className="text-muted-foreground text-xs text-pretty">
+        {subject.kind === "asset" || subject.kind === "option"
+          ? t.disclaimer
+          : t.operationDisclaimer}
+      </p>
     </div>
   );
 }

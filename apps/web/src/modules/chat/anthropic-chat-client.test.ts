@@ -21,6 +21,7 @@ const request: ChatModelRequest = {
     { role: "assistant", text: "resposta" },
     { role: "user", text: "agora" },
   ],
+  questionTools: [],
 };
 
 function message(overrides: {
@@ -291,5 +292,68 @@ describe("createAnthropicChatClient", () => {
       "claude-sonnet-5-5",
     ]);
     expect(onRejected).toHaveBeenCalledWith("claude-sonnet-6");
+  });
+});
+
+describe("createAnthropicChatClient with a tool for the question", () => {
+  const searchTool = {
+    name: "search_web",
+    description: "searches",
+    inputSchema: { type: "object", properties: {} },
+  };
+  const offering = { ...request, questionTools: [searchTool] };
+  const addition = {
+    role: "system",
+    content: [
+      {
+        type: "tool_addition",
+        tool: {
+          type: "tool_definition",
+          definition: {
+            name: "search_web",
+            description: "searches",
+            input_schema: { type: "object", properties: {} },
+          },
+        },
+      },
+    ],
+  };
+
+  it.each([
+    ["sonnet", ["server-side-fallback-2026-07-01", "inline-tools-2026-09-15"]],
+    ["haiku", ["inline-tools-2026-09-15"]],
+  ] as const)("appends it after the question, with the beta, on %s", async (family, betas) => {
+    const { api, sent } = stub(message({}));
+    await open(api, { family }, offering).next({ kind: "start" }, wait);
+    expect(sent[0]?.params.messages[3]).toEqual(addition);
+    expect(sent[0]?.params.tools?.map((tool) => (tool as { name: string }).name)).toEqual([
+      "read_asset",
+    ]);
+    expect(sent[0]?.params.betas).toEqual(betas);
+  });
+
+  it("keeps it in place when the tools are withheld", async () => {
+    const { api, sent } = stub(
+      message({ stop_reason: "tool_use", content: [toolUse] }),
+      message({}),
+    );
+    const turn = open(api, {}, offering);
+    await turn.next({ kind: "start" }, wait);
+    await turn.next(
+      {
+        kind: "tool_results",
+        results: [{ callId: "tu_1", content: "{}", isError: false }],
+        finalAnswer: true,
+      },
+      wait,
+    );
+    expect(sent[1]?.params.messages[3]).toEqual(addition);
+  });
+
+  it("sends no beta on haiku without one", async () => {
+    const { api, sent } = stub(message({}));
+    await open(api, { family: "haiku" }).next({ kind: "start" }, wait);
+    expect(sent[0]?.params).not.toHaveProperty("betas");
+    expect(sent[0]?.params).not.toHaveProperty("fallbacks");
   });
 });

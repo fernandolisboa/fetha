@@ -641,19 +641,19 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Muitos métodos de leitura gráfica são vendidos em cursos, cada um com seu próprio nome e sua própria vantagem anunciada. O Fetha deixa esses métodos fora do catálogo por um motivo específico e testável, não por causa de onde vêm: as próprias regras costumam não ser públicas ou não são precisas o bastante para um backtest aplicar da mesma forma duas vezes.",
+      "text": "Suportes e resistências, rompimentos, retrações de Fibonacci, ombro-cabeça-ombro e topo duplo agora têm regras escritas no Fetha. Na página de uma ação, ele os desenha no gráfico e os lista em Leituras do gráfico.",
       "type": "paragraph",
     },
     {
-      "text": "Além disso, normalmente não existe evidência publicada por trás do método de um curso — nenhum estudo que qualquer outra pessoa possa checar, reproduzir ou contestar, diferente das referências acadêmicas por trás do trend following, do carry ou do momentum cross-sectional.",
+      "text": "Cada uma é medida no histórico contra um pregão comum: o preço foi para o lado esperado mais vezes que o normal? A página conta, e muitas vezes diz que não houve diferença. São leituras, não estratégias do catálogo, e não são indicação de compra ou venda.",
       "type": "paragraph",
     },
     {
-      "text": "O catálogo do Fetha só guarda estratégias cujas regras vêm de uma referência padrão, nunca copiadas do conteúdo pago de ninguém — a mesma régua que toda estrutura e estratégia já no catálogo precisa passar.",
+      "text": "Um método vendido em curso fica de fora quando as regras são secretas ou vagas demais para duas pessoas aplicarem do mesmo jeito. Sem regra escrita não há o que desenhar, repetir ou conferir com o que o preço fez depois.",
       "type": "paragraph",
     },
     {
-      "text": "Quem acredita num método específico não fica impedido de usá-lo. Quando as estratégias de forex chegarem, numa versão futura do módulo, escrever as regras dele com precisão vai transformá-lo numa estratégia privada do usuário, testada com a mesma higiene de qualquer outra, spread e swap incluídos.",
+      "text": "O módulo Forex tem estratégias de referência próprias, tiradas de fontes públicas, que você pode ligar e testar com spread e swap. Ainda não dá para escrever ali as suas próprias regras de forex. Para ativos da B3, o editor de estratégias permite escrever as suas com as condições que ele oferece.",
       "tone": "info",
       "type": "callout",
     },
@@ -661,47 +661,47 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
   "quiz": [
     {
       "correctOptionId": "c",
-      "explanation": "É questão de testabilidade: as regras de um método precisam ser públicas e precisas o bastante para um backtest aplicar da mesma forma.",
+      "explanation": "O que importa é dar para testar: regras escritas com precisão para aplicar da mesma forma duas vezes.",
       "options": [
-        "O preço dos cursos, alto demais para o Fetha licenciar o conteúdo",
-        "A B3 não permite que eles sejam testados",
-        "As próprias regras costumam não ser públicas ou não são precisas o bastante para testar",
+        "Ele foi ensinado primeiro em um curso pago pelos alunos",
+        "Ele usa linhas traçadas sobre o gráfico de preços",
+        "As regras são secretas ou vagas demais para testar",
       ],
-      "prompt": "O Fetha deixa métodos gráficos vendidos em cursos fora do catálogo de estratégias principalmente porque:",
+      "prompt": "O Fetha deixa um método gráfico de fora principalmente quando:",
     },
     {
       "correctOptionId": "b",
-      "explanation": "Diferente de trend following ou carry, um método típico de curso não tem evidência publicada que se possa checar.",
+      "explanation": "A página pergunta se o preço foi para o lado esperado mais vezes do que depois de um pregão comum.",
       "options": [
-        "Exatamente a mesma evidência publicada e revisada por pares",
-        "Nenhuma evidência publicada que outra pessoa possa checar ou reproduzir",
-        "Evidência mais forte, por ser testada em tempo real por mais traders",
+        "O rendimento da taxa Selic no mesmo período",
+        "Um pregão comum, ao longo do histórico",
+        "A opinião de operadores que seguem o método",
       ],
-      "prompt": "Comparado a trend following ou carry, um método gráfico típico de curso normalmente tem:",
+      "prompt": "Uma leitura do gráfico na página de uma ação é comparada com:",
     },
     {
       "correctOptionId": "a",
-      "explanation": "Escrever as regras com precisão o transforma na estratégia do próprio usuário, testável com a mesma higiene de qualquer outra quando as estratégias de forex chegarem.",
+      "explanation": "Regra escrita torna a leitura repetível, não preditiva: só o histórico diz se ela ajudou.",
       "options": [
-        "Escrever as regras e testá-lo quando houver estratégias de forex",
-        "Pedir que o Fetha compre o curso e copie o conteúdo para o catálogo",
-        "Só usá-lo à mão, porque estratégias de usuário não podem ser testadas",
+        "Não tomar a leitura como sinal de para onde o preço vai",
+        "Comprar, já que a linha saiu de uma regra fixa e escrita",
+        "Vender, porque não haver diferença indica queda",
       ],
-      "prompt": "Quem acredita num método gráfico que não está no catálogo do Fetha pode:",
+      "prompt": "Quando a página diz que uma leitura não se distinguiu de um pregão comum, você deve:",
     },
     {
-      "correctOptionId": "c",
-      "explanation": "Estratégias de forex ainda não fazem parte do catálogo do Fetha; chegam numa versão futura do módulo.",
+      "correctOptionId": "a",
+      "explanation": "O módulo traz estratégias de referência com fontes públicas; ainda não dá para escrever suas próprias regras de forex.",
       "options": [
-        "Já disponíveis, limitadas a trend following e carry",
-        "Disponíveis só para usuários que importam as próprias regras de um curso",
-        "Ainda não disponíveis; chegam numa versão futura do módulo",
+        "De referência, que você pode ligar e testar",
+        "Regras que cada usuário escreve do zero",
+        "Indisponíveis até uma versão futura",
       ],
-      "prompt": "Hoje, as estratégias de forex no catálogo do Fetha estão:",
+      "prompt": "Hoje, no módulo Forex, as estratégias são:",
     },
   ],
-  "summary": "O catálogo de estratégias do Fetha só guarda estratégias com regras escritas em referências padrão; um método sem regras públicas e precisas, e sem evidência publicada, não pode ser testado, então ele não está lá.",
-  "title": "Métodos gráficos de cursos e por que não estão no catálogo do Fetha",
+  "summary": "Um método gráfico com regras escritas pode ser desenhado e medido no histórico; um com regras secretas ou vagas não pode ser testado, então o Fetha o deixa de fora.",
+  "title": "Métodos gráficos: o que o Fetha mede e o que fica de fora",
 }
 `;
 

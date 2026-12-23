@@ -68,7 +68,8 @@ test("roll an open option operation to the next monthly series", async ({
   const operations = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Operações", exact: true }) });
-  const openRow = operations.getByRole("row", { name: new RegExp(pair.ticker) });
+  // One row group per operation: its data row and, under it, its actions.
+  const openRow = operations.getByRole("rowgroup").filter({ hasText: pair.ticker });
   // Grouping re-renders the whole page server-side, including the payoff diagram the engine
   // prices for the new operation: slower than the default 5s under a cold dev-style run.
   await expect(openRow).toBeVisible({ timeout: 30_000 });
@@ -92,7 +93,7 @@ test("roll an open option operation to the next monthly series", async ({
   // The closed leg leaves "Pernas abertas" empty once rolled away, so the closed row is found by
   // its status instead (a fresh test account never holds another operation to confuse it with).
   const closedRow = operations.getByRole("row", { name: /encerrada/ });
-  const openedRow = operations.getByRole("row", { name: new RegExp(pair.nextTicker) });
+  const openedRow = operations.getByRole("rowgroup").filter({ hasText: pair.nextTicker });
   await expect(closedRow).toBeVisible({ timeout: 30_000 });
   await expect(openedRow).toBeVisible({ timeout: 30_000 });
 

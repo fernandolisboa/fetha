@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { requireUser } from "@/modules/auth";
+import { ChatPanelButton } from "@/modules/chat";
 import {
   buildPlanAction,
   PlanScreen,
@@ -51,7 +52,12 @@ export default async function NewPlanPage({
         headline={t.screen.title}
       />
       {outcome.status === "ok" ? (
-        <PlanScreen outcome={outcome} riskLimitCentavos={outcome.riskLimitCentavos} input={input} />
+        <PlanScreen
+          outcome={outcome}
+          riskLimitCentavos={outcome.riskLimitCentavos}
+          input={input}
+          ChatButton={ChatPanelButton}
+        />
       ) : (
         <ErrorNotice>{t.screen.errors[outcome.error]}</ErrorNotice>
       )}

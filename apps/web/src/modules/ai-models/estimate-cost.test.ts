@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { estimateCostUsd } from "./estimate-cost";
+import { estimateCostUsd, webSearchFeeUsd } from "./estimate-cost";
 
 const million = {
   uncachedInputTokens: 1_000_000,
@@ -66,4 +66,11 @@ describe("estimateCostUsd", () => {
       expect(estimateCostUsd(model, million)).toBeNull();
     },
   );
+});
+
+describe("webSearchFeeUsd", () => {
+  it("is one cent a search", () => {
+    expect(webSearchFeeUsd(0)).toBe("0");
+    expect(webSearchFeeUsd(3)).toBe("0.03");
+  });
 });

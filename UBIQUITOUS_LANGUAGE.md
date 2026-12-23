@@ -1105,19 +1105,56 @@ analysis subject of a set rather than an object, with its own contract, `researc
 _Avoid_: recommendation, report, insight, opinion
 
 **Conversation** (pt-BR: _Conversa_):
-A chat between a user and Fetha about one asset or option, its subject (ADR-0095). Renamed and
-deleted by its user; never scored and no analysis.
+A chat between a user and Fetha about one subject (ADR-0095). Renamed and deleted by its user;
+never scored and no analysis.
 _Avoid_: thread, session (a trading day), chat log
 
+**Conversation subject**:
+What a conversation is about: an asset, an option, a held operation, a contemplated operation (a
+saved plan is one), a suggestion or a draft operation (ADR-0097). The first two are named by ticker,
+the next three by the id their own module gives them, read again at every question; a conversation
+keeps its subject.
+_Avoid_: context (the block a question carries), topic, object
+
+**Draft operation as subject** (pt-BR: _Operação na tela_):
+The legs being put together in the builder, or in a plan nobody saved, as a conversation's subject.
+The legs on the screen replace the stored ones at each question, while the underlying is the same.
+_Avoid_: unsaved operation as a fourth operation kind, contemplated operation (a saved one)
+
+**Typed price** (pt-BR: _Preço digitado_):
+A price the investor wrote in a question of a conversation, used by the engine as a quote for that
+reading only; never market data, never checked against the market, and good until the next close
+(ADR-0097).
+_Avoid_: live price, quote (the engine's own input), manual price (a fill entered by hand)
+
+**Estimated price** (pt-BR: _Preço estimado_):
+What the engine gives an option at the typed price of its underlying with the implied volatility of
+its last close, when the investor typed none for the option (ADR-0097).
+_Avoid_: fair value (the model price at the close), current price
+
 **Exchange**:
-One question of a conversation and what came of it: the facts the tools read and the reply, or the
-reason there is none. Written once when asked, settled once.
+One question of a conversation and what came of it: the facts the tools read, the web searches made
+for it, and the reply or the reason there is none, with the typed and estimated prices behind the
+reply. Written once when asked, settled once.
 _Avoid_: turn (the model side of one question, in code), message, prompt
 
 **Chat tool**:
 One of the closed list of reads the model may ask for while answering: it calls the engine or a read
-model, returns facts and changes nothing.
+model, returns facts and changes nothing. `search_web`, offered only with web search on, is the one
+that sends something outside Fetha: a checked query (ADR-0098).
 _Avoid_: action, command, function
+
+**Web source** (pt-BR: _Fonte da web_):
+A page a search of a conversation found on a listed domain, with its id (`w1`), title, address and
+the passages the provider cites from it (ADR-0098). Third-party text: never Fetha's data, and its
+figures are quoted only beside its id.
+_Avoid_: citation, reference, link, result
+
+**Search query** (pt-BR: _Consulta_):
+The one line the model writes to search the web, checked by the app before it leaves: refused with
+an amount, an option series or the account's name or e-mail (ADR-0098 section 2). Shown under the
+reply.
+_Avoid_: prompt, search term, question (what the user asked)
 
 **Verdict** (pt-BR: _Veredito_):
 The closing field of an analysis of a suggestion (`analysis@3`, ADR-0067): `enter`, `wait` or

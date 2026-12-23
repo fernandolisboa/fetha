@@ -21,7 +21,7 @@ type Opened = Awaited<ReturnType<FollowDeps["open"]>>;
 const pending: Opened = { status: "ok", conversation: conversation({ status: "pending" }) };
 const settled: Opened = {
   status: "ok",
-  conversation: conversation({ status: "failed", reason: "interrupted" }),
+  conversation: conversation({ status: "failed", reason: "interrupted", queries: [] }),
 };
 const offline = new TypeError("offline");
 

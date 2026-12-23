@@ -29,6 +29,13 @@ const en = {
     radar: (read: number, universe: number, matches: number) =>
       `Radar: ${String(read)} of ${String(universe)} underlyings read, ${String(matches)} recipe entries`,
     radarSkipped: "Radar: not run",
+    chartReadings: (read: number, pending: number, outcomes: string) =>
+      `Chart readings: ${String(read)} read in this run, ${String(pending)} pending; track record ${outcomes}`,
+    chartReadingsSkipped: "Chart readings: not run",
+    chartOutcomesStored: "computed",
+    chartOutcomesKept: "already computed",
+    chartOutcomesPending: "left for the next run",
+    chartOutcomesFailed: "failed",
     fundamentals: (computed: number, companies: number) =>
       `Fundamentals: ${String(computed)} of ${String(companies)} companies computed`,
     fundamentalsKept: "Fundamentals: not computed, last snapshot kept",
@@ -67,6 +74,13 @@ const ptBR = {
     radar: (read: number, universe: number, matches: number) =>
       `Radar: ${String(read)} de ${String(universe)} ativos lidos, ${String(matches)} entradas de receitas`,
     radarSkipped: "Radar: não rodou",
+    chartReadings: (read: number, pending: number, outcomes: string) =>
+      `Leituras de gráfico: ${String(read)} lidas nesta execução, ${String(pending)} pendentes; histórico ${outcomes}`,
+    chartReadingsSkipped: "Leituras de gráfico: não rodou",
+    chartOutcomesStored: "calculado",
+    chartOutcomesKept: "já estava calculado",
+    chartOutcomesPending: "fica para a próxima execução",
+    chartOutcomesFailed: "com falha",
     fundamentals: (computed: number, companies: number) =>
       `Fundamentos: ${String(computed)} de ${String(companies)} empresas calculadas`,
     fundamentalsKept: "Fundamentos: não calculados, segue valendo o retrato anterior",

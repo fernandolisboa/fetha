@@ -37,7 +37,8 @@ may be stored or cross the model interface; operations (#455), chart readings (#
    private reasoning about earlier questions; the facts it reasoned over are there.
 
 4. **Tools read, and the list is closed.** Asset reading, price history, indicators, option chain,
-   one option series, pricing of a structure, filings and news, fundamentals. Inputs are strict Zod
+   one option series, pricing of a structure, filings and news, fundamentals, chart readings (#454,
+   ADR-0096). Inputs are strict Zod
    objects holding tickers, legs and closed choices; none names a user, and a tool that needs one
    (pricing checks the user's risk limits) takes it from the session through the owning module.
    Nothing a tool does writes. An action is a link the app renders from what was read ("Montar no
@@ -137,3 +138,16 @@ may be stored or cross the model interface; operations (#455), chart readings (#
 - The panel lists the newest 500 conversations.
 - A long conversation costs more per question, since its history is sent again; read from the cache,
   it costs a twentieth of the input price on Opus and Sonnet and a tenth on Haiku.
+
+## Amendment (2026-12-22, ADR-0096)
+
+The closed list of section 4 gains `read_chart_readings`, so `chat` also depends on
+`chart-readings`, never the other way. A question can reach the composer from a button or a link on
+another part of the app; it is only drafted, and the user sends it.
+
+## Amendment (2026-12-22, ADR-0098)
+
+A user may turn web search on for a question. One more tool is then offered, outside the cached
+prefix, and it runs as a separate call behind a query gate; the figure check also accepts a figure
+of a web source marked on its line; `chat_exchanges` and `chat_usage` hold the searches. With the
+switch off, this ADR applies as written. See docs/adr/0098.

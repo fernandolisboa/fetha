@@ -15,7 +15,7 @@ export interface LegalDocument {
 const en: { terms: LegalDocument; privacy: LegalDocument } = {
   terms: {
     title: "Terms of use",
-    updated: "Version of 22/12/2026, revision 1",
+    updated: "Version of 22/12/2026, revision 2",
     sections: [
       {
         heading: "What Fetha is",
@@ -33,7 +33,9 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
       {
         heading: "Chat with Fetha",
         paragraphs: [
-          "On an asset or an option page you can talk to Fetha. Your questions go to Anthropic, the AI provider, and are billed to your own Anthropic API key. Fetha reads its own closing data to answer and checks the figures of each reply, but a reply can still be wrong, and the decision is yours. Do not type personal data of anyone, yourself included, into the chat.",
+          "You can talk to Fetha on the page of an asset or an option, and about an operation: one you hold, one you are studying, one Fetha suggested or one you are still putting together. Your questions go to Anthropic, the AI provider, and are billed to your own Anthropic API key. Fetha reads its own closing data to answer and checks the figures of each reply, but a reply can still be wrong, and the decision is yours. Do not type personal data of anyone, yourself included, into the chat.",
+          "You can also type prices of the moment, which Fetha uses for that conversation and shows under the reply beside the last close. Fetha does not check them against the market, and where you give the price of the asset but not of an option, it estimates the option's price. The chat places no order and records no decision: opening the simulator or recording a decision is a button you press.",
+          "If you turn web search on, a short query written by the AI goes to Anthropic's search. Fetha refuses a query with amounts, option series or the name or e-mail of your account; it can still name the assets and people the conversation is about. What comes back from the web was written by third parties and can be wrong.",
         ],
       },
       {
@@ -72,7 +74,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
   },
   privacy: {
     title: "Privacy policy",
-    updated: "Version of 22/12/2026, revision 1",
+    updated: "Version of 22/12/2026, revision 2",
     sections: [
       {
         heading: "Who handles your data",
@@ -110,8 +112,10 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
       {
         heading: "Chat with Fetha",
         paragraphs: [
-          "When you ask Fetha something in the chat on an asset or option page, Anthropic receives the text of your question, the earlier questions and answers of the same conversation, the market figures, filings and news Fetha read to answer, and the names, never the values, of the risk limits a priced structure would break. Fetha adds no name, email, declared capital or account identifier, and the requests are billed and processed under your own Anthropic account. What you type goes as you wrote it, so do not type personal data of anyone.",
-          "Each conversation, with its questions, answers and the figures read, is kept until you delete it or your account. For each question Fetha also keeps a usage record (date, model, token counts and estimated cost, with no text) until your account is deleted, so that the monthly limit still counts deleted conversations.",
+          "When you ask Fetha something in the chat, Anthropic receives the text of your question, the earlier questions and answers of the same conversation, the market figures, filings and news Fetha read to answer, and the names, never the values, of the risk limits a priced structure would break. Fetha adds no name, email, declared capital or account identifier, and the requests are billed and processed under your own Anthropic account. What you type goes as you wrote it, so do not type personal data of anyone.",
+          "When the conversation is about an operation, Anthropic also receives that operation's legs, quantities, entry prices, dates, exit and roll rules, result so far and roll history month by month, and the prices you typed. It does not receive the rest of your portfolio, your declared capital, the value of any risk limit or the identifier of any record.",
+          "With web search on, a short query written by the AI goes to Anthropic's search too. Fetha refuses a query with amounts, option series or the name or e-mail of your account; it can still name the assets and people the conversation is about. The queries and the pages found are kept with the conversation.",
+          "Each conversation, with its questions, answers, the figures read, the prices you typed and, for an operation you have not saved, its legs, is kept until you delete it or your account. For each question Fetha also keeps a usage record (date, model, token counts and estimated cost, with no text) until your account is deleted, so that the monthly limit still counts deleted conversations.",
         ],
       },
       {
@@ -148,7 +152,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
 const ptBR: typeof en = {
   terms: {
     title: "Termos de uso",
-    updated: "Versão de 22/12/2026, revisão 1",
+    updated: "Versão de 22/12/2026, revisão 2",
     sections: [
       {
         heading: "O que é o Fetha",
@@ -166,7 +170,9 @@ const ptBR: typeof en = {
       {
         heading: "Conversa com o Fetha",
         paragraphs: [
-          "Na página de um ativo ou de uma opção você pode conversar com o Fetha. Suas perguntas vão para a Anthropic, o provedor de IA, e são cobradas na sua própria chave de API da Anthropic. O Fetha lê os próprios dados de fechamento para responder e confere os números de cada resposta, mas uma resposta ainda pode estar errada, e a decisão é sua. Não digite na conversa dados pessoais de ninguém, nem os seus.",
+          "Você pode conversar com o Fetha na página de um ativo ou de uma opção e também sobre uma operação: uma que você mantém, uma que está estudando, uma que o Fetha sugeriu ou uma que ainda está montando. Suas perguntas vão para a Anthropic, o provedor de IA, e são cobradas na sua própria chave de API da Anthropic. O Fetha lê os próprios dados de fechamento para responder e confere os números de cada resposta, mas uma resposta ainda pode estar errada, e a decisão é sua. Não digite na conversa dados pessoais de ninguém, nem os seus.",
+          "Você também pode digitar preços de agora, que o Fetha usa naquela conversa e mostra embaixo da resposta, ao lado do último fechamento. O Fetha não confere esses preços com o mercado e, quando você informa o preço do ativo mas não o de uma opção, ele estima o preço da opção. A conversa não envia ordens e não grava decisões: abrir o simulador ou registrar uma decisão é um botão que você aperta.",
+          "Se você ligar a busca na web, uma consulta curta escrita pela IA vai para a busca da Anthropic. O Fetha recusa consultas com valores, séries de opção ou o nome ou o e-mail da sua conta; a consulta ainda pode citar os ativos e as pessoas de que a conversa trata. O que vem da web foi escrito por terceiros e pode estar errado.",
         ],
       },
       {
@@ -205,7 +211,7 @@ const ptBR: typeof en = {
   },
   privacy: {
     title: "Política de privacidade",
-    updated: "Versão de 22/12/2026, revisão 1",
+    updated: "Versão de 22/12/2026, revisão 2",
     sections: [
       {
         heading: "Quem cuida dos seus dados",
@@ -243,8 +249,10 @@ const ptBR: typeof en = {
       {
         heading: "Conversa com o Fetha",
         paragraphs: [
-          "Quando você pergunta algo ao Fetha na conversa da página de um ativo ou de uma opção, a Anthropic recebe o texto da sua pergunta, as perguntas e respostas anteriores da mesma conversa, os números de mercado, comunicados e notícias que o Fetha leu para responder e os nomes, nunca os valores, dos limites de risco que uma estrutura calculada estouraria. O Fetha não acrescenta nome, e-mail, capital declarado nem identificador da sua conta, e os pedidos são cobrados e tratados pela sua própria conta na Anthropic. O que você digita vai do jeito que você escreveu, então não digite dados pessoais de ninguém.",
-          "Cada conversa, com as perguntas, as respostas e os números lidos, fica guardada até você apagar a conversa ou a sua conta. De cada pergunta o Fetha guarda também um registro de uso (data, modelo, quantidade de tokens e custo estimado, sem nenhum texto) até a conta ser excluída, para que o limite mensal continue contando as conversas apagadas.",
+          "Quando você pergunta algo ao Fetha na conversa, a Anthropic recebe o texto da sua pergunta, as perguntas e respostas anteriores da mesma conversa, os números de mercado, comunicados e notícias que o Fetha leu para responder e os nomes, nunca os valores, dos limites de risco que uma estrutura calculada estouraria. O Fetha não acrescenta nome, e-mail, capital declarado nem identificador da sua conta, e os pedidos são cobrados e tratados pela sua própria conta na Anthropic. O que você digita vai do jeito que você escreveu, então não digite dados pessoais de ninguém.",
+          "Quando a conversa é sobre uma operação, a Anthropic também recebe as pernas dessa operação, as quantidades, os preços de entrada, as datas, as regras de saída e de rolagem, o resultado até aqui e o histórico de rolagens mês a mês, além dos preços que você digitou. Ela não recebe o resto da sua carteira, o seu capital declarado, o valor de nenhum limite de risco nem o identificador de nenhum registro.",
+          "Com a busca na web ligada, uma consulta curta escrita pela IA vai para a busca da Anthropic também. O Fetha recusa consultas com valores, séries de opção ou o nome ou o e-mail da sua conta; a consulta ainda pode citar os ativos e as pessoas de que a conversa trata. As consultas e as páginas encontradas ficam guardadas com a conversa.",
+          "Cada conversa, com as perguntas, as respostas, os números lidos, os preços que você digitou e, numa operação que você não salvou, as pernas dela, fica guardada até você apagar a conversa ou a sua conta. De cada pergunta o Fetha guarda também um registro de uso (data, modelo, quantidade de tokens e custo estimado, sem nenhum texto) até a conta ser excluída, para que o limite mensal continue contando as conversas apagadas.",
         ],
       },
       {
@@ -294,6 +302,14 @@ interface TermsChangeSummary {
 // `CURRENT_TERMS_VERSION` moves to a version that changed the legal text
 // itself; this is not itself the legally binding text.
 const termsChangeSummaries: Record<string, TermsChangeSummary> = {
+  "2026-12-22.3": {
+    en: "This version covers the optional web search in the chat: when you turn it on, a short query written by the AI goes to Anthropic's search, billed to your own Anthropic API key. Fetha refuses a query with amounts, option series or the name or e-mail of your account; it can still name the assets and people the conversation is about. The queries and the pages found are kept with the conversation until you delete it or your account. If you had not accepted the previous version yet, it also covers the chat about an operation: Anthropic receives its legs, quantities, entry prices, dates, rules, result so far and roll history, and the prices of the moment you type.",
+    ptBR: "Esta versão trata da busca na web, opcional, na conversa com o Fetha: quando você a liga, uma consulta curta escrita pela IA vai para a busca da Anthropic, cobrada na sua própria chave de API da Anthropic. O Fetha recusa consultas com valores, séries de opção ou o nome ou o e-mail da sua conta; a consulta ainda pode citar os ativos e as pessoas de que a conversa trata. As consultas e as páginas encontradas ficam guardadas com a conversa até você apagar a conversa ou a sua conta. Se você ainda não tinha aceitado a versão anterior, esta também trata da conversa sobre uma operação: a Anthropic recebe as pernas, as quantidades, os preços de entrada, as datas, as regras, o resultado até aqui e o histórico de rolagens, além dos preços de agora que você digitar.",
+  },
+  "2026-12-22.2": {
+    en: "This version covers the chat with Fetha about an operation (one you hold, are studying, Fetha suggested or you are putting together): besides your questions, Anthropic receives its legs, quantities, entry prices, dates, rules, result so far and roll history month by month, and the prices of the moment you type; never your declared capital, the value of a risk limit or any record identifier. Those prices and, for an operation you have not saved, its legs are kept with the conversation until you delete it or your account.",
+    ptBR: "Esta versão trata da conversa com o Fetha sobre uma operação (uma que você mantém, está estudando, o Fetha sugeriu ou você está montando): além das suas perguntas, a Anthropic recebe as pernas, as quantidades, os preços de entrada, as datas, as regras, o resultado até aqui e o histórico de rolagens mês a mês, além dos preços de agora que você digitar; nunca o seu capital declarado, o valor de um limite de risco nem o identificador de algum registro. Esses preços e, numa operação que você não salvou, as pernas dela ficam guardados com a conversa até você apagar a conversa ou a sua conta.",
+  },
   "2026-12-22.1": {
     en: "This version covers the new chat with Fetha on asset and option pages: the text you type goes to Anthropic, with the earlier questions and answers of the same conversation, the figures Fetha read and the names (never the values) of the risk limits a priced structure breaks, billed to your own Anthropic API key. Do not type personal data of anyone. Conversations are kept until you delete them or your account; a usage record with no text is kept until your account is deleted.",
     ptBR: "Esta versão trata da nova conversa com o Fetha nas páginas de ativos e de opções: o texto que você digita vai para a Anthropic, com as perguntas e respostas anteriores da mesma conversa, os números que o Fetha leu e os nomes (nunca os valores) dos limites de risco que uma estrutura calculada estoura, cobrado na sua própria chave de API da Anthropic. Não digite dados pessoais de ninguém. As conversas ficam guardadas até você apagar cada uma ou a sua conta; um registro de uso sem texto fica até a conta ser excluída.",

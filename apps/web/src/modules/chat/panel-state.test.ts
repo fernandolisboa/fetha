@@ -1,3 +1,4 @@
+import { quantitySchema, tickerSchema } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,6 +8,7 @@ import {
   type PanelEvent,
   type PanelState,
 } from "./panel-state";
+import { MAX_QUESTION_CHARS } from "./types";
 import type { ChatConversation, ChatExchange, ChatPanelData, ChatSubject } from "./types";
 
 const petr: ChatSubject = { kind: "asset", ticker: "PETR4" };
@@ -41,6 +43,8 @@ const answered: ChatExchange = {
     model: "claude-sonnet-5-6",
     reads: [{ tool: "read_asset", ticker: "PETR4" }],
     sessions: [],
+    web: { queries: [], sources: [] },
+    assumedPrices: [],
     builder: null,
   },
 };
@@ -243,9 +247,10 @@ describe("reopening a past conversation", () => {
     expect(panelView(state).cost).toBe("≈ US$ 0,03");
   });
 
-  it("flags that it is about another ticker", () => {
-    expect(panelView(run(openVale)).foreignTicker).toBe("VALE3");
-    expect(panelView(run(open)).foreignTicker).toBeNull();
+  it("flags that it is about another subject", () => {
+    expect(panelView(run(openVale)).foreign).toEqual(vale);
+    expect(panelView(run(openVale)).aboutScreen).toBe(false);
+    expect(panelView(run(open)).foreign).toBeNull();
   });
 
   it("ignores an answer that arrives after a new conversation was started", () => {
@@ -273,6 +278,118 @@ describe("reopening a past conversation", () => {
     expect(state.conversationId).toBeNull();
     expect(state.subject).toEqual(petr);
     expect(state.conversations.map((item) => item.id)).toEqual(["petr"]);
+  });
+});
+
+describe("the web search switch", () => {
+  const on: PanelEvent = { type: "web_search_toggled", on: true };
+
+  it("starts off", () => {
+    expect(run(open).webSearch).toBe(false);
+  });
+
+  it("stays on between the questions of one conversation", () => {
+    const state = run([
+      ...open,
+      on,
+      ...ask,
+      accepted,
+      {
+        type: "settled",
+        exchange: answered,
+        cost: { estimatedUsd: "0.030000", partial: false },
+        quota: { used: 13, cap: 300 },
+      },
+    ]);
+
+    expect(state.webSearch).toBe(true);
+  });
+
+  it("can be turned off again", () => {
+    expect(run([...open, on, { type: "web_search_toggled", on: false }]).webSearch).toBe(false);
+  });
+
+  it("stays on when the panel is reopened on a question still in flight", () => {
+    expect(run([...open, on, ...ask, accepted, { type: "opened" }]).webSearch).toBe(true);
+  });
+
+  it.each<[string, PanelEvent[]]>([
+    ["a new conversation", [{ type: "new_conversation" }]],
+    ["a past conversation being opened", [{ type: "conversation_opening", id: "petr" }]],
+    [
+      "a past conversation once opened",
+      [
+        { type: "conversation_opening", id: "petr" },
+        { type: "web_search_toggled", on: true },
+        { type: "conversation_opening", id: "vale" },
+        { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+      ],
+    ],
+    ["the panel reopened", [{ type: "opened" }]],
+  ])("is off again on %s", (_, events) => {
+    expect(run([...open, on, ...events]).webSearch).toBe(false);
+  });
+});
+
+describe("operations on screen", () => {
+  const held = (id: string): ChatSubject => ({ kind: "held_operation", ticker: "PETR4", id });
+  const draft = (quantity: number): ChatSubject => ({
+    kind: "draft_operation",
+    ticker: "PETR4",
+    draft: {
+      legs: [
+        {
+          role: "stock",
+          side: "buy",
+          ticker: tickerSchema.parse("PETR4"),
+          quantity: quantitySchema.parse(quantity),
+        },
+      ],
+      recipeId: null,
+    },
+  });
+  const stored = (subject: ChatSubject): ChatConversation => ({
+    ...conversation("petr", [answered]),
+    subject,
+  });
+  const reopen = (screen: ChatSubject, subject: ChatSubject) =>
+    run(
+      [
+        ...open,
+        { type: "conversation_opening", id: "petr" },
+        { type: "conversation_opened", conversation: stored(subject) },
+      ],
+      initialPanelState(screen),
+    );
+
+  it("tells apart two operations on one ticker", () => {
+    const view = panelView(reopen(held("a"), held("b")));
+
+    expect(view.aboutScreen).toBe(false);
+    expect(view.foreign).toEqual(held("b"));
+  });
+
+  it("puts the draft on screen in the place of the one a conversation kept", () => {
+    expect(reopen(draft(200), draft(100)).subject).toEqual(draft(200));
+  });
+
+  it("follows the legs on screen without losing the conversation", () => {
+    const state = run(
+      [{ type: "screen_changed", screen: draft(300) }],
+      reopen(draft(100), draft(100)),
+    );
+
+    expect(state.conversationId).toBe("petr");
+    expect(state.exchanges).toEqual([answered]);
+    expect(state.subject).toEqual(draft(300));
+    expect(state.screen).toEqual(draft(300));
+  });
+
+  it("leaves a conversation about something else alone when the legs change", () => {
+    const state = run([{ type: "screen_changed", screen: draft(300) }], reopen(draft(100), vale));
+
+    expect(state.subject).toEqual(vale);
+    expect(state.screen).toEqual(draft(300));
   });
 });
 
@@ -325,5 +442,59 @@ describe("limits and cost", () => {
       panelView(run([...open, { type: "draft_changed", value: "a".repeat(2001) }])).canSend,
     ).toBe(false);
     expect(panelView(run([...open, { type: "draft_changed", value: "a" }])).canSend).toBe(true);
+  });
+});
+
+describe("a suggested question", () => {
+  const suggested: PanelEvent = { type: "question_suggested", question: "E o rompimento?" };
+  const typed = (value: string): PanelEvent => ({ type: "draft_changed", value });
+  const openVale: PanelEvent[] = [
+    { type: "conversation_opening", id: "vale" },
+    { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+  ];
+
+  it("goes into an empty draft and asks nothing", () => {
+    const state = run([...open, suggested]);
+
+    expect(state.draft).toBe("E o rompimento?");
+    expect(state.exchanges).toEqual([]);
+  });
+
+  it("is added on a new line after a draft", () => {
+    expect(run([...open, typed("Antes disso"), suggested]).draft).toBe(
+      "Antes disso\nE o rompimento?",
+    );
+  });
+
+  it("is not added twice", () => {
+    expect(run([...open, suggested, suggested]).draft).toBe("E o rompimento?");
+  });
+
+  it("leaves a draft it would not fit in", () => {
+    const long = "a".repeat(MAX_QUESTION_CHARS - 5);
+
+    expect(run([...open, typed(long), suggested]).draft).toBe(long);
+  });
+
+  it("starts a blank conversation when the open one is about another ticker", () => {
+    const state = run([...open, ...openVale, typed("Rascunho"), suggested]);
+
+    expect(state.conversationId).toBeNull();
+    expect(state.subject).toEqual(petr);
+    expect(state.exchanges).toEqual([]);
+    expect(state.draft).toBe("Rascunho\nE o rompimento?");
+  });
+
+  it("stays in a conversation about another ticker while a question is in flight", () => {
+    const pending: ChatExchange = { ...answered, state: { status: "pending" } };
+    const state = run([
+      ...open,
+      { type: "conversation_opening", id: "vale" },
+      { type: "conversation_opened", conversation: conversation("vale", [pending]) },
+      suggested,
+    ]);
+
+    expect(state.conversationId).toBe("vale");
+    expect(state.draft).toBe("E o rompimento?");
   });
 });

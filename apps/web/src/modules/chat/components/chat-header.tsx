@@ -9,7 +9,7 @@ import { SheetClose, SheetDescription, SheetHeader, SheetTitle } from "@/compone
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDate } from "@/lib/format/date-time";
 
-import { t } from "../strings";
+import { subjectLabel, t } from "../strings";
 import type { ChatConversationSummary } from "../types";
 import { DeleteConversationDialog, RenameConversationDialog } from "./conversation-dialogs";
 import type { Chat } from "./use-chat";
@@ -82,7 +82,7 @@ export function ChatHeader({ chat }: { chat: Chat }) {
                       </span>
                       <span className="text-muted-foreground font-mono text-xs font-normal tabular-nums">
                         {t.historyMeta(
-                          conversation.subject.ticker,
+                          subjectLabel(conversation.subject),
                           formatDate(conversation.lastAskedAt),
                         )}
                       </span>
@@ -140,7 +140,7 @@ export function ChatHeader({ chat }: { chat: Chat }) {
       </div>
 
       <SheetDescription className="pr-2 text-xs tabular-nums">
-        {t.subject(state.subject.ticker)}
+        {t.subject(subjectLabel(state.subject))}
         {state.quota ? ` · ${t.quota(state.quota.used, state.quota.cap)}` : null}
         {view.cost !== null ? (
           <span title={t.cost}>
