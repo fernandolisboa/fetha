@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAxisPrice, formatAxisRate, formatAxisVolume, openingRange } from "./chart-formats";
+import {
+  formatAxisPrice,
+  formatAxisRate,
+  formatAxisVolume,
+  openingRange,
+  withOpacity,
+} from "./chart-formats";
 
 describe("the candle chart's formats", () => {
   it("writes prices in pt-BR with two decimals", () => {
@@ -27,5 +33,13 @@ describe("openingRange", () => {
     [500, 0, null],
   ])("opens %i candles on a %i px chart", (count, width, range) => {
     expect(openingRange(count, width)).toEqual(range);
+  });
+});
+
+describe("withOpacity", () => {
+  it("turns a hex token into the rgba() a canvas can draw", () => {
+    expect(withOpacity("#3fb8c8", 0.12)).toBe("rgba(63, 184, 200, 0.12)");
+    expect(withOpacity("#FFFFFF", 1)).toBe("rgba(255, 255, 255, 1)");
+    expect(withOpacity("#000000", 0)).toBe("rgba(0, 0, 0, 0)");
   });
 });

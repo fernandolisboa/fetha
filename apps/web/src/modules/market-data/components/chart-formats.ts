@@ -21,3 +21,9 @@ export function openingRange(count: number, width: number): { from: number; to: 
   const shown = Math.min(OPENING_CANDLES, Math.floor(width / MIN_CANDLE_PX));
   return shown > 0 && count > shown ? { from: count - shown, to: count - 1 } : null;
 }
+
+// A canvas resolves neither color-mix() nor var(): takes a resolved 6-digit hex token.
+export function withOpacity(hex: string, opacity: number): string {
+  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgba(${String(red)}, ${String(green)}, ${String(blue)}, ${String(opacity)})`;
+}
