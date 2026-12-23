@@ -4,7 +4,7 @@ import type { Database } from "@/db/client";
 import type { IngestionSource, IngestionStatus } from "../schema";
 import { ingestionRuns } from "../schema";
 
-const RULE_VERSIONS: Partial<Record<IngestionSource, number>> = { iv_index: 2 };
+const RULE_VERSIONS: Partial<Record<IngestionSource, number>> = { iv_index: 3 };
 
 function ruleVersionOf(source: IngestionSource): number {
   return RULE_VERSIONS[source] ?? 1;

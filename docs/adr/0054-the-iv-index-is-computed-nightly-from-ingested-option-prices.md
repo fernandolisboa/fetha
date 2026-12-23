@@ -449,3 +449,45 @@ ingestion source" (Consequences). Its effects:
   value and its flag instead of being recomputed;
 - `computed_at` is the migration's time, so a chunked `iv_rank` backtest in flight whose window gains
   a point fails once with `data_version_changed`.
+
+## Addendum: a session's chain is the series listed on it (2026-12-23, #490)
+
+B3 delists series nobody holds, and `option_series` keeps every one it ever saw. A delisted strike
+nearer the forward than any listed one took the leg with no price, so the leg lost its call or put,
+or the underlying got no point.
+
+**Rule.** `buildIvIndexMarketView` reads a series on session S only when `as_of` is at or before S's
+close and `registry_session` is S or later. The index is computed only once S's registry was read
+(this ADR's gating), so every series listed on S passes and one missing from S's registry and from
+every later one does not. The first half matters too: B3 often lists a delisted ticker, strike and
+expiry again under a new ISIN, and the new row shares the old one's strike epochs, which made it
+visible before its listing. A null `registry_session` still counts as listed. Only the index reads
+the chain this way; the chains offered to the user are unchanged. `RULE_VERSIONS.iv_index` is 3, so
+missing points are filled by the nightly backfill and stored ones keep their value (#484).
+
+**Rows older than the column.** `registry_session` (#473) is null on every row written until
+2026-11-12. Migration `0077` dates them. B3's archive of the registry (`IN<yymmdd>.zip`, BVBG.028, at
+`www.b3.com.br/pesquisapregao/download?filelist=`) still serves every session, and its counts equal
+the stored `instruments` runs on 44 of the 54, within 1% on the rest. By it, 38,349 series left the registry before
+expiring, almost all between 2026-08-28 and 2026-09-10. The migration lists only 4,879, to keep the file small: the ones that could take a leg from a priced series on a later session, and the ones whose ticker and expiry B3 later gave to another underlying. Every other row not yet
+expired gets 2026-11-12, the last registry read before the outage, which is an upper bound for the
+delisted ones left out. It fills nulls only.
+
+**Evidence.** Production's chain and prices rebuilt from B3's public files, 73 sessions from
+2026-08-26 to 2026-12-22 without the outage, 12,323 underlying-sessions, engine `0.22.0`, against
+each session's own archived registry:
+
+|                                               | before | after  |
+| --------------------------------------------- | ------ | ------ |
+| same result as the registry                   | 11,768 | 12,323 |
+| point missing                                 | 392    | 0      |
+| another value                                 | 162    | 0      |
+| point where there should be none              | 1      | 0      |
+| underlyings with every point since 2026-09-21 | 28     | 33     |
+
+The points stored before this change stay as they are, including the few computed with a leg missing.
+
+**Strikes of the next session.** On 6 sessions up to 2026-11-12 some epochs were stored one session
+before the ex-date (`BRAP4` and `GRND3` on 2026-11-11). Neither the archive nor the table export has
+this: on every session above, the registry's strikes equal COTAHIST's. Nothing changes here; the few
+points missing because of it stay missing.

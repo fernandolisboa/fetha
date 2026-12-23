@@ -8,6 +8,7 @@ import {
   gte,
   inArray,
   isNotNull,
+  isNull,
   like,
   lt,
   lte,
@@ -1064,7 +1065,10 @@ export async function optionPricesForCycle(
 // `optionSeriesForUnderlyingAt` narrowed for the IV index: only the expiries with a price on
 // `session`, since no other can be solved from that session's prices (ADR-0054, #484). Every
 // strike of such an expiry is read, traded or not, and each ticker with every one of its own
-// rows, so its latest epoch stays the full read's even when B3 reused it (ADR-0017).
+// rows, so its latest epoch stays the full read's even when B3 reused it (ADR-0017). Only series
+// listed on `session` count: first seen by then and still in its registry or a later one. The
+// epoch alone does not tell, because a series B3 delists and lists again under a new ISIN
+// shares its strike epochs with the old one (#490).
 export async function optionSeriesForUnderlyingPricedOn(
   db: Database,
   underlying: string,
@@ -1075,6 +1079,8 @@ export async function optionSeriesForUnderlyingPricedOn(
   const visible = and(
     eq(optionSeries.underlying, underlying),
     epochAsOfCondition(at),
+    lte(optionSeries.asOf, at),
+    or(isNull(optionSeries.registrySession), gte(optionSeries.registrySession, session)),
     ...(expiryFloor ? [gte(optionSeries.expiry, expiryFloor)] : []),
   );
   const underlyingTickers = db

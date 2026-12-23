@@ -72,7 +72,9 @@ export const optionSeries = pgTable(
     // ADR-0063): never inferred from `priceFactor`, a separate registry fact.
     settlementStyle: text("settlement_style").notNull().default("physical"),
     // The session of the registry the current values come from, so reading an older session
-    // later never overwrites them (ADR-0017). Null on rows written before the column.
+    // later never overwrites them (ADR-0017). A series B3 delisted keeps the last registry that
+    // listed it, which is how the IV index leaves it out afterwards (ADR-0054, #490). Null on
+    // series that expired before the column.
     registrySession: date("registry_session", { mode: "string" }),
   },
   (table) => [
