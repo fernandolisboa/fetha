@@ -127,12 +127,12 @@ const ptBR = {
     failure: (first, second) =>
       `Costuma falhar quando a bolsa se recupera de uma queda forte: em ${String(first)} e em ${String(second)}, as mais fracas foram as que mais subiram.`,
     recent: (from) =>
-      `Só de ${String(from)} para cá, a diferença é parecida, mas não dá para separá-la do acaso.`,
+      `Olhando só de ${String(from)} para cá, a diferença entre os grupos é parecida, mas não dá para separá-la do acaso.`,
     measured: "Medido no Fetha com preços da B3, sem dividendos, custos nem impostos.",
   },
   how: (formation, skipped, volume, companies) => [
     `É o retorno entre o fechamento de ${String(formation)} pregões atrás e o de ${String(skipped)} pregões atrás, ajustado por desdobramentos e grupamentos. Os dividendos não entram.`,
-    `São comparadas ${String(companies)} empresas, as mais negociadas nos últimos ${String(volume)} pregões, cada uma pela sua ação ou unit mais negociada.`,
+    `São escolhidas ${String(companies)} empresas, as mais negociadas nos últimos ${String(volume)} pregões, cada uma pela sua ação ou unit mais negociada.`,
     "A ordem é dividida em terços: as mais fortes, as do meio e as mais fracas.",
   ],
   seeRanking: "Ver o ranking completo",

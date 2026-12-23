@@ -26,7 +26,7 @@ function TickerLink({ ticker }: { ticker: string }) {
   return (
     <Link
       href={`/ativos/${ticker}`}
-      className="font-mono uppercase underline-offset-4 hover:underline"
+      className="inline-flex min-h-8 items-center font-mono uppercase underline-offset-4 hover:underline max-md:min-h-11"
     >
       {ticker}
     </Link>
@@ -84,7 +84,7 @@ export function RelativeStrengthRanking({ reading }: { reading: RelativeStrength
           >
             {rankingHeader(reading)}
           </p>
-          <p className="text-[13px]">{t.tab.lead}</p>
+          <p className="max-w-[72ch] text-[13px] text-pretty">{t.tab.lead}</p>
         </div>
         <RecordSection group={null} />
         <div className="border-line-soft grid grid-cols-1 gap-x-6 gap-y-4 border-t pt-3 @3xl:grid-cols-3">
@@ -109,7 +109,7 @@ export function RelativeStrengthRanking({ reading }: { reading: RelativeStrength
           </CollapsibleSection>
         )}
         <CollapsibleSection title={t.tab.howTitle}>
-          <div className="text-muted-foreground flex flex-col gap-1 text-xs">
+          <div className="text-muted-foreground flex max-w-[72ch] flex-col gap-1 text-xs text-pretty">
             {howSentences().map((sentence) => (
               <p key={sentence}>{sentence}</p>
             ))}

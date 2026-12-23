@@ -90,7 +90,7 @@ describe("recordSentences", () => {
     expect(groups).toContain("0,47 ponto a menos");
     expect(one).toContain("das mais fracas ficou na metade que mais rendeu no mês seguinte em 47%");
     expect(failure).toContain("em 2009 e em 2016");
-    expect(recent).toContain("Só de 2017 para cá");
+    expect(recent).toContain("só de 2017 para cá");
   });
 
   it.each(["strongest", "middle", null] as const)(
