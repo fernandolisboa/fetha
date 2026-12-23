@@ -1,0 +1,22 @@
+{
+  "subject": { "kind": "exchange_rate", "ticker": "USDBRL", "underlying": "USDBRL" },
+  "today": "22/12/2026",
+  "newestClose": "21/12/2026",
+  "history": [],
+  "question": "Como o dólar andou neste mês?",
+  "toolFacts": [
+    {
+      "pair": "USD/BRL",
+      "rateKind": "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
+      "latest": { "date": "21/12/2026", "rate": "R$ 5,4321" },
+      "period": "dezembro de 2026",
+      "startingPoint": { "date": "30/11/2026", "rate": "R$ 5,3000" },
+      "startingPointIs": "última PTAX antes do período",
+      "change": "2,49%",
+      "changeInReais": "R$ 0,1321",
+      "highest": { "date": "15/12/2026", "rate": "R$ 5,4800" },
+      "lowest": { "date": "02/12/2026", "rate": "R$ 5,2900" }
+    }
+  ],
+  "reply": "No mês, o dólar subiu 2,49% (R$ 0,1321): a PTAX saiu de R$ 5,3000 em 30/11/2026 para R$ 5,4321 em 21/12/2026. A mais alta do mês foi R$ 5,4800, em 15/12/2026, e a mais baixa R$ 5,2900, em 02/12/2026."
+}

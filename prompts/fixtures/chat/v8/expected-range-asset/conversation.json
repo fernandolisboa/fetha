@@ -1,0 +1,50 @@
+{
+  "subject": {
+    "kind": "asset",
+    "ticker": "PETR4",
+    "underlying": "PETR4"
+  },
+  "today": "23/12/2026",
+  "newestClose": "22/12/2026",
+  "history": [],
+  "question": "Até onde PETR4 costuma ir nas próximas semanas?",
+  "toolFacts": [
+    {
+      "ticker": "PETR4",
+      "session": "22/12/2026",
+      "priceOf": "Pelo fechamento de 22/12/2026",
+      "price": "R$ 38,00",
+      "recentVolatility": "24,5% ao ano, no fechamento de 22/12/2026",
+      "ranges": [
+        {
+          "ahead": "5 sessões",
+          "until": "até 30/12/2026",
+          "twoInThree": "R$ 36,70 a R$ 39,35",
+          "nineInTen": "R$ 35,44 a R$ 40,75"
+        },
+        {
+          "ahead": "20 sessões",
+          "until": "até 22/01/2027",
+          "twoInThree": "R$ 35,47 a R$ 40,71",
+          "nineInTen": "R$ 33,10 a R$ 43,62"
+        }
+      ],
+      "rangeMeaning": {
+        "twoInThree": "O preço costuma terminar dentro desta faixa 2 em cada 3 vezes.",
+        "nineInTen": "O preço costuma terminar dentro desta faixa 9 em cada 10 vezes."
+      },
+      "ownRecord": {
+        "period": "Com que frequência PETR4 terminou dentro da faixa, de 01/03/2017 a 20/11/2026",
+        "insideByHorizon": [
+          {
+            "ahead": "5 sessões",
+            "twoInThreeRange": "70%",
+            "nineInTenRange": "94%"
+          }
+        ]
+      },
+      "events": "Ela não considera eventos com data marcada, como balanços e decisões de juros."
+    }
+  ],
+  "reply": "Pelo fechamento de 22/12/2026, PETR4 costuma ficar, em 5 sessões (até 30/12/2026), entre **R$ 36,70 a R$ 39,35** em 2 em cada 3 vezes, e entre R$ 35,44 a R$ 40,75 em 9 em cada 10 vezes.\n\nIsso diz até onde o preço costuma ir pelo tanto que ele tem oscilado, mas não diz para que lado. No passado, de 01/03/2017 a 20/11/2026, o preço terminou dentro da primeira faixa em 70% das vezes e da segunda em 94%. A conta não considera eventos com data marcada, como balanços e decisões de juros."
+}
