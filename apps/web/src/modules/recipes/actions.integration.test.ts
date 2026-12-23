@@ -15,7 +15,8 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
-import { candles, tradingSessions } from "@/modules/market-data/schema";
+import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
+import { candles, optionDailyPrices, tradingSessions } from "@/modules/market-data/schema";
 
 let currentUser: CurrentUser | null = null;
 
@@ -35,7 +36,9 @@ function businessDays(startIso: string, count: number): string[] {
 const SESSIONS = businessDays("2097-06-02", 10);
 const TODAY = sessionDateSchema.parse(SESSIONS.at(-1));
 
-vi.mock("@/lib/today-sao-paulo", () => ({ todaySaoPauloDate: () => TODAY }));
+let today = TODAY;
+
+vi.mock("@/lib/today-sao-paulo", () => ({ todaySaoPauloDate: () => today }));
 
 // The read models these actions call write an access-log row (docs/adr/0027),
 // which reads the request's headers.
@@ -91,6 +94,7 @@ const insertedSessions: string[] = [];
 
 afterEach(async () => {
   currentUser = null;
+  today = TODAY;
   const db = getDb();
   for (const email of createdEmails.splice(0)) {
     await deleteTestUser(db, email);
@@ -125,12 +129,12 @@ async function insertUser(label: string): Promise<CurrentUser> {
   return row;
 }
 
-async function seedCandles(): Promise<void> {
+async function seedCandles(sessionDates: string[] = SESSIONS): Promise<void> {
   const db = getDb();
   const inserted = await db
     .insert(tradingSessions)
     .values(
-      SESSIONS.map((date) => ({
+      sessionDates.map((date) => ({
         date,
         open: new Date(`${date}T13:00:00.000Z`),
         close: new Date(`${date}T20:00:00.000Z`),
@@ -139,7 +143,7 @@ async function seedCandles(): Promise<void> {
     .onConflictDoNothing()
     .returning({ date: tradingSessions.date });
   insertedSessions.push(...inserted.map((row) => row.date));
-  for (const session of SESSIONS) {
+  for (const session of sessionDates) {
     const close = decimalStringSchema.parse("10.00");
     await upsertDailyCandles(db, session, new Date(`${session}T20:00:00.000Z`), [
       {
@@ -267,6 +271,46 @@ describe("startRecipeAction", () => {
 
     expect(result).toEqual({ status: "error", error: "no_data" });
     expect(await new StrategiesRepository(getDb(), owner).listMine()).toEqual([]);
+  });
+
+  it("creates nothing when every candle of the ticker precedes the option history", async () => {
+    // Older than any other file's option rows, so no stored option price can precede these candles.
+    const sessions = businessDays("1986-03-03", 5);
+    const firstOptionSession = "1987-03-02";
+    const optionTicker = `${TICKER.slice(0, 4)}C100`;
+    today = sessionDateSchema.parse(sessions.at(-1));
+    const db = getDb();
+    const owner = await insertUser("before-options");
+    currentUser = owner;
+    await new RiskProfileRepository(db, owner).declare(PROFILE);
+    await seedCandles(sessions);
+    await ensureMonthlyPartition(db, "option_daily_prices", firstOptionSession);
+    await db.insert(optionDailyPrices).values({
+      ticker: optionTicker,
+      session: firstOptionSession,
+      asOf: new Date(`${firstOptionSession}T20:00:00.000Z`),
+      right: "call",
+      strike: "10",
+      expiry: "1987-04-20",
+      average: "1",
+      close: "1",
+      trades: 1,
+      tradedQuantity: 100,
+    });
+
+    try {
+      const result = await startRecipeAction({
+        recipeId: "long-call-low-iv",
+        ticker: TICKER,
+        riskFraction: "0.02",
+      });
+
+      expect(result).toEqual({ status: "error", error: "no_data" });
+      expect(await new StrategiesRepository(db, owner).listMine()).toEqual([]);
+      expect(await new WatchlistRepository(db, owner).list()).toEqual([]);
+    } finally {
+      await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, optionTicker));
+    }
   });
 
   it("ADR-0062: refuses a market index before any write (no strategy, no watchlist row), even with a declared risk profile", async () => {

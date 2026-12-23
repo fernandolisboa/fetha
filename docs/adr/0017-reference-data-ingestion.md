@@ -679,3 +679,32 @@ conflict the row takes the incoming ticker, underlying, right, strike, expiry, s
 and settlement style only when the stored `registry_session` is null (a row written before the
 column) or not after the incoming one. `as_of` keeps moving only backward, and strike epochs are
 recorded from every read, as before.
+
+## Addendum: daily candles since 2024-01-02, loaded once (2026-12-23, #492)
+
+`cotahist` only reads the last ten sessions, so production held daily prices from 2026-08-26 on while
+the calendar and the Ibovespa went back to 2024-01-02. The candles of the 663 sessions from 2024-01-02
+to 2026-08-25 were loaded once, outside the nightly run, from B3's yearly COTAHIST files.
+
+**Rules.** The rows went through this app's own COTAHIST parser and its index filter, with `as_of` at
+the session's close like any other candle. The load is insert-only: a stored candle is never touched,
+and running it again adds nothing. It takes the `cotahist` lock, one transaction per month.
+
+**What it leaves out.** Option prices, option series and IV index points still start on 2026-08-26.
+No `ingestion_runs` row was written for the loaded sessions, on purpose: they lack their option
+prices, and a succeeded `cotahist` run would say otherwise and offer the session to the IV index
+backfill. The nightly run looks back at most twenty sessions, so it never asks for them.
+
+**Yearly against daily files.** For the 81 sessions already in production the yearly file gave the
+same 117,517 candles, except the traded quantity of five stocks on 2026-12-08, which B3 revised after
+publishing the daily file. The stored rows were left as they were.
+
+**Backtests that read option data start at the first option price.** A run's `from` is clamped to the
+first candle of its universe, which used to be the first option price too. With the older candles, an
+option strategy would spend more than two years unable to trade, and its CAGR, Sharpe and exposure
+would be diluted. A strategy with an option leg or an `iv_rank` condition is now clamped to the
+first session with a stored option price; any other strategy uses the whole candle history.
+
+**Splits.** The prices are nominal. Until a split or bonus since 2024 is recorded as a corporate-action
+factor (ADR-0052), any average or range that spans it is wrong for that ticker. Before the load a
+200-session average did not exist for anyone; now it does, and it is wrong for those tickers.

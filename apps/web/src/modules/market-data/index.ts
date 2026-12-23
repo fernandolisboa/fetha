@@ -63,6 +63,7 @@ export {
 } from "./market-view";
 export {
   expiryByTicker,
+  firstOptionPriceSession,
   latestExpiredTradedSeries,
   optionChainForUnderlying,
   optionSeriesDetail,

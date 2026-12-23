@@ -15,12 +15,14 @@ import { getDb } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { forCurrentUser, withAuthenticatedAction } from "@/modules/auth";
 import {
+  backtestCandleBounds,
   DEFAULT_WALK_FORWARD_WINDOW,
   reportHref,
+  resolveStructure,
   startBacktestRun,
   type StartBacktestRunError,
 } from "@/modules/backtests";
-import { candleSessionBoundsInRange, isMarketIndex } from "@/modules/market-data";
+import { isMarketIndex } from "@/modules/market-data";
 import { getCurrentRiskProfile } from "@/modules/portfolio";
 import {
   createStrategyAction,
@@ -139,7 +141,14 @@ async function startRecipe(
   const from = yearsBefore(to, RECIPE_BACKTEST_YEARS);
   // Checked before anything is written: a ticker with no candle in the window
   // can never start a run, and each retry would leave another strategy.
-  if (!(await candleSessionBoundsInRange(getDb(), [ticker], { from, to }))) {
+  const structure = await resolveStructure(getDb(), recipeDefinition.structureId);
+  const bounds = await backtestCandleBounds(
+    getDb(),
+    { definition: recipeDefinition, structure },
+    [ticker],
+    { from, to },
+  );
+  if (!bounds) {
     return { status: "error", error: "no_data" };
   }
 

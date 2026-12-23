@@ -10,7 +10,8 @@ export {
   BacktestRunNotFoundError,
 } from "./backtest-run-repository";
 export { isActiveRun, isDiscardedRun } from "./run-status";
-export { runBacktestChunk } from "./run-chunk";
+export { resolveStructure, runBacktestChunk } from "./run-chunk";
+export { backtestCandleBounds } from "./candle-bounds";
 export { DEFAULT_COST_MODEL, DEFAULT_WALK_FORWARD_WINDOW } from "./default-config";
 export { AUTO_RUN_PARAM, reportHref } from "./report-href";
 export {

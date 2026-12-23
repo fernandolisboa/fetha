@@ -277,6 +277,11 @@ function hasTrades(row: CotahistOptionRow): boolean {
   return row.trades > 0;
 }
 
+export async function firstOptionPriceSession(db: Database): Promise<SessionDate | undefined> {
+  const [row] = await db.select({ first: min(optionDailyPrices.session) }).from(optionDailyPrices);
+  return row?.first ? sessionDateSchema.parse(row.first) : undefined;
+}
+
 // Resolves each option ticker's expiry from the series registry, keeping
 // the most recently registered listing cycle per ticker (B3 reuses option
 // tickers across cycles, ADR-0017) the same way `optionChainForUnderlying`'s
