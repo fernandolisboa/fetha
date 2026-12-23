@@ -152,6 +152,13 @@ underlying, an epoch the backfill dated before that event is not visible until t
 (ADR-0056 #272 addendum).
 _Avoid_: option contract, series code, option ticker (that is its identifier, not the concept)
 
+**Closing chain**:
+The option series of one underlying with their prices at a session's close, laid out by expiry and
+strike. On the asset page (#470) it holds only series that traded in the asset's newest session, at
+the strike the price row carries, never an earlier price or the registry's strike, which can trail
+a corporate action. When the registry itself trails that session, the page says since when.
+_Avoid_: option board, grade de opções (in code), live chain (that is the intraday tier)
+
 **Price factor**:
 An index option's own quotation unit (index points, e.g. Ibovespa) per real of premium as
 stored (B3's registry `PricFctr`; ADR-0063) — absent for every equity option, which is quoted
