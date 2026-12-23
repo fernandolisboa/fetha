@@ -312,21 +312,30 @@ calendar days the index now uses the nearest expiry whose at-the-money volatilit
 counting a call or put only with its strike within 20% of that expiry's forward (ADR-0013,
 `ENGINE_VERSION` `0.22.0`).
 
-**Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions):
+**Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions), the engine before and after
+this change run on the same views:
 
-- the engine before and after this change, run on the same views: the 4,613 points the previous
-  rule gives are identical under this one; 2,843 points are new; underlyings with all 63 points go
-  from 0 to 35;
-- with an independent Black-Scholes implementation, on 7,470 points, replacing one leg with the next solvable expiries farther away moves the index
-  by a median of 3.5-5% and a p90 of 15-20%, and this does not grow with distance (upper leg at
-  50-64 business days: median 3.5%, p90 15%; at 130-300: 3.8% and 17%). The index itself moves a
-  median of 6% a day, p90 20%.
+- 4,613 points before, 7,101 after: 2,688 new ones. Underlyings with all 63 points go from 0 to 35
+  (PETR4 from 22, VALE3 from 18, BOVA11 from 35);
+- 4,384 of the 4,613 earlier points come out identical. The other 229 used a strike more than 20%
+  from the forward: 200 would have no point and 29 another value. They sit on 39 thinly traded
+  underlyings, 7 of them in the 35 above;
+- the new points are about as steady as the earlier ones. Against the median of the six
+  neighbouring sessions, 4.9% of them are more than 25% away (earlier points: 4.4%), 90th
+  percentile 0.160 in log terms (0.158).
 
 The simulation is optimistic before 2026-11-24: series that never traded and had expired by then
 are missing from the public files.
 
-**No bound on distance.** Since the error does not grow with it, a bound would only delete points:
-a minimum of 5 business days alone would drop 666 points that already exist.
+**Why 20%.** Without the limit the walk reaches far expiries with sparse strikes: 23% of the legs 41
+to 130 business days out, and 37% beyond that, were more than 20% from the forward. CVCB3 read 0.97
+on 2026-12-10, between 0.69 and 0.82, from a call struck at 3.50 with the stock at 0.73. 20% keeps
+all 35 full windows; 10% loses one and 5% two, and both drop more of the earlier points.
+
+**No bound on days.** The far leg's weight shrinks as it moves away, and the extra noise came from
+strikes, not from distance. A cap of 64 business days on the upper leg would keep every earlier
+point but leave 30 full windows instead of 35; a floor of 5 business days would drop 666 earlier
+points.
 
 **Narrowed read** (supersedes steps 2 and 3 of the #334 addendum). Only the session's own prices
 reach the engine, so an expiry with no price on the session can never be solved.
@@ -343,8 +352,9 @@ revisited. `ingestion_runs.rule_version` (default 1) records the rule a run was 
 deletes `succeeded` `iv_index` runs of an older version, next to the stale-point reopening (#275).
 A migration deleting them once would not do: the previous deployment can still run after it and
 mark a session succeeded under the old rule, and its rows default to 1, so they are reopened.
-Existing points are neither marked stale nor recomputed, so a stored point that used a strike
-beyond the 20% bound keeps its old value. A later rule change that can give a point where there
+Existing points are neither marked stale nor recomputed: the owner approved filling the missing
+points, not rewriting stored ones, so the few that used a strike beyond the 20% limit keep their
+value until a separate decision. A later rule change that can give a point where there
 was none must bump `RULE_VERSIONS.iv_index`; one that alters existing values must also mark them
 stale (#275).
 
