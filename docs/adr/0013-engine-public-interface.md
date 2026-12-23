@@ -22,7 +22,8 @@ The engine exposes one `Engine` interface with exactly ten methods (fifteen sinc
 ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` and `rankCompanies`
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
 twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
-`exchangeRateReading` one, twenty-three since the `expectedRange` one), one constant
+`exchangeRateReading` one, twenty-three since the `expectedRange` one, twenty-four since the
+`relativeStrength` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,

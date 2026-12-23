@@ -910,6 +910,13 @@ recent volatility, around the last price (ADR-0102). Never which way. Computed b
 shown with its _record_: how often the later price ended inside, on the same series.
 _Avoid_: forecast, target, "previsão", "alvo"
 
+**Relative strength** (pt-BR: _Força relativa_):
+How one stock's twelve-month momentum, the latest month left out, compares with that of the other
+stocks ranked with it: its rank, the third it falls in (strongest, middle, weakest) and the group's
+median (ADR-0103). A comparison among stocks, not with an index, and not a forecast. Computed by the
+engine.
+_Avoid_: RSI/IFR (another thing: an indicator of one price alone), "aposta", "recomendação"
+
 **Greeks**:
 The sensitivities of an option's fair value: delta, gamma, theta, vega, rho. Computed per leg and
 aggregated per operation and per portfolio.
