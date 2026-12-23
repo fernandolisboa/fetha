@@ -1,10 +1,11 @@
-export const watchlistTabs = ["watchlist", "radar", "fundamentals"] as const;
+export const watchlistTabs = ["watchlist", "radar", "fundamentals", "relativeStrength"] as const;
 export type WatchlistTab = (typeof watchlistTabs)[number];
 
 const abaByTab: Record<WatchlistTab, string | undefined> = {
   watchlist: undefined,
   radar: "radar",
   fundamentals: "fundamentos",
+  relativeStrength: "forca-relativa",
 };
 
 // The single owner of the `aba=` tab slug: the watchlist tabs, the "Fundamentos" ranking link

@@ -1,0 +1,1 @@
+export const VOLUME_WINDOW_SESSIONS = 21;

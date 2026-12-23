@@ -202,6 +202,7 @@ const en = {
     compare_operation: () => "Comparing with the variation",
     read_exchange_rate: (pair: string) => `Reading the PTAX of ${exchangeRatePairCode(pair)}`,
     read_expected_range: (ticker: string) => `Computing the expected range of ${named(ticker)}`,
+    read_relative_strength: (ticker: string) => `Reading the relative strength of ${ticker}`,
   } satisfies Record<ChatProgressStep, (ticker: string) => string>,
   reads: {
     read_asset: (ticker: string) => `the reading of ${ticker}`,
@@ -217,6 +218,7 @@ const en = {
     compare_operation: (ticker: string) => `the comparison with a variation on ${ticker}`,
     read_exchange_rate: (pair: string) => `the PTAX of ${exchangeRatePairCode(pair)}`,
     read_expected_range: (ticker: string) => `the expected range of ${named(ticker)}`,
+    read_relative_strength: (ticker: string) => `the relative strength of ${ticker}`,
   } satisfies Record<ChatToolName, (ticker: string) => string>,
   failures: {
     refusal: "The model declined to answer this question. Try asking it another way.",
@@ -428,6 +430,7 @@ const ptBR: typeof en = {
     compare_operation: () => "Comparando com a variação",
     read_exchange_rate: (pair) => `Lendo a PTAX de ${exchangeRatePairCode(pair)}`,
     read_expected_range: (ticker) => `Calculando a faixa esperada de ${named(ticker)}`,
+    read_relative_strength: (ticker) => `Lendo a força relativa de ${ticker}`,
   },
   reads: {
     read_asset: (ticker) => `a leitura de ${ticker}`,
@@ -443,6 +446,7 @@ const ptBR: typeof en = {
     compare_operation: (ticker) => `a comparação com uma variação em ${ticker}`,
     read_exchange_rate: (pair) => `a PTAX de ${exchangeRatePairCode(pair)}`,
     read_expected_range: (ticker) => `a faixa esperada de ${named(ticker)}`,
+    read_relative_strength: (ticker) => `a força relativa de ${ticker}`,
   },
   failures: {
     refusal: "O modelo se recusou a responder essa pergunta. Tente perguntar de outro jeito.",

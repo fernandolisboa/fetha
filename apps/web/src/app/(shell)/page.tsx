@@ -11,6 +11,7 @@ import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundame
 import { getMyPortfolios, RollAgendaPanel } from "@/modules/portfolio";
 import { CreateTargetFromRankingDialog } from "@/modules/portfolio/client";
 import { RadarPanel } from "@/modules/radar";
+import { RelativeStrengthRankingPanel } from "@/modules/relative-strength";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
 import {
@@ -58,6 +59,8 @@ export default async function WatchlistPage({
         <RadarPanel />
       ) : tab === "fundamentals" ? (
         <FundamentalsRanking settings={rankingSettingsFrom(params)} />
+      ) : tab === "relativeStrength" ? (
+        <RelativeStrengthRankingPanel />
       ) : (
         <>
           <ChartNoticesPanel />

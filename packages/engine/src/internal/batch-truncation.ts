@@ -77,6 +77,34 @@ export function collectionTruncationReport<T>(
   return out;
 }
 
+// For the methods that read one series per ticker listed: those report their own drops, and this
+// reports the rows of every other ticker.
+export function unlistedTickerReports(
+  view: Pick<BatchTruncationInput, "candles" | "corporateActions">,
+  tickers: readonly Ticker[],
+  at: Instant,
+): TruncationReport[] {
+  const { candles, corporateActions } = view;
+  return [
+    ...collectionTruncationReport(
+      candles,
+      (c) => c.ticker,
+      (c) => c.asOf,
+      "candles",
+      tickers,
+      at,
+    ),
+    ...collectionTruncationReport(
+      corporateActions,
+      (f) => f.ticker,
+      (f) => f.asOf,
+      "corporateActions",
+      tickers,
+      at,
+    ),
+  ].filter((report) => report.reason === "unreferenced_instrument");
+}
+
 export function batchTruncationReport(input: BatchTruncationInput): TruncationReport[] {
   const instrumentSet = new Set(input.instruments);
   const out: TruncationReport[] = [];

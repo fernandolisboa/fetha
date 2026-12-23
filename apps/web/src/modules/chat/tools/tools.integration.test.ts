@@ -261,6 +261,7 @@ const EVERY_CALL: [ChatToolName, unknown][] = [
   ["read_chart_readings", { ticker: UNDERLYING }],
   ["read_exchange_rate", { pair: "USDBRL", period: "last_20" }],
   ["read_expected_range", { ticker: UNDERLYING }],
+  ["read_relative_strength", { ticker: UNDERLYING }],
 ];
 
 async function rowCounts(): Promise<Record<string, string>> {
@@ -322,6 +323,25 @@ describe("chat tools on the database", () => {
     currentUser = loose;
 
     expect((await run("read_expected_range", { ticker })).ok).toBe(false);
+  });
+
+  it("reads relative strength, saying so while no night has ranked yet", async () => {
+    currentUser = loose;
+
+    const { outcome, facts: given } = await facts("read_relative_strength", { ticker: UNDERLYING });
+
+    expect(outcome.sessions).toEqual([{ ticker: UNDERLYING, session: lastSession }]);
+    expect(given).toHaveProperty("ranking");
+  });
+
+  it.each([
+    ["a market index", "IBOV11"],
+    ["an option series", CALL_LOW],
+    ["a currency pair", "USDBRL"],
+  ])("refuses the relative strength of %s", async (_name, ticker) => {
+    currentUser = loose;
+
+    expect((await run("read_relative_strength", { ticker })).ok).toBe(false);
   });
 
   it("prices the spread and maps it to the catalog structure", async () => {

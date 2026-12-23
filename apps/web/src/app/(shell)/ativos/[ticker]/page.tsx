@@ -41,11 +41,17 @@ import {
 import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
 import { AssetOperationsPanel } from "@/modules/radar/client";
 import { RecipePanel } from "@/modules/recipes";
+import { AssetStandingPanel, loadRelativeStrength } from "@/modules/relative-strength";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
 import { InstrumentMarketBar, PageHeader, Panel } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
-import { AssetNextSteps, isOnMyWatchlist, t as watchlistStrings } from "@/modules/watchlist";
+import {
+  AssetNextSteps,
+  isOnMyWatchlist,
+  t as watchlistStrings,
+  watchlistTabHref,
+} from "@/modules/watchlist";
 import { ErrorNotice } from "@/components/error-notice";
 
 export const maxDuration = 60;
@@ -98,6 +104,7 @@ export default async function InstrumentPage({
     chartReadings,
     chartOutcomes,
     expectedRange,
+    relativeStrength,
   ] = await Promise.all([
     latestCandle(db, ticker),
     loadCandleSeries(db, ticker, form),
@@ -110,6 +117,7 @@ export default async function InstrumentPage({
     isIndex ? Promise.resolve(null) : loadChartReadings(db, ticker),
     isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
     isIndex ? Promise.resolve(null) : loadExpectedRange(db, ticker),
+    isIndex ? Promise.resolve(null) : loadRelativeStrength(db),
   ]);
   const { ahead: sessionsAhead, outdatedFrom } = await loadSessionsAhead(
     db,
@@ -242,6 +250,15 @@ export default async function InstrumentPage({
                     outdatedFrom={outdatedFrom}
                   />
                 </Panel>
+              </div>
+            )}
+            {lastClose && !isIndex && (
+              <div id="forca-relativa" className="scroll-mt-16">
+                <AssetStandingPanel
+                  reading={relativeStrength}
+                  ticker={ticker}
+                  rankingHref={watchlistTabHref("relativeStrength")}
+                />
               </div>
             )}
             {lastClose && !isIndex && (

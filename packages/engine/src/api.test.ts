@@ -81,6 +81,7 @@ import {
   type BacktestProgress,
   type ImpliedComparison,
   type ExpectedRange,
+  type RelativeStrength,
   type BacktestProgressStatus,
   type Capabilities,
   type FillAt,
@@ -172,7 +173,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the twenty-three frozen methods (ADR-0102 adds expectedRange, ADR-0101 exchangeRateReading, ADR-0094 the chart readings, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
+  it("exposes exactly the twenty-four frozen methods (ADR-0103 adds relativeStrength, ADR-0102 expectedRange, ADR-0101 exchangeRateReading, ADR-0094 the chart readings, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -189,6 +190,7 @@ describe("engine public interface", () => {
       | "chartReadings"
       | "chartReadingOutcomes"
       | "expectedRange"
+      | "relativeStrength"
       | "proposeRebalance"
       | "priceForexOperation"
       | "markForexAccount"
@@ -238,6 +240,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["expectedRange"]>>().toEqualTypeOf<
       Promise<Result<ExpectedRange>>
+    >();
+    expectTypeOf<ReturnType<Engine["relativeStrength"]>>().toEqualTypeOf<
+      Promise<Result<RelativeStrength>>
     >();
     expectTypeOf<ReturnType<Engine["chartReadingOutcomes"]>>().toEqualTypeOf<
       Promise<Result<ChartReadingOutcomes>>

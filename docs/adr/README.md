@@ -107,3 +107,4 @@ supersedes or amends them and says so.
 | 0100 | Operations for one asset, on demand: every recipe checked at its newest close (#469, extends 0075)                                                                          |
 | 0101 | Moving averages, supports and resistances over an exchange rate (#472, amends 0013, 0061, 0094, 0099)                                                                       |
 | 0102 | An expected price range from recent volatility, with its record (#481, amends 0013)                                                                                         |
+| 0103 | Relative strength ranks stocks by twelve-month momentum, with its record (#491, amends 0013, 0045)                                                                          |

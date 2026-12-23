@@ -42,6 +42,8 @@ import type {
   RankCompaniesInput,
   Provenance,
   RebalanceProposal,
+  RelativeStrength,
+  RelativeStrengthInput,
   Result,
   RunBacktestInput,
   RunForexBacktestInput,
@@ -71,6 +73,7 @@ import { priceOperation as computePriceOperation } from "./internal/price-operat
 import { proposeRebalance as computeProposeRebalance } from "./internal/propose-rebalance";
 import { proposeSettlement as computeProposeSettlement } from "./internal/propose-settlement";
 import { rankCompanies as computeRankCompanies } from "./internal/rank-companies";
+import { computeRelativeStrength } from "./internal/relative-strength/relative-strength";
 import { runBacktest as computeRunBacktest } from "./internal/run-backtest";
 import { score as computeScore } from "./internal/score";
 
@@ -176,6 +179,10 @@ export const engine: Engine = {
         input.source === "asset" ? provenanceBaseFor(input.view) : viewlessProvenance,
       ),
     );
+  },
+
+  relativeStrength(input: RelativeStrengthInput): Promise<Result<RelativeStrength>> {
+    return Promise.resolve(computeRelativeStrength(input, provenanceBaseFor(input.view)));
   },
 
   proposeRebalance(input: ProposeRebalanceInput): Promise<Result<RebalanceProposal>> {

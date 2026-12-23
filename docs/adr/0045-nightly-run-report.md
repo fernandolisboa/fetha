@@ -157,3 +157,8 @@ trigger, since the next run with budget picks the deferred tickers up.
 
 A source entry gains an optional `correctedRows` (`indexes` only): how many stored index levels
 differed from B3's published ones and were overwritten. The manual trigger logs it as trouble.
+
+## Amendment (2026-12-23, ADR-0103, #491)
+
+The report gains an optional, nullable `relativeStrength { status, compared, ranked, error }`
+(`ok|deadline|superseded|failed`). The manual trigger logs `failed` as trouble.

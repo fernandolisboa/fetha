@@ -63,6 +63,10 @@ const radarSpecs = [
 // waits for the owner specs instead of racing their runs.
 const fundamentalsSpecs = ["fundamentals.spec.ts"];
 
+// Seeds the single relative-strength ranking, which an owner spec's nightly run can replace
+// (docs/adr/0103), so it waits for those runs like the fundamentals spec.
+const relativeStrengthSpecs = ["relative-strength.spec.ts"];
+
 // Asks twice about the same close as the CI-seeded owner: an owner spec's nightly run can read a
 // newer session in between, which expires the first answer's figures (docs/adr/0095). The one on
 // operations seeds the radar row too, so it also waits for the radar specs.
@@ -107,6 +111,11 @@ export default defineConfig({
       dependencies: [setup, "owner"],
     },
     {
+      name: "relative-strength",
+      testMatch: relativeStrengthSpecs,
+      dependencies: [setup, "owner"],
+    },
+    {
       name: "chat",
       testMatch: chatSpecs,
       dependencies: [setup, "owner", "radar"],
@@ -114,7 +123,14 @@ export default defineConfig({
     {
       name: "default",
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [...authSpecs, ...ownerSpecs, ...radarSpecs, ...fundamentalsSpecs, ...chatSpecs],
+      testIgnore: [
+        ...authSpecs,
+        ...ownerSpecs,
+        ...radarSpecs,
+        ...fundamentalsSpecs,
+        ...relativeStrengthSpecs,
+        ...chatSpecs,
+      ],
       fullyParallel: true,
       dependencies: [setup],
     },

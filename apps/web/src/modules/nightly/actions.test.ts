@@ -33,6 +33,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [{ decisionId: "someone-elses-decision", kind: "engine_error:boom" }],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -128,6 +129,7 @@ describe("triggerNightlyJobAction", () => {
         decisionsScored: 2,
         analysesScored: 0,
         fundamentals: null,
+        relativeStrength: null,
         radar: null,
         chartReadings: null,
         evaluationErrorCount: 0,
@@ -166,6 +168,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -230,6 +233,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -295,6 +299,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -346,6 +351,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -402,6 +408,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -454,6 +461,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -506,6 +514,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -561,6 +570,7 @@ describe("triggerNightlyJobAction", () => {
         errors: [],
       },
       fundamentals: null,
+      relativeStrength: null,
       radar: null,
       chartReadings: null,
       analysisScoring: {
@@ -864,6 +874,30 @@ describe("triggerNightlyJobAction", () => {
     expect(consoleErrorSpy).toHaveBeenCalled();
   });
 
+  it("summarizes the relative strength step and logs a failed one server-side (#491)", async () => {
+    const run = cleanRunWithIvIndex({ newestSessionComputed: true });
+    runNightlyJobMock.mockResolvedValue({
+      ...run,
+      relativeStrength: {
+        session: "2026-09-08",
+        status: "failed",
+        compared: 0,
+        ranked: 0,
+        error: "unexpected",
+      },
+    });
+    isOwnerMock.mockResolvedValue(true);
+    const { triggerNightlyJobAction } = await import("./actions");
+
+    const result = await triggerNightlyJobAction({});
+
+    expect(result).toMatchObject({
+      status: "ok",
+      summary: { relativeStrength: { status: "failed", compared: 0, ranked: 0 } },
+    });
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
   it("summarizes the fundamentals snapshot and logs a failed one server-side (#409)", async () => {
     const run = cleanRunWithIvIndex({ newestSessionComputed: true });
     runNightlyJobMock.mockResolvedValue({
@@ -958,6 +992,7 @@ describe("triggerNightlyJobAction", () => {
               errors: [],
             },
             fundamentals: null,
+            relativeStrength: null,
             radar: null,
             chartReadings: null,
             analysisScoring: {

@@ -567,6 +567,23 @@ describe("engine", () => {
     expect(rates.ok && rates.value.provenance).toEqual(unstamped);
   });
 
+  it("ranks relative strength through the Engine interface, provenance stamped", async () => {
+    const { view, tickers } = randomWalkMarket({ seed: 1, tickers: 30, sessions: 253 });
+    const result = await engine.relativeStrength({
+      view: { ...view, dataVersion: "v1", datasetNotes: ["b3-cotahist-2024"] },
+      tickers,
+      at: sessionAt(view.calendar, -1).close,
+    });
+    expect(result.ok && result.value.ranked).toHaveLength(30);
+    expect(result.ok && result.value.provenance).toEqual({
+      engineVersion: ENGINE_VERSION,
+      pricingModel: "bsm_continuous_yield",
+      truncated: [],
+      dataVersion: "v1",
+      datasetNotes: ["b3-cotahist-2024"],
+    });
+  });
+
   it("computes an asset reading end to end through the Engine interface, provenance stamped", async () => {
     const result = await engine.assetReading({
       view: {
