@@ -4591,8 +4591,10 @@ shape, so `ENGINE_VERSION` does not move.
 
 `impliedVolatilityIndex` (`atm_30d_variance_interpolated`) no longer brackets 30 calendar days
 with the two nearest listed expiries. On each side it walks outward from 30 days and uses the
-first expiry whose at-the-money volatility can be solved, with the call and put selection
-unchanged. An expiry exactly at 30 days that solves is used alone; one that does not falls through
-to the bracket. There is no bound on how far an expiry may be. `impliedVolatility` is `null` with
-`iv_index_not_bracketed` when one side has no solvable expiry. No type changes; a point that
-existed before keeps its value.
+first expiry whose at-the-money volatility can be solved. The call and put are still the ones
+with strike nearest the forward `F`, and either counts only when its resolved strike satisfies
+`|strike / F - 1| <= 0.2`, on every expiry including the nearest and an exact 30-day one; outside
+that bound it is skipped like a series with no price. An exact 30-day expiry that solves is used
+alone; one that does not falls through to the bracket. There is no bound on how far in days an
+expiry may be. `impliedVolatility` is `null` with `iv_index_not_bracketed` when one side has no
+solvable expiry. No type changes.

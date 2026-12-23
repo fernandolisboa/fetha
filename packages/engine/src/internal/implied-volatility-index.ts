@@ -28,6 +28,9 @@ import { resolveTimeToExpiryYears } from "./time-to-expiry";
 import { err } from "./errors";
 
 const CALENDAR_DAYS_TO_TARGET = 30;
+// Far from the forward a premium is mostly intrinsic value or a tail price, so it no longer
+// measures at-the-money volatility (ADR-0054, #484).
+const MAX_ATM_STRIKE_DISTANCE = 0.2;
 
 type ProvenanceBase = Pick<
   Provenance,
@@ -120,6 +123,11 @@ function solveAtmVolatility(
   let anyUnconfirmed = false;
   for (const series of [callResult.series, putResult.series]) {
     if (!series) continue;
+    const resolvedStrike = strikeOf(series);
+    if (!resolvedStrike.ok) return resolvedStrike;
+    const distance = Math.abs(Number(resolvedStrike.value.strike) / forward - 1);
+    // The slack keeps a strike exactly on the bound inside it despite float division.
+    if (distance > MAX_ATM_STRIKE_DISTANCE + 1e-12) continue;
     const marketPrice = resolveLegMarketPrice(view, series.ticker, at, undefined, atSession);
     if (!marketPrice) continue;
     // A premium last traded before an ex-date would read the split itself as a volatility move
@@ -137,8 +145,6 @@ function solveAtmVolatility(
       premiumsLeftOut.add(series.ticker);
       continue;
     }
-    const resolvedStrike = strikeOf(series);
-    if (!resolvedStrike.ok) return resolvedStrike;
     const priceFactorResult = resolvePriceFactor(
       series.priceFactor,
       `optionSeries[${series.ticker}].priceFactor`,

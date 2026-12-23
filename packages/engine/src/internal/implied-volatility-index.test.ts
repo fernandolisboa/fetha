@@ -26,7 +26,7 @@ function dailyCalendar(fromIso: string, count: number): TradingSession[] {
   return sessions;
 }
 
-const calendar = dailyCalendar("2024-01-01", 60);
+const calendar = dailyCalendar("2024-01-01", 300);
 function sessionAt(index: number): TradingSession {
   return assertDefined(calendar[index], "calendar index out of bounds");
 }
@@ -1219,32 +1219,45 @@ describe("computeImpliedVolatilityIndex across a split ex-dated on the evaluatio
   });
 });
 
-function atmCalls(
-  chain: readonly { index: number; sigma: number; premium?: string | null }[],
-): MarketView {
+type Leg = {
+  index: number;
+  sigma: number;
+  premium?: string | null;
+  strike?: string;
+  right?: "call" | "put";
+};
+
+function legTicker({ index, strike = "50.00", right = "call" }: Leg): string {
+  const side = right === "call" ? "C" : "P";
+  return `PETR4${side}${String(index)}${strike === "50.00" ? "" : `K${strike}`}`;
+}
+
+function atmCalls(chain: readonly Leg[]): MarketView {
   return {
     ...baseView,
-    optionSeries: chain.map(({ index }) =>
-      callSeries(`PETR4C${String(index)}`, "50.00", sessionAt(index).date),
-    ),
-    optionPrices: chain.flatMap(({ index, sigma, premium }) => {
+    optionSeries: chain.map((leg) => ({
+      ...callSeries(legTicker(leg), leg.strike ?? "50.00", sessionAt(leg.index).date),
+      right: leg.right ?? "call",
+    })),
+    optionPrices: chain.flatMap((leg) => {
+      const { index, sigma, premium, strike = "50.00", right = "call" } = leg;
       if (premium === null) return [];
       const price = bsmPriceRaw({
         s: 50,
-        k: 50,
+        k: Number(strike),
         t: index / 252,
         r: 0,
         q: 0,
         sigma,
-        right: "call",
+        right,
       });
       return [
         {
-          ticker: `PETR4C${String(index)}`,
+          ticker: legTicker(leg),
           session: sessionAt(0).date,
           asOf: at,
           average: null,
-          close: decimalString(premium ?? price.toFixed(2)),
+          close: decimalString(premium ?? price.toFixed(6)),
           trades: 1,
           tradedQuantity: 1,
         },
@@ -1320,30 +1333,91 @@ describe("computeImpliedVolatilityIndex, expiries that cannot be solved (#484)",
     expect(seriesUsedBy(broken)).toEqual(["PETR4C20", "PETR4C40"]);
   });
 
+  it("skips an expiry struck far from the money for a farther one near it", () => {
+    const offMoney = { index: 40, sigma: 0.8, strike: "90.00" };
+    const farther = { index: 50, sigma: 0.4 };
+    expect(seriesUsedBy(atmCalls([lower, offMoney, farther]))).toEqual(["PETR4C20", "PETR4C50"]);
+  });
+
+  it("is null when the only upper expiry is struck far from the money", () => {
+    const offMoney = { index: 40, sigma: 0.8, strike: "90.00" };
+    const result = indexOf(atmCalls([lower, offMoney]));
+    expect(result.ok && result.value.impliedVolatility).toBeNull();
+  });
+
+  it("applies the same bound to the exact-30-day expiry", () => {
+    const exact = { index: 30, sigma: 0.8, strike: "90.00" };
+    expect(seriesUsedBy(atmCalls([lower, exact, upper]))).toEqual(["PETR4C20", "PETR4C40"]);
+  });
+
+  it.each([
+    { dropped: "call", kept: "PETR4P40" },
+    { dropped: "put", kept: "PETR4C40" },
+  ] as const)("keeps the other side when the $dropped is struck far from the money", (side) => {
+    const legs = (["call", "put"] as const).map((right) => ({
+      index: 40,
+      sigma: 0.8,
+      right,
+      ...(right === side.dropped ? { strike: "90.00" } : {}),
+    }));
+    expect(seriesUsedBy(atmCalls([lower, ...legs]))).toEqual(["PETR4C20", side.kept]);
+  });
+
+  it.each([
+    { strike: "60.00", counted: true },
+    { strike: "40.00", counted: true },
+    { strike: "60.01", counted: false },
+    { strike: "39.99", counted: false },
+  ])("counts a strike of $strike against a forward of 50: $counted", ({ strike, counted }) => {
+    const edge = { index: 40, sigma: 0.8, strike };
+    expect(seriesUsedBy(atmCalls([lower, edge])).length > 0).toBe(counted);
+  });
+
+  it("measures the distance from the expiry's forward, not from the spot", () => {
+    const view: MarketView = {
+      ...atmCalls([lower, { index: 252, sigma: 0.4, strike: "65.00" }]),
+      macro: [{ series: "cdi", date: "2023-12-29", asOf: at, annualRate: decimalString("0.15") }],
+    };
+    expect(seriesUsedBy(view)).toEqual(["PETR4C20", "PETR4C252K65.00"]);
+  });
+
+  it("does not bound how far in days a near-the-money expiry may be", () => {
+    const farAway = { index: 270, sigma: 0.4 };
+    expect(seriesUsedBy(atmCalls([lower, farAway]))).toEqual(["PETR4C20", "PETR4C270"]);
+  });
+
   it("equals the index over the solvable expiries alone, and exists iff they cover 30 days", () => {
     const chains = fc.uniqueArray(
       fc.record({
-        index: fc.integer({ min: 1, max: 59 }),
-        sigma: fc.double({ min: 0.15, max: 0.8, noNaN: true }),
+        index: fc.integer({ min: 10, max: 59 }),
+        sigma: fc.double({ min: 0.4, max: 0.8, noNaN: true }),
         priced: fc.boolean(),
+        strikeCents: fc.oneof(
+          fc.integer({ min: 4000, max: 6000 }),
+          fc.integer({ min: 2500, max: 10000 }),
+        ),
       }),
       { selector: (expiry) => expiry.index, maxLength: 8 },
     );
     fc.assert(
       fc.property(chains, (chain) => {
-        const expiries = chain.map(({ index, sigma, priced }) => ({
+        const legOf = ({ index, sigma, priced, strikeCents }: (typeof chain)[number]): Leg => ({
           index,
           sigma,
+          strike: (strikeCents / 100).toFixed(2),
           ...(priced ? {} : { premium: null }),
-        }));
-        const solvable = chain.filter((expiry) => expiry.priced);
-        const result = indexOf(atmCalls(expiries));
-        expect(result).toEqual(indexOf(atmCalls(expiries.filter((e) => !("premium" in e)))));
+        });
+        const solvable = chain.filter(
+          (e) => e.priced && e.strikeCents >= 4000 && e.strikeCents <= 6000,
+        );
+        const result = indexOf(atmCalls(chain.map(legOf)));
+        expect(result).toEqual(indexOf(atmCalls(solvable.map(legOf))));
         const covered =
           solvable.some((e) => e.index === 30) ||
           (solvable.some((e) => e.index < 30) && solvable.some((e) => e.index > 30));
         expect(result.ok && result.value.impliedVolatility !== null).toBe(covered);
       }),
+      { numRuns: 500 },
     );
   });
 });

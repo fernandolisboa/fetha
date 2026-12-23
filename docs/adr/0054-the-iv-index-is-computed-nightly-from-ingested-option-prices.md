@@ -308,8 +308,9 @@ from the old level could mark it succeeded again. Accepted, since the runs are h
 
 B3 lists weekly expiries weeks ahead and most have no trade at the money yet, so bracketing with
 the nearest listed expiries gave `null` beside heavily traded monthlies. On each side of 30
-calendar days the index now uses the nearest expiry whose at-the-money volatility can be solved
-(ADR-0013, `ENGINE_VERSION` `0.22.0`).
+calendar days the index now uses the nearest expiry whose at-the-money volatility can be solved,
+counting a call or put only with its strike within 20% of that expiry's forward (ADR-0013,
+`ENGINE_VERSION` `0.22.0`).
 
 **Evidence**, B3 public files, 2026-09-22 to 2026-12-22 (63 sessions):
 
@@ -331,9 +332,10 @@ a minimum of 5 business days alone would drop 666 points that already exist.
 reach the engine, so an expiry with no price on the session can never be solved.
 `buildIvIndexMarketView` reads the chain of the expiries with a close or average in
 `option_daily_prices` on that session (the price row's own expiry), every strike of them, each
-ticker with every one of its visible rows (ADR-0017). The read is exact: there is no target date
-to mirror and no full-read fallback. No price on the session gives an empty chain. Over 3,175
-underlying-sessions the full chain is 1,153k rows, this read 912k, the previous narrowing 606k.
+ticker with every one of its visible rows (ADR-0017). It gives the same point whenever the full
+view gives a value or a null: there is no target date to mirror and no full-read fallback. No
+price on the session gives an empty chain. Over 3,175 underlying-sessions the full chain is 1,153k
+rows, this read 912k, the previous narrowing 606k.
 
 **Reopening.** A session computed under the previous rule has a `succeeded` run and would never be
 revisited. `ingestion_runs.rule_version` (default 1) records the rule a run was computed under;
@@ -341,8 +343,10 @@ revisited. `ingestion_runs.rule_version` (default 1) records the rule a run was 
 deletes `succeeded` `iv_index` runs of an older version, next to the stale-point reopening (#275).
 A migration deleting them once would not do: the previous deployment can still run after it and
 mark a session succeeded under the old rule, and its rows default to 1, so they are reopened.
-Existing points are neither marked stale nor recomputed, because the rule gives them the same
-value.
+Existing points are neither marked stale nor recomputed, so a stored point that used a strike
+beyond the 20% bound keeps its old value. A later rule change that can give a point where there
+was none must bump `RULE_VERSIONS.iv_index`; one that alters existing values must also mark them
+stale (#275).
 
 **Cost.** Reopened sessions drain over several nights under the existing start budget.
 `computed_at`, which feeds `dataVersion`, changes only for the new points, so only a chunked
