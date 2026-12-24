@@ -126,16 +126,17 @@ A script, not in the repository, counted the jumps at or beyond 0.7 or 1/0.7 and
 new distribution number (DISMES). A new number is not by itself a change of scale: it also moves on
 dividends, rights and spin-offs. The jumps the range rule calls a market move were:
 
-| Gap             | Jumps without one | Jumps on a new DISMES (splits, bonuses, spin-offs, rights) |
-| --------------- | ----------------- | ---------------------------------------------------------- |
-| under 5 times   | 125               | 87                                                         |
-| 5 times or more | 0                 | 78                                                         |
+| Gap             | Jumps without one | Jumps on a new DISMES |
+| --------------- | ----------------- | --------------------- |
+| under 5 times   | 125               | 87                    |
+| 5 times or more | 0                 | 78                    |
 
-Of the 78 at 5 times or more, 73 also carry COTAHIST's split or bonus flag (EG or EB in ESPECI), and
-all 78 are the size of a change of scale. The file holds 97 more gaps of 5 times or more without a
-new DISMES, none with a candle on all of the 20 sessions before, so all of them interrupted already:
-the range rule was never put to a real 5-times gap. So such a gap now interrupts whatever the range
-(`priceJumpInterruptRatio`, `"0.2"`), and the range rule keeps deciding below it.
+Of the 78 at 5 times or more, 73 also carry COTAHIST's split or bonus flag (a G or a B in ESPECI's
+ex-rights code), and all 78 are the size of a change of scale. The file holds 97 more gaps of 5
+times or more without a new DISMES, none with a candle on all of the 20 sessions before, so all of
+them interrupted already: the range rule was never put to a real 5-times gap. So such a gap now
+interrupts whatever the range (`priceJumpInterruptRatio`, `"0.2"`), and the range rule keeps
+deciding below it.
 
 **The bound was set after looking at this data, and the data has no counterexample to it.** It is not
 evidence that a real move of 5 times cannot happen: one would be taken for a missing factor, and
@@ -145,7 +146,8 @@ it, it still passes as a move. Only recording the factors (#496) fixes those.
 
 The calibration below was not run again, because the bound cannot reach it: the largest gap in its
 1,200 simulated markets (seeds 20001 to 20200) is 1.19 times. Nor can it reach ADR-0102's study, whose
-adjusted prices hold no gap of 5 times. ADR-0103's was run again, with every figure unchanged.
+adjusted prices hold no gap of 5 times, nor the 100-ticker check above, which already read all six
+of its splits as missing factors. ADR-0103's was run again, with every figure unchanged.
 
 ### Outcomes
 
