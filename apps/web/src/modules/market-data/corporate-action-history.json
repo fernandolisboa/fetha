@@ -104,14 +104,6 @@
     "source": "b3-listed-companies"
   },
   {
-    "ticker": "BIET39",
-    "exDate": "2024-03-07",
-    "sharesBefore": "100",
-    "sharesAfter": "500",
-    "event": "split",
-    "source": "b3-listed-companies"
-  },
-  {
     "ticker": "BIHE39",
     "exDate": "2024-03-07",
     "sharesBefore": "100",
@@ -1603,6 +1595,14 @@
     "ticker": "SIMH3",
     "exDate": "2026-02-18",
     "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AZUL53",
+    "exDate": "2026-02-19",
+    "sharesBefore": "75",
     "sharesAfter": "1",
     "event": "grouping",
     "source": "b3-listed-companies"

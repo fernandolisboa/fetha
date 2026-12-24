@@ -8,6 +8,7 @@ import {
   corporateActionHistorySchema,
   loadCorporateActionHistory,
 } from "./corporate-action-history";
+import { withSourceLock } from "./repositories/advisory-lock";
 import { upsertDailyCandles } from "./repositories/candle-repository";
 import {
   candles,
@@ -234,7 +235,7 @@ describe("loadCorporateActionHistory", () => {
     await expect
       .poll(async () => {
         const result = await getDb().execute<{ waiting: number }>(
-          sql`select count(*)::int as waiting from pg_locks where not granted`,
+          sql`select count(*)::int as waiting from pg_locks where not granted and relation = 'corporate_action_factors'::regclass`,
         );
         return result.rows[0]?.waiting;
       })
@@ -245,6 +246,40 @@ describe("loadCorporateActionHistory", () => {
     expect(await loading).toMatchObject({ inserted: 1, keptDifferent: 1 });
     expect((await storedFactors())[1]?.factor).toBe("1.00000000");
   });
+
+  it.each(["instruments", "cotahist", "iv_index"] as const)(
+    "waits for a nightly %s run in progress",
+    async (source) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let running = () => {};
+      const started = new Promise<void>((resolve) => {
+        running = resolve;
+      });
+      const nightly = withSourceLock(getDb(), source, async () => {
+        running();
+        await held;
+      });
+      await started;
+
+      const loading = load();
+      await expect
+        .poll(async () => {
+          const result = await getDb().execute<{ waiting: number }>(
+            sql`select count(*)::int as waiting from pg_locks where not granted and locktype = 'advisory'`,
+          );
+          return result.rows[0]?.waiting;
+        })
+        .toBeGreaterThan(0);
+      expect(await storedFactors()).toEqual([]);
+      release();
+      await nightly;
+
+      expect(await loading).toMatchObject({ inserted: 2 });
+    },
+  );
 
   it("aborts before writing, listing every non-session ex-date and unknown ticker", async () => {
     const bad = corporateActionHistorySchema.parse([

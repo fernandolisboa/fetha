@@ -6,6 +6,7 @@ import type { Database, Transaction } from "@/db/client";
 
 import { sharesRatioToFactor } from "./corporate-action-factor";
 import { recordCorporateActionFactor } from "./record-corporate-action-factor";
+import { lockSources } from "./repositories/advisory-lock";
 import { sessionOpensByDate } from "./repositories/calendar-repository";
 import { dailyPricesAround, type DailyPricesAroundDate } from "./repositories/candle-repository";
 import {
@@ -55,7 +56,8 @@ export type CorporateActionHistory = z.output<typeof corporateActionHistorySchem
 
 export interface CorporateActionHistorySummary {
   rows: number;
-  // In a dry run, the rows a real run would insert and the tickers it would mark.
+  // In a dry run, the rows a real run would insert and the least tickers it would mark: a moved
+  // strike bound can add some.
   inserted: number;
   alreadyStored: number;
   keptDifferent: number;
@@ -150,16 +152,19 @@ export async function loadCorporateActionHistory(
         return { ...compared, marked };
       })()
     : await db.transaction(async (tx) => {
+        // A strike epoch or an IV index point written by the nightly run meanwhile would miss the
+        // factor and its stale mark.
+        await lockSources(tx, ["instruments", "cotahist", "iv_index"]);
         await lockCorporateActionFactors(tx);
         const compared = await compareWithStored(tx, rows);
         const marked = new Set<string>();
         for (const row of compared.missing) {
-          const stale = await recordCorporateActionFactor(tx, {
+          const { ivIndexMarkedStale } = await recordCorporateActionFactor(tx, {
             ticker: row.ticker,
             session: sessionOf(row.exDate),
             factor: sharesRatioToFactor(row.sharesBefore, row.sharesAfter),
           });
-          if (stale) {
+          if (ivIndexMarkedStale) {
             marked.add(row.ticker);
           }
         }

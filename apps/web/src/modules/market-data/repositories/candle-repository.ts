@@ -623,13 +623,13 @@ export interface DailyPricesAroundDate {
 
 export async function dailyPricesAround(
   db: Database,
-  dates: readonly { ticker: string; date: string }[],
+  tickerDates: readonly { ticker: string; date: string }[],
 ): Promise<DailyPricesAroundDate[]> {
-  if (dates.length === 0) {
+  if (tickerDates.length === 0) {
     return [];
   }
   const listed = sql.join(
-    dates.map(({ ticker, date }) => sql`(${ticker}::text, ${date}::date)`),
+    tickerDates.map(({ ticker, date }) => sql`(${ticker}::text, ${date}::date)`),
     sql`, `,
   );
   const result = await db.execute<{

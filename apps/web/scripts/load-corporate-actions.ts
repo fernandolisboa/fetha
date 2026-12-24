@@ -30,7 +30,7 @@ async function main(): Promise<void> {
         `${String(summary.inserted)} ${dryRun ? "would be inserted" : "inserted"}, ` +
         `${String(summary.alreadyStored)} already stored, ` +
         `${String(summary.keptDifferent)} kept with a different stored factor, ` +
-        `${String(summary.ivIndexTickersMarked)} tickers ` +
+        `${dryRun ? "at least " : ""}${String(summary.ivIndexTickersMarked)} tickers ` +
         `${dryRun ? "would have" : "with"} IV index points marked stale.`,
     );
   } finally {

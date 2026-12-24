@@ -260,7 +260,7 @@ row depends on them.
   sets the flag on every point of that ticker when the factor or the strike epoch bounds change,
   in the same transaction: either change moves the strike a stored point resolved, for sessions
   before and after the ex-date. An identical resubmission marks nothing. ADR-0105 (#496) narrows this:
-  a new factor alone marks nothing when no strike epoch of the ticker is older than the ex-date's open.
+  a factor written or changed without moving a bound marks nothing when no strike epoch of the ticker is older than the ex-date's open.
 - **Reopened by the nightly run, not by the migration.** Each nightly run (not a single-session
   run) first deletes the `succeeded` `iv_index` run of every session holding a stale point, so
   those sessions re-enter the backfill list (`succeededSessionsMissingRun`, newest first) under

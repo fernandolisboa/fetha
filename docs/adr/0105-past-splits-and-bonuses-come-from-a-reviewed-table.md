@@ -41,22 +41,34 @@ rounded factor taken back to the whole number; events of the same day multiply. 
 first session after `lastDatePrior`. TIMS3 on 2025-07-03 nets to 1 and has no row.
 
 **Bonus in another class** (AXIA3, AXIA5 and AXIA6 in AXIA7, CYRE3 in CYRE4, RENT3 in RENT4): the
-factor is that of an ordinary bonus. The class given traded within 4% of the class held, so it is the
-right factor for the price. It is not the right one for the quantity: the holder did not receive
-more of the same share. A position rebased by such a ratio never lands on whole shares, so ADR-0021
-already leaves it as recorded and says so.
+factor is that of an ordinary bonus. The class given traded within 7% of the class held, which puts
+the factor at most 1.5% away from the exact one, against a false loss of 4% to 21% without it. For the
+quantity it is wrong: the holder did not receive more of the same share. A holding that does not
+rebase to whole shares stays as recorded, with a notice (ADR-0021). The backtester and an operation
+opened before the ex-date rebase their legs, so they count the bonus as more of the class held; the
+value is right within that 1.5%, the quantity is not.
 
-**Left out.** Spin-offs, subscription rights and amortizations are not a rescaling (AZEV3/4
-2025-02-14, VAMO3 2024-12-16, ATOM3 2024-12-11, VIVR3 2025-04-29, OPCT3 2026-09-17). A grouping
+**Left out.** Spin-offs, subscription rights, and the amortizations of funds are not a rescaling
+(AZEV3/4 2025-02-14, VAMO3 2024-12-16, ATOM3 2024-12-11, VIVR3 2025-04-29, OPCT3 2026-09-17, SNLG11
+2025-04-03, VIUR11 2026-04-09). A grouping
 that came together with one of them is left out too, because the factor alone would create a jump
-that the price does not show: BTAG11 2025-02-10, ULEV34 2025-12-11, HONB34 2026-06-26.
+that the price does not show: BTAG11 2025-02-10, ULEV34 2025-12-11, HONB34 2026-06-26. So is an event
+from before the ticker's first candle, which has nothing to rescale: the warrant AMER11 2024-08-27,
+BIET39 2024-03-07.
+
+**What the comparison shows.** 21 of 351 rows are more than 15% away from the factor, and the dry run
+marks them. They are shares at one to five cents, where one tick is a large move (PDGR3, RCSL4), BDRs whose last trade was weeks before, first trades at the old price (A1PH34 2026-09-02),
+and AZUL53 2026-02-19, which rose while being grouped 75 to 1. The factor is right and the adjusted
+series keeps the rest of the move.
 
 **The load.** `loadCorporateActionHistory` runs from the hand-started `load-corporate-actions.yml`,
 dry run by default, after the owner approves the write. It refuses the whole table if any ex-date is
-not a session or any ticker has no candle, writes in one transaction, and only inserts: a factor
+not a session or any ticker has no candle, waits for a nightly run in progress and keeps the next one
+out until it commits, writes in one transaction, and only inserts: a factor
 already stored for the same ticker and ex-date wins, a neutral `1` included, and is reported. It
 shares `recordCorporateActionFactor` with the owner's form, so `as_of`, strike epoch bounds and
-`recorded_at` follow ADR-0052 and ADR-0056.
+`recorded_at` follow ADR-0052 and ADR-0056. The workflow run and the commit of the table are its audit
+record; the access log stays for what a user does.
 
 **Stale IV index points.** A factor marks the ticker's points stale only when it moved a strike
 bound or when some strike epoch of the ticker is older than the ex-date's open. Without one, the
@@ -84,5 +96,8 @@ leaves out has to be shown to the owner rather than dropped, since COTAHIST mark
 - Averages, trend, backtests and relative strength change for the tickers of the table. Relative
   strength stops leaving them out as `price_jump` at the next nightly run.
 - A chunked backtest in progress during the load fails with `data_version_changed` (ADR-0052).
+- A factor is stored with 8 decimals, so a holding under a bonus or a 3 for 1 split misses the whole
+  number by a hair and is left as recorded, and an operation is floored one share short. That was so
+  before; the table makes it common. Follow-up #505.
 - An event that both the service and the file's marks miss stays a price jump until someone enters it.
 - Loading prices from before 2024 (#441) needs the events of those years first.

@@ -1059,7 +1059,7 @@ const ptBR = {
   corporateActionPanel: {
     title: "Fatores de evento corporativo",
     subtitle:
-      "Digite cada desdobramento, grupamento ou bonificação a partir do aviso público da empresa. Para corrigir um lançamento errado, informe o mesmo ticker e a mesma data-ex de novo; 1 para 1 cancela o lançamento.",
+      "Digite aqui o desdobramento, grupamento ou bonificação que faltar na lista, a partir do aviso público da empresa. Para corrigir um lançamento errado, informe o mesmo ticker e a mesma data-ex de novo; 1 para 1 cancela o lançamento.",
     tickerLabel: "Ticker",
     exDateLabel: "Data-ex",
     sharesBeforeLabel: "De N ações",

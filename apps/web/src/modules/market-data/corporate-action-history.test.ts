@@ -28,6 +28,31 @@ describe("corporate-action-history.json", () => {
       expect(factor.gt(0) && factor.lte(1000)).toBe(true);
     }
   });
+
+  it.each([
+    ["SBSP3", "2026-04-29", "0.20000000"],
+    ["ORVR3", "2026-08-11", "0.25000000"],
+    ["AZEV3", "2026-06-26", "20.00000000"],
+    ["AXIA3", "2025-12-22", "0.79186728"],
+    ["ITUB4", "2025-03-18", "0.90909091"],
+    ["VIVT3", "2025-04-15", "0.50000000"],
+  ])("holds %s on %s with factor %s", (ticker, exDate, factor) => {
+    const found = corporateActionHistorySchema
+      .parse(committed)
+      .filter((entry) => entry.ticker === ticker && entry.exDate === exDate)
+      .map((entry) => sharesRatioToFactor(entry.sharesBefore, entry.sharesAfter));
+
+    expect(found).toEqual([factor]);
+  });
+
+  it.each([
+    ["TIMS3", "2025-07-03"],
+    ["BTAG11", "2025-02-10"],
+  ])("has no row for %s on %s, whose price did not rescale", (ticker, exDate) => {
+    expect(committed.some((entry) => entry.ticker === ticker && entry.exDate === exDate)).toBe(
+      false,
+    );
+  });
 });
 
 describe("corporateActionHistorySchema", () => {

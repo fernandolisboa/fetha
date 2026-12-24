@@ -15,11 +15,10 @@ export interface CorporateActionFactorRecord {
   factor: DecimalString;
 }
 
-// Returns whether the ticker's IV index points were marked stale.
 export async function recordCorporateActionFactor(
   tx: Transaction,
   { ticker, session, factor }: CorporateActionFactorRecord,
-): Promise<boolean> {
+): Promise<{ ivIndexMarkedStale: boolean }> {
   const factorChanged = await upsertCorporateActionFactor(tx, {
     ticker,
     exDate: session.date,
@@ -32,10 +31,10 @@ export async function recordCorporateActionFactor(
   }
   // Either change moves the strike a stored IV index point resolved (#275). A new factor alone
   // only reaches strikes listed before its ex-date; a moved bound can belong to another factor.
-  const stale =
+  const ivIndexMarkedStale =
     boundsChanged || (factorChanged && (await hasStrikeEpochBefore(tx, ticker, session.open)));
-  if (stale) {
+  if (ivIndexMarkedStale) {
     await markIvIndexPointsStale(tx, ticker);
   }
-  return stale;
+  return { ivIndexMarkedStale };
 }
