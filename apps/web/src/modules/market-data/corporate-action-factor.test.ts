@@ -20,6 +20,20 @@ describe("sharesRatioToFactor", () => {
     expect(sharesRatioToFactor(qty(sharesBefore), qty(sharesAfter))).toBe(expected);
   });
 
+  it.each([
+    ["100", "116.378927", "0.85926209"],
+    ["100", "1157.4077527559", "0.08639997"],
+    ["20", "1", "20.00000000"],
+    ["100", "4", "25.00000000"],
+  ])("converts the table's %s-for-%s to factor %s", (sharesBefore, sharesAfter, expected) => {
+    expect(
+      sharesRatioToFactor(
+        decimalStringSchema.parse(sharesBefore),
+        decimalStringSchema.parse(sharesAfter),
+      ),
+    ).toBe(expected);
+  });
+
   it("is always strictly positive", () => {
     fc.assert(
       fc.property(

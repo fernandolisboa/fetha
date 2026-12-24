@@ -10,7 +10,10 @@ const FACTOR_SCALE = 8;
 // "never JavaScript number for money" extends to this ratio: JS float
 // division of two small integers can already miss the exact eighth decimal
 // this column stores).
-export function sharesRatioToFactor(sharesBefore: Quantity, sharesAfter: Quantity): DecimalString {
+export function sharesRatioToFactor(
+  sharesBefore: Quantity | DecimalString,
+  sharesAfter: Quantity | DecimalString,
+): DecimalString {
   const factor = new Decimal(sharesBefore)
     .dividedBy(sharesAfter)
     .toDecimalPlaces(FACTOR_SCALE, Decimal.ROUND_HALF_EVEN);

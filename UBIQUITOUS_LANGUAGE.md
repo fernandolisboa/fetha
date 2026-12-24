@@ -242,8 +242,8 @@ option prices, corporate-action factors, macro series, the trading calendar and 
 implied-volatility index, Bacen's real dollar index and the US overnight rate, ingested from
 public B3, Bacen and New York Fed sources or, for the implied-volatility index, computed nightly
 from the others (no adapter, ADR-0054), except
-corporate-action factors, which the owner types by hand on `/configuracoes` from each company's
-own public notice (#50, ADR-0052) since no licensed automatic source exists yet; the table is
+corporate-action factors, which come from a reviewed table for the events since January 2024
+(ADR-0105) and from the owner's form on `/configuracoes` (#50, ADR-0052); the table is
 still read by the engine like every other reference collection (ADR-0013).
 _Avoid_: shared data, public data
 
@@ -265,7 +265,8 @@ _Avoid_: holiday list, business calendar
 
 **Corporate-action factor**:
 The multiplier applied to earlier prices and quantities of an instrument to compensate for a
-split, reverse split or bonus, so that a series stays comparable across the event. Entered by the
+split, reverse split or bonus, so that a series stays comparable across the event. Loaded once from
+a reviewed table for the events since January 2024 (ADR-0105), or entered by the
 owner on `/configuracoes` from the company's own public notice, one ticker and ex-date at a time
 (#50, ADR-0052); applied by the engine point in time, so a factor is invisible to any computation
 dated before its ex-date session open (ADR-0013). A factor of `1` is the owner's own way to

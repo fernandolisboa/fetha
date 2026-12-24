@@ -115,3 +115,7 @@ and ticker, and the paper portfolio's "sem proventos" note goes away.
   that changes an _already-dated_ row's payment date does not replace it the way an undated row
   turning dated does — both rows stay, as two installments rather than one corrected one. Accepted
   for now; revisit if B3 is observed doing this in practice.
+
+## Addendum: the same service for share events (2026-12-24, #496)
+
+ADR-0105 also reads `stockDividends` from this service, for splits, groupings and bonuses.

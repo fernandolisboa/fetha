@@ -40,7 +40,7 @@ ingestion job, and read by every user through `market-data.freshness()`/`gaps()`
 market bar, #13) — a table users read but never write, distinct from `invites`/`mail_outbox`
 (ADR-0016, written and read by the system alone). `data_version` was removed from the schema and
 migration in this round of review; corporate-action factors are the owner's own entries (#50,
-ADR-0052), not written by this table's ingestion.
+ADR-0052) and a reviewed table loaded once (#496, ADR-0105), not written by this table's ingestion.
 
 Instruments and COTAHIST each pick **their own** target sessions per run: every un-succeeded
 session in the last 10 closed trading sessions on or before `at` ("Session selection" below;

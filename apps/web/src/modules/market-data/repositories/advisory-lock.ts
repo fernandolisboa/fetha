@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 
-import type { Database } from "@/db/client";
+import type { Database, Transaction } from "@/db/client";
 import type { IngestionSource } from "../schema";
 
 // One ingestion source at a time, across concurrent cron/manual invocations
@@ -18,4 +18,15 @@ export async function withSourceLock<T>(
     // the repositories here never call.
     return fn(tx as unknown as Database);
   });
+}
+
+// Waits for a nightly run in progress on any of these sources and keeps the next one out until the
+// caller commits.
+export async function lockSources(
+  tx: Transaction,
+  sources: readonly IngestionSource[],
+): Promise<void> {
+  for (const source of sources) {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${source}))`);
+  }
 }
