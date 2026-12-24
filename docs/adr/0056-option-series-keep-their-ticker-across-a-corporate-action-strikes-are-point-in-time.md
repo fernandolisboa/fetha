@@ -319,16 +319,19 @@ engine's strike rule: a lone early epoch read on the ex-date itself was derived 
   and the current factors on every call and is idempotent.
 
 - **Callers.** The migration runs it once over every underlying with a factor.
-  `recordCorporateActionFactor`, shared by the owner's form and the ADR-0105 load, runs it for the ticker in the same transaction as the factor
-  write and, when it changes any bound, bumps that factor's `recorded_at` too (an identical
-  resubmission included), so a chunked run in progress sees `dataVersion` change. Neutralizing a
-  factor ("1 para 1") clears the bounds it set, so the observed dates come back.
+  `recordCorporateActionFactor`, shared by the owner's form and the ADR-0105 load, runs it for the
+  ticker in the same transaction as the factor write, unless no `as_of` of the ticker is older than
+  that ex-date's open: such a factor can set or clear no bound, and the function takes minutes on an
+  underlying with thousands of series (BBAS3, 2026-12-24). When it changes any bound, it bumps that
+  factor's `recorded_at` too (an identical resubmission included), so a chunked run in progress sees
+  `dataVersion` change. Neutralizing a factor ("1 para 1") clears the bounds it set, so the observed
+  dates come back.
 - **Residuals.** The migration's own run moves no `recorded_at`, so a chunked run already in
   progress at deploy time is not invalidated by it. Two epochs of one cycle sharing an exact `as_of`
   before the ex-date are ordered by strike, so a split there may stay unbounded (only seen on the
   ex-date itself so far, #274). A cycle that first trades after the factor is recorded is bounded
-  only the next time a factor for that ticker is written. A live disagreement between the registry
-  and COTAHIST on the ex-date itself is unchanged (both epochs land on that session's close, after
-  the open the bound would set).
+  only the next time a factor that reaches one of the ticker's epochs is written. A live
+  disagreement between the registry and COTAHIST on the ex-date itself is unchanged (both epochs
+  land on that session's close, after the open the bound would set).
 - IV index points stored before this bound (or before a later factor or bound change) are
   marked stale and recomputed in place: ADR-0054, #275 addendum.

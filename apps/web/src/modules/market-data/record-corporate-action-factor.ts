@@ -25,14 +25,18 @@ export async function recordCorporateActionFactor(
     asOf: session.open,
     factor,
   });
+  // A bound only re-dates a strike listed before the ex-date, and the function that finds them takes
+  // minutes on an underlying with thousands of series.
+  if (!(await hasStrikeEpochBefore(tx, ticker, session.open))) {
+    return { ivIndexMarkedStale: false };
+  }
   const boundsChanged = (await boundOptionStrikeEpochs(tx, ticker)) > 0;
   if (boundsChanged) {
     await touchCorporateActionFactor(tx, ticker, session.date);
   }
-  // Either change moves the strike a stored IV index point resolved (#275). A new factor alone
-  // only reaches strikes listed before its ex-date; a moved bound can belong to another factor.
-  const ivIndexMarkedStale =
-    boundsChanged || (factorChanged && (await hasStrikeEpochBefore(tx, ticker, session.open)));
+  // Either change moves the strike a stored IV index point resolved (#275); a moved bound can
+  // belong to another factor.
+  const ivIndexMarkedStale = boundsChanged || factorChanged;
   if (ivIndexMarkedStale) {
     await markIvIndexPointsStale(tx, ticker);
   }
