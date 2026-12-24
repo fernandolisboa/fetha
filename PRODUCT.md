@@ -16,9 +16,9 @@ decision, and every order at the broker, is the user's own.
 
 ### 1. Market data
 
-Daily candles, option series and prices, macro series (CDI/Selic/IPCA), USD/BRL and EUR/BRL PTAX
-and the trading calendar from public B3 and Bacen sources, ingested nightly as shared reference
-data. An optional intraday tier per user (live quotes, chain, 15/30/60-minute candles) fetched with
+Daily candles, option series and prices, macro series (CDI/Selic/IPCA), USD/BRL and EUR/BRL PTAX,
+Bacen's real dollar index, the US overnight rate and the trading calendar from public B3, Bacen and
+New York Fed sources, ingested nightly as shared reference data. An optional intraday tier per user (live quotes, chain, 15/30/60-minute candles) fetched with
 the user's own provider token, refreshed only while the app is in use. Each exchange-rate page
 shows the PTAX's moving averages, trend, supports and resistances, with what was found to have
 followed them since 1999. The dollar's page also says whether it is expensive against its own past

@@ -239,8 +239,9 @@ _Avoid_: trend direction (the asset reading's up or down label comes from SMA 50
 **Reference data**:
 Market data shared by all users and read-only to them: daily candles, option series, daily
 option prices, corporate-action factors, macro series, the trading calendar and the
-implied-volatility index, ingested from public B3 and Bacen sources or, for the
-implied-volatility index, computed nightly from the others (no adapter, ADR-0054), except
+implied-volatility index, Bacen's real dollar index and the US overnight rate, ingested from
+public B3, Bacen and New York Fed sources or, for the implied-volatility index, computed nightly
+from the others (no adapter, ADR-0054), except
 corporate-action factors, which the owner types by hand on `/configuracoes` from each company's
 own public notice (#50, ADR-0052) since no licensed automatic source exists yet; the table is
 still read by the engine like every other reference collection (ADR-0013).

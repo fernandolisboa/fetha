@@ -25,7 +25,7 @@ const en = {
   },
   techniques: {
     intro: (computed: number, total: number) =>
-      `Fetha computes ${String(computed)} of the ${String(total)} techniques on this list. The ones marked “Coming soon” are next.`,
+      `Fetha computes ${String(computed)} of the ${String(total)} techniques on this list.`,
     columns: {
       technique: "Technique",
       howItWorks: "How it works",
