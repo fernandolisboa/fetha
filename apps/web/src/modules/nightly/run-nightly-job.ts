@@ -23,7 +23,7 @@ import {
 import { readCharts, type ReadChartsOutcome } from "@/modules/chart-readings";
 import { scoreDueAnalyses, scoreDueDecisions, scoreDueResearch } from "@/modules/decisions";
 import { computeFundamentalsSnapshot } from "@/modules/fundamentals";
-import { ingest, type IngestOptions } from "@/modules/market-data";
+import { continueIvIndexBackfill, ingest, type IngestOptions } from "@/modules/market-data";
 import { evaluatePlanSignals } from "@/modules/plans";
 import { evaluateRebalances, heldTickersOfAnyUser } from "@/modules/portfolio";
 import { scanRadar, scoreDueSuggestions } from "@/modules/radar";
@@ -123,8 +123,8 @@ function ivIndexComputed(result: IngestOutcome): boolean {
 
 // Shared by the cron GET handler and the owner's manual Server Action
 // (#51): both need the exact same purge -> ingest -> evaluate -> score -> plan signals ->
-// fundamentals -> relative strength -> radar -> chart readings -> sentiment sequence and response shape, only the caller and its
-// authorization differ.
+// fundamentals -> relative strength -> radar -> chart readings -> sentiment -> IV index backfill
+// sequence and response shape, only the caller and its authorization differ.
 export async function runNightlyJob(
   db: Database,
   options: NightlyJobOptions = {},
@@ -189,12 +189,14 @@ export async function runNightlyJob(
     cotahistSucceeded(result) && result.session
       ? await readCharts(db, { session: result.session, deadlineAt })
       : null;
-  // Sentiment runs last, in whatever time the run has left (docs/adr/0065):
-  // nothing else reads it, and its own failures never fail the run.
+  // Nothing else reads sentiment, and its failures never fail the run (docs/adr/0065).
   const sentiment = await runSentimentJob(db, { deadlineAt });
+  const backfilled = options.session
+    ? result
+    : await continueIvIndexBackfill(db, result, { deadlineAt });
 
   return {
-    ...result,
+    ...backfilled,
     evaluation,
     scoring,
     analysisScoring,

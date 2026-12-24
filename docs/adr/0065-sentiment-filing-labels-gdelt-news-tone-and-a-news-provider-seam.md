@@ -172,7 +172,7 @@ the owner's alone, and it disappears once the radar universe covers the whole ma
 
 ### Schedule and budget
 
-The sentiment step runs last in the nightly job (ADR-0017), after the analysis scoring and the
+The sentiment step runs last in the nightly job (superseded, see the #500 addendum) (ADR-0017), after the analysis scoring and the
 radar (ADR-0066), under the same deadline (start + 285 s). Labels, GDELT and the provider talk to three different hosts, so
 they run side by side, each with its own spacing and per-item budget. One source failing is
 reported next to the others and never thrown into the run. A failed source shows in the nightly
@@ -302,3 +302,8 @@ whatever its answer, `budget_spent` as routine. The 5 left of the 25 are for the
 outside Fetha. With 20 a day and the 20-hour refresh, the first run of each night takes the 20
 oldest fetches, watched tickers first, and the later runs stop as `budget_spent` without a
 request.
+
+## Addendum (2026-12-24, #500): sentiment is no longer the last step
+
+The nightly job now computes the older `iv_index` sessions after sentiment, in the time left before
+the job's deadline (ADR-0054).

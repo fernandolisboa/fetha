@@ -24,8 +24,19 @@ import {
   tradingSessions,
 } from "./schema";
 
-import { calendarMarkerSession, ingest, runSessionBoundSource, runSource } from "./ingest";
+import {
+  calendarMarkerSession,
+  continueIvIndexBackfill,
+  ingest,
+  runSessionBoundSource,
+  runSource,
+  type IngestOutcome,
+} from "./ingest";
+import { gaps } from "./freshness";
+import { tradingSessionsForYear } from "./adapters/anbima-calendar/source";
 import { computeIvIndexForSession } from "./iv-index-compute";
+import { upsertTradingSessions } from "./repositories/calendar-repository";
+import { withSourceLock } from "./repositories/advisory-lock";
 import { ensureMonthlyPartition } from "./repositories/partitions";
 import { succeededSessionsMissingRun } from "./repositories/ingestion-run-repository";
 import { ivIndexPointsInRange } from "./repositories/iv-index-repository";
@@ -2116,6 +2127,440 @@ describe("ingest", () => {
 
     const [candleRow] = await db.select().from(candles).where(eq(candles.ticker, STOCK_TICKER));
     expect(candleRow?.close).toBe("1.080000");
+  });
+});
+
+describe("continueIvIndexBackfill (#500)", () => {
+  // Old enough to sit outside every source's recent window at `now`.
+  const OLD_SESSIONS = ["2024-03-04", "2024-03-05", "2024-03-06"];
+  const [OLDEST = "", MIDDLE = "", NEWEST_OLD = ""] = OLD_SESSIONS;
+  const now = new Date(`${TEST_SESSION}T22:00:00.000Z`);
+  const UNDERLYINGS = ["ZCB500A", "ZCB500B"];
+  const OPTION_TICKERS = UNDERLYINGS.flatMap((underlying) => [`${underlying}L`, `${underlying}H`]);
+
+  async function succeeded(
+    source: "cotahist" | "instruments" | "indexes" | "iv_index",
+    sessions: readonly string[],
+  ): Promise<void> {
+    if (sessions.length === 0) {
+      return;
+    }
+    await getDb()
+      .insert(ingestionRuns)
+      .values(
+        sessions.map((session) => ({
+          source,
+          session,
+          status: "succeeded" as const,
+          startedAt: now,
+          finishedAt: now,
+          rowCount: 1,
+        })),
+      );
+  }
+
+  async function ivIndexRunSessions(): Promise<string[]> {
+    const runs = await getDb()
+      .select()
+      .from(ingestionRuns)
+      .where(
+        and(eq(ingestionRuns.source, "iv_index"), inArray(ingestionRuns.session, OLD_SESSIONS)),
+      )
+      .orderBy(asc(ingestionRuns.session));
+    return runs.map((run) => run.session);
+  }
+
+  function firstPass(overrides: Partial<IngestOutcome["sources"][number]> = {}): IngestOutcome {
+    return {
+      session: TEST_SESSION,
+      okSessions: [TEST_SESSION],
+      ok: true,
+      sources: [
+        { source: "cotahist", skipped: false, rowCount: 10 },
+        {
+          source: "iv_index",
+          skipped: false,
+          rowCount: 5,
+          pending: true,
+          deferred: 3,
+          newestSessionComputed: true,
+          ...overrides,
+        },
+      ],
+    };
+  }
+
+  const ivIndexOf = (outcome: IngestOutcome) =>
+    outcome.sources.find((s) => s.source === "iv_index");
+  const computedSessions = () => computeIvIndexForSessionMock.mock.calls.map((call) => call[1]);
+
+  async function clear(): Promise<void> {
+    const db = getDb();
+    await db
+      .delete(ingestionRuns)
+      .where(inArray(ingestionRuns.source, ["cotahist", "instruments", "indexes", "iv_index"]));
+    await db.delete(macroPoints).where(inArray(macroPoints.date, OLD_SESSIONS));
+    await db.delete(candles).where(inArray(candles.ticker, UNDERLYINGS));
+    await db.delete(optionSeries).where(inArray(optionSeries.underlying, UNDERLYINGS));
+    await db.delete(optionDailyPrices).where(inArray(optionDailyPrices.ticker, OPTION_TICKERS));
+    await db
+      .delete(impliedVolatilityIndexPoints)
+      .where(inArray(impliedVolatilityIndexPoints.underlying, UNDERLYINGS));
+  }
+
+  beforeEach(async () => {
+    await clear();
+    const db = getDb();
+    for (const year of [2024, 2026]) {
+      await upsertTradingSessions(db, tradingSessionsForYear(year));
+    }
+    await succeeded("iv_index", await gaps(db, "iv_index", now));
+    await succeeded("indexes", await gaps(db, "indexes", now));
+  });
+  afterEach(clear);
+
+  it("finishes the sessions the first pass deferred, newest first, and reports the total", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    computeIvIndexForSessionMock.mockResolvedValue({ rowCount: 2, pending: false });
+    const deadlineAt = Date.now() + 60_000;
+
+    const result = await continueIvIndexBackfill(db, firstPass(), { deadlineAt, now });
+
+    expect(computedSessions()).toEqual([NEWEST_OLD, MIDDLE, OLDEST]);
+    expect(computeIvIndexForSessionMock.mock.calls.map((call) => call[3])).toEqual([
+      deadlineAt,
+      deadlineAt,
+      deadlineAt,
+    ]);
+    expect(await ivIndexRunSessions()).toEqual(OLD_SESSIONS);
+    expect(ivIndexOf(result)).toEqual({
+      source: "iv_index",
+      skipped: false,
+      rowCount: 11,
+      newestSessionComputed: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.sources[0]).toEqual(firstPass().sources[0]);
+  });
+
+  it("starts no session once the deadline passes and reports how many are still deferred", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    const deadlineAt = Date.now() + 1_000;
+    computeIvIndexForSessionMock.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, deadlineAt - Date.now() + 50));
+      return { rowCount: 2, pending: false };
+    });
+
+    const result = await continueIvIndexBackfill(db, firstPass(), { deadlineAt, now });
+
+    expect(computedSessions()).toEqual([NEWEST_OLD]);
+    expect(ivIndexOf(result)).toMatchObject({ rowCount: 7, pending: true, deferred: 2 });
+  });
+
+  it("returns the outcome untouched, without querying, when the deadline has already passed", async () => {
+    const input = firstPass();
+
+    const result = await continueIvIndexBackfill({} as never, input, {
+      deadlineAt: Date.now() - 1,
+      now,
+    });
+
+    expect(result).toBe(input);
+    expect(computeIvIndexForSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("drops the deferred count of sessions another run finished when none is left to compute", async () => {
+    const result = await continueIvIndexBackfill(getDb(), firstPass(), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(ivIndexOf(result)).toEqual({
+      source: "iv_index",
+      skipped: false,
+      rowCount: 5,
+      newestSessionComputed: true,
+    });
+    expect(computeIvIndexForSessionMock).not.toHaveBeenCalled();
+  });
+
+  it("does not count the rows of a session another run finished first", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    computeIvIndexForSessionMock
+      .mockImplementationOnce(async () => {
+        await succeeded("iv_index", [MIDDLE]);
+        return { rowCount: 2, pending: false };
+      })
+      .mockResolvedValue({ rowCount: 2, pending: false });
+
+    const result = await continueIvIndexBackfill(db, firstPass(), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(computedSessions()).toEqual([NEWEST_OLD, OLDEST]);
+    expect(ivIndexOf(result)?.rowCount).toBe(9);
+  });
+
+  it("leaves newestSessionComputed as it was when evaluation and radar ran", async () => {
+    const db = getDb();
+    await succeeded("cotahist", [OLDEST]);
+    await succeeded("instruments", [OLDEST]);
+    computeIvIndexForSessionMock.mockResolvedValue({ rowCount: 2, pending: false });
+
+    const result = await continueIvIndexBackfill(
+      db,
+      { ...firstPass({ newestSessionComputed: false }), session: OLDEST },
+      { deadlineAt: Date.now() + 60_000, now },
+    );
+
+    expect(await ivIndexRunSessions()).toEqual([OLDEST]);
+    expect(ivIndexOf(result)?.newestSessionComputed).toBe(false);
+  });
+
+  it("gives up on the source lock at the deadline, leaving the session pending with no run row", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    let release = (): void => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked = (): void => {};
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const holder = withSourceLock(db, "iv_index", async () => {
+      locked();
+      await released;
+    });
+    await lockTaken;
+    const giveUpOnTheTest = setTimeout(release, 8_000);
+    const startedAt = Date.now();
+
+    const result = await continueIvIndexBackfill(db, firstPass(), {
+      deadlineAt: startedAt + 1_500,
+      now,
+    });
+    const elapsed = Date.now() - startedAt;
+    clearTimeout(giveUpOnTheTest);
+    release();
+    await holder;
+
+    expect(elapsed).toBeLessThan(5_000);
+    expect(computeIvIndexForSessionMock).not.toHaveBeenCalled();
+    expect(ivIndexOf(result)).toMatchObject({ rowCount: 5, pending: true, deferred: 2 });
+    expect(ivIndexOf(result)?.error).toBeUndefined();
+    expect(await ivIndexRunSessions()).toEqual([]);
+  });
+
+  it("gives no iv_index run to a session without instruments", async () => {
+    const db = getDb();
+    await succeeded("cotahist", [OLDEST]);
+
+    await continueIvIndexBackfill(db, firstPass(), { deadlineAt: Date.now() + 60_000, now });
+
+    expect(computeIvIndexForSessionMock).not.toHaveBeenCalled();
+    expect(await ivIndexRunSessions()).toEqual([]);
+  });
+
+  it("gives no iv_index run to a session whose CDI is not visible", async () => {
+    const db = getDb();
+    await succeeded("cotahist", [MIDDLE]);
+    await succeeded("instruments", [MIDDLE]);
+
+    const result = await continueIvIndexBackfill(db, firstPass(), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(computedSessions()).toEqual([MIDDLE]);
+    expect(await ivIndexRunSessions()).toEqual([]);
+    expect(ivIndexOf(result)).toMatchObject({ rowCount: 5, pending: true });
+  });
+
+  it("still reports the rows and errors of the pass when the bookkeeping after it fails", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    let broken = false;
+    const failing = new Proxy(db, {
+      get(target, property, receiver): unknown {
+        if (broken && property === "select") {
+          return () => {
+            throw new Error("bookkeeping down");
+          };
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    computeIvIndexForSessionMock
+      .mockRejectedValueOnce(new Error("iv index exploded"))
+      .mockRejectedValueOnce(new Error("iv index exploded"))
+      .mockImplementationOnce(() => {
+        broken = true;
+        return Promise.resolve({ rowCount: 2, pending: false });
+      });
+
+    const result = await continueIvIndexBackfill(
+      failing,
+      firstPass({ error: "iv index exploded" }),
+      { deadlineAt: Date.now() + 60_000, now },
+    );
+
+    expect(ivIndexOf(result)).toMatchObject({
+      rowCount: 7,
+      error: "iv index exploded; bookkeeping down",
+    });
+  });
+
+  it("leaves a session whose indexes is outstanding, which stays pending", async () => {
+    const db = getDb();
+    await succeeded("cotahist", [OLDEST, TEST_SESSION]);
+    await succeeded("instruments", [OLDEST, TEST_SESSION]);
+    for (const source of ["indexes", "iv_index"] as const) {
+      await db
+        .delete(ingestionRuns)
+        .where(and(eq(ingestionRuns.source, source), eq(ingestionRuns.session, TEST_SESSION)));
+    }
+    computeIvIndexForSessionMock.mockResolvedValue({ rowCount: 2, pending: false });
+
+    const result = await continueIvIndexBackfill(db, firstPass({ newestSessionComputed: false }), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(computedSessions()).toEqual([OLDEST]);
+    expect(ivIndexOf(result)).toMatchObject({ pending: true, newestSessionComputed: false });
+    expect(ivIndexOf(result)?.deferred).toBeUndefined();
+  });
+
+  it("keeps the errors of both passes and carries on past a failing session", async () => {
+    const db = getDb();
+    await succeeded("cotahist", OLD_SESSIONS);
+    await succeeded("instruments", OLD_SESSIONS);
+    computeIvIndexForSessionMock
+      .mockRejectedValueOnce(new Error("iv index exploded"))
+      .mockResolvedValue({ rowCount: 2, pending: false });
+
+    const result = await continueIvIndexBackfill(db, firstPass({ error: "first pass boom" }), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(computedSessions()).toEqual([NEWEST_OLD, MIDDLE, OLDEST]);
+    expect(ivIndexOf(result)).toMatchObject({
+      rowCount: 9,
+      pending: true,
+      error: "first pass boom; iv index exploded",
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("reports on iv_index, instead of rejecting, a failure to list the sessions", async () => {
+    const result = await continueIvIndexBackfill({} as never, firstPass(), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(ivIndexOf(result)).toMatchObject({ rowCount: 5, deferred: 3 });
+    expect(ivIndexOf(result)?.error).toEqual(expect.any(String));
+    expect(result.ok).toBe(true);
+  });
+
+  it("completes a partly computed session without rewriting its stored point", async () => {
+    const db = getDb();
+    const [calendar] = await db
+      .select()
+      .from(tradingSessions)
+      .where(eq(tradingSessions.date, OLDEST));
+    const close = calendar?.close ?? new Date(0);
+    const expiries = ["2024-03-22", "2024-04-19"] as const;
+    const chain = UNDERLYINGS.flatMap((underlying) =>
+      expiries.map((expiry, index) => ({
+        underlying,
+        ticker: `${underlying}${index === 0 ? "L" : "H"}`,
+        expiry,
+        premium: index === 0 ? "1.500000" : "2.500000",
+      })),
+    );
+    await succeeded("cotahist", [OLDEST]);
+    await succeeded("instruments", [OLDEST]);
+    await db
+      .insert(macroPoints)
+      .values({ series: "cdi", date: OLDEST, asOf: close, annualRate: "0.00000000" });
+    await ensureMonthlyPartition(db, "candles", OLDEST);
+    await db.insert(candles).values(
+      UNDERLYINGS.map((ticker) => ({
+        ticker,
+        timeframe: "1d" as const,
+        session: OLDEST,
+        asOf: close,
+        open: "50",
+        high: "50",
+        low: "50",
+        close: "50",
+        tradedQuantity: 1,
+      })),
+    );
+    await db.insert(optionSeries).values(
+      chain.map(({ underlying, ticker, expiry }) => ({
+        isin: `ISIN-${ticker}`,
+        ticker,
+        underlying,
+        right: "call" as const,
+        strike: "50.00000000",
+        expiry,
+        style: "european" as const,
+        asOf: close,
+      })),
+    );
+    await ensureMonthlyPartition(db, "option_daily_prices", OLDEST);
+    await db.insert(optionDailyPrices).values(
+      chain.map(({ ticker, expiry, premium }) => ({
+        ticker,
+        session: OLDEST,
+        asOf: close,
+        right: "call" as const,
+        strike: "50.00000000",
+        expiry,
+        average: premium,
+        close: premium,
+        trades: 1,
+        tradedQuantity: 100,
+      })),
+    );
+    const [kept = "", gained = ""] = UNDERLYINGS;
+    const computedAt = new Date("2024-03-05T00:00:00.000Z");
+    await db.insert(impliedVolatilityIndexPoints).values({
+      underlying: kept,
+      session: OLDEST,
+      asOf: close,
+      impliedVolatility: "0.99000000",
+      method: "atm_30d_variance_interpolated",
+      computedAt,
+    });
+
+    const result = await continueIvIndexBackfill(db, firstPass(), {
+      deadlineAt: Date.now() + 60_000,
+      now,
+    });
+
+    expect(ivIndexOf(result)?.rowCount).toBe(6);
+    const points = await ivIndexPointsInRange(db, UNDERLYINGS, OLDEST, OLDEST);
+    expect(points).toHaveLength(2);
+    expect(points.find((p) => p.underlying === kept)).toMatchObject({
+      impliedVolatility: "0.99000000",
+      computedAt,
+    });
+    expect(points.find((p) => p.underlying === gained)).toBeDefined();
+    expect(await ivIndexRunSessions()).toEqual([OLDEST]);
   });
 });
 
