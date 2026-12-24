@@ -150,3 +150,9 @@ to `null` — a hidden chip, not a 500 on every signed-in page; only a fixed mar
 The series now has a reading of its own on its page and in the chat: moving averages, trend,
 supports and resistances, computed by the engine from the published rates. It is still no strategy
 input, backtest instrument or option underlying. See docs/adr/0101.
+
+## Amendment (2026-12-23, ADR-0104)
+
+The dollar's PTAX is also compared with its own past through Bacen's real exchange rate index, and with what the CDI
+pays. Those two series live in `exchange_rate_context`, shared reference data like this one. The PTAX is still no strategy
+input, backtest instrument or option underlying. See docs/adr/0104.

@@ -3,14 +3,13 @@ status: accepted
 date: 2026-12-23
 ---
 
-# The dollar against its real exchange rate and the interest differential, with its record (#498, amends 0013, 0061, 0099, 0101)
+# The dollar against its real exchange rate and the interest differential, with its record (#498, amends 0007, 0013, 0017, 0061, 0099)
 
 ## Context
 
-The owner asks whether the dollar is expensive. A nominal rate cannot say: R$ 5,66 today and R$ 3,95 in
-October 2002 are not the same money. The professional answer takes the inflation of both countries out
+The owner asks whether the dollar is expensive. A nominal rate cannot say: R$ 5,66 today and R$ 3,96 in October 2002 are not the same money. The professional answer takes the inflation of both countries out
 and compares the result with its own past, next to what the two interest rates pay. It is the third of
-three techniques he chose. The rule was fixed from the literature first and measured afterwards.
+three techniques he chose. The real exchange rate, the start in January 1999 and the thirds were set before measuring; the second comparison, over 120 months, was chosen after the exploration described below, which found no period better than another.
 
 ## Decision
 
@@ -24,9 +23,9 @@ three techniques he chose. The rule was fixed from the literature first and meas
 - **In reais anyone can read.** Month `m` is worth `index_m x (average PTAX of k) / index_k`, `k` being
   the newest month of the index: what the dollar of month `m` cost in the money of month `k`, both
   inflations counted. Today's PTAX is compared with those values as it is.
-- **The index lags** two to three months, and the inflation since `k` is not in the comparison. As Brazil's
-  runs higher, today reads a little too expensive: 0.85% on average, 7.3% at worst (January 2003).
-  Beyond 6 months of lag there is no reading.
+- **The index lags** about three months (September was the newest on 2026-12-23), and the inflation since `k` is not in the
+  comparison. As Brazil's usually runs higher, today reads a little too expensive: 0.85% on average with three months of lag,
+  1.73% with six, about 2% at the turn of the year, 7.3% at worst with three (January 2003). Beyond 6 months of lag there is no reading.
 - **Compared with every month since January 1999**, when the real began to float: before it the rate was held
   by policy. The last 120 months are read too, and shown beside it, because the answer depends on the period
   chosen and the reader must see when the two disagree.
@@ -44,14 +43,14 @@ over 365. No tax, fee or spread. It is arithmetic on today's rates, not a foreca
 `exchange_rate_context`, shared reference data with no `user_id`: Bacen's whole index, read again every
 night because it can be revised, and the newest EFFR from the New York Fed's public API. The source runs after
 `ptax`, off the critical path. The New York Fed's terms allow use and redistribution with a notice, which
-the panel carries. The CDI is the one already stored.
+the panel carries. The CDI is the one already stored. A PTAX more than 15 days old gives no reading, and an interest rate that old no break-even.
 
-| Number                                      | Source                              |
-| ------------------------------------------- | ----------------------------------- |
-| January 1999                                | the real floats since then          |
-| 12 months                                   | convention for a rate quoted a year |
-| thirds                                      | the same split as ADR-0103          |
-| 120 months; 60 at least; 6 months; 15 rates | **project defaults**                |
+| Number                                                            | Source                              |
+| ----------------------------------------------------------------- | ----------------------------------- |
+| January 1999                                                      | the real floats since then          |
+| 12 months                                                         | convention for a rate quoted a year |
+| thirds                                                            | the same split as ADR-0103          |
+| 120 months; 60 at least; 6 months; 15 rates in the month; 15 days | **project defaults**                |
 
 ## What it has shown
 
@@ -82,22 +81,21 @@ to November 2025, with the dollars invested at the US rate, and in 35% with them
 to 2014, 2017 to 2019), as they do in crises, which is what a hedge is held for. The differential itself did not tell the later change of the PTAX
 from chance either (p 0.15 to 0.37).
 
-**What was looked at first.** An exploratory script tried five comparison periods (since 1999, since July 1994, since
+**What was looked at first.** Exploratory scripts, kept out of the repository and so not reproduced by the bench, checked the index against its three sources and tried five comparison periods (since 1999, since July 1994, since
 1988, the last 120 and the last 180 months) at five horizons, for the PTAX and for the dollar's return over the
 CDI: 50 slopes, none distinguishable from chance (p 0.31 to 0.93). With the longer periods the slopes steepen and the dollar
-rises more often after cheap than after expensive months at 24 and 36 months, the direction theory expects, on 4 to 7 separate windows. High differentials
+rises more often after cheap than after expensive months at 24 and 36 months, the direction theory expects, on 2 to 4 separate windows of cheap months. High differentials
 were followed by a worse dollar against the CDI (p about 0.04 at 12 months), but that return contains the
-differential, so this is mostly arithmetic. Forecasts by reversion to the average, fitted only on the past, missed by more than guessing no
+differential, so this is mostly arithmetic. Forecasts by reversion to the average, fitted only on the past and with the average since 1988, missed by more than guessing no
 change at 12, 24 and 36 months (13%, 29% and 49% larger errors).
 
 This agrees with the literature: deviations from purchasing power fade over years (Frankel and Rose 1996,
-about four years to halve), and few models beat the guess of no change (Meese and Rogoff 1983; Rossi 2013). Real
+about four years to halve), and few models beat the guess of no change (Meese and Rogoff 1983 and 1985; Rossi 2013). Real
 exchange rates do help to rank many currencies against each other (Menkhoff and others 2017), which is another question.
 
 ## On the screen and in the chat
 
-- The panel "O dólar está caro?" sits under the chart of the dollar's page: the verdict, the two comparisons, the
-  history in money of the index's month, the break-even and the record in fixed words. The euro's page is unchanged.
+- The panel "O dólar está caro?" sits under the chart of the dollar's page: the verdict, the two comparisons, the history at the prices of the index's month, labelled as corrected so that no one takes it for the quotes of the time, the break-even and the record in fixed words. The euro's page is unchanged.
 - The chat reads the same facts in `read_exchange_rate` for USDBRL, and `chat@9` has the model say that expensive is not a forecast.
 - Never "vai cair", never buy or sell because of the verdict, and the average is never called a fair price.
 

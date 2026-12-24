@@ -731,3 +731,10 @@ factor (ADR-0052), whatever spans it is wrong for that ticker: averages, and the
 stops of a backtest. Chart readings and the expected range read nothing across a price jump that
 interrupts (ADR-0094, ADR-0102), but a bonus under 30% is below that threshold. Before the load a
 200-session average did not exist for anyone.
+
+## Addendum: `exchange_rate_context`, one more source (2026-12-23, #498, see ADR-0104)
+
+Bacen's real dollar index and the US overnight rate, natural key `(series, date)` in `exchange_rate_context`. Keyed
+by the day it runs, not by a session, and off the critical path. The whole index is read each time, because Bacen
+can revise it, and only new or changed values are written; the US rate adds its newest point. One read failing still
+stores the other, and marks the run `failed` so that the next one retries.
