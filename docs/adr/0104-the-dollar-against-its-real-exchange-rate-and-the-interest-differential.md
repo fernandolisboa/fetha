@@ -9,7 +9,7 @@ date: 2026-12-23
 
 The owner asks whether the dollar is expensive. A nominal rate cannot say: R$ 5,66 today and R$ 3,96 in October 2002 are not the same money. The professional answer takes the inflation of both countries out
 and compares the result with its own past, next to what the two interest rates pay. It is the third of
-three techniques he chose. The real exchange rate, the start in January 1999 and the thirds were set before measuring; the second comparison, over 120 months, was chosen after the exploration described below, which found no period better than another.
+three techniques he chose. The real exchange rate and the thirds were set before measuring. The two comparison periods were among the five explored below and were chosen for what they mean, not for their results: none did better than chance.
 
 ## Decision
 
