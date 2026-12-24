@@ -97,4 +97,5 @@ tables sat in `apps/web/src/db/schema/*.ts`; the rule "import other modules only
 A hand-started operational script under `apps/web/scripts/` may import one module-private writer by
 relative path, for the reason integration tests may: market data stays read-only to user-facing
 code, so the writer is not exported from `index.ts`. The first is `load-candle-history.ts`, which
-imports `market-data/candle-history`.
+imports `market-data/candle-history`; the second is `load-corporate-actions.ts` (#496), which imports
+`market-data/corporate-action-history`.

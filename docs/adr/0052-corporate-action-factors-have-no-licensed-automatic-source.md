@@ -116,3 +116,8 @@ that would otherwise mix a pre- and post-correction view instead fails with
   factor, not new market data. Both are accepted consequences, not oversights: without folding in
   `recorded_at`, the regression migration 0032 exists for (a corrected past-dated factor never
   moving `dataVersion`) would still be open.
+
+## Addendum: a reviewed table is a second writer (2026-12-24, #496)
+
+ADR-0105 loads the events since January 2024 from a reviewed table, insert-only, and accepts B3's
+listed-company service for share events. The form stays, and what the owner typed always wins.

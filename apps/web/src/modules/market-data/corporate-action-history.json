@@ -1,0 +1,2810 @@
+[
+  {
+    "ticker": "MCHY11",
+    "exDate": "2024-01-03",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "NCHB11",
+    "exDate": "2024-01-19",
+    "sharesBefore": "1",
+    "sharesAfter": "9",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "FESA3",
+    "exDate": "2024-01-24",
+    "sharesBefore": "1",
+    "sharesAfter": "4",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FESA4",
+    "exDate": "2024-01-24",
+    "sharesBefore": "1",
+    "sharesAfter": "4",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RBRF11",
+    "exDate": "2024-01-31",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "VVCR11",
+    "exDate": "2024-02-14",
+    "sharesBefore": "1",
+    "sharesAfter": "2",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1OO34",
+    "exDate": "2024-02-20",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIJH39",
+    "exDate": "2024-02-22",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CCME11",
+    "exDate": "2024-02-23",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FSPM11",
+    "exDate": "2024-02-26",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "inferred-from-cotahist"
+  },
+  {
+    "ticker": "WALM34",
+    "exDate": "2024-02-26",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CNES11",
+    "exDate": "2024-03-04",
+    "sharesBefore": "100",
+    "sharesAfter": "1157.4077527559",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GGRC11",
+    "exDate": "2024-03-06",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIET39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIHE39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIHF39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIYG39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIYK39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIYP39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BSOX39",
+    "exDate": "2024-03-07",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "inferred-from-cotahist"
+  },
+  {
+    "ticker": "POMO3",
+    "exDate": "2024-03-08",
+    "sharesBefore": "100",
+    "sharesAfter": "120",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "POMO4",
+    "exDate": "2024-03-08",
+    "sharesBefore": "100",
+    "sharesAfter": "120",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "O1DF34",
+    "exDate": "2024-03-28",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ROMI3",
+    "exDate": "2024-04-02",
+    "sharesBefore": "100",
+    "sharesAfter": "105",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "EXES11",
+    "exDate": "2024-04-03",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PORD11",
+    "exDate": "2024-04-05",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CPSH11",
+    "exDate": "2024-04-11",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VITT3",
+    "exDate": "2024-04-15",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "BBAS3",
+    "exDate": "2024-04-16",
+    "sharesBefore": "1",
+    "sharesAfter": "2",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GGBR3",
+    "exDate": "2024-04-18",
+    "sharesBefore": "100",
+    "sharesAfter": "120",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GGBR4",
+    "exDate": "2024-04-18",
+    "sharesBefore": "100",
+    "sharesAfter": "120",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "UNIP3",
+    "exDate": "2024-04-19",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "UNIP5",
+    "exDate": "2024-04-19",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "UNIP6",
+    "exDate": "2024-04-19",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALUP11",
+    "exDate": "2024-04-22",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ALUP3",
+    "exDate": "2024-04-22",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ALUP4",
+    "exDate": "2024-04-22",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "CMIG3",
+    "exDate": "2024-04-30",
+    "sharesBefore": "100",
+    "sharesAfter": "130.00000002726",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CMIG4",
+    "exDate": "2024-04-30",
+    "sharesBefore": "100",
+    "sharesAfter": "130.00000002726",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KLBN11",
+    "exDate": "2024-05-07",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "KLBN3",
+    "exDate": "2024-05-07",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "KLBN4",
+    "exDate": "2024-05-07",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "AERI3",
+    "exDate": "2024-05-14",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MGLU3",
+    "exDate": "2024-05-27",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MNDL3",
+    "exDate": "2024-05-31",
+    "sharesBefore": "10",
+    "sharesAfter": "40",
+    "event": "split and grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RCSL3",
+    "exDate": "2024-05-31",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "RCSL4",
+    "exDate": "2024-05-31",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "SEQL3",
+    "exDate": "2024-05-31",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "NVDC34",
+    "exDate": "2024-06-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KCRE11",
+    "exDate": "2024-06-13",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "EVBI11",
+    "exDate": "2024-06-14",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "OIBR3",
+    "exDate": "2024-06-17",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "OIBR4",
+    "exDate": "2024-06-17",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "A1PH34",
+    "exDate": "2024-06-18",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "inferred-from-cotahist"
+  },
+  {
+    "ticker": "ANCR11",
+    "exDate": "2024-06-25",
+    "sharesBefore": "1",
+    "sharesAfter": "40",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1MG34",
+    "exDate": "2024-06-26",
+    "sharesBefore": "100",
+    "sharesAfter": "5000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ZAGH11",
+    "exDate": "2024-06-27",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SNEL11",
+    "exDate": "2024-06-28",
+    "sharesBefore": "1",
+    "sharesAfter": "15",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SGPS3",
+    "exDate": "2024-07-02",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "AURA33",
+    "exDate": "2024-07-11",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AVGO34",
+    "exDate": "2024-07-15",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TRAD3",
+    "exDate": "2024-07-22",
+    "sharesBefore": "7",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "M2ST34",
+    "exDate": "2024-08-08",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AMER3",
+    "exDate": "2024-08-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SNID11",
+    "exDate": "2024-08-28",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "WSEC11",
+    "exDate": "2024-08-28",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "C1TA34",
+    "exDate": "2024-09-12",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1YA34",
+    "exDate": "2024-09-30",
+    "sharesBefore": "100",
+    "sharesAfter": "250",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "L1RC34",
+    "exDate": "2024-10-03",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "NGRD3",
+    "exDate": "2024-10-08",
+    "sharesBefore": "100",
+    "sharesAfter": "4",
+    "event": "grouping and split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "SNEC34",
+    "exDate": "2024-10-09",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KRSA3",
+    "exDate": "2024-10-11",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SADI11",
+    "exDate": "2024-10-17",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "SAPI11",
+    "exDate": "2024-10-17",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SARE11",
+    "exDate": "2024-10-17",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ARXD11",
+    "exDate": "2024-11-05",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1DY34",
+    "exDate": "2024-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "L2AZ34",
+    "exDate": "2024-11-21",
+    "sharesBefore": "15",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "JFEN3",
+    "exDate": "2024-11-22",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ITSA3",
+    "exDate": "2024-12-03",
+    "sharesBefore": "100",
+    "sharesAfter": "105",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ITSA4",
+    "exDate": "2024-12-03",
+    "sharesBefore": "100",
+    "sharesAfter": "105",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "A1NE34",
+    "exDate": "2024-12-04",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "LREN3",
+    "exDate": "2024-12-12",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1TR34",
+    "exDate": "2024-12-13",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P2AN34",
+    "exDate": "2024-12-16",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "JSAF11",
+    "exDate": "2024-12-17",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T1SC34",
+    "exDate": "2024-12-20",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "WEST3",
+    "exDate": "2025-01-16",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "JSCR11",
+    "exDate": "2025-01-20",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1XC34",
+    "exDate": "2025-02-27",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PDGR3",
+    "exDate": "2025-02-28",
+    "sharesBefore": "125",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ITUB3",
+    "exDate": "2025-03-18",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "ITUB4",
+    "exDate": "2025-03-18",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "VIVT3",
+    "exDate": "2025-04-15",
+    "sharesBefore": "40",
+    "sharesAfter": "80",
+    "event": "split and grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALUP11",
+    "exDate": "2025-04-17",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALUP3",
+    "exDate": "2025-04-17",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALUP4",
+    "exDate": "2025-04-17",
+    "sharesBefore": "100",
+    "sharesAfter": "104",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALZC11",
+    "exDate": "2025-04-25",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "LUXM4",
+    "exDate": "2025-04-30",
+    "sharesBefore": "1",
+    "sharesAfter": "2",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AGXY3",
+    "exDate": "2025-05-06",
+    "sharesBefore": "15",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ALZR11",
+    "exDate": "2025-05-06",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TASA3",
+    "exDate": "2025-05-08",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TASA4",
+    "exDate": "2025-05-08",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RBVA11",
+    "exDate": "2025-05-09",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FLRP11",
+    "exDate": "2025-05-12",
+    "sharesBefore": "1",
+    "sharesAfter": "100",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "HFOF11",
+    "exDate": "2025-05-12",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "HGBS11",
+    "exDate": "2025-05-12",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "HLOG11",
+    "exDate": "2025-05-12",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CTSA3",
+    "exDate": "2025-05-13",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CTSA4",
+    "exDate": "2025-05-13",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FASL34",
+    "exDate": "2025-05-22",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SHOW3",
+    "exDate": "2025-05-28",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "AMOB3",
+    "exDate": "2025-05-29",
+    "sharesBefore": "50",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RNEW11",
+    "exDate": "2025-06-03",
+    "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RNEW3",
+    "exDate": "2025-06-03",
+    "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RNEW4",
+    "exDate": "2025-06-03",
+    "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TORD11",
+    "exDate": "2025-06-05",
+    "sharesBefore": "6",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ASMT11",
+    "exDate": "2025-06-06",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "DRIT11",
+    "exDate": "2025-06-06",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "HAPV3",
+    "exDate": "2025-06-06",
+    "sharesBefore": "15",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ORLY34",
+    "exDate": "2025-06-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GFSA3",
+    "exDate": "2025-06-16",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P2EG34",
+    "exDate": "2025-06-23",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C2HP34",
+    "exDate": "2025-07-28",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "IFCM3",
+    "exDate": "2025-07-31",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "AMBP3",
+    "exDate": "2025-08-05",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RVEE3",
+    "exDate": "2025-08-07",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DIRR3",
+    "exDate": "2025-08-11",
+    "sharesBefore": "1",
+    "sharesAfter": "3",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BCTE39",
+    "exDate": "2025-09-02",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BEES3",
+    "exDate": "2025-09-02",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BEES4",
+    "exDate": "2025-09-02",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BGNO39",
+    "exDate": "2025-09-02",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "H1DB34",
+    "exDate": "2025-09-05",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "B1AM34",
+    "exDate": "2025-10-10",
+    "sharesBefore": "100",
+    "sharesAfter": "150",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "B2YN34",
+    "exDate": "2025-10-13",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "inferred-from-cotahist"
+  },
+  {
+    "ticker": "MNPR3",
+    "exDate": "2025-10-27",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "IFCM3",
+    "exDate": "2025-11-07",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "NFLX34",
+    "exDate": "2025-11-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PDGR3",
+    "exDate": "2025-11-17",
+    "sharesBefore": "200",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VBBR3",
+    "exDate": "2025-11-26",
+    "sharesBefore": "100",
+    "sharesAfter": "107.11023515914",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "EGIE3",
+    "exDate": "2025-11-27",
+    "sharesBefore": "100",
+    "sharesAfter": "140",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ENGI11",
+    "exDate": "2025-11-28",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ENGI3",
+    "exDate": "2025-11-28",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ENGI4",
+    "exDate": "2025-11-28",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TEPP11",
+    "exDate": "2025-11-28",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SEQL3",
+    "exDate": "2025-12-02",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "PRSN11",
+    "exDate": "2025-12-08",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "EZTC3",
+    "exDate": "2025-12-10",
+    "sharesBefore": "100",
+    "sharesAfter": "127.155591016",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ZAVI11",
+    "exDate": "2025-12-11",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TRIS3",
+    "exDate": "2025-12-15",
+    "sharesBefore": "100",
+    "sharesAfter": "130.007897757",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GGPS3",
+    "exDate": "2025-12-17",
+    "sharesBefore": "100",
+    "sharesAfter": "110.73842452402",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KLBN11",
+    "exDate": "2025-12-18",
+    "sharesBefore": "100",
+    "sharesAfter": "101",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KLBN3",
+    "exDate": "2025-12-18",
+    "sharesBefore": "100",
+    "sharesAfter": "101",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KLBN4",
+    "exDate": "2025-12-18",
+    "sharesBefore": "100",
+    "sharesAfter": "101",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "N1OW34",
+    "exDate": "2025-12-18",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BAIQ39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BCAT39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BCPX39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BCTE39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BGNO39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BKCH39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BLPA39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BLPX39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BPVE39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BSIL39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BSRE39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BURA39",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GOAU3",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "133.33",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GOAU4",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "133.33",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ITSA3",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "102",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ITSA4",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "102",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SOJA3",
+    "exDate": "2025-12-19",
+    "sharesBefore": "100",
+    "sharesAfter": "104.862872997",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AXIA3",
+    "exDate": "2025-12-22",
+    "sharesBefore": "100",
+    "sharesAfter": "126.28378881074",
+    "event": "bonus in AXIA7",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AXIA5",
+    "exDate": "2025-12-22",
+    "sharesBefore": "100",
+    "sharesAfter": "126.28378881074",
+    "event": "bonus in AXIA7",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AXIA6",
+    "exDate": "2025-12-22",
+    "sharesBefore": "100",
+    "sharesAfter": "126.28378881074",
+    "event": "bonus in AXIA7",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DEXP3",
+    "exDate": "2025-12-22",
+    "sharesBefore": "100",
+    "sharesAfter": "112.499999",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DEXP4",
+    "exDate": "2025-12-22",
+    "sharesBefore": "100",
+    "sharesAfter": "112.499999",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CGRA3",
+    "exDate": "2025-12-23",
+    "sharesBefore": "100",
+    "sharesAfter": "116.378927",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CGRA4",
+    "exDate": "2025-12-23",
+    "sharesBefore": "100",
+    "sharesAfter": "116.378927",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CHIP11",
+    "exDate": "2025-12-23",
+    "sharesBefore": "1",
+    "sharesAfter": "6",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RADL3",
+    "exDate": "2025-12-23",
+    "sharesBefore": "100",
+    "sharesAfter": "102",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "COGN3",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DXCO3",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "112",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ITUB3",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "103",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ITUB4",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "103",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "POMO3",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "POMO4",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SBSP3",
+    "exDate": "2025-12-26",
+    "sharesBefore": "100",
+    "sharesAfter": "102.9646975",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FIQE3",
+    "exDate": "2025-12-30",
+    "sharesBefore": "100",
+    "sharesAfter": "110.229824",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MGLU3",
+    "exDate": "2025-12-30",
+    "sharesBefore": "100",
+    "sharesAfter": "105",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RENT3",
+    "exDate": "2025-12-30",
+    "sharesBefore": "100",
+    "sharesAfter": "103.84609533429",
+    "event": "bonus in RENT4",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CYRE3",
+    "exDate": "2026-01-02",
+    "sharesBefore": "100",
+    "sharesAfter": "118.958333333",
+    "event": "bonus in CYRE4",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SLCE3",
+    "exDate": "2026-01-02",
+    "sharesBefore": "100",
+    "sharesAfter": "112.5",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BLAU3",
+    "exDate": "2026-01-06",
+    "sharesBefore": "100",
+    "sharesAfter": "130",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1CR34",
+    "exDate": "2026-01-15",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RBFF11",
+    "exDate": "2026-01-16",
+    "sharesBefore": "1",
+    "sharesAfter": "5",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "BITI11",
+    "exDate": "2026-01-22",
+    "sharesBefore": "1",
+    "sharesAfter": "3",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SPXI11",
+    "exDate": "2026-01-22",
+    "sharesBefore": "1",
+    "sharesAfter": "8",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1ZN34",
+    "exDate": "2026-02-02",
+    "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CARE11",
+    "exDate": "2026-02-10",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SIMH3",
+    "exDate": "2026-02-18",
+    "sharesBefore": "2",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RCSL3",
+    "exDate": "2026-03-03",
+    "sharesBefore": "1",
+    "sharesAfter": "4",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RCSL4",
+    "exDate": "2026-03-03",
+    "sharesBefore": "1",
+    "sharesAfter": "4",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SBSP3",
+    "exDate": "2026-03-20",
+    "sharesBefore": "100",
+    "sharesAfter": "100.160980322",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SJAU11",
+    "exDate": "2026-03-24",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BKNG34",
+    "exDate": "2026-04-06",
+    "sharesBefore": "100",
+    "sharesAfter": "2500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T2DH34",
+    "exDate": "2026-04-06",
+    "sharesBefore": "30",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RZDL11",
+    "exDate": "2026-04-09",
+    "sharesBefore": "1",
+    "sharesAfter": "100",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VITT3",
+    "exDate": "2026-04-10",
+    "sharesBefore": "100",
+    "sharesAfter": "110",
+    "event": "bonus",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BHDV39",
+    "exDate": "2026-04-28",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BIWF39",
+    "exDate": "2026-04-28",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SBSP3",
+    "exDate": "2026-04-29",
+    "sharesBefore": "1",
+    "sharesAfter": "5",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BGOZ39",
+    "exDate": "2026-05-05",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PPLA11",
+    "exDate": "2026-06-05",
+    "sharesBefore": "150",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "TOKY3",
+    "exDate": "2026-06-05",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VIVR3",
+    "exDate": "2026-06-11",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "K1LA34",
+    "exDate": "2026-06-12",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "AVLL3",
+    "exDate": "2026-06-15",
+    "sharesBefore": "25",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ESPA3",
+    "exDate": "2026-06-15",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DDNB34",
+    "exDate": "2026-06-23",
+    "sharesBefore": "3",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AZEV3",
+    "exDate": "2026-06-26",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AZEV4",
+    "exDate": "2026-06-26",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "IFCM3",
+    "exDate": "2026-06-30",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C2RW34",
+    "exDate": "2026-07-02",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "AZTE3",
+    "exDate": "2026-07-09",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VVRI11",
+    "exDate": "2026-07-16",
+    "sharesBefore": "1",
+    "sharesAfter": "10",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1DI34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "2000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1UT34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "B1SX34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CHME34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "D1LR34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FSLR34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GEOO34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "2000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "HSHY34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "K1LA34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1CK34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1SI34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MCOR34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MDLZ34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MDTC34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "N1XP34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "NOCG34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P1GR34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PHMO34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1CL34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "S1NP34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SAPP34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "1400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T1MU34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "700",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "UBSG34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "UPAC34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VRTX34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "W1MC34",
+    "exDate": "2026-07-27",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CTAX3",
+    "exDate": "2026-07-31",
+    "sharesBefore": "50",
+    "sharesAfter": "15",
+    "event": "split and grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1GI34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1MP34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1PD34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BBYY34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1BL34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1HK34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1IC34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "D1OM34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1MR34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1QR34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "inferred-from-cotahist"
+  },
+  {
+    "ticker": "F1AN34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "F1TN34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "G1MI34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1AA34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1MC34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1PC34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "MOOO34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "N1RG34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P1HC34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "2000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ROST34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "S1LG34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "S1YF34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T1EL34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TSNF34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "U1NM34",
+    "exDate": "2026-08-10",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "M1NS34",
+    "exDate": "2026-08-11",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ORVR3",
+    "exDate": "2026-08-11",
+    "sharesBefore": "1",
+    "sharesAfter": "4",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "B2YN34",
+    "exDate": "2026-08-14",
+    "sharesBefore": "30",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "LUPA3",
+    "exDate": "2026-08-14",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1DM34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1EP34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1ON34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1PH34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ARNC34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "2500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1MI34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1CL34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1OG34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1XC34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "E1XR34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "G1LW34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "G1RM34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "GILD34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "H1IG34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1CE34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "N1TA34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P1SA34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "PNCS34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1SG34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "S1YY34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SIMN34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TJXC34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "1500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ULEV34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "VLOE34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "X1EL34",
+    "exDate": "2026-08-17",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1WK34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "B1BT34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1DN34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "1700",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "CAON34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "D1EL34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "2500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "DEAI34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "F1EC34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1PC34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1QV34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1RM34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "1200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "I1RP34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "2000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "J1CI34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "1500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "J1EF34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "K1RC34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "KMIC34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "L1EN34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "P1SX34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1IN34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "R1JF34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "600",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "S1TX34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "5500",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "STZB34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T1SO34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TPRY34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "1000",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "W1EL34",
+    "exDate": "2026-08-24",
+    "sharesBefore": "100",
+    "sharesAfter": "800",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TOKY3",
+    "exDate": "2026-08-28",
+    "sharesBefore": "20",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "A1PH34",
+    "exDate": "2026-09-02",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BTYU11",
+    "exDate": "2026-09-02",
+    "sharesBefore": "100",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "issuer-notice"
+  },
+  {
+    "ticker": "JFEN3",
+    "exDate": "2026-09-18",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "T2TD34",
+    "exDate": "2026-09-21",
+    "sharesBefore": "100",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "C1AB34",
+    "exDate": "2026-10-05",
+    "sharesBefore": "200",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RCSL3",
+    "exDate": "2026-10-05",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "RCSL4",
+    "exDate": "2026-10-05",
+    "sharesBefore": "4",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ETHA39",
+    "exDate": "2026-10-06",
+    "sharesBefore": "3",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "ENJU3",
+    "exDate": "2026-10-09",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "NIKE34",
+    "exDate": "2026-10-13",
+    "sharesBefore": "5",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "SEQL3",
+    "exDate": "2026-11-03",
+    "sharesBefore": "150",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "TCSA3",
+    "exDate": "2026-11-03",
+    "sharesBefore": "10",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BAER39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BEFG39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BEFV39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "200",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BMTU39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BQUA39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "400",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "BSOX39",
+    "exDate": "2026-11-05",
+    "sharesBefore": "100",
+    "sharesAfter": "300",
+    "event": "split",
+    "source": "b3-listed-companies"
+  },
+  {
+    "ticker": "FASA3",
+    "exDate": "2026-11-23",
+    "sharesBefore": "37",
+    "sharesAfter": "1",
+    "event": "grouping",
+    "source": "b3-listed-companies"
+  }
+]

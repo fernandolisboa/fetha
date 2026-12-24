@@ -61,8 +61,8 @@ exposing module's interface, never through its tables.
    run, with a time-budgeted backfill for sessions that predate it; a session computed under an
    older rule version is reopened and only its missing points are filled, ADR-0054), and reads the CVM's filings
    of listed companies and each company's sector (`cvm_filings`, ADR-0060, ADR-0087)
-   (corporate-action factors are entered by the owner on `/configuracoes`, not this job, #50,
-   ADR-0052; the engine derives adjusted series point in time from whatever factors exist,
+   (corporate-action factors come from a reviewed table loaded once, ADR-0105, and from the owner's
+   form on `/configuracoes`, ADR-0052, not from this job; the engine derives adjusted series point in time from whatever factors exist,
    ADR-0013). USD/BRL and EUR/BRL PTAX (`ptax`, ADR-0061) ingest after `iv_index` and `cvm_filings`, so a slow
    or down Bacen PTAX endpoint never costs any other source its own start budget; it has its own
    two start deadlines (an older gap session, then the newest gap session later still) mirroring

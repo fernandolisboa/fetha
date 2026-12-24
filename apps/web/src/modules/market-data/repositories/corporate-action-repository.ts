@@ -45,7 +45,7 @@ export async function corporateActionsForTicker(
 }
 
 export async function corporateActionsForTickers(
-  db: Database,
+  db: Database | Transaction,
   tickers: readonly string[],
 ): Promise<CorporateActionFactorRow[]> {
   if (tickers.length === 0) {
@@ -127,4 +127,10 @@ export async function recentCorporateActionFactors(
     .orderBy(desc(corporateActionFactors.recordedAt))
     .limit(limit);
   return rows.map(toRow);
+}
+
+// Holds off the owner's form until the caller commits, so a read of the stored factors stays true
+// for the rest of the transaction. Reads are not blocked.
+export async function lockCorporateActionFactors(tx: Transaction): Promise<void> {
+  await tx.execute(sql`lock table ${corporateActionFactors} in share row exclusive mode`);
 }

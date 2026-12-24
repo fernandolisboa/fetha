@@ -258,7 +258,7 @@ Two Neon projects, one per environment class, the same shape Feudo settled on:
   (#49). The last three reach production only with `ALLOW_PRODUCTION_DATABASE=1`, which
   `migrate-production.yml` sets (and the owner, by hand, for an invite) and which is refused for
   any host other than the production one. The hand-started `load-candle-history.yml` (ADR-0017
-  addendum) also sets `ALLOW_PRODUCTION_DATABASE=1` and goes through the same guard. These scripts overlay `apps/web/.env.local` (from
+  addendum) and `load-corporate-actions.yml` (ADR-0105) also set `ALLOW_PRODUCTION_DATABASE=1` and go through the same guard. These scripts overlay `apps/web/.env.local` (from
   `vercel env pull --environment=preview`) on the inherited environment, file winning, because
   Next.js and dotenv let a variable already exported in the shell win over the file. `pnpm dev` (`scripts/dev.mjs`) applies the same overlay and
   `assertDisposableDatabase` before starting Next.js, when a `DATABASE_URL` is set at all (#102). Both hosts are Neon's opaque

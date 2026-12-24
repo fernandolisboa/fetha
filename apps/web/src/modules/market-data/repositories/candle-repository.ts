@@ -613,3 +613,52 @@ export async function recentDailyCandles(
     .limit(limit);
   return rows.reverse().map(toCandleRow);
 }
+
+export interface DailyPricesAroundDate {
+  ticker: string;
+  date: string;
+  closeBefore: string | null;
+  openOnOrAfter: string | null;
+}
+
+export async function dailyPricesAround(
+  db: Database,
+  dates: readonly { ticker: string; date: string }[],
+): Promise<DailyPricesAroundDate[]> {
+  if (dates.length === 0) {
+    return [];
+  }
+  const listed = sql.join(
+    dates.map(({ ticker, date }) => sql`(${ticker}::text, ${date}::date)`),
+    sql`, `,
+  );
+  const result = await db.execute<{
+    ticker: string;
+    date: string;
+    close_before: string | null;
+    open_on_or_after: string | null;
+  }>(sql`
+    with listed (ticker, date) as (values ${listed})
+    select listed.ticker, listed.date::text as date,
+      earlier.close as close_before, later.open as open_on_or_after
+    from listed
+    left join lateral (
+      select ${candles.close} as close from ${candles}
+      where ${candles.ticker} = listed.ticker and ${candles.timeframe} = ${DAILY_TIMEFRAME}
+        and ${candles.session} < listed.date
+      order by ${candles.session} desc limit 1
+    ) earlier on true
+    left join lateral (
+      select ${candles.open} as open from ${candles}
+      where ${candles.ticker} = listed.ticker and ${candles.timeframe} = ${DAILY_TIMEFRAME}
+        and ${candles.session} >= listed.date
+      order by ${candles.session} asc limit 1
+    ) later on true
+  `);
+  return result.rows.map((row) => ({
+    ticker: row.ticker,
+    date: row.date,
+    closeBefore: row.close_before,
+    openOnOrAfter: row.open_on_or_after,
+  }));
+}
