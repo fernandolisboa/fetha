@@ -6,7 +6,15 @@ import {
   type RelativeStrength,
   type RelativeStrengthInput,
 } from "../../api";
-import { candle, chartView, sessionAt, weekdayCalendar } from "../../test/chart-fixture";
+import {
+  AZEV_EX_DATE,
+  azevCandles,
+  candle,
+  chartView,
+  sessionAt,
+  weekdayCalendar,
+  weekdaySessions,
+} from "../../test/chart-fixture";
 import { decimalString } from "../../test/support";
 import { rankMomentums } from "./momentum";
 import { computeRelativeStrength } from "./relative-strength";
@@ -121,6 +129,33 @@ describe("computeRelativeStrength", () => {
         ],
       }),
     ).toEqual({ momentum: "0.200000" });
+  });
+
+  it("leaves AZEV3 out across its unrecorded reverse split, and ranks it with the factor", () => {
+    const sessions = weekdaySessions("2025-11-03", "2026-12-22", ["2026-06-04"]);
+    const view = chartView(sessions, azevCandles(sessions));
+    const input = { view, tickers: ["AZEV3"], at: sessionAt(sessions, -1).close };
+    const without = read(input);
+    expect(without.ranked).toEqual([]);
+    expect(without.excluded).toEqual([{ ticker: "AZEV3", reason: "price_jump" }]);
+
+    const exSession = sessions.find((session) => session.date === AZEV_EX_DATE);
+    const factored = read({
+      ...input,
+      view: {
+        ...view,
+        corporateActions: [
+          {
+            ticker: "AZEV3",
+            exDate: AZEV_EX_DATE,
+            asOf: exSession?.open ?? "",
+            factor: decimalString("20"),
+          },
+        ],
+      },
+    });
+    expect(factored.excluded).toEqual([]);
+    expect(factored.ranked.map((r) => r.ticker)).toEqual(["AZEV3"]);
   });
 
   it("gives the first reason that applies", () => {

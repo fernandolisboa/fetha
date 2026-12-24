@@ -172,3 +172,53 @@ export function pathThrough(corners: readonly (readonly [number, number])[]): nu
   }
   return prices;
 }
+
+export function weekdaySessions(
+  from: string,
+  to: string,
+  holidays: readonly string[] = [],
+): TradingSession[] {
+  const sessions: TradingSession[] = [];
+  const day = new Date(`${from}T00:00:00.000Z`);
+  for (let date = from; date <= to; date = day.toISOString().slice(0, 10)) {
+    if (day.getUTCDay() % 6 !== 0 && !holidays.includes(date)) {
+      sessions.push({ date, open: `${date}T13:00:00.000Z`, close: `${date}T21:00:00.000Z` });
+    }
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return sessions;
+}
+
+// AZEV3 as B3 published it around its 20-for-1 reverse split of 2026-06-26: the nine sessions
+// before the ex-date and the ex-date itself. Its range, 2.80 over 2.36, is wider than any of the
+// 20 before it.
+const azevBars: Readonly<Record<string, Bar>> = {
+  "2026-06-15": { open: 0.15, high: 0.16, low: 0.15, close: 0.16 },
+  "2026-06-16": { open: 0.16, high: 0.16, low: 0.14, close: 0.15 },
+  "2026-06-17": { open: 0.16, high: 0.16, low: 0.14, close: 0.15 },
+  "2026-06-18": { open: 0.15, high: 0.16, low: 0.14, close: 0.14 },
+  "2026-06-19": { open: 0.15, high: 0.15, low: 0.13, close: 0.14 },
+  "2026-06-22": { open: 0.14, high: 0.15, low: 0.14, close: 0.15 },
+  "2026-06-23": { open: 0.15, high: 0.15, low: 0.13, close: 0.14 },
+  "2026-06-24": { open: 0.14, high: 0.14, low: 0.13, close: 0.13 },
+  "2026-06-25": { open: 0.14, high: 0.14, low: 0.12, close: 0.14 },
+  "2026-06-26": { open: 2.8, high: 2.8, low: 2.36, close: 2.55 },
+};
+
+export const AZEV_EX_DATE = "2026-06-26";
+
+// The sessions the calendar gives before those are filled with ordinary ones of the same range, and
+// the ones after the ex-date with ordinary ones at the new scale.
+export function azevCandles(calendar: readonly TradingSession[]): Candle[] {
+  return calendar.map((session) => {
+    const published = azevBars[session.date];
+    if (published) return candle("AZEV3", session, published);
+    return candle(
+      "AZEV3",
+      session,
+      session.date < AZEV_EX_DATE
+        ? { open: 0.15, high: 0.16, low: 0.14, close: 0.15 }
+        : { open: 2.55, high: 2.65, low: 2.45, close: 2.55 },
+    );
+  });
+}

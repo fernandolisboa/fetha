@@ -13,7 +13,7 @@ import { RATIO_SCALE, parseDecimal, toDecimalString } from "../decimal";
 import { err, invalidInput } from "../errors";
 import { assertDefined } from "../invariant";
 
-const { priceJumpRatio, priceJumpRangeSessions } = chartReadingThresholds;
+const { priceJumpRatio, priceJumpInterruptRatio, priceJumpRangeSessions } = chartReadingThresholds;
 
 // Prices are adjusted but not rounded: every rule is a comparison of prices or of their ratios,
 // so an occurrence read before a split and the same one read after it agree only while the factor
@@ -77,14 +77,16 @@ export function buildChartSeries(input: {
   let previous: ChartBar | null = null;
   for (const [i, { position, session, bar }] of rows.entries()) {
     let interrupts = false;
-    if (previous !== null && isPriceJump(previous.close, bar.open)) {
+    if (previous !== null && gapsBeyond(priceJumpRatio, previous.close, bar.open)) {
       const before = rows
         .slice(Math.max(0, i - priceJumpRangeSessions), i)
         .filter((row) => row.position >= position - priceJumpRangeSessions);
-      interrupts = !isWiderThanAll(
-        bar,
-        before.map((row) => row.bar),
-      );
+      interrupts =
+        gapsBeyond(priceJumpInterruptRatio, previous.close, bar.open) ||
+        !isWiderThanAll(
+          bar,
+          before.map((row) => row.bar),
+        );
       const ratio = toDecimalString(bar.open.div(previous.close), RATIO_SCALE);
       priceJumps.push({ ticker, session, ratio, interrupts });
     }
@@ -105,8 +107,9 @@ export function buildChartSeries(input: {
   };
 }
 
-function isPriceJump(previousClose: Decimal, open: Decimal): boolean {
-  return open.lte(previousClose.mul(priceJumpRatio)) || previousClose.lte(open.mul(priceJumpRatio));
+// A gap down to `ratio` of the previous close or less, or up by its inverse or more.
+function gapsBeyond(ratio: string, previousClose: Decimal, open: Decimal): boolean {
+  return open.lte(previousClose.mul(ratio)) || previousClose.lte(open.mul(ratio));
 }
 
 // Compares high over low, which no factor changes. With a session missing, not told apart.
