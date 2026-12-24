@@ -27,12 +27,15 @@ const Y_TICKS = 5;
 const TICK_CHAR_WIDTH = 7;
 const TICK_GAP = 12;
 const YEAR_TICK_SPACING = 48;
+const YEAR_LABEL_ROOM = 4 * TICK_CHAR_WIDTH + 6;
 const DOT_RADIUS = 3;
 const TICK_LABEL = { fill: "var(--muted)", fontSize: 11, fontFamily: "var(--font-mono)" };
 
 // Numbers here only place marks: every figure shown is formatted from its decimal string.
 const priceTick = (value: number): string =>
   keepCurrencyTogether(formatPriceBRL(value.toFixed(2) as DecimalString));
+
+const capitalized = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 interface ChartProps {
   points: MonthlyValue[];
@@ -68,6 +71,7 @@ function Chart({
   const months = points.map((point) => point.month);
   const xScale = scalePoint<string>({ domain: months, range: [0, innerWidth] });
   const x = (point: MonthlyValue) => xScale(point.month) ?? 0;
+  const yearWidth = (12 * innerWidth) / Math.max(1, months.length - 1);
   const y = (point: MonthlyValue) => yScale(Number(point.value));
   const marked = hovered === null ? null : (points[hovered] ?? null);
   const level = (value: DecimalString) => ({
@@ -120,7 +124,11 @@ function Chart({
           stroke="var(--line-soft)"
           tickStroke="var(--line-soft)"
           tickLabelProps={TICK_LABEL}
-          tickValues={yearTicks(months, ticksThatFit(innerWidth, YEAR_TICK_SPACING, 10))}
+          tickValues={yearTicks(
+            months,
+            ticksThatFit(innerWidth, YEAR_TICK_SPACING, 10),
+            Math.ceil(YEAR_LABEL_ROOM / Math.max(1, yearWidth)),
+          )}
           tickFormat={(month) => month.slice(0, 4)}
         />
         <rect
@@ -130,8 +138,9 @@ function Chart({
           style={{ touchAction: "pan-y" }}
           onPointerMove={onMove}
           onPointerDown={onMove}
-          onPointerLeave={() => {
-            onHover(null);
+          // A finger leaves when it lifts, and the month it read has to stay on screen.
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") onHover(null);
           }}
         />
       </Group>
@@ -159,10 +168,11 @@ export function DollarValueChart({
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {shown && (
-        <p className="font-mono text-xs tabular-nums">
-          {keepCurrencyTogether(
-            labels.readout(formatMonth(shown.month), formatPriceBRL(shown.value)),
-          )}
+        <p className="text-xs">
+          {labels.readout(capitalized(formatMonth(shown.month)))}{" "}
+          <span className="font-mono tabular-nums">
+            {keepCurrencyTogether(formatPriceBRL(shown.value))}
+          </span>
         </p>
       )}
       <ParentSize style={{ height: HEIGHT }}>

@@ -25,7 +25,14 @@ const {
   verdictThirds,
   maximumMonthsBehind,
   minimumRatesInMonth,
+  maximumRateAgeDays,
 } = exchangeRateValuationThresholds;
+
+const DAY_MS = 86_400_000;
+
+// Calendar days: a figure this old says nothing about today.
+const isTooOld = (date: string, at: string): boolean =>
+  (Date.parse(at.slice(0, 10)) - Date.parse(date)) / DAY_MS > maximumRateAgeDays;
 
 const rateOf = (value: Decimal): DecimalString => toDecimalString(value, RATE_SCALE);
 const monthOf = (date: string): string => date.slice(0, 7);
@@ -189,7 +196,15 @@ export function computeExchangeRateValuation(
   const interest = interestRates(input);
   if (!interest.ok) return interest;
   const latest = rates.value.at(-1);
-  const real = realReading(months.value, rates.value);
+  const stale = latest !== undefined && isTooOld(latest.date, input.at);
+  const real = stale ? "rate_too_old" : realReading(months.value, rates.value);
+  const given =
+    !stale &&
+    input.interest &&
+    !isTooOld(input.interest.domestic.date, input.at) &&
+    !isTooOld(input.interest.foreign.date, input.at)
+      ? input.interest
+      : null;
 
   return {
     ok: true,
@@ -199,9 +214,7 @@ export function computeExchangeRateValuation(
       real: typeof real === "string" ? null : real,
       missing: typeof real === "string" ? real : null,
       interest:
-        latest && input.interest && interest.value
-          ? breakEvenOf(input.interest, interest.value, latest.close)
-          : null,
+        latest && given && interest.value ? breakEvenOf(given, interest.value, latest.close) : null,
       thresholds: exchangeRateValuationThresholds,
       notes: [],
       // `TruncationReport` names market view collections only, and these series are not one.

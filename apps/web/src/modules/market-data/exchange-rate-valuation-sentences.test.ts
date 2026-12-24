@@ -2,11 +2,13 @@ import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { exchangeRateValuationGaps, exchangeRateValuationThresholds } from "@fetha/engine";
 import { describe, expect, it } from "vitest";
 
-import { dollarRecord, newYorkFedNotice } from "./dollar-record";
+import { newYorkFedNotice } from "./dollar-record";
 import {
   averageSentence,
   chartDescription,
-  dollarRecordParagraphs,
+  dollarRecordSentences,
+  followedRows,
+  lagSentence,
   highestSentence,
   interestSentences,
   lowestSentence,
@@ -47,8 +49,8 @@ describe("the comparison since 1999", () => {
   it("gives whole percents and the average in the index month's money", () => {
     expect(sinceStartSentence(realReading)).toBe(
       "Descontada a inflação do Brasil e dos Estados Unidos, está mais alto que em 85% dos meses " +
-        "desde janeiro de 1999 e 28% acima da média desse período, que em dinheiro de setembro " +
-        "de 2026 é R$ 4,41.",
+        "desde janeiro de 1999 e 28% acima da média desse período. Essa média é de R$ 4,41, a " +
+        "preços de setembro de 2026.",
     );
   });
 
@@ -72,7 +74,7 @@ describe("the comparison since 1999", () => {
 
   it("names the average of a period by its own months", () => {
     expect(averageSentence(recentStanding(), "2026-09-01")).toBe(
-      "A média de outubro de 2016 a setembro de 2026, em dinheiro de setembro de 2026, é R$ 5,03.",
+      "A média de outubro de 2016 a setembro de 2026, a preços de setembro de 2026, é R$ 5,03.",
     );
   });
 });
@@ -115,14 +117,15 @@ describe("the comparison over the last ten years", () => {
 
 describe("the history", () => {
   it("names the highest and lowest months", () => {
-    expect(highestSentence(realReading)).toBe("Mais alto: R$ 7,39 em outubro de 2002.");
-    expect(lowestSentence(realReading)).toBe("Mais baixo: R$ 2,43 em julho de 2011.");
+    expect(highestSentence(realReading)).toBe("Mais alto, corrigido: R$ 7,39 em outubro de 2002.");
+    expect(lowestSentence(realReading)).toBe("Mais baixo, corrigido: R$ 2,43 em julho de 2011.");
   });
 
   it("carries the reading in the chart's description", () => {
     const description = chartDescription(realReading);
     for (const said of [
-      "em dinheiro de setembro de 2026",
+      "O dólar mês a mês, corrigido pela inflação.",
+      "a preços de setembro de 2026",
       verdictSentence(realReading),
       "85% dos meses",
       "R$ 7,39",
@@ -134,15 +137,24 @@ describe("the history", () => {
 });
 
 describe("why there is no comparison", () => {
-  it.each(exchangeRateValuationGaps)("says %s in a sentence of its own", (gap) => {
-    expect(missingValuationSentence(gap)).toBe(
-      marketDataStrings.ptBR.exchangeRate.valuation.missing[gap],
+  it.each(exchangeRateValuationGaps.filter((gap) => gap !== "rate_too_old"))(
+    "says %s in a sentence of its own",
+    (gap) => {
+      expect(missingValuationSentence(gap, "2026-12-23")).toBe(
+        marketDataStrings.ptBR.exchangeRate.valuation.missing[gap],
+      );
+    },
+  );
+
+  it("dates the PTAX that is too old to read", () => {
+    expect(missingValuationSentence("rate_too_old", "2026-12-04")).toBe(
+      "A última PTAX guardada é de 04/12/2026, antiga demais para dizer se o dólar está caro hoje.",
     );
   });
 
   it("tells a missing index from a failed calculation", () => {
-    expect(missingValuationSentence("no_index")).toContain("próxima atualização da noite");
-    expect(missingValuationSentence(null)).toBe("Não foi possível fazer essa conta agora.");
+    expect(missingValuationSentence("no_index", null)).toContain("próxima atualização da noite");
+    expect(missingValuationSentence(null, null)).toBe("Não foi possível fazer essa conta agora.");
   });
 });
 
@@ -200,10 +212,11 @@ describe("the dollar or the CDI", () => {
 
 describe("the record", () => {
   it("says what ADR-0104 measured", () => {
-    expect(dollarRecordParagraphs(12).map((sentences) => sentences.join(" "))).toEqual([
-      "Caro não quer dizer que vai cair. Medimos mês a mês, de 2004 a 2026: 12 meses depois de " +
-        "estar caro, o dólar tinha subido em 43% das vezes; depois de estar no meio, em 69%; " +
-        "depois de estar barato, em 47%. São poucos períodos, e essas diferenças podem ser acaso.",
+    expect(Object.values(dollarRecordSentences())).toEqual([
+      "Caro não quer dizer que vai cair.",
+      "Medimos mês a mês, de 2004 a 2026: 12 meses depois de estar caro, o dólar tinha subido em " +
+        "43% das vezes; depois de estar no meio, em 69%; depois de estar barato, em 47%.",
+      "São poucos períodos, e essas diferenças podem ser acaso.",
       "Ele pode ficar caro por anos: de agosto de 2019 a novembro de 2026, estava caro no fim " +
         "de 85 dos 88 meses.",
       "De 1999 a 2026, o dólar aplicado nos Estados Unidos rendeu mais que o CDI em 38% dos " +
@@ -212,10 +225,25 @@ describe("the record", () => {
     ]);
   });
 
+  it("sets the same shares as rows for the screen", () => {
+    expect(followedRows()).toEqual({
+      lead: "Em quantas vezes o dólar tinha subido 12 meses depois, medindo mês a mês de 2004 a 2026:",
+      rows: [
+        { label: "Depois de caro", value: "43%" },
+        { label: "Depois de ficar no meio", value: "69%" },
+        { label: "Depois de barato", value: "47%" },
+      ],
+    });
+  });
+
   it("explains the calculation, with the index's lag when there is an index", () => {
     const sentences = valuationHowSentences(valuation).join(" ");
-    expect(sentences).toContain("A inflação depois de setembro de 2026");
-    expect(sentences).toContain(`cerca de ${dollarRecord.indexLagAverageError}`);
+    expect(sentences).toContain("Ele sai com cerca de três meses de atraso.");
+    expect(sentences).toContain(lagSentence(realReading));
+    expect(lagSentence(realReading)).toBe(
+      "A inflação depois de setembro de 2026 ainda não entra na conta, o que faz o dólar parecer " +
+        "um pouco mais caro, em média de 1% a 2%.",
+    );
     expect(sentences).toContain("A comparação começa em janeiro de 1999");
     expect(
       valuationHowSentences({ real: null, thresholds: exchangeRateValuationThresholds }).join(" "),
@@ -234,7 +262,7 @@ describe("the record", () => {
   it("promises no direction and never calls the average a fair price", () => {
     const { valuation: words } = marketDataStrings.ptBR.exchangeRate;
     const everything = [
-      ...dollarRecordParagraphs(12).flat(),
+      ...Object.values(dollarRecordSentences()),
       ...valuationHowSentences(valuation),
       sinceStartSentence(realReading),
       ...Object.values(interestSentences(interestReading, 12)),

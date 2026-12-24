@@ -4,16 +4,18 @@ export const dollarRecord = {
   followed: {
     fromYear: 2004,
     toYear: 2026,
+    months: 12,
     higherAfter: { expensive: "43%", middle: "69%", cheap: "47%" },
   },
   lasting: { from: "2019-08", to: "2026-11", expensiveMonths: 85, months: 88 },
   againstCdi: {
     fromYear: 1999,
     toYear: 2026,
+    months: 12,
     dollarWonShare: "38%",
     cluster: { fromYear: 2011, toYear: 2014 },
   },
-  indexLagAverageError: "1%",
+  indexLagAverage: { low: "1%", high: "2%" },
 } as const;
 
 export const newYorkFedNotice = {

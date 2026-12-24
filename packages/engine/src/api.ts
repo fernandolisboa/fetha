@@ -1892,6 +1892,7 @@ export const exchangeRateValuationThresholds = {
   verdictThirds: { cheap: 1, expensive: 2 },
   maximumMonthsBehind: 6,
   minimumRatesInMonth: 15,
+  maximumRateAgeDays: 15,
   breakEvenMonths: 12,
 } as const;
 export type ExchangeRateValuationThresholds = typeof exchangeRateValuationThresholds;
@@ -1904,9 +1905,15 @@ export const exchangeRateVerdicts = [
 ] as const satisfies readonly ExchangeRateVerdict[];
 
 export type ExchangeRateValuationGap =
-  "no_rate" | "no_index" | "index_too_old" | "index_month_without_rates" | "too_few_months";
+  | "no_rate"
+  | "rate_too_old"
+  | "no_index"
+  | "index_too_old"
+  | "index_month_without_rates"
+  | "too_few_months";
 export const exchangeRateValuationGaps = [
   "no_rate",
+  "rate_too_old",
   "no_index",
   "index_too_old",
   "index_month_without_rates",

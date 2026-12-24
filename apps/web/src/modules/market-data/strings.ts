@@ -235,6 +235,9 @@ const en = {
       title: "Is the dollar expensive?",
       subtitle: (date: string) => `From the PTAX of ${date}`,
       unavailable: "Couldn't do this calculation now.",
+      notADirection: "This says where it is, not where it is heading.",
+      rateTooOld: (date: string) =>
+        `The latest PTAX stored is from ${date}, too old to say whether the dollar is expensive today.`,
       verdict: {
         expensive: "Expensive against its own history",
         middle: "Neither expensive nor cheap against its own history",
@@ -260,10 +263,10 @@ const en = {
       basis: "With Brazil's and the United States' inflation taken out",
       stands: (months: string, distance: string) => `is ${months} and ${distance}`,
       sinceStart: (basis: string, stands: string, month: string, average: string) =>
-        `${basis}, it ${stands} of that period, which in the money of ${month} is ${average}.`,
+        `${basis}, it ${stands} of that period. That average is ${average}, at ${month} prices.`,
       sinceStartAlone: (stands: string) => `It ${stands} of that period.`,
       average: (from: string, to: string, month: string, value: string) =>
-        `The average from ${from} to ${to}, in the money of ${month}, is ${value}.`,
+        `The average from ${from} to ${to}, at ${month} prices, is ${value}.`,
       lastYears: (years: number) => `In the last ${String(years)} years`,
       onlyLastYears: (years: number) => `the last ${String(years)} years`,
       namedPeriod: (from: string, to: string) => `From ${from} to ${to}`,
@@ -283,14 +286,16 @@ const en = {
         too_few_months: "There aren't enough months of the index to compare yet.",
       },
       chart: {
-        title: (month: string) => `What the dollar cost each month, in the money of ${month}`,
-        highest: (value: string, month: string) => `Highest: ${value} in ${month}.`,
-        lowest: (value: string, month: string) => `Lowest: ${value} in ${month}.`,
+        title: "The dollar month by month, corrected for inflation",
+        note: (month: string) =>
+          `Not the rate of the time: it is what it would be worth at ${month} prices.`,
+        highest: (value: string, month: string) => `Highest, corrected: ${value} in ${month}.`,
+        lowest: (value: string, month: string) => `Lowest, corrected: ${value} in ${month}.`,
         legend: "Chart lines",
-        series: "Dollar in each month",
+        series: "Dollar corrected for inflation",
         average: (year: string) => `Average since ${year}`,
         today: (date: string, value: string) => `PTAX of ${date}: ${value}`,
-        readout: (month: string, value: string) => `${month}: ${value}`,
+        readout: (month: string) => `${month}, corrected:`,
       },
       interest: {
         title: "Dollar or CDI",
@@ -328,6 +333,13 @@ const en = {
           cheap: string,
         ) =>
           `We measured month by month, from ${String(from)} to ${String(to)}: ${String(months)} months after being expensive, the dollar had risen ${expensive} of the time; after the middle, ${middle}; after being cheap, ${cheap}.`,
+        followedLead: (months: number, from: number, to: number) =>
+          `How often the dollar had risen ${String(months)} months later, measuring month by month from ${String(from)} to ${String(to)}:`,
+        after: {
+          expensive: "After expensive",
+          middle: "After being in the middle",
+          cheap: "After cheap",
+        },
         chance: "These are few periods, and the differences may be chance.",
         lasting: (from: string, to: string, months: number, of: number) =>
           `It can stay expensive for years: from ${from} to ${to}, it was expensive at the end of ${String(months)} of the ${String(of)} months.`,
@@ -345,9 +357,9 @@ const en = {
       how: {
         title: "How it is computed",
         index:
-          "The index is Bacen's real exchange rate: the PTAX corrected by consumer prices in the United States (CPI) and in Brazil (IPCA). It is published two to three months late.",
-        lag: (month: string, error: string) =>
-          `The inflation after ${month} isn't counted yet, which makes the dollar look a little more expensive: about ${error} on average.`,
+          "The index is Bacen's real exchange rate: the PTAX corrected by consumer prices in the United States (CPI) and in Brazil (IPCA). It is published about three months late.",
+        lag: (month: string, low: string, high: string) =>
+          `The inflation after ${month} isn't counted yet, which makes the dollar look a little more expensive, by ${low} to ${high} on average.`,
         thirds:
           "Expensive means higher than at least two thirds of the months compared; cheap, than at most one third; in the middle, anything between.",
         since: (month: string) =>
@@ -785,6 +797,9 @@ const ptBR = {
       title: "O dólar está caro?",
       subtitle: (date: string) => `Pela PTAX de ${date}`,
       unavailable: "Não foi possível fazer essa conta agora.",
+      notADirection: "Isso diz onde ele está, não para onde vai.",
+      rateTooOld: (date: string) =>
+        `A última PTAX guardada é de ${date}, antiga demais para dizer se o dólar está caro hoje.`,
       verdict: {
         expensive: "Caro em relação ao próprio histórico",
         middle: "Nem caro nem barato em relação ao próprio histórico",
@@ -810,10 +825,10 @@ const ptBR = {
       basis: "Descontada a inflação do Brasil e dos Estados Unidos",
       stands: (months: string, distance: string) => `está ${months} e ${distance}`,
       sinceStart: (basis: string, stands: string, month: string, average: string) =>
-        `${basis}, ${stands} desse período, que em dinheiro de ${month} é ${average}.`,
+        `${basis}, ${stands} desse período. Essa média é de ${average}, a preços de ${month}.`,
       sinceStartAlone: (stands: string) => `O dólar ${stands} desse período.`,
       average: (from: string, to: string, month: string, value: string) =>
-        `A média de ${from} a ${to}, em dinheiro de ${month}, é ${value}.`,
+        `A média de ${from} a ${to}, a preços de ${month}, é ${value}.`,
       lastYears: (years: number) => `Nos últimos ${String(years)} anos`,
       onlyLastYears: (years: number) => `os últimos ${String(years)} anos`,
       namedPeriod: (from: string, to: string) => `De ${from} a ${to}`,
@@ -833,14 +848,16 @@ const ptBR = {
         too_few_months: "Ainda não há meses suficientes do índice para comparar.",
       },
       chart: {
-        title: (month: string) => `Quanto o dólar custou em cada mês, em dinheiro de ${month}`,
-        highest: (value: string, month: string) => `Mais alto: ${value} em ${month}.`,
-        lowest: (value: string, month: string) => `Mais baixo: ${value} em ${month}.`,
+        title: "O dólar mês a mês, corrigido pela inflação",
+        note: (month: string) =>
+          `Não é a cotação da época: é quanto ela valeria a preços de ${month}.`,
+        highest: (value: string, month: string) => `Mais alto, corrigido: ${value} em ${month}.`,
+        lowest: (value: string, month: string) => `Mais baixo, corrigido: ${value} em ${month}.`,
         legend: "Linhas do gráfico",
-        series: "Dólar em cada mês",
+        series: "Dólar corrigido pela inflação",
         average: (year: string) => `Média desde ${year}`,
         today: (date: string, value: string) => `PTAX de ${date}: ${value}`,
-        readout: (month: string, value: string) => `Em ${month}: ${value}`,
+        readout: (month: string) => `${month}, corrigido:`,
       },
       interest: {
         title: "Dólar ou CDI",
@@ -878,6 +895,13 @@ const ptBR = {
           cheap: string,
         ) =>
           `Medimos mês a mês, de ${String(from)} a ${String(to)}: ${String(months)} meses depois de estar caro, o dólar tinha subido em ${expensive} das vezes; depois de estar no meio, em ${middle}; depois de estar barato, em ${cheap}.`,
+        followedLead: (months: number, from: number, to: number) =>
+          `Em quantas vezes o dólar tinha subido ${String(months)} meses depois, medindo mês a mês de ${String(from)} a ${String(to)}:`,
+        after: {
+          expensive: "Depois de caro",
+          middle: "Depois de ficar no meio",
+          cheap: "Depois de barato",
+        },
         chance: "São poucos períodos, e essas diferenças podem ser acaso.",
         lasting: (from: string, to: string, months: number, of: number) =>
           `Ele pode ficar caro por anos: de ${from} a ${to}, estava caro no fim de ${String(months)} dos ${String(of)} meses.`,
@@ -895,9 +919,9 @@ const ptBR = {
       how: {
         title: "Como se calcula",
         index:
-          "O índice é o câmbio real calculado pelo Banco Central: a PTAX corrigida pelos preços ao consumidor dos Estados Unidos (CPI) e do Brasil (IPCA). Ele sai com dois a três meses de atraso.",
-        lag: (month: string, error: string) =>
-          `A inflação depois de ${month} ainda não entra na conta, o que faz o dólar parecer um pouco mais caro: em média, cerca de ${error}.`,
+          "O índice é o câmbio real calculado pelo Banco Central: a PTAX corrigida pelos preços ao consumidor dos Estados Unidos (CPI) e do Brasil (IPCA). Ele sai com cerca de três meses de atraso.",
+        lag: (month: string, low: string, high: string) =>
+          `A inflação depois de ${month} ainda não entra na conta, o que faz o dólar parecer um pouco mais caro, em média de ${low} a ${high}.`,
         thirds:
           "Caro é estar mais alto que em pelo menos dois terços dos meses comparados; barato, que em no máximo um terço; no meio, o que fica entre os dois.",
         since: (month: string) =>

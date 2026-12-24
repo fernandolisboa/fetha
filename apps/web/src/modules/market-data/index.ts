@@ -118,7 +118,8 @@ export { dollarRecord } from "./dollar-record";
 export { readDollarValuation } from "./dollar-valuation";
 export {
   averageSentence,
-  dollarRecordParagraphs,
+  dollarRecordSentences,
+  lagSentence,
   highestSentence,
   interestSentences,
   lowestSentence,
@@ -159,10 +160,6 @@ export {
   latestExchangeRateAt,
   type ExchangeRateRow,
 } from "./repositories/exchange-rate-repository";
-export {
-  latestUsOvernightRate,
-  realDollarIndex,
-} from "./repositories/exchange-rate-context-repository";
 export { companyFilingsForInstrument, type CompanyFilingsView } from "./company-filing-queries";
 // `marketIndexes` and `marketIndexTickersForQuery` are used only inside `market-data` itself
 // (`ingest.ts`, `candle-repository.ts`), through a direct relative import, not this barrel.

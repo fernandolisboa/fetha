@@ -19,7 +19,12 @@ const provenanceBase = {
   datasetNotes: [] as string[],
 };
 
+// Later than any `at` of these tests, for a row the reading must not see.
 const END = "2030-01-01T00:00:00.000Z";
+
+const DAY_MS = 86_400_000;
+const daysAfter = (date: string, days: number): string =>
+  new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
 
 // The month `offset` months after January 1999, as `YYYY-MM`.
 const monthOf = (offset: number): string =>
@@ -51,13 +56,20 @@ const blocks = (...sizes: [number, number][]): number[] =>
 const index = indexOf(blocks([20, 100], [20, 200], [20, 150]));
 const inNewestMonth = ratesIn(59, "3.0000");
 
-const input = (today: string, over: Partial<ExchangeRateValuationInput> = {}) => ({
-  rates: [...inNewestMonth, observation(`${monthOf(60)}-05`, today)],
-  realIndex: index,
-  interest: null,
-  at: END,
-  ...over,
-});
+// Read at the instant of the newest rate unless a test says otherwise.
+const input = (
+  today: string,
+  over: Partial<ExchangeRateValuationInput> = {},
+): ExchangeRateValuationInput => {
+  const rates = over.rates ?? [...inNewestMonth, observation(`${monthOf(60)}-05`, today)];
+  return {
+    realIndex: index,
+    interest: null,
+    at: rates.at(-1)?.asOf ?? `${monthOf(60)}-10T00:00:00.000Z`,
+    ...over,
+    rates,
+  };
+};
 
 function value(given: ExchangeRateValuationInput): ExchangeRateValuation {
   const result = computeExchangeRateValuation(given, provenanceBase);
@@ -145,7 +157,7 @@ describe("exchangeRateValuation: today against the real rate", () => {
         rates: [...ratesIn(months - 1, "3.0000"), observation(`${monthOf(months)}-05`, "3.5000")],
         realIndex: indexOf(blocks([months - 100, 200], [100, 100])),
         interest: null,
-        at: END,
+        at: `${monthOf(months)}-05T16:00:00.000Z`,
       });
     expect(longer(119).recent).toBeNull();
     expect(longer(120).recent).toEqual(longer(120).all);
@@ -194,6 +206,48 @@ describe("exchangeRateValuation: too short a series", () => {
     const realIndex = index.slice(1);
     expect(missingOf(input("3.5", { realIndex }))).toBe("too_few_months");
   });
+});
+
+describe("exchangeRateValuation: stale figures", () => {
+  const latest = `${monthOf(60)}-05`;
+  const at = (days: number) => `${daysAfter(latest, days)}T12:00:00.000Z`;
+  const interest = (domestic: string, foreign: string) => ({
+    domestic: { date: domestic, annualRate: decimalString("0.1365") },
+    foreign: { date: foreign, annualRate: decimalString("0.0414") },
+  });
+
+  it("still reads a PTAX 15 days older than `at`", () => {
+    const reading = value(input("3.5", { at: at(15), interest: interest(at(0), at(0)) }));
+    expect(reading.missing).toBeNull();
+    expect(reading.real).not.toBeNull();
+    expect(reading.interest).not.toBeNull();
+  });
+
+  it("says nothing about today with a PTAX 16 days old", () => {
+    const fresh = daysAfter(latest, 16);
+    const reading = value(input("3.5", { at: at(16), interest: interest(fresh, fresh) }));
+    expect(reading).toMatchObject({
+      date: latest,
+      rate: "3.5000",
+      real: null,
+      missing: "rate_too_old",
+      interest: null,
+    });
+  });
+
+  it.each(["domestic", "foreign"] as const)(
+    "prices the break-even with a %s rate 15 days old and not 16",
+    (side) => {
+      const read = (age: number) => {
+        const given = interest(latest, latest);
+        given[side].date = daysAfter(latest, -age);
+        return value(input("3.5", { interest: given }));
+      };
+      expect(read(15).interest).not.toBeNull();
+      expect(read(16).interest).toBeNull();
+      expect(read(16).real).not.toBeNull();
+    },
+  );
 });
 
 describe("exchangeRateValuation: errors", () => {
@@ -250,7 +304,7 @@ describe("exchangeRateValuation: invariants", () => {
     ],
     realIndex: indexOf(values.map((v) => v * indexFactor)),
     interest: null,
-    at: END,
+    at: `${monthOf(values.length)}-05T16:00:00.000Z`,
   });
 
   const factor = fc.integer({ min: 2, max: 9 });

@@ -102,13 +102,14 @@ export function lowestSentence({ lowest }: RealReading): string {
   return labels.chart.lowest(formatPriceBRL(lowest.value), formatMonth(lowest.month));
 }
 
-export function chartTitle({ indexMonth }: RealReading): string {
-  return labels.chart.title(formatMonth(indexMonth));
+export function chartNote({ indexMonth }: RealReading): string {
+  return labels.chart.note(formatMonth(indexMonth));
 }
 
 export function chartDescription(reading: RealReading): string {
   return [
-    `${chartTitle(reading)}.`,
+    `${labels.chart.title}.`,
+    chartNote(reading),
     `${verdictSentence(reading)}.`,
     sinceStartSentence(reading),
     highestSentence(reading),
@@ -116,8 +117,18 @@ export function chartDescription(reading: RealReading): string {
   ].join(" ");
 }
 
-export function missingValuationSentence(gap: ExchangeRateValuationGap | null): string {
-  return gap === null ? labels.unavailable : labels.missing[gap];
+export function lagSentence({ indexMonth }: RealReading): string {
+  const { low, high } = dollarRecord.indexLagAverage;
+  return labels.how.lag(formatMonth(indexMonth), low, high);
+}
+
+export function missingValuationSentence(
+  gap: ExchangeRateValuationGap | null,
+  date: string | null,
+): string {
+  if (gap === null) return labels.unavailable;
+  if (gap !== "rate_too_old") return labels.missing[gap];
+  return date ? labels.rateTooOld(formatSessionDate(date)) : labels.unavailable;
 }
 
 function breakEvenSentence(
@@ -149,37 +160,58 @@ export function interestSentences(
   };
 }
 
-// The record of ADR-0104 in fixed words, one paragraph per finding.
-export function dollarRecordParagraphs(breakEvenMonths: number): string[][] {
+// The record of ADR-0104 in fixed words, one sentence per finding.
+export function dollarRecordSentences(): {
+  notAboutToFall: string;
+  followed: string;
+  chance: string;
+  lasting: string;
+  againstCdi: string;
+  use: string;
+} {
   const { followed, lasting, againstCdi } = dollarRecord;
   const words = labels.record;
   const { expensive, middle, cheap } = followed.higherAfter;
-  return [
-    [
-      words.notAboutToFall,
-      words.followed(followed.fromYear, followed.toYear, breakEvenMonths, expensive, middle, cheap),
-      words.chance,
-    ],
-    [
-      words.lasting(
-        formatMonth(lasting.from),
-        formatMonth(lasting.to),
-        lasting.expensiveMonths,
-        lasting.months,
-      ),
-    ],
-    [
-      words.againstCdi(
-        againstCdi.fromYear,
-        againstCdi.toYear,
-        againstCdi.dollarWonShare,
-        breakEvenMonths,
-        againstCdi.cluster.fromYear,
-        againstCdi.cluster.toYear,
-      ),
-    ],
-    [words.use],
-  ];
+  return {
+    notAboutToFall: words.notAboutToFall,
+    followed: words.followed(
+      followed.fromYear,
+      followed.toYear,
+      followed.months,
+      expensive,
+      middle,
+      cheap,
+    ),
+    chance: words.chance,
+    lasting: words.lasting(
+      formatMonth(lasting.from),
+      formatMonth(lasting.to),
+      lasting.expensiveMonths,
+      lasting.months,
+    ),
+    againstCdi: words.againstCdi(
+      againstCdi.fromYear,
+      againstCdi.toYear,
+      againstCdi.dollarWonShare,
+      againstCdi.months,
+      againstCdi.cluster.fromYear,
+      againstCdi.cluster.toYear,
+    ),
+    use: words.use,
+  };
+}
+
+// The `followed` sentence as the screen sets it: one row per verdict.
+export function followedRows(): { lead: string; rows: { label: string; value: string }[] } {
+  const { fromYear, toYear, months, higherAfter } = dollarRecord.followed;
+  const words = labels.record;
+  return {
+    lead: words.followedLead(months, fromYear, toYear),
+    rows: (["expensive", "middle", "cheap"] as const).map((verdict) => ({
+      label: words.after[verdict],
+      value: higherAfter[verdict],
+    })),
+  };
 }
 
 export function valuationHowSentences({
@@ -189,7 +221,7 @@ export function valuationHowSentences({
   const words = labels.how;
   return [
     words.index,
-    ...(real ? [words.lag(formatMonth(real.indexMonth), dollarRecord.indexLagAverageError)] : []),
+    ...(real ? [lagSentence(real)] : []),
     words.thirds,
     words.since(formatMonth(thresholds.since)),
     words.foreignRate,

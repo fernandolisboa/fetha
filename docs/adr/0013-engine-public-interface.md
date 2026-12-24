@@ -1954,6 +1954,7 @@ export const exchangeRateValuationThresholds = {
   verdictThirds: { cheap: 1, expensive: 2 },
   maximumMonthsBehind: 6,
   minimumRatesInMonth: 15,
+  maximumRateAgeDays: 15,
   breakEvenMonths: 12,
 } as const;
 export type ExchangeRateValuationThresholds = typeof exchangeRateValuationThresholds;
@@ -1966,9 +1967,15 @@ export const exchangeRateVerdicts = [
 ] as const satisfies readonly ExchangeRateVerdict[];
 
 export type ExchangeRateValuationGap =
-  "no_rate" | "no_index" | "index_too_old" | "index_month_without_rates" | "too_few_months";
+  | "no_rate"
+  | "rate_too_old"
+  | "no_index"
+  | "index_too_old"
+  | "index_month_without_rates"
+  | "too_few_months";
 export const exchangeRateValuationGaps = [
   "no_rate",
+  "rate_too_old",
   "no_index",
   "index_too_old",
   "index_month_without_rates",
@@ -4926,7 +4933,10 @@ One more method, so the twenty-four become twenty-five:
   12 months of dollars, invested at the US overnight rate or idle, pay what the CDI pays. It takes no
   `MarketView`, so its provenance carries no `dataVersion` or `datasetNotes` and `truncated` is empty.
   A series too short is a reading with `missing` saying why, not an error. The index has no publication
-  instant, so a reader looking at the past cuts it itself.
+  instant, so a reader looking at the past cuts it itself. A figure more than `maximumRateAgeDays`
+  (15) calendar days older than the date of `at` is not used: a latest PTAX that old gives
+  `real: null`, `missing: "rate_too_old"` and `interest: null`, and either interest rate that old
+  gives `interest: null`.
 
 New types: `ExchangeRateValuationInput`, `ExchangeRateValuation`, `ExchangeRateStanding`,
 `ExchangeRateBreakEven`, `MonthlyValue`, `DatedRate`; the const `exchangeRateValuationThresholds`

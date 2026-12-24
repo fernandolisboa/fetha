@@ -26,6 +26,7 @@ declare const console: { log(text: string): void };
 const files = process.env.VALUATION_STUDY_FILES?.split(",") ?? [];
 
 const PUBLICATION_LAG_MONTHS = 3;
+const INDEX_LAGS = [2, 3, 4, 5, 6] as const;
 const CARRY_ERROR_SINCE = "1999-06";
 const RECENT_STRETCH = "2017-01";
 const LASTING_FROM = "2019-08";
@@ -162,11 +163,14 @@ function carryErrors(data: Data, readings: readonly Reading[]): string[] {
     const ptax = sums.get(month);
     return value && ptax ? value / (ptax.sum / ptax.count) : null;
   };
-  const errors = readings.flatMap(({ month, date, valuation }) => {
-    const cut = perDollar(addMonths(month, -PUBLICATION_LAG_MONTHS));
+  const errorAt = (month: string, lag: number): number | null => {
+    const cut = perDollar(addMonths(month, -lag));
     const own = perDollar(month);
-    if (month < CARRY_ERROR_SINCE || cut === null || own === null) return [];
-    const error = cut / own - 1;
+    return month < CARRY_ERROR_SINCE || cut === null || own === null ? null : cut / own - 1;
+  };
+  const errors = readings.flatMap(({ month, date, valuation }) => {
+    const error = errorAt(month, PUBLICATION_LAG_MONTHS);
+    if (error === null) return [];
     const ownReal = valuationAt(data, date, month).real;
     const first = valuation.real?.points[0];
     if (first && ownReal?.points[0]) {
@@ -175,7 +179,7 @@ function carryErrors(data: Data, readings: readonly Reading[]): string[] {
     }
     return [{ month, error }];
   });
-  const rowOf = (name: string, sample: typeof errors): string => {
+  const rowOf = (name: string | number, sample: typeof errors): string => {
     const worst = sample.reduce((a, b) => (Math.abs(b.error) > Math.abs(a.error) ? b : a));
     return row([
       name,
@@ -186,8 +190,18 @@ function carryErrors(data: Data, readings: readonly Reading[]): string[] {
     ]);
   };
   const names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  const columns = ["months", "mean %", "rms %", "largest absolute %"];
+  const byLag = INDEX_LAGS.map((lag) =>
+    rowOf(
+      lag,
+      readings.flatMap(({ month }) => {
+        const error = errorAt(month, lag);
+        return error === null ? [] : [{ month, error }];
+      }),
+    ),
+  );
   return [
-    ...header(["month", "months", "mean %", "rms %", "largest absolute %"]),
+    ...header(["month", ...columns]),
     rowOf("all", errors),
     ...names.map((name, i) =>
       rowOf(
@@ -195,6 +209,9 @@ function carryErrors(data: Data, readings: readonly Reading[]): string[] {
         errors.filter((e) => Number(e.month.slice(5, 7)) === i + 1),
       ),
     ),
+    "",
+    ...header(["months of lag", ...columns]),
+    ...byLag,
   ];
 }
 
@@ -420,7 +437,7 @@ describe.skipIf(files.length === 0)("the dollar against its real rate since 1999
     const readings = readingsOf(data);
     print("Reading today", today(data));
     print(
-      "1. Error of carrying an index three months old, since 1999-06",
+      "1. Error of carrying an index three months old, and at each lag, since 1999-06",
       carryErrors(data, readings),
     );
     print("2. What the PTAX did after each verdict", byVerdict(data, readings));

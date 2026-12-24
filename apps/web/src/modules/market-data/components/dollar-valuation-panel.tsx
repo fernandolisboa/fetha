@@ -11,8 +11,9 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { newYorkFedNotice } from "../dollar-record";
 import {
   chartDescription,
-  chartTitle,
-  dollarRecordParagraphs,
+  chartNote,
+  dollarRecordSentences,
+  followedRows,
   highestSentence,
   interestSentences,
   lowestSentence,
@@ -41,7 +42,10 @@ function Standing({ real }: { real: RealReading }) {
   const recent = recentSentence(real, "relative");
   return (
     <div className="flex max-w-[72ch] flex-col gap-1.5 text-pretty">
-      <p className="text-[15px] font-medium">{verdictSentence(real)}</p>
+      <div>
+        <p className="text-[15px] font-medium">{verdictSentence(real)}</p>
+        <p className="text-muted-foreground text-xs">{labels.notADirection}</p>
+      </div>
       <p>{keepCurrencyTogether(sinceStartSentence(real))}</p>
       {recent && <p>{recent}</p>}
     </div>
@@ -51,7 +55,10 @@ function Standing({ real }: { real: RealReading }) {
 function History({ real, date, rate }: { real: RealReading; date: string; rate: DecimalString }) {
   return (
     <div className="border-line-soft flex flex-col gap-2 border-t pt-3">
-      <h3 className="text-muted-foreground text-xs font-medium">{chartTitle(real)}</h3>
+      <div>
+        <h3 className="text-muted-foreground text-xs font-medium">{labels.chart.title}</h3>
+        <p className="text-muted-foreground text-xs">{chartNote(real)}</p>
+      </div>
       <DollarValueChart
         points={real.points}
         average={real.all.average}
@@ -84,8 +91,48 @@ function AgainstCdi({ valuation }: { valuation: ExchangeRateValuation }) {
   );
 }
 
-function How({ valuation }: { valuation: ExchangeRateValuation }) {
+function Record() {
+  const said = dollarRecordSentences();
+  const { lead, rows } = followedRows();
+  return (
+    <>
+      <p className="font-medium">{said.notAboutToFall}</p>
+      <p>{lead}</p>
+      <dl className="flex max-w-xs flex-col">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="border-line-soft flex justify-between gap-4 border-b py-1"
+          >
+            <dt className="text-muted-foreground">{row.label}</dt>
+            <dd className="font-mono tabular-nums">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>{said.chance}</p>
+      <p>{said.lasting}</p>
+      <p>{said.againstCdi}</p>
+    </>
+  );
+}
+
+function Notice() {
   const { beforeDomain, domain, url, afterDomain } = newYorkFedNotice;
+  return (
+    <p className="text-faint max-w-[72ch] text-xs">
+      {labels.notice.preface}{" "}
+      <span lang="en">
+        {beforeDomain}
+        <a href={url} target="_blank" rel="noopener noreferrer" className="underline">
+          {domain}
+        </a>
+        {afterDomain}
+      </span>
+    </p>
+  );
+}
+
+function How({ valuation }: { valuation: ExchangeRateValuation }) {
   return (
     <Collapsible className="border-line-soft flex flex-col gap-2 border-t pt-2">
       <CollapsibleTrigger
@@ -105,19 +152,6 @@ function How({ valuation }: { valuation: ExchangeRateValuation }) {
         {valuationHowSentences(valuation).map((sentence) => (
           <p key={sentence}>{sentence}</p>
         ))}
-        <p>{labels.notice.preface}</p>
-        <p lang="en">
-          {beforeDomain}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary underline underline-offset-4"
-          >
-            {domain}
-          </a>
-          {afterDomain}
-        </p>
       </CollapsibleContent>
     </Collapsible>
   );
@@ -127,7 +161,7 @@ export function DollarValuationPanel({ valuation }: { valuation: ExchangeRateVal
   if (!valuation) {
     return <p className="text-muted-foreground text-sm">{labels.unavailable}</p>;
   }
-  const { date, rate, real, missing, thresholds } = valuation;
+  const { date, rate, real, missing, interest } = valuation;
   return (
     <div className="@container flex flex-col gap-3 text-[13px]">
       {real && date && rate ? (
@@ -136,19 +170,20 @@ export function DollarValuationPanel({ valuation }: { valuation: ExchangeRateVal
           <History real={real} date={date} rate={rate} />
         </>
       ) : (
-        <p className="text-muted-foreground">{missingValuationSentence(missing)}</p>
+        <p className="text-muted-foreground">{missingValuationSentence(missing, date)}</p>
       )}
       <div className="grid grid-cols-1 items-start gap-3 @2xl:grid-cols-2 @2xl:gap-x-6">
-        <Section title={labels.interest.title}>
-          <AgainstCdi valuation={valuation} />
-        </Section>
+        {missing !== "rate_too_old" && (
+          <Section title={labels.interest.title}>
+            <AgainstCdi valuation={valuation} />
+          </Section>
+        )}
         <Section title={labels.record.title}>
-          {dollarRecordParagraphs(thresholds.breakEvenMonths).map((sentences) => (
-            <p key={sentences[0]}>{sentences.join(" ")}</p>
-          ))}
+          <Record />
         </Section>
       </div>
       <How valuation={valuation} />
+      {interest && <Notice />}
     </div>
   );
 }

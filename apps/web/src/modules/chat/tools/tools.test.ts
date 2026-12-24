@@ -1451,8 +1451,9 @@ describe("read_exchange_rate's valuation of the dollar", () => {
       "Caro em relação ao próprio histórico",
       "85% dos meses desde janeiro de 1999",
       "De outubro de 2016 a setembro de 2026, também",
-      "A média de janeiro de 1999 a setembro de 2026, em dinheiro de setembro de 2026, é R$ 4,41.",
-      "Mais alto: R$ 7,39 em outubro de 2002.",
+      "A média de janeiro de 1999 a setembro de 2026, a preços de setembro de 2026, é R$ 4,41.",
+      "Mais alto, corrigido: R$ 7,39 em outubro de 2002.",
+      "o que faz o dólar parecer um pouco mais caro, em média de 1% a 2%.",
       "Para empatar, o dólar precisa subir 8,98% e chegar a R$ 6,16.",
       "Pelas taxas de 22/12/2026",
       "Caro não quer dizer que vai cair.",
@@ -1488,6 +1489,21 @@ describe("read_exchange_rate's valuation of the dollar", () => {
 
     market.readDollarValuation.mockResolvedValue(null);
     expect((await read("USDBRL")).valuation).toBe("Não foi possível fazer essa conta agora.");
+  });
+
+  it("gives no break-even and no lag sentence when the PTAX is too old", async () => {
+    market.readDollarValuation.mockResolvedValue({
+      ...dollarValuation,
+      real: null,
+      interest: null,
+      missing: "rate_too_old",
+    });
+
+    const said = JSON.stringify((await read("USDBRL")).valuation);
+
+    expect(said).toContain("antiga demais para dizer se o dólar está caro hoje.");
+    expect(said).not.toContain("Sem as taxas de juros");
+    expect(said).not.toContain("ainda não entra na conta");
   });
 
   it("is of the dollar only, and reads nothing for the euro", async () => {

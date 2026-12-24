@@ -4,9 +4,10 @@ import type { ExchangeRateValuation } from "@fetha/engine";
 import { formatSessionDate } from "@/lib/format/date-time";
 import {
   averageSentence,
-  dollarRecordParagraphs,
+  dollarRecordSentences,
   highestSentence,
   interestSentences,
+  lagSentence,
   lowestSentence,
   marketDataStrings,
   missingValuationSentence,
@@ -20,8 +21,8 @@ const DOLLAR_ONLY = "A Fetha mede se uma moeda está cara ou barata só para o d
 
 const labels = marketDataStrings.ptBR.exchangeRate.valuation;
 
-function comparisonFacts({ real, missing }: ExchangeRateValuation): AnalysisFacts {
-  if (!real) return { comparison: missingValuationSentence(missing) };
+function comparisonFacts({ real, missing, date }: ExchangeRateValuation): AnalysisFacts {
+  if (!real) return { comparison: missingValuationSentence(missing, date) };
   return {
     verdict: verdictSentence(real),
     basis: labels.basis,
@@ -33,6 +34,7 @@ function comparisonFacts({ real, missing }: ExchangeRateValuation): AnalysisFact
     }),
     highest: highestSentence(real),
     lowest: lowestSentence(real),
+    indexLag: lagSentence(real),
   };
 }
 
@@ -43,15 +45,18 @@ export function exchangeRateValuationFacts(
 ): AnalysisFacts {
   if (pair !== "USDBRL") return { valuation: DOLLAR_ONLY };
   if (!valuation) return { valuation: labels.unavailable };
-  const { date, interest, thresholds } = valuation;
+  const { date, interest, missing, thresholds } = valuation;
   const said = interest ? interestSentences(interest, thresholds.breakEvenMonths) : null;
 
   return {
     valuation: {
       ...(date && { priceOf: labels.subtitle(formatSessionDate(date)) }),
       ...comparisonFacts(valuation),
-      againstCdi: said ? Object.values(said) : labels.interest.missing,
-      record: dollarRecordParagraphs(thresholds.breakEvenMonths).flat(),
+      // With a PTAX too old there is nothing to price, and the comparison already says so.
+      ...(missing !== "rate_too_old" && {
+        againstCdi: said ? Object.values(said) : labels.interest.missing,
+      }),
+      record: Object.values(dollarRecordSentences()),
     },
   };
 }

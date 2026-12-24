@@ -12,13 +12,6 @@ import {
 import type { ExchangeRateRow } from "./repositories/exchange-rate-repository";
 import { latestMacroPointAtOrBefore } from "./repositories/macro-repository";
 
-// A rate older than this would price a break-even nobody can get today.
-const MAXIMUM_RATE_AGE_DAYS = 15;
-const DAY_MS = 86_400_000;
-
-const isFresh = (date: string, today: string): boolean =>
-  (Date.parse(today) - Date.parse(date)) / DAY_MS <= MAXIMUM_RATE_AGE_DAYS;
-
 async function currentInterest(
   db: Database,
   now: Date,
@@ -28,7 +21,7 @@ async function currentInterest(
     latestMacroPointAtOrBefore(db, "cdi", now),
     latestUsOvernightRate(db, today),
   ]);
-  if (!cdi || !foreign || !isFresh(cdi.date, today) || !isFresh(foreign.date, today)) return null;
+  if (!cdi || !foreign) return null;
   return {
     domestic: {
       date: sessionDateSchema.parse(cdi.date),
