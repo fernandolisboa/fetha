@@ -93,7 +93,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.22.0";
+export const ENGINE_VERSION = "0.23.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -1038,6 +1038,7 @@ export const chartReadingThresholds = {
   figureConfirmationSessions: 20,
   figureHoldingSessions: 20,
   priceJumpRatio: "0.7",
+  priceJumpInterruptRatio: "0.2",
   priceJumpRangeSessions: 20,
   requiredSessions: 175,
 } as const;
@@ -1082,9 +1083,11 @@ export type ChartFigure = {
 
 // A session that opened far from the previous close: `ratio` is that open over that close.
 // `interrupts` when nothing is read across it, a missing corporate-action factor (ADR-0052) being
-// the likelier explanation; false when the session also traded over a wider range than any of the
-// `priceJumpRangeSessions` before it, which a change of scale does not cause and a collapse does. Without a candle on
-// each of those sessions there is nothing to tell them apart by, and it interrupts.
+// the likelier explanation. A gap at or beyond `priceJumpInterruptRatio`, or its inverse, always
+// interrupts (ADR-0094). Below that, false when the session also traded over a wider range than any
+// of the `priceJumpRangeSessions` before it, which a change of scale does not cause and a collapse
+// does; without a candle on each of those sessions there is nothing to tell them apart by, and it
+// interrupts.
 export type ChartPriceJump = {
   ticker: Ticker;
   session: SessionDate;
@@ -4945,3 +4948,17 @@ New types: `ExchangeRateValuationInput`, `ExchangeRateValuation`, `ExchangeRateS
 `ExchangeRateValuationGap`/`exchangeRateValuationGaps`. Rates and values in reais carry four decimal
 places, shares and distances four, changes and annual rates six. Nothing checkpointed or persisted
 changes shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: a gap of 5 times or more always interrupts; `ENGINE_VERSION` bumped to `0.23.0` (2026-12-24, #502, see ADR-0094)
+
+`chartReadingThresholds` gains `priceJumpInterruptRatio` (`"0.2"`): a price jump whose open is at or
+below that share of the previous close, or at or above its inverse, has `interrupts: true` whatever
+the session's range. No method and no type is added or removed. The values of `chartReadings`,
+`chartReadingOutcomes`, `relativeStrength` and `expectedRange` change for a series with such a gap
+that the range rule had read as a move, and all but `expectedRange` are persisted by `apps/web` with
+their `engineVersion`, so, as in the #484 addendum, the version moves from `"0.22.0"` to `"0.23.0"`:
+a stored reading made under the old rule can be told from one made under the new.
+In B3's COTAHIST from 1998 to 2026 the range rule read 78 gaps of 5 times or more as moves, all on a
+new distribution number, and none without one (ADR-0094). The bump policy covers a change of value in
+any persisted engine artifact that carries `engineVersion`, not only a change of shape, and a backtest
+paused across the deploy restarts.

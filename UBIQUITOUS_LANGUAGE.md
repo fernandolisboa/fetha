@@ -926,8 +926,10 @@ _Avoid_: win rate, accuracy, score (a decision's), performance
 
 **Price jump** (pt-BR: _Salto de preço_):
 A session that opens at 70% or less of the previous close, or the inverse. Read as a missing
-corporate-action factor, which no chart reading or outcome spans, unless the session also ranged
-wider than the 20 before it: then it is a move of the market.
+corporate-action factor, which no chart reading, outcome or ranking spans, unless the session also
+ranged wider than the 20 before it: then it is a move of the market. A price jump to 5 times the
+previous close or more, or to 1/5 of it or less, is always read as a missing factor, whatever the
+range (ADR-0094): B3's files from 1998 to 2026 never put the range rule to a real one.
 _Avoid_: gap (any distance between a close and the next open)
 
 **Expected range** (pt-BR: _Faixa esperada_):
