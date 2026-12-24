@@ -216,6 +216,29 @@ export const exchangeRates = pgTable(
   (table) => [primaryKey({ columns: [table.pair, table.date] })],
 );
 
+export const exchangeRateContextSeriesValues = ["usd_real_index", "us_overnight_rate"] as const;
+export type ExchangeRateContextSeries = (typeof exchangeRateContextSeriesValues)[number];
+
+// What the dollar page reads beside the PTAX (#498): Bacen's monthly real index of the dollar,
+// dated the first day of its month, and the New York Fed's effective federal funds rate as a
+// fraction. Shared reference data.
+export const exchangeRateContext = pgTable(
+  "exchange_rate_context",
+  {
+    series: text("series").$type<ExchangeRateContextSeries>().notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    value: numeric("value", { precision: 18, scale: 8 }).notNull(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.series, table.date] }),
+    check(
+      "exchange_rate_context_series_check",
+      sql`${table.series} in (${sql.raw(exchangeRateContextSeriesValues.map((series) => `'${series}'`).join(", "))})`,
+    ),
+  ],
+);
+
 export const companyFilingCategoryValues = filingCategories;
 export type CompanyFilingCategory = (typeof companyFilingCategoryValues)[number];
 
@@ -391,6 +414,7 @@ export const ingestionSourceValues = [
   "indexes",
   "cvm_fundamentals",
   "proventos",
+  "exchange_rate_context",
 ] as const;
 export type IngestionSource = (typeof ingestionSourceValues)[number];
 

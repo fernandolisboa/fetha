@@ -1,0 +1,49 @@
+{
+  "subject": {
+    "kind": "exchange_rate",
+    "ticker": "USDBRL",
+    "underlying": "USDBRL"
+  },
+  "today": "23/12/2026",
+  "newestClose": "22/12/2026",
+  "history": [],
+  "question": "O dólar está caro?",
+  "toolFacts": [
+    {
+      "pair": "USD/BRL",
+      "rateKind": "PTAX de venda, taxa de referência do Banco Central; não é um fechamento de mercado",
+      "latest": {
+        "date": "23/12/2026",
+        "rate": "R$ 5,6568"
+      },
+      "valuation": {
+        "priceOf": "Pela PTAX de 23/12/2026",
+        "verdict": "Caro em relação ao próprio histórico",
+        "basis": "Descontada a inflação do Brasil e dos Estados Unidos",
+        "sinceTheRealFloated": "O dólar está mais alto que em 85% dos meses desde janeiro de 1999 e 28% acima da média desse período.",
+        "averageSinceThen": "A média de janeiro de 1999 a setembro de 2026, a preços de setembro de 2026, é R$ 4,41.",
+        "laterPeriod": "De outubro de 2016 a setembro de 2026, também: mais alto que em 76% dos meses e 12% acima da média.",
+        "laterPeriodAverage": "A média de outubro de 2016 a setembro de 2026, a preços de setembro de 2026, é R$ 5,03.",
+        "highest": "Mais alto, corrigido: R$ 8,13 em outubro de 2002.",
+        "lowest": "Mais baixo, corrigido: R$ 2,43 em julho de 2011.",
+        "indexLag": "A inflação depois de setembro de 2026 ainda não entra na conta, o que faz o dólar parecer um pouco mais caro, em média de 1% a 2%.",
+        "againstCdi": [
+          "Em 12 meses, o CDI paga 13,65% e o dólar aplicado nos Estados Unidos paga 4,29%.",
+          "Para empatar, o dólar precisa subir 8,98% e chegar a R$ 6,16.",
+          "Dólar parado, sem render nada, precisa subir 13,65% e chegar a R$ 6,43.",
+          "Pelas taxas de 22/12/2026, supondo que não mudem.",
+          "Sem contar impostos, taxas nem a diferença entre compra e venda."
+        ],
+        "record": [
+          "Caro não quer dizer que vai cair.",
+          "Medimos mês a mês, de 2004 a 2026: 12 meses depois de estar caro, o dólar tinha subido em 43% das vezes; depois de estar no meio, em 69%; depois de estar barato, em 47%.",
+          "São poucos períodos, e essas diferenças podem ser acaso.",
+          "Ele pode ficar caro por anos: de agosto de 2019 a novembro de 2026, estava caro no fim de 85 dos 88 meses.",
+          "De 1999 a 2026, o dólar aplicado nos Estados Unidos rendeu mais que o CDI em 38% dos períodos de 12 meses, e essas vezes vieram agrupadas, como de 2011 a 2014.",
+          "Use para saber onde o dólar está, não para adivinhar para onde vai."
+        ]
+      }
+    }
+  ],
+  "reply": "Pela PTAX de 23/12/2026, a R$ 5,6568, o dólar está caro em relação ao próprio histórico. Descontada a inflação do Brasil e dos Estados Unidos, está mais alto que em 85% dos meses desde janeiro de 1999 e 28% acima da média desse período. Essa média é de R$ 4,41, a preços de setembro de 2026. De outubro de 2016 a setembro de 2026, o retrato é o mesmo: mais alto que em 76% dos meses e 12% acima da média.\n\nCaro não quer dizer que vai cair. O que medimos, mês a mês, de 2004 a 2026: 12 meses depois de estar caro, o dólar tinha subido em 43% das vezes; depois de estar no meio, em 69%; depois de estar barato, em 47%. São poucos períodos, e essas diferenças podem ser acaso. E ele pode ficar caro por anos: de agosto de 2019 a novembro de 2026, estava caro no fim de 85 dos 88 meses.\n\nPara comparar com o CDI: ele paga 13,65% e o dólar aplicado nos Estados Unidos paga 4,29%. Para empatar, o dólar precisa subir 8,98% e chegar a R$ 6,16, pelas taxas de 22/12/2026, supondo que não mudem, sem contar impostos, taxas nem a diferença entre compra e venda. Isso é uma conta, não uma previsão, e a média não é um preço que ele deva buscar."
+}

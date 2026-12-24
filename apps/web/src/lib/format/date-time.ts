@@ -54,3 +54,14 @@ export function formatSessionMonth(session: string): string {
   const label = SHORT_MONTHS_PT_BR[Number(month) - 1] ?? month;
   return `${label}/${year}`;
 }
+
+const monthFormatter = new Intl.DateTimeFormat("pt-BR", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+// "setembro de 2026", from any date or month string, never shifted across time zones.
+export function formatMonth(date: string): string {
+  return monthFormatter.format(new Date(`${date.slice(0, 7)}-01T00:00:00Z`));
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { indicatorKinds, techniqueState } from "@fetha/contracts";
 import { chartReadingKinds } from "@fetha/engine";
 
+import { dollarRecord } from "@/modules/market-data";
 import { relativeStrengthRecord } from "@/modules/relative-strength";
 
 import { getLesson } from "./catalog";
@@ -104,6 +105,23 @@ describe("the relative strength technique", () => {
 
     for (const figure of [edge, strongestBeatShare, fromYear, toYear, ...failureYears]) {
       expect(text).toContain(String(figure));
+    }
+  });
+});
+
+describe("the real exchange rate technique", () => {
+  const technique = techniques.find(({ id }) => id === "real-exchange-rate");
+
+  it("is computed, on the dollar page and in the chat", () => {
+    expect(technique && techniqueState(technique)).toBe("computed");
+    expect(technique?.where?.pt).toBe("Página do dólar e chat");
+  });
+
+  it.each(["en", "pt"] as const)("quotes the same record as the screens, in %s", (locale) => {
+    const { fromYear, toYear, higherAfter } = dollarRecord.followed;
+
+    for (const figure of [fromYear, toYear, ...Object.values(higherAfter)]) {
+      expect(technique?.evidence[locale]).toContain(String(figure));
     }
   });
 });

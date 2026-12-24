@@ -67,3 +67,8 @@ sessions and closes.
 Moving averages, left out above, are read over the published rates, never over a candle:
 `read_exchange_rate` also gives the latest rate's averages, trend, supports and resistances with
 their record. See docs/adr/0101.
+
+## Amendment (2026-12-23, ADR-0104)
+
+For USDBRL, `read_exchange_rate` also says whether the dollar is expensive against its own past and how much it must
+rise in 12 months to tie with the CDI, with their record. See docs/adr/0104.

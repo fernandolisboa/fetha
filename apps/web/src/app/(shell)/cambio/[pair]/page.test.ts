@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const chart = vi.hoisted(() => vi.fn<(props: Record<string, unknown>) => null>(() => null));
 const readExchangeRates = vi.hoisted(() => vi.fn());
+const readDollarValuation = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 const loadSessionsAhead = vi.hoisted(() =>
   vi.fn(() => Promise.resolve({ ahead: [] as string[], outdatedFrom: null })),
 );
@@ -25,6 +26,8 @@ vi.mock("@/modules/market-data", async () => ({
   t: (await vi.importActual<{ t: unknown }>("@/modules/market-data/strings")).t,
   ...(await vi.importActual("@/modules/market-data/components/exchange-rate-reading-panel")),
   ...(await vi.importActual("@/modules/market-data/components/expected-range-panel")),
+  ...(await vi.importActual("@/modules/market-data/components/dollar-valuation-panel")),
+  readDollarValuation,
   ...(await vi.importActual("@/modules/market-data/expected-range-sentences")),
   ...(await vi.importActual("@/modules/market-data/expected-range")),
   loadSessionsAhead,
@@ -156,6 +159,26 @@ describe("the reading of an exchange-rate page", () => {
       expect(html).toContain(said);
     }
     expect(chart.mock.lastCall?.[0]?.expected).toMatchObject({ lines: { length: 4 } });
+  });
+
+  it("asks whether the dollar is expensive under its chart, before the expected range", async () => {
+    stored(300);
+
+    const html = await render("USDBRL");
+
+    expect(readDollarValuation).toHaveBeenCalledOnce();
+    expect(html).toContain("Não foi possível fazer essa conta agora.");
+    expect(html.indexOf("O dólar está caro?")).toBeGreaterThan(-1);
+    expect(html.indexOf("O dólar está caro?")).toBeLessThan(html.indexOf("Faixa esperada"));
+  });
+
+  it("reads and shows nothing of it for the euro", async () => {
+    stored(300, "EURBRL");
+
+    const html = await render("EURBRL");
+
+    expect(readDollarValuation).not.toHaveBeenCalled();
+    expect(html).not.toContain("O dólar está caro?");
   });
 
   it("says what is missing on a series too short for levels", async () => {

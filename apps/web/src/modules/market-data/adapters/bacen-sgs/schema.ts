@@ -58,3 +58,6 @@ export const ptaxSgsCodes = {
   USDBRL: 1,
   EURBRL: 21619,
 } as const satisfies Record<ExchangeRatePair, number>;
+
+// SGS 11753: Bacen's monthly real index of the dollar (PTAX average x US CPI / IPCA).
+export const REAL_DOLLAR_INDEX_SGS_CODE = 11753;

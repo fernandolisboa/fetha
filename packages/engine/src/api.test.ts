@@ -101,6 +101,7 @@ import {
   type EngineErrorCode,
   type Evaluation,
   type ExchangeRateReading,
+  type ExchangeRateValuation,
   type EvaluationOutcome,
   type EvaluationReason,
   type ExerciseStyle,
@@ -173,7 +174,7 @@ describe("engine public interface", () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it("exposes exactly the twenty-four frozen methods (ADR-0103 adds relativeStrength, ADR-0102 expectedRange, ADR-0101 exchangeRateReading, ADR-0094 the chart readings, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
+  it("exposes exactly the twenty-five frozen methods (ADR-0104 adds exchangeRateValuation, ADR-0103 adds relativeStrength, ADR-0102 expectedRange, ADR-0101 exchangeRateReading, ADR-0094 the chart readings, ADR-0088 adds three forex methods, ADR-0089 the forex backtest, ADR-0087 company fundamentals and their ranking, ADR-0086 proposeRebalance, ADR-0085 fillAt)", () => {
     expectTypeOf<EngineMethod>().toEqualTypeOf<
       | "capabilities"
       | "dataWindow"
@@ -198,6 +199,7 @@ describe("engine public interface", () => {
       | "companyFundamentals"
       | "rankCompanies"
       | "exchangeRateReading"
+      | "exchangeRateValuation"
       | "fillAt"
     >();
   });
@@ -249,6 +251,9 @@ describe("engine public interface", () => {
     >();
     expectTypeOf<ReturnType<Engine["exchangeRateReading"]>>().toEqualTypeOf<
       Promise<Result<ExchangeRateReading>>
+    >();
+    expectTypeOf<ReturnType<Engine["exchangeRateValuation"]>>().toEqualTypeOf<
+      Promise<Result<ExchangeRateValuation>>
     >();
     expectTypeOf<ReturnType<Engine["proposeRebalance"]>>().toEqualTypeOf<
       Promise<Result<RebalanceProposal>>

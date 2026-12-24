@@ -231,6 +231,146 @@ const en = {
         lastLength: (first: string, last: string) => `${first} or ${last}`,
       },
     },
+    valuation: {
+      title: "Is the dollar expensive?",
+      subtitle: (date: string) => `From the PTAX of ${date}`,
+      unavailable: "Couldn't do this calculation now.",
+      notADirection: "This says where it is, not where it is heading.",
+      rateTooOld: (date: string) =>
+        `The latest PTAX stored is from ${date}, too old to say whether the dollar is expensive today.`,
+      verdict: {
+        expensive: "Expensive against its own history",
+        middle: "Neither expensive nor cheap against its own history",
+        cheap: "Cheap against its own history",
+      },
+      wouldBe: {
+        expensive: "it would be expensive",
+        middle: "it would be in the middle",
+        cheap: "it would be cheap",
+      },
+      months: {
+        higherThan: (share: string) => `higher than in ${share} of the months`,
+        higherThanAll: "higher than in every month",
+        lowerThanAll: "lower than in every month",
+        since: (months: string, month: string) => `${months} since ${month}`,
+      },
+      distance: {
+        above: (percent: string) => `${percent} above the average`,
+        below: (percent: string) => `${percent} below the average`,
+        equal: "equal to the average",
+        lessThan: (percent: string) => `less than ${percent}`,
+      },
+      basis: "With Brazil's and the United States' inflation taken out",
+      stands: (months: string, distance: string) => `is ${months} and ${distance}`,
+      sinceStart: (basis: string, stands: string, month: string, average: string) =>
+        `${basis}, it ${stands} of that period. That average is ${average}, at ${month} prices.`,
+      sinceStartAlone: (stands: string) => `It ${stands} of that period.`,
+      average: (from: string, to: string, month: string, value: string) =>
+        `The average from ${from} to ${to}, at ${month} prices, is ${value}.`,
+      lastYears: (years: number) => `In the last ${String(years)} years`,
+      onlyLastYears: (years: number) => `the last ${String(years)} years`,
+      namedPeriod: (from: string, to: string) => `From ${from} to ${to}`,
+      onlyNamedPeriod: (from: string, to: string) => `from ${from} to ${to}`,
+      recentSame: (period: string, months: string, distance: string) =>
+        `${period}, too: ${months} and ${distance}.`,
+      recentDifferent: (period: string, wouldBe: string, months: string, distance: string) =>
+        `Looking only at ${period}, the answer changes: ${wouldBe}, ${months} and ${distance}.`,
+      missing: {
+        no_rate: "There is no PTAX to compare yet.",
+        no_index:
+          "Bacen's inflation index hasn't been loaded yet. It arrives with the next nightly update.",
+        index_too_old:
+          "Bacen's inflation index is too far behind to compare. It comes back when Bacen publishes the new months.",
+        index_month_without_rates:
+          "Fetha doesn't hold the PTAX of the index's latest month, so it can't compare.",
+        too_few_months: "There aren't enough months of the index to compare yet.",
+      },
+      chart: {
+        title: "The dollar month by month, corrected for inflation",
+        note: (month: string) =>
+          `Not the rate of the time: it is what it would be worth at ${month} prices.`,
+        highest: (value: string, month: string) => `Highest, corrected: ${value} in ${month}.`,
+        lowest: (value: string, month: string) => `Lowest, corrected: ${value} in ${month}.`,
+        legend: "Chart lines",
+        series: "Dollar corrected for inflation",
+        average: (year: string) => `Average since ${year}`,
+        today: (date: string, value: string) => `PTAX of ${date}: ${value}`,
+        readout: (month: string) => `${month}, corrected:`,
+      },
+      interest: {
+        title: "Dollar or CDI",
+        rates: (months: number, domestic: string, foreign: string) =>
+          `Over ${String(months)} months, the CDI pays ${domestic} and the dollar invested in the United States pays ${foreign}.`,
+        invested: {
+          rise: (change: string, rate: string) =>
+            `To break even, the dollar has to rise ${change} and reach ${rate}.`,
+          fall: (change: string, rate: string) =>
+            `The dollar can fall by up to ${change}, to ${rate}, and still break even.`,
+          stay: "To break even, the dollar only has to stay where it is.",
+        },
+        idle: {
+          rise: (change: string, rate: string) =>
+            `An idle dollar, earning nothing, has to rise ${change} and reach ${rate}.`,
+          fall: (change: string, rate: string) =>
+            `An idle dollar, earning nothing, can fall by up to ${change}, to ${rate}, and still break even.`,
+          stay: "An idle dollar, earning nothing, only has to stay where it is.",
+        },
+        ratesOf: (date: string) => `At the rates of ${date}, assuming they don't change.`,
+        ratesOfEach: (domestic: string, foreign: string) =>
+          `At the CDI of ${domestic} and the US rate of ${foreign}, assuming they don't change.`,
+        excluded: "Not counting taxes, fees or the spread between buying and selling.",
+        missing: "Without up-to-date interest rates, this calculation can't be done now.",
+      },
+      record: {
+        title: "What this has shown",
+        notAboutToFall: "Expensive doesn't mean it is going to fall.",
+        followed: (
+          from: number,
+          to: number,
+          months: number,
+          expensive: string,
+          middle: string,
+          cheap: string,
+        ) =>
+          `We measured month by month, from ${String(from)} to ${String(to)}: ${String(months)} months after being expensive, the dollar had risen ${expensive} of the time; after the middle, ${middle}; after being cheap, ${cheap}.`,
+        followedLead: (months: number, from: number, to: number) =>
+          `How often the dollar had risen ${String(months)} months later, measuring month by month from ${String(from)} to ${String(to)}:`,
+        after: {
+          expensive: "After expensive",
+          middle: "After being in the middle",
+          cheap: "After cheap",
+        },
+        chance: "These are few periods, and the differences may be chance.",
+        lasting: (from: string, to: string, months: number, of: number) =>
+          `It can stay expensive for years: from ${from} to ${to}, it was expensive at the end of ${String(months)} of the ${String(of)} months.`,
+        againstCdi: (
+          from: number,
+          to: number,
+          share: string,
+          months: number,
+          blockFrom: number,
+          blockTo: number,
+        ) =>
+          `From ${String(from)} to ${String(to)}, the dollar invested in the United States beat the CDI in ${share} of the ${String(months)}-month periods, and those wins came in clusters, as from ${String(blockFrom)} to ${String(blockTo)}.`,
+        use: "Use it to know where the dollar is, not to guess where it is going.",
+      },
+      how: {
+        title: "How it is computed",
+        index:
+          "The index is Bacen's real exchange rate: the PTAX corrected by consumer prices in the United States (CPI) and in Brazil (IPCA). It is published about three months late.",
+        lag: (month: string, low: string, high: string) =>
+          `The inflation after ${month} isn't counted yet, which makes the dollar look a little more expensive, by ${low} to ${high} on average.`,
+        thirds:
+          "Expensive means higher than at least two thirds of the months compared; cheap, than at most one third; in the middle, anything between.",
+        since: (month: string) =>
+          `The comparison starts in ${month}, when the real began to float. Before that, the government held the rate.`,
+        foreignRate:
+          "The US rate is the EFFR, the overnight rate between American banks, quoted as simple interest over 360 days. Fetha turns it into a yearly rate.",
+      },
+      notice: {
+        preface: "Notice required by the New York Fed:",
+      },
+    },
   },
   expectedRange: {
     title: "Expected range",
@@ -651,6 +791,146 @@ const ptBR = {
           `Suporte ou resistência é uma faixa em que a cotação mudou de direção, para cima ou para baixo, pelo menos ${String(turns)} vezes nas últimas ${String(lookback)} cotações. Uma mudança de direção só é confirmada ${String(wait)} cotações depois.`,
         oneFigure: "A PTAX é um número só por dia: o que a cotação fez durante o dia não aparece.",
         lastLength: (first: string, last: string) => `${first} ou ${last}`,
+      },
+    },
+    valuation: {
+      title: "O dólar está caro?",
+      subtitle: (date: string) => `Pela PTAX de ${date}`,
+      unavailable: "Não foi possível fazer essa conta agora.",
+      notADirection: "Isso diz onde ele está, não para onde vai.",
+      rateTooOld: (date: string) =>
+        `A última PTAX guardada é de ${date}, antiga demais para dizer se o dólar está caro hoje.`,
+      verdict: {
+        expensive: "Caro em relação ao próprio histórico",
+        middle: "Nem caro nem barato em relação ao próprio histórico",
+        cheap: "Barato em relação ao próprio histórico",
+      },
+      wouldBe: {
+        expensive: "estaria caro",
+        middle: "estaria no meio",
+        cheap: "estaria barato",
+      },
+      months: {
+        higherThan: (share: string) => `mais alto que em ${share} dos meses`,
+        higherThanAll: "mais alto que em todos os meses",
+        lowerThanAll: "mais baixo que em todos os meses",
+        since: (months: string, month: string) => `${months} desde ${month}`,
+      },
+      distance: {
+        above: (percent: string) => `${percent} acima da média`,
+        below: (percent: string) => `${percent} abaixo da média`,
+        equal: "igual à média",
+        lessThan: (percent: string) => `menos de ${percent}`,
+      },
+      basis: "Descontada a inflação do Brasil e dos Estados Unidos",
+      stands: (months: string, distance: string) => `está ${months} e ${distance}`,
+      sinceStart: (basis: string, stands: string, month: string, average: string) =>
+        `${basis}, ${stands} desse período. Essa média é de ${average}, a preços de ${month}.`,
+      sinceStartAlone: (stands: string) => `O dólar ${stands} desse período.`,
+      average: (from: string, to: string, month: string, value: string) =>
+        `A média de ${from} a ${to}, a preços de ${month}, é ${value}.`,
+      lastYears: (years: number) => `Nos últimos ${String(years)} anos`,
+      onlyLastYears: (years: number) => `os últimos ${String(years)} anos`,
+      namedPeriod: (from: string, to: string) => `De ${from} a ${to}`,
+      onlyNamedPeriod: (from: string, to: string) => `de ${from} a ${to}`,
+      recentSame: (period: string, months: string, distance: string) =>
+        `${period}, também: ${months} e ${distance}.`,
+      recentDifferent: (period: string, wouldBe: string, months: string, distance: string) =>
+        `Olhando só ${period}, a resposta muda: ${wouldBe}, ${months} e ${distance}.`,
+      missing: {
+        no_rate: "Ainda não há PTAX para comparar.",
+        no_index:
+          "O índice de inflação do Banco Central ainda não foi carregado. Ele chega na próxima atualização da noite.",
+        index_too_old:
+          "O índice de inflação do Banco Central está atrasado demais para a comparação. Ela volta quando o Banco Central publicar os meses novos.",
+        index_month_without_rates:
+          "A Fetha não tem as cotações PTAX do último mês do índice, então não dá para comparar.",
+        too_few_months: "Ainda não há meses suficientes do índice para comparar.",
+      },
+      chart: {
+        title: "O dólar mês a mês, corrigido pela inflação",
+        note: (month: string) =>
+          `Não é a cotação da época: é quanto ela valeria a preços de ${month}.`,
+        highest: (value: string, month: string) => `Mais alto, corrigido: ${value} em ${month}.`,
+        lowest: (value: string, month: string) => `Mais baixo, corrigido: ${value} em ${month}.`,
+        legend: "Linhas do gráfico",
+        series: "Dólar corrigido pela inflação",
+        average: (year: string) => `Média desde ${year}`,
+        today: (date: string, value: string) => `PTAX de ${date}: ${value}`,
+        readout: (month: string) => `${month}, corrigido:`,
+      },
+      interest: {
+        title: "Dólar ou CDI",
+        rates: (months: number, domestic: string, foreign: string) =>
+          `Em ${String(months)} meses, o CDI paga ${domestic} e o dólar aplicado nos Estados Unidos paga ${foreign}.`,
+        invested: {
+          rise: (change: string, rate: string) =>
+            `Para empatar, o dólar precisa subir ${change} e chegar a ${rate}.`,
+          fall: (change: string, rate: string) =>
+            `O dólar pode cair até ${change}, para ${rate}, e ainda empata.`,
+          stay: "Para empatar, basta o dólar ficar onde está.",
+        },
+        idle: {
+          rise: (change: string, rate: string) =>
+            `Dólar parado, sem render nada, precisa subir ${change} e chegar a ${rate}.`,
+          fall: (change: string, rate: string) =>
+            `Dólar parado, sem render nada, pode cair até ${change}, para ${rate}, e ainda empata.`,
+          stay: "Dólar parado, sem render nada, só precisa ficar onde está.",
+        },
+        ratesOf: (date: string) => `Pelas taxas de ${date}, supondo que não mudem.`,
+        ratesOfEach: (domestic: string, foreign: string) =>
+          `Pelo CDI de ${domestic} e pela taxa americana de ${foreign}, supondo que não mudem.`,
+        excluded: "Sem contar impostos, taxas nem a diferença entre compra e venda.",
+        missing: "Sem as taxas de juros atualizadas, não dá para fazer essa conta agora.",
+      },
+      record: {
+        title: "O que isso já mostrou",
+        notAboutToFall: "Caro não quer dizer que vai cair.",
+        followed: (
+          from: number,
+          to: number,
+          months: number,
+          expensive: string,
+          middle: string,
+          cheap: string,
+        ) =>
+          `Medimos mês a mês, de ${String(from)} a ${String(to)}: ${String(months)} meses depois de estar caro, o dólar tinha subido em ${expensive} das vezes; depois de estar no meio, em ${middle}; depois de estar barato, em ${cheap}.`,
+        followedLead: (months: number, from: number, to: number) =>
+          `Com que frequência o dólar estava mais alto ${String(months)} meses depois, medindo mês a mês de ${String(from)} a ${String(to)}:`,
+        after: {
+          expensive: "Depois de caro",
+          middle: "Depois de ficar no meio",
+          cheap: "Depois de barato",
+        },
+        chance: "São poucos períodos, e essas diferenças podem ser acaso.",
+        lasting: (from: string, to: string, months: number, of: number) =>
+          `Ele pode ficar caro por anos: de ${from} a ${to}, estava caro no fim de ${String(months)} dos ${String(of)} meses.`,
+        againstCdi: (
+          from: number,
+          to: number,
+          share: string,
+          months: number,
+          blockFrom: number,
+          blockTo: number,
+        ) =>
+          `De ${String(from)} a ${String(to)}, o dólar aplicado nos Estados Unidos rendeu mais que o CDI em ${share} dos períodos de ${String(months)} meses, e essas vezes vieram agrupadas, como de ${String(blockFrom)} a ${String(blockTo)}.`,
+        use: "Use para saber onde o dólar está, não para adivinhar para onde vai.",
+      },
+      how: {
+        title: "Como se calcula",
+        index:
+          "O índice é o câmbio real calculado pelo Banco Central: a PTAX corrigida pelos preços ao consumidor dos Estados Unidos (CPI) e do Brasil (IPCA). Ele sai com cerca de três meses de atraso.",
+        lag: (month: string, low: string, high: string) =>
+          `A inflação depois de ${month} ainda não entra na conta, o que faz o dólar parecer um pouco mais caro, em média de ${low} a ${high}.`,
+        thirds:
+          "Caro é estar mais alto que em pelo menos dois terços dos meses comparados; barato, que em no máximo um terço; no meio, o que fica entre os dois.",
+        since: (month: string) =>
+          `A comparação começa em ${month}, quando o real passou a flutuar. Antes, a cotação era controlada pelo governo.`,
+        foreignRate:
+          "A taxa dos Estados Unidos é a EFFR, a taxa de um dia entre bancos americanos, cotada em juros simples sobre 360 dias. A Fetha a transforma em taxa ao ano.",
+      },
+      notice: {
+        preface: "Aviso exigido pelo Fed de Nova York, em inglês:",
       },
     },
   },

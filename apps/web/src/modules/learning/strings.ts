@@ -25,7 +25,7 @@ const en = {
   },
   techniques: {
     intro: (computed: number, total: number) =>
-      `Fetha computes ${String(computed)} of the ${String(total)} techniques on this list. The ones marked “Coming soon” are next.`,
+      `Fetha computes ${String(computed)} of the ${String(total)} techniques on this list.`,
     columns: {
       technique: "Technique",
       howItWorks: "How it works",
@@ -95,7 +95,7 @@ const ptBR = {
   },
   techniques: {
     intro: (computed: number, total: number) =>
-      `O Fetha calcula ${String(computed)} das ${String(total)} técnicas desta lista. As marcadas com “Em breve” são as próximas.`,
+      `O Fetha calcula ${String(computed)} das ${String(total)} técnicas desta lista.`,
     columns: {
       technique: "Técnica",
       howItWorks: "Como funciona",

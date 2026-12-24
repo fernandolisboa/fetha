@@ -239,8 +239,9 @@ _Avoid_: trend direction (the asset reading's up or down label comes from SMA 50
 **Reference data**:
 Market data shared by all users and read-only to them: daily candles, option series, daily
 option prices, corporate-action factors, macro series, the trading calendar and the
-implied-volatility index, ingested from public B3 and Bacen sources or, for the
-implied-volatility index, computed nightly from the others (no adapter, ADR-0054), except
+implied-volatility index, Bacen's real dollar index and the US overnight rate, ingested from
+public B3, Bacen and New York Fed sources or, for the implied-volatility index, computed nightly
+from the others (no adapter, ADR-0054), except
 corporate-action factors, which the owner types by hand on `/configuracoes` from each company's
 own public notice (#50, ADR-0052) since no licensed automatic source exists yet; the table is
 still read by the engine like every other reference collection (ADR-0013).
@@ -870,6 +871,24 @@ published rates, the trend they show, and the supports and resistances the rate 
 last 120 (ADR-0101). Every length counts rates, not sessions. Computed by the engine, never by the
 AI, and shown with what was found to follow it; it places the rate and is not a forecast.
 _Avoid_: chart reading (that one is over candles), asset reading, forecast, signal
+
+**Real exchange rate** (pt-BR: _Câmbio real_):
+A currency's price with the inflation of both countries taken out, so that months can be compared.
+Fetha reads Bacen's monthly index for the dollar, in reais of the index's newest month (ADR-0104).
+The dollar is _expensive_, _cheap_ or in the middle against its own past by thirds of the months
+since January 1999; never a fair price or a target.
+_Avoid_: fair value, "preço justo", "valor justo", nominal comparison
+
+**Interest differential** (pt-BR: _Diferença de juros_):
+What the CDI pays over what the US overnight rate pays. It sets how far the dollar must move for
+dollars to pay what reais do.
+_Avoid_: carry trade (a strategy), spread
+
+**Break-even against the CDI** (pt-BR: _Empate com o CDI_):
+How much the dollar must rise or may fall in 12 months for holding it, invested at the US rate or
+idle, to pay what the CDI pays (ADR-0104). Arithmetic on today's rates, not a forecast. Not an
+operation's _break-even_, which is an underlying price on a payoff.
+_Avoid_: "break-even" alone, forecast, target
 
 **Swing** (pt-BR: _Topo_, _Fundo_):
 A high or a low with five sessions clear of it on each side, known only once the five after it have

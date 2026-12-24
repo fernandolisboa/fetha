@@ -23,7 +23,7 @@ ADR-0088 and ADR-0089 addenda below, seventeen since the `companyFundamentals` a
 addendum, eighteen since the `proposeRebalance` one, nineteen since the `fillAt` one,
 twenty-one since the `chartReadings` and `chartReadingOutcomes` one, twenty-two since the
 `exchangeRateReading` one, twenty-three since the `expectedRange` one, twenty-four since the
-`relativeStrength` one), one constant
+`relativeStrength` one, twenty-five since the `exchangeRateValuation` one), one constant
 (`ENGINE_VERSION`), one `as const` array per closed vocabulary it declares (`noteCodes`,
 `engineErrorCodes`, `settlementOutcomes`, ...) and the types they use. Every input and every
 artifact is plain JSON: decimals travel as `DecimalString`, money as integer `Centavos` (BRL,
@@ -1944,11 +1944,103 @@ export type ExpectedRangeInput =
 
 export type RelativeStrengthInput = { view: MarketView; tickers: Ticker[]; at: Instant };
 
+// ADR-0104: the PTAX against the real exchange rate since the real floated, and the change that
+// would make 12 months in dollars pay what the CDI pays. The thirds are compared as counts times 3,
+// never as a rounded share.
+export const exchangeRateValuationThresholds = {
+  since: "1999-01-01",
+  recentMonths: 120,
+  minimumMonths: 60,
+  verdictThirds: { cheap: 1, expensive: 2 },
+  maximumMonthsBehind: 6,
+  minimumRatesInMonth: 15,
+  maximumRateAgeDays: 15,
+  breakEvenMonths: 12,
+} as const;
+export type ExchangeRateValuationThresholds = typeof exchangeRateValuationThresholds;
+
+export type ExchangeRateVerdict = "cheap" | "middle" | "expensive";
+export const exchangeRateVerdicts = [
+  "cheap",
+  "middle",
+  "expensive",
+] as const satisfies readonly ExchangeRateVerdict[];
+
+export type ExchangeRateValuationGap =
+  | "no_rate"
+  | "rate_too_old"
+  | "no_index"
+  | "index_too_old"
+  | "index_month_without_rates"
+  | "too_few_months";
+export const exchangeRateValuationGaps = [
+  "no_rate",
+  "rate_too_old",
+  "no_index",
+  "index_too_old",
+  "index_month_without_rates",
+  "too_few_months",
+] as const satisfies readonly ExchangeRateValuationGap[];
+
+// `month` is the month's first day, as Bacen dates it.
+export type MonthlyValue = { month: SessionDate; value: DecimalString };
+
+// An annual rate as a fraction.
+export type DatedRate = { date: SessionDate; annualRate: DecimalString };
+
+export type ExchangeRateStanding = {
+  from: SessionDate;
+  to: SessionDate;
+  months: number;
+  shareBelow: DecimalString;
+  average: DecimalString;
+  distance: DecimalString;
+  verdict: ExchangeRateVerdict;
+};
+
+export type ExchangeRateBreakEven = { change: DecimalString; rate: DecimalString };
+
+// `points`, `highest`, `lowest` and `average` are in reais of `indexMonth`, the money in which
+// `rate` itself is today's real rate. `missing` says why `real` is null.
+export type ExchangeRateValuation = {
+  date: SessionDate | null;
+  rate: DecimalString | null;
+  real: null | {
+    indexMonth: SessionDate;
+    monthsBehind: number;
+    points: MonthlyValue[];
+    highest: MonthlyValue;
+    lowest: MonthlyValue;
+    all: ExchangeRateStanding;
+    recent: ExchangeRateStanding | null;
+  };
+  missing: ExchangeRateValuationGap | null;
+  interest: null | {
+    domestic: DatedRate;
+    foreign: DatedRate;
+    foreignEffective: DecimalString;
+    breakEven: { invested: ExchangeRateBreakEven; idle: ExchangeRateBreakEven };
+  };
+  thresholds: ExchangeRateValuationThresholds;
+  notes: Note[];
+  provenance: Provenance;
+};
+
 // One published reference rate, such as Bacen's PTAX: one figure a day, neither a candle nor a
 // traded price (ADR-0101).
 export type ExchangeRateObservation = { date: SessionDate; asOf: Instant; rate: DecimalString };
 
 export type ExchangeRateReadingInput = { rates: ExchangeRateObservation[]; at: Instant };
+
+export type ExchangeRateValuationInput = {
+  rates: ExchangeRateObservation[];
+  // Bacen gives the index no publication instant, so `at` cannot cut it: a reader looking at the
+  // past must cut the series itself.
+  realIndex: MonthlyValue[];
+  // `foreign` is quoted simple over 360 days, as the EFFR is; `domestic` is effective.
+  interest: { domestic: DatedRate; foreign: DatedRate } | null;
+  at: Instant;
+};
 
 export type RebalanceAsset = {
   ticker: Ticker;
@@ -2043,6 +2135,7 @@ export interface Engine {
   companyFundamentals(input: CompanyFundamentalsInput): Promise<Result<CompanyFundamentalsReading>>;
   rankCompanies(input: RankCompaniesInput): Promise<Result<CompanyRanking>>;
   exchangeRateReading(input: ExchangeRateReadingInput): Promise<Result<ExchangeRateReading>>;
+  exchangeRateValuation(input: ExchangeRateValuationInput): Promise<Result<ExchangeRateValuation>>;
   fillAt(input: FillAtInput): FillAt;
 }
 ```
@@ -4829,3 +4922,26 @@ New types: `RelativeStrengthInput`, `RelativeStrength`, `RankedStrength`; the co
 `RelativeStrengthGroup`/`relativeStrengthGroups` and
 `RelativeStrengthExclusion`/`relativeStrengthExclusions`. Momentums and the median carry six decimal
 places. Nothing checkpointed or persisted changes shape, so `ENGINE_VERSION` does not move.
+
+## Addendum: `exchangeRateValuation` (2026-12-23, #498, see ADR-0104)
+
+One more method, so the twenty-four become twenty-five:
+
+- `exchangeRateValuation(input: ExchangeRateValuationInput): Promise<Result<ExchangeRateValuation>>`
+  reads where a dollar rate stands against Bacen's real exchange rate since January 1999 and over the
+  last 120 months of it, both in the money of the index's newest month, and the change that would make
+  12 months of dollars, invested at the US overnight rate or idle, pay what the CDI pays. It takes no
+  `MarketView`, so its provenance carries no `dataVersion` or `datasetNotes` and `truncated` is empty.
+  A series too short is a reading with `missing` saying why, not an error. The index has no publication
+  instant, so a reader looking at the past cuts it itself. A figure more than `maximumRateAgeDays`
+  (15) calendar days older than the date of `at` is not used: a latest PTAX that old gives
+  `real: null`, `missing: "rate_too_old"` and `interest: null`, and either interest rate that old
+  gives `interest: null`.
+
+New types: `ExchangeRateValuationInput`, `ExchangeRateValuation`, `ExchangeRateStanding`,
+`ExchangeRateBreakEven`, `MonthlyValue`, `DatedRate`; the const `exchangeRateValuationThresholds`
+(`ExchangeRateValuationThresholds`); and the vocabularies
+`ExchangeRateVerdict`/`exchangeRateVerdicts` and
+`ExchangeRateValuationGap`/`exchangeRateValuationGaps`. Rates and values in reais carry four decimal
+places, shares and distances four, changes and annual rates six. Nothing checkpointed or persisted
+changes shape, so `ENGINE_VERSION` does not move.

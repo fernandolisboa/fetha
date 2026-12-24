@@ -86,3 +86,10 @@ B3's listed-company service (`sistemaswebb3-listados.b3.com.br/listedCompaniesPr
 the same footing: cash distributions (dividends, JCP, FII income) per issuer, one request per
 issuer per night, from the nightly job alone, source `proventos`. HTML pages and intraday
 endpoints stay excluded. ADR-0091 records the full decision.
+
+## Amendment (2026-12-23, #498, ADR-0104): the New York Fed, and Bacen's real dollar index
+
+The effective federal funds rate (EFFR) comes from the New York Fed's public rates API: shared reference
+data, no key, read once a night by the nightly job alone and not behind `MarketDataProvider`. Its terms allow use and
+redistribution with a notice, which the dollar's page carries. Bacen's SGS adds one series, the
+monthly real exchange rate of the dollar (11753).

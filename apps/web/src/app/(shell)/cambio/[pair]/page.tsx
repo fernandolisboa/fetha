@@ -8,6 +8,7 @@ import { formatDate, formatSessionDate } from "@/lib/format/date-time";
 import { requireUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
+  DollarValuationPanel,
   ExchangeRateChart,
   exchangeRatePairCode,
   exchangeRatePairSchema,
@@ -17,6 +18,7 @@ import {
   ExpectedRangePanel,
   latestExchangeRate,
   loadSessionsAhead,
+  readDollarValuation,
   readExchangeRates,
   readExpectedExchangeRate,
   sessionDateToDisplayDate,
@@ -51,10 +53,16 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     exchangeRateSeries(db, pair),
   ]);
   const now = new Date();
-  const [reading, expectedRange] =
+  // Bacen's real exchange rate index is the dollar's alone.
+  const showsValuation = pair === "USDBRL" && points.length > 0;
+  const [reading, expectedRange, valuation] =
     points.length === 0
-      ? [null, null]
-      : await Promise.all([readExchangeRates(points, now), readExpectedExchangeRate(points, now)]);
+      ? [null, null, null]
+      : await Promise.all([
+          readExchangeRates(points, now),
+          readExpectedExchangeRate(points, now),
+          showsValuation ? readDollarValuation(db, points, now) : null,
+        ]);
   const { ahead: sessionsAhead, outdatedFrom } = await loadSessionsAhead(
     db,
     expectedRange?.session ?? null,
@@ -122,6 +130,19 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                 />
               )}
             </Panel>
+
+            {showsValuation && (
+              <Panel
+                title={labels.valuation.title}
+                subtitle={
+                  valuation?.date
+                    ? labels.valuation.subtitle(formatSessionDate(valuation.date))
+                    : undefined
+                }
+              >
+                <DollarValuationPanel valuation={valuation} />
+              </Panel>
+            )}
 
             {points.length > 0 && (
               <Panel

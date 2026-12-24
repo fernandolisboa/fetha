@@ -489,14 +489,18 @@
         "pt": "Câmbio real e diferença de juros"
       },
       "howItWorks": {
-        "en": "Takes the inflation of both countries out of the exchange rate and compares their interest rates, to tell whether the dollar is expensive or cheap against its own past.",
-        "pt": "Desconta do câmbio a inflação dos dois países e compara as taxas de juros, para dizer se o dólar está caro ou barato em relação ao próprio histórico."
+        "en": "Takes Brazil's and the United States' inflation out of the dollar's rate and compares the result with its own past, since 1999 and over the last ten years. Beside it, shows how far the dollar has to move in 12 months to tie with the CDI.",
+        "pt": "Tira da cotação do dólar a inflação do Brasil e a dos Estados Unidos e compara o resultado com o próprio passado, desde 1999 e nos últimos 10 anos. Ao lado, mostra quanto o dólar precisa se mover em 12 meses para empatar com o CDI."
       },
-      "coverage": [],
-      "planned": true,
+      "coverage": ["exchange-rates"],
+      "planned": false,
+      "where": {
+        "en": "Dollar page and chat",
+        "pt": "Página do dólar e chat"
+      },
       "evidence": {
-        "en": "It is for horizons of months or years. In a classic study, economic models did no better than guessing that the rate stays where it is.",
-        "pt": "Serve para horizontes de meses ou anos. Em um estudo clássico, modelos econômicos não foram melhores que o palpite de que o câmbio fica onde está."
+        "en": "Fetha measured it from 2004 to 2026: expensive has not meant about to fall. 12 months after reading expensive, the dollar had risen 43% of the time, against 69% after the middle and 47% after cheap, differences that may be chance. In a classic study, economic models did no better than guessing that the rate stays where it is.",
+        "pt": "O Fetha mediu de 2004 a 2026: caro não quis dizer que o dólar ia cair. 12 meses depois de estar caro, ele tinha subido em 43% das vezes, contra 69% depois de estar no meio e 47% depois de estar barato, diferenças que podem ser acaso. Em um estudo clássico, modelos econômicos não foram melhores que o palpite de que o câmbio fica onde está."
       },
       "sources": [{ "label": "Meese e Rogoff (1985)", "url": "https://www.nber.org/papers/w1732" }],
       "indicators": [],
