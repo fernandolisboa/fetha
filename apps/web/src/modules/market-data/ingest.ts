@@ -264,6 +264,10 @@ function isUniqueViolation(error: unknown): boolean {
   return postgresErrorOf(error)?.code === "23505";
 }
 
+function isLockTimeout(error: unknown): boolean {
+  return postgresErrorOf(error)?.code === "55P03";
+}
+
 // Only the initial `running` row is inserted and committed with the plain
 // `db` handle before the lock is acquired, so `reapStaleRunningRuns` can see
 // and age it out even while this invocation waits on the lock. The `run()`
@@ -289,6 +293,7 @@ export async function runSource(
   session: string,
   maxDurationMs: number,
   run: () => Promise<RunResult>,
+  lockDeadlineAt?: number,
 ): Promise<SourceOutcome> {
   // runId is only known once startRun resolves; a transient DB error before
   // that (reapStaleRunningRuns, the pre-lock findSucceededRun, startRun
@@ -306,34 +311,40 @@ export async function runSource(
 
     const startedRunId = await startRun(db, source, session);
     runId = startedRunId;
-    const result = await withSourceLock(db, source, async (tx) => {
-      const alreadySucceeded = await findSucceededRun(tx, source, session);
-      if (alreadySucceeded) {
-        return { rowCount: alreadySucceeded.rowCount ?? 0, skipped: true };
-      }
-      const { rowCount, skippedRows, pending } = normalizeRunResult(await run());
-      if (pending) {
-        return { rowCount, skipped: false, pending, skippedRows };
-      }
-      const committed = await tx
-        .transaction(async (savepoint) => {
-          // Same nominal-type gap as withSourceLock's own cast: the
-          // savepoint handle implements the query builder surface this
-          // module needs, just under a stricter internal Drizzle type.
-          await finishRun(savepoint as unknown as Database, startedRunId, {
-            status: "succeeded",
-            rowCount,
+    const result = await withSourceLock(
+      db,
+      source,
+      async (tx) => {
+        const alreadySucceeded = await findSucceededRun(tx, source, session);
+        if (alreadySucceeded) {
+          return { rowCount: alreadySucceeded.rowCount ?? 0, skipped: true };
+        }
+        const { rowCount, skippedRows, pending } = normalizeRunResult(await run());
+        if (pending) {
+          return { rowCount, skipped: false, pending, skippedRows };
+        }
+        const committed = await tx
+          .transaction(async (savepoint) => {
+            // Same nominal-type gap as withSourceLock's own cast: the
+            // savepoint handle implements the query builder surface this
+            // module needs, just under a stricter internal Drizzle type.
+            await finishRun(savepoint as unknown as Database, startedRunId, {
+              status: "succeeded",
+              rowCount,
+            });
+          })
+          .then(() => true)
+          .catch((error: unknown) => {
+            if (!isUniqueViolation(error)) {
+              throw error;
+            }
+            return false;
           });
-        })
-        .then(() => true)
-        .catch((error: unknown) => {
-          if (!isUniqueViolation(error)) {
-            throw error;
-          }
-          return false;
-        });
-      return { rowCount, skipped: !committed, skippedRows };
-    });
+        return { rowCount, skipped: !committed, skippedRows };
+      },
+      // At least 1 ms: Postgres reads a lock_timeout of 0 as no limit.
+      lockDeadlineAt === undefined ? undefined : Math.max(1, lockDeadlineAt - Date.now()),
+    );
     if (result.skipped || "pending" in result) {
       await deleteRun(db, startedRunId);
     }
@@ -347,6 +358,10 @@ export async function runSource(
       ...("pending" in result ? { pending: result.pending } : {}),
     };
   } catch (error) {
+    if (runId && lockDeadlineAt !== undefined && isLockTimeout(error)) {
+      await deleteRun(db, runId);
+      return { source, skipped: false, rowCount: 0, pending: true };
+    }
     const message = safeDbErrorMessage(error);
     if (runId) {
       await finishRun(db, runId, { status: "failed", error: message });
@@ -384,6 +399,7 @@ export async function runSessionBoundSource(
   maxDurationMs: number,
   run: (session: string) => Promise<RunResult>,
   deadline = Infinity,
+  lockDeadlineAt?: number,
 ): Promise<SessionBoundResult> {
   const outcomes: SourceOutcome[] = [];
   const okSessions: string[] = [];
@@ -393,7 +409,14 @@ export async function runSessionBoundSource(
       break;
     }
     attempted += 1;
-    const outcome = await runSource(db, source, session, maxDurationMs, () => run(session));
+    const outcome = await runSource(
+      db,
+      source,
+      session,
+      maxDurationMs,
+      () => run(session),
+      lockDeadlineAt,
+    );
     outcomes.push(outcome);
     if (outcome.error === undefined && !outcome.pending) {
       okSessions.push(session);
@@ -775,29 +798,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   const indexesMissing = new Set(
     indexesSessions.filter((session) => !indexesResult.okSessions.includes(session)),
   );
-  const ivIndexRun = async (session: string): Promise<RunResult> => {
-    if (indexesMissing.has(session)) {
-      return { rowCount: 0, pending: true as const };
-    }
-    const [cotahistRun, instrumentsRun] = await Promise.all([
-      findSucceededRun(db, "cotahist", session),
-      findSucceededRun(db, "instruments", session),
-    ]);
-    if (!cotahistRun || !instrumentsRun) {
-      return { rowCount: 0, pending: true as const };
-    }
-    const trading = await sessionByDate(db, session);
-    if (!trading) {
-      throw new Error(`no trading session recorded for ${session}`);
-    }
-    const { rowCount, pending } = await computeIvIndexForSession(
-      db,
-      session,
-      trading.close,
-      ivIndexHardStopAt,
-    );
-    return pending ? { rowCount, pending: true as const } : rowCount;
-  };
+  const ivIndexRun = ivIndexSessionRun(db, indexesMissing, ivIndexHardStopAt);
   const ivIndexStartBudgetMs =
     options.ivIndexBudgetMs ?? maxDurationMs * IV_INDEX_START_BUDGET_FRACTION;
   const ivIndexNewestResult = ivIndexNewestSession
@@ -1029,6 +1030,101 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       .every((outcome) => outcome.error === undefined),
     sources,
   };
+}
+
+function ivIndexSessionRun(
+  db: Database,
+  indexesMissing: ReadonlySet<string>,
+  hardStopAt: number,
+): (session: string) => Promise<RunResult> {
+  return async (session) => {
+    if (indexesMissing.has(session)) {
+      return { rowCount: 0, pending: true as const };
+    }
+    const [cotahistRun, instrumentsRun] = await Promise.all([
+      findSucceededRun(db, "cotahist", session),
+      findSucceededRun(db, "instruments", session),
+    ]);
+    if (!cotahistRun || !instrumentsRun) {
+      return { rowCount: 0, pending: true as const };
+    }
+    const trading = await sessionByDate(db, session);
+    if (!trading) {
+      throw new Error(`no trading session recorded for ${session}`);
+    }
+    const { rowCount, pending } = await computeIvIndexForSession(
+      db,
+      session,
+      trading.close,
+      hardStopAt,
+    );
+    return pending ? { rowCount, pending: true as const } : rowCount;
+  };
+}
+
+// For whatever time the caller has left once everything else ran (docs/adr/0054, #500). Never
+// rejects: a failure is reported on the iv_index source, like one inside ingest().
+// `newestSessionComputed` is carried through: it says what evaluation and radar saw.
+export async function continueIvIndexBackfill(
+  db: Database,
+  result: IngestOutcome,
+  { deadlineAt, now = new Date() }: { deadlineAt: number; now?: Date },
+): Promise<IngestOutcome> {
+  const previous = result.sources.find((outcome) => outcome.source === "iv_index");
+  if (!previous || Date.now() >= deadlineAt) {
+    return result;
+  }
+  // Counted as computed: a session another run finished first reports that run's rows.
+  let written = 0;
+  const errors = previous.error ? [previous.error] : [];
+  const withIvIndex = (changes: Partial<SourceOutcome>): IngestOutcome => {
+    const error = [...new Set(errors.flatMap((message) => message.split("; ")))].join("; ");
+    const updated: SourceOutcome = {
+      ...previous,
+      ...changes,
+      rowCount: previous.rowCount + written,
+      ...(error ? { error } : {}),
+    };
+    return {
+      ...result,
+      sources: result.sources.map((outcome) => (outcome === previous ? updated : outcome)),
+    };
+  };
+  try {
+    const indexesMissing = new Set(await gaps(db, "indexes", now));
+    const sessions = (
+      await succeededSessionsMissingRun(db, ["cotahist", "instruments"], "iv_index")
+    ).filter((session) => !indexesMissing.has(session));
+    const compute = ivIndexSessionRun(db, indexesMissing, deadlineAt);
+    const { outcome: pass } = await runSessionBoundSource(
+      db,
+      "iv_index",
+      sessions,
+      DEFAULT_MAX_DURATION_MS,
+      async (session) => {
+        const computed = await compute(session);
+        written += normalizeRunResult(computed).rowCount;
+        return computed;
+      },
+      deadlineAt,
+      deadlineAt,
+    );
+    if (pass.error) {
+      errors.push(pass.error);
+    }
+    const stillMissing = [
+      ...(await gaps(db, "iv_index", now)),
+      ...(await succeededSessionsMissingRun(db, ["cotahist", "instruments"], "iv_index")),
+    ];
+    return withIvIndex({
+      skipped: previous.skipped && pass.skipped,
+      pending: stillMissing.length > 0 ? true : undefined,
+      deferred: pass.deferred,
+    });
+  } catch (error) {
+    errors.push(safeDbErrorMessage(error));
+    return withIvIndex({ skipped: previous.skipped && written === 0 });
+  }
 }
 
 // B3's registry served no file for weeks at a time (docs/adr/0087), so an

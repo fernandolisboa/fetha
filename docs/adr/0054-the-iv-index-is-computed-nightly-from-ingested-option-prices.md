@@ -504,3 +504,30 @@ underlying-sessions, engine `0.22.0`, against each session's own archived regist
 before the ex-date (`BRAP4` and `GRND3` on 2026-11-11). Neither the archive nor the table export has
 this: on every session above, the registry's strikes equal COTAHIST's. Nothing changes here; the few
 points missing because of it stay missing.
+
+## Addendum: the nightly job spends what is left on the backfill (2026-12-24, #500)
+
+After #484 and #490, every session since 2026-08-26 had to be computed again. The first nightly run
+left 72: `ingest()` starts no older session past 40% of the route, so it did one, while the whole run
+ended at 215 s of its 300 s. No recipe reading `iv_rank(63)` can match until its window is full.
+
+**Rule.** After sentiment (until now the last step, ADR-0065), `runNightlyJob` calls
+`continueIvIndexBackfill` with the job's own `deadlineAt`. It computes the sessions with succeeded
+`cotahist` and `instruments` runs and no `iv_index` run, newest first, except those `indexes` still
+has outstanding, under the same CDI gate, and uses `deadlineAt` as both the start deadline and the
+hard stop inside a session. Stored points that are not stale are never rewritten; the stale points of
+a reopened session are recomputed in place (#275). It rewrites the run's `iv_index` outcome: rows of
+both passes, the errors of both, and `pending` and `deferred` as they stand afterwards.
+`newestSessionComputed` is unchanged: it keeps saying whether the point was in when tonight's
+evaluation and radar ran (#264). It never fails the run, and a single-session run skips it.
+
+**Lock wait.** Another run may hold the `iv_index` source lock for a whole session. Here, and only
+here, the wait for it ends at `deadlineAt` (`lock_timeout`, reset once the lock is held); the session
+is then `pending`, not failed, and leaves no run row.
+
+**Cost.** While a backlog exists, a run, the owner's manual one included, uses its whole time, up to
+the job's deadline, 15 s before the route's. This supersedes the #275 addendum's "a night's database
+traffic stays within a normal backfill night".
+
+**Unchanged.** The 40% and 60% budgets inside `ingest()`, so no other step loses time; eligibility;
+`ok`; and what the radar reads, which is `ingest()`'s own `iv_index` outcome.

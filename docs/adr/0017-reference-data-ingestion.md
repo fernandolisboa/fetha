@@ -592,6 +592,9 @@ The nightly job ends with a sentiment step (filing labels, GDELT news tone, an o
 provider) under the same deadline. It is not an `ingest()` source and never affects `ingest().ok`:
 it is not session-bound, and each sub-step paces itself by when each subject was last fetched.
 
+Note (2026-12-24, #500): it is no longer the last step. The older `iv_index` sessions are computed
+after it, in the time left (ADR-0054).
+
 ## Addendum: an eighth source, `indexes` (2026-10-13, #307, ADR-0062)
 
 | source              | adapter (`apps/web/src/modules/market-data/adapters/`) | natural key                | cadence                                                                                                                            |

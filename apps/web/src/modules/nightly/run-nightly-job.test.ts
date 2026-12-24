@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ingestMock = vi.hoisted(() => vi.fn());
+const continueIvIndexBackfillMock = vi.hoisted(() => vi.fn());
 const evaluateSignalsMock = vi.hoisted(() => vi.fn());
 const scoreDueDecisionsMock = vi.hoisted(() => vi.fn());
 const scoreDueAnalysesMock = vi.hoisted(() => vi.fn());
@@ -21,7 +22,10 @@ const readE2EInstrumentsRecordingsDirectoryMock = vi.hoisted(() => vi.fn());
 const heldTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 const watchedTickersOfAnyUserMock = vi.hoisted(() => vi.fn().mockResolvedValue([]));
 
-vi.mock("@/modules/market-data", () => ({ ingest: ingestMock }));
+vi.mock("@/modules/market-data", () => ({
+  ingest: ingestMock,
+  continueIvIndexBackfill: continueIvIndexBackfillMock,
+}));
 vi.mock("@/modules/portfolio", () => ({
   heldTickersOfAnyUser: heldTickersOfAnyUserMock,
   evaluateRebalances: evaluateRebalancesMock,
@@ -67,6 +71,9 @@ const sentimentOutcome = {
 describe("runNightlyJob", () => {
   beforeEach(() => {
     readE2EInstrumentsRecordingsDirectoryMock.mockReset().mockReturnValue(undefined);
+    continueIvIndexBackfillMock
+      .mockReset()
+      .mockImplementation((_db: unknown, result: unknown) => Promise.resolve(result));
     ingestMock.mockReset();
     ingestMock.mockResolvedValue({
       session: "2026-09-08",
@@ -605,6 +612,56 @@ describe("runNightlyJob", () => {
     expect(sentimentOrder).toBeGreaterThan(scoreDueAnalysesMock.mock.invocationCallOrder[0] ?? 0);
     expect(sentimentOrder).toBeGreaterThan(scanRadarMock.mock.invocationCallOrder[0] ?? 0);
     expect(outcome.sentiment).toEqual(sentimentOutcome);
+  });
+
+  it("continues the IV index backfill after sentiment, under the job's deadline, and returns its outcome (#500)", async () => {
+    const firstPass = {
+      session: "2026-09-09",
+      okSessions: ["2026-09-09"],
+      ok: true,
+      sources: [
+        { source: "cotahist", skipped: false, rowCount: 10 },
+        {
+          source: "iv_index",
+          skipped: false,
+          rowCount: 1,
+          pending: true,
+          deferred: 70,
+          newestSessionComputed: false,
+        },
+      ],
+    };
+    const continued = {
+      ...firstPass,
+      sources: [
+        firstPass.sources[0],
+        { source: "iv_index", skipped: false, rowCount: 400, newestSessionComputed: false },
+      ],
+    };
+    ingestMock.mockResolvedValue(firstPass);
+    continueIvIndexBackfillMock.mockResolvedValue(continued);
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    const outcome = await runNightlyJob(fakeDb);
+
+    const { deadlineAt } = runSentimentJobMock.mock.calls[0]?.[1] as { deadlineAt: number };
+    expect(continueIvIndexBackfillMock).toHaveBeenCalledWith(fakeDb, firstPass, { deadlineAt });
+    expect(continueIvIndexBackfillMock.mock.invocationCallOrder[0] ?? 0).toBeGreaterThan(
+      runSentimentJobMock.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(outcome.sources).toEqual(continued.sources);
+    expect(scanRadarMock).toHaveBeenCalledWith(
+      fakeDb,
+      expect.objectContaining({ ivIndexComputed: false }),
+    );
+  });
+
+  it("does not continue the IV index backfill on a single-session run (#500)", async () => {
+    const { runNightlyJob } = await import("./run-nightly-job");
+
+    await runNightlyJob(fakeDb, { session: "2026-09-08" });
+
+    expect(continueIvIndexBackfillMock).not.toHaveBeenCalled();
   });
 
   it("scans the radar on the newest session, telling it whether tonight's IV index is in", async () => {

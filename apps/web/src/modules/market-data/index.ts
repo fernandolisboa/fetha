@@ -13,6 +13,7 @@ export {
   type CloseFreshness,
 } from "./close-freshness";
 export {
+  continueIvIndexBackfill,
   ingest,
   isOffCriticalPathSource,
   type IngestOptions,

@@ -10,9 +10,16 @@ export async function withSourceLock<T>(
   db: Database,
   source: IngestionSource,
   fn: (tx: Database) => Promise<T>,
+  waitLimitMs?: number,
 ): Promise<T> {
   return db.transaction(async (tx) => {
+    if (waitLimitMs !== undefined) {
+      await tx.execute(sql`select set_config('lock_timeout', ${String(waitLimitMs)}, true)`);
+    }
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${source}))`);
+    if (waitLimitMs !== undefined) {
+      await tx.execute(sql`set local lock_timeout to default`);
+    }
     // drizzle's transaction handle implements the same query builder surface
     // as Database; the nominal type differs only in commit/rollback methods
     // the repositories here never call.
