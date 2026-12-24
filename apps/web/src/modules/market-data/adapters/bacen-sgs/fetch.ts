@@ -1,4 +1,6 @@
-import { RETRY_DELAY_MS, fetchWithOneRetry, type HttpAnswer } from "../http";
+import { exchangeRateValuationThresholds } from "@fetha/engine";
+
+import { RETRY_DELAY_MS, fetchWithOneRetry, jsonBodyOf, type HttpAnswer } from "../http";
 import type { SessionOpen } from "./parser";
 import { parseSgsResponse, splitIntoTenYearWindows } from "./parser";
 import { parsePtaxResponse } from "./ptax-parser";
@@ -6,7 +8,6 @@ import { parseRealDollarIndex, type RealDollarIndexPoint } from "./real-dollar-p
 import type { ExchangeRatePair, ExchangeRatePoint, MacroPoint, MacroSeriesKind } from "./schema";
 import {
   REAL_DOLLAR_INDEX_SGS_CODE,
-  REAL_DOLLAR_INDEX_SINCE,
   ptaxSgsCodes,
   sgsNotFoundBodySchema,
   sgsSeriesCodes,
@@ -36,14 +37,6 @@ export class SgsNotPublishedError extends SgsFetchError {
   constructor(label: string, status: number) {
     super(`SGS has no value yet for series ${label} in the requested range`, status);
     this.name = "SgsNotPublishedError";
-  }
-}
-
-function jsonBodyOf(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
   }
 }
 
@@ -164,6 +157,6 @@ export async function fetchRealDollarIndex(
   fetchImpl: typeof fetch = fetch,
   retryDelayMs = RETRY_DELAY_MS,
 ): Promise<RealDollarIndexPoint[]> {
-  const url = sgsUrlForCode(REAL_DOLLAR_INDEX_SGS_CODE, REAL_DOLLAR_INDEX_SINCE, to);
+  const url = sgsUrlForCode(REAL_DOLLAR_INDEX_SGS_CODE, exchangeRateValuationThresholds.since, to);
   return parseRealDollarIndex(await fetchSgsBody(url, "usd_real_index", fetchImpl, retryDelayMs));
 }

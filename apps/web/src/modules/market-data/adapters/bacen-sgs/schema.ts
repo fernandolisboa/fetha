@@ -61,4 +61,3 @@ export const ptaxSgsCodes = {
 
 // SGS 11753: Bacen's monthly real index of the dollar (PTAX average x US CPI / IPCA).
 export const REAL_DOLLAR_INDEX_SGS_CODE = 11753;
-export const REAL_DOLLAR_INDEX_SINCE = "1999-01-01";

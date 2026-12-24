@@ -2,7 +2,7 @@ import type { DecimalString, SessionDate } from "@fetha/contracts";
 import { decimalStringSchema } from "@fetha/contracts";
 import Decimal from "decimal.js";
 
-import { RETRY_DELAY_MS, fetchWithOneRetry } from "../http";
+import { RETRY_DELAY_MS, fetchWithOneRetry, jsonBodyOf } from "../http";
 import { effrResponseSchema } from "./schema";
 
 export const EFFR_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json";
@@ -21,14 +21,6 @@ export class NewYorkFedFetchError extends Error {
 export interface UsOvernightRate {
   date: SessionDate;
   annualRate: DecimalString;
-}
-
-function jsonBodyOf(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
 }
 
 export async function fetchUsOvernightRate(

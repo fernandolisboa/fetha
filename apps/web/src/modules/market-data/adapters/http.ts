@@ -41,6 +41,14 @@ async function requestOnce(url: string, fetchImpl: typeof fetch): Promise<HttpAn
   };
 }
 
+export function jsonBodyOf(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchWithOneRetry(
   url: string,
   fetchImpl: typeof fetch,
