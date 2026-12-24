@@ -31,7 +31,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.22.0";
+export const ENGINE_VERSION = "0.23.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -976,6 +976,7 @@ export const chartReadingThresholds = {
   figureConfirmationSessions: 20,
   figureHoldingSessions: 20,
   priceJumpRatio: "0.7",
+  priceJumpInterruptRatio: "0.2",
   priceJumpRangeSessions: 20,
   requiredSessions: 175,
 } as const;
@@ -1020,9 +1021,11 @@ export type ChartFigure = {
 
 // A session that opened far from the previous close: `ratio` is that open over that close.
 // `interrupts` when nothing is read across it, a missing corporate-action factor (ADR-0052) being
-// the likelier explanation; false when the session also traded over a wider range than any of the
-// `priceJumpRangeSessions` before it, which a change of scale does not cause and a collapse does. Without a candle on
-// each of those sessions there is nothing to tell them apart by, and it interrupts.
+// the likelier explanation. A gap at or beyond `priceJumpInterruptRatio`, or its inverse, always
+// interrupts (ADR-0094). Below that, false when the session also traded over a wider range than any
+// of the `priceJumpRangeSessions` before it, which a change of scale does not cause and a collapse
+// does; without a candle on each of those sessions there is nothing to tell them apart by, and it
+// interrupts.
 export type ChartPriceJump = {
   ticker: Ticker;
   session: SessionDate;
