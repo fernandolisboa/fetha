@@ -143,6 +143,10 @@ nothing would be read across it. The remaining limit is a split whose opening ga
 which includes a 5-for-1 that opens a little against the split: on a session wider than the 20 before
 it, it still passes as a move. Only recording the factors (#496) fixes those.
 
+The calibration below was not run again, because the bound cannot reach it: the largest gap in its
+1,200 simulated markets (seeds 20001 to 20200) is 1.19 times. Nor can it reach ADR-0102's study, whose
+adjusted prices hold no gap of 5 times. ADR-0103's was run again, with every figure unchanged.
+
 ### Outcomes
 
 For each kind and each horizon of 5, 10 and 20 sessions:
