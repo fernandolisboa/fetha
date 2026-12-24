@@ -227,7 +227,7 @@ describe("the record", () => {
 
   it("sets the same shares as rows for the screen", () => {
     expect(followedRows()).toEqual({
-      lead: "Em quantas vezes o dólar tinha subido 12 meses depois, medindo mês a mês de 2004 a 2026:",
+      lead: "Com que frequência o dólar estava mais alto 12 meses depois, medindo mês a mês de 2004 a 2026:",
       rows: [
         { label: "Depois de caro", value: "43%" },
         { label: "Depois de ficar no meio", value: "69%" },

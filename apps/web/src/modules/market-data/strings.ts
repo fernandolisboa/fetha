@@ -896,7 +896,7 @@ const ptBR = {
         ) =>
           `Medimos mês a mês, de ${String(from)} a ${String(to)}: ${String(months)} meses depois de estar caro, o dólar tinha subido em ${expensive} das vezes; depois de estar no meio, em ${middle}; depois de estar barato, em ${cheap}.`,
         followedLead: (months: number, from: number, to: number) =>
-          `Em quantas vezes o dólar tinha subido ${String(months)} meses depois, medindo mês a mês de ${String(from)} a ${String(to)}:`,
+          `Com que frequência o dólar estava mais alto ${String(months)} meses depois, medindo mês a mês de ${String(from)} a ${String(to)}:`,
         after: {
           expensive: "Depois de caro",
           middle: "Depois de ficar no meio",

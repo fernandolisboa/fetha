@@ -30,7 +30,7 @@ describe("DollarValuationPanel", () => {
       "Dólar ou CDI",
       "chegar a R$ 6,16",
       "Caro não quer dizer que vai cair.",
-      "Em quantas vezes o dólar tinha subido 12 meses depois, medindo mês a mês de 2004 a 2026:",
+      "Com que frequência o dólar estava mais alto 12 meses depois, medindo mês a mês de 2004 a 2026:",
       "Depois de ficar no meio",
       "São poucos períodos, e essas diferenças podem ser acaso.",
       "Como se calcula",
