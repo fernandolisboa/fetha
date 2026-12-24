@@ -326,6 +326,18 @@ describe("recordCorporateActionFactorAction against real sessions", () => {
         tradedQuantity: 100,
       }),
     ]);
+    const option = `${ticker}B310`;
+    const series = {
+      ticker: option,
+      expiry: "2099-12-18",
+      right: "call",
+      strike: "14.98000000",
+      asOf: new Date("2099-01-05T20:00:00.000Z"),
+    };
+    await db
+      .insert(optionSeries)
+      .values({ ...series, isin: `ISIN-${option}`, underlying: ticker, style: "european" });
+    await db.insert(optionSeriesStrikes).values(series);
     await db.insert(impliedVolatilityIndexPoints).values(
       [ticker, bystander].map((underlying) => ({
         underlying,
@@ -371,6 +383,62 @@ describe("recordCorporateActionFactorAction against real sessions", () => {
       await db
         .delete(impliedVolatilityIndexPoints)
         .where(inArray(impliedVolatilityIndexPoints.underlying, [ticker, bystander]));
+      await db.delete(optionSeriesStrikes).where(eq(optionSeriesStrikes.ticker, option));
+      await db.delete(optionSeries).where(eq(optionSeries.ticker, option));
+      await cleanupTicker(ticker, [session]);
+    }
+  });
+
+  it("leaves IV index points alone when no strike epoch is older than the ex-date", async () => {
+    const db = getDb();
+    const [session] = businessDaysFrom("2099-06-29", 1);
+    if (!session) throw new Error("fixture setup failed");
+    await seedSession(session);
+    const ticker = uniqueTicker("IVN");
+    await upsertDailyCandles(db, session, new Date(`${session}T20:00:00.000Z`), [
+      cotahistStockRowSchema.parse({
+        kind: "stock",
+        session,
+        ticker,
+        open: "10.00",
+        high: "10.00",
+        low: "10.00",
+        average: "10.00",
+        close: "10.00",
+        trades: 1,
+        tradedQuantity: 100,
+      }),
+    ]);
+    await db.insert(impliedVolatilityIndexPoints).values({
+      underlying: ticker,
+      session,
+      asOf: new Date(`${session}T20:00:00.000Z`),
+      impliedVolatility: "0.30000000",
+      method: "atm_30d_variance_interpolated",
+    });
+
+    try {
+      const { email, sessionHeaders } = await signUpAndVerify("owner-iv-untouched");
+      process.env.OWNER_EMAILS = email;
+      currentHeaders = sessionHeaders;
+      const { recordCorporateActionFactorAction } = await import("./corporate-action-actions");
+
+      await recordCorporateActionFactorAction({
+        ticker,
+        exDate: session,
+        sharesBefore: 1,
+        sharesAfter: 2,
+      });
+
+      const [point] = await db
+        .select({ stale: impliedVolatilityIndexPoints.stale })
+        .from(impliedVolatilityIndexPoints)
+        .where(eq(impliedVolatilityIndexPoints.underlying, ticker));
+      expect(point?.stale).toBe(false);
+    } finally {
+      await db
+        .delete(impliedVolatilityIndexPoints)
+        .where(eq(impliedVolatilityIndexPoints.underlying, ticker));
       await cleanupTicker(ticker, [session]);
     }
   });

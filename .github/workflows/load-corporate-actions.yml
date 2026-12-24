@@ -1,0 +1,47 @@
+name: Load corporate actions
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would be inserted without writing
+        required: true
+        default: true
+        type: boolean
+
+concurrency:
+  group: load-corporate-actions
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load-corporate-actions:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Load the factors
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PRODUCTION }}
+          DATABASE_PRODUCTION_HOST: ${{ vars.DATABASE_PRODUCTION_HOST }}
+          ALLOW_PRODUCTION_DATABASE: "1"
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: pnpm --filter @fetha/web exec tsx scripts/load-corporate-actions.ts "$DRY_RUN"
