@@ -28,7 +28,7 @@ Who is compared is the caller's choice, stated below.
 - **Not ranked**, with the first reason that applies: `no_recent_price` (no candle in the last 6
   sessions), `short_history` (no close at either end of the period), `thin_trading` (a candle on fewer
   than 80% of the 253 sessions), `price_jump` (a jump that interrupts, ADR-0094, between the two closes:
-  the return would be a missing split factor).
+  the return would be a missing split factor; a gap of 5 times or more always interrupts).
 - **Rank** 1 is the highest momentum, ranked on the reported six decimals, ties by ticker.
 - **Groups** are thirds, as NEFIN's: `floor(n / 3)` strongest, `floor(n / 3)` weakest, the rest in the
   middle. Below 30 ranked tickers there are no groups.

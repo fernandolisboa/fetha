@@ -66,6 +66,7 @@ whether another kind already held is unknown, so it starts nothing.
 | 38.2%, 50%, 61.8%                                                                                                 | chart convention                                                                                                |
 | 5-session swings, 120-session lookback, 2 turns, 20-session deadline and holding, 1.5% for levels, 70% price jump | **project defaults**, chosen before any outcome on market data was looked at                                    |
 | 20 sessions of range to judge a price jump by                                                                     | **project default**, added after looking at the price jumps of 2024 to 2026 (below)                             |
+| a gap of 5 times always interrupts                                                                                | **project default**, set after looking at the jumps of 1998 to 2026, which hold no counterexample to it (#502)  |
 
 Two deviations from Lo, Mamaysky and Wang, both on purpose: they find extremes on a kernel
 regression of closes, here a swing is a raw high or low with 5 sessions clear of it, which needs no
@@ -89,7 +90,8 @@ how many of the 120 sessions had a candle.
 Factors are typed in by the owner (ADR-0052), so a split can be missing, and an unadjusted 2-for-1
 split is a perfect breakout down. A session that opens at 70% or less of the previous close, or at
 1/70% or more, is a **price jump**, always listed in `priceJumps`. A jump is one of two things, and
-`interrupts` says how it was read:
+`interrupts` says how it was read. A gap of 5 times or more (open over previous close, or its
+inverse, 5 included) is always the first, whatever the session's range (#502, below). Under that:
 
 - **A missing factor** (`true`): the price changed scale and the session traded as usual. Nothing is
   read or measured across it. The ticker's readings restart from that session, and a return that
@@ -107,9 +109,36 @@ seeing that, to tell two kinds of data apart, not to change an outcome: no verdi
 
 Against B3's own file for those 100 tickers from 2024-01-02 to 2026-12-21, unadjusted, the rule reads
 all six splits and reverse splits as missing factors, and 33 of the 34 collapses as collapses. The
-wrong one (AZZA3) had a wider session in the 20 before. The opposite mistake, a missing split on the
-widest session in 20, is expected about once in 21 splits, and shows in the list. A stock bonus
-under about 43% is under the bound and is not seen at all.
+wrong one (AZZA3) had a wider session in the 20 before. A stock bonus under about 43% is under the
+bound and is not seen at all.
+
+The opposite mistake, a missing split on a session wider than the 20 before it, was first expected
+about once in 21 splits. That was wrong, and #502 measured it (the next section).
+
+### A missing corporate-action factor, measured over 28 years (#502)
+
+On 2026-12-23 AZEV3 led the relative strength ranking in production at +5,737%: its 20-for-1 reverse
+split of 2026-06-26, with no factor recorded, opened at 20 times the previous close on a session that
+ranged wider than the 20 before it (1.186 against 1.167), so the range rule read it as a surge.
+
+The source is B3 COTAHIST, the cash rows of shares and units from 1998 to 2026. A script, not in the
+repository, counted jumps by change of distribution number: a jump at or beyond 0.7 or 1/0.7 on a new
+DISMES is a split. The jumps the range rule calls a market move were:
+
+| Gap             | Real moves | Splits read as moves |
+| --------------- | ---------- | -------------------- |
+| under 5 times   | 125        | 87                   |
+| 5 times or more | 0          | 78                   |
+
+That is 165 splits passing the range rule over those years. No stock gapped 5 times or more, up or
+down, on a session wider than the 20 before it without a change of scale. So such a gap now
+interrupts whatever the range (`priceJumpInterruptRatio`, `"0.2"`), and the range rule keeps
+deciding below it.
+
+**The bound was set after looking at this data, and the data has no counterexample to it.** It is not
+evidence that a real move of 5 times cannot happen: one would be taken for a missing factor, and
+nothing would be read across it. A split under 5 times on the widest session in 20 still passes as a
+move; only recording the factors (#496) fixes those.
 
 ### Outcomes
 
