@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 import { candles, optionDailyPrices, tradingSessions } from "../schema";
@@ -234,6 +234,20 @@ export async function sessionByDate(
     .where(eq(tradingSessions.date, date))
     .limit(1);
   return row;
+}
+
+export async function sessionOpensByDate(
+  db: Database,
+  dates: readonly string[],
+): Promise<Map<string, Date>> {
+  if (dates.length === 0) {
+    return new Map();
+  }
+  const rows = await db
+    .select({ date: tradingSessions.date, open: tradingSessions.open })
+    .from(tradingSessions)
+    .where(inArray(tradingSessions.date, [...dates]));
+  return new Map(rows.map((row) => [row.date, row.open]));
 }
 
 // Every session with close <= at, oldest first, unbounded: the reference

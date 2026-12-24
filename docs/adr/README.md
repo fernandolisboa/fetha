@@ -109,3 +109,4 @@ supersedes or amends them and says so.
 | 0102 | An expected price range from recent volatility, with its record (#481, amends 0013)                                                                                         |
 | 0103 | Relative strength ranks stocks by twelve-month momentum, with its record (#491, amends 0013, 0045)                                                                          |
 | 0104 | The dollar against its real exchange rate and the interest differential, with its record (#498, amends 0007, 0013, 0017, 0061, 0099)                                        |
+| 0105 | Past splits, groupings and bonuses come from a reviewed table loaded once; the nightly run will read new ones from B3 (#496, amends 0052, 0054, 0091)                       |

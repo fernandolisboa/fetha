@@ -319,7 +319,7 @@ engine's strike rule: a lone early epoch read on the ex-date itself was derived 
   and the current factors on every call and is idempotent.
 
 - **Callers.** The migration runs it once over every underlying with a factor.
-  `recordCorporateActionFactorAction` runs it for the ticker in the same transaction as the factor
+  `recordCorporateActionFactor`, shared by the owner's form and the ADR-0105 load, runs it for the ticker in the same transaction as the factor
   write and, when it changes any bound, bumps that factor's `recorded_at` too (an identical
   resubmission included), so a chunked run in progress sees `dataVersion` change. Neutralizing a
   factor ("1 para 1") clears the bounds it set, so the observed dates come back.

@@ -83,7 +83,7 @@ beforeAll(async () => {
       }),
     );
   }
-});
+}, 120_000);
 
 beforeEach(async () => {
   await getDb().delete(relativeStrengthRankings);

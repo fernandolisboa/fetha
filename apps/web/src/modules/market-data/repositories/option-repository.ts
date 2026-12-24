@@ -139,6 +139,29 @@ export async function boundOptionStrikeEpochs(
   return result.rows[0]?.updated ?? 0;
 }
 
+// `as_of`, not the visible-from instant: a bound raises the latter to the ex-date's open, and
+// those epochs are exactly the ones a factor reaches.
+export async function hasStrikeEpochBefore(
+  db: Database | Transaction,
+  underlying: string,
+  instant: Date,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ ticker: optionSeriesStrikes.ticker })
+    .from(optionSeriesStrikes)
+    .innerJoin(
+      optionSeries,
+      and(
+        eq(optionSeries.ticker, optionSeriesStrikes.ticker),
+        eq(optionSeries.expiry, optionSeriesStrikes.expiry),
+        eq(optionSeries.right, optionSeriesStrikes.right),
+      ),
+    )
+    .where(and(eq(optionSeries.underlying, underlying), lt(optionSeriesStrikes.asOf, instant)))
+    .limit(1);
+  return row !== undefined;
+}
+
 // Sessions are read newest first and a missed one can be read weeks later, so a row keeps the
 // values of the newest registry it was seen in, whatever the order of ingestion.
 function fromNewerRegistry(column: AnyPgColumn) {
