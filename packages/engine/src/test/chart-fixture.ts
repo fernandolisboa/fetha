@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { Candle, MarketView, TradingSession } from "../api";
+import type { Candle, CorporateActionFactor, MarketView, TradingSession } from "../api";
 import type { ChartBar } from "../internal/chart/chart-series";
 import { decimalString } from "./support";
 
@@ -21,6 +21,17 @@ export function sessionAt(calendar: readonly TradingSession[], index: number): T
   const session = calendar.at(index);
   if (!session) throw new Error(`no session at ${String(index)}`);
   return session;
+}
+
+export function factorAt(
+  calendar: readonly TradingSession[],
+  ticker: string,
+  exDate: string,
+  factor: string,
+): CorporateActionFactor {
+  const session = calendar.find((s) => s.date === exDate);
+  if (!session) throw new Error(`no session on ${exDate}`);
+  return { ticker, exDate: session.date, asOf: session.open, factor: decimalString(factor) };
 }
 
 export type Bar = { open: number; high: number; low: number; close: number; quantity?: number };
@@ -207,8 +218,6 @@ const azevBars: Readonly<Record<string, Bar>> = {
 
 export const AZEV_EX_DATE = "2026-06-26";
 
-// The sessions the calendar gives before those are filled with ordinary ones of the same range, and
-// the ones after the ex-date with ordinary ones at the new scale.
 export function azevCandles(calendar: readonly TradingSession[]): Candle[] {
   return calendar.map((session) => {
     const published = azevBars[session.date];

@@ -77,12 +77,12 @@ export function buildChartSeries(input: {
   let previous: ChartBar | null = null;
   for (const [i, { position, session, bar }] of rows.entries()) {
     let interrupts = false;
-    if (previous !== null && gapsBeyond(priceJumpRatio, previous.close, bar.open)) {
+    if (previous !== null && isGapAtOrBeyond(priceJumpRatio, previous.close, bar.open)) {
       const before = rows
         .slice(Math.max(0, i - priceJumpRangeSessions), i)
         .filter((row) => row.position >= position - priceJumpRangeSessions);
       interrupts =
-        gapsBeyond(priceJumpInterruptRatio, previous.close, bar.open) ||
+        isGapAtOrBeyond(priceJumpInterruptRatio, previous.close, bar.open) ||
         !isWiderThanAll(
           bar,
           before.map((row) => row.bar),
@@ -107,8 +107,7 @@ export function buildChartSeries(input: {
   };
 }
 
-// A gap down to `ratio` of the previous close or less, or up by its inverse or more.
-function gapsBeyond(ratio: string, previousClose: Decimal, open: Decimal): boolean {
+function isGapAtOrBeyond(ratio: string, previousClose: Decimal, open: Decimal): boolean {
   return open.lte(previousClose.mul(ratio)) || previousClose.lte(open.mul(ratio));
 }
 

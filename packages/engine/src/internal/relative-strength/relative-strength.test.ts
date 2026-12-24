@@ -11,6 +11,7 @@ import {
   azevCandles,
   candle,
   chartView,
+  factorAt,
   sessionAt,
   weekdayCalendar,
   weekdaySessions,
@@ -139,20 +140,9 @@ describe("computeRelativeStrength", () => {
     expect(without.ranked).toEqual([]);
     expect(without.excluded).toEqual([{ ticker: "AZEV3", reason: "price_jump" }]);
 
-    const exSession = sessions.find((session) => session.date === AZEV_EX_DATE);
     const factored = read({
       ...input,
-      view: {
-        ...view,
-        corporateActions: [
-          {
-            ticker: "AZEV3",
-            exDate: AZEV_EX_DATE,
-            asOf: exSession?.open ?? "",
-            factor: decimalString("20"),
-          },
-        ],
-      },
+      view: { ...view, corporateActions: [factorAt(sessions, "AZEV3", AZEV_EX_DATE, "20")] },
     });
     expect(factored.excluded).toEqual([]);
     expect(factored.ranked.map((r) => r.ticker)).toEqual(["AZEV3"]);

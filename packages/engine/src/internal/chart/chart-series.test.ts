@@ -1,17 +1,17 @@
 import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { chartReadingThresholds, type CorporateActionFactor, type MarketView } from "../../api";
+import { chartReadingThresholds, type MarketView } from "../../api";
 import {
   AZEV_EX_DATE,
   azevCandles,
   candle,
   chartView,
+  factorAt,
   sessionAt,
   weekdayCalendar,
   weekdaySessions,
 } from "../../test/chart-fixture";
-import { decimalString } from "../../test/support";
 import { buildChartSeries, calendarPositions } from "./chart-series";
 
 function seriesOf(view: MarketView, ticker: string) {
@@ -26,22 +26,9 @@ function seriesOf(view: MarketView, ticker: string) {
   return result.value;
 }
 
-function factorAt(
-  view: MarketView,
-  ticker: string,
-  exDate: string,
-  factor: string,
-): CorporateActionFactor {
-  const session = view.calendar.find((s) => s.date === exDate);
-  if (!session) throw new Error(`no session on ${exDate}`);
-  return { ticker, exDate: session.date, asOf: session.open, factor: decimalString(factor) };
-}
-
 const calendar = weekdayCalendar(22);
 const jumpAt = 21;
 
-// Every session trades 1% to each side of its price but for the last, which opens at `open` and
-// ranges `share` to each side of it.
 function jumping(before: number, open: number, share: number): MarketView {
   return chartView(
     calendar,
@@ -59,7 +46,7 @@ function jumping(before: number, open: number, share: number): MarketView {
 }
 
 const WIDE = 0.2;
-const NARROW = 0.005;
+const NARROW = 0;
 
 describe("buildChartSeries: a gap too large to be a move of the market", () => {
   it("publishes the bound as the fall side of 5 times", () => {
@@ -93,6 +80,7 @@ describe("buildChartSeries: a gap too large to be a move of the market", () => {
         }
         expect(jump?.interrupts).toBe(ratio.lte("0.2") || ratio.gte(5) || !wide);
       }),
+      { examples: [[1.49, 1.04, false]] },
     );
   });
 
@@ -108,7 +96,7 @@ describe("buildChartSeries: a gap too large to be a move of the market", () => {
           const view = jumping(before, open, wide ? WIDE : NARROW);
           expect(seriesOf(view, "PETR4").priceJumps).toMatchObject([{ interrupts: true }]);
           view.corporateActions = [
-            factorAt(view, "PETR4", sessionAt(calendar, jumpAt).date, factor),
+            factorAt(view.calendar, "PETR4", sessionAt(calendar, jumpAt).date, factor),
           ];
           expect(seriesOf(view, "PETR4").priceJumps).toEqual([]);
         },
@@ -131,7 +119,7 @@ describe("buildChartSeries: a gap too large to be a move of the market", () => {
 
     it("is one series with the factor of 20", () => {
       const series = seriesOf(
-        { ...view, corporateActions: [factorAt(view, "AZEV3", AZEV_EX_DATE, "20")] },
+        { ...view, corporateActions: [factorAt(view.calendar, "AZEV3", AZEV_EX_DATE, "20")] },
         "AZEV3",
       );
       expect(series.priceJumps).toEqual([]);

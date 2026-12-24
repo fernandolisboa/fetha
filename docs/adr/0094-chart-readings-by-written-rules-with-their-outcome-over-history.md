@@ -121,24 +121,27 @@ On 2026-12-23 AZEV3 led the relative strength ranking in production at +5,737%: 
 split of 2026-06-26, with no factor recorded, opened at 20 times the previous close on a session that
 ranged wider than the 20 before it (1.186 against 1.167), so the range rule read it as a surge.
 
-The source is B3 COTAHIST, the cash rows of shares and units from 1998 to 2026. A script, not in the
-repository, counted jumps by change of distribution number: a jump at or beyond 0.7 or 1/0.7 on a new
-DISMES is a split. The jumps the range rule calls a market move were:
+The source is B3 COTAHIST, 1998 to 2026, with the same rows and prices as ADR-0103's Source bullets.
+A script, not in the repository, counted the jumps at or beyond 0.7 or 1/0.7 and set apart those on a
+new distribution number (DISMES). A new number is not by itself a change of scale: it also moves on
+dividends, rights and spin-offs. The jumps the range rule calls a market move were:
 
-| Gap             | Real moves | Splits read as moves |
-| --------------- | ---------- | -------------------- |
-| under 5 times   | 125        | 87                   |
-| 5 times or more | 0          | 78                   |
+| Gap             | Jumps without one | Jumps on a new DISMES (splits, bonuses, spin-offs, rights) |
+| --------------- | ----------------- | ---------------------------------------------------------- |
+| under 5 times   | 125               | 87                                                         |
+| 5 times or more | 0                 | 78                                                         |
 
-That is 165 splits passing the range rule over those years. No stock gapped 5 times or more, up or
-down, on a session wider than the 20 before it without a change of scale. So such a gap now
-interrupts whatever the range (`priceJumpInterruptRatio`, `"0.2"`), and the range rule keeps
-deciding below it.
+Of the 78 at 5 times or more, 73 also carry COTAHIST's split or bonus flag (EG or EB in ESPECI), and
+all 78 are the size of a change of scale. The file holds 97 more gaps of 5 times or more without a
+new DISMES, none with a candle on all of the 20 sessions before, so all of them interrupted already:
+the range rule was never put to a real 5-times gap. So such a gap now interrupts whatever the range
+(`priceJumpInterruptRatio`, `"0.2"`), and the range rule keeps deciding below it.
 
 **The bound was set after looking at this data, and the data has no counterexample to it.** It is not
 evidence that a real move of 5 times cannot happen: one would be taken for a missing factor, and
-nothing would be read across it. A split under 5 times on the widest session in 20 still passes as a
-move; only recording the factors (#496) fixes those.
+nothing would be read across it. The remaining limit is a split whose opening gap is under 5 times,
+which includes a 5-for-1 that opens a little against the split: on a session wider than the 20 before
+it, it still passes as a move. Only recording the factors (#496) fixes those.
 
 ### Outcomes
 

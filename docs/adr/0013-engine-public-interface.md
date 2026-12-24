@@ -4958,3 +4958,7 @@ the session's range. No method and no type is added or removed. The values of `c
 that the range rule had read as a move, and all but `expectedRange` are persisted by `apps/web` with
 their `engineVersion`, so, as in the #484 addendum, the version moves from `"0.22.0"` to `"0.23.0"`:
 a stored reading made under the old rule can be told from one made under the new.
+In B3's COTAHIST from 1998 to 2026 the range rule read 78 gaps of 5 times or more as moves, all on a
+new distribution number, and none without one (ADR-0094). The bump policy covers a change of value in
+any persisted engine artifact that carries `engineVersion`, not only a change of shape, and a backtest
+paused across the deploy restarts.
