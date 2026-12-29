@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatQuantity } from "./quantity";
+import { formatQuantity, parseQuantity } from "./quantity";
 
 describe("formatQuantity", () => {
   it("adds the pt-BR thousands separator", () => {
@@ -17,5 +17,16 @@ describe("formatQuantity", () => {
 
   it("formats zero plainly", () => {
     expect(formatQuantity(0)).toBe("0");
+  });
+});
+
+describe("parseQuantity", () => {
+  it("reads a thousands dot as a thousand, never as a decimal point", () => {
+    expect(parseQuantity("1.000")).toBe(1000);
+    expect(parseQuantity(" 200 ")).toBe(200);
+  });
+
+  it.each(["", "1,5", "1.5", "10.0", "-3", "1e3"])("refuses %j", (raw) => {
+    expect(parseQuantity(raw)).toBeNaN();
   });
 });

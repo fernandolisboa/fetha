@@ -1,6 +1,7 @@
 import { expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
+import { isServerAction } from "./support";
 
 // Runs by hand against a Vercel preview deployment; see apps/web/e2e/README.md.
 // PETR4's daily closing chain is ingested reference data (#12): this spec
@@ -9,6 +10,9 @@ import { registerAndSignIn } from "./helpers";
 const e2eSecret = process.env.E2E_SECRET;
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the operation builder flow.");
+
+// `page.route` does not see a request a service worker takes.
+test.use({ serviceWorkers: "block" });
 
 test("prices without a risk profile and shows the chip linking to settings", async ({
   page,
@@ -139,4 +143,77 @@ test("build a collar on PETR4, see the breach warning, and save it", async ({
   const recordAnyway = page.getByRole("button", { name: "Registrar mesmo assim" });
   await recordAnyway.click();
   await expect(page.getByText("Operação salva.")).toBeVisible();
+});
+
+test("survives a failed chain load, a superseded price and an untouched underlying", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  test.setTimeout(90_000);
+
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/carteira/nova-operacao");
+
+  await expect(page.getByLabel("Estrutura")).toContainText("Compra de call");
+
+  const actions = "**/carteira/nova-operacao*";
+  await page.route(actions, (route) => (isServerAction(route) ? route.abort() : route.fallback()));
+
+  const underlyingField = page.getByLabel("Ativo-objeto");
+  await underlyingField.fill("PETR4");
+  await underlyingField.blur();
+  await expect(page.getByText("Não foi possível carregar as séries de PETR4.")).toBeVisible();
+
+  await page.unroute(actions);
+  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(page.getByText("Não foi possível carregar as séries de PETR4.")).toHaveCount(0);
+
+  const instrument = page.getByLabel("Instrumento 1");
+  await instrument.click();
+  await page.getByRole("option").filter({ hasNotText: "sem negócios" }).first().click();
+
+  const quantity = page.getByLabel("Quantidade 1");
+  await quantity.fill("");
+  await expect(quantity).toHaveValue("");
+  await quantity.pressSequentially("1.000");
+  await quantity.blur();
+  await expect(quantity).toHaveValue("1000");
+
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(actions, async (route) => {
+    if (!isServerAction(route)) {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.continue();
+  });
+
+  const priceButton = page.getByRole("button", { name: "Precificar", exact: true });
+  await priceButton.click();
+  await expect(page.getByRole("button", { name: "Precificando…" })).toBeDisabled();
+  await quantity.fill("300");
+  await expect(priceButton).toBeEnabled();
+
+  const answered = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" && response.url().includes("nova-operacao"),
+  );
+  release();
+  await (await answered).finished();
+  await expect(page.getByText("Prêmio líquido")).toHaveCount(0);
+
+  await page.unroute(actions);
+  await priceButton.click();
+  await expect(page.getByText("Prêmio líquido")).toBeVisible();
+
+  await underlyingField.focus();
+  await underlyingField.blur();
+  await expect(page.getByText("Prêmio líquido")).toBeVisible();
+  await expect(instrument).toContainText("PETR");
+  await expect(quantity).toHaveValue("300");
 });
