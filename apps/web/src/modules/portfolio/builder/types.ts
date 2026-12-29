@@ -10,6 +10,7 @@ export interface BuilderLeg {
   template: LegTemplate;
   leg: ContemplatedLeg | null;
   valuation: LegValuation | null;
+  quantityDraft?: string | undefined;
 }
 
 export type { ChainSeries };

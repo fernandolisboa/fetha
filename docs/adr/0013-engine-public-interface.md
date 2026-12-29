@@ -93,7 +93,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.23.0";
+export const ENGINE_VERSION = "0.24.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -2414,7 +2414,7 @@ declaredCapital` and divides by the notional cost of one unit; `fixed_risk` budg
   (ADR-0014 Q49: `evaluateStrategy` has no `limits: LimitMode` the way `BacktestConfig` does);
   a breach is noted (`limit_breach_warned`) and the proposal still built, per ADR-0014 Q39's warn
   semantics, plus `maxPremiumBought` checked against the proposal's net premium when the structure
-  is net debit. The nested `OperationPricing.provenance.truncated` on a proposal is always `[]`:
+  is net debit (superseded by the #513 addendum: option legs only). The nested `OperationPricing.provenance.truncated` on a proposal is always `[]`:
   truncation is reported once at the evaluation's own `provenance.truncated`, not per proposal.
 - **Exit rule evaluation.** `profit_target` and `stop_loss` are evaluated numerically against the
   operation's own legs and the current nominal close (never `unknown`, since prices are always
@@ -4962,3 +4962,21 @@ In B3's COTAHIST from 1998 to 2026 the range rule read 78 gaps of 5 times or mor
 new distribution number, and none without one (ADR-0094). The bump policy covers a change of value in
 any persisted engine artifact that carries `engineVersion`, not only a change of shape, and a backtest
 paused across the deploy restarts.
+
+## Addendum: `maxPremiumBought` counts option legs only; `ENGINE_VERSION` bumped to `0.24.0` (2026-12-29, #513)
+
+The limit is the maximum option premium bought, but its ratio read the net premium of every leg, so
+buying 100 shares breached it. The ratio is now the net premium paid over the option legs only (role
+other than `stock`), over the declared capital, when that net is a debit, with the same per-leg
+premium in reais that `netPremium` sums (a quoted index premium is already in reais per unit;
+stale rescale included). Option legs still net
+against each other: a debit spread counts its net debit, a covered call's short call is a credit and
+never breaches, a protective put counts the put alone. `maxLossPerOperation` and
+`maxExposurePerOperation` still cover the stock, and `OperationPricing.netPremium` does not change.
+No method and no type is added or removed. What changes is the values: `limitBreaches` and the
+`limit_breach_warned` note of any pricing with a stock leg, in a portfolio mark, a signal proposal
+or a backtest, and, in a backtest, `limitBreaches` under `warn` and, under `enforce`, an entry or a
+roll that only this limit refused is now taken, so the fills, operations and metrics that follow
+change too. These are persisted by `apps/web` with their `engineVersion`, so the version moves from
+`"0.23.0"` to `"0.24.0"`; a stored value made under the old rule keeps it, and a backtest paused
+across the deploy restarts.

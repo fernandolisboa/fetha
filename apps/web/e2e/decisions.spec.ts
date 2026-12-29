@@ -65,6 +65,19 @@ test('recording "não entrar" on a signal shows it in the journal', async ({
   await signalRow.getByRole("button", { name: "Registrar decisão" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Registrar decisão" });
+  const rationale = dialog.getByLabel("Justificativa");
+  await rationale.fill("Rascunho que não pode sumir");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await signalRow.getByRole("button", { name: "Registrar decisão" }).click();
+  await expect(rationale).toHaveValue("Rascunho que não pode sumir");
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await signalRow.getByRole("button", { name: "Registrar decisão" }).click();
+  await expect(rationale).toHaveValue("Rascunho que não pode sumir");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await signalRow.getByRole("button", { name: "Registrar decisão" }).click();
+  await expect(rationale).toHaveValue("");
+
   await dialog.getByRole("button", { name: "Não entrar", exact: true }).click();
   await dialog.getByLabel("Justificativa").fill(RATIONALE);
   await dialog.getByLabel("Confiança (%)").fill("70");

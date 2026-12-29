@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
-  quantitySchema,
   sessionDateSchema,
   tickerSchema,
   type DecimalString,
@@ -14,6 +13,7 @@ import type { SettlementProposal } from "@fetha/engine";
 import { getDb } from "@/db/client";
 import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
+import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { parseCentavosInput } from "@/lib/format/parse-money";
 import {
   AccountRateLimitExceededError,
@@ -86,6 +86,7 @@ export type PortfolioActionResult =
       status: "error";
       error:
         | "invalid_input"
+        | "invalid_quantity"
         | "unknown_instrument"
         | "not_found"
         | "conflict"
@@ -228,7 +229,7 @@ const recordFillInputSchema = z.strictObject({
   portfolioId: idSchema,
   ticker: z.string().trim().toUpperCase().pipe(tickerSchema),
   side: z.enum(["buy", "sell"]),
-  quantity: z.coerce.number().pipe(quantitySchema),
+  quantity: quantityInputSchema,
   price: z.string(),
   session: sessionDateSchema,
   costs: z.string(),
@@ -240,7 +241,10 @@ const recordFillInputSchema = z.strictObject({
 export async function recordFillAction(input: unknown): Promise<PortfolioActionResult> {
   const parsed = recordFillInputSchema.safeParse(input);
   if (!parsed.success) {
-    return { status: "error", error: "invalid_input" };
+    return {
+      status: "error",
+      error: refusesQuantity(parsed.error) ? "invalid_quantity" : "invalid_input",
+    };
   }
   const { portfolioId, ticker, side, quantity, session } = parsed.data;
   if (session > todaySaoPauloDate()) {
@@ -334,7 +338,7 @@ const paperFillDefaultsInputSchema = z.strictObject({
   portfolioId: idSchema,
   ticker: z.string().trim().toUpperCase().pipe(tickerSchema),
   side: z.enum(["buy", "sell"]),
-  quantity: z.coerce.number().pipe(quantitySchema),
+  quantity: quantityInputSchema,
 });
 
 export type PaperFillDefaultsActionResult =
@@ -349,6 +353,7 @@ export type PaperFillDefaultsActionResult =
       status: "error";
       error:
         | "invalid_input"
+        | "invalid_quantity"
         | "not_found"
         | "rate_limited"
         | "no_session"
@@ -363,7 +368,10 @@ export async function paperFillDefaultsAction(
 ): Promise<PaperFillDefaultsActionResult> {
   const parsed = paperFillDefaultsInputSchema.safeParse(input);
   if (!parsed.success) {
-    return { status: "error", error: "invalid_input" };
+    return {
+      status: "error",
+      error: refusesQuantity(parsed.error) ? "invalid_quantity" : "invalid_input",
+    };
   }
   return withAuthenticatedAction(async () => {
     const user = await requireUser();

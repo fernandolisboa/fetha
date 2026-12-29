@@ -74,6 +74,80 @@ test("imports the B3 spreadsheet, shows positions and settles an expired series"
   await expect(page.locator("section", { hasText: "Liquidação pendente" })).toHaveCount(0);
 });
 
+test("a quantity of 1.000 is one thousand, and deleting a fill asks first", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  const lookup = await page.request.get("/api/e2e/expired-series", {
+    headers: { "x-e2e-secret": e2eSecret ?? "" },
+  });
+  expect(lookup.ok()).toBe(true);
+  const series = (await lookup.json()) as ExpiredSeries;
+  await page.goto("/carteira");
+
+  await page.getByRole("button", { name: "Registrar execução" }).click();
+  const recordDialog = page.getByRole("dialog");
+  await recordDialog.getByLabel("Ativo").fill("PETR4");
+  await recordDialog.getByLabel("Quantidade").fill("1,5");
+  await recordDialog.getByLabel("Preço").fill("30,00");
+  await recordDialog.getByLabel("Data").fill(series.session);
+  await recordDialog.getByRole("button", { name: "Registrar execução" }).click();
+  await expect(recordDialog.getByRole("alert")).toContainText("Quantidade inválida");
+  await recordDialog.getByLabel("Quantidade").fill("1.000");
+  await recordDialog.getByRole("button", { name: "Registrar execução" }).click();
+  await expect(recordDialog).not.toBeVisible();
+
+  const fills = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Execuções", exact: true }) });
+  const row = fills.getByRole("row", { name: /PETR4/ });
+  await expect(row.getByRole("cell", { name: "1.000", exact: true })).toBeVisible();
+
+  await row.getByRole("button", { name: "Excluir" }).click();
+  const confirm = page.getByRole("dialog", { name: "Excluir esta execução?" });
+  await expect(confirm).toContainText(/Compra de 1\.000 PETR4 em \d{2}\/\d{2}\/\d{4}/);
+  await confirm.getByRole("button", { name: "Cancelar" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(row).toBeVisible();
+
+  await row.getByRole("button", { name: "Excluir" }).click();
+  await confirm.getByRole("button", { name: "Excluir execução" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+test("selected fills are not carried to another portfolio", async ({ page, baseURL, request }) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/carteira");
+
+  await page.getByRole("button", { name: "Importar planilha da B3" }).click();
+  const importDialog = page.getByRole("dialog");
+  await importDialog.getByLabel("Planilha").setInputFiles(fixture);
+  await importDialog.getByRole("button", { name: "Importar" }).click();
+  await expect(importDialog.getByText(/6 execuções importadas/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }).check();
+  const grouping = page.getByRole("button", { name: "Agrupar em nova operação" });
+  await expect(grouping).toBeVisible();
+
+  await page.getByRole("button", { name: "Nova carteira simulada" }).click();
+  const create = page.getByRole("dialog", { name: "Nova carteira simulada" });
+  await create.getByLabel("Nome").fill("Outra carteira");
+  await create.getByLabel("Caixa inicial").fill("50.000,00");
+  await create.getByRole("button", { name: "Criar" }).click();
+  await expect(page).toHaveURL(/\/carteira\?carteira=/);
+  await expect(grouping).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/carteira$/);
+  await expect(
+    page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }),
+  ).not.toBeChecked();
+});
+
 test("an open operation shows its payoff at expiry against the entry prices", async ({
   page,
   baseURL,

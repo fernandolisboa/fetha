@@ -183,7 +183,7 @@ describe("priceStockLegs", () => {
     expect(pricing.limitBreaches).toEqual([]);
   });
 
-  it("breaches maxPremiumBought when the structure is net debit beyond the limit", () => {
+  it("does not check maxPremiumBought on a stock leg's debit (#513)", () => {
     const riskProfile: RiskProfile = {
       declaredCapital: centavos(10_000_00),
       limits: {
@@ -202,11 +202,7 @@ describe("priceStockLegs", () => {
       riskProfile,
       provenanceBase,
     });
-    expect(pricing.limitBreaches).toContainEqual({
-      limit: "maxPremiumBought",
-      value: decimalString("0.250000"),
-      allowed: decimalString("0.1"),
-    });
+    expect(pricing.limitBreaches).toEqual([]);
   });
 
   it("does not check maxPremiumBought when the structure is net credit", () => {

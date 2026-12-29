@@ -12,6 +12,7 @@ import {
 
 import { getDb } from "@/db/client";
 import { formatDecimal } from "@/lib/format/decimal";
+import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
   AccountRateLimitExceededError,
@@ -115,7 +116,7 @@ export async function planExecutionPrefillAction(
 
 const executeFillInputSchema = z.strictObject({
   ticker: tickerSchema,
-  quantity: z.coerce.number().int().positive().max(1_000_000_000),
+  quantity: quantityInputSchema,
   price: z.string(),
   costs: z.string(),
 });
@@ -134,6 +135,7 @@ export type ExecutePlanResult =
         | "not_found"
         | "already_executed"
         | "rate_limited"
+        | "invalid_quantity"
         | Exclude<RecordFillsAsOperationResult, { ok: true }>["reason"];
     };
 
@@ -155,7 +157,12 @@ class ExecutePlanRefusedError extends Error {
 // action's own upfront check, closes the race between two concurrent submits of the same plan).
 export async function executePlanAction(input: unknown): Promise<ExecutePlanResult> {
   const parsed = executeInputSchema.safeParse(input);
-  if (!parsed.success) return { status: "error", error: "invalid_input" };
+  if (!parsed.success) {
+    return {
+      status: "error",
+      error: refusesQuantity(parsed.error) ? "invalid_quantity" : "invalid_input",
+    };
+  }
 
   return withAuthenticatedAction(async () => {
     const user = await requireUser();

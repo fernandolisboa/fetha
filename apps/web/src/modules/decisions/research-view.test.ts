@@ -9,7 +9,8 @@ import {
 } from "@fetha/contracts";
 import type { AssetReading } from "@fetha/engine";
 
-import { citedFactLabel, researchViewOf } from "./research-view";
+import { citedFactLabel } from "./cited-facts";
+import { researchViewOf } from "./research-view";
 import type { StoredResearch, StoredResearchIdea } from "./research-repository";
 
 const session = (value: string) => sessionDateSchema.parse(value);
@@ -131,7 +132,7 @@ describe("researchViewOf", () => {
     });
     expect(view.groups.enter[0]?.cited).toEqual([
       { label: "Lote · Perda máxima", value: "R$ 120,00" },
-      { label: "nothing", value: null },
+      { label: "Dado da análise", value: null },
     ]);
   });
 
@@ -248,8 +249,9 @@ describe("citedFactLabel", () => {
     expect(citedFactLabel("ideas.1.pricing.breakEvens.1")).toBe("Lote · Break-evens · #2");
   });
 
-  it("keeps a segment it has no label for", () => {
-    expect(citedFactLabel("ideas.2.somethingNew")).toBe("somethingNew");
+  it("drops a segment it has no label for", () => {
+    expect(citedFactLabel("ideas.2.somethingNew")).toBe("Dado da análise");
+    expect(citedFactLabel("ideas.2.pricing.somethingNew")).toBe("Lote");
     expect(citedFactLabel("newestClose")).toBe("Fechamento lido");
   });
 });
