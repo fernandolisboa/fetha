@@ -51,10 +51,7 @@ function Notes({
       {usingDefaultProfile && (
         <p className="text-muted-foreground text-xs text-pretty">
           {strings.defaultProfile(formatBRL(DEFAULT_RISK_PROFILE.declaredCapital))}{" "}
-          <Link
-            href="/configuracoes/risco"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/risco" className="text-primary">
             {strings.declareProfile}
           </Link>
         </p>
@@ -130,7 +127,7 @@ function Opinion({ idea }: { idea: ResearchIdeaView }) {
             className={buttonVariants({
               variant: "ghost",
               size: "sm",
-              className: "group/cited -ml-2 max-md:min-h-11",
+              className: "group/cited -ml-2",
             })}
           >
             {t.research.citedToggle}
@@ -166,7 +163,7 @@ function IdeaActions({
     <>
       <Link
         href={`/carteira/nova-operacao?pesquisa=${idea.id}`}
-        className={buttonVariants({ variant: "ghost", size: "sm", className: "max-md:min-h-11" })}
+        className={buttonVariants({ variant: "ghost", size: "sm" })}
       >
         {radarT.suggestions.actions.builder}
       </Link>
@@ -228,7 +225,7 @@ function VerdictGroup({
           className={buttonVariants({
             variant: "outline",
             size: "sm",
-            className: "group/discarded self-start max-md:min-h-11",
+            className: "group/discarded self-start",
           })}
         >
           {t.research.discarded(ideas.length)}
@@ -320,10 +317,7 @@ function NoticeLine({ state }: { state: ResearchPanelState }) {
       return (
         <>
           {strings.noKeyBefore}
-          <Link
-            href="/configuracoes/ia"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/ia" className="text-primary">
             {strings.noKeyLink}
           </Link>
         </>
@@ -332,10 +326,7 @@ function NoticeLine({ state }: { state: ResearchPanelState }) {
       return (
         <>
           {strings.keyUnreadableBefore}
-          <Link
-            href="/configuracoes/ia"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/ia" className="text-primary">
             {strings.noKeyLink}
           </Link>
         </>
@@ -380,7 +371,6 @@ export function ResearchPanel({ stored }: { stored: ResearchView | null }) {
         <Button
           type="button"
           variant="outline"
-          className="max-md:min-h-11"
           disabled={pending}
           aria-busy={pending}
           onClick={() => void research()}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatUnreadCount, isActiveDestination } from "./destinations";
+import {
+  destinations,
+  formatUnreadCount,
+  isActiveDestination,
+  tabBarDestinations,
+} from "./destinations";
 
 describe("isActiveDestination", () => {
   it("marks a destination on its own page", () => {
@@ -28,5 +33,24 @@ describe("formatUnreadCount", () => {
     expect(formatUnreadCount(7)).toBe("7");
     expect(formatUnreadCount(99)).toBe("99");
     expect(formatUnreadCount(100)).toBe("99+");
+  });
+});
+
+describe("tabBarDestinations", () => {
+  it("gives four destinations a cell and the other three to the More menu", () => {
+    const { cells, more } = tabBarDestinations();
+
+    expect(cells.map((destination) => destination.href)).toEqual([
+      "/",
+      "/sinais",
+      "/carteira",
+      "/diario",
+    ]);
+    expect(more.map((destination) => destination.href)).toEqual([
+      "/estrategias",
+      "/aprender",
+      "/configuracoes",
+    ]);
+    expect(cells.length + more.length).toBe(destinations().length);
   });
 });

@@ -64,7 +64,7 @@ test("build a plan from a suggestion, save it, and decide on it from the portfol
   // asserts the stable prefix instead of an exact match.
   await expect(
     page.getByText(
-      /A Fetha montou essa Trava de alta com calls em PETR4 a partir da sugestão de hoje\./,
+      /O Fetha montou essa Trava de alta com calls em PETR4 a partir da sugestão de hoje\./,
     ),
   ).toBeVisible();
 });
@@ -101,7 +101,7 @@ test("adjust a plan's strike with the keyboard buttons, see what changed, then s
   // "O que mudou" (what changed from Fetha's own plan) now lists the edit, and the reset button
   // to go back to Fetha's plan appears alongside it.
   await expect(page.getByText("Nada mudou ainda.")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Voltar ao plano da Fetha" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Voltar ao plano do Fetha" })).toBeVisible();
 
   // Waits for the server's own reprice (ADR-0079: the client preview is never official) to land
   // before saving, so the save button carries the edited plan's own fingerprint.
@@ -142,9 +142,9 @@ test("move a strike with the payoff chart's own handle, then see what changed an
   await page.keyboard.press("ArrowRight");
 
   await expect(page.getByText("Nada mudou ainda.")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Voltar ao plano da Fetha" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Voltar ao plano do Fetha" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Voltar ao plano da Fetha" }).click();
+  await page.getByRole("button", { name: "Voltar ao plano do Fetha" }).click();
   await expect(page.getByText("Nada mudou ainda.")).toBeVisible();
 });
 

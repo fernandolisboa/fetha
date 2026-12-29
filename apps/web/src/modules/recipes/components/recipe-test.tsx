@@ -32,10 +32,7 @@ export async function RecipeTest({ recipeId, ticker }: { recipeId: string; ticke
       {existing ? (
         <p className="text-[13px]" data-testid="recipe-test-existing">
           {t.test.existing(ticker)}{" "}
-          <Link
-            href={reportHref(existing.strategyId, existing.runId)}
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href={reportHref(existing.strategyId, existing.runId)} className="text-primary">
             {t.test.open}
           </Link>
         </p>

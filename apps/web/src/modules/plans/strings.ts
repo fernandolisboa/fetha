@@ -155,26 +155,26 @@ const en = {
 const ptBR = {
   summary: {
     fromView: {
-      up: "A Fetha montou essa {structure} em {ticker} porque você espera alta e a volatilidade está {ivRegime}.",
-      down: "A Fetha montou essa {structure} em {ticker} porque você espera queda e a volatilidade está {ivRegime}.",
+      up: "O Fetha montou essa {structure} em {ticker} porque você espera alta e a volatilidade está {ivRegime}.",
+      down: "O Fetha montou essa {structure} em {ticker} porque você espera queda e a volatilidade está {ivRegime}.",
       sideways:
-        "A Fetha montou essa {structure} em {ticker} porque você espera lateralização e a volatilidade está {ivRegime}.",
+        "O Fetha montou essa {structure} em {ticker} porque você espera lateralização e a volatilidade está {ivRegime}.",
       unsure:
-        "A Fetha montou essa {structure} em {ticker} para a volatilidade atual, {ivRegime}, já que você não tem uma visão de direção.",
+        "O Fetha montou essa {structure} em {ticker} para a volatilidade atual, {ivRegime}, já que você não tem uma visão de direção.",
     },
     fromViewNoIv: {
-      up: "A Fetha montou essa {structure} em {ticker} porque você espera alta; ainda não há histórico suficiente para medir a volatilidade.",
-      down: "A Fetha montou essa {structure} em {ticker} porque você espera queda; ainda não há histórico suficiente para medir a volatilidade.",
+      up: "O Fetha montou essa {structure} em {ticker} porque você espera alta; ainda não há histórico suficiente para medir a volatilidade.",
+      down: "O Fetha montou essa {structure} em {ticker} porque você espera queda; ainda não há histórico suficiente para medir a volatilidade.",
       sideways:
-        "A Fetha montou essa {structure} em {ticker} porque você espera lateralização; ainda não há histórico suficiente para medir a volatilidade.",
+        "O Fetha montou essa {structure} em {ticker} porque você espera lateralização; ainda não há histórico suficiente para medir a volatilidade.",
       unsure:
-        "A Fetha montou essa {structure} em {ticker} já que você não tem uma visão de direção; ainda não há histórico suficiente para medir a volatilidade.",
+        "O Fetha montou essa {structure} em {ticker} já que você não tem uma visão de direção; ainda não há histórico suficiente para medir a volatilidade.",
     },
-    fromSuggestion: "A Fetha montou essa {structure} em {ticker} a partir da sugestão de hoje.",
+    fromSuggestion: "O Fetha montou essa {structure} em {ticker} a partir da sugestão de hoje.",
     priceClose: (date: string) => ` Preços do fechamento de ${date}.`,
   },
   doesNotFit:
-    "Mesmo um lote dessa {structure} perde mais do que o seu limite de risco permite por operação; a Fetha não conseguiu encaixar o plano.",
+    "Mesmo um lote dessa {structure} perde mais do que o seu limite de risco permite por operação; o Fetha não conseguiu encaixar o plano.",
   ivRegimes: { low: "baixa", high: "alta", normal: "normal", any: "qualquer" },
   panel: { title: "Montar plano" },
   view: {
@@ -223,10 +223,10 @@ const ptBR = {
       invalid: "Não foi possível montar um plano para esse pedido.",
       no_data: "Não há dados suficientes para montar um plano desse ativo hoje.",
       no_recipe: "O receituário não tem uma receita para essa visão hoje.",
-      unpriceable: "A Fetha não conseguiu precificar esse plano hoje.",
+      unpriceable: "O Fetha não conseguiu precificar esse plano hoje.",
       does_not_fit: "Mesmo um lote dessa estrutura perde mais do que seu limite de risco permite.",
       stale_prices:
-        "Pelo menos uma ponta está com preço desatualizado; a Fetha não monta o plano com ele.",
+        "Pelo menos uma ponta está com preço desatualizado; o Fetha não monta o plano com ele.",
       no_market_price: "Pelo menos uma ponta não tem preço de mercado hoje.",
       plan_changed: "Esse plano mudou desde que você abriu; revise de novo.",
       rate_limited: "Muitos planos montados em pouco tempo; tente novamente em breve.",
@@ -246,16 +246,16 @@ const ptBR = {
     expiryLabel: "Vencimento",
     preview: "Pré-visualização, ainda não é o valor oficial.",
     whatChanged: {
-      title: "O que mudou em relação ao plano da Fetha",
+      title: "O que mudou em relação ao plano do Fetha",
       none: "Nada mudou ainda.",
       lots: (from: number, to: number) => `Lotes: ${String(from)} → ${String(to)}`,
       leg: (side: string, role: string, from: string, to: string) =>
         `${side} de ${role}: ${from} → ${to}`,
     },
-    reset: "Voltar ao plano da Fetha",
+    reset: "Voltar ao plano do Fetha",
     adjusting: "Reprecificando...",
     errors: {
-      adjust_failed: "A Fetha não conseguiu reprecificar esse ajuste; tente de novo.",
+      adjust_failed: "O Fetha não conseguiu reprecificar esse ajuste; tente de novo.",
       expiry_remap_failed:
         "Não foi possível mover todas as pontas para esse vencimento; o plano continua no vencimento atual.",
     },

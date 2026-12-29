@@ -48,13 +48,7 @@ export function ChatHeader({ chat }: { chat: Chat }) {
           <IconTooltip label={t.history}>
             <PopoverTrigger
               render={
-                <Button
-                  ref={historyTrigger}
-                  variant="ghost"
-                  size="icon"
-                  className="max-md:size-11"
-                  aria-label={t.history}
-                />
+                <Button ref={historyTrigger} variant="ghost" size="icon" aria-label={t.history} />
               }
             >
               <History aria-hidden />
@@ -71,7 +65,7 @@ export function ChatHeader({ chat }: { chat: Chat }) {
                     <Button
                       variant={conversation.id === state.conversationId ? "secondary" : "ghost"}
                       aria-current={conversation.id === state.conversationId ? "true" : undefined}
-                      className="h-auto min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1 max-md:min-h-11"
+                      className="h-auto min-w-0 flex-1 flex-col items-start gap-0 px-2 py-1"
                       onClick={() => {
                         setHistoryOpen(false);
                         void chat.openConversation(conversation.id);
@@ -90,7 +84,6 @@ export function ChatHeader({ chat }: { chat: Chat }) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="max-md:size-11"
                       aria-label={t.rename(conversation.title)}
                       onClick={() => {
                         openDialog({ kind: "rename", conversation });
@@ -101,7 +94,6 @@ export function ChatHeader({ chat }: { chat: Chat }) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="max-md:size-11"
                       aria-label={t.remove(conversation.title)}
                       onClick={() => {
                         openDialog({ kind: "delete", conversation });
@@ -119,7 +111,6 @@ export function ChatHeader({ chat }: { chat: Chat }) {
           <Button
             variant="ghost"
             size="icon"
-            className="max-md:size-11"
             aria-label={t.newConversation}
             onClick={() => {
               dispatch({ type: "new_conversation" });
@@ -129,11 +120,7 @@ export function ChatHeader({ chat }: { chat: Chat }) {
           </Button>
         </IconTooltip>
         <IconTooltip label={t.close}>
-          <SheetClose
-            render={
-              <Button variant="ghost" size="icon" className="max-md:size-11" aria-label={t.close} />
-            }
-          >
+          <SheetClose render={<Button variant="ghost" size="icon" aria-label={t.close} />}>
             <X aria-hidden />
           </SheetClose>
         </IconTooltip>

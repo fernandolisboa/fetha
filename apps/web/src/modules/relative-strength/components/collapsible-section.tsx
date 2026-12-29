@@ -11,7 +11,7 @@ export function CollapsibleSection({ title, children }: { title: string; childre
         className={buttonVariants({
           variant: "ghost",
           size: "sm",
-          className: "group/section -ml-2 self-start max-md:min-h-11",
+          className: "group/section -ml-2 self-start",
         })}
       >
         {title}

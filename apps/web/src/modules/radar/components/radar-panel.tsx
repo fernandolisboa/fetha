@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
+import { ScrollRegion } from "@/components/scroll-region";
 import { AssetReadingChips } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 import { AddToWatchlistButton } from "@/modules/watchlist";
@@ -55,7 +58,7 @@ export async function RadarPanel() {
       ) : (
         <>
           <p className="text-muted-foreground text-xs">{t.panel.order}</p>
-          <div className="overflow-x-auto">
+          <ScrollRegion>
             <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
               <thead>
                 <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
@@ -66,7 +69,9 @@ export async function RadarPanel() {
                   <th className="py-2 pr-4 text-right font-normal whitespace-nowrap">
                     {t.table.columns.options}
                   </th>
-                  <th className="py-2 font-normal" />
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{t.table.columns.actions}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -76,7 +81,7 @@ export async function RadarPanel() {
                       <div className="flex flex-col gap-1.5">
                         <Link
                           href={`/ativos/${row.ticker}`}
-                          className="font-mono uppercase underline-offset-4 hover:underline"
+                          className={cn(standaloneLink, "font-mono uppercase")}
                         >
                           {row.ticker}
                         </Link>
@@ -104,7 +109,7 @@ export async function RadarPanel() {
                         )}
                         <Link
                           href={`/ativos/${row.ticker}#receitas`}
-                          className="text-primary text-xs underline-offset-4 hover:underline"
+                          className={cn(standaloneLink, "text-primary text-xs")}
                         >
                           {t.table.seeRecipes}
                         </Link>
@@ -114,7 +119,7 @@ export async function RadarPanel() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </>
       )}
     </Panel>

@@ -375,7 +375,7 @@ export function ForexRefreshButton({ setupIncomplete }: { setupIncomplete: strin
   if (isRunning) {
     return (
       <>
-        <Button type="button" variant="outline" onClick={stop} className="max-md:min-h-11">
+        <Button type="button" variant="outline" onClick={stop}>
           {t.recommendations.stop}
         </Button>
         <span role="status" className="sr-only">
@@ -390,7 +390,6 @@ export function ForexRefreshButton({ setupIncomplete }: { setupIncomplete: strin
       onClick={start}
       disabled={setupIncomplete !== null}
       title={setupIncomplete ?? undefined}
-      className="max-md:min-h-11"
     >
       {t.recommendations.start}
     </Button>

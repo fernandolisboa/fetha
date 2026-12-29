@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-
 import { cn } from "@/lib/utils";
 
+import { DestinationLink, useDestinationPathname } from "./navigation";
 import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
@@ -18,7 +16,7 @@ export function TopNav({
   unreadSignalCount: number;
   forexEntry: boolean;
 }) {
-  const pathname = usePathname();
+  const pathname = useDestinationPathname();
 
   return (
     <nav
@@ -30,11 +28,10 @@ export function TopNav({
         const active = isActiveDestination(pathname, destination.href);
         const unread = destination.showUnreadBadge && unreadSignalCount > 0;
         return (
-          <Link
+          <DestinationLink
             key={destination.href}
             href={destination.href}
             title={destination.label}
-            aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--radius)] border px-2.5 text-[13px] transition-colors duration-[120ms]",
               active
@@ -49,7 +46,7 @@ export function TopNav({
                 {formatUnreadCount(unreadSignalCount)}
               </span>
             ) : null}
-          </Link>
+          </DestinationLink>
         );
       })}
     </nav>

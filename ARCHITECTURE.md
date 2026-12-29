@@ -98,7 +98,7 @@ importing `watchlist`, `market-data`'s server entry point or `strategies` itself
 `forex`'s `getMyForexPlacement()` (fail-soft: a failed read hides the entry) and passes
 `forex={{ entry: keySaved, pairs }}` into `AppShell`: the rail, Studio's tabs and the Dock show a
 "Forex" entry after Estratégias for a user with a saved forex key
-(`navigationDestinations({ forex })`), the phone tab bar keeps `destinations()`'s seven, and the
+(`navigationDestinations({ forex })`), the phone tab bar keeps `destinations()`'s seven (four cells and a "Mais" menu), and the
 palette's local `matchForexModule` offers the module by name or by a pair in that list (ADR-0090
 section 1). `shell` never imports `forex`.
 

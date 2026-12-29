@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { getDb } from "@/db/client";
 import { AuthShell, getSession, hasPassword, t } from "@/modules/auth";
 
@@ -27,7 +29,7 @@ export default async function VerificationResultPage({
       <p className="text-sm">{error ? copy.errorBody : copy.successBody}</p>
       <Link
         href={error ? "/verificar-email" : "/entrar"}
-        className="mt-4 inline-block text-sm underline underline-offset-4"
+        className={cn(standaloneLink, "mt-4 text-sm underline")}
       >
         {error ? copy.resendLink : copy.signInLink}
       </Link>

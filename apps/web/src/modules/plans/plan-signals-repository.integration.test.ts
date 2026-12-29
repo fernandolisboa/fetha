@@ -45,7 +45,7 @@ async function ensureStockStructure(): Promise<void> {
 function fixtureRules(): PlanRules {
   return {
     recipeId: "buy-and-hold",
-    summary: "A Fetha montou essa posição.",
+    summary: "O Fetha montou essa posição.",
     exitRules: [{ rule: { kind: "days_before_expiry", businessDays: 5 }, session: "2027-01-09" }],
     roll: { applies: false, session: null },
   };

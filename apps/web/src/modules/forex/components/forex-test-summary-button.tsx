@@ -61,7 +61,6 @@ export function ForexTestSummaryButton({
         size="sm"
         onClick={run}
         disabled={state.kind === "loading"}
-        className="max-md:min-h-11"
       >
         {t.summaries.testButton(forexPairLabel(pair))}
       </Button>

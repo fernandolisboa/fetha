@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { techniqueState, type Technique } from "@fetha/contracts";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -19,8 +21,7 @@ import type { TechniqueGroup } from "../techniques";
 const strings = t.techniques;
 const cell = "py-2.5 align-top text-[13px] whitespace-normal";
 const prose = "max-w-[56ch] text-pretty";
-const linkAction =
-  "text-primary inline-flex min-h-8 items-center gap-1 text-xs underline-offset-4 hover:underline max-md:min-h-11";
+const linkAction = cn(standaloneLink, "text-primary text-xs");
 
 function InFetha({ technique }: { technique: Technique }) {
   const state = techniqueState(technique);

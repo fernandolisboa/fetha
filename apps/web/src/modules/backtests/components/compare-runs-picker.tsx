@@ -44,7 +44,7 @@ export function CompareRunsPicker({
               <label
                 key={run.id}
                 className={cn(
-                  "flex min-h-8 items-center gap-2 text-sm",
+                  "touch:min-h-11 flex min-h-8 items-center gap-2 text-sm",
                   !checked && full ? "text-muted-foreground" : null,
                 )}
               >

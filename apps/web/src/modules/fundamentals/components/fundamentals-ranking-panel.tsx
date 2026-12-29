@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -57,7 +59,7 @@ function RankingRow({ row }: { row: RankedCompanyView }) {
           {row.ticker ? (
             <Link
               href={`/ativos/${row.ticker}`}
-              className="font-mono uppercase underline-offset-4 hover:underline"
+              className={cn(standaloneLink, "font-mono uppercase")}
             >
               {row.ticker}
             </Link>
@@ -110,10 +112,10 @@ export async function FundamentalsRankingPanel({
 }) {
   const result = await loadFundamentalsRanking(getDb(), settings);
   if (result.status === "empty") {
-    return <EmptyState sentence={t.ranking.empty} />;
+    return <EmptyState title={t.ranking.emptyTitle} sentence={t.ranking.empty} />;
   }
   if (result.status === "unreadable") {
-    return <EmptyState sentence={t.ranking.unreadable} />;
+    return <EmptyState title={t.ranking.unreadableTitle} sentence={t.ranking.unreadable} />;
   }
   const { view } = result;
 

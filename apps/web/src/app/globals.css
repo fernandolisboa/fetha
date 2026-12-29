@@ -4,6 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 @custom-variant studio (&:where([data-layout="studio"] *));
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 @theme inline {
   --color-background: var(--bg);
@@ -387,6 +392,12 @@
   }
   html {
     @apply font-sans;
+  }
+  /* A link inside a sentence must not rely on color alone (WCAG 1.4.1); stand-alone links opt
+     out with `standaloneLink`. */
+  :where(p, li, dd, figcaption, label) a:where(:not([data-slot], [class~="group/button"], nav a)) {
+    text-decoration-line: underline;
+    text-underline-offset: 4px;
   }
   :root {
     --shell-header-height: 3rem;

@@ -27,7 +27,7 @@ export function Figure({
       >
         {value}
       </dd>
-      {hint && <span className="text-faint text-[11px]">{hint}</span>}
+      {hint && <dd className="text-faint text-[11px]">{hint}</dd>}
     </div>
   );
 }

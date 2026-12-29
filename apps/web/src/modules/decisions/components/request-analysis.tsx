@@ -72,10 +72,7 @@ export function RequestAnalysisButton({
           ) : (
             <>
               {t.analysis.request.ownKeyRequired}{" "}
-              <Link href="/configuracoes/ia" className="underline-offset-4 hover:underline">
-                {t.analysis.request.ownKeyRequiredLink}
-              </Link>
-              .
+              <Link href="/configuracoes/ia">{t.analysis.request.ownKeyRequiredLink}</Link>.
             </>
           )}
         </span>

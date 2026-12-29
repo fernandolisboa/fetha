@@ -2,6 +2,8 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { Centavos, DecimalString, SessionDate } from "@fetha/contracts";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -338,7 +340,10 @@ function OperationsTable({
                 {(operation.rolledFromOperationId !== null || rolledFromIds.has(operation.id)) && (
                   <Link
                     href={`/carteira/operacoes/${operation.id}`}
-                    className="text-muted-foreground mt-1 block font-sans text-[11px] normal-case underline-offset-4 hover:underline"
+                    className={cn(
+                      standaloneLink,
+                      "text-muted-foreground mt-1 flex font-sans text-[11px] normal-case",
+                    )}
                   >
                     {t.roll.chain.title}
                   </Link>

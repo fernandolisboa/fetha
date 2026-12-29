@@ -1,6 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { t as marketDataStrings } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
@@ -67,7 +69,7 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
                 href={documentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                className="text-primary inline-flex items-center gap-1"
                 aria-label={t.panel.openDocumentLabel(form, periodEnd)}
               >
                 {t.panel.openDocument}
@@ -87,7 +89,7 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
       <div className="border-line-soft flex flex-col gap-2 border-t pt-3 text-xs">
         <Link
           href={rankingHref(defaultRankingSettings)}
-          className="text-primary self-start underline-offset-4 hover:underline"
+          className={cn(standaloneLink, "text-primary self-start")}
         >
           {t.panel.rankingLink}
         </Link>

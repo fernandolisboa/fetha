@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
 import { requireUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
@@ -10,7 +9,7 @@ import {
   t,
   type BuildPlanActionInput,
 } from "@/modules/plans";
-import { PageHeader, t as shellStrings } from "@/modules/shell";
+import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
 import { ErrorNotice } from "@/components/error-notice";
 
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.watchlist}` };
@@ -37,7 +36,19 @@ export default async function NewPlanPage({
 }) {
   await requireUser();
   const input = inputFrom(await searchParams);
-  if (!input) notFound();
+  if (!input) {
+    const { title, sentence, action } = shellStrings.emptyStates.planStart;
+    return (
+      <div className="flex flex-col gap-6 px-5 py-8">
+        <PageHeader overline={t.screen.title} headline={t.screen.title} />
+        <EmptyState
+          title={title}
+          sentence={sentence}
+          action={{ label: action, href: "/?aba=radar" }}
+        />
+      </div>
+    );
+  }
 
   const outcome = await buildPlanAction(input);
 

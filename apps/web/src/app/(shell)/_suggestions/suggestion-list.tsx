@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { tickerSchema } from "@fetha/contracts";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
@@ -40,10 +42,7 @@ function LimitCheck({ result }: { result: LimitCheckResult }) {
     case "no_risk_profile":
       return (
         <p className="text-muted-foreground text-xs">
-          <Link
-            href="/configuracoes/risco"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/risco" className={cn(standaloneLink, "text-primary")}>
             {t.suggestions.noRiskProfile}
           </Link>
         </p>

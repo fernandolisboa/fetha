@@ -175,7 +175,9 @@ function summaryOf({
 export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
   switch (event.type) {
     case "opened": {
-      const next = state.exchanges.some(isPending) ? state : blankConversation(state);
+      const next = state.exchanges.some(isPending)
+        ? state
+        : { ...blankConversation(state), draft: state.draft };
       return { ...next, load: "loading" };
     }
     case "screen_changed": {

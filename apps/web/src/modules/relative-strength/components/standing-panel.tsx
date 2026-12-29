@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { RelativeStrengthReading, Ticker } from "@fetha/contracts";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell";
 
@@ -8,8 +10,6 @@ import { standingSentences } from "../sentences";
 import { standingOf, type Standing } from "../standing";
 import { t } from "../strings";
 import { RecordSection } from "./record-section";
-
-const linkClass = "text-primary underline-offset-4 hover:underline max-md:py-3";
 
 function StandingText({ standing }: { standing: Standing }) {
   const sentences = standingSentences(standing);
@@ -55,7 +55,7 @@ export function AssetStandingPanel({
           <p className="text-muted-foreground">{t.noRanking}</p>
         )}
         <RecordSection group={standing?.kind === "ranked" ? standing.group : null} />
-        <Link href={rankingHref} className={`${linkClass} self-start text-xs`}>
+        <Link href={rankingHref} className={cn(standaloneLink, "text-primary self-start text-xs")}>
           {t.seeRanking}
         </Link>
       </div>

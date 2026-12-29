@@ -58,7 +58,7 @@
       "type": "paragraph",
       "text": {
         "en": "Fetha's own portfolio screen watches this directly: an open operation's \"Agenda de rolagem\" offers \"Encerrar agora — risco de exercício\" once any short leg is in the money, or within 1% of the stock's price either way, with one session or fewer left before expiry — covering exactly the exercise and pin risk this lesson named, alongside Rolar, Deixar virar pó and Acompanhar.",
-        "pt": "A tela de carteira da Fetha acompanha isso diretamente: a \"Agenda de rolagem\" de uma operação aberta oferece \"Encerrar agora — risco de exercício\" assim que qualquer perna vendida fica dentro do dinheiro, ou a até 1% do preço da ação em qualquer direção, com uma sessão ou menos faltando para o vencimento — cobrindo exatamente o risco de exercício e de pin que esta lição nomeou, junto com Rolar, Deixar virar pó e Acompanhar."
+        "pt": "A tela de carteira do Fetha acompanha isso diretamente: a \"Agenda de rolagem\" de uma operação aberta oferece \"Encerrar agora — risco de exercício\" assim que qualquer perna vendida fica dentro do dinheiro, ou a até 1% do preço da ação em qualquer direção, com uma sessão ou menos faltando para o vencimento — cobrindo exatamente o risco de exercício e de pin que esta lição nomeou, junto com Rolar, Deixar virar pó e Acompanhar."
       }
     },
     {
@@ -116,7 +116,7 @@
           "id": "a",
           "text": {
             "en": "Fetha automatically closes both legs together right away",
-            "pt": "A Fetha encerra as duas pernas automaticamente, na hora"
+            "pt": "O Fetha encerra as duas pernas automaticamente, na hora"
           }
         },
         {
@@ -144,7 +144,7 @@
       "id": "q3",
       "prompt": {
         "en": "Fetha's portfolio screen offers \"Encerrar agora — risco de exercício\" specifically when:",
-        "pt": "A tela de carteira da Fetha oferece \"Encerrar agora — risco de exercício\" especificamente quando:"
+        "pt": "A tela de carteira do Fetha oferece \"Encerrar agora — risco de exercício\" especificamente quando:"
       },
       "options": [
         {

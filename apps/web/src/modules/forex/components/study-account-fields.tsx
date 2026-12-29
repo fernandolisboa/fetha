@@ -76,7 +76,7 @@ function HintLine({ hint, onUse }: { hint: SpreadHint; onUse: () => void }) {
       <span className="font-mono tabular-nums">
         {dialog.oandaHint(formatPips(hint.pips), formatDateTime(new Date(hint.asOf)))}
       </span>
-      <Button type="button" variant="link" size="xs" className="h-auto px-0" onClick={onUse}>
+      <Button type="button" variant="link" size="xs" className="px-0" onClick={onUse}>
         {dialog.useHint}
       </Button>
     </p>

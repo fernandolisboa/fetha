@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -24,20 +26,17 @@ function NoKey() {
         <li>{s.noKey.twelveData}</li>
         <li>{s.noKey.oanda}</li>
       </ul>
-      <Link href={SETTINGS_HREF} className={buttonVariants({ className: "w-fit max-md:min-h-11" })}>
+      <Link href={SETTINGS_HREF} className={buttonVariants({ className: "w-fit" })}>
         {s.noKey.save}
       </Link>
       <div className="flex flex-col gap-1 text-[13px]">
         <p className="text-muted-foreground">{s.noKey.lessons}</p>
-        <Link
-          href="/aprender/what-is-forex"
-          className="text-primary w-fit underline-offset-4 hover:underline max-md:py-2.5"
-        >
+        <Link href="/aprender/what-is-forex" className={cn(standaloneLink, "text-primary w-fit")}>
           {s.noKey.lessonWhatIsForex}
         </Link>
         <Link
           href="/aprender/forex-strategy-evidence"
-          className="text-primary w-fit underline-offset-4 hover:underline max-md:py-2.5"
+          className={cn(standaloneLink, "text-primary w-fit")}
         >
           {s.noKey.lessonEvidence}
         </Link>
@@ -56,7 +55,7 @@ function KeyUnreadable() {
         {s.keyUnreadable.title}
       </h2>
       <p className="text-[13px] text-pretty">{s.keyUnreadable.body}</p>
-      <Link href={SETTINGS_HREF} className={buttonVariants({ className: "w-fit max-md:min-h-11" })}>
+      <Link href={SETTINGS_HREF} className={buttonVariants({ className: "w-fit" })}>
         {s.keyUnreadable.save}
       </Link>
     </section>

@@ -8,14 +8,14 @@
   },
   "summary": {
     "en": "Look-ahead, costs, slippage, walk-forward and survivorship bias — and how Fetha's own backtester is built to make the dishonest version of each one impossible, not just discouraged.",
-    "pt": "Look-ahead, custos, slippage, walk-forward e viés de sobrevivência — e como o backtester da Fetha é construído para tornar a versão desonesta de cada um deles impossível, não só desencorajada."
+    "pt": "Look-ahead, custos, slippage, walk-forward e viés de sobrevivência — e como o backtester do Fetha é construído para tornar a versão desonesta de cada um deles impossível, não só desencorajada."
   },
   "blocks": [
     {
       "type": "paragraph",
       "text": {
         "en": "A backtest that is easy to fool is worse than no backtest: it turns a wrong idea into a confident one. Four separate ways a backtest can lie, and what Fetha's own engine does about each.",
-        "pt": "Um backtest fácil de enganar é pior do que nenhum backtest: ele transforma uma ideia errada numa ideia confiante. Quatro jeitos diferentes de um backtest mentir, e o que o próprio motor da Fetha faz contra cada um."
+        "pt": "Um backtest fácil de enganar é pior do que nenhum backtest: ele transforma uma ideia errada numa ideia confiante. Quatro jeitos diferentes de um backtest mentir, e o que o próprio motor do Fetha faz contra cada um."
       }
     },
     {
@@ -29,11 +29,11 @@
           "Survivorship bias: a dataset that quietly drops instruments that stopped trading makes a long-only strategy look better than it was. Fetha's own price history keeps delisted instruments in the dataset, and every dataset it uses documents its own survivorship properties rather than leaving the question unasked."
         ],
         "pt": [
-          "Look-ahead: usar uma informação que uma decisão real, tomada naquele momento, ainda não teria. O motor da Fetha torna isso impossível por construção — um sinal calculado no fechamento do pregão D só pode ser executado no pregão D+1, e o avaliador de estratégia só recebe uma visão dos dados truncada em D, nunca uma espiada mais adiante.",
+          "Look-ahead: usar uma informação que uma decisão real, tomada naquele momento, ainda não teria. O motor do Fetha torna isso impossível por construção — um sinal calculado no fechamento do pregão D só pode ser executado no pregão D+1, e o avaliador de estratégia só recebe uma visão dos dados truncada em D, nunca uma espiada mais adiante.",
           "Custos: ações são executadas na abertura do pregão seguinte, opções no preço médio negociado do próprio pregão seguinte mais o slippage fixo do próprio preset de custo; uma série sem negócios naquele dia não gera execução, registrada como uma entrada perdida em vez de uma inventada. As próprias taxas da B3 e um imposto de renda simplificado são sempre cobrados; a corretagem por ordem depende do preset de custo escolhido — o preset padrão da B3 cobra zero de corretagem em ações, só uma corretagem fixa em opções.",
           "Os limites do próprio perfil de risco de um backtest começam em \"Só avisar\" (só avisa, nunca recusa uma operação por conta própria) até o proprietário mudar esse controle para aplicar.",
           "Walk-forward: dividir um teste em janelas consecutivas (21, 63, 126 ou 252 pregões) e ler as métricas de cada janela ao lado das do período inteiro, em vez de um único número agregado que pode esconder um teste que só funcionou num trecho específico dos dados. Uma operação pertence à janela em que foi aberta; isso não é um teste fora da amostra nem uma otimização, só uma leitura de estabilidade ao longo do tempo.",
-          "Viés de sobrevivência: uma base de dados que descarta, sem avisar, instrumentos que deixaram de ser negociados faz uma estratégia só-compra parecer melhor do que de fato foi. O próprio histórico de preços da Fetha mantém instrumentos deslistados na base, e toda base que ela usa documenta as próprias propriedades de sobrevivência, em vez de deixar a pergunta sem resposta."
+          "Viés de sobrevivência: uma base de dados que descarta, sem avisar, instrumentos que deixaram de ser negociados faz uma estratégia só-compra parecer melhor do que de fato foi. O próprio histórico de preços do Fetha mantém instrumentos deslistados na base, e toda base que ela usa documenta as próprias propriedades de sobrevivência, em vez de deixar a pergunta sem resposta."
         ]
       }
     },
@@ -93,7 +93,7 @@
       "id": "q2",
       "prompt": {
         "en": "In Fetha's engine, a signal computed at the close of session D:",
-        "pt": "No motor da Fetha, um sinal calculado no fechamento do pregão D:"
+        "pt": "No motor do Fetha, um sinal calculado no fechamento do pregão D:"
       },
       "options": [
         {
@@ -128,7 +128,7 @@
       "id": "q3",
       "prompt": {
         "en": "Walk-forward windows in a Fetha backtest run:",
-        "pt": "As janelas de walk-forward num backtest da Fetha:"
+        "pt": "As janelas de walk-forward num backtest do Fetha:"
       },
       "options": [
         {

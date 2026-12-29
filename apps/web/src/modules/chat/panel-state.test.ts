@@ -99,6 +99,26 @@ describe("opening the panel", () => {
     expect(state.exchanges).toEqual([]);
   });
 
+  it("keeps what was typed when closed and reopened", () => {
+    const state = run([
+      ...open,
+      { type: "draft_changed", value: "Meio escrita" },
+      { type: "opened" },
+    ]);
+
+    expect(state.draft).toBe("Meio escrita");
+  });
+
+  it("clears the draft on an explicit new conversation", () => {
+    const state = run([
+      ...open,
+      { type: "draft_changed", value: "Meio escrita" },
+      { type: "new_conversation" },
+    ]);
+
+    expect(state.draft).toBe("");
+  });
+
   it("keeps the conversation whose question is still in flight when reopened", () => {
     const state = run([...open, ...ask, accepted, { type: "opened" }]);
 

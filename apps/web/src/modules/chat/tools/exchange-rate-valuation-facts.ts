@@ -17,7 +17,7 @@ import {
   type ExchangeRatePair,
 } from "@/modules/market-data";
 
-const DOLLAR_ONLY = "A Fetha mede se uma moeda está cara ou barata só para o dólar.";
+const DOLLAR_ONLY = "O Fetha mede se uma moeda está cara ou barata só para o dólar.";
 
 const labels = marketDataStrings.ptBR.exchangeRate.valuation;
 

@@ -106,7 +106,8 @@ export function CommandSearch({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+      // Caps Lock turns the key into "K"; Ctrl+Shift+K stays the browser's.
+      if (event.key.toLowerCase() === "k" && !event.shiftKey && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         if (open) {
           closeAndReset();

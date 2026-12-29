@@ -5,7 +5,6 @@ import type { CandleForm } from "@fetha/engine";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "../strings";
-import { toolbarTabsList, toolbarTabsTrigger } from "./toolbar-tabs";
 
 export function CandleFormToggle({ ticker, form }: { ticker: string; form: CandleForm }) {
   const router = useRouter();
@@ -17,11 +16,11 @@ export function CandleFormToggle({ ticker, form }: { ticker: string; form: Candl
         router.push(`/ativos/${ticker}?form=${String(value)}`, { scroll: false });
       }}
     >
-      <TabsList variant="line" className={toolbarTabsList} aria-label={t.instrument.priceLabel}>
-        <TabsTrigger value="adjusted" className={toolbarTabsTrigger}>
+      <TabsList variant="line" aria-label={t.instrument.priceLabel}>
+        <TabsTrigger value="adjusted" className="min-w-11">
           {t.instrument.adjusted}
         </TabsTrigger>
-        <TabsTrigger value="nominal" className={toolbarTabsTrigger}>
+        <TabsTrigger value="nominal" className="min-w-11">
           {t.instrument.nominal}
         </TabsTrigger>
       </TabsList>

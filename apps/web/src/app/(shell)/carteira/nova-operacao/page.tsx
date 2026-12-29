@@ -74,7 +74,7 @@ export default async function NewOperationPage({
   );
 
   if (structures.length === 0) {
-    return <EmptyState sentence={shellStrings.emptyStates.portfolio.sentence} />;
+    return <EmptyState {...shellStrings.emptyStates.structures} />;
   }
 
   return (

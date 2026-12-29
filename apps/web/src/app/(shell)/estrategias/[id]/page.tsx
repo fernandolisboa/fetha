@@ -3,6 +3,7 @@ import type { SessionDate } from "@fetha/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { standaloneLink } from "@/components/text-link";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { requireUser } from "@/modules/auth";
 import {
@@ -134,7 +135,7 @@ export default async function EditStrategyPage({ params }: { params: Promise<{ i
                     <li key={run.id} className="flex flex-wrap items-center gap-2">
                       <Link
                         href={`/estrategias/${strategy.id}/backtests/${run.id}`}
-                        className="underline-offset-4 hover:underline"
+                        className={standaloneLink}
                       >
                         {periodLabel(run.period)}
                       </Link>{" "}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDb } from "@/db/client";
 import { formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
@@ -56,7 +58,7 @@ export async function ClosingChainPanel({
       )}
       <Link
         href={`/carteira/nova-operacao?ticker=${encodeURIComponent(ticker)}`}
-        className="text-primary inline-flex min-h-8 items-center self-start underline-offset-4 hover:underline max-md:min-h-11"
+        className={cn(standaloneLink, "text-primary self-start")}
       >
         {labels.fullList}
       </Link>

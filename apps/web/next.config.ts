@@ -30,6 +30,8 @@ const withSerwist = withSerwistInit({
   swSrc: "src/app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
+  // The default reloads the page when the network comes back, losing whatever was typed.
+  reloadOnOnline: false,
 });
 
 export default withSerwist(nextConfig);

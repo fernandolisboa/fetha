@@ -21,6 +21,9 @@ import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shel
 
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.journal}` };
 
+const JOURNAL_GRID =
+  "grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]";
+
 export default async function JournalPage() {
   await requireUser();
   const [decisions, analyses, researchCalibration] = await Promise.all([
@@ -30,12 +33,24 @@ export default async function JournalPage() {
   ]);
 
   if (decisions.length === 0 && analyses.length === 0) {
+    const { title, sentence, action } = shellStrings.emptyStates.journal;
     return (
-      <div className="flex flex-col gap-8 px-5 py-8">
-        <EmptyState sentence={shellStrings.emptyStates.journal.sentence} />
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-[14px]">
-          <ResearchCalibrationPanel calibration={researchCalibration} />
-          <SuggestionCalibrationPanel />
+      <div className="@container flex flex-col gap-8 px-5 py-8">
+        <PageHeader overline={t.journal.overline} headline={t.journal.title} />
+
+        <div className={JOURNAL_GRID}>
+          <Panel>
+            <EmptyState
+              title={title}
+              sentence={sentence}
+              action={{ label: action, href: "/carteira" }}
+            />
+          </Panel>
+
+          <div className="flex flex-col gap-[14px]">
+            <ResearchCalibrationPanel calibration={researchCalibration} />
+            <SuggestionCalibrationPanel />
+          </div>
         </div>
       </div>
     );
@@ -59,7 +74,7 @@ export default async function JournalPage() {
     <div className="@container flex flex-col gap-8 px-5 py-8">
       <PageHeader overline={t.journal.overline} headline={t.journal.title} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={JOURNAL_GRID}>
         <Panel>
           <JournalTimeline
             decisions={decisions}

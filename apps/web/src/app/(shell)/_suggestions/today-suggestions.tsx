@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { getMyCurrentResearch } from "@/modules/decisions";
 import { ResearchPanel } from "@/modules/decisions/client";
@@ -58,10 +60,7 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
         )}
       </div>
       {shown.length < suggestions.length && (
-        <Link
-          href="/?aba=radar"
-          className="text-primary self-start text-xs underline-offset-4 hover:underline"
-        >
+        <Link href="/?aba=radar" className={cn(standaloneLink, "text-primary self-start text-xs")}>
           {t.suggestions.more(suggestions.length)}
         </Link>
       )}
@@ -86,10 +85,7 @@ function ArchivedSeen({ suggestions }: { suggestions: SuggestionView[] }) {
       <ul className="flex flex-col gap-1 text-xs">
         {suggestions.map((suggestion) => (
           <li key={suggestion.id}>
-            <Link
-              href={`/sugestoes/${suggestion.id}`}
-              className="underline-offset-4 hover:underline"
-            >
+            <Link href={`/sugestoes/${suggestion.id}`} className={standaloneLink}>
               {suggestionHeadline(suggestion)}
             </Link>
           </li>
@@ -109,10 +105,7 @@ function ArchiveSetting({ archive }: { archive: SuggestionArchive }) {
       data-testid="suggestion-archive-setting"
     >
       {sentence}{" "}
-      <Link
-        href={`${settingsTabHref("aparencia")}#sugestoes`}
-        className="text-primary underline-offset-4 hover:underline"
-      >
+      <Link href={`${settingsTabHref("aparencia")}#sugestoes`} className="text-primary">
         {t.suggestions.seenArchive.adjust}
       </Link>
     </p>

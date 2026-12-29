@@ -12,7 +12,7 @@ export default async function NewStrategyPage() {
   const structures = await getStructures();
 
   if (structures.length === 0) {
-    return <EmptyState sentence={t.list.emptyCatalog} />;
+    return <EmptyState {...shellStrings.emptyStates.structures} />;
   }
 
   return (

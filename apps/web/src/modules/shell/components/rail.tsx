@@ -1,8 +1,6 @@
 "use client";
 
 import { startTransition, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { Centavos } from "@fetha/contracts";
 
@@ -11,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { setRailCollapsedAction } from "@/modules/preferences/client";
 
 import { DeclaredCapitalValue } from "./declared-capital";
+import { DestinationLink, useDestinationPathname } from "./navigation";
 import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
@@ -26,7 +25,7 @@ export function Rail({
   forexEntry: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const pathname = usePathname();
+  const pathname = useDestinationPathname();
 
   function toggle() {
     const previous = collapsed;
@@ -59,7 +58,7 @@ export function Rail({
       {navigationDestinations({ forex: forexEntry }).map((destination) => {
         const active = isActiveDestination(pathname, destination.href);
         return (
-          <Link
+          <DestinationLink
             key={destination.href}
             href={destination.href}
             title={destination.label}
@@ -83,7 +82,7 @@ export function Rail({
                 {formatUnreadCount(unreadSignalCount)}
               </Badge>
             ) : null}
-          </Link>
+          </DestinationLink>
         );
       })}
 

@@ -21,7 +21,7 @@ export function LessonRow({
       href={`/aprender/${lesson.id}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "border-border flex min-h-11 items-center justify-between gap-3 border-b px-1 py-2 text-[13px] last:border-b-0",
+        "border-border flex min-h-11 items-center justify-between gap-3 border-b px-1 py-2 text-[13px] no-underline last:border-b-0",
         active ? "text-primary" : "hover:bg-secondary",
       )}
     >
