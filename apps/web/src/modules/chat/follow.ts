@@ -1,5 +1,4 @@
-import type { OpenChatConversationResult } from "./actions";
-import type { ChatConversation } from "./types";
+import type { ChatConversation, OpenChatConversationResult } from "./types";
 
 const DELAYS_MS = [3_000, 6_000];
 const STEADY_DELAY_MS = 12_000;

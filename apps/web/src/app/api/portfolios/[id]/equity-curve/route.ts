@@ -1,18 +1,12 @@
 import { NextResponse } from "next/server";
 
+import { isCrossSite } from "@/lib/cross-site";
 import { requireUser, UnauthenticatedError } from "@/modules/auth";
 import { handlePaperEquityCurveRequest } from "@/modules/portfolio";
 
 // docs/adr/0092 "Performance budget": 500 sessions of a 4-leg operation build in under 8 s; the
 // curve has its own route so the Carteira page never waits on it.
 export const maxDuration = 60;
-
-// A cookie-authenticated GET that writes an access-log row and spends the rate limit: a
-// cross-site page must not trigger either on a signed-in user's behalf (docs/adr/0027).
-function isCrossSite(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin" && site !== "none";
-}
 
 export async function GET(
   request: Request,
