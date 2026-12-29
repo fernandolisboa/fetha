@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { t } from "@/modules/backtests";
 import { CreateRunForm } from "@/modules/backtests/client";
 import { getMyStrategy, StrategyNotFoundError } from "@/modules/strategies";
@@ -11,7 +11,7 @@ import { getMyWatchlist } from "@/modules/watchlist";
 export const metadata: Metadata = { title: `Fetha · ${t.create.title}` };
 
 export default async function NewBacktestRunPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { id } = await params;
 
   const [strategy, watchlist] = await Promise.all([

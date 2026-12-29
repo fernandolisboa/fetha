@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { getMyActiveBacktestRuns, t as backtestsStrings } from "@/modules/backtests";
 import { DiscardRunButton } from "@/modules/backtests/client";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
@@ -30,7 +30,7 @@ import {
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.strategies}` };
 
 export default async function StrategiesPage() {
-  await requireUser();
+  await requirePageUser();
   const [mine, shared, active, archived] = await Promise.all([
     getMyStrategies(),
     getSharedStrategies(),

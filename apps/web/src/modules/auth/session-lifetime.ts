@@ -1,1 +1,2 @@
 export const SESSION_EXPIRES_IN_DAYS = 7;
+export const SESSION_UPDATE_AGE_IN_DAYS = 1;

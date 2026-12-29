@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   getLesson,
   getMyLessonPage,
@@ -24,7 +24,7 @@ export async function generateMetadata({
 }
 
 export default async function LessonPage({ params }: { params: Promise<{ lesson: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { lesson: lessonId } = await params;
   const page = await getMyLessonPage(lessonId);
   if (!page) {
