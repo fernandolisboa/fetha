@@ -55,7 +55,7 @@ const CDI_LOOKBACK_DAYS = 10;
 
 const ONE_CONTRACT = quantitySchema.parse(1);
 
-const UNRELIABLE_SOLVE_NOTES: ReadonlySet<NoteCode> = new Set([
+export const UNRELIABLE_SOLVE_NOTES: ReadonlySet<NoteCode> = new Set([
   "risk_free_rate_defaulted",
   "option_strike_unadjusted_across_corporate_action",
 ]);
@@ -216,9 +216,21 @@ export async function optionSeriesHistory(
   sessions = OPTION_SERIES_HISTORY_SESSIONS,
 ): Promise<OptionSeriesHistoryPoint[]> {
   const prices = await optionPricesForCycle(db, target.ticker, target.expiry, sessions);
+  if (prices.length === 0) return [];
+  return computeOptionSeriesHistory(target, await optionSeriesRows(db, target, prices));
+}
+
+// Everything the engine reads to price the series over the sessions of `prices` (newest first).
+export async function optionSeriesRows(
+  db: Database,
+  target: OptionSeriesHistoryTarget,
+  prices: PriceRow[],
+): Promise<OptionSeriesHistoryRows> {
   const oldest = prices.at(-1)?.session;
   const newest = prices[0]?.session;
-  if (!oldest || !newest) return [];
+  if (!oldest || !newest) {
+    return { epochs: [], prices, candles: [], calendar: [], macro: [], corporateActions: [] };
+  }
 
   const [epochs, candles, calendar, macro, corporateActions] = await Promise.all([
     optionSeriesEpochsForCycle(db, target.ticker, target.expiry),
@@ -232,12 +244,5 @@ export async function optionSeriesHistory(
     corporateActionsForTicker(db, target.underlying),
   ]);
 
-  return computeOptionSeriesHistory(target, {
-    epochs,
-    prices,
-    candles,
-    calendar,
-    macro,
-    corporateActions,
-  });
+  return { epochs, prices, candles, calendar, macro, corporateActions };
 }

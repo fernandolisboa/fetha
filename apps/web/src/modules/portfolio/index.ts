@@ -6,6 +6,7 @@ export {
   type SaveOperationActionResult,
 } from "./operations-actions";
 export { priceOperationNow } from "./price-now";
+export { builderSeriesLot, type BuilderSeriesLot } from "./builder-series-lot";
 export {
   readHeldOperationNow,
   readOperationNow,

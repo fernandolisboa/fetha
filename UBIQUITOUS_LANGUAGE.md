@@ -180,7 +180,7 @@ _Avoid_: option board, grade de opções
 
 **Distance to spot / in, at, out of the money** (pt-BR: _distância_, _dentro / no / fora do
 dinheiro_):
-Display labels in the builder's series picker. Distance is strike / last close − 1, shown as a
+Display labels in the builder's series picker and on the option series page. Distance is strike / last close − 1, shown as a
 signed percent; a series is at the money when that percent, rounded to two decimals, is under 1%,
 otherwise a call above the close (a put below it) is out of the money. The close is the
 underlying's latest daily candle, withheld when it trails the calendar by more than one session or
