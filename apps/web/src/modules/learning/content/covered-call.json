@@ -59,7 +59,7 @@
       "type": "paragraph",
       "text": {
         "en": "Fetha's Montar plano sets this recipe's own stop and days-before-expiry exit for the call leg; Rolar lets the call be rolled to another strike or expiry, keeping the stock position itself untouched.",
-        "pt": "O Montar plano da Fetha define, para a perna de call, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite rolar a call para outro strike ou vencimento, mantendo a posição na ação intocada."
+        "pt": "O Montar plano do Fetha define, para a perna de call, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite rolar a call para outro strike ou vencimento, mantendo a posição na ação intocada."
       }
     },
     {
@@ -180,7 +180,7 @@
       "id": "q4",
       "prompt": {
         "en": "Fetha's Rolar, on a covered call, rolls:",
-        "pt": "O Rolar da Fetha, num lançamento coberto, rola:"
+        "pt": "O Rolar do Fetha, num lançamento coberto, rola:"
       },
       "options": [
         {

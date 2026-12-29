@@ -22,7 +22,7 @@
       "type": "paragraph",
       "text": {
         "en": "A delta of {{long-call.delta}}, like this lesson's long call, means a single option's fair value moves about {{long-call.delta}} reais for each real the stock moves. Fetha's own suggestion card states the same number differently, as a lot of 100 such options behaving like about {{long-call.deltaShares}} shares bought (delta ×100) — the \"shares equivalent\" a lot's own delta amounts to.",
-        "pt": "Um delta de {{long-call.delta}}, como o desta call comprada da lição, significa que o valor justo de uma única opção se move cerca de {{long-call.delta}} reais para cada real que a ação se move. O card de sugestão da própria Fetha conta o mesmo número de outro jeito, como um lote de 100 dessas opções se comportando como cerca de {{long-call.deltaShares}} ações compradas (delta ×100) — a \"equivalência em ações\" que o delta de um lote representa."
+        "pt": "Um delta de {{long-call.delta}}, como o desta call comprada da lição, significa que o valor justo de uma única opção se move cerca de {{long-call.delta}} reais para cada real que a ação se move. O card de sugestão do próprio Fetha conta o mesmo número de outro jeito, como um lote de 100 dessas opções se comportando como cerca de {{long-call.deltaShares}} ações compradas (delta ×100) — a \"equivalência em ações\" que o delta de um lote representa."
       }
     },
     {

@@ -14,10 +14,7 @@ export function ReadingNotes({ strategyId }: { strategyId: string }) {
       </ul>
       <p className="text-sm text-pretty">
         {t.readingNotes.nextStep}{" "}
-        <Link
-          href={`/estrategias/${strategyId}`}
-          className="text-primary underline-offset-4 hover:underline"
-        >
+        <Link href={`/estrategias/${strategyId}`} className="text-primary">
           {t.readingNotes.strategyLink}
         </Link>
       </p>

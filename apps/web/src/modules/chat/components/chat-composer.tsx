@@ -47,7 +47,7 @@ function ModelSelect({ chat }: { chat: Chat }) {
         if (id !== null) chat.dispatch({ type: "model_selected", id });
       }}
     >
-      <SelectTrigger size="sm" aria-label={t.model} className="min-w-0 text-xs max-md:h-11">
+      <SelectTrigger size="sm" aria-label={t.model} className="min-w-0 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -70,12 +70,12 @@ function EffortSelect({ chat }: { chat: Chat }) {
         if (effort !== null) chat.setEffort(effort);
       }}
     >
-      <SelectTrigger size="sm" aria-label={t.effort} className="shrink-0 text-xs max-md:h-11">
+      <SelectTrigger size="sm" aria-label={t.effort} className="shrink-0 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {chatEfforts.map((effort) => (
-          <SelectItem key={effort} value={effort} className="max-md:min-h-11">
+          <SelectItem key={effort} value={effort}>
             <span className="flex flex-col">
               {t.efforts[effort].name}
               <span className="text-muted-foreground text-xs">{t.efforts[effort].hint}</span>
@@ -108,7 +108,7 @@ function WebSearchRow({
           {t.web.cost(MAX_WEB_SEARCHES)}
         </p>
       ) : null}
-      <div className="flex min-h-8 items-center gap-2 max-md:min-h-11">
+      <div className="touch:min-h-11 flex min-h-8 items-center gap-2">
         <Switch
           id={id}
           size="sm"
@@ -168,7 +168,6 @@ export function ChatComposer({
               type="button"
               variant="outline"
               size="sm"
-              className="max-md:h-11"
               onClick={() => {
                 dispatch({ type: "new_conversation" });
               }}
@@ -229,12 +228,7 @@ export function ChatComposer({
       <div className="flex items-center gap-1.5">
         <ModelSelect chat={chat} />
         <EffortSelect chat={chat} />
-        <Button
-          type="submit"
-          size="icon"
-          className="ml-auto max-md:size-11"
-          disabled={!view.canSend}
-        >
+        <Button type="submit" size="icon" className="ml-auto" disabled={!view.canSend}>
           <SendHorizontal aria-hidden />
           <span className="sr-only">{t.composer.send}</span>
         </Button>

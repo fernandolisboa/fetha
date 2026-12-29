@@ -36,7 +36,7 @@ six destinations one click away.
 4. **Under 768px Dock keeps the shared phone shell, but its tab bar floats too**: the same six
    cells in a rounded panel 12px from the screen edges (inside the safe-area insets), and the page
    keeps a gutter of the bar's 56px plus twice the inset. Workspace and Studio keep the
-   edge-to-edge bar.
+   edge-to-edge bar. Since 2026-12-29 (#511) the bar is four destinations and a "Mais" menu.
 5. **The tour finds the dock**: the navigation steps try the rail, the dock, the header tabs and
    the tab bar, in that order, and anchor to the first one on screen.
 

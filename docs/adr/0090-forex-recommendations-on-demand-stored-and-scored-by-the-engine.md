@@ -88,6 +88,9 @@ The module is a vertical slice at **`/forex`** (ADR-0019), with strategy pages a
   bar) does not grow: eight cells at a 320px viewport are 40px, under the 44px the shell asserts.
   On a phone the module is reached from the search and Aprender. The owner works from a desktop
   PWA (CLAUDE.md), so the asymmetry costs little.
+  Amended 2026-12-29 (#511): seven labelled cells do not fit at 320px, so the phone bar is four
+  cells plus a "Mais" menu with Estratégias, Aprender and Configurações. `destinations()` still
+  returns seven and Forex stays out of the bar and of "Mais", as placed here.
 
 The owner chose this placement on 2026-12-03 from three written out; it shipped as part 1, slice 6. The two not taken stay as considered options:
 

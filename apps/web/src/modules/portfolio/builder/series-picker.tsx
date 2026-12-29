@@ -89,7 +89,7 @@ function StrikeBound({
         id={id}
         inputMode="decimal"
         autoComplete="off"
-        className="h-7 w-24 font-mono tabular-nums"
+        className="w-24 font-mono tabular-nums"
         value={value}
         aria-invalid={invalid}
         title={invalid ? strings.invalidStrike : undefined}
@@ -272,7 +272,7 @@ export function SeriesPicker({
                   update({ maxStrike });
                 }}
               />
-              <label className="flex h-7 items-center gap-2 text-[12px]">
+              <label className="touch:min-h-11 flex min-h-8 items-center gap-2 text-[12px]">
                 <Switch
                   size="sm"
                   checked={includeUntraded}

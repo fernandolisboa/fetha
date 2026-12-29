@@ -66,7 +66,7 @@ export function ExpectationChooser({
   const builderLink = (
     <Link
       href={`/carteira/nova-operacao?ticker=${encodeURIComponent(ticker)}`}
-      className="text-primary inline-flex min-h-8 items-center self-start text-[13px] underline-offset-4 hover:underline max-md:min-h-11"
+      className="text-primary touch:min-h-11 inline-flex min-h-8 items-center self-start text-[13px] underline-offset-4 hover:underline"
     >
       {strings.builderLink}
     </Link>
@@ -126,7 +126,7 @@ export function ExpectationChooser({
               <label
                 key={view}
                 className={cn(
-                  "flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11",
+                  "touch:min-h-11 flex min-h-8 cursor-pointer items-center gap-2 text-sm",
                   view === "big_move" && "col-span-2",
                 )}
               >
@@ -146,7 +146,6 @@ export function ExpectationChooser({
             <Button
               type="button"
               variant="outline"
-              className="max-md:min-h-11"
               disabled={!answered || pending}
               aria-busy={pending}
               aria-describedby={answered ? undefined : hintId}
@@ -163,7 +162,6 @@ export function ExpectationChooser({
           <Way title={strings.plan.title} body={strings.plan.body}>
             <Button
               type="button"
-              className="max-md:min-h-11"
               disabled={!answered || navigating}
               aria-describedby={answered ? undefined : hintId}
               onClick={() => {
@@ -180,7 +178,6 @@ export function ExpectationChooser({
             <Button
               type="button"
               variant="outline"
-              className="max-md:min-h-11"
               disabled={!answered}
               aria-describedby={answered ? undefined : hintId}
               aria-expanded={open === "history"}

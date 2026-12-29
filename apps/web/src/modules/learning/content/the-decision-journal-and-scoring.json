@@ -8,14 +8,14 @@
   },
   "summary": {
     "en": "Why every decision — and every AI analysis with a checkable claim — gets recorded, and how Fetha scores each one against what actually happened.",
-    "pt": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como a Fetha avalia cada uma contra o que de fato aconteceu."
+    "pt": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como o Fetha avalia cada uma contra o que de fato aconteceu."
   },
   "blocks": [
     {
       "type": "paragraph",
       "text": {
         "en": "A decision not written down is a decision a trader's own memory gets to rewrite later, usually in their own favor. Fetha's Diário records every decision a user makes as exactly one of five kinds — Entrar, Não entrar, Manter, Ajustar, Sair — with what was known at the time, so a track record exists independent of how the outcome is later remembered.",
-        "pt": "Uma decisão não registrada é uma decisão que a própria memória de um trader pode reescrever depois, geralmente a seu favor. O Diário da Fetha registra toda decisão de um usuário como exatamente um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o que se sabia naquele momento, para que exista um histórico independente de como o resultado é lembrado depois."
+        "pt": "Uma decisão não registrada é uma decisão que a própria memória de um trader pode reescrever depois, geralmente a seu favor. O Diário do Fetha registra toda decisão de um usuário como exatamente um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o que se sabia naquele momento, para que exista um histórico independente de como o resultado é lembrado depois."
       }
     },
     {
@@ -29,7 +29,7 @@
       "type": "paragraph",
       "text": {
         "en": "Confirming a roll records no decision of its own, since a roll is Fetha recording fills the user already executed elsewhere, not a new decision; and letting an operation expire worthless is not a decision kind of its own at all.",
-        "pt": "Confirmar uma rolagem não registra nenhuma decisão própria, já que uma rolagem é a Fetha registrando preenchimentos que o usuário já executou em outro lugar, não uma decisão nova; e deixar uma operação vencer sem valor não é, por si só, um tipo de decisão."
+        "pt": "Confirmar uma rolagem não registra nenhuma decisão própria, já que uma rolagem é o Fetha registrando preenchimentos que o usuário já executou em outro lugar, não uma decisão nova; e deixar uma operação vencer sem valor não é, por si só, um tipo de decisão."
       }
     },
     {
@@ -82,7 +82,7 @@
       "id": "q1",
       "prompt": {
         "en": "Fetha's decision journal records:",
-        "pt": "O diário de decisões da Fetha registra:"
+        "pt": "O diário de decisões do Fetha registra:"
       },
       "options": [
         {

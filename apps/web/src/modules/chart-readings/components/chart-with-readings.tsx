@@ -63,7 +63,7 @@ export function ChartWithReadings({
       {adjustedHref ? (
         <p className="text-muted-foreground text-xs">
           {t.nominalNotice}{" "}
-          <Link href={adjustedHref} className="text-primary underline-offset-4 hover:underline">
+          <Link href={adjustedHref} className="text-primary">
             {t.seeAdjusted}
           </Link>
         </p>
@@ -74,7 +74,7 @@ export function ChartWithReadings({
               <li key={group}>
                 <Label
                   htmlFor={`${ids}-${group}`}
-                  className="min-h-8 cursor-pointer text-xs font-normal max-md:min-h-11"
+                  className="touch:min-h-11 min-h-8 cursor-pointer text-xs font-normal"
                 >
                   <Checkbox
                     id={`${ids}-${group}`}

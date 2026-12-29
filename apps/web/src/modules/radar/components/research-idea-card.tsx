@@ -60,7 +60,6 @@ export function ResearchIdeaCard({
             className={buttonVariants({
               variant: "outline",
               size: "sm",
-              className: "max-md:min-h-11",
             })}
           >
             {t.research.actions.suggestion}
@@ -68,7 +67,7 @@ export function ResearchIdeaCard({
         )}
         <Link
           href={`/ativos/${idea.underlying}`}
-          className={buttonVariants({ variant: "ghost", size: "sm", className: "max-md:min-h-11" })}
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
         >
           {t.research.actions.asset}
         </Link>

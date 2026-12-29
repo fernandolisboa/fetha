@@ -4,7 +4,7 @@
   "minutes": 6,
   "title": {
     "en": "Reading a Fetha suggestion",
-    "pt": "Lendo uma sugestão da Fetha"
+    "pt": "Lendo uma sugestão do Fetha"
   },
   "summary": {
     "en": "What a suggestion card actually shows, and what to do next once it makes sense.",
@@ -15,7 +15,7 @@
       "type": "paragraph",
       "text": {
         "en": "Every night, after the close, Fetha's radar reads each underlying with liquid options against its ready-made recipes and surfaces the ones where a recipe found an entry. Each one becomes a suggestion card — never an order, never a promise, just a reading the radar found that night, for a recipe to review.",
-        "pt": "Toda noite, depois do fechamento, o radar da Fetha lê cada ativo com opções líquidas contra as receitas prontas e traz à tona aquelas em que uma receita encontrou uma entrada. Cada uma vira um card de sugestão — nunca uma ordem, nunca uma promessa, só uma leitura que o radar encontrou naquela noite, para revisar com a própria receita."
+        "pt": "Toda noite, depois do fechamento, o radar do Fetha lê cada ativo com opções líquidas contra as receitas prontas e traz à tona aquelas em que uma receita encontrou uma entrada. Cada uma vira um card de sugestão — nunca uma ordem, nunca uma promessa, só uma leitura que o radar encontrou naquela noite, para revisar com a própria receita."
       }
     },
     {
@@ -29,7 +29,7 @@
         ],
         "pt": [
           "Um resumo em linguagem simples lidera o card: qual receita encontrou uma entrada, em qual ativo, e o formato da aposta (um crédito para uma visão de lateralização, um débito para uma direcional, por exemplo).",
-          "Os números \"Arrisca\", \"Ganha até\" e \"Ganho ÷ risco\" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem nenhum julgamento de probabilidade embutido. Um quarto número, \"Chance de lucro\" — exibido só quando a Fetha consegue calculá-la —, é a própria probabilidade do modelo de preços de terminar em lucro no vencimento, descrita como \"Pelo modelo de preços, no vencimento. Não é previsão.\": um resultado de modelo lido junto dos outros três, não uma promessa sobre o que a ação de fato vai fazer.",
+          "Os números \"Arrisca\", \"Ganha até\" e \"Ganho ÷ risco\" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem nenhum julgamento de probabilidade embutido. Um quarto número, \"Chance de lucro\" — exibido só quando o Fetha consegue calculá-la —, é a própria probabilidade do modelo de preços de terminar em lucro no vencimento, descrita como \"Pelo modelo de preços, no vencimento. Não é previsão.\": um resultado de modelo lido junto dos outros três, não uma promessa sobre o que a ação de fato vai fazer.",
           "\"Por que agora\" conta a leitura que fez a receita disparar naquela noite — a condição de indicador ou de volatilidade implícita que ela checou, não uma previsão.",
           "\"Detalhes\" abre as gregas do lote, cada uma contada como uma frase simples (direção, aceleração, tempo, volatilidade), além da calibração da própria receita quando ela já tem sugestões vencidas avaliadas — quantas das próprias sugestões passadas, já vencidas, de fato se confirmaram."
         ]
@@ -70,7 +70,7 @@
       "id": "q1",
       "prompt": {
         "en": "A Fetha suggestion card is best understood as:",
-        "pt": "Um card de sugestão da Fetha é melhor entendido como:"
+        "pt": "Um card de sugestão do Fetha é melhor entendido como:"
       },
       "options": [
         {
@@ -119,7 +119,7 @@
           "id": "a",
           "text": {
             "en": "Fetha's own recommended lot size for that suggestion specifically",
-            "pt": "O tamanho de lote recomendado pela própria Fetha para aquela sugestão"
+            "pt": "O tamanho de lote recomendado pelo próprio Fetha para aquela sugestão"
           }
         },
         {
@@ -133,7 +133,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "\"Arrisca\", \"Ganha até\" and \"Ganho ÷ risco\" give the worst case, best case and their ratio for one lot, with no likelihood baked in; \"Chance de lucro\", shown only when Fetha can compute it, adds the model's own probability of profit at expiry, stated as a model output, not a forecast.",
-        "pt": "\"Arrisca\", \"Ganha até\" e \"Ganho ÷ risco\" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem probabilidade embutida; \"Chance de lucro\", exibida só quando a Fetha consegue calculá-la, soma a probabilidade do próprio modelo de terminar em lucro no vencimento, descrita como resultado de modelo, não como previsão."
+        "pt": "\"Arrisca\", \"Ganha até\" e \"Ganho ÷ risco\" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem probabilidade embutida; \"Chance de lucro\", exibida só quando o Fetha consegue calculá-la, soma a probabilidade do próprio modelo de terminar em lucro no vencimento, descrita como resultado de modelo, não como previsão."
       }
     },
     {
@@ -175,7 +175,7 @@
       "id": "q4",
       "prompt": {
         "en": "Deciding to act on a suggestion, in Fetha, goes through:",
-        "pt": "Decidir seguir uma sugestão, na Fetha, passa por:"
+        "pt": "Decidir seguir uma sugestão, no Fetha, passa por:"
       },
       "options": [
         {

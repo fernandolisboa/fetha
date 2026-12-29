@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -39,11 +40,24 @@ export default async function StrategiesPage() {
   ]);
 
   if (mine.length === 0 && shared.length === 0 && archived.length === 0) {
+    const { title, sentence, action } = shellStrings.emptyStates.strategies;
     return (
-      <EmptyState
-        sentence={shellStrings.emptyStates.strategies.sentence}
-        action={{ label: t.list.newStrategy, href: "/estrategias/nova" }}
-      />
+      <div className="flex flex-col gap-8 px-5 py-8">
+        <PageHeader
+          overline={t.list.overline}
+          headline={t.list.title}
+          actions={
+            <Link href="/estrategias/nova" className={buttonVariants({ variant: "outline" })}>
+              {t.list.newStrategy}
+            </Link>
+          }
+        />
+        <EmptyState
+          title={title}
+          sentence={sentence}
+          action={{ label: action, href: "/?aba=radar" }}
+        />
+      </div>
     );
   }
 
@@ -75,7 +89,9 @@ export default async function StrategiesPage() {
                   <TableHead>{backtestsStrings.inProgress.columns.strategy}</TableHead>
                   <TableHead>{backtestsStrings.inProgress.columns.period}</TableHead>
                   <TableHead>{backtestsStrings.inProgress.columns.status}</TableHead>
-                  <TableHead />
+                  <TableHead>
+                    <span className="sr-only">{shellStrings.tableActions}</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -84,7 +100,7 @@ export default async function StrategiesPage() {
                     <TableCell data-stack="title">
                       <Link
                         href={`/estrategias/${run.strategyId}/backtests/${run.id}`}
-                        className="underline-offset-4 hover:underline"
+                        className={standaloneLink}
                       >
                         {run.strategyName}
                       </Link>
@@ -124,18 +140,19 @@ export default async function StrategiesPage() {
                 <TableHead>{t.list.mine.columns.name}</TableHead>
                 <TableHead>{t.list.mine.columns.visibility}</TableHead>
                 <TableHead className="text-right">{t.list.mine.columns.version}</TableHead>
-                <TableHead />
-                <TableHead />
+                <TableHead>
+                  <span className="sr-only">{shellStrings.tableActions}</span>
+                </TableHead>
+                <TableHead>
+                  <span className="sr-only">{shellStrings.tableActions}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {mine.map((strategy) => (
                 <TableRow key={strategy.id}>
                   <TableCell data-stack="title">
-                    <Link
-                      href={`/estrategias/${strategy.id}`}
-                      className="underline-offset-4 hover:underline"
-                    >
+                    <Link href={`/estrategias/${strategy.id}`} className={standaloneLink}>
                       {strategy.name}
                     </Link>
                   </TableCell>
@@ -174,17 +191,16 @@ export default async function StrategiesPage() {
               <TableRow>
                 <TableHead>{t.list.mine.columns.name}</TableHead>
                 <TableHead className="text-right">{t.list.mine.columns.version}</TableHead>
-                <TableHead />
+                <TableHead>
+                  <span className="sr-only">{shellStrings.tableActions}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {archived.map((strategy) => (
                 <TableRow key={strategy.id}>
                   <TableCell data-stack="title">
-                    <Link
-                      href={`/estrategias/${strategy.id}`}
-                      className="underline-offset-4 hover:underline"
-                    >
+                    <Link href={`/estrategias/${strategy.id}`} className={standaloneLink}>
                       {strategy.name}
                     </Link>
                   </TableCell>
@@ -216,7 +232,9 @@ export default async function StrategiesPage() {
               <TableRow>
                 <TableHead>{t.list.mine.columns.name}</TableHead>
                 <TableHead className="text-right">{t.list.mine.columns.version}</TableHead>
-                <TableHead />
+                <TableHead>
+                  <span className="sr-only">{shellStrings.tableActions}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

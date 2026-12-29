@@ -66,7 +66,7 @@ async function insertContemplatedOperation(userId: string): Promise<string> {
 function fixtureRules(): PlanRules {
   return {
     recipeId: "bull-call-spread-low-iv",
-    summary: "A Fetha montou essa trava de alta em PETR4.",
+    summary: "O Fetha montou essa trava de alta em PETR4.",
     exitRules: [{ rule: { kind: "days_before_expiry", businessDays: 5 }, session: "2027-01-09" }],
     roll: { applies: false, session: null },
     original: {

@@ -8,7 +8,7 @@
   },
   "summary": {
     "en": "Closing a position and reopening a similar one further out, instead of just closing or just letting it run — and what Fetha's own Rolar does and does not do.",
-    "pt": "Encerrar uma posição e reabrir uma parecida mais adiante, em vez de simplesmente encerrar ou simplesmente deixar correr — e o que o Rolar da Fetha faz e não faz."
+    "pt": "Encerrar uma posição e reabrir uma parecida mais adiante, em vez de simplesmente encerrar ou simplesmente deixar correr — e o que o Rolar do Fetha faz e não faz."
   },
   "blocks": [
     {
@@ -38,7 +38,7 @@
       "tone": "info",
       "text": {
         "en": "Fetha's own Rolar, today, moves an operation's option legs to the next monthly expiry, picking for each leg the traded strike nearest the one just closed — not necessarily the same strike, and a single leg carries no guard against landing on a lower or a higher one. Missing a later monthly expiry at all, or missing any traded series of a leg's own right (call or put) at that expiry, keeps the roll from reaching a plan.",
-        "pt": "O Rolar da Fetha, hoje, leva as pernas de opção de uma operação para o próximo vencimento mensal, escolhendo para cada perna o strike negociado mais próximo do que acabou de ser encerrado — não necessariamente o mesmo strike, e uma perna isolada não tem nenhuma garantia contra terminar num strike mais baixo ou mais alto. A falta de um vencimento mensal posterior, ou a falta de qualquer série negociada do tipo (call ou put) de uma perna naquele vencimento, impede a rolagem de chegar a um plano."
+        "pt": "O Rolar do Fetha, hoje, leva as pernas de opção de uma operação para o próximo vencimento mensal, escolhendo para cada perna o strike negociado mais próximo do que acabou de ser encerrado — não necessariamente o mesmo strike, e uma perna isolada não tem nenhuma garantia contra terminar num strike mais baixo ou mais alto. A falta de um vencimento mensal posterior, ou a falta de qualquer série negociada do tipo (call ou put) de uma perna naquele vencimento, impede a rolagem de chegar a um plano."
       }
     },
     {
@@ -46,7 +46,7 @@
       "tone": "info",
       "text": {
         "en": "Of a plan that does resolve, the whole roll is refused only when two legs would land on the same ticker or when the width between the legs' strikes would change — either would silently turn the held structure into a different one. Separately, the roll can still turn out unpriceable against the day's data. Fetha never builds or sends an order (it has no broker connection): Rolar records, as one roll, the closing and opening fills the user already executed elsewhere.",
-        "pt": "De um plano que de fato se forma, a rolagem inteira só é recusada quando duas pernas terminariam no mesmo ticker ou quando a largura entre os strikes das pernas mudaria — qualquer um dos dois transformaria, em silêncio, a estrutura mantida em outra diferente. Separadamente, a rolagem ainda pode sair impossível de precificar contra os dados do dia. A Fetha nunca monta nem envia uma ordem (ela não tem conexão com corretora): o Rolar registra, como uma única rolagem, as execuções de encerramento e de abertura que o usuário já fez em outro lugar."
+        "pt": "De um plano que de fato se forma, a rolagem inteira só é recusada quando duas pernas terminariam no mesmo ticker ou quando a largura entre os strikes das pernas mudaria — qualquer um dos dois transformaria, em silêncio, a estrutura mantida em outra diferente. Separadamente, a rolagem ainda pode sair impossível de precificar contra os dados do dia. O Fetha nunca monta nem envia uma ordem (ele não tem conexão com corretora): o Rolar registra, como uma única rolagem, as execuções de encerramento e de abertura que o usuário já fez em outro lugar."
       }
     },
     {
@@ -146,7 +146,7 @@
       "id": "q3",
       "prompt": {
         "en": "Fetha's own Rolar, today, is best described as:",
-        "pt": "O Rolar da Fetha, hoje, é melhor descrito como:"
+        "pt": "O Rolar do Fetha, hoje, é melhor descrito como:"
       },
       "options": [
         {

@@ -81,7 +81,6 @@ function ChatPanelRoot({
   }, [chat.open]);
 
   const suggest = useEffectEvent((question: string) => {
-    // Opening clears the draft, so the question goes in after it.
     if (!chat.open) chat.onOpenChange(true);
     chat.dispatch({ type: "question_suggested", question });
     composer.current?.focus();
@@ -117,10 +116,7 @@ function ChatPanelRoot({
       <MessageSquare aria-hidden />
     </SheetTrigger>
   ) : (
-    <SheetTrigger
-      render={<Button variant="outline" size={size} className="max-md:h-11" />}
-      aria-label={accessibleName}
-    >
+    <SheetTrigger render={<Button variant="outline" size={size} />} aria-label={accessibleName}>
       <MessageSquare aria-hidden />
       {t.button}
     </SheetTrigger>

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import type { BacktestMetrics, BacktestRun } from "@fetha/engine";
 
+import { standaloneLink } from "@/components/text-link";
+import { ScrollRegion } from "@/components/scroll-region";
 import { formatBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -54,10 +56,7 @@ function RunHeaders({ runs }: { runs: ComparedRun[] }) {
     <>
       {runs.map((run, index) => (
         <th key={run.id} scope="col" className="py-2 pl-4 text-right font-normal normal-case">
-          <Link
-            href={run.href}
-            className="text-foreground inline-flex items-center gap-2 underline-offset-4 hover:underline"
-          >
+          <Link href={run.href} className={cn(standaloneLink, "text-foreground gap-2")}>
             <span
               aria-hidden
               className="inline-block h-0.5 w-3"
@@ -81,7 +80,7 @@ function ComparisonTable({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <ScrollRegion>
       <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
         <thead>
           <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
@@ -93,7 +92,7 @@ function ComparisonTable({
         </thead>
         <tbody>{children}</tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 

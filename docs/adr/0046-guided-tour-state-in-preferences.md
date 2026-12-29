@@ -69,3 +69,6 @@ from `getPreferences()` (`preferences.tourDismissed && !preferences.assetTourDis
 tours never auto-start together, and passes it in. Auto-start still waits 600ms after mount and is
 cancelled by the first pointer or key event, exactly like the shell's own tour. No replay button
 exists for this one: it is short enough that re-reading the guide's own prose covers it.
+
+2026-12-29 (#511): a destination with no cell of its own on the phone tab bar anchors its tour step on
+the "Mais" trigger (`[data-tab-more]`), since the menu is closed during the tour.

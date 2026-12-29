@@ -14,12 +14,13 @@ export function SettingsTabs({ showAdministration }: { showAdministration: boole
 
   return (
     <Tabs value={current}>
-      <div className="border-border overflow-x-auto border-b">
-        <TabsList variant="line" aria-label={t.settings.tabsLabel}>
+      <div className="border-border border-b">
+        <TabsList variant="line" className="justify-start" aria-label={t.settings.tabsLabel}>
           {visibleTabs.map((tab) => (
             <TabsTrigger
               key={tab}
               value={tab}
+              className="flex-none"
               nativeButton={false}
               render={<Link href={settingsTabHref(tab)} />}
             >

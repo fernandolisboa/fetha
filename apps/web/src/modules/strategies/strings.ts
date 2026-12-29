@@ -175,8 +175,6 @@ const en = {
     },
     rateLimited: "Too many changes in a row. Wait a minute and try again.",
     visibility: { private: "Private", shared: "Shared" },
-    emptyCatalog:
-      "The structure catalog is not seeded yet, so there is nothing to build a strategy from.",
   },
   editor: {
     createOverline: "New strategy",
@@ -305,6 +303,7 @@ const en = {
       instrument: "Instrument",
       evaluatedAt: "Evaluated at",
       proposal: "Proposal",
+      type: "Type",
     },
     kind: { entry: "Entry", exit: "Exit", adjust: "Adjust" },
     late: "late",
@@ -391,7 +390,6 @@ const ptBR = {
     },
     rateLimited: "Muitas alterações seguidas. Aguarde um minuto e tente de novo.",
     visibility: { private: "Privada", shared: "Compartilhada" },
-    emptyCatalog: "O catálogo de estruturas ainda não foi carregado.",
   },
   editor: {
     createOverline: "Nova estratégia",
@@ -520,6 +518,7 @@ const ptBR = {
       instrument: "Ativo",
       evaluatedAt: "Avaliado em",
       proposal: "Proposta",
+      type: "Tipo",
     },
     kind: { entry: "Entrada", exit: "Saída", adjust: "Ajuste" },
     late: "atrasado",

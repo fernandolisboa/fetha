@@ -4,5 +4,6 @@
 // another module needs `Panel` or `EmptyState` without dragging that whole
 // graph into its bundle.
 export { EmptyState } from "./components/empty-state";
+export { ErrorScreen } from "./components/error-screen";
 export { Panel } from "./components/panel";
-export { destinations, type Destination, type DestinationHref } from "./destinations";
+export { destinations, isTabBarCell, type Destination, type DestinationHref } from "./destinations";

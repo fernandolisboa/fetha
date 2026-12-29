@@ -6,6 +6,8 @@ its pt-BR translation in the UI). When a needed concept is missing here, that is
 the language is being invented or the glossary has a gap; resolve it in a grilling session, never
 silently.
 
+The product's own name is masculine in pt-BR: o Fetha, do Fetha, no Fetha.
+
 ### Instruments and market data
 
 **Instrument**:

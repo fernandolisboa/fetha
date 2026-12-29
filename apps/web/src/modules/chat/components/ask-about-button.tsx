@@ -10,7 +10,7 @@ export function AskAboutButton({ question }: { question: string }) {
     <Button
       variant="link"
       size="sm"
-      className="px-0 max-md:min-h-11"
+      className="px-0"
       onClick={() => {
         askChat(question);
       }}

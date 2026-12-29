@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Panel } from "@/modules/shell/client";
 
 import { guideSections } from "../guide-sections";
@@ -50,7 +52,7 @@ export function HowToUseGuide() {
                     <StepList steps={section.steps} />
                     <Link
                       href={section.href}
-                      className="text-primary inline-flex min-h-8 items-center self-start text-[13px] underline-offset-4 hover:underline"
+                      className={cn(standaloneLink, "text-primary self-start text-[13px]")}
                     >
                       {t.guide.open(section.label)}
                     </Link>
@@ -79,7 +81,7 @@ export function HowToUseGuide() {
           <p className="text-muted-foreground max-w-[72ch] text-[13px]">{t.learningPointer.body}</p>
           <Link
             href="/aprender"
-            className="text-primary inline-flex min-h-8 items-center self-start text-[13px] underline-offset-4 hover:underline"
+            className={cn(standaloneLink, "text-primary self-start text-[13px]")}
           >
             {t.learningPointer.cta}
           </Link>

@@ -67,7 +67,7 @@ export function ExchangeRateChart({
             <li key={group.id}>
               <Label
                 htmlFor={`${ids}-${group.id}`}
-                className="min-h-8 cursor-pointer text-xs font-normal max-md:min-h-11"
+                className="touch:min-h-11 min-h-8 cursor-pointer text-xs font-normal"
               >
                 <Checkbox
                   id={`${ids}-${group.id}`}

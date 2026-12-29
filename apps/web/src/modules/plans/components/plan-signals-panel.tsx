@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { formatDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell";
 
@@ -28,7 +30,10 @@ export function PlanSignalsPanel({ signals }: { signals: PlanSignalListEntry[] }
             </span>
             <span className="text-muted-foreground flex items-center gap-2 font-mono tabular-nums">
               {formatDate(signal.createdAt)}
-              <Link href={`/carteira/operacoes/${signal.operationId}`} className="underline">
+              <Link
+                href={`/carteira/operacoes/${signal.operationId}`}
+                className={cn(standaloneLink, "underline")}
+              >
                 {t.signals.viewPortfolio}
               </Link>
             </span>

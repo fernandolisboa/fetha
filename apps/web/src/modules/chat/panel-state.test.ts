@@ -99,6 +99,26 @@ describe("opening the panel", () => {
     expect(state.exchanges).toEqual([]);
   });
 
+  it("keeps what was typed when closed and reopened", () => {
+    const state = run([
+      ...open,
+      { type: "draft_changed", value: "Meio escrita" },
+      { type: "opened" },
+    ]);
+
+    expect(state.draft).toBe("Meio escrita");
+  });
+
+  it("clears the draft on an explicit new conversation", () => {
+    const state = run([
+      ...open,
+      { type: "draft_changed", value: "Meio escrita" },
+      { type: "new_conversation" },
+    ]);
+
+    expect(state.draft).toBe("");
+  });
+
   it("keeps the conversation whose question is still in flight when reopened", () => {
     const state = run([...open, ...ask, accepted, { type: "opened" }]);
 
@@ -464,6 +484,15 @@ describe("a suggested question", () => {
   it("is added on a new line after a draft", () => {
     expect(run([...open, typed("Antes disso"), suggested]).draft).toBe(
       "Antes disso\nE o rompimento?",
+    );
+  });
+
+  it("replaces an earlier suggestion left as it came, even after the panel was closed", () => {
+    const other: PanelEvent = { type: "question_suggested", question: "E o suporte?" };
+
+    expect(run([...open, other, ...open, suggested]).draft).toBe("E o rompimento?");
+    expect(run([...open, other, typed("E o suporte? Explique."), suggested]).draft).toBe(
+      "E o suporte? Explique.\nE o rompimento?",
     );
   });
 

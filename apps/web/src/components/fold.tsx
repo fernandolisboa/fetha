@@ -21,7 +21,7 @@ export function Fold({
       <CollapsibleTrigger
         className={cn(
           buttonVariants({ variant: "ghost", size: "sm" }),
-          "group/fold -ml-2 h-auto min-h-8 self-start text-left whitespace-normal max-md:min-h-11",
+          "group/fold touch:min-h-11 -ml-2 h-auto min-h-8 self-start text-left whitespace-normal",
         )}
       >
         {title}

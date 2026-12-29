@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import nextConfig from "../../next.config";
 import { config } from "../proxy";
+import { isNonDocumentPath } from "./security-headers";
 
 async function headersFor(path: string): Promise<Map<string, string>> {
   const rules = (await nextConfig.headers?.()) ?? [];
@@ -60,5 +61,18 @@ describe("security headers", () => {
         headers: { "next-router-prefetch": "1" },
       }),
     ).toBe(false);
+  });
+});
+
+describe("isNonDocumentPath", () => {
+  it.each([["api", "nope"], ["API"], ["_next", "x"], ["icons", "x.png"]])(
+    "holds for %s",
+    (...path) => {
+      expect(isNonDocumentPath(path)).toBe(true);
+    },
+  );
+
+  it.each([["carteiras"], ["api-docs"], ["nada", "api"]])("does not hold for %s", (...path) => {
+    expect(isNonDocumentPath(path)).toBe(false);
   });
 });

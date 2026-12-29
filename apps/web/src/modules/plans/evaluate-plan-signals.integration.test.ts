@@ -248,7 +248,7 @@ async function setupExecutedStockPlan(
     recipeId: "buy-and-hold",
     rules: {
       recipeId: "buy-and-hold",
-      summary: "A Fetha montou essa posição.",
+      summary: "O Fetha montou essa posição.",
       exitRules: [
         ...(targetFraction
           ? [
@@ -427,7 +427,7 @@ async function setupExecutedShortCallPlan(
     recipeId: "naked-call",
     rules: {
       recipeId: "naked-call",
-      summary: "A Fetha montou essa posição.",
+      summary: "O Fetha montou essa posição.",
       exitRules: [
         {
           rule: {

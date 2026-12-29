@@ -11,7 +11,13 @@ const en = {
     order: "Ordered by how many option series traded at the close.",
   },
   table: {
-    columns: { ticker: "Ticker", reading: "Reading", recipes: "Recipe", options: "Options" },
+    columns: {
+      ticker: "Ticker",
+      reading: "Reading",
+      recipes: "Recipe",
+      options: "Options",
+      actions: "Actions",
+    },
     found: (recipe: string) => `The recipe ${recipe} found an entry`,
     tradedSeries: (count: number) => `${String(count)} series traded`,
     onWatchlist: "On your watchlist",
@@ -387,7 +393,13 @@ const ptBR = {
     order: "Ordenados pela quantidade de séries de opções negociadas no fechamento.",
   },
   table: {
-    columns: { ticker: "Código", reading: "Leitura", recipes: "Receita", options: "Opções" },
+    columns: {
+      ticker: "Código",
+      reading: "Leitura",
+      recipes: "Receita",
+      options: "Opções",
+      actions: "Ações",
+    },
     found: (recipe: string) => `A receita ${recipe} encontrou entrada`,
     tradedSeries: (count: number) =>
       `${String(count)} ${count === 1 ? "série negociada" : "séries negociadas"}`,

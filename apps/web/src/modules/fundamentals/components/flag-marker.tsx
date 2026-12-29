@@ -19,7 +19,7 @@ export function FlagMarker({
   return (
     <Tooltip>
       <TooltipTrigger
-        className="text-warning hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 items-center justify-center rounded-sm align-middle outline-none focus-visible:ring-2"
+        className="text-warning hover:text-foreground focus-visible:ring-ring/50 touch:size-11 inline-flex size-8 items-center justify-center rounded-sm align-middle outline-none focus-visible:ring-2"
         aria-label={`${t.ranking.flagsLabel(ticker)}: ${explanation}`}
         data-testid="fundamentals-flag"
       >

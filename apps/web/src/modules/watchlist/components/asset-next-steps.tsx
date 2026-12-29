@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function AssetNextSteps({
           <p className="text-muted-foreground text-[13px]">{strategySentence}</p>
           <Link
             href="/estrategias"
-            className="text-primary inline-flex min-h-8 w-fit items-center text-[13px] underline-offset-4 hover:underline max-md:min-h-11"
+            className={cn(standaloneLink, "text-primary w-fit text-[13px]")}
           >
             {strings.strategy.action}
           </Link>

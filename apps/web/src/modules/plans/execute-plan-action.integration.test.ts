@@ -125,7 +125,7 @@ async function ensureStockStructure(): Promise<void> {
 function fixtureRules(): PlanRules {
   return {
     recipeId: "buy-and-hold",
-    summary: "A Fetha montou essa posição em PETR4.",
+    summary: "O Fetha montou essa posição em PETR4.",
     exitRules: [
       {
         rule: { kind: "profit_target", fractionOfPremium: decimalStringSchema.parse("0.5") },

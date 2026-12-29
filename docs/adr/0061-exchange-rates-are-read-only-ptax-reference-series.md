@@ -157,6 +157,9 @@ The dollar's PTAX is also compared with its own past through Bacen's real exchan
 pays. Those two series live in `exchange_rate_context`, shared reference data like this one. The PTAX is still no strategy
 input, backtest instrument or option underlying. See docs/adr/0104.
 
+2026-12-29 (#511): pages under a `loading.tsx` stream, so their not-found screen answers 200; only an
+address that matches no route answers 404.
+
 ## Addendum: an answer without the session's own rate is pending (2026-12-29, #517)
 
 SGS can answer with only the days before the session. The rows received are stored, but a pair with no point dated

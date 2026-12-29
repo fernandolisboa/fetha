@@ -1050,7 +1050,7 @@ const ptBR = {
         index_too_old:
           "O índice de inflação do Banco Central está atrasado demais para a comparação. Ela volta quando o Banco Central publicar os meses novos.",
         index_month_without_rates:
-          "A Fetha não tem as cotações PTAX do último mês do índice, então não dá para comparar.",
+          "O Fetha não tem as cotações PTAX do último mês do índice, então não dá para comparar.",
         too_few_months: "Ainda não há meses suficientes do índice para comparar.",
       },
       chart: {
@@ -1133,7 +1133,7 @@ const ptBR = {
         since: (month: string) =>
           `A comparação começa em ${month}, quando o real passou a flutuar. Antes, a cotação era controlada pelo governo.`,
         foreignRate:
-          "A taxa dos Estados Unidos é a EFFR, a taxa de um dia entre bancos americanos, cotada em juros simples sobre 360 dias. A Fetha a transforma em taxa ao ano.",
+          "A taxa dos Estados Unidos é a EFFR, a taxa de um dia entre bancos americanos, cotada em juros simples sobre 360 dias. O Fetha a transforma em taxa ao ano.",
       },
       notice: {
         preface: "Aviso exigido pelo Fed de Nova York, em inglês:",
@@ -1169,7 +1169,7 @@ const ptBR = {
       exchange_rate:
         "Ela não considera eventos com data marcada, como eleições e decisões de juros.",
     },
-    notComputed: "A Fetha não conseguiu calcular a faixa esperada.",
+    notComputed: "O Fetha não conseguiu calcular a faixa esperada.",
     outdated: {
       asset: (date) => `O último preço guardado é de ${date}.`,
       exchange_rate: (date) => `A última cotação guardada é de ${date}.`,

@@ -58,7 +58,7 @@ export function SavePlanButton({
       {view.kind === "saved" ? (
         <p className="text-[13px]">
           {t.screen.saved}{" "}
-          <Link href="/carteira" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/carteira" className="text-primary">
             {t.screen.goToPortfolio}
           </Link>
         </p>

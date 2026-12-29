@@ -13,7 +13,6 @@ import {
   type ChartMode,
 } from "../chart-mode";
 import { t } from "../strings";
-import { toolbarTabsList, toolbarTabsTrigger } from "./toolbar-tabs";
 
 export function useChartMode(): ChartMode {
   return useSyncExternalStore(subscribeToChartMode, chartModeSnapshot, serverChartModeSnapshot);
@@ -28,9 +27,9 @@ export function ChartModeToggle({ mode }: { mode: ChartMode }) {
         if (next) setChartMode(next);
       }}
     >
-      <TabsList variant="line" className={toolbarTabsList} aria-label={t.instrument.chartModeLabel}>
+      <TabsList variant="line" aria-label={t.instrument.chartModeLabel}>
         {chartModes.map((option) => (
-          <TabsTrigger key={option} value={option} className={toolbarTabsTrigger}>
+          <TabsTrigger key={option} value={option} className="min-w-11">
             {t.instrument.chartModes[option]}
           </TabsTrigger>
         ))}

@@ -1,5 +1,6 @@
 import type { ForexStrategyCatalogEntry } from "@fetha/contracts";
 
+import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { cn } from "@/lib/utils";
@@ -100,7 +101,7 @@ export function ForexStrategyView({
                       href={reference.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary underline-offset-4 hover:underline"
+                      className={cn(standaloneLink, "text-primary")}
                     >
                       {reference.title}
                     </a>
