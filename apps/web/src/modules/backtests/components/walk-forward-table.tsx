@@ -73,9 +73,13 @@ export function WalkForwardTable({ run }: { run: BacktestRun }) {
             <tbody>
               {run.walkForward.map((window) => (
                 <tr key={window.from} className="border-line-soft border-b">
-                  <td className="py-2 font-mono whitespace-nowrap tabular-nums">
-                    {formatDate(sessionDateToDisplayDate(window.from))} –{" "}
-                    {formatDate(sessionDateToDisplayDate(window.to))}
+                  <td className="py-2 font-mono tabular-nums">
+                    <span className="whitespace-nowrap">
+                      {formatDate(sessionDateToDisplayDate(window.from))} –
+                    </span>{" "}
+                    <span className="whitespace-nowrap">
+                      {formatDate(sessionDateToDisplayDate(window.to))}
+                    </span>
                   </td>
                   <MetricCells metrics={window.metrics} />
                 </tr>

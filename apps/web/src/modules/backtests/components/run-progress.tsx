@@ -179,27 +179,24 @@ export function RunProgress({
         </ErrorNotice>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        {busy ? (
+        {view === "finishing" ? null : (
           <Button
             type="button"
-            variant="outline"
+            variant={busy || view === "stopping" ? "outline" : "default"}
+            aria-disabled={view === "stopping"}
+            className="aria-disabled:opacity-50"
             onClick={() => {
-              stopSetting.set("1");
+              if (busy) stopSetting.set("1");
+              else if (view !== "stopping") resume();
             }}
           >
-            {t.report.progress.stop}
+            {busy || view === "stopping"
+              ? t.report.progress.stop
+              : view === "retry"
+                ? t.report.retry
+                : t.report.progress.resume}
           </Button>
-        ) : null}
-        {view === "stopped" || view === "error" ? (
-          <Button type="button" onClick={resume}>
-            {t.report.progress.resume}
-          </Button>
-        ) : null}
-        {view === "retry" ? (
-          <Button type="button" onClick={resume}>
-            {t.report.retry}
-          </Button>
-        ) : null}
+        )}
         {status !== "failed" || (state !== null && view !== "retry") ? children : null}
       </div>
     </div>

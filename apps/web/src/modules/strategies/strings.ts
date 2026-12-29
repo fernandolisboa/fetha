@@ -248,7 +248,7 @@ const en = {
       fractionOfPremiumHint:
         "0,5 = exit when the gain reaches 50% of what was paid or received to open.",
       multipleOfMaxLossHint:
-        "0,5 = exit when the loss reaches half of the operation's max loss. For bought shares, the max loss is the whole value paid: 0,1 = exit on a 10% fall.",
+        "0,5 = exit when the loss reaches half of the operation's max loss. For bought shares, the max loss is the whole value paid: 0,1 = exit on a 10% fall. When the max loss has no limit, the value received on opening is used instead.",
       missing: {
         rolled:
           "No exit rule. The operation only ends when it is rolled or at expiry. Add a rule to exit earlier.",
@@ -485,7 +485,7 @@ const ptBR = {
       fractionOfPremiumHint:
         "0,5 = sair quando o ganho chegar a 50% do que você pagou ou recebeu ao abrir.",
       multipleOfMaxLossHint:
-        "0,5 = sair quando a perda chegar à metade da perda máxima da operação. Em ações compradas, a perda máxima é todo o valor pago: 0,1 = sair com queda de 10%.",
+        "0,5 = sair quando a perda chegar à metade da perda máxima da operação. Em ações compradas, a perda máxima é todo o valor pago: 0,1 = sair com queda de 10%. Quando a perda máxima não tem limite, a conta usa o valor recebido ao abrir.",
       missing: {
         rolled:
           "Sem regra de saída. A operação só termina quando é rolada ou no vencimento. Adicione uma regra para sair antes.",

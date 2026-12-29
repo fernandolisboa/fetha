@@ -31,12 +31,14 @@ export function StrikeRow({
   onRemove,
   rank,
   removable = true,
+  showHint = true,
 }: {
   value: StrikeSelection;
   onChange: (value: StrikeSelection) => void;
   onRemove: () => void;
   rank: number;
   removable?: boolean;
+  showHint?: boolean;
 }) {
   return (
     <div className="@container">
@@ -100,7 +102,7 @@ export function StrikeRow({
             {t.editor.strikes.removeStrike}
           </Button>
         )}
-        {value.kind === "moneyness" && (
+        {showHint && value.kind === "moneyness" && (
           <p className="text-muted-foreground col-start-2 col-end-[-1] text-xs">
             {t.editor.strikes.moneyness.hint}
           </p>

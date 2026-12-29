@@ -30,6 +30,8 @@ import {
 } from "../default-config";
 import { IN_PROGRESS_RUNS_HREF, t } from "../strings";
 
+const field = "flex min-w-0 flex-col gap-1.5";
+
 export function CreateRunForm({
   strategyId,
   strategyVersionId,
@@ -107,10 +109,14 @@ export function CreateRunForm({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] items-start gap-4">
-        <div>
-          <Label>{t.create.universe}</Label>
-          <p className="text-muted-foreground text-xs">{t.create.universeHint}</p>
-          <div className="mt-2 flex flex-col gap-1">
+        <div
+          role="group"
+          aria-labelledby="backtest-universe"
+          aria-describedby="backtest-universe-hint"
+          className={field}
+        >
+          <Label id="backtest-universe">{t.create.universe}</Label>
+          <div className="flex flex-col gap-1">
             {watchlistTickers.map((ticker) => (
               <label key={ticker} className="flex items-center gap-2 font-mono text-sm">
                 <Checkbox
@@ -123,9 +129,12 @@ export function CreateRunForm({
               </label>
             ))}
           </div>
+          <p id="backtest-universe-hint" className="text-muted-foreground text-xs">
+            {t.create.universeHint}
+          </p>
         </div>
 
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-from">{t.create.from}</Label>
           <Input
             id="backtest-from"
@@ -136,7 +145,7 @@ export function CreateRunForm({
             }}
           />
         </div>
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-to">{t.create.to}</Label>
           <Input
             id="backtest-to"
@@ -148,7 +157,7 @@ export function CreateRunForm({
           />
         </div>
 
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-capital">{t.create.capital}</Label>
           <Input
             id="backtest-capital"
@@ -160,7 +169,7 @@ export function CreateRunForm({
           />
         </div>
 
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-cost-model">{t.create.costModel}</Label>
           <Select
             items={costModelPresetIds.map((presetId) => ({
@@ -187,7 +196,7 @@ export function CreateRunForm({
           </Select>
         </div>
 
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-limits">{t.create.limits}</Label>
           <Select
             items={[
@@ -211,9 +220,8 @@ export function CreateRunForm({
           </Select>
         </div>
 
-        <div>
+        <div className={field}>
           <Label htmlFor="backtest-walk-forward">{t.create.walkForward}</Label>
-          <p className="text-muted-foreground text-xs">{t.create.walkForwardHint}</p>
           <Select
             items={walkForwardWindowOptions.map((option) => ({
               value: String(option),
@@ -227,7 +235,11 @@ export function CreateRunForm({
               }
             }}
           >
-            <SelectTrigger id="backtest-walk-forward" className="mt-1 w-full">
+            <SelectTrigger
+              id="backtest-walk-forward"
+              aria-describedby="backtest-walk-forward-hint"
+              className="w-full"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -238,6 +250,9 @@ export function CreateRunForm({
               ))}
             </SelectContent>
           </Select>
+          <p id="backtest-walk-forward-hint" className="text-muted-foreground text-xs">
+            {t.create.walkForwardHint}
+          </p>
         </div>
       </div>
 

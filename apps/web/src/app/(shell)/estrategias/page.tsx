@@ -121,7 +121,7 @@ export default async function StrategiesPage() {
                           v{strategy.latestVersionNumber}
                         </TableCell>
                         <TableCell data-stack="full" className="text-right">
-                          <div className="flex flex-wrap justify-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-2 @min-[36rem]/table:flex-nowrap">
                             <ShareToggleButton
                               strategyId={strategy.id}
                               strategyName={strategy.name}

@@ -158,9 +158,27 @@ const en = {
       sessions: "Trading days that entered the calculation.",
       fees: "Paid to the exchange and the broker on the orders.",
       taxes:
-        "Income tax on each month's profits, already taken from the equity. In this run, a month's loss does not offset later profits.",
+        "Income tax on each month's profits, already taken from the equity. Share profits are exempt in months with sales of up to R$ 20 thousand. In this run, a month's loss does not offset later profits.",
       slippage:
         "What it cost to trade options at a worse price than the reference. For shares, the run uses the opening price and counts no slippage.",
+    },
+    rows: {
+      showLess: "Show fewer",
+      showAll: {
+        operations: (total: number) => `Show all ${String(total)} operations`,
+        missedEntries: (total: number) => `Show all ${String(total)} missed entries`,
+        limitBreaches: (total: number) => `Show all ${String(total)} breaches`,
+      },
+      showing: {
+        operations: (first: number, total: number, open: number) =>
+          open === 0
+            ? `Showing the first ${String(first)} of ${String(total)} operations.`
+            : `Showing the first ${String(first)} of ${String(total)} operations and ${String(open)} still open at the end of the period.`,
+        missedEntries: (first: number, total: number) =>
+          `Showing the first ${String(first)} of ${String(total)} missed entries.`,
+        limitBreaches: (first: number, total: number) =>
+          `Showing the first ${String(first)} of ${String(total)} breaches.`,
+      },
     },
     operationsTable: {
       title: "Operations",
@@ -375,7 +393,7 @@ const ptBR = {
     limitsWarn: "Só avisar",
     costModel: "Modelo de custos",
     costModelPresets: {
-      b3_default: "Padrão B3 (corretagem de ações zerada)",
+      b3_default: "Padrão B3 (ações sem corretagem)",
       discount_broker: "Corretora desconto (R$ 4,90 por ordem de ação)",
     },
     walkForward: "Resultado por janela (walk-forward)",
@@ -521,9 +539,30 @@ const ptBR = {
       sessions: "Dias de bolsa que entraram na conta.",
       fees: "O que foi pago à bolsa e à corretora nas ordens.",
       taxes:
-        "Imposto de renda sobre os lucros de cada mês, já tirado do patrimônio. O prejuízo de um mês não abate o lucro dos seguintes nesta simulação.",
+        "Imposto de renda sobre os lucros de cada mês, já tirado do patrimônio. O lucro com ações fica isento nos meses em que as vendas somam até R$ 20 mil. O prejuízo de um mês não abate o lucro dos seguintes nesta simulação.",
       slippage:
         "Quanto custou negociar opções a um preço pior que o de referência. Em ações, a simulação usa o preço de abertura e não conta deslizamento.",
+    },
+    rows: {
+      showLess: "Mostrar menos",
+      showAll: {
+        operations: (total: number) => `Mostrar todas as ${String(total)} operações`,
+        missedEntries: (total: number) => `Mostrar todas as ${String(total)} entradas perdidas`,
+        limitBreaches: (total: number) => `Mostrar todos os ${String(total)} estouros`,
+      },
+      showing: {
+        operations: (first: number, total: number, open: number) => {
+          const shown = `Mostrando as ${String(first)} primeiras de ${String(total)} operações`;
+          if (open === 0) return `${shown}.`;
+          return open === 1
+            ? `${shown} e mais 1 em aberto no fim do período.`
+            : `${shown} e mais ${String(open)} em aberto no fim do período.`;
+        },
+        missedEntries: (first: number, total: number) =>
+          `Mostrando as ${String(first)} primeiras de ${String(total)} entradas perdidas.`,
+        limitBreaches: (first: number, total: number) =>
+          `Mostrando os ${String(first)} primeiros de ${String(total)} estouros.`,
+      },
     },
     operationsTable: {
       title: "Operações",

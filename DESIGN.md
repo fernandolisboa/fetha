@@ -331,7 +331,8 @@ not read yet), ClosingChainPanel (asset page side column: month chips, then call
 price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
 trade), BacktestReport (equity with CDI, drawdown beside distribution at the same height,
 result per walk-forward window, operations (one still open at the end says so instead of a closing
-date), missed entries and limit breaches (one short panel when both are empty); the 320px side
+date), missed entries and limit breaches (one short panel when both are empty), each table showing ten rows plus every operation
+still open, the rest behind "Mostrar todas"; on phones the metrics follow the equity curve; the 320px side
 column has one metric per row, label and a plain sentence at left and value at right, total return
 and the CDI first, then notes and how to read the result; gains carry "+", the max fall its "−"), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,

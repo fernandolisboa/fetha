@@ -126,9 +126,6 @@ function Chart({ width, points, initialCapital, cdi }: ChartProps & { width: num
             strokeDasharray="3 3"
             strokeWidth={1}
           />
-          <text x={4} y={capitalY - 4} {...TICK_LABEL}>
-            {labels.initialCapital}
-          </text>
           {cdi ? (
             <LinePath
               data={cdi}

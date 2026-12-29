@@ -26,6 +26,7 @@ import {
   winRateText,
 } from "../report";
 import { noteMessage, t } from "../strings";
+import { BoundedTable } from "./bounded-table";
 import { DistributionChart } from "./distribution-chart";
 import { DrawdownChart } from "./drawdown-chart";
 import { EquityCurveChart } from "./equity-curve-chart";
@@ -280,20 +281,17 @@ function OperationsTable({ run }: { run: BacktestRun }) {
   }
   return (
     <div className="@container/table">
-      <table
-        className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3"
-        data-stacked=""
-      >
-        <thead>
-          <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-            <th className="py-2 font-normal">{strings.columns.underlying}</th>
-            <th className="py-2 font-normal">{strings.columns.openedAt}</th>
-            <th className="py-2 font-normal">{strings.columns.closedAt}</th>
-            <th className="py-2 text-right font-normal">{strings.columns.pnl}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {run.operations.map((operation) => (
+      <BoundedTable
+        kind="operations"
+        head={[
+          { label: strings.columns.underlying },
+          { label: strings.columns.openedAt },
+          { label: strings.columns.closedAt },
+          { label: strings.columns.pnl, numeric: true },
+        ]}
+        rows={run.operations.map((operation) => ({
+          pinned: markedAtPeriodEnd(operation),
+          node: (
             <tr key={operation.id} className="border-line-soft border-b">
               <td className="py-2 font-mono uppercase" data-stack="title">
                 {operation.underlying}
@@ -315,9 +313,9 @@ function OperationsTable({ run }: { run: BacktestRun }) {
                 {formatSignedBRL(operation.pnl)}
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          ),
+        }))}
+      />
       {run.operations.some(markedAtPeriodEnd) ? (
         <p className="text-muted-foreground mt-2 text-xs">{strings.stillOpenNote}</p>
       ) : null}
@@ -331,26 +329,31 @@ function MissedEntries({ run }: { run: BacktestRun }) {
     return <p className="text-muted-foreground text-sm">{strings.empty}</p>;
   }
   return (
-    <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
-      <thead>
-        <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-          <th className="py-2 font-normal">{strings.columns.ticker}</th>
-          <th className="py-2 font-normal">{strings.columns.signalAt}</th>
-          <th className="py-2 font-normal">{strings.columns.reason}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {run.missedEntries.map((entry, index) => (
-          <tr key={`${entry.ticker}-${String(index)}`} className="border-line-soft border-b">
-            <td className="py-2 font-mono uppercase">{entry.ticker}</td>
-            <td className="py-2 font-mono tabular-nums">
-              {formatDateTime(new Date(entry.signalAt))}
-            </td>
-            <td className="py-2">{missedEntryReasonLabel[entry.reason]}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="@container/table">
+      <BoundedTable
+        kind="missedEntries"
+        head={[
+          { label: strings.columns.ticker },
+          { label: strings.columns.signalAt },
+          { label: strings.columns.reason },
+        ]}
+        rows={run.missedEntries.map((entry, index) => ({
+          node: (
+            <tr key={`${entry.ticker}-${String(index)}`} className="border-line-soft border-b">
+              <td className="py-2 font-mono uppercase" data-stack="title">
+                {entry.ticker}
+              </td>
+              <td className="py-2 font-mono tabular-nums" data-label={strings.columns.signalAt}>
+                {formatDateTime(new Date(entry.signalAt))}
+              </td>
+              <td className="py-2" data-label={strings.columns.reason}>
+                {missedEntryReasonLabel[entry.reason]}
+              </td>
+            </tr>
+          ),
+        }))}
+      />
+    </div>
   );
 }
 
@@ -361,19 +364,15 @@ function LimitBreaches({ run }: { run: BacktestRun }) {
   }
   return (
     <div className="@container/table">
-      <table
-        className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3"
-        data-stacked=""
-      >
-        <thead>
-          <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-            <th className="py-2 font-normal">{strings.columns.session}</th>
-            <th className="py-2 font-normal">{strings.columns.ticker}</th>
-            <th className="py-2 font-normal">{strings.columns.limit}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {run.limitBreaches.map((breach, index) => (
+      <BoundedTable
+        kind="limitBreaches"
+        head={[
+          { label: strings.columns.session },
+          { label: strings.columns.ticker },
+          { label: strings.columns.limit },
+        ]}
+        rows={run.limitBreaches.map((breach, index) => ({
+          node: (
             <tr key={`${breach.session}-${String(index)}`} className="border-line-soft border-b">
               <td className="py-2 font-mono tabular-nums" data-label={strings.columns.session}>
                 {formatDate(sessionDateToDisplayDate(breach.session))}
@@ -385,9 +384,9 @@ function LimitBreaches({ run }: { run: BacktestRun }) {
                 {riskLimitLabel[breach.limit]}
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          ),
+        }))}
+      />
     </div>
   );
 }
@@ -445,8 +444,8 @@ export function ReportPanel({
 
   return (
     <div className="@container">
-      <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="@container flex min-w-0 flex-col gap-[14px]">
+      <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px] @min-[64rem]:grid-rows-[auto_1fr]">
+        <div className="min-w-0">
           <Panel title={t.report.equityCurve}>
             <EquityCurveChart
               points={run.equityCurve}
@@ -455,23 +454,8 @@ export function ReportPanel({
             />
             <NotesFor run={run} codes={equityDrawdownCodes} />
           </Panel>
-          <div className="grid gap-[14px] @min-[80rem]:grid-cols-2">
-            <Panel title={t.report.drawdown} subtitle={t.report.drawdownBasis}>
-              <DrawdownChart points={run.equityCurve} />
-            </Panel>
-            <Panel title={t.report.distribution} subtitle={t.report.distributionBasis}>
-              <DistributionChart returns={returns} />
-            </Panel>
-          </div>
-          <WalkForwardTable run={run} />
-
-          <Panel title={t.report.operationsTable.title}>
-            <OperationsTable run={run} />
-          </Panel>
-
-          <EntriesAndLimits run={run} />
         </div>
-        <div className="flex min-w-0 flex-col gap-[14px]">
+        <div className="flex min-w-0 flex-col gap-[14px] @min-[64rem]:row-span-2">
           <Metrics run={run} cdi={cdi} />
           {generalNotes.length > 0 ? (
             <Panel title={t.report.notes}>
@@ -499,6 +483,23 @@ export function ReportPanel({
               </span>
             </div>
           </Panel>
+        </div>
+        <div className="@container flex min-w-0 flex-col gap-[14px]">
+          <div className="grid gap-[14px] @min-[80rem]:grid-cols-2">
+            <Panel title={t.report.drawdown} subtitle={t.report.drawdownBasis}>
+              <DrawdownChart points={run.equityCurve} />
+            </Panel>
+            <Panel title={t.report.distribution} subtitle={t.report.distributionBasis}>
+              <DistributionChart returns={returns} />
+            </Panel>
+          </div>
+          <WalkForwardTable run={run} />
+
+          <Panel title={t.report.operationsTable.title}>
+            <OperationsTable run={run} />
+          </Panel>
+
+          <EntriesAndLimits run={run} />
         </div>
       </div>
     </div>
