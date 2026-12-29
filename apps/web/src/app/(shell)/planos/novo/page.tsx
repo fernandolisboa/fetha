@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
-  buildPlanAction,
+  buildPlanForPage,
   PlanScreen,
   PlanViewQuestion,
   planViewSchema,
@@ -44,7 +44,7 @@ export default async function NewPlanPage({
         <PlanScreen
           key={JSON.stringify(input)}
           input={input}
-          outcome={await buildPlanAction(input)}
+          outcome={await buildPlanForPage(input)}
           ChatButton={ChatPanelButton}
         />
       ) : (

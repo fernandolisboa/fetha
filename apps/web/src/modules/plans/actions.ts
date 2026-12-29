@@ -92,7 +92,8 @@ export type PlanActionError =
   | "no_market_price"
   | "plan_changed"
   | "rate_limited"
-  | "invalid_adjustment";
+  | "invalid_adjustment"
+  | "unavailable";
 
 export interface PlanLegSeries {
   // The series' own underlying: the ticket's decoded order line names it, not the option

@@ -167,7 +167,7 @@ test("a quantity typed with a thousands dot is one thousand, and an invalid one 
   await expect(quantity).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", { name: "Precificar" }).click();
   await expect(page.getByText("Prêmio líquido")).toHaveCount(0);
-  const invalid = page.getByRole("alert").filter({ hasText: "Quantidade inválida" });
+  const invalid = page.locator('[data-slot="alert"]').filter({ hasText: "Quantidade inválida" });
   await expect(invalid).toBeVisible();
 
   await quantity.fill("1.000");

@@ -124,6 +124,7 @@ const en = {
       plan_changed: "This plan changed since you opened it; see the notice at the top of the page.",
       rate_limited: "Too many plans built in a short time; try again shortly.",
       invalid_adjustment: "This edit no longer matches the structure; try a different strike.",
+      unavailable: "Could not build the plan now; try again.",
     },
     backToSuggestion: "Back to the suggestion",
     refusal: {
@@ -337,6 +338,7 @@ const ptBR = {
       plan_changed: "Esse plano mudou desde que você abriu; veja o aviso no topo da página.",
       rate_limited: "Muitos planos montados em pouco tempo; tente novamente em breve.",
       invalid_adjustment: "Esse ajuste não corresponde mais à estrutura; tente outro strike.",
+      unavailable: "Não deu para montar o plano agora; tente de novo.",
     },
     backToSuggestion: "Voltar para a sugestão",
     refusal: {
