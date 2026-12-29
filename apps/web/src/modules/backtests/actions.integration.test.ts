@@ -4,7 +4,7 @@ import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 
 import { getDb } from "@/db/client";
 import { user } from "@/modules/auth/schema";
@@ -185,6 +185,53 @@ describe("createBacktestRunAction", () => {
     });
 
     expect(result).toEqual({ status: "error", error: "invalid" });
+  });
+
+  it("tells a period in the wrong order from a ticker outside the watchlist", async () => {
+    vi.resetModules();
+    const { createBacktestRunAction } = await import("./actions");
+
+    const db = getDb();
+    const email = uniqueEmail("refusals");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+    const { RiskProfileRepository } = await import("@/modules/portfolio");
+    await new RiskProfileRepository(db, currentUser).declare({
+      declaredCapital: centavos(500_000_00),
+      limits: {
+        maxLossPerOperation: decimalString("0.02"),
+        maxExposurePerOperation: decimalString("0.1"),
+        maxOpenOperations: 3,
+        maxPremiumBought: decimalString("0.05"),
+      },
+    });
+    const sessions = businessDays(3, 2091, 3, 1);
+    await upsertTradingSessions(
+      db,
+      sessions.map((date) => ({
+        date,
+        open: `${date}T13:00:00.000Z`,
+        close: `${date}T20:00:00.000Z`,
+      })),
+    );
+    const input = {
+      strategyId: "does-not-matter",
+      strategyVersionId: "does-not-matter",
+      universe: [TICKER],
+      initialCapital: centavos(1_000_000),
+      limits: "warn",
+      costModel: "b3_default",
+      walkForwardWindowSessions: 63,
+    };
+
+    await expect(
+      createBacktestRunAction({ ...input, from: sessions[1], to: sessions[1] }),
+    ).resolves.toEqual({ status: "error", error: "period_order" });
+    await expect(
+      createBacktestRunAction({ ...input, from: sessions[0], to: sessions[2] }),
+    ).resolves.toEqual({ status: "error", error: "not_in_watchlist" });
+
+    await db.delete(tradingSessions).where(inArray(tradingSessions.date, sessions));
   });
 
   it("refuses to create a run when the user has not declared a risk profile", async () => {
@@ -584,7 +631,7 @@ describe("createBacktestRunAction", () => {
       walkForwardWindowSessions: 63,
     });
 
-    expect(result).toEqual({ status: "error", error: "invalid" });
+    expect(result).toEqual({ status: "error", error: "no_data" });
 
     await db
       .delete(tradingSessions)
@@ -776,7 +823,7 @@ describe("createBacktestRunAction", () => {
       walkForwardWindowSessions: 63,
     });
 
-    expect(result).toEqual({ status: "error", error: "invalid" });
+    expect(result).toEqual({ status: "error", error: "too_large" });
 
     await db
       .delete(tradingSessions)
@@ -985,7 +1032,7 @@ describe("startBacktestRun with option history starting after the candles", () =
 
     const { result, periods } = await startRun(longCall(), sessions[0] ?? "", sessions[3] ?? "");
 
-    expect(result).toEqual({ status: "error", error: "invalid" });
+    expect(result).toEqual({ status: "error", error: "no_data" });
     expect(periods).toEqual([]);
   });
 });

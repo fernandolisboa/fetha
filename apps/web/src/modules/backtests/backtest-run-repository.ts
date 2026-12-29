@@ -296,13 +296,23 @@ export class BacktestRunRepository extends UserScopedRepository {
     return toRecord(row);
   }
 
-  // A narrow, unparsed read of just the two columns a discard re-check
-  // needs (run-chunk.ts's post-load re-check): findMine's full toRecord
+  // A narrow, unparsed read for the discard re-check and the progress poll:
+  // findMine's full toRecord
   // re-parses every column (checkpoint, result, structure, universe...)
   // through Zod, work this hot-path check has no use for.
-  async statusOf(id: string): Promise<{ status: BacktestRunStatus; error: string | null }> {
+  async statusOf(id: string): Promise<{
+    status: BacktestRunStatus;
+    error: string | null;
+    sessionsDone: number | null;
+    sessionsTotal: number | null;
+  }> {
     const [row] = await this.db
-      .select({ status: backtestRuns.status, error: backtestRuns.error })
+      .select({
+        status: backtestRuns.status,
+        error: backtestRuns.error,
+        sessionsDone: backtestRuns.sessionsDone,
+        sessionsTotal: backtestRuns.sessionsTotal,
+      })
       .from(backtestRuns)
       .where(and(eq(backtestRuns.id, id), eq(backtestRuns.userId, this.userId)))
       .limit(1);

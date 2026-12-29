@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatBRL } from "@/lib/format/brl";
+import { formatSignedBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
@@ -132,10 +132,6 @@ export function OrdersList({
       </div>
     </div>
   );
-}
-
-function signedBRL(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
 }
 
 // The net credit/debit recomputed from the prices the user actually edited (#382), never the
@@ -324,13 +320,13 @@ export function RollDialog({
                   color: proposal.netCreditDebitCentavos >= 0 ? "var(--up)" : "var(--down)",
                 }}
               >
-                {signedBRL(proposal.netCreditDebitCentavos)}
+                {formatSignedBRL(proposal.netCreditDebitCentavos)}
               </span>
             </div>
             {editedNet !== null && (
               <div className="text-muted-foreground flex items-baseline justify-between text-[12px]">
                 <span>{labels.netBeforeCosts}</span>
-                <span className="font-mono tabular-nums">{signedBRL(editedNet)}</span>
+                <span className="font-mono tabular-nums">{formatSignedBRL(editedNet)}</span>
               </div>
             )}
           </div>

@@ -51,3 +51,14 @@ describe("discard.actionAriaLabel", () => {
     expect(label).toContain("17/10/2026 a 18/10/2026");
   });
 });
+
+describe("run failure sentences", () => {
+  const action = /\b(Crie|Clique|Escolha|Mude|Revise|Afaste|Aumente)\b/;
+
+  it.each(Object.entries({ ...t.engineErrors, ...t.webErrors }))(
+    "%s says what to do",
+    (_code, sentence) => {
+      expect(sentence).toMatch(action);
+    },
+  );
+});

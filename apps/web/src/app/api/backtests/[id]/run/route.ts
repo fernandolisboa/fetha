@@ -12,6 +12,7 @@ import {
   BacktestRunAlreadyCompleteError,
   BacktestRunClaimError,
   BacktestRunNotFoundError,
+  getMyBacktestRunStatus,
   runBacktestChunk,
 } from "@/modules/backtests";
 
@@ -21,6 +22,25 @@ import {
 export const maxDuration = 300;
 
 const RUN_RATE_LIMIT = { windowSeconds: 60, max: 6 };
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
+  const { id } = await params;
+  try {
+    const { status, sessionsDone, sessionsTotal } = await getMyBacktestRunStatus(id);
+    return NextResponse.json({ ok: true, status, sessionsDone, sessionsTotal });
+  } catch (error) {
+    if (error instanceof UnauthenticatedError) {
+      return NextResponse.json({ ok: false, error: "unauthenticated" }, { status: 401 });
+    }
+    if (error instanceof BacktestRunNotFoundError) {
+      return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    }
+    throw error;
+  }
+}
 
 export async function POST(
   _request: Request,

@@ -1,6 +1,6 @@
 import type { Centavos } from "@fetha/contracts";
 
-import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
+import { formatBRL, formatPriceBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 import { Panel } from "@/modules/shell";
 
@@ -20,7 +20,7 @@ const SUMMARY_VALUE = "@max-[40rem]:text-[15px]";
 
 export function signedMoney(value: Centavos | null): string {
   if (value === null) return "—";
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
+  return formatSignedBRL(value);
 }
 
 function unmarkedCount(model: PortfolioReadModel): number {

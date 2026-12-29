@@ -10,7 +10,7 @@ import type { DecimalString } from "@fetha/contracts";
 
 import { DATE_TICK_SPACING, ticksThatFit } from "@/lib/chart-ticks";
 import { formatDate } from "@/lib/format/date-time";
-import { formatPercent } from "@/lib/format/percent";
+import { formatSignedPercent } from "@/lib/format/percent";
 
 import { fitLabel, spreadLabels, type CumulativeReturnPoint } from "../comparison";
 
@@ -38,7 +38,7 @@ function toDate(session: string): Date {
 }
 
 function percent(value: number): string {
-  return formatPercent(value.toFixed(6) as DecimalString);
+  return formatSignedPercent(value.toFixed(6) as DecimalString);
 }
 
 function valueAt(points: CumulativeReturnPoint[], session: string): number | null {

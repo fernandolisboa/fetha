@@ -198,4 +198,6 @@ export {
   distributionsForTickers,
   type CashDistributionRecord,
 } from "./repositories/cash-distribution-repository";
+export { cdiBenchmark, cdiRatesInto } from "./cdi-benchmark";
+export { cdiAnnualRatesForSessions } from "./cdi-curve-query";
 export { latestSeriesByTicker, seriesFactsOf, type OptionSeriesFacts } from "./series-facts";
