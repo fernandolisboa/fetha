@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/db/client";
-import { formatExchangeRateBRL } from "@/lib/format/brl";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
+import { cn } from "@/lib/utils";
 import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
@@ -18,6 +18,8 @@ import {
   ExpectedRangePanel,
   latestExchangeRate,
   loadSessionsAhead,
+  priceQuote,
+  QuoteLine,
   readDollarValuation,
   readExchangeRates,
   readExpectedExchangeRate,
@@ -25,9 +27,10 @@ import {
   subtitleSentence,
   t,
 } from "@/modules/market-data";
-import { PageHeader, Panel } from "@/modules/shell";
+import { PageHeader, Panel, SectionNav } from "@/modules/shell";
 
 const labels = t.exchangeRate;
+const section = "focus-visible:ring-ring scroll-mt-16 outline-none focus-visible:ring-1";
 
 export async function generateMetadata({
   params,
@@ -69,52 +72,62 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
     now,
   );
 
+  const quote = priceQuote(
+    points.map(({ date, rate }) => ({ session: date, price: rate })),
+    "rate",
+  );
+  const hasRates = points.length > 0;
+  const sections = [
+    { id: "grafico", name: "chart" as const, present: true },
+    { id: "medias", name: "averages" as const, present: hasRates },
+    { id: "dolar", name: "valuation" as const, present: showsValuation },
+    { id: "faixa-esperada", name: "expectedRange" as const, present: hasRates },
+  ].filter((entry) => entry.present);
+
   return (
-    <div className="flex flex-col gap-8 px-5 py-8">
-      <PageHeader
-        overline={labels.overline}
-        headline={exchangeRatePairCode(pair)}
-        headlineClassName="font-mono uppercase"
-        actions={
-          latest ? <ChatPanelButton subject={{ kind: "exchange_rate", ticker: pair }} /> : null
-        }
-      />
+    <div className="px-5 py-4">
+      <div className="@container flex flex-col gap-[14px]">
+        <PageHeader
+          overline={labels.overline}
+          headline={exchangeRatePairCode(pair)}
+          headlineClassName="font-mono uppercase"
+          detail={
+            latest &&
+            quote && (
+              <QuoteLine
+                quote={quote}
+                label={labels.lastRate(formatDate(sessionDateToDisplayDate(quote.session)))}
+              />
+            )
+          }
+          actions={
+            latest ? <ChatPanelButton subject={{ kind: "exchange_rate", ticker: pair }} /> : null
+          }
+        />
 
-      <ul className="flex flex-wrap gap-2">
-        <li>
-          <Badge variant="secondary">{labels.pairLabel[pair]}</Badge>
-        </li>
-        <li>
-          <Badge variant="secondary">{labels.chipPtax}</Badge>
-        </li>
-        <li>
-          <Badge variant="outline">{labels.chipSource}</Badge>
-        </li>
-      </ul>
+        <ul className="flex flex-wrap gap-2">
+          <li>
+            <Badge variant="secondary">{labels.pairLabel[pair]}</Badge>
+          </li>
+          <li>
+            <Badge variant="secondary">{labels.chipPtax}</Badge>
+          </li>
+          <li>
+            <Badge variant="outline">{labels.chipSource}</Badge>
+          </li>
+        </ul>
 
-      <div className="@container">
-        <div className="grid grid-cols-1 items-start gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex min-w-0 flex-col gap-[14px]">
+        {sections.length > 3 && <SectionNav sections={sections} className="lg:@3xl:hidden" />}
+
+        <div
+          className={cn(
+            "grid grid-cols-1 items-start gap-[14px]",
+            hasRates && "lg:@3xl:grid-cols-[minmax(0,1fr)_320px]",
+          )}
+        >
+          <div id="grafico" tabIndex={-1} data-column className={cn("min-w-0", section)}>
             <Panel>
-              {latest ? (
-                <div className="flex flex-col gap-1">
-                  <p className="text-muted-foreground text-xs">
-                    {labels.lastRate(formatDate(sessionDateToDisplayDate(latest.date)))}
-                  </p>
-                  <p className="font-mono text-[22px] font-semibold tabular-nums">
-                    {formatExchangeRateBRL(latest.rate)}
-                  </p>
-                </div>
-              ) : (
-                <p className="text-muted-foreground text-sm">{labels.noData}</p>
-              )}
-              <p className="text-faint text-xs">{labels.note}</p>
-            </Panel>
-
-            <Panel>
-              {points.length === 0 ? (
-                <p className="text-muted-foreground text-sm">{labels.noData}</p>
-              ) : (
+              {hasRates ? (
                 <ExchangeRateChart
                   points={points.map(({ date, rate }) => ({ date, rate }))}
                   averages={(reading?.averages ?? []).map(({ length, points }) => ({
@@ -128,23 +141,55 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                     points.at(-1)?.date,
                   )}
                 />
+              ) : (
+                <p className="text-muted-foreground text-sm">{labels.noData}</p>
               )}
+              <p className="text-faint text-xs">{labels.note}</p>
             </Panel>
+          </div>
 
-            {showsValuation && (
+          {hasRates && (
+            <div id="medias" tabIndex={-1} data-column className={cn("min-w-0", section)}>
               <Panel
-                title={labels.valuation.title}
+                title={labels.reading.title}
                 subtitle={
-                  valuation?.date
-                    ? labels.valuation.subtitle(formatSessionDate(valuation.date))
+                  reading?.date
+                    ? labels.reading.subtitle(formatSessionDate(reading.date))
                     : undefined
                 }
               >
-                <DollarValuationPanel valuation={valuation} />
+                {reading ? (
+                  <ExchangeRateReadingPanel reading={reading} pair={pair} />
+                ) : (
+                  <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
+                )}
               </Panel>
-            )}
+            </div>
+          )}
+        </div>
 
-            {points.length > 0 && (
+        {hasRates && (
+          <div
+            className={cn(
+              "grid grid-cols-1 items-start gap-[14px]",
+              showsValuation && "@5xl:grid-cols-2",
+            )}
+          >
+            {showsValuation && (
+              <div id="dolar" tabIndex={-1} data-column className={cn("min-w-0", section)}>
+                <Panel
+                  title={labels.valuation.title}
+                  subtitle={
+                    valuation?.date
+                      ? labels.valuation.subtitle(formatSessionDate(valuation.date))
+                      : undefined
+                  }
+                >
+                  <DollarValuationPanel valuation={valuation} />
+                </Panel>
+              </div>
+            )}
+            <div id="faixa-esperada" tabIndex={-1} data-column className={cn("min-w-0", section)}>
               <Panel
                 title={t.expectedRange.title}
                 subtitle={
@@ -161,24 +206,9 @@ export default async function ExchangeRatePage({ params }: { params: Promise<{ p
                   outdatedFrom={outdatedFrom}
                 />
               </Panel>
-            )}
+            </div>
           </div>
-
-          {points.length > 0 && (
-            <Panel
-              title={labels.reading.title}
-              subtitle={
-                reading?.date ? labels.reading.subtitle(formatSessionDate(reading.date)) : undefined
-              }
-            >
-              {reading ? (
-                <ExchangeRateReadingPanel reading={reading} pair={pair} />
-              ) : (
-                <p className="text-muted-foreground text-sm">{labels.reading.unavailable}</p>
-              )}
-            </Panel>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

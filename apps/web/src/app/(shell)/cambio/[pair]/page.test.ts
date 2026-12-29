@@ -31,13 +31,18 @@ vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/expected-range-sentences")),
   ...(await vi.importActual("@/modules/market-data/expected-range")),
   loadSessionsAhead,
+  ...(await vi.importActual("@/modules/market-data/price-quote")),
+  ...(await vi.importActual("@/modules/market-data/components/quote-line")),
   ExchangeRateChart: chart,
   readExchangeRates,
   exchangeRateSeries,
   latestExchangeRate,
 }));
 vi.mock("@/modules/shell", () => ({
-  PageHeader: ({ actions }: { actions: unknown }) => actions,
+  PageHeader: ({ actions, detail }: { actions: ReactNode; detail: ReactNode }) =>
+    createElement("header", null, detail, actions),
+  SectionNav: ({ sections }: { sections: { id: string }[] }) =>
+    createElement("nav", null, sections.map((entry) => entry.id).join(" ")),
   Panel: ({ title, subtitle, children }: PanelProps) =>
     createElement("section", null, title, subtitle, children),
 }));
@@ -147,6 +152,19 @@ describe("the reading of an exchange-rate page", () => {
     ]);
   });
 
+  it("puts the rate and its change in the header and offers the sections present", async () => {
+    stored(300);
+
+    const usd = await render("USDBRL");
+    stored(300, "EURBRL");
+    const eur = await render("EURBRL");
+
+    expect(usd).toContain("Última PTAX, 27/10/2026");
+    expect(usd).toContain("R$\u00a05,7110");
+    expect(usd).toContain("grafico medias dolar faixa-esperada");
+    expect(eur).not.toContain("<nav");
+  });
+
   it("shows the expected range under the chart and draws it on the chart", async () => {
     stored(300);
     loadSessionsAhead.mockResolvedValueOnce({
@@ -159,7 +177,7 @@ describe("the reading of an exchange-rate page", () => {
 
     const html = await render("USDBRL");
 
-    expect(html.indexOf("Faixa esperada")).toBeLessThan(html.indexOf("Médias e suportes"));
+    expect(html.indexOf("Faixa esperada")).toBeGreaterThan(html.indexOf("Médias e suportes"));
     for (const said of ["Em 5 cotações", "2 em cada 3 vezes", "eleições e decisões de juros"]) {
       expect(html).toContain(said);
     }

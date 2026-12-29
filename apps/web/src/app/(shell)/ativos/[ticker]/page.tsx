@@ -44,7 +44,7 @@ import { ExpectationPanel, PLAN_MIN_SESSIONS_AHEAD } from "@/modules/plans";
 import { AssetStandingPanel, loadRelativeStrength } from "@/modules/relative-strength";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
-import { InstrumentMarketBar, PageHeader, Panel } from "@/modules/shell";
+import { InstrumentMarketBar, PageHeader, Panel, SectionNav } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
 import {
   AssetNextSteps,
@@ -147,6 +147,21 @@ export default async function InstrumentPage({
         )
       : null;
 
+  const hasOwnSections = Boolean(lastClose) && !isIndex;
+  // In the order the panels stack in a single column.
+  const sections = [
+    { id: "grafico", name: "chart" as const, present: true },
+    { id: "expectativa", name: "expectation" as const, present: hasOwnSections },
+    { id: "leitura", name: "reading" as const, present: true },
+    { id: "leituras", name: "chartReadings" as const, present: !isIndex },
+    { id: "fundamentos", name: "fundamentals" as const, present: Boolean(fundamentals) },
+    { id: "opcoes", name: "options" as const, present: hasOwnSections },
+    { id: "forca-relativa", name: "relativeStrength" as const, present: hasOwnSections },
+    { id: "faixa-esperada", name: "expectedRange" as const, present: hasOwnSections },
+    { id: "sentimento", name: "sentiment" as const, present: Boolean(sentiment) },
+    { id: "eventos", name: "events" as const, present: Boolean(filings) },
+  ].filter((entry) => entry.present);
+
   return (
     <div className="px-5 py-4">
       <div className="@container flex flex-col gap-[14px]">
@@ -197,6 +212,8 @@ export default async function InstrumentPage({
             </li>
           </ul>
         )}
+
+        <SectionNav sections={sections} className="lg:@3xl:hidden" />
 
         <div className="grid grid-cols-1 items-start gap-[14px] lg:@3xl:grid-cols-[minmax(0,1fr)_320px]">
           <div data-column className="flex min-w-0 flex-col gap-[14px]">

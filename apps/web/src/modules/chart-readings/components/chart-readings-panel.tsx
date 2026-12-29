@@ -137,7 +137,11 @@ export function ChartReadingsPanel({
   ask?: Ask;
 }) {
   return (
-    <div id="leituras" className="scroll-mt-16">
+    <div
+      id="leituras"
+      tabIndex={-1}
+      className="focus-visible:ring-ring scroll-mt-16 outline-none focus-visible:ring-1"
+    >
       <Panel
         title={strings.title}
         subtitle={
