@@ -185,10 +185,11 @@ The owner asked on 2026-12-23 to set the effort of the chat and to resize its wi
 
 ## Amendment (2026-12-29, #511): the reads are GET routes
 
-Next runs a page's Server Actions one at a time, so while a question, an AI request or a save was
-running, the panel and the Ctrl K search waited behind it. The panel now loads with
+Next runs a page's Server Actions one at a time, so while an AI request or a save was running, the
+panel and the Ctrl K search waited behind it. The panel now loads with
 `GET /api/chat/panel` and opens a conversation with `GET /api/chat/conversations/[id]` (404 for an
 unknown or malformed id); the search is `GET /api/search?q=`. They run in parallel, refuse a
 cross-site request (403) and an ended session (401, after which the client goes to sign-in with the
-way back), and are never cached. Rename and delete stay Server Actions, so they still queue behind a
+way back), and are never cached. The search text is now part of the URL, so it
+appears in the host's request logs, which it did not as a Server Action argument. Rename and delete stay Server Actions, so they still queue behind a
 running action.

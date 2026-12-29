@@ -1,5 +1,6 @@
 import { answerSignedInRead } from "@/modules/auth";
 import { searchOptionSeriesForUser } from "@/modules/market-data";
+import type { SearchOutcomes } from "@/modules/shell";
 import { searchStrategiesForUser } from "@/modules/strategies";
 import { searchInstrumentsForUser } from "@/modules/watchlist";
 
@@ -11,6 +12,6 @@ export async function GET(request: Request): Promise<Response> {
       searchOptionSeriesForUser(user, input),
       searchStrategiesForUser(user, input),
     ]);
-    return { body: { instruments, optionSeries, strategies } };
+    return { body: { instruments, optionSeries, strategies } satisfies SearchOutcomes };
   });
 }

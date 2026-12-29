@@ -14,7 +14,7 @@ const optionSeriesHitSchema = z.object({
   underlying: z.string(),
   right: optionRightSchema,
   strike: decimalStringSchema,
-  expiry: z.string(),
+  expiry: sessionDateSchema,
 });
 
 const strategyHitSchema = z.object({ id: z.string(), name: z.string() });
@@ -99,7 +99,7 @@ export function matchForexModule(query: string, pairs: readonly string[]): Modul
 }
 
 export function optionSeriesSummary(hit: OptionSeriesSearchHit): string {
-  const expiry = formatDate(sessionDateToDisplayDate(sessionDateSchema.parse(hit.expiry)));
+  const expiry = formatDate(sessionDateToDisplayDate(hit.expiry));
   return [hit.underlying, t.search.optionRight[hit.right], formatDecimal(hit.strike), expiry].join(
     " · ",
   );
