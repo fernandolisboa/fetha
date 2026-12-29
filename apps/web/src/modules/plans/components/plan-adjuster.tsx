@@ -603,17 +603,14 @@ export function PlanAdjuster({
         </Panel>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex max-w-[40rem] min-w-0 flex-col">
-          <SavePlanButton
-            input={input}
-            fingerprint={current.fingerprint}
-            repricing={pending}
-            adjustment={
-              changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
-            }
-          />
-        </div>
+      <SavePlanButton
+        input={input}
+        fingerprint={current.fingerprint}
+        repricing={pending}
+        adjustment={
+          changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
+        }
+      >
         {ChatButton && (
           <ChatButton
             subject={{
@@ -631,7 +628,7 @@ export function PlanAdjuster({
             }}
           />
         )}
-      </div>
+      </SavePlanButton>
     </div>
   );
 }

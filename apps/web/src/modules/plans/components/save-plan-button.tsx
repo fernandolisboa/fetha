@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useState } from "react";
+import { startTransition, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { AnalysisDialog } from "@/modules/decisions/client";
@@ -23,36 +23,17 @@ export function SavePlanButton({
   fingerprint,
   adjustment,
   repricing,
+  children,
 }: {
   input: BuildPlanActionInput;
   fingerprint: string;
   adjustment?: AdjustmentFields;
   repricing: boolean;
+  children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
   const [history, setHistory] = useState(() => emptySaveHistory<Saved, string>());
   const view = saveViewFor(history, fingerprint);
-
-  if (view.kind === "saved") {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-[13px]">
-          {t.screen.saved}{" "}
-          <Link href="/carteira" className="text-primary underline-offset-4 hover:underline">
-            {t.screen.goToPortfolio}
-          </Link>
-        </p>
-        <AnalysisDialog
-          key={view.saved.operationId}
-          subjectKind="contemplated_operation"
-          subjectId={view.saved.operationId}
-          latest={null}
-          usage={view.saved.analysis.usage}
-          available={view.saved.analysis.available}
-        />
-      </div>
-    );
-  }
 
   function save() {
     setPending(true);
@@ -74,13 +55,38 @@ export function SavePlanButton({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      {view.savedBefore && (
-        <p className="text-muted-foreground text-xs text-pretty">{t.screen.savedEarlier}</p>
+      {view.kind === "saved" ? (
+        <p className="text-[13px]">
+          {t.screen.saved}{" "}
+          <Link href="/carteira" className="text-primary underline-offset-4 hover:underline">
+            {t.screen.goToPortfolio}
+          </Link>
+        </p>
+      ) : (
+        <>
+          {view.savedBefore && (
+            <p className="text-muted-foreground text-xs text-pretty">{t.screen.savedEarlier}</p>
+          )}
+          {view.error !== null && <ErrorNotice>{view.error}</ErrorNotice>}
+        </>
       )}
-      {view.error !== null && <ErrorNotice>{view.error}</ErrorNotice>}
-      <Button type="button" disabled={pending || repricing} onClick={save}>
-        {pending ? t.screen.saving : t.screen.save}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {view.kind === "saved" ? (
+          <AnalysisDialog
+            key={view.saved.operationId}
+            subjectKind="contemplated_operation"
+            subjectId={view.saved.operationId}
+            latest={null}
+            usage={view.saved.analysis.usage}
+            available={view.saved.analysis.available}
+          />
+        ) : (
+          <Button type="button" disabled={pending || repricing} onClick={save}>
+            {pending ? t.screen.saving : t.screen.save}
+          </Button>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
