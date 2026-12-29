@@ -8,6 +8,7 @@ import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
 import { getDb } from "@/db/client";
 import {
   backdatedSessionBounds,
+  builderSeriesLot,
   getCurrentRiskProfile,
   getMyPortfolios,
   paperEntryWindow,
@@ -34,10 +35,11 @@ export default async function NewOperationPage({
     pesquisa?: string | string[];
     conversa?: string | string[];
     receita?: string | string[];
+    serie?: string | string[];
   }>;
 }) {
   const user = await requirePageUser();
-  const { ticker: rawTicker, sugestao, pesquisa, conversa, receita } = await searchParams;
+  const { ticker: rawTicker, sugestao, pesquisa, conversa, receita, serie } = await searchParams;
   const typedTicker = tickerSchema.safeParse(
     typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined,
   );
@@ -66,10 +68,18 @@ export default async function NewOperationPage({
     !isMarketIndex(typedTicker.data)
       ? await recipeLotFor(getDb(), user.email, typedTicker.data, receita)
       : null;
+  const seriesLot =
+    !suggestion && !ideaLot && !chatLot && !recipeLot
+      ? await builderSeriesLot(getDb(), {
+          serie,
+          ticker: typedTicker.success ? typedTicker.data : undefined,
+        })
+      : null;
   const ticker = tickerSchema.safeParse(
     suggestion?.underlying ??
       ideaLot?.underlying ??
       chatLot?.underlying ??
+      seriesLot?.underlying ??
       (typedTicker.success ? typedTicker.data : undefined),
   );
 
@@ -95,7 +105,8 @@ export default async function NewOperationPage({
           suggestion?.structure.id ??
           ideaLot?.structureId ??
           chatLot?.structureId ??
-          recipeLot?.structureId
+          recipeLot?.structureId ??
+          seriesLot?.structureId
         }
         backdated={
           bounds
@@ -112,6 +123,7 @@ export default async function NewOperationPage({
           ideaLot?.legs ??
           chatLot?.legs ??
           recipeLot?.legs ??
+          seriesLot?.legs ??
           undefined
         )?.map(({ role, side, ticker: leg, quantity }) => ({
           role,
