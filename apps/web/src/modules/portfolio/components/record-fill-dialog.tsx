@@ -32,6 +32,8 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { paperFillDefaultsAction, recordFillAction } from "../portfolio-actions";
 import { t } from "../strings";
 
+import { errorAfterDefaults } from "./record-fill-error";
+
 type Side = "buy" | "sell";
 
 function field(data: FormData, name: string): string {
@@ -89,6 +91,10 @@ export function RecordFillDialog({
     startTransition(() => {
       paperFillDefaultsAction({ portfolioId, ticker, side: nextSide, quantity })
         .then((result) => {
+          const refused = result.status !== "ok" && result.error === "invalid_quantity";
+          setError((current) =>
+            errorAfterDefaults(current, refused, t.dashboard.errors.invalid_quantity),
+          );
           if (result.status !== "ok") {
             setDefaults(null);
             return;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { t } from "../strings";
 
-import { backdatedErrorText, priceSourceNote } from "./backdated-simulation";
+import { backdatedErrorText, priceSourceNote, typedBackdatedLegs } from "./backdated-simulation";
 
 describe("backdatedErrorText", () => {
   it("explains each refusal of the entry and exit sessions in its own words", () => {
@@ -32,5 +32,17 @@ describe("priceSourceNote", () => {
   it("says when a leg was priced at fair value because it did not trade", () => {
     expect(priceSourceNote("close")).toBe("pelo fechamento");
     expect(priceSourceNote("fair_value")).toBe("sem negócio no dia; preço pelo valor justo");
+  });
+});
+
+describe("typedBackdatedLegs", () => {
+  it.each(["1.00", "1,5", "0", "", "10.00"])("refuses %j", (raw) => {
+    expect(typedBackdatedLegs("PETR4", "buy", raw)).toBeNull();
+  });
+
+  it("reads a pt-BR thousands separator", () => {
+    expect(typedBackdatedLegs("PETR4", "buy", "1.000")).toEqual([
+      { ticker: "PETR4", side: "buy", quantity: 1000 },
+    ]);
   });
 });

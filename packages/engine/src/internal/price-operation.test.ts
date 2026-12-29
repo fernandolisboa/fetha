@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Structure } from "@fetha/contracts";
-import type { MarketView, OptionSeries } from "../api";
+import type { LegInput, MarketView, OptionSeries } from "../api";
 import { centavos, dailyCalendar, decimalString, quantity } from "../test/support";
 import { PRICE_SCALE, toDecimalString } from "./decimal";
 import { priceOperation } from "./price-operation";
@@ -313,7 +313,7 @@ describe("priceOperation (concrete legs)", () => {
     });
   });
 
-  it("breaches maxExposurePerOperation, maxPremiumBought and maxOpenOperations together", () => {
+  it("breaches maxExposurePerOperation and maxOpenOperations together on a stock buy", () => {
     const result = priceOperation(
       {
         view: baseView,
@@ -343,7 +343,7 @@ describe("priceOperation (concrete legs)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.limitBreaches.map((b) => b.limit).sort()).toEqual(
-      ["maxExposurePerOperation", "maxOpenOperations", "maxPremiumBought"].sort(),
+      ["maxExposurePerOperation", "maxOpenOperations"].sort(),
     );
   });
 
@@ -3913,5 +3913,169 @@ describe("priceOperation (centavos bound and tied candle asOf, #285)", () => {
       provenanceBase,
     );
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("maxPremiumBought counts the option legs only (#513)", () => {
+  const view: MarketView = {
+    ...baseView,
+    optionSeries: [
+      callSeries("PETR4C28", "28.00"),
+      callSeries("PETR4C32", "32.00"),
+      { ...callSeries("PETR4P28", "28.00"), right: "put" },
+    ],
+  };
+  const tickers = { stock: "PETR4", call: "PETR4C32", put: "PETR4P28" } as const;
+
+  function leg(
+    role: "stock" | "call" | "put",
+    side: "buy" | "sell",
+    price: string,
+    units = 100,
+    ticker: string = tickers[role],
+  ): LegInput {
+    return { role, side, ticker, quantity: quantity(units), price: decimalString(price) };
+  }
+
+  function premiumBreaches(
+    legs: readonly LegInput[],
+    allowed: string,
+    marketView: MarketView = view,
+  ) {
+    const [first, ...rest] = legs;
+    if (!first) throw new Error("fixture needs a leg");
+    const result = priceOperation(
+      {
+        view: marketView,
+        at,
+        legs: [first, ...rest],
+        riskProfile: {
+          declaredCapital: centavos(10_000_00),
+          limits: {
+            maxLossPerOperation: decimalString("1000"),
+            maxExposurePerOperation: decimalString("1000"),
+            maxOpenOperations: 5,
+            maxPremiumBought: decimalString(allowed),
+          },
+        },
+      },
+      provenanceBase,
+    );
+    if (!result.ok) throw new Error(`expected ok: ${JSON.stringify(result.error)}`);
+    return result.value.limitBreaches.filter((b) => b.limit === "maxPremiumBought");
+  }
+
+  function breach(value: string, allowed: string) {
+    return [{ limit: "maxPremiumBought", value, allowed }];
+  }
+
+  it("does not breach on a stock-only buy", () => {
+    expect(premiumBreaches([leg("stock", "buy", "30.00")], "0.1")).toEqual([]);
+  });
+
+  it("reports the put debit over capital for a protective put", () => {
+    const legs = [leg("stock", "buy", "30.00"), leg("put", "buy", "1.50")];
+    expect(premiumBreaches(legs, "0.01")).toEqual(breach("0.015000", "0.01"));
+  });
+
+  it("reports the net option debit over capital for a collar", () => {
+    const legs = [
+      leg("stock", "buy", "30.00"),
+      leg("put", "buy", "1.50"),
+      leg("call", "sell", "0.90"),
+    ];
+    expect(premiumBreaches(legs, "0.005")).toEqual(breach("0.006000", "0.005"));
+  });
+
+  it("never breaches on a covered call, whose option net is a credit", () => {
+    const legs = [leg("stock", "buy", "30.00"), leg("call", "sell", "0.90")];
+    expect(premiumBreaches(legs, "0.000001")).toEqual([]);
+  });
+
+  it("nets a debit spread across its option legs", () => {
+    const legs = [leg("call", "buy", "3.00", 100, "PETR4C28"), leg("call", "sell", "1.00")];
+    expect(premiumBreaches(legs, "0.01")).toEqual(breach("0.020000", "0.01"));
+  });
+
+  it("does not breach when the option debit equals the limit", () => {
+    const legs = [leg("stock", "buy", "30.00"), leg("put", "buy", "1.00")];
+    expect(premiumBreaches(legs, "0.01")).toEqual([]);
+  });
+
+  it("reads an index option's premium per contract, without the stock leg", () => {
+    const indexView: MarketView = {
+      ...baseView,
+      quotes: [
+        { ticker: "IBOV", asOf: at, last: decimalString("180000.00"), bid: null, ask: null },
+      ],
+      optionSeries: [
+        {
+          ...callSeries("IBOVA183", "183000"),
+          underlying: "IBOV",
+          priceFactor: decimalString("100"),
+        },
+      ],
+    };
+    const legs = [
+      leg("stock", "buy", "1800.00", 1, "IBOV"),
+      leg("call", "buy", "193.05", 1, "IBOVA183"),
+    ];
+    expect(premiumBreaches(legs, "0.01", indexView)).toEqual(breach("0.019305", "0.01"));
+  });
+
+  it("uses the option premium rescaled across a corporate action", () => {
+    const splitView: MarketView = {
+      ...view,
+      optionPrices: [
+        {
+          ticker: "PETR4C28",
+          session: "2024-01-01",
+          asOf: at,
+          average: null,
+          close: decimalString("2.50"),
+          trades: 1,
+          tradedQuantity: 1,
+        },
+      ],
+      corporateActions: [
+        {
+          ticker: "PETR4",
+          exDate: "2024-01-02",
+          asOf: "2024-01-02T13:00:00.000Z",
+          factor: decimalString("0.5"),
+        },
+      ],
+    };
+    const legs: LegInput[] = [
+      leg("stock", "buy", "30.00"),
+      { role: "call", side: "buy", ticker: "PETR4C28", quantity: quantity(100) },
+    ];
+    expect(premiumBreaches(legs, "0.01", splitView)).toEqual(breach("0.012500", "0.01"));
+  });
+
+  it("property: adding or resizing a stock leg never changes the breach", () => {
+    const price = fc.integer({ min: 1, max: 5000 }).map((cents) => (cents / 100).toFixed(2));
+    const side = fc.constantFrom("buy" as const, "sell" as const);
+    const units = fc.integer({ min: 1, max: 10_000 });
+    const optionLeg = fc
+      .record({ role: fc.constantFrom("call" as const, "put" as const), side, price, units })
+      .map((o) => leg(o.role, o.side, o.price, o.units));
+    const stockLegs = fc.array(
+      fc.record({ side, price, units }).map((s) => leg("stock", s.side, s.price, s.units)),
+      { maxLength: 2 },
+    );
+    fc.assert(
+      fc.property(
+        fc.array(optionLeg, { minLength: 1, maxLength: 4 }),
+        stockLegs,
+        stockLegs,
+        (options, before, after) => {
+          expect(premiumBreaches([...options, ...after], "0.01")).toEqual(
+            premiumBreaches([...options, ...before], "0.01"),
+          );
+        },
+      ),
+      { numRuns: 200 },
+    );
   });
 });

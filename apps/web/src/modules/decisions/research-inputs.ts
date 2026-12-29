@@ -25,6 +25,8 @@ import { recipeById } from "@/modules/strategies";
 
 import { researchFacts, type ResearchIdeaFactsInput } from "./analysis-facts";
 
+import { LIMIT_BREACH_ALERT_PREFIX } from "./limit-alert";
+
 export interface SentIdeas {
   sent: Idea[];
   // Past the cut, shown with the engine's numbers only (docs/adr/0076).
@@ -100,7 +102,9 @@ export function ideaContextOf(
 // user's declared capital.
 function engineAlertCodes(idea: Idea): string[] {
   return idea.alerts.map((alert) =>
-    alert.kind === "limit_breach" ? `limit_breach:${alert.breach.limit}` : alert.kind,
+    alert.kind === "limit_breach"
+      ? `${LIMIT_BREACH_ALERT_PREFIX}${alert.breach.limit}`
+      : alert.kind,
   );
 }
 

@@ -104,6 +104,7 @@ export async function SuggestionList({
       const decisionBar =
         decision || suggestion.validity.archived ? null : (
           <DecisionBar
+            key={suggestion.id}
             originKind="suggestion"
             targetId={suggestion.id}
             allowedKinds={allowedDecisionKinds({ kind: "suggestion" })}

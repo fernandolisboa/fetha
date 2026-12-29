@@ -180,6 +180,7 @@ function IdeaActions({
         </span>
       ) : (
         <DecisionBar
+          key={idea.id}
           originKind="research_idea"
           targetId={idea.id}
           allowedKinds={allowedDecisionKinds({ kind: "research_idea" })}

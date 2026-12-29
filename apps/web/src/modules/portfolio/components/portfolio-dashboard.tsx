@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
-import type { Centavos, DecimalString, SessionDate } from "@fetha/contracts";
+import type { DecimalString, SessionDate } from "@fetha/contracts";
 
 import { cn } from "@/lib/utils";
 import { standaloneLink } from "@/components/text-link";
@@ -12,14 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
+import { formatBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { formatQuantity } from "@/lib/format/quantity";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
-import { RiskNotice } from "../builder/risk-notice";
-import { StatBlock } from "../builder/stat-blocks";
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
 import { paperSettlementCosts } from "../paper-costs";
 import { t } from "../strings";
@@ -28,24 +27,15 @@ import { DistributionsPanel } from "./distributions-panel";
 import { FillsPanel, type FillRow } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
+import { PortfolioSummary, signedMoney } from "./portfolio-summary";
 import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 import { RollDialog } from "../roll/components/roll-dialog";
 import { SettlementDialog, type SettlementLegView } from "./settlement-dialog";
 
 const labels = t.dashboard;
 
-// Stacked above the tables on a narrow screen, the stats sit side by side in a grid, where the
-// divider between consecutive blocks would cut across a row.
-const SUMMARY_STAT = "@max-[64rem]:border-t-0 @max-[64rem]:pt-0";
-const SUMMARY_VALUE = "@max-[40rem]:text-[15px]";
-
 function session(date: SessionDate): string {
   return formatDate(sessionDateToDisplayDate(date));
-}
-
-function signedMoney(value: Centavos | null): string {
-  if (value === null) return "—";
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
 }
 
 function tone(value: number | null): string | undefined {
@@ -379,7 +369,7 @@ function OperationsTable({
                       <Fragment key={index}>
                         {index > 0 && " · "}
                         <span className="whitespace-nowrap">
-                          {`${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`}
+                          {`${leg.side === "buy" ? "+" : "−"}${formatQuantity(leg.quantity)} ${leg.ticker}`}
                         </span>
                       </Fragment>
                     ))
@@ -421,77 +411,6 @@ function OperationsTable({
         );
       })}
     </Table>
-  );
-}
-
-function Summary({ model }: { model: PortfolioReadModel }) {
-  const valuation = model.valuation?.ok ? model.valuation.value : null;
-  const totals = valuation?.totals;
-  return (
-    <div className="order-1 flex flex-col gap-[14px] @min-[64rem]:order-2">
-      <Panel>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 @min-[40rem]:grid-cols-3 @min-[64rem]:flex @min-[64rem]:flex-col">
-          <StatBlock
-            className={SUMMARY_STAT}
-            valueClassName={SUMMARY_VALUE}
-            label={labels.stats.equity}
-            value={formatBRL(totals?.equity ?? (model.cash as Centavos))}
-          />
-          <StatBlock
-            className={SUMMARY_STAT}
-            valueClassName={SUMMARY_VALUE}
-            label={labels.stats.cash}
-            value={formatBRL(model.cash as Centavos)}
-            sub={
-              model.portfolio.kind === "paper" ? labels.stats.cashSubPaper : labels.stats.cashSub
-            }
-          />
-          <StatBlock
-            className={SUMMARY_STAT}
-            valueClassName={SUMMARY_VALUE}
-            label={labels.stats.unrealizedPnl}
-            value={signedMoney(totals?.unrealizedPnl ?? null)}
-          />
-          {model.greeks && (
-            <>
-              <StatBlock
-                className={SUMMARY_STAT}
-                valueClassName={SUMMARY_VALUE}
-                label={labels.stats.delta}
-                value={formatDecimal(model.greeks.delta, 0)}
-              />
-              <StatBlock
-                className={SUMMARY_STAT}
-                valueClassName={SUMMARY_VALUE}
-                label={labels.stats.theta}
-                value={`${formatPriceBRL(model.greeks.theta)} ${t.builder.greeksPanel.thetaUnit}`}
-              />
-              <StatBlock
-                className={SUMMARY_STAT}
-                valueClassName={SUMMARY_VALUE}
-                label={labels.stats.vega}
-                value={`${formatPriceBRL(model.greeks.vega)} ${t.builder.greeksPanel.vegaUnit}`}
-              />
-            </>
-          )}
-        </div>
-      </Panel>
-      {valuation && <RiskNotice breaches={valuation.limitBreaches} />}
-      {model.valuation && !model.valuation.ok && (
-        <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
-          {labels.valuationError}
-        </p>
-      )}
-      {valuation && valuation.notes.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {valuation.notes.map((note) => (
-            <li key={`${note.code}-${note.message}`} className="text-muted-foreground text-[12px]">
-              {note.message}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
@@ -537,7 +456,7 @@ export function PortfolioDashboard({
     }));
 
   return (
-    <div className="@container">
+    <div key={model.portfolio.id} className="@container">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
         <div className="order-2 flex min-w-0 flex-col gap-[14px] @min-[64rem]:order-1">
           <PendingSettlements model={model} />
@@ -576,7 +495,7 @@ export function PortfolioDashboard({
             <DistributionsPanel distributions={model.distributions} />
           </Panel>
         </div>
-        <Summary model={model} />
+        <PortfolioSummary model={model} />
       </div>
     </div>
   );

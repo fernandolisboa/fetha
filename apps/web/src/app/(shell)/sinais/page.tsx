@@ -104,6 +104,7 @@ export default async function SignalsPage() {
                     </span>
                   ) : (
                     <DecisionBar
+                      key={signal.id}
                       originKind="signal"
                       targetId={signal.id}
                       allowedKinds={allowedDecisionKinds({

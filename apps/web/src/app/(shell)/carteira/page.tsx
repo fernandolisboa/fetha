@@ -151,6 +151,7 @@ export default async function PortfolioPage({
 
   const heldDecisionBar = (operation: { id: string; underlying: string }) => (
     <DecisionBar
+      key={operation.id}
       originKind="held_operation"
       targetId={operation.id}
       allowedKinds={allowedDecisionKinds({ kind: "held_operation" })}
@@ -227,6 +228,7 @@ export default async function PortfolioPage({
             </Link>
             {(!paper || (paperWindow && !portfolio.portfolio.archivedAt)) && (
               <RecordFillDialog
+                key={portfolio.portfolio.id}
                 today={today}
                 portfolioId={portfolio.portfolio.id}
                 paperSessions={
@@ -240,6 +242,7 @@ export default async function PortfolioPage({
             {!paper && <ImportCashEntriesDialog />}
             {backdatedBounds && (paper ? writablePaper : true) && (
               <BackdatedSimulationDialog
+                key={portfolio.portfolio.id}
                 source={{
                   kind: "asset",
                   search: {
@@ -325,6 +328,7 @@ export default async function PortfolioPage({
                 const decision = decisionsByOperation.get(operation.id) ?? null;
                 const decisionBar = decision ? null : (
                   <DecisionBar
+                    key={operation.id}
                     originKind="contemplated_operation"
                     targetId={operation.id}
                     allowedKinds={allowedDecisionKinds({ kind: "contemplated_operation" })}

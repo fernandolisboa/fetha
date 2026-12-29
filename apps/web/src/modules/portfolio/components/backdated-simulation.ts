@@ -1,3 +1,6 @@
+import { quantityInputSchema } from "@/lib/format/parse-integer";
+
+import type { FillSide } from "../schema";
 import type { BackdatedPriceSource, SimulateBackdatedResult } from "../paper-backdated-actions";
 import { t } from "../strings";
 
@@ -40,4 +43,9 @@ export function priceSourceNote(source: BackdatedPriceSource): string {
     case "fair_value":
       return labels.atFairValue;
   }
+}
+
+export function typedBackdatedLegs(ticker: string, side: FillSide, rawQuantity: string) {
+  const quantity = quantityInputSchema.safeParse(rawQuantity);
+  return quantity.success ? [{ ticker, side, quantity: quantity.data }] : null;
 }

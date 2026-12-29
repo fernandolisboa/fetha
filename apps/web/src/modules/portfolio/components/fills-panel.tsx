@@ -7,6 +7,14 @@ import type { DecimalString } from "@fetha/contracts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -23,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { formatBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
+import { formatQuantity } from "@/lib/format/quantity";
 import type { Centavos } from "@fetha/contracts";
 
 import {
@@ -54,6 +63,15 @@ export interface OpenOperationOption {
 
 const labels = t.dashboard.fills;
 
+export function deleteFillSummary(fill: FillRow): string {
+  return labels.deleteDescription(
+    fill.side === "buy" ? labels.buy : labels.sell,
+    formatQuantity(fill.quantity),
+    fill.ticker,
+    fill.date,
+  );
+}
+
 export function FillsPanel({
   portfolioId,
   fills,
@@ -70,6 +88,8 @@ export function FillsPanel({
   const [target, setTarget] = useState<string>("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<FillRow | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   function run(action: () => Promise<PortfolioActionResult>) {
     setPending(true);
@@ -245,7 +265,8 @@ export function FillsPanel({
                       variant="ghost"
                       disabled={pending}
                       onClick={() => {
-                        run(() => deleteFillAction({ portfolioId, id: fill.id }));
+                        setDeleting(fill);
+                        setConfirming(true);
                       }}
                     >
                       {labels.delete}
@@ -257,6 +278,36 @@ export function FillsPanel({
           })}
         </TableBody>
       </Table>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{labels.deleteTitle}</DialogTitle>
+            <DialogDescription>{deleting && deleteFillSummary(deleting)}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setConfirming(false);
+              }}
+            >
+              {labels.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (!deleting) return;
+                setConfirming(false);
+                run(() => deleteFillAction({ portfolioId, id: deleting.id }));
+              }}
+            >
+              {labels.confirmDelete}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

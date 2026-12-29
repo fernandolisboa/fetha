@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import { executePlanAction, planExecutionPrefillAction } from "../execute-plan-action";
 import { t } from "../strings";
@@ -21,7 +22,7 @@ import { t } from "../strings";
 interface FillDraft {
   ticker: string;
   side: "buy" | "sell";
-  quantity: number;
+  quantity: string;
   price: string;
   costs: string;
 }
@@ -60,7 +61,7 @@ export function ExecutePlanDialog({
               result.legs.map((leg) => ({
                 ticker: leg.ticker,
                 side: leg.side,
-                quantity: leg.quantity,
+                quantity: formatQuantity(leg.quantity),
                 price: leg.price ?? "",
                 costs: "",
               })),
@@ -165,13 +166,11 @@ export function ExecutePlanDialog({
                     <Input
                       id={`execute-quantity-${String(index)}`}
                       required
-                      type="number"
-                      min={1}
-                      step={1}
+                      inputMode="numeric"
                       className="font-mono tabular-nums"
                       value={fill.quantity}
                       onChange={(event) => {
-                        const value = Number(event.target.value);
+                        const value = event.target.value;
                         setFills((previous) =>
                           previous.map((row, rowIndex) =>
                             rowIndex === index ? { ...row, quantity: value } : row,

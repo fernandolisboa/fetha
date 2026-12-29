@@ -808,7 +808,8 @@ _Avoid_: benchmark, tournament, optimization
 **Risk profile**:
 A user's declared capital for operations and their limits: max loss per operation, max
 exposure per operation, max open operations, max option premium bought, all as fractions of
-that capital. The suggestion research (ADR-0075) uses a default one (R$ 50.000,00 and the form's
+that capital. Max option premium bought is the net debit of the option legs, stock excluded.
+The suggestion research (ADR-0075) uses a default one (R$ 50.000,00 and the form's
 proposed limits) when the user has declared none: only for that computation, never saved, said on
 screen.
 _Avoid_: risk settings, limits (alone), appetite
