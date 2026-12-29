@@ -2,8 +2,8 @@ import { Decimal } from "decimal.js";
 import { decimalStringSchema, type DecimalString } from "@fetha/contracts";
 
 const DRAWDOWN_SCALE = 6;
-// docs/adr/0092 "Benchmarks": CDI is quoted per business day on a 252-session year.
-const SESSIONS_PER_YEAR = 252;
+// docs/adr/0092 "Benchmarks": CDI is quoted per bank day on a 252-day year.
+const BANK_DAYS_PER_YEAR = 252;
 
 function toCentavos(value: Decimal): number {
   return value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber();
@@ -20,18 +20,21 @@ export function drawdowns(equities: readonly number[]): DecimalString[] {
   });
 }
 
-// `annualRates[i]` is the CDI annual rate (a fraction) visible at session i's close. The first
-// session is the starting point, so its own rate never accrues.
+// `accruals[i]` holds the CDI annual rates (fractions) of the bank days that accrue into session
+// i, or null when one of them is not visible at its close. The first session is the starting
+// point, so its own entry never accrues.
 export function cdiBenchmark(
   startEquity: number,
-  annualRates: readonly (DecimalString | null)[],
+  accruals: readonly (readonly DecimalString[] | null)[],
 ): number[] | null {
   let value = new Decimal(startEquity);
   const values: number[] = [];
-  for (const [index, rate] of annualRates.entries()) {
+  for (const [index, rates] of accruals.entries()) {
     if (index > 0) {
-      if (rate === null) return null;
-      value = value.mul(new Decimal(1).add(rate).pow(new Decimal(1).div(SESSIONS_PER_YEAR)));
+      if (rates === null) return null;
+      for (const rate of rates) {
+        value = value.mul(new Decimal(1).add(rate).pow(new Decimal(1).div(BANK_DAYS_PER_YEAR)));
+      }
     }
     values.push(toCentavos(value));
   }

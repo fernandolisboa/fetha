@@ -111,6 +111,7 @@ function input(overrides: Partial<EquityCurveInput>): EquityCurveInput {
     startingCashCentavos: 10_000_000,
     benchmark: IBOV,
     distributions: [],
+    cdiPoints: view([]).macro,
     ...overrides,
   };
 }
@@ -166,13 +167,55 @@ describe("buildEquityCurve (docs/adr/0092 'The equity curve')", () => {
     const gappy = view(["30", "31", "29.5", "32", "33"]);
     const result = await buildEquityCurve(
       input({
-        view: { ...gappy, macro: gappy.macro.filter((point) => point.date !== SESSIONS[2]) },
+        cdiPoints: gappy.macro.filter((point) => point.date !== SESSIONS[2]),
         fills: [fill({})],
       }),
     );
     if (!result.ok) throw new Error("curve refused");
     expect(result.curve.benchmarks.cdi).toBeNull();
     expect(result.curve.benchmarks.ibov).not.toBeNull();
+  });
+
+  describe("over the year end, where CDI is paid on bank days B3 stays closed on", () => {
+    const yearEnd = ["2026-12-23", "2026-12-28", "2026-12-29", "2026-12-30", "2027-01-04"];
+    const bankDays = [
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-04",
+    ];
+    // Each rate is visible from the open of the next session, as SGS points are stamped.
+    const points = bankDays.map((date) => ({
+      ...cdi(date, "0.1065"),
+      asOf: openOf(yearEnd.find((session) => session > date) ?? "2027-01-05"),
+    }));
+    const curveWith = async (cdiPoints: MacroPoint[]) => {
+      const calendar = yearEnd.map((date) => ({ date, open: openOf(date), close: closeOf(date) }));
+      const result = await buildEquityCurve(
+        input({
+          view: { ...view([]), calendar, candles: [], macro: [] },
+          sessions: calendar,
+          startingCashCentavos: 100_000_000,
+          cdiPoints,
+        }),
+      );
+      if (!result.ok) throw new Error("curve refused");
+      return result.curve.benchmarks.cdi;
+    };
+
+    it("accrues every bank day's rate, to the centavo", async () => {
+      // 100 000 000 × 1.1065^(n/252) with n = 0, 2 (12-23 and 12-24), 3, 4, 6 (12-30 and 12-31).
+      expect(await curveWith(points)).toEqual([
+        100_000_000, 100_080_351, 100_120_551, 100_160_767, 100_241_247,
+      ]);
+    });
+
+    it.each(["2026-12-24", "2026-12-31"])("leaves CDI out without the rate of %s", async (day) => {
+      expect(await curveWith(points.filter((point) => point.date !== day))).toBeNull();
+    });
   });
 
   it("warns of a close-to-close move beyond 25% on a held underlying with no factor that day", async () => {

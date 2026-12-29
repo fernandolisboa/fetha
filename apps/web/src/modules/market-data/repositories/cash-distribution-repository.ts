@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 
@@ -21,26 +21,38 @@ export async function trackIssuers(db: Database, issuers: readonly string[]): Pr
     .onConflictDoNothing({ target: [cashDistributionIssuers.issuer] });
 }
 
-// Oldest-fetched first, never-fetched first of all (docs/adr/0091 "rotates
-// instead of failing"), capped at 80 so a large universe spreads itself
-// across runs.
+// The issuers not fetched since `since`, never-fetched first and then oldest first, at most 80 of
+// them so a large universe spreads itself across runs; `more` says some were left out
+// (docs/adr/0091).
 export async function issuersDueForFetch(
   db: Database,
   universe: readonly string[],
-): Promise<string[]> {
+  since: Date,
+): Promise<{ issuers: string[]; more: boolean }> {
   if (universe.length === 0) {
-    return [];
+    return { issuers: [], more: false };
   }
   const rows = await db
     .select({ issuer: cashDistributionIssuers.issuer })
     .from(cashDistributionIssuers)
-    .where(inArray(cashDistributionIssuers.issuer, [...universe]))
+    .where(
+      and(
+        inArray(cashDistributionIssuers.issuer, [...universe]),
+        or(
+          isNull(cashDistributionIssuers.lastFetchedAt),
+          lt(cashDistributionIssuers.lastFetchedAt, since),
+        ),
+      ),
+    )
     .orderBy(
       sql`${cashDistributionIssuers.lastFetchedAt} is not null`,
       asc(cashDistributionIssuers.lastFetchedAt),
     )
-    .limit(ISSUER_BATCH_SIZE);
-  return rows.map((row) => row.issuer);
+    .limit(ISSUER_BATCH_SIZE + 1);
+  return {
+    issuers: rows.slice(0, ISSUER_BATCH_SIZE).map((row) => row.issuer),
+    more: rows.length > ISSUER_BATCH_SIZE,
+  };
 }
 
 export async function markIssuerFetched(db: Database, issuer: string, at: Date): Promise<void> {

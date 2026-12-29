@@ -72,8 +72,14 @@ function baseOutcome(): NightlyJobOutcome {
         retryLater: 0,
         deferred: 0,
       },
-      newsTone: { status: "ran", refreshed: 1, failed: 0, deferred: 0 },
-      provider: { status: "off", refreshed: 0, articles: 0, failed: 0, deferred: 0 },
+      provider: {
+        status: "off",
+        refreshed: 0,
+        articles: 0,
+        failed: 0,
+        deferred: 0,
+        reasons: {},
+      },
     },
     accessLogPurge: { ok: true, deleted: 4 },
     unverifiedAccountPurge: { ok: true, deleted: 0 },
@@ -166,7 +172,6 @@ describe("buildNightlyRunReport", () => {
           retryLater: 0,
           deferred: 0,
         },
-        newsTone: { status: "ran", refreshed: 1, failed: 0, deferred: 0 },
         provider: { status: "off", refreshed: 0, articles: 0, failed: 0, deferred: 0 },
       },
     });
@@ -312,6 +317,7 @@ describe("buildNightlyRunReport radar step", () => {
         pending: 10,
         matches: 7,
         errors: 2,
+        unchecked: [{ reason: "missing:iv_rank", recipes: 12, checks: 30 }],
       },
     });
 
@@ -323,8 +329,51 @@ describe("buildNightlyRunReport radar step", () => {
         pending: 10,
         matches: 7,
         errorCount: 2,
+        unchecked: [{ reason: "missing:iv_rank", recipes: 12, checks: 30 }],
       },
     });
+  });
+});
+
+describe("buildNightlyRunReport and reports stored before #517", () => {
+  it("keeps the news provider's failure reasons", () => {
+    const outcome = baseOutcome();
+    outcome.sentiment.provider.reasons = { timeout: 2, http_500: 1 };
+
+    const report = nightlyRunReportSchema.parse(buildNightlyRunReport(outcome));
+
+    expect(report).toMatchObject({
+      sentiment: { provider: { reasons: { timeout: 2, http_500: 1 } } },
+    });
+    expect(report).not.toHaveProperty("sentiment.newsTone");
+  });
+
+  it("still reads a report with a news tone and no reasons or unchecked recipes", () => {
+    const stored = {
+      ...buildNightlyRunReport(baseOutcome()),
+      sentiment: {
+        labels: {
+          status: "ran",
+          labelled: 2,
+          rejected: 0,
+          unreadable: 0,
+          retryLater: 0,
+          deferred: 0,
+        },
+        newsTone: { status: "rate_limited", refreshed: 0, failed: 5, deferred: 4 },
+        provider: { status: "ran", refreshed: 1, articles: 3, failed: 0, deferred: 0 },
+      },
+      radar: {
+        status: "ok",
+        universe: 40,
+        readThisRun: 40,
+        pending: 0,
+        matches: 7,
+        errorCount: 0,
+      },
+    };
+
+    expect(nightlyRunReportSchema.parse(stored)).toEqual(stored);
   });
 });
 

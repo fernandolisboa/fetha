@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CalendarValidationError,
+  bankDaysWithoutSession,
   buildTradingSessions,
   holidaysForYear,
   parseHolidaysFile,
@@ -75,5 +76,19 @@ describe("buildTradingSessions", () => {
     const sessions = buildTradingSessions(2026, holidays);
     const republicDay = sessions.find((session) => session.date === "2026-11-15");
     expect(republicDay).toBeUndefined();
+  });
+});
+
+describe("bankDaysWithoutSession", () => {
+  it("lists 12-24 and 12-31 strictly between the dates, across a year end", () => {
+    expect(bankDaysWithoutSession("2026-12-23", "2027-01-04")).toEqual([
+      "2026-12-24",
+      "2026-12-31",
+    ]);
+    expect(bankDaysWithoutSession("2026-12-24", "2026-12-31")).toEqual([]);
+  });
+
+  it("leaves out the ones on a weekend", () => {
+    expect(bankDaysWithoutSession("2022-12-23", "2023-01-02")).toEqual([]);
   });
 });

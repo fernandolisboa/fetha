@@ -4,6 +4,7 @@ import {
   engine,
   type Candle,
   type CorporateActionFactor,
+  type MacroPoint,
   type MarketView,
   type Operation,
   type TradingSession,
@@ -11,6 +12,7 @@ import {
 
 import { isAtOrBefore } from "@/lib/instant";
 import type { CashDistributionRecord } from "@/modules/market-data";
+import { bankDaysWithoutSession } from "@/modules/market-data/client";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
@@ -34,6 +36,8 @@ export interface EquityCurveInput {
   benchmark: Ticker;
   // Dated distributions of the held stocks, as `loadPortfolio` reads them.
   distributions: readonly CashDistributionRecord[];
+  // Every CDI point of the window, one per bank day: `view.macro` keeps one per `asOf`.
+  cdiPoints: readonly MacroPoint[];
 }
 
 export interface EquityCurvePoint {
@@ -105,20 +109,25 @@ function previousSessions(calendar: readonly TradingSession[]): Map<string, Trad
   return previousOf;
 }
 
-// The rate that accrues into `session` is the one dated the session before, which SGS publishes
-// by `session`'s close. Any other visible point would carry a stale rate, so none is used.
-function cdiRateAt(
-  view: MarketView,
+// The rates accruing into `session` are those of every bank day from the session before up to it,
+// which SGS publishes by `session`'s close. With one of them missing the line would be silently
+// under-accrued, so none is returned.
+function cdiRatesInto(
+  cdiPoints: readonly MacroPoint[],
   session: TradingSession,
   previous: TradingSession | undefined,
-): DecimalString | null {
-  let latest: MarketView["macro"][number] | null = null;
-  for (const point of view.macro) {
-    if (point.series !== "cdi" || point.date !== previous?.date) continue;
-    if (!isAtOrBefore(point.asOf, session.close)) continue;
-    if (latest === null || !isAtOrBefore(point.asOf, latest.asOf)) latest = point;
-  }
-  return latest?.annualRate ?? null;
+): DecimalString[] | null {
+  if (!previous) return null;
+  const points = cdiPoints.filter(
+    (point) =>
+      point.date >= previous.date &&
+      point.date < session.date &&
+      isAtOrBefore(point.asOf, session.close),
+  );
+  const dates = new Set<string>(points.map((point) => point.date));
+  const required = [previous.date, ...bankDaysWithoutSession(previous.date, session.date)];
+  if (!required.every((date) => dates.has(date))) return null;
+  return points.map((point) => point.annualRate);
 }
 
 function expiredBy(calendar: readonly TradingSession[], at: TradingSession) {
@@ -250,7 +259,9 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   const previousOf = previousSessions(view.calendar);
   const cdi = cdiBenchmark(
     start,
-    marks.map((mark) => cdiRateAt(view, mark.session, previousOf.get(mark.session.date))),
+    marks.map((mark) =>
+      cdiRatesInto(input.cdiPoints, mark.session, previousOf.get(mark.session.date)),
+    ),
   );
   const ibov = ibovBenchmark(
     start,

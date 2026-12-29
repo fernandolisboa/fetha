@@ -15,6 +15,7 @@ import {
   min,
   or,
   sql,
+  max,
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
@@ -304,6 +305,11 @@ function hasTrades(row: CotahistOptionRow): boolean {
 export async function firstOptionPriceSession(db: Database): Promise<SessionDate | undefined> {
   const [row] = await db.select({ first: min(optionDailyPrices.session) }).from(optionDailyPrices);
   return row?.first ? sessionDateSchema.parse(row.first) : undefined;
+}
+
+export async function maxOptionSeriesExpiry(db: Database): Promise<string | undefined> {
+  const [row] = await db.select({ expiry: max(optionSeries.expiry) }).from(optionSeries);
+  return row?.expiry ?? undefined;
 }
 
 // Resolves each option ticker's expiry from the series registry, keeping

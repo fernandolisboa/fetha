@@ -121,13 +121,6 @@ const mappedSentiment = (overrides: Partial<SentimentView["filings"]> = {}): Sen
       ],
       ...overrides,
     },
-    newsTone: {
-      query: "petrobras",
-      status: "ok",
-      fetchedAt: new Date("2026-10-23T10:00:00Z"),
-      points: [],
-      average: { tone: decimal("-1.2345"), articles: 40 },
-    },
     provider: {
       enabled: true,
       articles: [
@@ -182,8 +175,8 @@ describe("ideaContextOf", () => {
     ).toEqual({ claimed: 4, held: 3, scored: 5, averagePnl: -500 });
   });
 
-  it("sends no filings, tone or news for an underlying the sentiment data does not cover", () => {
-    const empty = { trackRecord: null, filings: [], newsTone: null, providerNews: [] };
+  it("sends no filings or news for an underlying the sentiment data does not cover", () => {
+    const empty = { trackRecord: null, filings: [], providerNews: [] };
     expect(ideaContextOf(idea(), noCalibration, null)).toEqual(empty);
     expect(
       ideaContextOf(idea(), noCalibration, {
@@ -198,7 +191,6 @@ describe("ideaContextOf", () => {
     expect(ideaContextOf(idea(), noCalibration, unmapped)).toEqual({
       trackRecord: null,
       filings: [],
-      newsTone: null,
       providerNews: [
         { publishedOn: "2026-10-22", title: "Petrobras anuncia novo poço", sentiment: "0.35" },
       ],
@@ -215,7 +207,7 @@ describe("ideaContextOf", () => {
     );
   });
 
-  it("carries the labelled filings, the news tone and the provider's articles that exist", () => {
+  it("carries the labelled filings and the provider's articles that exist", () => {
     const context = ideaContextOf(idea(), noCalibration, mappedSentiment());
     expect(context.filings).toEqual([
       {
@@ -225,21 +217,14 @@ describe("ideaContextOf", () => {
         summary: "A empresa elevou a projeção de produção.",
       },
     ]);
-    expect(context.newsTone).toEqual({ tone: "-1.2345", articles: 40, windowDays: 30 });
     expect(context.providerNews).toEqual([
       { publishedOn: "2026-10-22", title: "Petrobras anuncia novo poço", sentiment: "0.35" },
     ]);
   });
-
-  it("sends no tone when GDELT has no article in the window", () => {
-    const sentiment = mappedSentiment();
-    sentiment.newsTone.average = null;
-    expect(ideaContextOf(idea(), noCalibration, sentiment).newsTone).toBeNull();
-  });
 });
 
 describe("buildResearchInputs", () => {
-  const none = () => ({ trackRecord: null, filings: [], newsTone: null, providerNews: [] });
+  const none = () => ({ trackRecord: null, filings: [], providerNews: [] });
 
   it("builds inputs that pass the schema, one entry per idea in the order given", () => {
     const built = buildResearchInputs({
@@ -348,7 +333,6 @@ describe("buildResearchInputs", () => {
             summary: long,
           },
         ],
-        newsTone: null,
         providerNews: [
           { publishedOn: session("2026-10-22"), title: long, sentiment: decimal("0.1") },
         ],
@@ -392,7 +376,7 @@ describe("buildResearchInputs", () => {
         summary: "A empresa elevou a projeção de produção.",
       },
     ]);
-    expect(rich?.newsTone).toEqual({ averageTone: "−1,23", articles: "40", window: "30 dias" });
+    expect(rich?.newsTone).toBeNull();
     expect(rich?.providerNews).toEqual([
       { date: "22/10/2026", title: "Petrobras anuncia novo poço", sentiment: "0,35" },
     ]);
