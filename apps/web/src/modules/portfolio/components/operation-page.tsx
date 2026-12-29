@@ -302,7 +302,6 @@ function Body({ model, row }: { model: PortfolioReadModel; row: OperationRow }) 
   return (
     <div className="@container flex flex-col gap-[14px]">
       <Settlement model={model} row={row} />
-      {/* Narrow: one column, the result first. Wide: the result and greeks on the right. */}
       <div className="flex flex-col gap-[14px] @min-[72rem]:grid @min-[72rem]:grid-cols-[minmax(0,1fr)_320px] @min-[72rem]:items-start">
         <div className="contents min-w-0 @min-[72rem]:order-2 @min-[72rem]:flex @min-[72rem]:flex-col @min-[72rem]:gap-[14px]">
           <div className="order-1">

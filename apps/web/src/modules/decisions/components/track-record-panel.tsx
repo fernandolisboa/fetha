@@ -176,18 +176,12 @@ export function TrackRecordPanel({
     <>
       {shown.has("hitRate") && (
         <Panel title={t.trackRecord.hitRateLabel}>
-          {stats.claimsScoredCount === 0 ? (
-            <p className="text-muted-foreground text-sm">{t.trackRecord.hitRateEmpty}</p>
-          ) : (
-            <p className="font-mono text-[22px] tabular-nums">
-              {formatPercent(ratio(stats.claimsHeldCount, stats.claimsScoredCount))}
-            </p>
-          )}
-          {stats.claimsScoredCount > 0 ? (
-            <p className="text-muted-foreground text-[12px]">
-              {t.trackRecord.hitRateSentence(stats.claimsHeldCount, stats.claimsScoredCount)}
-            </p>
-          ) : null}
+          <p className="font-mono text-[22px] tabular-nums">
+            {formatPercent(ratio(stats.claimsHeldCount, stats.claimsScoredCount))}
+          </p>
+          <p className="text-muted-foreground text-[12px]">
+            {t.trackRecord.hitRateSentence(stats.claimsHeldCount, stats.claimsScoredCount)}
+          </p>
         </Panel>
       )}
 
@@ -199,50 +193,40 @@ export function TrackRecordPanel({
               <span className="font-mono tabular-nums">{formatDecimal(stats.meanBrier, 4)}</span>
             </p>
           ) : null}
-          {stats.confidenceBuckets.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t.trackRecord.calibrationEmpty}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t.trackRecord.calibrationBucketHeader}</TableHead>
-                  <TableHead className="text-right">
-                    {t.trackRecord.calibrationCountHeader}
-                  </TableHead>
-                  <TableHead className="text-right">
-                    {t.trackRecord.calibrationHitRateHeader}
-                  </TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t.trackRecord.calibrationBucketHeader}</TableHead>
+                <TableHead className="text-right">{t.trackRecord.calibrationCountHeader}</TableHead>
+                <TableHead className="text-right">
+                  {t.trackRecord.calibrationHitRateHeader}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {stats.confidenceBuckets.map((bucket) => (
+                <TableRow key={bucket.bucket}>
+                  <TableCell className="font-mono">{bucket.bucket}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {bucket.count}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {formatPercent(ratio(bucket.heldCount, bucket.count))}
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {stats.confidenceBuckets.map((bucket) => (
-                  <TableRow key={bucket.bucket}>
-                    <TableCell className="font-mono">{bucket.bucket}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {bucket.count}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatPercent(ratio(bucket.heldCount, bucket.count))}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+              ))}
+            </TableBody>
+          </Table>
         </Panel>
       )}
 
       {shown.has("pnlOverTime") && (
         <Panel title={t.trackRecord.pnlOverTimeTitle}>
-          {stats.pnlOverTime.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t.trackRecord.pnlOverTimeEmpty}</p>
-          ) : (
-            <ParentSize style={{ height: "auto", aspectRatio: "320 / 200" }}>
-              {({ width }) =>
-                width > 0 ? <PnlOverTimeChart width={width} points={stats.pnlOverTime} /> : null
-              }
-            </ParentSize>
-          )}
+          <ParentSize style={{ height: "auto", aspectRatio: "320 / 200" }}>
+            {({ width }) =>
+              width > 0 ? <PnlOverTimeChart width={width} points={stats.pnlOverTime} /> : null
+            }
+          </ParentSize>
         </Panel>
       )}
 
@@ -256,9 +240,6 @@ export function TrackRecordPanel({
 }
 
 function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
-  if (stats.scoredCount === 0) {
-    return <p className="text-muted-foreground text-sm">{t.trackRecord.aiCalibrationEmpty}</p>;
-  }
   return (
     <div className="flex flex-col gap-2">
       <p className="font-mono text-[22px] tabular-nums">

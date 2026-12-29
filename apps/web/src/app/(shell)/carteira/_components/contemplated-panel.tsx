@@ -35,7 +35,7 @@ import { Panel } from "@/modules/shell";
 
 import { LatestDecision } from "./latest-decision";
 
-// Operations saved but not executed. Nothing renders when there is none.
+// Operations saved but not executed.
 export async function ContemplatedPanel({
   paperPortfolios,
 }: {

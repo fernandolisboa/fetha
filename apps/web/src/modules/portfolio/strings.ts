@@ -182,7 +182,6 @@ const en = {
     },
     positions: {
       title: "Positions",
-      empty: "Positions appear here once you record or import fills.",
       instrument: "Instrument",
       type: "Type",
       quantity: "Quantity",
@@ -825,7 +824,6 @@ const ptBR = {
     },
     positions: {
       title: "Posições",
-      empty: "As posições aparecem aqui depois que você registrar ou importar execuções.",
       instrument: "Ativo",
       type: "Tipo",
       quantity: "Quantidade",

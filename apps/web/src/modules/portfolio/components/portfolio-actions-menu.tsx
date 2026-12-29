@@ -126,7 +126,6 @@ export function PortfolioHeaderActions() {
   const { kind, empty, record, backdated, openDialog, menuTriggerRef } = usePortfolioActions();
   const real = kind === "real";
   const imports = real && !empty;
-  const importCash = real;
   const simulate = backdated !== null && !(empty && !real);
   const create = !(empty && real);
   const fromMenu = (name: DialogName) => () => {
@@ -161,7 +160,7 @@ export function PortfolioHeaderActions() {
               {t.dashboard.importSpreadsheet}
             </DropdownMenuItem>
           )}
-          {importCash && (
+          {real && (
             <DropdownMenuItem onClick={fromMenu("importCash")}>
               {t.dashboard.importCashSpreadsheet}
             </DropdownMenuItem>
@@ -185,7 +184,6 @@ export function PortfolioHeaderActions() {
   );
 }
 
-// The empty Carteira's ways to start; an archived portfolio has none.
 export function EmptyPortfolioActions() {
   const { kind, archived, record, backdated, openDialog } = usePortfolioActions();
   if (archived) return null;

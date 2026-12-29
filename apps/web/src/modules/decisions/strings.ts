@@ -139,11 +139,8 @@ const en = {
     calibrationBucketHeader: "Stated confidence",
     calibrationHitRateHeader: "Realized hit rate",
     calibrationCountHeader: "Decisions",
-    calibrationEmpty: "No scored claims yet",
     pnlOverTimeTitle: "Normalized P&L over time",
-    pnlOverTimeEmpty: "No scored decisions yet",
     aiCalibrationTitle: "AI calibration",
-    aiCalibrationEmpty: "No scored AI outlooks yet",
     aiHitRateSentence: (held: number, total: number) =>
       `${String(held)}/${String(total)} outlooks confirmed`,
     aiLikelihoodHeader: "Stated likelihood",
@@ -202,7 +199,6 @@ const en = {
       title: "Fetha's researches",
       subtitle:
         "How the verdicts of the researches you asked for aged at each idea's expiry, as if you had entered each lot at the close of the research: how many of those entries would have worked, and the average result of one lot after B3 costs. For a discarded idea, a high number means the discard was wrong. Every idea counts, the discarded ones too; asking again at the same close counts only the latest research. Only yours.",
-      empty: "No idea from your researches has reached its expiry yet.",
       columns: {
         verdict: "Verdict",
         scored: "Scored",
@@ -469,11 +465,8 @@ const ptBR = {
     calibrationBucketHeader: "Confiança declarada",
     calibrationHitRateHeader: "Taxa de acerto real",
     calibrationCountHeader: "Decisões",
-    calibrationEmpty: "Nenhuma tese pontuada ainda",
     pnlOverTimeTitle: "Resultado normalizado ao longo do tempo",
-    pnlOverTimeEmpty: "Nenhuma decisão pontuada ainda",
     aiCalibrationTitle: "Calibração da IA",
-    aiCalibrationEmpty: "Nenhuma previsão da IA pontuada ainda",
     aiHitRateSentence: (held: number, total: number) =>
       `${String(held)} de ${String(total)} previsões confirmadas`,
     aiLikelihoodHeader: "Probabilidade declarada",
@@ -532,7 +525,6 @@ const ptBR = {
       title: "Pesquisas do Fetha",
       subtitle:
         "Como os vereditos das pesquisas que você pediu se saíram no vencimento de cada ideia, como se você tivesse aberto cada lote no fechamento da pesquisa: em quantas a entrada teria dado certo e o resultado médio de um lote, já com os custos da B3. Numa ideia descartada, número alto quer dizer que descartar foi um erro. Todas as ideias entram, as descartadas também; se você pesquisou de novo no mesmo fechamento, vale só a pesquisa mais recente. Só as suas.",
-      empty: "Nenhuma ideia das suas pesquisas chegou ao vencimento ainda.",
       columns: {
         verdict: "Veredito",
         scored: "Avaliadas",

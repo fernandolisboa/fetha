@@ -362,7 +362,6 @@ const en = {
     title: "Fetha's suggestions",
     subtitle:
       "How the suggestions did at their expiry: the share whose thesis held and the result of one lot, entered at the close the radar read, after B3 costs. The same for everyone.",
-    empty: "No suggestion has reached its expiry yet.",
     columns: { recipe: "Recipe", scored: "Scored", held: "Thesis held", pnl: "Result per lot" },
     held: (held: number, claimed: number) => `${String(held)} of ${String(claimed)}`,
     all: "All recipes",
@@ -756,7 +755,6 @@ const ptBR = {
     title: "Sugestões do Fetha",
     subtitle:
       "Como as sugestões se saíram no vencimento: quantas tiveram a tese confirmada e o resultado de um lote, comprado no fechamento que o radar leu, já com os custos da B3. É igual para todo mundo.",
-    empty: "Nenhuma sugestão chegou ao vencimento ainda.",
     columns: {
       recipe: "Receita",
       scored: "Avaliadas",
