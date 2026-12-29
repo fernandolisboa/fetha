@@ -25,6 +25,7 @@ states and left sessions out.
 - `session.expiresIn` is pinned at 7 days (`auth/session-lifetime.ts`), Better Auth's default, so
   the policy can state it. With the default one-day `updateAge`, a session in use keeps moving its
   expiry, so the policy says a session ends on sign-out or after at most 7 days without use.
+  _Amended by ADR-0106: server reads never move it; the browser renews row and cookie together._
 - The privacy policy states both, and `CURRENT_TERMS_VERSION` becomes `2026-09-27.2`, since the
   date alone was already taken by the version published earlier the same day.
 

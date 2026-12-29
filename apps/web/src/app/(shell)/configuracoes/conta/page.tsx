@@ -2,12 +2,17 @@ import Link from "next/link";
 
 import { ExportDataLink, t as accountStrings } from "@/modules/account";
 import { AccessLogPanel, getMyAccessLog, groupAccessLog, t as auditStrings } from "@/modules/audit";
-import { DeleteAccountDialog, requireUser, SignOutButton, t as authStrings } from "@/modules/auth";
+import {
+  DeleteAccountDialog,
+  requirePageUser,
+  SignOutButton,
+  t as authStrings,
+} from "@/modules/auth";
 
 import { SettingsSection } from "../_components/settings-section";
 
 export default async function AccountSettingsPage() {
-  await requireUser();
+  await requirePageUser();
   const accessLogGroups = groupAccessLog(await getMyAccessLog());
 
   return (

@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 
 import { getDb } from "@/db/client";
 
-import type { ActionState } from "./action-state";
+import type { ActionState, FieldErrors, TypedValues } from "./action-state";
 import { hasPassword } from "./credential";
+import { consentErrorsOf, fieldErrorsOf, typedValues } from "./field-errors";
+import { parseReturnPath, RETURN_PATH_PARAM } from "./return-path";
 import { requireUser, withAuthenticatedAction } from "./session";
 import {
   deleteAccount,
@@ -33,11 +35,22 @@ import {
   signUpFormSchema,
 } from "./validation";
 
+type Refusal = Extract<ActionState, { status: "error" }>;
+
+function refusal(message: string, values?: TypedValues): Refusal {
+  return { status: "error", message, ...(values ? { values } : {}) };
+}
+
+function refusedFields(fieldErrors: FieldErrors, values?: TypedValues): ActionState {
+  return { ...refusal(t.errors.invalidInput, values), fieldErrors };
+}
+
 export async function signUpAction(
   _prevState: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
+  const values = typedValues(formData, ["name", "email"]);
 
   const parsed = signUpFormSchema.safeParse({
     name: formData.get("name"),
@@ -45,13 +58,11 @@ export async function signUpAction(
     termsAccepted: formData.get("termsAccepted") === "on",
     privacyAccepted: formData.get("privacyAccepted") === "on",
   });
+  const consentErrors = consentErrorsOf(formData);
 
-  if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
-  }
-
-  if (!parsed.data.termsAccepted || !parsed.data.privacyAccepted) {
-    return { status: "error", message: errors.termsRequired };
+  if (!parsed.success || Object.keys(consentErrors).length > 0) {
+    const issues = parsed.success ? [] : parsed.error.issues;
+    return refusedFields({ ...fieldErrorsOf(issues, formData), ...consentErrors }, values);
   }
 
   const requestHeaders = await headers();
@@ -69,13 +80,13 @@ export async function signUpAction(
     case "ok":
       redirect(`/verificar-email?email=${encodeURIComponent(parsed.data.email)}`);
     case "terms_not_accepted":
-      return { status: "error", message: errors.termsRequired };
+      return refusal(errors.termsRequired, values);
     case "registration_closed":
-      return { status: "error", message: errors.registrationClosed };
+      return refusal(errors.registrationClosed, values);
     case "rate_limited":
-      return { status: "error", message: errors.rateLimited };
+      return refusal(errors.rateLimited, values);
     case "sign_up_failed":
-      return { status: "error", message: errors.signUpFailed };
+      return refusal(errors.signUpFailed, values);
   }
 }
 
@@ -84,6 +95,7 @@ export async function signInAction(
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
+  const values = typedValues(formData, ["email"]);
 
   const parsed = signInFormSchema.safeParse({
     email: formData.get("email"),
@@ -91,7 +103,7 @@ export async function signInAction(
   });
 
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    return refusedFields(fieldErrorsOf(parsed.error.issues, formData), values);
   }
 
   const requestHeaders = await headers();
@@ -99,15 +111,15 @@ export async function signInAction(
 
   switch (outcome.status) {
     case "ok":
-      redirect("/");
+      redirect(parseReturnPath(formData.get(RETURN_PATH_PARAM)) ?? "/");
     case "invalid_credentials":
-      return { status: "error", message: errors.invalidCredentials };
+      return refusal(errors.invalidCredentials, values);
     case "email_not_verified":
-      return { status: "error", message: errors.emailNotVerified };
+      return refusal(errors.emailNotVerified, values);
     case "rate_limited":
-      return { status: "error", message: errors.rateLimited };
+      return refusal(errors.rateLimited, values);
     case "failed":
-      return { status: "error", message: errors.signInFailed };
+      return refusal(errors.signInFailed, values);
   }
 }
 
@@ -116,13 +128,11 @@ export async function resendVerificationAction(
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
-
-  const parsed = resendVerificationFormSchema.safeParse({
-    email: formData.get("email"),
-  });
+  const values = typedValues(formData, ["email"]);
+  const parsed = resendVerificationFormSchema.safeParse({ email: formData.get("email") });
 
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    return refusedFields(fieldErrorsOf(parsed.error.issues, formData), values);
   }
 
   const requestHeaders = await headers();
@@ -132,9 +142,9 @@ export async function resendVerificationAction(
     case "ok":
       return { status: "success", message: t.verifyEmail.resent };
     case "rate_limited":
-      return { status: "error", message: errors.rateLimited };
+      return refusal(errors.rateLimited, values);
     case "failed":
-      return { status: "error", message: errors.resendFailed };
+      return refusal(errors.resendFailed, values);
   }
 }
 
@@ -143,23 +153,26 @@ export async function signInMagicLinkAction(
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
-
+  const values = typedValues(formData, ["email"]);
   const parsed = magicLinkFormSchema.safeParse({ email: formData.get("email") });
 
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    return refusedFields(fieldErrorsOf(parsed.error.issues, formData), values);
   }
 
   const requestHeaders = await headers();
-  const outcome = await signInMagicLink({ email: parsed.data.email }, requestHeaders);
+  const outcome = await signInMagicLink(
+    { email: parsed.data.email, callbackURL: parseReturnPath(formData.get(RETURN_PATH_PARAM)) },
+    requestHeaders,
+  );
 
   switch (outcome.status) {
     case "ok":
       redirect(`/link-magico/verifique?email=${encodeURIComponent(parsed.data.email)}`);
     case "rate_limited":
-      return { status: "error", message: errors.rateLimited };
+      return refusal(errors.rateLimited, values);
     case "failed":
-      return { status: "error", message: errors.magicLinkFailed };
+      return refusal(errors.magicLinkFailed, values);
   }
 }
 
@@ -168,11 +181,11 @@ export async function requestPasswordResetAction(
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
-
+  const values = typedValues(formData, ["email"]);
   const parsed = requestPasswordResetFormSchema.safeParse({ email: formData.get("email") });
 
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    return refusedFields(fieldErrorsOf(parsed.error.issues, formData), values);
   }
 
   const requestHeaders = await headers();
@@ -182,9 +195,9 @@ export async function requestPasswordResetAction(
     case "ok":
       redirect(`/redefinir-senha/verifique?email=${encodeURIComponent(parsed.data.email)}`);
     case "rate_limited":
-      return { status: "error", message: errors.rateLimited };
+      return refusal(errors.rateLimited, values);
     case "failed":
-      return { status: "error", message: errors.passwordResetRequestFailed };
+      return refusal(errors.passwordResetRequestFailed, values);
   }
 }
 
@@ -200,7 +213,8 @@ export async function resetPasswordAction(
   });
 
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    const fieldErrors = fieldErrorsOf(parsed.error.issues, formData);
+    return fieldErrors.newPassword ? refusedFields(fieldErrors) : refusal(errors.invalidResetToken);
   }
 
   const requestHeaders = await headers();
@@ -226,7 +240,7 @@ export async function setPasswordAction(
 
   const parsed = setPasswordFormSchema.safeParse({ newPassword: formData.get("newPassword") });
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
+    return refusedFields(fieldErrorsOf(parsed.error.issues, formData));
   }
 
   const outcome = await withAuthenticatedAction(async () => {
@@ -260,7 +274,7 @@ export async function deleteAccountAction(
 
   const parsed = deleteAccountFormSchema.safeParse({ password: formData.get("password") });
   if (!parsed.success) {
-    return { status: "error", message: errors.invalidPassword };
+    return refusedFields({ password: errors.passwordRequired });
   }
 
   const outcome = await withAuthenticatedAction(async () => {
@@ -272,7 +286,7 @@ export async function deleteAccountAction(
     case "ok":
       redirect("/conta-excluida");
     case "invalid_password":
-      return { status: "error", message: errors.invalidPassword };
+      return refusedFields({ password: errors.invalidPassword });
     case "rate_limited":
       return { status: "error", message: errors.rateLimited };
     case "failed":
@@ -285,6 +299,7 @@ export async function acceptTermsAction(
   formData: FormData,
 ): Promise<ActionState> {
   const errors = t.errors;
+  const values = typedValues(formData, ["name"]);
 
   const rawName = formData.get("name");
   const parsed = acceptTermsFormSchema.safeParse({
@@ -292,13 +307,17 @@ export async function acceptTermsAction(
     termsAccepted: formData.get("termsAccepted") === "on",
     privacyAccepted: formData.get("privacyAccepted") === "on",
   });
+  const consentErrors = consentErrorsOf(formData);
 
-  if (!parsed.success) {
-    return { status: "error", message: errors.invalidInput };
-  }
-
-  if (!parsed.data.termsAccepted || !parsed.data.privacyAccepted) {
-    return { status: "error", message: errors.termsRequired };
+  if (!parsed.success || Object.keys(consentErrors).length > 0) {
+    const issues = parsed.success ? [] : parsed.error.issues;
+    // Only marks an empty name field the form showed; whether a name is
+    // required is still decided against the database (docs/adr/0036).
+    const emptyName: FieldErrors = rawName === "" ? { name: errors.nameRequired } : {};
+    return refusedFields(
+      { ...emptyName, ...fieldErrorsOf(issues, formData), ...consentErrors },
+      values,
+    );
   }
 
   const outcome = await withAuthenticatedAction(async () => {
@@ -311,7 +330,7 @@ export async function acceptTermsAction(
     case "already_current":
       redirect("/");
     case "name_required":
-      return { status: "error", message: errors.nameRequired };
+      return refusedFields({ name: errors.nameRequired }, values);
     case "unauthenticated":
       redirect("/entrar");
   }

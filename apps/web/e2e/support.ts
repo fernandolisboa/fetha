@@ -72,11 +72,8 @@ export interface SignUpFields {
 // The module-level throttle state above only holds across sign-ups within a
 // single worker process; Playwright restarts the worker after a failed test,
 // which loses it. This owns the whole /cadastro submission as the backstop:
-// on a rate-limited or a terms-not-accepted response, the Server Action
-// re-renders the form with empty text inputs and checkboxes that report
-// `isChecked() === true` even though nothing was submitted, so a retry
-// re-navigates to /cadastro and re-fills and re-checks everything rather
-// than trusting the DOM state or just re-clicking submit.
+// on a rate-limited or a refused response, a retry re-navigates to /cadastro
+// and fills everything again.
 const SIGN_UP_MAX_ATTEMPTS = 3;
 
 export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
@@ -90,10 +87,7 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
   });
   const createAccountButton = page.getByRole("button", { name: "Criar conta" });
   const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
-  const termsAlert = page.getByText(
-    "Você precisa aceitar os termos de uso e a política de privacidade.",
-    { exact: false },
-  );
+  const refusedAlert = page.getByText("Confira os campos destacados abaixo.");
 
   const fillForm = async (): Promise<void> => {
     await page.goto("/cadastro");
@@ -109,7 +103,7 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
     await createAccountButton.click();
     await waitForUrlOrAlert(page, (url) => /\/verificar-email\?email=/.test(url.href), [
       rateLimitedAlert,
-      termsAlert,
+      refusedAlert,
     ]);
     if (!page.url().includes("/cadastro")) {
       break;
@@ -119,6 +113,29 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
     }
     await waitOutRateLimit(page, RATE_LIMIT_WINDOW_MS);
     await fillForm();
+  }
+
+  await expect(page).toHaveURL(/\/verificar-email\?email=/);
+}
+
+// Submits a filled sign-up again after the window when it was rate-limited,
+// without filling it again: a refusal keeps the fields and the consent (#510).
+export async function submitFilledSignUp(page: Page, submit: Locator): Promise<void> {
+  await throttleSignUp();
+
+  const reached = (url: URL): boolean => url.pathname === "/verificar-email";
+  const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
+
+  for (let attempt = 1; attempt <= SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+    await submit.click();
+    await waitForUrlOrAlert(page, reached, [rateLimitedAlert]);
+    if (reached(new URL(page.url())) || attempt === SIGN_UP_MAX_ATTEMPTS) {
+      break;
+    }
+    await waitOutRateLimit(page, RATE_LIMIT_WINDOW_MS);
+    if (reached(new URL(page.url()))) {
+      break;
+    }
   }
 
   await expect(page).toHaveURL(/\/verificar-email\?email=/);
@@ -134,11 +151,15 @@ export interface SignInFields {
 // password sign-in each in the parallel "default" project and the
 // single-worker "auth" project), so a module-level throttle like
 // `throttleSignUp`'s cannot see it coming; this owns the whole /entrar
-// submission and retries instead. Every attempt navigates to /entrar first,
+// submission and retries instead. Every attempt navigates to `from` first,
 // fresh, so an alert left by an earlier call is never read as this one's.
 const SIGN_IN_MAX_ATTEMPTS = 3;
 
-export async function signIn(page: Page, fields: SignInFields): Promise<void> {
+export async function signIn(
+  page: Page,
+  fields: SignInFields,
+  from: string = "/entrar",
+): Promise<void> {
   const emailInput = page.getByLabel("E-mail");
   const passwordInput = page.getByLabel("Senha");
   const signInButton = page.getByRole("button", { name: "Entrar" });
@@ -146,7 +167,7 @@ export async function signIn(page: Page, fields: SignInFields): Promise<void> {
   const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
 
   const fillForm = async (): Promise<void> => {
-    await page.goto("/entrar");
+    await page.goto(from);
     await emailInput.fill(fields.email);
     await passwordInput.fill(fields.password);
   };

@@ -14,9 +14,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
+import { AuthField } from "./auth-field";
+import { useRefusedForm } from "./use-refused-form";
 import { initialActionState } from "../action-state";
 import { deleteAccountAction } from "../actions";
 import { t } from "../strings";
@@ -26,6 +26,7 @@ const labels = t.deleteAccount;
 export function DeleteAccountDialog() {
   const [open, setOpen] = useState(false);
   const [state, formAction, isPending] = useActionState(deleteAccountAction, initialActionState);
+  const { formRef, fieldErrors } = useRefusedForm(state);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -37,18 +38,17 @@ export function DeleteAccountDialog() {
           <DialogTitle>{labels.dialogTitle}</DialogTitle>
           <DialogDescription>{labels.dialogDescription}</DialogDescription>
         </DialogHeader>
-        <form action={formAction} className="flex flex-col gap-4">
+        <form ref={formRef} action={formAction} className="flex flex-col gap-4">
           {state.status === "error" ? <ErrorNotice>{state.message}</ErrorNotice> : null}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="delete-account-password">{labels.passwordLabel}</Label>
-            <Input
-              id="delete-account-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
+          <AuthField
+            id="delete-account-password"
+            name="password"
+            label={labels.passwordLabel}
+            type="password"
+            autoComplete="current-password"
+            error={fieldErrors.password}
+            required
+          />
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" />}>
               {labels.cancel}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   getMyAnalysisScores,
   getMyAnalysisTrackRecordStats,
@@ -22,7 +22,7 @@ import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shel
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.journal}` };
 
 export default async function JournalPage() {
-  await requireUser();
+  await requirePageUser();
   const [decisions, analyses, researchCalibration] = await Promise.all([
     getMyDecisions(),
     getMyJournalAnalyses(),

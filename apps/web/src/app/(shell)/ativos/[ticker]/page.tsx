@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/db/client";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   ASK_PARAMETER,
   ChartReadingsPanel,
@@ -76,7 +76,7 @@ export default async function InstrumentPage({
   params: Promise<{ ticker: string }>;
   searchParams: Promise<{ form?: string; [ASK_PARAMETER]?: string | string[] }>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const { ticker: rawTicker } = await params;
   const { form: rawForm, [ASK_PARAMETER]: asked } = await searchParams;
   const parsedTicker = tickerSchema.safeParse(rawTicker.toUpperCase());
