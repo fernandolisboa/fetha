@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type SyntheticEvent } from "react";
+import { useId, useState, useTransition, type SyntheticEvent } from "react";
 import { tickerSchema, type Ticker } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ export function PlanViewQuestion({
   const errorId = useId();
   const [typed, setTyped] = useState(initialTicker.toUpperCase());
   const [invalid, setInvalid] = useState(false);
+  const [isPending, startTransition] = useTransition();
   const [view, setView] = useState<PlanView | null>(initialView);
 
   function submit(event: SyntheticEvent) {
@@ -39,7 +40,9 @@ export function PlanViewQuestion({
       setInvalid(true);
       return;
     }
-    router.push(`/planos/novo?ticker=${chosen.data}&view=${view}`);
+    startTransition(() => {
+      router.push(`/planos/novo?ticker=${chosen.data}&view=${view}`);
+    });
   }
 
   return (
@@ -49,7 +52,7 @@ export function PlanViewQuestion({
           <Label htmlFor={tickerId}>{t.view.tickerLabel}</Label>
           <Input
             id={tickerId}
-            className="w-36 font-mono uppercase"
+            className="w-36 font-mono uppercase placeholder:normal-case"
             placeholder={t.view.tickerPlaceholder}
             autoComplete="off"
             value={typed}
@@ -92,7 +95,7 @@ export function PlanViewQuestion({
         variant={ticker === undefined ? "default" : "outline"}
         size="sm"
         className="self-start"
-        disabled={view === null}
+        disabled={view === null || isPending}
       >
         {t.view.submit}
       </Button>

@@ -65,4 +65,20 @@ describe("Chart", () => {
     expect(html).toMatch(/<svg[^>]*role="img"/);
     expect(html.match(/role="img"/g)).toHaveLength(1);
   });
+
+  it("draws the losing side of a stock position in profit", () => {
+    const html = renderToStaticMarkup(
+      createElement(Chart, {
+        width: 800,
+        points: [point("30.5", 0), point("31.2", 7000), point("39", 85000), point("46.8", 163000)],
+        pointsNow: null,
+        spot: 39,
+        breakEvens: [decimalStringSchema.parse("30.5")],
+        extremes: { maxGain: "unbounded", maxLoss: centavosSchema.parse(305000) },
+        framed: true,
+      }),
+    );
+
+    expect(Number(/<circle[^>]*cx="([\d.]+)"/.exec(html)?.[1])).toBeGreaterThan(20);
+  });
 });

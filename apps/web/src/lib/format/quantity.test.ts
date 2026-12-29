@@ -26,7 +26,7 @@ describe("parseQuantity", () => {
     expect(parseQuantity(" 200 ")).toBe(200);
   });
 
-  it.each(["", "1,5", "-3", "1e3"])("refuses %j", (raw) => {
+  it.each(["", "1,5", "1.5", "10.0", "-3", "1e3"])("refuses %j", (raw) => {
     expect(parseQuantity(raw)).toBeNaN();
   });
 });

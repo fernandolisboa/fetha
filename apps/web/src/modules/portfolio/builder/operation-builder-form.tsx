@@ -34,7 +34,7 @@ import { loadChainAction, priceOperationAction, saveOperationAction } from "../o
 import { t } from "../strings";
 import { GreeksPanel } from "./greeks-panel";
 import { LegsTable } from "./legs-table";
-import { PayoffChart } from "./payoff-chart";
+import { PayoffChart, payoffChartTitle } from "./payoff-chart";
 import { RiskNotice } from "./risk-notice";
 import { StatBlocks } from "./stat-blocks";
 import type { BuilderChain, BuilderLeg } from "./types";
@@ -205,7 +205,8 @@ export function OperationBuilderForm({
   }
 
   // A builder opened from an asset page (`?ticker=`) starts with that underlying's chain, the
-  // same load a blur on the field triggers.
+  // same load a blur on the field triggers. Deferred because an effect may not set state while it
+  // runs (react-hooks/set-state-in-effect).
   useEffect(() => {
     queueMicrotask(() => {
       invalidateInFlightPricing();
@@ -286,7 +287,6 @@ export function OperationBuilderForm({
     }
     setPriceError(null);
     setSaveError(null);
-    setSavedId(null);
     setRequest("price");
     const requestId = pricingRequestId.current + 1;
     pricingRequestId.current = requestId;
@@ -498,11 +498,13 @@ export function OperationBuilderForm({
           {structure ? (
             <div inert={saving}>
               <Panel title={t.builder.legsTable.title}>
-                {chainState === "loading" ? (
-                  <p role="status" className="text-muted-foreground text-xs">
-                    {t.builder.chain.loading(legsUnderlying)}
-                  </p>
-                ) : null}
+                <p role="status" className="text-muted-foreground min-h-4 text-xs">
+                  {chainState === "loading"
+                    ? t.builder.chain.loading(legsUnderlying)
+                    : hasNoSeries
+                      ? t.builder.chain.empty(chain.underlying)
+                      : null}
+                </p>
                 {chainState === "error" ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <ErrorNotice>{t.builder.chain.error(legsUnderlying)}</ErrorNotice>
@@ -518,11 +520,6 @@ export function OperationBuilderForm({
                     </Button>
                   </div>
                 ) : null}
-                {hasNoSeries ? (
-                  <p role="status" className="text-muted-foreground text-xs">
-                    {t.builder.chain.empty(chain.underlying)}
-                  </p>
-                ) : null}
                 <LegsTable
                   underlying={underlying}
                   legs={legs}
@@ -536,13 +533,7 @@ export function OperationBuilderForm({
           ) : null}
 
           {pricing ? (
-            <Panel
-              title={
-                (pricing.payoffNow?.length ?? 0) > 0
-                  ? t.builder.payoffChart.pnlWithToday
-                  : t.builder.payoffChart.pnl
-              }
-            >
+            <Panel title={payoffChartTitle(pricing.payoffNow)}>
               <PayoffChart
                 points={pricing.payoff}
                 pointsNow={pricing.payoffNow}
@@ -604,7 +595,11 @@ export function OperationBuilderForm({
               disabled={request !== null || blocksSave || savedId !== null}
               className="self-start"
             >
-              {hasBreaches ? t.builder.riskNotice.recordAnyway : t.builder.save}
+              {saving
+                ? t.builder.saving
+                : hasBreaches
+                  ? t.builder.riskNotice.recordAnyway
+                  : t.builder.save}
             </Button>
           </div>
         ) : null}

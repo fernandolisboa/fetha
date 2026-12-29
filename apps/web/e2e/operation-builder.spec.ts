@@ -155,6 +155,8 @@ test("survives a failed chain load, a superseded price and an untouched underlyi
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.goto("/carteira/nova-operacao");
 
+  await expect(page.getByLabel("Estrutura")).toContainText("Compra de call");
+
   const actions = "**/carteira/nova-operacao*";
   await page.route(actions, (route) => (isServerAction(route) ? route.abort() : route.fallback()));
 

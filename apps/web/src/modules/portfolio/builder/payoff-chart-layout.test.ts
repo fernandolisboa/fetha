@@ -230,14 +230,16 @@ describe("priceDomain", () => {
       return { spot, breakEven, samples, payoff, bounds: { maxGain: width - premium, premium } };
     });
 
-  it("holds every break-even and the spot strictly inside, with room on both sides", () => {
+  it("holds every break-even and the spot strictly inside", () => {
     fc.assert(
       fc.property(scenario, fc.boolean(), ({ spot, breakEven, samples }, framed) => {
         const [low, high] = priceDomain(samples, spot, [breakEven], framed);
         const room = Math.max(spot * 0.05, Math.abs(spot - breakEven) * 0.15);
+        const lastStrike = samples.at(-1)?.underlying ?? 0;
         for (const mark of [spot, breakEven]) {
-          expect(mark - low).toBeGreaterThanOrEqual(Math.min(mark, room) - 1e-9);
-          expect(high - mark).toBeGreaterThanOrEqual(room - 1e-9);
+          expect(low).toBeLessThan(mark);
+          expect(high).toBeGreaterThan(mark);
+          if (high !== lastStrike) expect(high - mark).toBeGreaterThanOrEqual(room - 1e-9);
         }
         expect(low).toBeGreaterThanOrEqual(0);
       }),
@@ -274,6 +276,71 @@ describe("priceDomain", () => {
         for (const edge of domain) expect(pnlAt(curve, edge)).toBeCloseTo(payoff(edge), 6);
       }),
     );
+  });
+
+  type Leg = { strike: number; right: "call" | "put"; units: number };
+
+  function priced(legs: readonly Leg[], credit: number, spot: number, breakEvens: number[]) {
+    const payoff = (underlying: number) =>
+      legs.reduce(
+        (sum, { strike, right, units }) =>
+          sum + units * Math.max(right === "call" ? underlying - strike : strike - underlying, 0),
+        credit,
+      );
+    const samples = [
+      ...new Set([spot * 0.8, spot, spot * 1.2, ...legs.map((leg) => leg.strike), ...breakEvens]),
+    ]
+      .sort((a, b) => a - b)
+      .map((underlying) => ({ underlying, pnl: payoff(underlying) }));
+    return { payoff, samples };
+  }
+
+  it.each([
+    {
+      name: "an iron condor with a wider call wing",
+      legs: [
+        { strike: 28, right: "put", units: 1 },
+        { strike: 30, right: "put", units: -1 },
+        { strike: 50, right: "call", units: -1 },
+        { strike: 60, right: "call", units: 1 },
+      ],
+      credit: 1,
+      breakEvens: [29, 51],
+      bounds: { maxGain: 1, maxLoss: 9 },
+    },
+    {
+      name: "a broken-wing butterfly",
+      legs: [
+        { strike: 45, right: "call", units: 1 },
+        { strike: 49, right: "call", units: -2 },
+        { strike: 51, right: "call", units: 1 },
+      ],
+      credit: -1,
+      breakEvens: [46],
+      bounds: { maxGain: 3, maxLoss: 1 },
+    },
+    {
+      name: "a call ratio with an unbounded loss",
+      legs: [
+        { strike: 28, right: "put", units: 1 },
+        { strike: 30, right: "put", units: -1 },
+        { strike: 50, right: "call", units: -1 },
+      ],
+      credit: 1,
+      breakEvens: [29, 51],
+      bounds: { maxGain: 1, maxLoss: "unbounded" },
+    },
+  ] as const)("draws the true payoff at both edges of $name", (scenario) => {
+    const breakEvens = [...scenario.breakEvens];
+    const { payoff, samples } = priced(scenario.legs, scenario.credit, 40, breakEvens);
+    for (const framed of [true, false]) {
+      const domain = priceDomain(samples, 40, breakEvens, framed);
+      const curve = expiryCurve(samples, domain, scenario.bounds);
+
+      for (const edge of domain) expect(pnlAt(curve, edge)).toBeCloseTo(payoff(edge), 6);
+      expect(domain[0]).toBeLessThan(Math.min(...breakEvens));
+      expect(domain[1]).toBeGreaterThan(Math.max(...breakEvens));
+    }
   });
 });
 

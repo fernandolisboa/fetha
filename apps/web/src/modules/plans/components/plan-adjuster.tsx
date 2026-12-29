@@ -13,7 +13,7 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { exitText } from "@/modules/recipes/client";
 import {
   PayoffChart,
-  portfolioStrings,
+  payoffChartTitle,
   RiskNotice,
   type PayoffStrikeHandle,
 } from "@/modules/portfolio/client";
@@ -380,14 +380,7 @@ export function PlanAdjuster({
       </Panel>
 
       <div className="grid gap-[14px] @min-[60rem]:grid-cols-[minmax(0,1fr)_320px]">
-        <Panel
-          title={
-            pointsNow?.length
-              ? portfolioStrings.builder.payoffChart.pnlWithToday
-              : portfolioStrings.builder.payoffChart.pnl
-          }
-          className="min-w-0"
-        >
+        <Panel title={payoffChartTitle(pointsNow)} className="min-w-0">
           <PayoffChart
             points={previewSource?.payoff ?? plan.payoff}
             pointsNow={pointsNow}

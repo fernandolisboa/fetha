@@ -112,6 +112,12 @@ const labelText = {
   fontFamily: "var(--font-mono)",
 } as const;
 
+export function payoffChartTitle(pointsNow: readonly PayoffPoint[] | null | undefined): string {
+  return (pointsNow?.length ?? 0) > 0
+    ? t.builder.payoffChart.pnlWithToday
+    : t.builder.payoffChart.pnl;
+}
+
 export function Chart({
   width,
   points,
@@ -146,7 +152,7 @@ export function Chart({
   const curve = expiryCurve(plot, [xMin, xMax], extremes);
   const inDomain = ({ value }: PayoffStrikeTick) => value >= xMin && value <= xMax;
   const hasHandles = (handles?.length ?? 0) > 0;
-  const label = plotNow.length > 0 ? t.builder.payoffChart.pnlWithToday : t.builder.payoffChart.pnl;
+  const label = payoffChartTitle(pointsNow);
   const shown = plot
     .map((point, index) => ({ ...point, index }))
     .filter((point) => point.underlying >= xMin && point.underlying <= xMax);

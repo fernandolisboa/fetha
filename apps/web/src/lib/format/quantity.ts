@@ -11,6 +11,6 @@ export function formatQuantity(quantity: number): string {
 
 // "1.000" is a thousand in pt-BR, where `Number` would read one.
 export function parseQuantity(raw: string): number {
-  const digits = raw.replace(/\./g, "").trim();
-  return /^\d+$/.test(digits) ? Number.parseInt(digits, 10) : Number.NaN;
+  const text = raw.trim();
+  return /^(\d+|\d{1,3}(\.\d{3})+)$/.test(text) ? Number(text.replaceAll(".", "")) : Number.NaN;
 }

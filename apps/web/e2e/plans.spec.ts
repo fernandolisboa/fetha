@@ -268,7 +268,7 @@ test("save state follows the plan on screen, a bare plan page asks, and the layo
   const actions = "**/planos/novo*";
   await page.route(actions, (route) => (isServerAction(route) ? route.abort() : route.fallback()));
   await save.click();
-  await expect(page.getByText("Não foi possível salvar o plano; tente de novo.")).toBeVisible();
+  await expect(page.getByText(/^Não deu para confirmar se o plano foi salvo/)).toBeVisible();
   await expect(save).toBeEnabled();
 
   await page.unroute(actions);

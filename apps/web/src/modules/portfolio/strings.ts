@@ -10,6 +10,7 @@ const en = {
     pricing: "Pricing…",
     priceError: "Could not price this operation with the current data.",
     save: "Save operation",
+    saving: "Saving…",
     saved: "Operation saved.",
     saveError: "Could not save this operation.",
     chain: {
@@ -584,6 +585,7 @@ const ptBR = {
     pricing: "Precificando…",
     priceError: "Não foi possível precificar esta operação com os dados atuais.",
     save: "Salvar operação",
+    saving: "Salvando…",
     saved: "Operação salva.",
     saveError: "Não foi possível salvar esta operação.",
     chain: {

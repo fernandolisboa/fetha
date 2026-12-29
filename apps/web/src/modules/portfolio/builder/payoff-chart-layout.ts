@@ -101,9 +101,16 @@ export function focusWindow(
   return [Math.max(first, low - margin), Math.min(last, high + margin)];
 }
 
+// The engine's outermost spot samples (packages/engine price-operation.ts), rounded to a price.
+const SPOT_RANGE = { lower: 0.8, upper: 1.2 };
+const SAMPLE_TOLERANCE = 0.01;
+
 // The price axis: the focused window (or every sample), widened until each break-even and the spot
 // have at least 5% of spot, and 15% of their span, on both sides, so both sides of a crossing of
-// zero are drawn even when the engine's samples stop at it.
+// zero are drawn even when the engine's samples stop at it. It widens past an outermost sample only
+// when that sample is a break-even or the engine's own 0.8x / 1.2x of spot, where the expiry line
+// goes on straight. Past an outermost strike the slope changes and the samples do not say to what,
+// so the axis stops there: the break-even is already inside.
 export function priceDomain(
   samples: readonly Sample[],
   spot: number,
@@ -117,13 +124,21 @@ export function priceDomain(
   const low = Math.min(...marks);
   const high = Math.max(...marks);
   const room = Math.max(spot * 0.05, (high - low) * 0.15);
-  return [Math.max(0, Math.min(from, low - room)), Math.max(to, high + room)];
+  const first = samples[0]?.underlying ?? spot;
+  const last = samples.at(-1)?.underlying ?? spot;
+  const straightPast = (edge: number, factor: number) =>
+    [...breakEvens, spot * factor].some((mark) => Math.abs(edge - mark) < SAMPLE_TOLERANCE);
+  const floor = straightPast(first, SPOT_RANGE.lower) ? 0 : first;
+  const ceiling = straightPast(last, SPOT_RANGE.upper) ? Infinity : last;
+  return [
+    Math.max(floor, Math.min(from, low - room)),
+    Math.min(ceiling, Math.max(to, high + room)),
+  ];
 }
 
-// The expiry payoff is linear past the outermost samples, so the outermost segment is carried to
-// the domain edge. When that sample is a strike far outside 0.8x to 1.2x of spot the slope beyond
-// it is not in the samples; the engine's own maximum gain and loss cap the extension, which holds a
-// spread's flat wing flat. The extended values are drawn and size the y axis, never printed.
+// Carries the outermost segments of the expiry payoff to the edges `priceDomain` allows. The
+// engine's own maximum gain and loss bound them, for a break-even that sits exactly on a strike.
+// The extended values are drawn and size the y axis, never printed.
 export function expiryCurve(
   samples: readonly Sample[],
   [low, high]: readonly [number, number],

@@ -32,7 +32,7 @@ export function SavePlanButton({
   children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
-  const [history, setHistory] = useState(() => emptySaveHistory<Saved, string>());
+  const [history, setHistory] = useState(() => emptySaveHistory<Saved>());
   const view = saveViewFor(history, fingerprint);
 
   function save() {
