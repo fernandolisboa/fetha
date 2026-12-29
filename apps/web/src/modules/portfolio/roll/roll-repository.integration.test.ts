@@ -87,11 +87,21 @@ function shortCallFill(overrides: Partial<NewFill> = {}): NewFill {
 const series: SeriesByHolding = new Map([
   [
     holdingKey(CURRENT_TICKER, CURRENT_EXPIRY),
-    { underlying: UNDERLYING, right: "call", strike: "30.00", expiry: CURRENT_EXPIRY },
+    {
+      underlying: UNDERLYING,
+      right: "call",
+      strike: decimalStringSchema.parse("30.00"),
+      expiry: CURRENT_EXPIRY,
+    },
   ],
   [
     holdingKey(NEXT_TICKER, NEXT_EXPIRY),
-    { underlying: UNDERLYING, right: "call", strike: "30.00", expiry: NEXT_EXPIRY },
+    {
+      underlying: UNDERLYING,
+      right: "call",
+      strike: decimalStringSchema.parse("30.00"),
+      expiry: NEXT_EXPIRY,
+    },
   ],
 ]);
 

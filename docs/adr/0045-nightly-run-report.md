@@ -162,3 +162,11 @@ differed from B3's published ones and were overwritten. The manual trigger logs 
 
 The report gains an optional, nullable `relativeStrength { status, compared, ranked, error }`
 (`ok|deadline|superseded|failed`). The manual trigger logs `failed` as trouble.
+
+## Amendment (2026-12-29, #517)
+
+`radar` gains `unchecked: { reason, recipes, checks }[]`, most checks first: `checks` counts recipe
+and underlying pairs, `recipes` the distinct recipes, both over the underlyings the run read
+(ADR-0066). `sentiment.provider` gains `reasons`, a count per failure or rate limit reason, and
+`sentiment.newsTone` is no longer written (ADR-0065). All three are optional, so stored runs still
+parse, and reasons are codes, never a provider's or the engine's free text.

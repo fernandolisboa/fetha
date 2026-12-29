@@ -64,8 +64,7 @@ const fakeDb = {} as never;
 
 const sentimentOutcome = {
   labels: { status: "off", labelled: 0, rejected: 0, unreadable: 0, retryLater: 0, deferred: 0 },
-  newsTone: { status: "ran", refreshed: 0, failed: 0, deferred: 0 },
-  provider: { status: "off", refreshed: 0, articles: 0, failed: 0, deferred: 0 },
+  provider: { status: "off", refreshed: 0, articles: 0, failed: 0, deferred: 0, reasons: {} },
 };
 
 describe("runNightlyJob", () => {

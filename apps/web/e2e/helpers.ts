@@ -97,3 +97,9 @@ export async function runIngestion(page: Page, session: string): Promise<void> {
     ).toHaveText(new RegExp(`^${source}: (ok|pulada)$`));
   }
 }
+
+// The Carteira's secondary actions sit in the header's "Mais ações" menu.
+export async function chooseFromPortfolioMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}

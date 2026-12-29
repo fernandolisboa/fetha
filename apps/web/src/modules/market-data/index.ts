@@ -33,6 +33,7 @@ export { VOLUME_WINDOW_SESSIONS } from "./volume-window";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
+  cdiPointsInRange,
   firstTradingSession,
   loadMarketView,
   loadMarketViewWithCalendarVersion,
@@ -197,5 +198,6 @@ export {
   distributionsForTickers,
   type CashDistributionRecord,
 } from "./repositories/cash-distribution-repository";
-export { cdiBenchmark, cdiRateAt } from "./cdi-benchmark";
+export { cdiBenchmark, cdiRatesInto } from "./cdi-benchmark";
 export { cdiAnnualRatesForSessions } from "./cdi-curve-query";
+export { latestSeriesByTicker, seriesFactsOf, type OptionSeriesFacts } from "./series-facts";

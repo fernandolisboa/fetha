@@ -2,7 +2,11 @@ import type { Database } from "@/db/client";
 import { postgresErrorOf, safeDbErrorMessage } from "@/db/pg-error";
 import type { IngestionSource } from "./schema";
 
-import { closuresForYear, tradingSessionsForYear } from "./adapters/anbima-calendar/source";
+import {
+  closuresForYear,
+  lastCoveredCalendarYear,
+  tradingSessionsForYear,
+} from "./adapters/anbima-calendar/source";
 import { fetchInstrumentsRegistry } from "./adapters/b3-instruments/fetch";
 import { replayInstrumentsRegistry } from "./adapters/b3-instruments/replay";
 import { SgsNotPublishedError, fetchPtaxSeries, fetchSgsSeries } from "./adapters/bacen-sgs/fetch";
@@ -52,11 +56,19 @@ import {
   sessionsWithStaleIvIndexPoints,
 } from "./repositories/iv-index-repository";
 import { latestMacroPointDate, upsertMacroPoints } from "./repositories/macro-repository";
-import { upsertOptionDailyPrices, upsertOptionSeries } from "./repositories/option-repository";
+import {
+  maxOptionSeriesExpiry,
+  upsertOptionDailyPrices,
+  upsertOptionSeries,
+} from "./repositories/option-repository";
 import { hasListedShares, upsertListedShares } from "./repositories/listed-share-repository";
 import type { ParsedInstrumentsRegistry } from "./adapters/b3-instruments/parser";
 
 const DEFAULT_MAX_DURATION_MS = 300_000;
+// A stalled B3 costs 30 s per session, so up to ten gap sessions would outlast the route: none
+// starts past 25% of maxDurationMs, and the oldest still go first, since evaluation advances in
+// order (ADR-0017).
+const COTAHIST_START_BUDGET_FRACTION = 0.25;
 // The first read of a registry date takes 10-17 s, up to the 45 s timeout, and twenty gap
 // sessions of them would outlast the route: the newest, which tonight's evaluation reads, goes
 // first with no start deadline, and no older one starts past 25% of maxDurationMs (ADR-0017).
@@ -131,6 +143,8 @@ export function isOffCriticalPathSource(source: IngestionSource): boolean {
   return OFF_CRITICAL_PATH.has(source);
 }
 const FIRST_INGESTED_CALENDAR_YEAR = 2024;
+// A wrong expiry in the registry must not load decades of calendar.
+const MAX_CALENDAR_YEARS_AHEAD = 10;
 // The sentinel used when no macro point has ever been ingested for a series
 // is the day *before* the calendar's own coverage starts, not that first day
 // itself: nextDay(sentinel) must land on the first calendar day so it is
@@ -431,13 +445,33 @@ export async function runSessionBoundSource(
   };
 }
 
+export function lastCalendarYear(currentYear: number, furthestExpiry: string | undefined): number {
+  const listed = furthestExpiry === undefined ? currentYear : Number(furthestExpiry.slice(0, 4));
+  return Math.min(
+    Math.max(currentYear + 1, listed),
+    currentYear + MAX_CALENDAR_YEARS_AHEAD,
+    lastCoveredCalendarYear,
+  );
+}
+
 async function runCalendarSources(
   db: Database,
   now: Date,
   maxDurationMs: number,
 ): Promise<SourceOutcome> {
-  const lastYear = now.getUTCFullYear() + 1;
   const outcomes: SourceOutcome[] = [];
+  let furthestExpiry: string | undefined;
+  try {
+    furthestExpiry = await maxOptionSeriesExpiry(db);
+  } catch (error) {
+    outcomes.push({
+      source: "calendar",
+      skipped: false,
+      rowCount: 0,
+      error: `furthest option expiry not read: ${safeDbErrorMessage(error)}`,
+    });
+  }
+  const lastYear = lastCalendarYear(now.getUTCFullYear(), furthestExpiry);
   for (let year = FIRST_INGESTED_CALENDAR_YEAR; year <= lastYear; year += 1) {
     const sessions = tradingSessionsForYear(year);
     const outcome = await runSource(
@@ -501,6 +535,8 @@ export interface IngestOptions {
   // E2E only: replays the instruments registries recorded here instead of fetching the live one.
   instrumentsRecordingsDirectory?: string;
   maxDurationMs?: number;
+  // Overrides `maxDurationMs * COTAHIST_START_BUDGET_FRACTION`: test-only knob.
+  cotahistBudgetMs?: number;
   // Overrides `maxDurationMs * IV_INDEX_START_BUDGET_FRACTION`: test-only
   // knob to force that start deadline to have already elapsed (e.g. `0`)
   // without touching `maxDurationMs` itself, which `reapStaleRunningRuns`
@@ -571,6 +607,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       const optionCount = await upsertOptionDailyPrices(db, session, trading.close, optionRows);
       return candleCount + optionCount;
     },
+    startedAt + (options.cotahistBudgetMs ?? maxDurationMs * COTAHIST_START_BUDGET_FRACTION),
   );
 
   const instrumentsSessions = await resolveSessions("instruments");
@@ -879,6 +916,10 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       try {
         const points = await fetchPtaxSeries(pair, from, session, fetchImpl);
         total += await upsertExchangeRates(db, points);
+        // Bacen can answer with only the days before `session`.
+        if (!points.some((point) => point.date === session)) {
+          notPublished.push(pair);
+        }
       } catch (error) {
         if (!(error instanceof SgsNotPublishedError)) {
           throw error;
@@ -933,9 +974,10 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // cumulative callers (cvm_filings, cvm_fundamentals below). Off the critical path, so a
   // stalled B3 issuer never turns the cron red. `runProventos` itself never advances an
   // issuer's `last_fetched_at` unless its fetch actually succeeded, and throws when every issuer
-  // it attempted failed — which `runSource` then records as `failed`, not `succeeded`, so a
-  // later same-day invocation (the owner's manual trigger) retries those exact issuers; only a
-  // `succeeded` run for the day's key is ever skipped.
+  // it attempted failed — which `runSource` then records as `failed`, not `succeeded` — and
+  // reports `pending` while any issuer is left to ask. A later same-day invocation (the owner's
+  // manual trigger) asks only for the issuers not fetched that day; only a `succeeded` run for the
+  // day's key is ever skipped.
   const proventosMarker = now.toISOString().slice(0, 10);
   const proventosResult = await runSessionBoundSource(
     db,
@@ -948,6 +990,7 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
         options.cashDistributionCandidateTickers ?? [],
         fetchImpl,
         startedAt + maxDurationMs * PROVENTOS_HARD_STOP_FRACTION,
+        now,
       ),
     startedAt + maxDurationMs * PROVENTOS_START_BUDGET_FRACTION,
   );
@@ -996,8 +1039,11 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
   // attempt gaps but failed every one of them must not get this fallback:
   // `okSessions` is empty for the same reason, but reporting latestSession
   // there would claim success for a session ingest() never actually covered.
+  // A requested session that cotahist deferred was not covered, so it is not reported.
+  const requestedSession =
+    cotahistResult.outcome.deferred === undefined ? options.session : undefined;
   const session =
-    options.session ??
+    requestedSession ??
     cotahistResult.okSessions.at(-1) ??
     (cotahistSessions.length === 0 ? await latestSession(db, now) : null);
 

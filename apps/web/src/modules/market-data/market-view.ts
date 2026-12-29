@@ -1,4 +1,3 @@
-import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   exerciseStyleSchema,
@@ -50,7 +49,11 @@ import {
   type CorporateActionFactorRow,
 } from "./repositories/corporate-action-repository";
 import { ivIndexPointsInRange } from "./repositories/iv-index-repository";
-import { latestMacroPointAtOrBefore, macroPointsInRange } from "./repositories/macro-repository";
+import {
+  latestMacroPointAtOrBefore,
+  macroPointsInRange,
+  macroSeriesPointsInRange,
+} from "./repositories/macro-repository";
 import {
   DEFAULT_OPTION_CHAIN_TICKER_CAP,
   DEFAULT_OPTION_PRICE_ROW_CAP,
@@ -62,6 +65,7 @@ import {
   optionSeriesInWindow,
   type OptionSeriesEpochRow,
 } from "./repositories/option-repository";
+import { isEarlierOnExactTie } from "./series-facts";
 
 const CANDLE_WINDOW_SESSIONS = 30;
 const CALENDAR_WINDOW_SESSIONS = 30;
@@ -353,12 +357,7 @@ export async function loadMarketViewWithCalendarVersion(
     seenMacroKeys.add(key);
     return true;
   });
-  const macro: MacroPoint[] = dedupedMacroRows.map((row) => ({
-    series: macroSeriesKindSchema.parse(row.series),
-    date: sessionDateSchema.parse(row.date),
-    asOf: instantSchema.parse(row.asOf.toISOString()),
-    annualRate: toDecimal(row.annualRate),
-  }));
+  const macro: MacroPoint[] = dedupedMacroRows.map(toEngineMacroPoint);
 
   const optionSeriesView: OptionSeries[] = wantOptionSeries
     ? seriesRows.map((row) => ({
@@ -454,6 +453,31 @@ export async function loadMarketViewWithCalendarVersion(
   };
 }
 
+function toEngineMacroPoint(row: {
+  series: string;
+  date: string;
+  asOf: Date;
+  annualRate: string;
+}): MacroPoint {
+  return {
+    series: macroSeriesKindSchema.parse(row.series),
+    date: sessionDateSchema.parse(row.date),
+    asOf: instantSchema.parse(row.asOf.toISOString()),
+    annualRate: toDecimal(row.annualRate),
+  };
+}
+
+// Every CDI point dated in [fromDate, toDate]. Unlike a market view's `macro`, two points sharing
+// an `asOf` are both kept: CDI accrues on every bank day, including those B3 stays closed on.
+export async function cdiPointsInRange(
+  db: Database,
+  fromDate: string,
+  toDate: string,
+): Promise<MacroPoint[]> {
+  const rows = await macroSeriesPointsInRange(db, "cdi", fromDate, toDate);
+  return rows.map(toEngineMacroPoint);
+}
+
 // The engine-shaped session for one calendar date, the only cross-module
 // exposure of the trading calendar (CLAUDE.md "validation at the edges"):
 // callers outside market-data get `TradingSession`, never the raw
@@ -512,20 +536,6 @@ export async function previousTradingSession(
 export async function calendarUpTo(db: Database, at: Date): Promise<TradingSession[]> {
   const rows = await sessionsUpTo(db, at);
   return rows.map(toTradingSession);
-}
-
-type SeriesRow = { strike: string; expiry: string; right: string; ticker: string };
-
-// A true (ticker, asOf) duplicate must resolve to the same row regardless of query order.
-// Mirrors the engine's own tie-break (packages/engine/src/internal/resolve-series.ts,
-// `isEarlierOnExactTie`, ADR-0013's #21 addendum) so the collapsed chain the market view
-// exposes and the series `priceOperation` actually prices agree.
-function isEarlierOnExactTie(a: SeriesRow, b: SeriesRow): boolean {
-  const strikeCompare = new Decimal(a.strike).cmp(new Decimal(b.strike));
-  if (strikeCompare !== 0) return strikeCompare < 0;
-  if (a.expiry !== b.expiry) return a.expiry < b.expiry;
-  if (a.right !== b.right) return a.right < b.right;
-  return a.ticker < b.ticker;
 }
 
 export function latestSeriesRowByTicker(

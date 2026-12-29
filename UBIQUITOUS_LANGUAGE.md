@@ -133,12 +133,6 @@ filing ends labelled, rejected (the reply broke the contract) or unreadable, and
 never rewritten.
 _Avoid_: sentiment score, rating, AI opinion
 
-**News tone**:
-GDELT's average tone of the Portuguese-language news matching a company's name or tickers, per
-day, with the day's article count (ADR-0065). Experimental; the 30-day figure is weighted by
-articles.
-_Avoid_: sentiment index, buzz
-
 **Option series**:
 One listed option contract on an underlying: call or put, strike, expiry, exercise style. B3
 reuses a ticker across listing cycles (ADR-0017), so a lookup by ticker alone (the Ctrl K search
@@ -584,9 +578,16 @@ _Avoid_: order, trade alert, trigger
 
 **Held operation**:
 An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
-has not closed, as the user sees it in `/carteira`: its legs at average cost and the fills behind them. The one kind of operation a
+has not closed, as the user sees it in `/carteira` and on its own page: its legs at average cost and the fills behind them. The one kind of operation a
 hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held.
 _Avoid_: position (one instrument only), open trade
+
+**Realized result** (resultado realizado):
+The net cash of the fills of an operation no longer open, costs included and distributions not.
+There is none while shares the operation delivered are outside it, or while a corporate action
+left its quantities impossible to adjust with stock involved. Not the realized P&L of a scored
+decision, nor the roll chain's monthly net.
+_Avoid_: profit, closed P&L
 
 **Roll**:
 Closing a held operation's option legs and opening a new operation at the next monthly expiry's

@@ -188,7 +188,10 @@ describe("rollAgendaFor", () => {
     const [opened] = await repository.listFills();
     if (!opened) throw new Error("fixture setup failed");
     const series: SeriesByHolding = new Map([
-      [holdingKey(ticker, EXPIRY), { underlying, right: "call", strike: "30.00", expiry: EXPIRY }],
+      [
+        holdingKey(ticker, EXPIRY),
+        { underlying, right: "call", strike: decimalStringSchema.parse("30.00"), expiry: EXPIRY },
+      ],
     ]);
     const plan: PlanFromFills = (fills) => planOperation(fills, series);
     const grouped = await repository.group(null, [opened.id], plan);
@@ -221,7 +224,12 @@ describe("rollAgendaFor", () => {
     const series: SeriesByHolding = new Map([
       [
         holdingKey(ticker, EXPIRY_PAST_TRIGGER),
-        { underlying, right: "call", strike: "30.00", expiry: EXPIRY_PAST_TRIGGER },
+        {
+          underlying,
+          right: "call",
+          strike: decimalStringSchema.parse("30.00"),
+          expiry: EXPIRY_PAST_TRIGGER,
+        },
       ],
     ]);
     const plan: PlanFromFills = (fills) => planOperation(fills, series);
@@ -255,7 +263,10 @@ describe("rollAgendaFor isolation", () => {
     const [opened] = await repositoryA.listFills();
     if (!opened) throw new Error("fixture setup failed");
     const series: SeriesByHolding = new Map([
-      [holdingKey(ticker, EXPIRY), { underlying, right: "call", strike: "30.00", expiry: EXPIRY }],
+      [
+        holdingKey(ticker, EXPIRY),
+        { underlying, right: "call", strike: decimalStringSchema.parse("30.00"), expiry: EXPIRY },
+      ],
     ]);
     const plan: PlanFromFills = (fills) => planOperation(fills, series);
     const grouped = await repositoryA.group(null, [opened.id], plan);

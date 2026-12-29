@@ -86,11 +86,7 @@ function hasUnsurfacedTrouble(outcome: Awaited<ReturnType<typeof runNightlyJobRe
     return true;
   }
   const { sentiment } = outcome;
-  if (
-    sentiment.labels.status === "failed" ||
-    sentiment.newsTone.status === "failed" ||
-    sentiment.provider.status === "failed"
-  ) {
+  if (sentiment.labels.status === "failed" || sentiment.provider.status === "failed") {
     return true;
   }
   if (

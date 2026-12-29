@@ -307,3 +307,26 @@ request.
 
 The nightly job now computes the older `iv_index` sessions after sentiment, in the time left before
 the job's deadline (ADR-0054).
+
+## Addendum (2026-12-29, #517): GDELT is retired, and news failures keep their reason
+
+**Evidence.** 233 production runs from 2026-10-14 to 2026-12-29 refreshed 1 company's news tone
+and failed 1,261 times; 168 runs ended rate limited. From a cloud container on 2026-12-29 the first
+request got a 429 and the next 7 of 7 were reset during the TLS handshake after about 18.7 s,
+spaced 12 s apart and with a 70 s timeout, so neither a longer timeout nor wider spacing helps.
+This was not measured from inside a Vercel function; it is consistent with the production counts.
+The fallback foreseen under Consequences (fewer companies per run) would not have helped.
+
+**Decision.** GDELT is retired: its adapter, the nightly news-tone step, the panel's tone section
+and the tone facts of the chat tool and of an AI research are removed. `research@1` still names
+`newsTone`, so the fact is sent as null and the prompt is unchanged. The `news_tone_points` table,
+its rows and the `gdelt` value of `sentiment_fetches.source` stay, since dropping stored data needs
+the owner's approval. A nightly report's `sentiment.newsTone` is optional: stored runs have it and
+new ones do not. Where this ADR says otherwise about GDELT or the news tone, this addendum wins.
+
+**Failure reasons.** `sentiment_fetches.reason` (migration 0080) stores why a request failed, null
+when it succeeded: `timeout`, `network`, `not_json`, `unexpected_shape`, `http_<status>`, or the
+provider's own error code when it matches `^[a-z0-9_]{1,40}$`. The provider's free text is never
+stored. The nightly report's `sentiment.provider.reasons` counts them, rate limited answers
+included; that count is the lasting record, since the request ledger is deleted after 24 hours and
+a rate limited ticker records no fetch and stays due.

@@ -8,6 +8,10 @@ import { buildTradingSessions, holidaysForYear, parseHolidaysFile } from "./pars
 // fetch at ingestion time.
 const holidays = parseHolidaysFile(holidaysFile);
 
+export const lastCoveredCalendarYear = Math.max(
+  ...holidays.map((holiday) => Number(holiday.date.slice(0, 4))),
+);
+
 export function closuresForYear(year: number): string[] {
   return holidaysForYear(holidays, year);
 }

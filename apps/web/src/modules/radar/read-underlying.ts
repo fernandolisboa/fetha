@@ -1,5 +1,6 @@
 import {
   conditionIndicators,
+  decimalStringSchema,
   indicatorSpecKey,
   type Centavos,
   type ExpirySelection,
@@ -16,6 +17,7 @@ import {
   type AssetReading,
   type EngineErrorCode,
   type EvaluationOutcome,
+  type EvaluationReason,
   type EvaluationRecord,
   type IndicatorSeries,
   type MarketView,
@@ -28,6 +30,7 @@ import { lotLegsOf, type LotLeg } from "./lot-legs";
 import { type RadarFacts, type RadarLeg } from "./match";
 import { recipeStructure } from "./recipe-structure";
 import { SUGGESTION_LOT, suggestionFrom, type SuggestionDraft } from "./suggestion";
+import type { UncheckedReason, UncheckedRecipe } from "./unchecked";
 
 export interface RadarMatch {
   recipeId: string;
@@ -37,7 +40,8 @@ export interface RadarMatch {
 }
 
 export type UnderlyingRead =
-  { ok: true; reading: AssetReading; matches: RadarMatch[] } | { ok: false; code: EngineErrorCode };
+  | { ok: true; reading: AssetReading; matches: RadarMatch[]; unchecked: UncheckedRecipe[] }
+  | { ok: false; code: EngineErrorCode };
 
 // The outcomes ADR-0014 (Q45) records only after the entry condition held: the radar has no
 // capital to size against, so `unsizeable` (no_declared_capital) is the usual one.
@@ -123,16 +127,21 @@ export function entryStateOf({
   return outcome === "conditions_not_met" ? "conditions_not_met" : "not_evaluable";
 }
 
-// The recipe's entry condition for `ticker` at `at`, exactly as the engine evaluates the recipe
-// as a strategy.
-export async function recipeEntryState({
+type EntryCheck =
+  | { state: "held" | "conditions_not_met" }
+  | {
+      state: "not_evaluable";
+      reason: EvaluationReason | `engine_error:${EngineErrorCode}` | "unresolved_recipe";
+    };
+
+async function checkEntry({
   recipe,
   view,
   ticker,
   at,
-}: RecipeEvaluationInput): Promise<EntryState> {
+}: RecipeEvaluationInput): Promise<EntryCheck> {
   const resolved = resolveRecipe(recipe);
-  if (!resolved) return "not_evaluable";
+  if (!resolved) return { state: "not_evaluable", reason: "unresolved_recipe" };
   const evaluation = await engine.evaluateStrategy({
     view,
     strategy: {
@@ -143,9 +152,65 @@ export async function recipeEntryState({
     instruments: [ticker],
     at,
   });
-  if (!evaluation.ok) return "not_evaluable";
+  if (!evaluation.ok) {
+    return { state: "not_evaluable", reason: `engine_error:${evaluation.error.code}` };
+  }
   const record = evaluation.value.evaluations.findLast((entry) => entry.ticker === ticker);
-  return record ? entryStateOf(record) : "not_evaluable";
+  if (!record) return { state: "not_evaluable", reason: "no_candles" };
+  const state = entryStateOf(record);
+  return state === "not_evaluable" ? { state, reason: record.reason } : { state };
+}
+
+// The recipe's entry condition for `ticker` at `at`, exactly as the engine evaluates the recipe
+// as a strategy.
+export async function recipeEntryState(input: RecipeEvaluationInput): Promise<EntryState> {
+  return (await checkEntry(input)).state;
+}
+
+// Below any value an indicator takes, so the probe's verdict is never "true": it is "unknown"
+// exactly when the engine has no value for the indicator.
+const UNREACHABLE_LOW = decimalStringSchema.parse("-1000000000000");
+
+// `engine.indicators` computes over positions, while evaluation also blanks a window with a missing
+// session (docs/adr/0050, 0051), so only an evaluation can say which value it lacked.
+async function lacksValue(
+  input: RecipeEvaluationInput,
+  indicator: IndicatorSpec,
+): Promise<boolean> {
+  const probe = await checkEntry({
+    ...input,
+    recipe: {
+      ...input.recipe,
+      definition: {
+        ...input.recipe.definition,
+        entry: {
+          kind: "compare",
+          left: { kind: "indicator", indicator },
+          comparator: "<",
+          right: { kind: "constant", value: UNREACHABLE_LOW },
+        },
+      },
+    },
+  });
+  return probe.state === "not_evaluable" && probe.reason === "entry_condition_warmup";
+}
+
+// `entry_condition_warmup` is the engine's one reason for any value it lacks, so it is narrowed to
+// the entry indicators it has no value for. `probes` holds what one underlying already answered.
+export async function uncheckedReasons(
+  input: RecipeEvaluationInput,
+  reason: Extract<EntryCheck, { state: "not_evaluable" }>["reason"],
+  probes = new Map<string, Promise<boolean>>(),
+): Promise<UncheckedReason[]> {
+  if (reason !== "entry_condition_warmup") return [reason];
+  const missing = new Set<UncheckedReason>();
+  for (const indicator of entrySpecs(input.recipe)) {
+    const key = indicatorSpecKey(indicator);
+    const probe = probes.get(key) ?? lacksValue(input, indicator);
+    probes.set(key, probe);
+    if (await probe) missing.add(`missing:${indicator.kind}`);
+  }
+  return missing.size > 0 ? [...missing] : [reason];
 }
 
 export interface PricedLot {
@@ -212,7 +277,6 @@ async function matchRecipe(
   input: RecipeEvaluationInput,
   series: IndicatorSeries,
 ): Promise<RadarMatch | null> {
-  if ((await recipeEntryState(input)) !== "held") return null;
   const lot = await priceRecipeLot(input);
   if (!lot) return null;
   const facts = factsFor(input.recipe, series);
@@ -252,7 +316,8 @@ export async function recipeReadings(
 }
 
 // One underlying at one closed session: its asset reading and every recipe whose entry
-// condition held there and whose legs resolve to listed series. Everything is the engine's.
+// condition held there and whose legs resolve to listed series, and every recipe whose condition
+// could not be checked. Everything is the engine's.
 export async function readUnderlying(
   view: MarketView,
   ticker: Ticker,
@@ -262,9 +327,18 @@ export async function readUnderlying(
   if (!read.ok) return read;
 
   const matches: RadarMatch[] = [];
+  const unchecked: UncheckedRecipe[] = [];
+  const probes = new Map<string, Promise<boolean>>();
   for (const recipe of recipes) {
-    const match = await matchRecipe({ recipe, view, ticker, at }, read.series);
-    if (match) matches.push(match);
+    const input = { recipe, view, ticker, at };
+    const check = await checkEntry(input);
+    if (check.state === "not_evaluable") {
+      const reasons = await uncheckedReasons(input, check.reason, probes);
+      unchecked.push({ recipeId: recipe.id, reasons });
+    } else if (check.state === "held") {
+      const match = await matchRecipe(input, read.series);
+      if (match) matches.push(match);
+    }
   }
-  return { ok: true, reading: read.reading, matches };
+  return { ok: true, reading: read.reading, matches, unchecked };
 }

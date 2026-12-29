@@ -1,7 +1,7 @@
 import { pipeline } from "node:stream/promises";
 import { createInflateRaw } from "node:zlib";
 
-import { CotahistFetchError, decodeLine } from "./fetch";
+import { CotahistFetchError, decodeLine, downloadFailure } from "./fetch";
 import { cashQuotationSession, isTrailerLine } from "./parser";
 
 // ZIP local file header (PKWARE APPNOTE 4.3.7).
@@ -10,6 +10,8 @@ const LOCAL_HEADER_BYTES = 30;
 const DEFLATE_METHOD = 8;
 const NEWLINE = 0x0a;
 const CARRIAGE_RETURN = 0x0d;
+// Hand-started only, and the clock also covers the caller-paced parsing of some 80 MB.
+const YEARLY_TIMEOUT_MS = 600_000;
 
 export function cotahistYearlyFileUrl(year: number): string {
   return `https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${String(year)}.ZIP`;
@@ -46,12 +48,13 @@ async function* deflateDataOfFirstEntry(
   }
 }
 
-export async function fetchCashLinesBySession(
+async function readCashLines(
   year: number,
   range: { from: string; to: string },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch,
+  signal: AbortSignal,
 ): Promise<Map<string, string[]>> {
-  const response = await fetchImpl(cotahistYearlyFileUrl(year));
+  const response = await fetchImpl(cotahistYearlyFileUrl(year), { signal });
   if (!response.ok || !response.body) {
     throw new CotahistFetchError(`COTAHIST fetch failed for ${String(year)}`, response.status);
   }
@@ -106,4 +109,17 @@ export async function fetchCashLinesBySession(
     throw new CotahistFetchError(`COTAHIST file for ${String(year)} is incomplete`);
   }
   return bySession;
+}
+
+export async function fetchCashLinesBySession(
+  year: number,
+  range: { from: string; to: string },
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs = YEARLY_TIMEOUT_MS,
+): Promise<Map<string, string[]>> {
+  try {
+    return await readCashLines(year, range, fetchImpl, AbortSignal.timeout(timeoutMs));
+  } catch (error) {
+    throw downloadFailure(error, String(year));
+  }
 }

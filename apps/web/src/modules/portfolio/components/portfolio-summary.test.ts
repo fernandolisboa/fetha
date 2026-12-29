@@ -18,6 +18,8 @@ function model(overrides: Record<string, unknown> = {}): PortfolioReadModel {
     pendingSettlements: [],
     operations: [],
     fills: [],
+    positions: [],
+    distributions: [],
     ...overrides,
   } as unknown as PortfolioReadModel;
 }

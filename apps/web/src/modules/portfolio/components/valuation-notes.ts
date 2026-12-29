@@ -1,5 +1,6 @@
-import type { Note, PortfolioValuation } from "@fetha/engine";
+import type { Note, OperationValuation, PortfolioValuation } from "@fetha/engine";
 
+import { DISPLAYED_NOTE_CODES } from "../builder/displayed-notes";
 import { t } from "../strings";
 
 const labels = t.dashboard.valuationNotes;
@@ -35,4 +36,11 @@ function sentence(note: Note, valuation: PortfolioValuation): string {
 
 export function valuationNotes(valuation: PortfolioValuation): string[] {
   return [...new Set(valuation.notes.map((note) => sentence(note, valuation)))];
+}
+
+// One operation's page names the real reason, in the builder's own words.
+export function operationNotes({ pricing }: OperationValuation): string[] {
+  return DISPLAYED_NOTE_CODES.filter((code) =>
+    pricing.notes.some((note) => note.code === code),
+  ).map((code) => t.builder.notes[code]);
 }

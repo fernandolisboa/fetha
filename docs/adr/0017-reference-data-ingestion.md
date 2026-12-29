@@ -750,3 +750,15 @@ point for one older than the calendar and failed the source, on every run from t
 the session before the first missing day. The guard is unchanged: a point older than the calendar itself still fails.
 A CDI of such a day becomes visible at the next session's open, like any other. When
 Bacen answers with such a day's CDI but not the session's own, the session stays `pending` and the next run asks again.
+
+## Addendum: a COTAHIST timeout and start deadline, and how far the calendar reaches (2026-12-29, #517)
+
+The daily COTAHIST download times out at 30 s, body included, and the hand-started yearly one at 10 minutes, parsing included. A timeout
+or a network failure is reported naming the session (or year) and which of the two it was. No `cotahist` session
+starts past 25% of `maxDurationMs`; the oldest still go first, since evaluation advances in order, and the deferred
+ones stay gaps. A run whose sessions were all deferred reports none, even when one was asked for.
+
+The calendar is loaded through the later of next year and the year of the furthest listed option expiry, at most ten
+years ahead (a wrong expiry must not load decades) and never past the ANBIMA file. A failed read of that expiry is
+reported on `calendar` and the run loads through next year. The registry is read after the calendar, so a newly
+listed expiry is reached the next run.

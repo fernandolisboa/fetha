@@ -12,12 +12,14 @@ export function StatBlock({
   sub,
   className,
   valueClassName,
+  valueColor,
 }: {
   label: string;
   value: string;
   sub?: string;
   className?: string;
   valueClassName?: string;
+  valueColor?: string;
 }) {
   return (
     <div
@@ -27,7 +29,12 @@ export function StatBlock({
       )}
     >
       <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
-      <p className={cn("font-mono text-[18px] tabular-nums", valueClassName)}>{value}</p>
+      <p
+        className={cn("font-mono text-[18px] tabular-nums", valueClassName)}
+        style={{ color: valueColor }}
+      >
+        {value}
+      </p>
       {sub && <p className="text-muted-foreground text-[12px]">{sub}</p>}
     </div>
   );

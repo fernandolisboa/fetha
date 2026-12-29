@@ -1,64 +1,64 @@
 import { Decimal } from "decimal.js";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
-import type { MarketView, TradingSession } from "@fetha/engine";
+import type { MacroPoint, TradingSession } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
 
-// docs/adr/0092 "Benchmarks": CDI is quoted per business day on a 252-session year.
-const SESSIONS_PER_YEAR = 252;
+import { bankDaysWithoutSession } from "./adapters/anbima-calendar/parser";
 
-type MacroPoint = MarketView["macro"][number];
+// docs/adr/0092 "Benchmarks": CDI is quoted per bank day on a 252-day year.
+const BANK_DAYS_PER_YEAR = 252;
 
-// The rate that accrues into `session` is the one dated the session before, which SGS publishes
-// by `session`'s close. Any other visible point would carry a stale rate, so none is used.
-export function cdiRateAt(
-  macro: readonly MacroPoint[],
+// The rates accruing into `session` are those of every bank day from the session before up to it,
+// which SGS publishes by `session`'s close. With one of them missing the line would be silently
+// under-accrued, so none is returned.
+export function cdiRatesInto(
+  cdiPoints: readonly MacroPoint[],
   session: TradingSession,
   previous: TradingSession | undefined,
-): DecimalString | null {
-  let latest: MacroPoint | null = null;
-  for (const point of macro) {
-    if (point.series !== "cdi" || point.date !== previous?.date) continue;
-    if (!isAtOrBefore(point.asOf, session.close)) continue;
-    if (latest === null || !isAtOrBefore(point.asOf, latest.asOf)) latest = point;
-  }
-  return latest?.annualRate ?? null;
+): DecimalString[] | null {
+  if (!previous) return null;
+  const points = cdiPoints.filter(
+    (point) =>
+      point.date >= previous.date &&
+      point.date < session.date &&
+      isAtOrBefore(point.asOf, session.close),
+  );
+  const dates = new Set<string>(points.map((point) => point.date));
+  const required = [previous.date, ...bankDaysWithoutSession(previous.date, session.date)];
+  if (!required.every((date) => dates.has(date))) return null;
+  return points.map((point) => point.annualRate);
 }
 
 export function cdiRatesForSessions(
-  macro: readonly MacroPoint[],
+  cdiPoints: readonly MacroPoint[],
   calendar: readonly TradingSession[],
   sessions: readonly SessionDate[],
-): (DecimalString | null)[] {
-  const byDate = new Map<string, MacroPoint[]>();
-  for (const point of macro) {
-    const list = byDate.get(point.date);
-    if (list) list.push(point);
-    else byDate.set(point.date, [point]);
-  }
+): (DecimalString[] | null)[] {
   const indexOf = new Map(calendar.map((session, index) => [session.date, index]));
   return sessions.map((date) => {
     const index = indexOf.get(date);
-    if (index === undefined) return null;
-    const session = calendar[index];
-    const previous = calendar[index - 1];
-    if (!session || !previous) return null;
-    return cdiRateAt(byDate.get(previous.date) ?? [], session, previous);
+    const session = index === undefined ? undefined : calendar[index];
+    if (index === undefined || !session) return null;
+    return cdiRatesInto(cdiPoints, session, calendar[index - 1]);
   });
 }
 
-// `annualRates[i]` is the CDI annual rate (a fraction) visible at session i's close. The first
-// session is the starting point, so its own rate never accrues.
+// `accruals[i]` holds the CDI annual rates (fractions) of the bank days that accrue into session
+// i, or null when one of them is not visible at its close. The first session is the starting
+// point, so its own entry never accrues.
 export function cdiBenchmark(
   startEquity: number,
-  annualRates: readonly (DecimalString | null)[],
+  accruals: readonly (readonly DecimalString[] | null)[],
 ): number[] | null {
   let value = new Decimal(startEquity);
   const values: number[] = [];
-  for (const [index, rate] of annualRates.entries()) {
+  for (const [index, rates] of accruals.entries()) {
     if (index > 0) {
-      if (rate === null) return null;
-      value = value.mul(new Decimal(1).add(rate).pow(new Decimal(1).div(SESSIONS_PER_YEAR)));
+      if (rates === null) return null;
+      for (const rate of rates) {
+        value = value.mul(new Decimal(1).add(rate).pow(new Decimal(1).div(BANK_DAYS_PER_YEAR)));
+      }
     }
     values.push(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber());
   }

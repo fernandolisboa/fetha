@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { calendarMarkerSession, dayOffsetForClosures, resolveSgsFromDate } from "./ingest";
+import {
+  calendarMarkerSession,
+  dayOffsetForClosures,
+  lastCalendarYear,
+  resolveSgsFromDate,
+} from "./ingest";
 
 describe("calendarMarkerSession", () => {
   it("returns a valid calendar date within the requested year", () => {
@@ -48,5 +53,18 @@ describe("resolveSgsFromDate", () => {
 
   it("resumes the day after the latest ingested macro point", () => {
     expect(resolveSgsFromDate("2026-06-14")).toBe("2026-06-15");
+  });
+});
+
+describe("lastCalendarYear", () => {
+  it("is next year, the furthest listed expiry or the cap of ten years ahead", () => {
+    expect(lastCalendarYear(2026, undefined)).toBe(2027);
+    expect(lastCalendarYear(2026, "2026-03-20")).toBe(2027);
+    expect(lastCalendarYear(2026, "2028-01-21")).toBe(2028);
+    expect(lastCalendarYear(2026, "2099-01-16")).toBe(2036);
+  });
+
+  it("never passes the last year of the ANBIMA file", () => {
+    expect(lastCalendarYear(2095, "2105-01-16")).toBe(2099);
   });
 });

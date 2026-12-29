@@ -1,6 +1,7 @@
 import { formatQuantity } from "@/lib/format/quantity";
 
 const en = {
+  tabs: { positions: "Positions and operations", target: "Target portfolio" },
   chip: { noRiskProfile: "no risk profile" },
   builder: {
     overline: "New operation",
@@ -147,6 +148,18 @@ const en = {
     importSpreadsheet: "Import B3 spreadsheet",
     importCashSpreadsheet: "Import proventos",
     recordFill: "Record fill",
+    moreActions: "More actions",
+    emptyState: {
+      realTitle: "Your portfolio is empty",
+      realSentence:
+        "Record a fill or import the B3 spreadsheet to see positions, results and risk here.",
+      paperHint: "A paper portfolio lets you train with no real money.",
+      paperTitle: "No operations in this paper portfolio",
+      paperSentence:
+        "Record a fill or simulate in the past to see positions, results and risk here.",
+      archivedTitle: "No operations in this paper portfolio",
+      archivedSentence: "It is archived, so it takes no new fills.",
+    },
     stats: {
       equity: "Equity",
       cash: "Cash",
@@ -169,7 +182,6 @@ const en = {
     },
     positions: {
       title: "Positions",
-      empty: "Positions appear here once you record or import fills.",
       instrument: "Instrument",
       type: "Type",
       quantity: "Quantity",
@@ -565,6 +577,37 @@ const en = {
     },
   },
   retroactive: "Backdated",
+  operationPage: {
+    opened: (date: string) => `opened on ${date}`,
+    expires: (date: string) => `expires on ${date}`,
+    expiry: (date: string) => `expiry ${date}`,
+    sessionsLeft: (count: number) =>
+      count === 0 ? "today" : count === 1 ? "1 session" : `${String(count)} sessions`,
+    closed: (date: string) => `closed on ${date}`,
+    legs: "Legs",
+    columns: {
+      side: "Side",
+      quantity: "Quantity",
+      instrument: "Instrument",
+      type: "Type",
+      strike: "Strike",
+      expiry: "Expiry",
+      entryPrice: "Entry price",
+      price: "Current price",
+      delta: "Delta",
+      impliedVolatility: "IV",
+    },
+    adjustedEntry:
+      "A split, reverse split or bonus changed this operation: entry prices are shown as recorded, quantities as of today.",
+    payoff: "At expiry",
+    result: "Result",
+    unrealized: "Unrealized result",
+    realized: "Realized result",
+    realizedNote: "Fills and costs only; distributions and income tax are not included.",
+    sharesRemain:
+      "Shares from this operation remain, and its result depends on their sale, which is not part of it.",
+    greeks: "Greeks",
+  },
   list: {
     title: "Contemplated operations",
     newOperation: "New operation",
@@ -598,6 +641,7 @@ const en = {
 };
 
 const ptBR = {
+  tabs: { positions: "Posições e operações", target: "Carteira-alvo" },
   chip: { noRiskProfile: "sem perfil de risco" },
   builder: {
     overline: "Nova operação",
@@ -745,6 +789,18 @@ const ptBR = {
     importSpreadsheet: "Importar planilha da B3",
     importCashSpreadsheet: "Importar proventos",
     recordFill: "Registrar execução",
+    moreActions: "Mais ações",
+    emptyState: {
+      realTitle: "Sua carteira está vazia",
+      realSentence:
+        "Registre uma execução ou importe a planilha da B3 para ver aqui posições, resultados e risco.",
+      paperHint: "Na carteira simulada você treina sem dinheiro de verdade.",
+      paperTitle: "Nenhuma operação nesta carteira simulada",
+      paperSentence:
+        "Registre uma execução ou simule no passado para ver aqui posições, resultados e risco.",
+      archivedTitle: "Nenhuma operação nesta carteira simulada",
+      archivedSentence: "Ela está arquivada e não recebe novas execuções.",
+    },
     stats: {
       equity: "Patrimônio",
       cash: "Caixa",
@@ -768,7 +824,6 @@ const ptBR = {
     },
     positions: {
       title: "Posições",
-      empty: "As posições aparecem aqui depois que você registrar ou importar execuções.",
       instrument: "Ativo",
       type: "Tipo",
       quantity: "Quantidade",
@@ -1171,6 +1226,37 @@ const ptBR = {
     },
   },
   retroactive: "Retroativa",
+  operationPage: {
+    opened: (date: string) => `aberta em ${date}`,
+    expires: (date: string) => `vence em ${date}`,
+    expiry: (date: string) => `vencimento ${date}`,
+    sessionsLeft: (count: number) =>
+      count === 0 ? "hoje" : count === 1 ? "1 sessão" : `${String(count)} sessões`,
+    closed: (date: string) => `encerrada em ${date}`,
+    legs: "Pernas",
+    columns: {
+      side: "Lado",
+      quantity: "Quantidade",
+      instrument: "Ativo",
+      type: "Tipo",
+      strike: "Strike",
+      expiry: "Vencimento",
+      entryPrice: "Preço de entrada",
+      price: "Preço atual",
+      delta: "Delta",
+      impliedVolatility: "Vol. implícita",
+    },
+    adjustedEntry:
+      "Um desdobramento, grupamento ou bonificação mudou esta operação: os preços de entrada aparecem como foram registrados e as quantidades, como estão hoje.",
+    payoff: "No vencimento",
+    result: "Resultado",
+    unrealized: "Resultado não realizado",
+    realized: "Resultado realizado",
+    realizedNote: "Considera só execuções e custos, sem proventos nem IR.",
+    sharesRemain:
+      "Restaram ações desta operação, e o resultado dela depende da venda delas, que não faz parte da operação.",
+    greeks: "Gregas",
+  },
   list: {
     title: "Operações contempladas",
     newOperation: "Nova operação",

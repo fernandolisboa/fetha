@@ -9,14 +9,12 @@ import {
   newsSentimentProviderFromEnv,
   type NewsSentimentProvider,
 } from "./news-sentiment-provider";
-import { refreshNewsTone, type NewsToneOutcome } from "./news-tone-job";
 import { refreshProviderArticles, type ProviderArticlesOutcome } from "./provider-articles-job";
 import { readSentimentSettings } from "./settings";
 import { sentimentUniverse, type SentimentUniverse } from "./universe";
 
 export interface SentimentJobOutcome {
   labels: LabelFilingsOutcome;
-  newsTone: NewsToneOutcome;
   provider: ProviderArticlesOutcome;
 }
 
@@ -37,13 +35,13 @@ const failedLabels: LabelFilingsOutcome = {
   retryLater: 0,
   deferred: 0,
 };
-const failedNewsTone: NewsToneOutcome = { status: "failed", refreshed: 0, failed: 0, deferred: 0 };
 const failedProvider: ProviderArticlesOutcome = {
   status: "failed",
   refreshed: 0,
   articles: 0,
   failed: 0,
   deferred: 0,
+  reasons: {},
 };
 
 function logFailure(step: string, error: unknown): void {
@@ -63,9 +61,9 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// The nightly sentiment step (docs/adr/0065): labels, GDELT tone and the
-// paid provider talk to three different hosts with their own spacing, so
-// they run side by side under the run's deadline. Each one's failure is
+// The nightly sentiment step (docs/adr/0065): labels and the paid provider
+// talk to different hosts with their own spacing, so they run side by side
+// under the run's deadline. Each one's failure is
 // reported alongside the others, never thrown into the nightly run.
 export async function runSentimentJob(
   db: Database,
@@ -98,10 +96,10 @@ export async function runSentimentJob(
     universe = await sentimentUniverse(db);
   } catch (error) {
     logFailure("universe", error);
-    return { labels: failedLabels, newsTone: failedNewsTone, provider: failedProvider };
+    return { labels: failedLabels, provider: failedProvider };
   }
   const { deadlineAt } = options;
-  const [labels, newsTone, providerOutcome] = await Promise.all([
+  const [labels, providerOutcome] = await Promise.all([
     guarded(
       "labels",
       () =>
@@ -119,12 +117,6 @@ export async function runSentimentJob(
       failedLabels,
     ),
     guarded(
-      "news tone",
-      () =>
-        refreshNewsTone(db, { companies: universe.companies, fetchImpl, now, deadlineAt, sleep }),
-      failedNewsTone,
-    ),
-    guarded(
       "provider",
       () =>
         refreshProviderArticles(db, {
@@ -137,5 +129,5 @@ export async function runSentimentJob(
       failedProvider,
     ),
   ]);
-  return { labels, newsTone, provider: providerOutcome };
+  return { labels, provider: providerOutcome };
 }

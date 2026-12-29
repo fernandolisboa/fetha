@@ -38,7 +38,7 @@ describe("cdiAnnualRatesForSessions", () => {
     const rates = await cdiAnnualRatesForSessions(getDb(), SESSIONS);
 
     expect(rates[0]).toBeNull();
-    expect(Number(rates[1])).toBe(0.1065);
+    expect(rates[1]?.map(Number)).toEqual([0.1065]);
     expect(rates[2]).toBeNull();
   });
 });

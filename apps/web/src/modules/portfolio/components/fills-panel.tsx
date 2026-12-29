@@ -77,11 +77,14 @@ export function FillsPanel({
   fills,
   openOperations,
   readOnly = false,
+  embedded = false,
 }: {
   portfolioId: string;
   fills: FillRow[];
   openOperations: OpenOperationOption[];
   readOnly?: boolean;
+  // One operation's own fills: no selection, operation column or row actions.
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -188,9 +191,11 @@ export function FillsPanel({
       <Table stacked>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-8">
-              <span className="sr-only">{labels.select}</span>
-            </TableHead>
+            {!embedded && (
+              <TableHead className="w-8">
+                <span className="sr-only">{labels.select}</span>
+              </TableHead>
+            )}
             <TableHead>{labels.date}</TableHead>
             <TableHead>{labels.side}</TableHead>
             <TableHead>{labels.instrument}</TableHead>
@@ -198,28 +203,34 @@ export function FillsPanel({
             <TableHead className="text-right">{labels.price}</TableHead>
             <TableHead className="text-right">{labels.costs}</TableHead>
             <TableHead>{labels.source}</TableHead>
-            <TableHead>{labels.operation}</TableHead>
-            <TableHead>
-              <span className="sr-only">{labels.actions}</span>
-            </TableHead>
+            {!embedded && (
+              <>
+                <TableHead>{labels.operation}</TableHead>
+                <TableHead>
+                  <span className="sr-only">{labels.actions}</span>
+                </TableHead>
+              </>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
           {fills.map((fill) => {
-            const assignable = !readOnly && fill.operationLabel === null;
+            const assignable = !readOnly && !embedded && fill.operationLabel === null;
             return (
               <TableRow key={fill.id}>
-                <TableCell data-label={assignable ? labels.select : undefined}>
-                  {assignable && (
-                    <Checkbox
-                      aria-label={`${labels.select} ${fill.ticker} ${fill.date}`}
-                      checked={selected.has(fill.id)}
-                      onCheckedChange={(checked) => {
-                        toggle(fill.id, checked);
-                      }}
-                    />
-                  )}
-                </TableCell>
+                {!embedded && (
+                  <TableCell data-label={assignable ? labels.select : undefined}>
+                    {assignable && (
+                      <Checkbox
+                        aria-label={`${labels.select} ${fill.ticker} ${fill.date}`}
+                        checked={selected.has(fill.id)}
+                        onCheckedChange={(checked) => {
+                          toggle(fill.id, checked);
+                        }}
+                      />
+                    )}
+                  </TableCell>
+                )}
                 <TableCell data-label={labels.date} className="font-mono tabular-nums">
                   {fill.date}
                 </TableCell>
@@ -251,28 +262,32 @@ export function FillsPanel({
                     labels.sources[fill.source]
                   )}
                 </TableCell>
-                <TableCell
-                  data-label={labels.operation}
-                  className="font-mono text-[12px] uppercase"
-                >
-                  {fill.operationLabel ?? <span className="text-muted-foreground">—</span>}
-                </TableCell>
-                <TableCell className="text-right">
-                  {assignable && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={pending}
-                      onClick={() => {
-                        setDeleting(fill);
-                        setConfirming(true);
-                      }}
+                {!embedded && (
+                  <>
+                    <TableCell
+                      data-label={labels.operation}
+                      className="font-mono text-[12px] uppercase"
                     >
-                      {labels.delete}
-                    </Button>
-                  )}
-                </TableCell>
+                      {fill.operationLabel ?? <span className="text-muted-foreground">—</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {assignable && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={pending}
+                          onClick={() => {
+                            setDeleting(fill);
+                            setConfirming(true);
+                          }}
+                        >
+                          {labels.delete}
+                        </Button>
+                      )}
+                    </TableCell>
+                  </>
+                )}
               </TableRow>
             );
           })}

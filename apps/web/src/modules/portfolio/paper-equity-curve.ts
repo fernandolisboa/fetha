@@ -4,13 +4,14 @@ import {
   engine,
   type Candle,
   type CorporateActionFactor,
+  type MacroPoint,
   type MarketView,
   type Operation,
   type TradingSession,
 } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
-import { cdiBenchmark, cdiRateAt, type CashDistributionRecord } from "@/modules/market-data";
+import { cdiBenchmark, cdiRatesInto, type CashDistributionRecord } from "@/modules/market-data";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
@@ -34,6 +35,8 @@ export interface EquityCurveInput {
   benchmark: Ticker;
   // Dated distributions of the held stocks, as `loadPortfolio` reads them.
   distributions: readonly CashDistributionRecord[];
+  // Every CDI point of the window, one per bank day: `view.macro` keeps one per `asOf`.
+  cdiPoints: readonly MacroPoint[];
 }
 
 export interface EquityCurvePoint {
@@ -234,7 +237,9 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   const previousOf = previousSessions(view.calendar);
   const cdi = cdiBenchmark(
     start,
-    marks.map((mark) => cdiRateAt(view.macro, mark.session, previousOf.get(mark.session.date))),
+    marks.map((mark) =>
+      cdiRatesInto(input.cdiPoints, mark.session, previousOf.get(mark.session.date)),
+    ),
   );
   const ibov = ibovBenchmark(
     start,

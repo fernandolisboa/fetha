@@ -6,21 +6,12 @@ import { companiesOfTickers, filingsOfCompaniesSince } from "@/modules/market-da
 
 import { labelWindowStart } from "./label-filings";
 import { storedFilingLabels } from "./repositories/filing-label-repository";
-import {
-  latestNewsArticles,
-  newsTonePointsSince,
-  sentimentFetchesOf,
-  type NewsArticle,
-  type NewsTonePoint,
-} from "./repositories/news-repository";
-import type { SentimentFetchStatus } from "./schema";
-import { averageTone, toneCounts, type AverageTone, type ToneCounts } from "./sentiment-summary";
+import { latestNewsArticles, type NewsArticle } from "./repositories/news-repository";
+import { toneCounts, type ToneCounts } from "./sentiment-summary";
 import { readSentimentSettings } from "./settings";
 
 const LATEST_LABELS = 5;
 const LATEST_ARTICLES = 5;
-const NEWS_WINDOW_DAYS = 90;
-export const AVERAGE_WINDOW_DAYS = 30;
 
 export interface LabelledFilingView {
   protocol: string;
@@ -34,7 +25,7 @@ export interface LabelledFilingView {
 
 export interface SentimentView {
   // Whether the ticker maps to a listed company: only companies file with
-  // the CVM and get a GDELT query.
+  // the CVM.
   mapped: boolean;
   filings: {
     enabled: boolean;
@@ -47,21 +38,10 @@ export interface SentimentView {
     unlabelled: number;
     latest: LabelledFilingView[];
   };
-  newsTone: {
-    query: string | null;
-    status: SentimentFetchStatus | null;
-    fetchedAt: Date | null;
-    points: NewsTonePoint[];
-    average: AverageTone | null;
-  };
   provider: {
     enabled: boolean;
     articles: NewsArticle[];
   };
-}
-
-function daysBefore(now: Date, days: number): string {
-  return new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 // The asset page's "Sentimento" read model (docs/adr/0065). Everything here
@@ -69,7 +49,7 @@ function daysBefore(now: Date, days: number): string {
 //
 // With `knownAt`, the view is what was known by that instant, the windows ending there:
 // articles published up to it and, day-granular facts being unplaceable inside a day, only
-// filings and tone points of earlier days (docs/adr/0076).
+// filings of earlier days (docs/adr/0076).
 export async function sentimentForInstrument(
   db: Database,
   ticker: string,
@@ -96,16 +76,16 @@ export async function sentimentForInstrument(
         unlabelled: 0,
         latest: [],
       },
-      newsTone: { query: null, status: null, fetchedAt: null, points: [], average: null },
       provider,
     };
   }
 
-  const [filings, [fetch], points] = await Promise.all([
-    filingsOfCompaniesSince(db, [company.cnpj], labelWindowStart(anchor), before),
-    sentimentFetchesOf(db, "gdelt", [company.cnpj]),
-    newsTonePointsSince(db, company.cnpj, daysBefore(anchor, NEWS_WINDOW_DAYS), before),
-  ]);
+  const filings = await filingsOfCompaniesSince(
+    db,
+    [company.cnpj],
+    labelWindowStart(anchor),
+    before,
+  );
   const labels = await storedFilingLabels(db, filings);
   const labelOf = new Map(
     labels.map((label) => [`${label.protocol}:${String(label.version)}`, label]),
@@ -147,13 +127,6 @@ export async function sentimentForInstrument(
       waiting,
       unlabelled,
       latest,
-    },
-    newsTone: {
-      query: fetch?.query ?? null,
-      status: fetch?.status ?? null,
-      fetchedAt: fetch?.fetchedAt ?? null,
-      points,
-      average: averageTone(points, daysBefore(anchor, AVERAGE_WINDOW_DAYS)),
     },
     provider,
   };

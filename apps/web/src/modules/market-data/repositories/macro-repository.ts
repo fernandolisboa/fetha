@@ -69,6 +69,25 @@ export async function macroPointsInRange(
     .orderBy(desc(macroPoints.date), asc(macroPoints.series));
 }
 
+export async function macroSeriesPointsInRange(
+  db: Database,
+  series: MacroSeriesKind,
+  fromDate: string,
+  toDate: string,
+): Promise<Array<typeof macroPoints.$inferSelect>> {
+  return db
+    .select()
+    .from(macroPoints)
+    .where(
+      and(
+        eq(macroPoints.series, series),
+        gte(macroPoints.date, fromDate),
+        lte(macroPoints.date, toDate),
+      ),
+    )
+    .orderBy(asc(macroPoints.date));
+}
+
 // The latest point of `series` visible at or before `at`: `buildOperationMarketView`'s own
 // risk-free-rate lookup (CDI), pulled out of that builder's inline `.from(macroPoints)` query.
 export async function latestMacroPointAtOrBefore(
@@ -112,22 +131,4 @@ export async function upsertMacroPoints(db: Database, rows: MacroPoint[]): Promi
   }
 
   return deduped.length;
-}
-
-export async function cdiPointsInRange(
-  db: Database,
-  fromDate: string,
-  toDate: string,
-): Promise<Array<typeof macroPoints.$inferSelect>> {
-  return db
-    .select()
-    .from(macroPoints)
-    .where(
-      and(
-        eq(macroPoints.series, "cdi"),
-        gte(macroPoints.date, fromDate),
-        lte(macroPoints.date, toDate),
-      ),
-    )
-    .orderBy(asc(macroPoints.date));
 }

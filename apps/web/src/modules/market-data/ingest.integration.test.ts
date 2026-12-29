@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "@/db/client";
 import {
   candles,
+  cashDistributionIssuers,
   exchangeRateContext,
   exchangeRates,
   companyFilings,
@@ -35,6 +36,7 @@ import {
 import { gaps } from "./freshness";
 import { tradingSessionsForYear } from "./adapters/anbima-calendar/source";
 import { computeIvIndexForSession } from "./iv-index-compute";
+import { maxOptionSeriesExpiry } from "./repositories/option-repository";
 import { upsertTradingSessions } from "./repositories/calendar-repository";
 import { withSourceLock } from "./repositories/advisory-lock";
 import { ensureMonthlyPartition } from "./repositories/partitions";
@@ -49,6 +51,11 @@ vi.mock("./iv-index-compute", async (importOriginal) => {
   return { ...actual, computeIvIndexForSession: vi.fn(actual.computeIvIndexForSession) };
 });
 const computeIvIndexForSessionMock = vi.mocked(computeIvIndexForSession);
+vi.mock("./repositories/option-repository", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./repositories/option-repository")>();
+  return { ...actual, maxOptionSeriesExpiry: vi.fn(actual.maxOptionSeriesExpiry) };
+});
+const maxOptionSeriesExpiryMock = vi.mocked(maxOptionSeriesExpiry);
 
 const TEST_SESSION = "2026-06-15";
 const STOCK_TICKER = "ZZT3";
@@ -393,6 +400,7 @@ const OLDER_SESSION = "2026-06-12";
 // Wide enough to cover every session the gap-draining test's
 // RECENT_SESSION_WINDOW can reach back to from TEST_SESSION.
 const WINDOW_FLOOR = "2026-05-01";
+const FAR_ISIN = "BRZZZTOPFAR1";
 
 async function cleanup(): Promise<void> {
   const db = getDb();
@@ -406,7 +414,12 @@ async function cleanup(): Promise<void> {
     .delete(ingestionRuns)
     .where(and(gte(ingestionRuns.session, WINDOW_FLOOR), lte(ingestionRuns.session, TEST_SESSION)));
   await db.delete(macroPoints).where(eq(macroPoints.date, OLDER_SESSION));
-  for (let year = 2024; year <= 2027; year += 1) {
+  await db.delete(optionSeries).where(eq(optionSeries.isin, FAR_ISIN));
+  await db.delete(cashDistributionIssuers).where(eq(cashDistributionIssuers.issuer, "ZZT3"));
+  await db
+    .delete(tradingSessions)
+    .where(and(gte(tradingSessions.date, "2028-01-01"), lte(tradingSessions.date, "2037-12-31")));
+  for (let year = 2024; year <= 2036; year += 1) {
     await db.delete(ingestionRuns).where(eq(ingestionRuns.session, calendarMarkerSession(year)));
   }
   await db.delete(macroPoints).where(eq(macroPoints.date, TEST_SESSION));
@@ -431,6 +444,7 @@ async function cleanup(): Promise<void> {
 beforeEach(cleanup);
 afterEach(async () => {
   computeIvIndexForSessionMock.mockReset();
+  maxOptionSeriesExpiryMock.mockClear();
   await cleanup();
 });
 
@@ -789,6 +803,177 @@ describe("ingest", () => {
     expect(sgsRuns.every((run) => run.status === "failed")).toBe(true);
     expect(sgsRuns.map((run) => run.session)).not.toContain(TEST_SESSION);
   }, 120_000);
+
+  describe("limits of a nightly run (#517)", () => {
+    const at = {
+      session: TEST_SESSION,
+      now: new Date(`${TEST_SESSION}T22:00:00.000Z`),
+    };
+    const sessionsOfYear = (year: number) =>
+      getDb()
+        .select({ date: tradingSessions.date })
+        .from(tradingSessions)
+        .where(
+          and(
+            gte(tradingSessions.date, `${String(year)}-01-01`),
+            lte(tradingSessions.date, `${String(year)}-12-31`),
+          ),
+        );
+    const listSeriesExpiring = (expiry: string) =>
+      getDb()
+        .insert(optionSeries)
+        .values({
+          isin: FAR_ISIN,
+          ticker: "ZZTA100",
+          underlying: "ZZT3",
+          right: "call",
+          strike: "10",
+          expiry,
+          style: "american",
+          asOf: new Date(`${TEST_SESSION}T13:00:00.000Z`),
+        });
+    const calendarOf = (result: IngestOutcome) =>
+      result.sources.find((source) => source.source === "calendar");
+
+    it("defers cotahist past its start deadline, reports no session and still runs the rest", async () => {
+      const base = fakeFetch(TEST_SESSION);
+      let cotahistRequests = 0;
+      const hanging = ((input: string, init?: RequestInit) => {
+        if (!input.includes("InstDados/SerHist")) {
+          return base(input, init);
+        }
+        cotahistRequests += 1;
+        return new Promise<Response>(() => undefined);
+      }) as unknown as typeof fetch;
+
+      const result = await ingest(getDb(), { ...at, fetchImpl: hanging, cotahistBudgetMs: 0 });
+
+      const cotahist = result.sources.find((source) => source.source === "cotahist");
+      expect(cotahist).toMatchObject({ pending: true, deferred: 1, rowCount: 0 });
+      expect(cotahistRequests).toBe(0);
+      expect(result.session).toBeNull();
+      expect(result.okSessions).toEqual([]);
+      for (const source of ["instruments", "sgs", "ptax", "indexes"] as const) {
+        const outcome = result.sources.find((entry) => entry.source === source);
+        expect(outcome).toMatchObject({ skipped: false });
+        expect(outcome?.error).toBeUndefined();
+      }
+    });
+
+    it("sends a signal with every request of every source", async () => {
+      const base = fakeFetch(TEST_SESSION);
+      const requests: { url: string; signal: boolean }[] = [];
+      const recording = ((input: string, init?: RequestInit) => {
+        requests.push({ url: input, signal: init?.signal instanceof AbortSignal });
+        return base(input, init);
+      }) as unknown as typeof fetch;
+
+      await ingest(getDb(), {
+        ...at,
+        fetchImpl: recording,
+        cashDistributionCandidateTickers: ["ZZT3"],
+      });
+
+      for (const part of [
+        "InstDados/SerHist",
+        "bdi/table/export",
+        "indexStatisticsProxy",
+        "bcdata.sgs.12/",
+        "bcdata.sgs.1/",
+        "bcdata.sgs.11753/",
+        "markets.newyorkfed.org",
+        "/IPE/",
+        "/ITR/",
+        "listedCompaniesProxy",
+      ]) {
+        expect(
+          requests.some((request) => request.url.includes(part)),
+          part,
+        ).toBe(true);
+      }
+      expect(requests.filter((request) => !request.signal)).toEqual([]);
+    });
+
+    it("loads the calendar through next year when no series is listed further", async () => {
+      await ingest(getDb(), { ...at, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      expect((await sessionsOfYear(2027)).length).toBeGreaterThan(200);
+      expect(await sessionsOfYear(2028)).toEqual([]);
+    });
+
+    it("loads the calendar through the furthest listed expiry", async () => {
+      await listSeriesExpiring("2028-01-21");
+
+      const result = await ingest(getDb(), { ...at, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      expect(calendarOf(result)?.error).toBeUndefined();
+      expect((await sessionsOfYear(2028)).length).toBeGreaterThan(200);
+      expect(await sessionsOfYear(2029)).toEqual([]);
+    });
+
+    it("loads no more than ten years ahead for an absurd expiry", async () => {
+      await listSeriesExpiring("2099-01-16");
+
+      await ingest(getDb(), { ...at, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      expect((await sessionsOfYear(2036)).length).toBeGreaterThan(200);
+      expect(await sessionsOfYear(2037)).toEqual([]);
+    });
+
+    it("reports a failed expiry read and still loads through next year", async () => {
+      maxOptionSeriesExpiryMock.mockRejectedValueOnce(new Error("connection lost"));
+
+      const result = await ingest(getDb(), { ...at, fetchImpl: fakeFetch(TEST_SESSION) });
+
+      expect(calendarOf(result)?.error).toContain("connection lost");
+      expect((await sessionsOfYear(2027)).length).toBeGreaterThan(200);
+    });
+
+    it("keeps ptax pending when a pair has only the day before, and completes it later", async () => {
+      const base = fakeFetch(TEST_SESSION);
+      const askedFrom: string[] = [];
+      const usdAnswering = (days: string[]) =>
+        ((input: string, init?: RequestInit) => {
+          if (!input.includes("bcdata.sgs.1/")) {
+            return base(input, init);
+          }
+          askedFrom.push(new URL(input).searchParams.get("dataInicial") ?? "");
+          return Promise.resolve(
+            new Response(JSON.stringify(days.map((data) => ({ data, valor: "5.10" })))),
+          );
+        }) as unknown as typeof fetch;
+      const usdDates = async () =>
+        (
+          await getDb()
+            .select({ date: exchangeRates.date })
+            .from(exchangeRates)
+            .where(eq(exchangeRates.pair, "USDBRL"))
+            .orderBy(exchangeRates.date)
+        ).map((row) => row.date);
+      const ptaxRuns = () =>
+        getDb()
+          .select({ status: ingestionRuns.status })
+          .from(ingestionRuns)
+          .where(and(eq(ingestionRuns.source, "ptax"), eq(ingestionRuns.session, TEST_SESSION)));
+      const ptaxOf = (result: IngestOutcome) =>
+        result.sources.find((source) => source.source === "ptax");
+
+      const first = await ingest(getDb(), { ...at, fetchImpl: usdAnswering(["12/06/2026"]) });
+
+      expect(ptaxOf(first)).toMatchObject({ pending: true });
+      expect(ptaxOf(first)?.error).toBeUndefined();
+      expect(await ptaxRuns()).toEqual([]);
+      expect(await usdDates()).toEqual(["2026-06-12"]);
+
+      askedFrom.length = 0;
+      const second = await ingest(getDb(), { ...at, fetchImpl: usdAnswering(["15/06/2026"]) });
+
+      expect(ptaxOf(second)?.pending).toBeUndefined();
+      expect(await ptaxRuns()).toEqual([{ status: "succeeded" }]);
+      expect(askedFrom).toEqual(["13/06/2026"]);
+      expect(await usdDates()).toEqual(["2026-06-12", "2026-06-15"]);
+    });
+  });
 
   it("reports ptax pending, not failed, when Bacen has not published USDBRL yet, and fills it on a later run", async () => {
     const db = getDb();
