@@ -166,7 +166,7 @@ test("phone controls are 44px tall and links in sentences are underlined", async
 }) => {
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/configuracoes");
+  await page.goto("/configuracoes/aparencia");
 
   const main = page.getByRole("main");
   const controls = main
