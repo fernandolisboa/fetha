@@ -22,6 +22,19 @@ export function cotahistDailyFileUrl(session: string): string {
   return `https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D${day}${month}${year}.ZIP`;
 }
 
+const DAILY_TIMEOUT_MS = 30_000;
+
+// Only the failure's kind reaches the message: the nightly report carries it, never raw text.
+export function downloadFailure(error: unknown, file: string): unknown {
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return new CotahistFetchError(`COTAHIST download for ${file} timed out`);
+  }
+  if (error instanceof TypeError) {
+    return new CotahistFetchError(`COTAHIST download for ${file} failed with a network error`);
+  }
+  return error;
+}
+
 const latin1 = new TextDecoder("latin1");
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
@@ -62,15 +75,30 @@ function decompressCotahist(zipBytes: Uint8Array): string {
   return decodeCotahist(bytes);
 }
 
+async function downloadDailyZip(
+  session: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number,
+): Promise<Uint8Array> {
+  try {
+    const response = await fetchImpl(cotahistDailyFileUrl(session), {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      throw new CotahistFetchError(`COTAHIST fetch failed for ${session}`, response.status);
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
+    throw downloadFailure(error, session);
+  }
+}
+
 export async function fetchCotahist(
   session: string,
   fetchImpl: typeof fetch = fetch,
+  timeoutMs = DAILY_TIMEOUT_MS,
 ): Promise<CotahistRow[]> {
-  const response = await fetchImpl(cotahistDailyFileUrl(session));
-  if (!response.ok) {
-    throw new CotahistFetchError(`COTAHIST fetch failed for ${session}`, response.status);
-  }
-  const zipBytes = new Uint8Array(await response.arrayBuffer());
+  const zipBytes = await downloadDailyZip(session, fetchImpl, timeoutMs);
   const content = decompressCotahist(zipBytes);
   return parseCotahist(content, session);
 }

@@ -122,6 +122,20 @@ with no code change." Item 7's ordering is unchanged; the suggestions panel's pe
 display cap (ADR-0067's amendment) is a `TodaySuggestions`/`SuggestionList` concern and does not
 reach `RadarPanel`'s own rows.
 
+## Amendment (2026-12-29, #517): recipes that could not be checked
+
+A recipe whose entry condition the engine could not decide on an underlying is no longer dropped
+silently: the scan counts it by reason, over the underlyings that run read. Reasons are a closed
+vocabulary: the engine's `EvaluationReason`, `engine_error:<EngineErrorCode>`,
+`unresolved_recipe` (the recipe's structure is missing), and `missing:<indicator kind>`, which
+narrows `entry_condition_warmup`, the engine's one reason for any value it lacks. To name the
+indicator, the radar evaluates the recipe again with an entry condition that reads only that
+indicator and can never hold, once per indicator and underlying: `engine.indicators` computes over
+positions and does not blank a window with a missing session as evaluation does (ADR-0050,
+ADR-0051), and the asset reading ranks IV over another lookback. A recipe whose verdict another
+part of its condition already decides is not counted. A pair missing two indicators counts under
+both.
+
 ## Amendment (2026-12-29, ADR-0107)
 
 `radar_readings` gains `checks`, what each reading could evaluate, and the radar tab says why it

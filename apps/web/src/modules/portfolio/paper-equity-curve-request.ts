@@ -10,6 +10,7 @@ import {
   type CurrentUser,
 } from "@/modules/auth";
 import {
+  cdiPointsInRange,
   ibovespa,
   latestSessionOnOrBefore,
   loadMarketView,
@@ -116,9 +117,10 @@ export async function loadPaperEquityCurve(
     if (assetClass === "option" && expiry)
       heldSeries.set(holdingKey(ticker, expiry), { ticker, expiry });
   }
-  const [view, distributions] = await Promise.all([
+  const [view, distributions, cdiPoints] = await Promise.all([
     loadMarketView(db, window, { optionSeries: [...heldSeries.values()] }),
     datedDistributionsOfStocks(db, fills),
+    cdiPointsInRange(db, start.date, end.date),
   ]);
 
   return buildEquityCurve({
@@ -131,6 +133,7 @@ export async function loadPaperEquityCurve(
     startingCashCentavos: startingCashFor(portfolio, null),
     benchmark: ibovespa.ticker,
     distributions,
+    cdiPoints,
   });
 }
 

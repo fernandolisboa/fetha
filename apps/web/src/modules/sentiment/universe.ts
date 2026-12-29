@@ -5,8 +5,6 @@ import { watchedTickersOfAnyUser } from "@/modules/watchlist";
 
 export interface SentimentCompany {
   cnpj: string;
-  companyName: string | null;
-  tickers: string[];
   watched: boolean;
 }
 
@@ -23,8 +21,8 @@ export const RADAR_SENTIMENT_TICKERS = 40;
 // docs/adr/0065: every watchlist ticker first, then the underlyings the radar found in the
 // sessions "Obter sugestões" researches (docs/adr/0076). The jobs keep that priority when they
 // pick what to do under their caps and deadline: watched subjects first, then the oldest
-// fetch (tone, provider) or the newest filing (labels). Tickers with no company (ETFs, FIIs,
-// BDRs) still get provider articles, never filings or GDELT tone. docs/adr/0062: a market index
+// fetch (provider) or the newest filing (labels). Tickers with no company (ETFs, FIIs,
+// BDRs) still get provider articles, never filings. docs/adr/0062: a market index
 // is excluded, its page shows no sentiment panel.
 export async function sentimentUniverse(db: Database): Promise<SentimentUniverse> {
   const watched = (await watchedTickersOfAnyUser(db)).filter((ticker) => !isMarketIndex(ticker));
@@ -41,13 +39,7 @@ export async function sentimentUniverse(db: Database): Promise<SentimentUniverse
   );
   const byCnpj = new Map<string, SentimentCompany>();
   for (const company of mapped) {
-    const entry = byCnpj.get(company.cnpj) ?? {
-      cnpj: company.cnpj,
-      companyName: company.companyName,
-      tickers: [],
-      watched: false,
-    };
-    entry.tickers.push(company.ticker);
+    const entry = byCnpj.get(company.cnpj) ?? { cnpj: company.cnpj, watched: false };
     entry.watched ||= watchedSet.has(company.ticker);
     byCnpj.set(company.cnpj, entry);
   }

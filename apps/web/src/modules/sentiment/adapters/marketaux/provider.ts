@@ -6,6 +6,10 @@ import type {
   ProviderArticle,
   ProviderResult,
 } from "../../news-sentiment-provider";
+import {
+  providerFailureReasonSchema,
+  type ProviderFailureReason,
+} from "../../provider-failure-reason";
 
 import { marketauxErrorSchema, marketauxNewsSchema, type MarketauxNews } from "./schema";
 
@@ -72,18 +76,19 @@ export function parseMarketauxBody(
 ): ProviderResult {
   if (status !== 200) {
     const error = marketauxErrorSchema.safeParse(body);
-    if (status === 429 || (error.success && RATE_LIMIT_CODES.has(error.data.error.code))) {
-      return { kind: "rate_limited" };
-    }
-    return {
-      kind: "failed",
-      reason: error.success ? error.data.error.code : `HTTP ${String(status)}`,
-    };
+    const code = error.success ? error.data.error.code : undefined;
+    const reason = providerFailureReasonSchema.catch(`http_${String(status)}`).parse(code);
+    const limited = status === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code));
+    return { kind: limited ? "rate_limited" : "failed", reason };
   }
   const news = marketauxNewsSchema.safeParse(body);
   return news.success
     ? { kind: "ok", articles: articlesFromNews(news.data, tickers) }
-    : { kind: "failed", reason: "unexpected shape" };
+    : { kind: "failed", reason: "unexpected_shape" };
+}
+
+function transportReason(error: unknown): ProviderFailureReason {
+  return error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network";
 }
 
 export function createMarketauxProvider(
@@ -94,14 +99,24 @@ export function createMarketauxProvider(
     name: "marketaux",
     async latestArticles(tickers, now): Promise<ProviderResult> {
       let response: Response;
-      let body: unknown;
       try {
         response = await fetchImpl(marketauxUrl(tickers, token, now), {
           signal: AbortSignal.timeout(TIMEOUT_MS),
         });
+      } catch (error) {
+        return { kind: "failed", reason: transportReason(error) };
+      }
+      let body: unknown = null;
+      try {
         body = await response.json();
-      } catch {
-        return { kind: "failed", reason: "no response" };
+      } catch (error) {
+        // A body that is not JSON says nothing beyond the status on an error answer.
+        if (!(error instanceof SyntaxError)) {
+          return { kind: "failed", reason: transportReason(error) };
+        }
+        if (response.status === 200) {
+          return { kind: "failed", reason: "not_json" };
+        }
       }
       return parseMarketauxBody(response.status, body, tickers);
     },

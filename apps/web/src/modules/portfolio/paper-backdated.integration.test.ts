@@ -10,12 +10,14 @@ import { deleteTestUser } from "@/db/test/cleanup";
 import {
   clockAfterCloseOf,
   closeOf,
+  openOf,
   seedBackdatedMarket,
   type BackdatedMarket,
   type BackdatedMarketSpec,
 } from "@/db/test/backdated-market";
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
+import { macroPoints } from "@/modules/market-data/schema";
 import { buildOperationMarketView } from "@/modules/market-data";
 
 let currentUser: CurrentUser | null = null;
@@ -455,6 +457,40 @@ describe("a backdated paper fill (docs/adr/0092 'Backdated fills')", () => {
     // Starting cash less the fill's costs, give or take the 0,1% slippage on the premium.
     const slippage = Math.ceil(Number(filled.price) * 100 * 100 * 0.001) + 1;
     expect(Math.abs((first?.pnl ?? 0) + filled.costsCentavos)).toBeLessThanOrEqual(slippage);
+  });
+
+  it("draws the CDI line over the year end, from the bank days B3 stays closed on too", async () => {
+    // A year no other test seeds, with the weekdays of 2026.
+    const sessions = ["1998-12-23", "1998-12-28", "1998-12-29", "1998-12-30", "1999-01-04"];
+    const market = await seed({ sessions, closes: CLOSES.slice(0, sessions.length) });
+    const owner = await signUp("year-end");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    expect(
+      await simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession: session(market, 0),
+        target: { kind: "existing", portfolioId: paper.id },
+      }),
+    ).toMatchObject({ status: "ok" });
+    const cdiLine = async () => {
+      const curve = await loadPaperEquityCurve(getDb(), owner, paper, new Date());
+      if (!curve.ok) throw new Error(`curve refused: ${JSON.stringify(curve)}`);
+      return curve.curve.benchmarks.cdi;
+    };
+
+    expect(await cdiLine()).toBeNull();
+
+    // Stamped like SGS points: visible at the next session's open, as 12-23 and 12-30 are.
+    await getDb()
+      .insert(macroPoints)
+      .values([
+        { series: "cdi", date: "1998-12-24", asOf: openOf("1998-12-28"), annualRate: "0.1065" },
+        { series: "cdi", date: "1998-12-31", asOf: openOf("1999-01-04"), annualRate: "0.1065" },
+      ]);
+
+    // 9 999 910 (R$ 100.000,00 less R$ 0,90 of costs) × 1.1065^(n/252), n = 0, 2, 3, 4, 6.
+    expect(await cdiLine()).toEqual([9_999_910, 10_007_945, 10_011_965, 10_015_987, 10_024_035]);
   });
 
   it("refuses an exit after the earliest option leg's expiry", async () => {

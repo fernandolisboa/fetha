@@ -197,3 +197,11 @@ calendar.
   operation that holds none (`mixed_backdated`), so a study's fills never land in an operation that
   may carry decisions. Forward fills may join a backdated operation, so an open study can be closed
   going forward; it stays a study, since any `paper_backdated` fill makes it one.
+
+## Addendum: the CDI benchmark accrues on bank days (2026-12-29, #517)
+
+This replaces "compounded per session" above. CDI is paid per bank day, and 12-24 and 12-31 are bank days without a
+B3 session. Into each session accrues every CDI point dated from the session before up to it and visible at its
+close, each as `(1 + r)^(1/252)`. The point of the session before is required, and so is that of a 12-24 or 12-31
+weekday in between; otherwise there is no CDI line. The points are read apart from the market view, which keeps one
+per `(series, asOf)`.

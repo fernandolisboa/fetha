@@ -35,6 +35,8 @@ export interface BackdatedMarketSpec {
   options?: readonly BackdatedOptionSpec[];
   factors?: readonly { exIndex: number; factor: string }[];
   underlying?: Ticker;
+  // The sessions of the calendar, when they are not the business days from `start`.
+  sessions?: readonly string[];
 }
 
 export interface BackdatedMarket {
@@ -74,7 +76,7 @@ export async function seedBackdatedMarket(
   spec: BackdatedMarketSpec,
 ): Promise<BackdatedMarket> {
   const underlying = spec.underlying ?? randomUnderlying("W");
-  const sessions = businessDays(spec.start, spec.closes.length);
+  const sessions = [...(spec.sessions ?? businessDays(spec.start, spec.closes.length))];
   const first = sessions[0] ?? "";
   const last = sessions.at(-1) ?? "";
   await db

@@ -1,1 +1,0 @@
-ALTER TABLE "preferences" ADD COLUMN "first_steps_dismissed_at" timestamp with time zone;

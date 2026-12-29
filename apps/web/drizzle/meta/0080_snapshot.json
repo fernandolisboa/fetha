@@ -1,5 +1,5 @@
 {
-  "id": "09959de6-3582-4bd0-baff-5083a4b72e93",
+  "id": "05a184d3-6bf1-42f1-bf93-1fd2847720f1",
   "prevId": "e42ea694-d250-4ac5-a7e0-f4b881606093",
   "version": "7",
   "dialect": "postgresql",
@@ -8738,6 +8738,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "fetched_at": {
           "name": "fetched_at",
           "type": "timestamp with time zone",
@@ -8870,12 +8876,6 @@
         "computed_at": {
           "name": "computed_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checks": {
-          "name": "checks",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

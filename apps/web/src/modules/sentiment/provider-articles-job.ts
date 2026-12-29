@@ -25,6 +25,9 @@ export interface ProviderArticlesOutcome {
   articles: number;
   failed: number;
   deferred: number;
+  // Why requests failed or were rate limited, counted: the lasting record, as the request
+  // ledger is deleted after 24 hours and a rate limited ticker stores no fetch.
+  reasons: Record<string, number>;
 }
 
 export interface ProviderArticlesOptions {
@@ -46,11 +49,13 @@ export async function refreshProviderArticles(
     articles: 0,
     failed: 0,
     deferred: 0,
+    reasons: {},
   };
   if (!provider) {
     return outcome;
   }
   const source = provider.name;
+  const reasons = new Map<string, number>();
   const fetches = await sentimentFetchesOf(db, source, options.tickers);
   const lastFetch = new Map(fetches.map((row) => [row.subject, row.fetchedAt.getTime()]));
   const watched = new Set(options.watchedTickers);
@@ -76,13 +81,16 @@ export async function refreshProviderArticles(
       break;
     }
     const result = await provider.latestArticles([ticker], options.now);
+    if (result.kind !== "ok") {
+      reasons.set(result.reason, (reasons.get(result.reason) ?? 0) + 1);
+    }
     if (result.kind === "rate_limited") {
       outcome.status = "rate_limited";
       outcome.deferred = due.length - index;
       break;
     }
     if (result.kind === "failed") {
-      await recordSentimentFetch(db, source, ticker, null, "failed");
+      await recordSentimentFetch(db, source, ticker, "failed", result.reason);
       outcome.failed += 1;
       continue;
     }
@@ -90,8 +98,8 @@ export async function refreshProviderArticles(
       db,
       result.articles.map((article) => ({ ...article, provider: provider.name })),
     );
-    await recordSentimentFetch(db, source, ticker, null, "ok");
+    await recordSentimentFetch(db, source, ticker, "ok");
     outcome.refreshed += 1;
   }
-  return outcome;
+  return { ...outcome, reasons: Object.fromEntries(reasons) };
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "sentiment_fetches" ADD COLUMN "reason" text;

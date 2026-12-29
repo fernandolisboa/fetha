@@ -1,6 +1,6 @@
 {
-  "id": "4c1a1cbd-7df5-48d6-82d8-41f9c3fed110",
-  "prevId": "09959de6-3582-4bd0-baff-5083a4b72e93",
+  "id": "b44f878c-8a82-4af9-b706-709026eed110",
+  "prevId": "05a184d3-6bf1-42f1-bf93-1fd2847720f1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8743,6 +8743,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "fetched_at": {
           "name": "fetched_at",
