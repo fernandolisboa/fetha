@@ -56,7 +56,8 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   suportes" beside it, then "O dólar está caro?" and "Faixa esperada" side by side from 64rem.
   Method text is folded by default behind a trigger that says what is inside; a fold holding a
   warning about reliability keeps one sentence of it visible.
-  The plan page runs, full width: risk notice, summary, a "Números" panel of five stat blocks in
+  The plan page runs, full width: the newer-close or changed-plan notice (when there is one), risk
+  notice, summary, a "Números" panel of five stat blocks in
   one row (two columns under 48rem), then the grid with chart, "Ajustar o plano" (which holds what
   changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
   The home page (overline "Início", headline "Watchlist") stacks, 14px apart: header, "Primeiros

@@ -560,9 +560,15 @@ The plan page is built during render, and the shell re-renders it when a tab com
 (`router.refresh()`). The rebuilt plan never replaces or removes the one on screen, which the user
 may be editing:
 
-- A later outcome is only compared with Fetha's own plan on screen (`plan-change.ts`): a later
-  session or a different fingerprint shows a notice with a rebuild button. A failed build is
-  ignored; saving re-checks the plan anyway.
+- Every later reply (the refreshed outcome, an adjustment, a save, a rebuild) is compared with
+  Fetha's own plan on screen (`plan-change.ts`). Refusals carry the pricing session once one was
+  resolved, so a later session shows the newer-close notice whether the server built a plan or
+  refused. At the same session, another plan shows the changed notice, and other refusals leave the
+  plan as it is (an adjustment or save still shows its error). A build that throws becomes an
+  `unavailable` outcome (`build-plan-for-page.ts`) instead of reaching the error boundary.
+- The session is part of `planFingerprint`: a newer close with identical numbers is refused with
+  `plan_changed` rather than saved under a date the user never saw.
 - An adjustment answered from another session is not applied, since the client's market view and
-  summary still belong to the old one. While a newer close is known, the edit controls are off.
+  summary still belong to the old one. While a newer close is known, the edit controls, the strike
+  handles and saving are off.
 - Only the user's rebuild replaces the plan, and it discards the adjustments.
