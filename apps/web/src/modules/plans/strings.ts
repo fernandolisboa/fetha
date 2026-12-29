@@ -39,6 +39,7 @@ const en = {
     title: "Operation plan",
     newPlan: "New plan",
     numbers: {
+      title: "Numbers",
       maxLoss: "Max loss",
       maxGain: "Max gain",
       breakEvens: "Break-even(s)",
@@ -198,6 +199,7 @@ const ptBR = {
     title: "Plano de operação",
     newPlan: "Novo plano",
     numbers: {
+      title: "Números",
       maxLoss: "Perda máxima",
       maxGain: "Ganho máximo",
       breakEvens: "Ponto(s) de equilíbrio",
