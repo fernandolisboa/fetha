@@ -9,6 +9,7 @@ import { archiveDelayText, settingsTabHref, type SuggestionArchive } from "@/mod
 import {
   getMyTodaySuggestions,
   pickVariedSuggestions,
+  RadarStatusMessage,
   suggestionHeadline,
   t,
   type SuggestionView,
@@ -27,9 +28,9 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
   if (today.kind === "none") {
     return (
       <Panel title={t.suggestions.title}>
-        <p className="text-muted-foreground text-xs text-pretty" data-testid="today-suggestions">
-          {t.suggestions.none}
-        </p>
+        <div data-testid="today-suggestions">
+          <RadarStatusMessage status={today.status} />
+        </div>
         <ResearchPanel stored={research} />
       </Panel>
     );

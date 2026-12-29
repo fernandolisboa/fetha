@@ -17,6 +17,15 @@ export const radarFactsSchema = z.strictObject({
 });
 export type RadarFacts = z.infer<typeof radarFactsSchema>;
 
+// What one reading could check (docs/adr/0107): how many recipes' entry conditions the engine
+// could answer, which it could not, and which held without a lot that could be priced.
+export const radarChecksSchema = z.strictObject({
+  checked: z.number().int().nonnegative(),
+  notEvaluable: z.array(z.string()),
+  unpriced: z.array(z.string()),
+});
+export type RadarChecks = z.infer<typeof radarChecksSchema>;
+
 export const radarLegSchema = z.strictObject({
   role: z.enum(["stock", "call", "put"]),
   side: z.enum(["buy", "sell"]),

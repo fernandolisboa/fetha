@@ -1,13 +1,15 @@
 import { cache } from "react";
+import { sessionDateSchema } from "@fetha/contracts";
 
-import { getDb } from "@/db/client";
+import { getDb, type Database } from "@/db/client";
 import { forCurrentUser } from "@/modules/auth";
-import { countSessionsClosedAfter } from "@/modules/market-data";
+import { countSessionsClosedAfter, latestSessionOnOrBefore } from "@/modules/market-data";
 import { archiveAfterMinutes, getPreferences, type SuggestionArchive } from "@/modules/preferences";
 import { WatchlistRepository } from "@/modules/watchlist";
 
 import { suggestionCalibration, type SuggestionCalibration } from "./calibration";
-import { latestRadar, newestReadSession } from "./radar-repository";
+import { latestRadar, newestReadSession, radarStatusSource } from "./radar-repository";
+import { radarStatus, type RadarStatus } from "./radar-status";
 import { radarView, type RadarView } from "./radar-view";
 import { SuggestionSightingsRepository } from "./suggestion-sightings-repository";
 import { suggestionView, type SuggestionView } from "./suggestion-view";
@@ -47,24 +49,42 @@ export const getSuggestion = cache(async (id: string): Promise<SuggestionView> =
 // morning, so a close is overdue only once it has gone unread for longer than that.
 const OVERDUE_AFTER_CLOSE_MS = 18 * 60 * 60 * 1000;
 
+function overdueAfter(db: Database, session: string): Promise<number> {
+  return countSessionsClosedAfter(db, session, new Date(Date.now() - OVERDUE_AFTER_CLOSE_MS));
+}
+
+export interface RadarStanding {
+  overdueSessions: number;
+  status: RadarStatus;
+}
+
+// Where the radar stands (docs/adr/0107): the overdue closes, and what to say when there is no
+// suggestion to show. The panel and the radar tab both read it, so they cannot disagree.
+export const getRadarStanding = cache(async (): Promise<RadarStanding> => {
+  const db = getDb();
+  const source = await radarStatusSource(db);
+  const overdueSessions = source.read ? await overdueAfter(db, source.read.session) : 0;
+  const close =
+    source.read || source.newestSeeded ? undefined : await latestSessionOnOrBefore(db, new Date());
+  const newestClose = close ? sessionDateSchema.parse(close.date) : null;
+  return { overdueSessions, status: radarStatus({ ...source, newestClose, overdueSessions }) };
+});
+
 // Today's suggestions (docs/adr/0073): the radar's newest read session, however old, with how
 // many later closes the radar is overdue on.
 export const getTodaySuggestions = cache(async (): Promise<TodaySuggestionsResult> => {
   const db = getDb();
   const stored = await latestSuggestions(db);
   const [first] = stored;
-  if (!first) return { kind: "none" };
-  const overdueSessions = await countSessionsClosedAfter(
-    db,
-    first.session,
-    new Date(Date.now() - OVERDUE_AFTER_CLOSE_MS),
-  );
   const current = { archived: false } as const;
-  return todaySuggestions(
-    first.session,
-    overdueSessions,
-    stored.flatMap((row) => suggestionView(row, current) ?? []),
-  );
+  const open =
+    first &&
+    todaySuggestions(
+      first.session,
+      await overdueAfter(db, first.session),
+      stored.flatMap((row) => suggestionView(row, current) ?? []),
+    );
+  return open ?? { kind: "none", status: (await getRadarStanding()).status };
 });
 
 export type MyTodaySuggestions =

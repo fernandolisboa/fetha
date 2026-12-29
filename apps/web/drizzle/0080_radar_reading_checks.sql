@@ -1,0 +1,1 @@
+ALTER TABLE "radar_readings" ADD COLUMN "checks" jsonb;

@@ -7,10 +7,11 @@ import { AssetReadingChips } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 import { AddToWatchlistButton } from "@/modules/watchlist";
 
-import { getRadar } from "../queries";
+import { getRadar, getRadarStanding } from "../queries";
 import type { RadarRowMatch } from "../radar-view";
 import { t } from "../strings";
 import { displayDate, Facts, legText } from "./radar-facts";
+import { RadarStatusMessage } from "./radar-status-message";
 
 function Match({ match }: { match: RadarRowMatch }) {
   return (
@@ -27,15 +28,16 @@ function Match({ match }: { match: RadarRowMatch }) {
 }
 
 export async function RadarPanel() {
-  const radar = await getRadar();
+  const [radar, { status, overdueSessions }] = await Promise.all([getRadar(), getRadarStanding()]);
   if (!radar) {
     return (
       <Panel>
-        <p className="text-muted-foreground text-[13px]">{t.panel.notRun}</p>
+        <RadarStatusMessage status={status} />
       </Panel>
     );
   }
   const date = displayDate(radar.session);
+  const statusSaysPending = radar.rows.length === 0 && status.kind === "nothing_found";
 
   return (
     <Panel>
@@ -47,16 +49,19 @@ export async function RadarPanel() {
         >
           {t.panel.session(date, radar.scanned, radar.universe)}
         </p>
-        {radar.pending.length > 0 && (
+        {radar.pending.length > 0 && !statusSaysPending && (
           <p className="text-muted-foreground text-xs">{t.panel.pending(radar.pending.length)}</p>
         )}
       </div>
       {radar.rows.length === 0 ? (
-        radar.pending.length === 0 && (
-          <p className="text-muted-foreground text-[13px]">{t.panel.none(date)}</p>
-        )
+        <RadarStatusMessage status={status} />
       ) : (
         <>
+          {overdueSessions > 0 && (
+            <p className="text-warning text-xs text-pretty" data-testid="radar-overdue">
+              {t.suggestions.overdue(overdueSessions)}
+            </p>
+          )}
           <p className="text-muted-foreground text-xs">{t.panel.order}</p>
           <ScrollRegion>
             <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">

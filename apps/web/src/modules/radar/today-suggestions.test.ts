@@ -19,10 +19,8 @@ describe("todaySuggestions (docs/adr/0073)", () => {
       view("PETR4", 90),
       view("BBAS3", 40),
     ]);
-    expect(result.kind).toBe("open");
-    expect(
-      result.kind === "open" ? result.suggestions.map((s) => `${s.underlying}/${s.recipeId}`) : [],
-    ).toEqual([
+    expect(result?.kind).toBe("open");
+    expect(result?.suggestions.map((s) => `${s.underlying}/${s.recipeId}`)).toEqual([
       "PETR4/bull-call-spread-low-iv",
       "PETR4/long-call-low-iv",
       "BBAS3/bull-call-spread-low-iv",
@@ -39,6 +37,6 @@ describe("todaySuggestions (docs/adr/0073)", () => {
   });
 
   it("shows nothing when the newest close has no suggestion", () => {
-    expect(todaySuggestions("2026-10-20", 0, [])).toEqual({ kind: "none" });
+    expect(todaySuggestions("2026-10-20", 0, [])).toBeNull();
   });
 });

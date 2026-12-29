@@ -25,7 +25,7 @@ import {
 import { recipes } from "@/modules/strategies";
 
 import { lotLegsOf, type LotLeg } from "./lot-legs";
-import { type RadarFacts, type RadarLeg } from "./match";
+import { type RadarChecks, type RadarFacts, type RadarLeg } from "./match";
 import { recipeStructure } from "./recipe-structure";
 import { SUGGESTION_LOT, suggestionFrom, type SuggestionDraft } from "./suggestion";
 
@@ -37,7 +37,8 @@ export interface RadarMatch {
 }
 
 export type UnderlyingRead =
-  { ok: true; reading: AssetReading; matches: RadarMatch[] } | { ok: false; code: EngineErrorCode };
+  | { ok: true; reading: AssetReading; matches: RadarMatch[]; checks: RadarChecks }
+  | { ok: false; code: EngineErrorCode };
 
 // The outcomes ADR-0014 (Q45) records only after the entry condition held: the radar has no
 // capital to size against, so `unsizeable` (no_declared_capital) is the usual one.
@@ -208,20 +209,21 @@ export function researchLot(lot: PricedLot | null): ResearchLot | null {
   return { pricing: draft.pricing, maxLoss, legs, expiry: draft.horizon };
 }
 
-async function matchRecipe(
+type RecipeCheck =
+  { state: Exclude<EntryState, "held"> | "unpriced" } | { state: "matched"; match: RadarMatch };
+
+async function checkRecipe(
   input: RecipeEvaluationInput,
   series: IndicatorSeries,
-): Promise<RadarMatch | null> {
-  if ((await recipeEntryState(input)) !== "held") return null;
+): Promise<RecipeCheck> {
+  const state = await recipeEntryState(input);
+  if (state !== "held") return { state };
   const lot = await priceRecipeLot(input);
-  if (!lot) return null;
   const facts = factsFor(input.recipe, series);
-  if (!facts) return null;
+  if (!lot || !facts) return { state: "unpriced" };
   return {
-    recipeId: input.recipe.id,
-    facts,
-    legs: lot.legs,
-    suggestion: lot.suggestion,
+    state: "matched",
+    match: { recipeId: input.recipe.id, facts, legs: lot.legs, suggestion: lot.suggestion },
   };
 }
 
@@ -262,9 +264,16 @@ export async function readUnderlying(
   if (!read.ok) return read;
 
   const matches: RadarMatch[] = [];
+  const checks: RadarChecks = { checked: 0, notEvaluable: [], unpriced: [] };
   for (const recipe of recipes) {
-    const match = await matchRecipe({ recipe, view, ticker, at }, read.series);
-    if (match) matches.push(match);
+    const check = await checkRecipe({ recipe, view, ticker, at }, read.series);
+    if (check.state === "not_evaluable") {
+      checks.notEvaluable.push(recipe.id);
+      continue;
+    }
+    checks.checked += 1;
+    if (check.state === "unpriced") checks.unpriced.push(recipe.id);
+    if (check.state === "matched") matches.push(check.match);
   }
-  return { ok: true, reading: read.reading, matches };
+  return { ok: true, reading: read.reading, matches, checks };
 }

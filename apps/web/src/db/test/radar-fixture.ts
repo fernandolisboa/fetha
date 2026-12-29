@@ -41,6 +41,7 @@ export type Scenario = {
   iv: (index: number) => number;
   optionsTradeOn: (index: number) => boolean;
   ivPointOn: (index: number) => boolean;
+  candleOn?: (index: number) => boolean;
 };
 
 const optionTickers: string[] = [];
@@ -74,6 +75,7 @@ function strikes(scenario: Scenario): number[] {
 async function seedScenario(scenario: Scenario): Promise<void> {
   const db = getDb();
   for (const [index, session] of SESSIONS.entries()) {
+    if (scenario.candleOn && !scenario.candleOn(index)) continue;
     const close = decimalStringSchema.parse(closeOf(scenario, index));
     await upsertDailyCandles(db, session, new Date(`${session}T20:00:00.000Z`), [
       {

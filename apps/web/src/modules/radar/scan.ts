@@ -107,6 +107,7 @@ export async function scanRadar(db: Database, input: ScanRadarInput): Promise<Ra
         asOf: new Date(close),
         reading: read.reading,
         matches: read.matches,
+        checks: read.checks,
       });
       readThisRun += 1;
       matches += read.matches.length;
