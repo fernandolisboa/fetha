@@ -47,6 +47,7 @@ describe("operationLegViews", () => {
             fairValue: "3.05",
             greeks: { delta: "0.6000" },
             impliedVolatility: "0.35",
+            notes: [],
           },
         ],
       },
@@ -60,6 +61,20 @@ describe("operationLegViews", () => {
       impliedVolatility: "0.35",
       entryPrice: "2.000000",
     });
+  });
+
+  it("shows no strike when the engine derived one the series does not list yet", () => {
+    const valuation = {
+      pricing: {
+        legs: [
+          {
+            leg: { ticker: "PETRJ300", quantity: 100 },
+            notes: [{ code: "option_strike_derived_across_corporate_action" }],
+          },
+        ],
+      },
+    };
+    expect(operationLegViews(row({ valuation }))[0]?.strike).toBeNull();
   });
 
   it("leaves strike and expiry blank for a stock leg", () => {

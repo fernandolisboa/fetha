@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { Centavos, SessionDate } from "@fetha/contracts";
 
 import { standaloneLink } from "@/components/text-link";
@@ -111,6 +112,7 @@ export async function OperationHeader({
       <PageHeader
         overline={
           <Link href={portfolioHref(summary.portfolio)} className={standaloneLink}>
+            <ArrowLeft aria-hidden className="mr-1 inline size-3 align-[-2px]" />
             {paper ? summary.portfolio.name : shellStrings.destinations.portfolio}
           </Link>
         }
@@ -139,7 +141,7 @@ export async function OperationHeader({
           <li>
             <Badge variant="outline">
               {labels.expires(session(operation.expiry))}
-              {left !== null && ` · ${t.roll.agenda.sessionsToExpiry(left)}`}
+              {left !== null && ` · ${labels.sessionsLeft(left)}`}
             </Badge>
           </li>
         )}
@@ -319,44 +321,57 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
   return (
     <div className="@container flex flex-col gap-[14px]">
       <Settlement model={model} row={row} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex min-w-0 flex-col gap-[14px]">
-          {legs.length > 0 && (
-            <Panel title={labels.legs}>
-              <LegsTable legs={legs} />
-              {row.entryPayoff.kind === "adjusted" && (
-                <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
+      {/* Narrow: one column, the result first. Wide: the result and greeks on the right. */}
+      <div className="flex flex-col gap-[14px] @min-[64rem]:grid @min-[64rem]:grid-cols-[minmax(0,1fr)_320px] @min-[64rem]:items-start">
+        <div className="contents min-w-0 @min-[64rem]:order-2 @min-[64rem]:flex @min-[64rem]:flex-col @min-[64rem]:gap-[14px]">
+          <div className="order-1">
+            <Result row={row} />
+          </div>
+          {(valuation || notes.length > 0) && (
+            <div className="order-3 flex flex-col gap-[14px]">
+              {valuation && (
+                <Panel title={labels.greeks}>
+                  <GreeksPanel greeks={valuation.pricing.greeks} />
+                </Panel>
               )}
-            </Panel>
+              {notes.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {notes.map((note) => (
+                    <li key={note} className="text-muted-foreground text-[12px]">
+                      {note}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
-          {open && !pendingSettlement && state && <Payoff row={row} />}
-          <Panel title={t.dashboard.fills.title}>
-            <FillsPanel
-              portfolioId={model.portfolio.id}
-              fills={fills}
-              openOperations={[]}
-              readOnly
-              embedded
-            />
-          </Panel>
-          {rolled && <RollChainHistory operationId={operation.id} />}
         </div>
-        <div className="flex min-w-0 flex-col gap-[14px]">
-          <Result row={row} />
-          {valuation && (
-            <Panel title={labels.greeks}>
-              <GreeksPanel greeks={valuation.pricing.greeks} />
+        <div className="contents min-w-0 @min-[64rem]:order-1 @min-[64rem]:flex @min-[64rem]:flex-col @min-[64rem]:gap-[14px]">
+          {(legs.length > 0 || (open && !pendingSettlement && state)) && (
+            <div className="order-2 flex min-w-0 flex-col gap-[14px]">
+              {legs.length > 0 && (
+                <Panel title={labels.legs}>
+                  <LegsTable legs={legs} />
+                  {row.entryPayoff.kind === "adjusted" && (
+                    <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
+                  )}
+                </Panel>
+              )}
+              {open && !pendingSettlement && state && <Payoff row={row} />}
+            </div>
+          )}
+          <div className="order-4 flex min-w-0 flex-col gap-[14px]">
+            <Panel title={t.dashboard.fills.title}>
+              <FillsPanel
+                portfolioId={model.portfolio.id}
+                fills={fills}
+                openOperations={[]}
+                readOnly
+                embedded
+              />
             </Panel>
-          )}
-          {notes.length > 0 && (
-            <ul className="flex flex-col gap-1">
-              {notes.map((note) => (
-                <li key={note} className="text-muted-foreground text-[12px]">
-                  {note}
-                </li>
-              ))}
-            </ul>
-          )}
+            {rolled && <RollChainHistory operationId={operation.id} />}
+          </div>
         </div>
       </div>
     </div>

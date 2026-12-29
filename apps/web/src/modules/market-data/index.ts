@@ -196,3 +196,4 @@ export {
   distributionsForTickers,
   type CashDistributionRecord,
 } from "./repositories/cash-distribution-repository";
+export { seriesFactsOf, type OptionSeriesFacts } from "./series-facts";

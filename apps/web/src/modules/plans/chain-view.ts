@@ -19,7 +19,7 @@ export interface PlanChainEntry {
 }
 
 // The monthly-filtered view's own option chain (ticket #380): one entry per series, the latest
-// registry record as of `at` (mirroring `seriesFactsOf` in actions.ts), marked traded against
+// registry record as of `at` (mirroring market-data's `seriesFactsOf`), marked traded against
 // the same anchor session every plan already prices at.
 export function chainFromMonthlyView(
   monthlyView: MarketView,

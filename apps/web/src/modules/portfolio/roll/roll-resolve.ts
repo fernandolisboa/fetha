@@ -64,7 +64,7 @@ async function resolvePricingSessionFor(
 
 // The held leg's own right and strike, read from the view's raw (unfiltered) option series
 // rather than inferred from the structure (#382: roll leg by leg, never by inferred structure).
-// `asOf <= at` and "latest wins" mirrors `plans/actions.ts`'s own `seriesFactsOf`.
+// `asOf <= at` and "latest wins" mirrors market-data's `seriesFactsOf`.
 function heldLegFactsOf(
   optionSeries: readonly OptionSeries[],
   ticker: Ticker,

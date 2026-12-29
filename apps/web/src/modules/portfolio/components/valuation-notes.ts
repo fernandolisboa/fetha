@@ -1,5 +1,6 @@
 import type { Note, OperationValuation, PortfolioValuation } from "@fetha/engine";
 
+import { DISPLAYED_NOTE_CODES } from "../builder/displayed-notes";
 import { t } from "../strings";
 
 const labels = t.dashboard.valuationNotes;
@@ -18,12 +19,12 @@ function unpricedTickers(valuation: PortfolioValuation): string[] {
   ];
 }
 
-function sentence(note: Note, unpriced: () => string[]): string {
+function sentence(note: Note, valuation: PortfolioValuation): string {
   switch (note.code) {
     case "no_risk_profile":
       return labels.noRiskProfile;
     case "no_market_price": {
-      const tickers = unpriced();
+      const tickers = unpricedTickers(valuation);
       return tickers.length > 0
         ? labels.noMarketPriceFor(tickerList.format(tickers))
         : labels.noMarketPrice;
@@ -34,11 +35,12 @@ function sentence(note: Note, unpriced: () => string[]): string {
 }
 
 export function valuationNotes(valuation: PortfolioValuation): string[] {
-  return [
-    ...new Set(valuation.notes.map((note) => sentence(note, () => unpricedTickers(valuation)))),
-  ];
+  return [...new Set(valuation.notes.map((note) => sentence(note, valuation)))];
 }
 
-export function operationNotes({ operation, pricing }: OperationValuation): string[] {
-  return [...new Set(pricing.notes.map((note) => sentence(note, () => [operation.underlying])))];
+// One operation's page names the real reason, in the builder's own words.
+export function operationNotes({ pricing }: OperationValuation): string[] {
+  return DISPLAYED_NOTE_CODES.filter((code) =>
+    pricing.notes.some((note) => note.code === code),
+  ).map((code) => t.builder.notes[code]);
 }

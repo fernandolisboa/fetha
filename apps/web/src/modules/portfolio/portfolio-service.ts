@@ -33,6 +33,7 @@ import {
   corporateActionFactorsForUnderlying,
   distributionsForTickers,
   optionSeriesForFills,
+  seriesFactsOf,
   seriesKey,
   tradingSessionForDate,
   type CashDistributionRecord,
@@ -482,8 +483,10 @@ export async function loadPortfolio(
   let greeks: Greeks | null = null;
   const fairValues = new Map<string, LegValuation["fairValue"]>();
   const entryPayoffs = new Map<string, EntryPayoff>();
+  let seriesInView: MarketView["optionSeries"] = [];
   if (underlyings.length > 0) {
     const view = await buildPortfolioMarketView(db, underlyings, at);
+    seriesInView = view.optionSeries;
     valuation = await engine.markToMarket({
       view,
       at,
@@ -553,6 +556,11 @@ export async function loadPortfolio(
     expiredHoldings,
     operations: operations.map((operation) => {
       const state = stateById.get(operation.id) ?? null;
+      const inForce = seriesFactsOf(
+        (state?.legs ?? []).map((leg) => ({ leg })),
+        seriesInView,
+        at,
+      );
       return {
         operation,
         state,
@@ -566,9 +574,10 @@ export async function loadPortfolio(
         ),
         legSeries: Object.fromEntries(
           (state?.legs ?? []).flatMap((leg) => {
-            const facts = state?.expiry
-              ? series.get(holdingKey(leg.ticker, state.expiry))
-              : undefined;
+            // The strike in force, as the engine priced it; the current facts without a view.
+            const facts =
+              inForce.get(leg.ticker) ??
+              (state?.expiry ? series.get(holdingKey(leg.ticker, state.expiry)) : undefined);
             return facts ? [[leg.ticker, facts]] : [];
           }),
         ),

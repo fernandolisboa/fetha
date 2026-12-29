@@ -9,7 +9,7 @@ import {
   type ContemplatedLeg,
   type Structure,
 } from "@fetha/contracts";
-import type { LimitBreach, NoteCode, OperationPricing } from "@fetha/engine";
+import type { LimitBreach, OperationPricing } from "@fetha/engine";
 
 import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,8 @@ import {
 } from "../components/backdated-simulation-dialog";
 import { loadChainAction, priceOperationAction, saveOperationAction } from "../operations-actions";
 import { t } from "../strings";
+
+import { DISPLAYED_NOTE_CODES } from "./displayed-notes";
 import { GreeksPanel } from "./greeks-panel";
 import { isQuantityDraftInvalid, readyToPrice, withQuantityDraft } from "./leg-quantity";
 import { LegsTable } from "./legs-table";
@@ -44,13 +46,6 @@ import type { BuilderChain, BuilderLeg } from "./types";
 const DEFAULT_STRUCTURE_ID = "long-call";
 
 type LoadedChain = BuilderChain & { underlying: string };
-
-const DISPLAYED_NOTE_CODES = [
-  "no_market_price",
-  "risk_free_rate_defaulted",
-  "iv_not_converged",
-  "stale_price",
-] as const satisfies readonly NoteCode[];
 
 function legsForStructure(structure: Structure, underlying: string): BuilderLeg[] {
   return structure.legs.map((template) => ({

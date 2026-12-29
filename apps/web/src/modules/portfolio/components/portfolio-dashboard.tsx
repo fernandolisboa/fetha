@@ -325,7 +325,10 @@ function OperationsTable({
           <TableBody key={operation.id} className="border-line-soft border-b last:border-b-0">
             <TableRow className={actionable ? "border-b-0" : undefined}>
               <TableCell data-stack="title" className="font-mono uppercase">
-                <Link href={`/carteira/operacoes/${operation.id}`} className={standaloneLink}>
+                <Link
+                  href={`/carteira/operacoes/${operation.id}`}
+                  className={cn(standaloneLink, "text-primary")}
+                >
                   {operation.underlying}
                 </Link>
                 {backdatedIds.has(operation.id) && (

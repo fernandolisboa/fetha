@@ -581,6 +581,8 @@ const en = {
   operationPage: {
     opened: (date: string) => `opened on ${date}`,
     expires: (date: string) => `expires on ${date}`,
+    sessionsLeft: (count: number) =>
+      count === 0 ? "today" : count === 1 ? "1 session" : `${String(count)} sessions`,
     closed: (date: string) => `closed on ${date}`,
     legs: "Legs",
     columns: {
@@ -1226,6 +1228,8 @@ const ptBR = {
   operationPage: {
     opened: (date: string) => `aberta em ${date}`,
     expires: (date: string) => `vence em ${date}`,
+    sessionsLeft: (count: number) =>
+      count === 0 ? "hoje" : count === 1 ? "1 sessão" : `${String(count)} sessões`,
     closed: (date: string) => `encerrada em ${date}`,
     legs: "Pernas",
     columns: {
