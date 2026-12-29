@@ -85,9 +85,8 @@ export const filingLabels = pgTable(
   ],
 );
 
-// GDELT's daily tone and article count for one company's news query
-// (docs/adr/0065). The source revises recent days as it indexes more
-// articles, so a later fetch replaces a day's point.
+// Retired with GDELT (docs/adr/0065 addendum, #517); kept because dropping stored data needs the
+// owner's approval.
 export const newsTonePoints = pgTable(
   "news_tone_points",
   {
@@ -130,9 +129,9 @@ export const newsProviderRequests = pgTable(
   ],
 );
 
-// When each news source was last asked about each subject (a company's CNPJ
-// for GDELT, a ticker for a paid provider), so every night spreads its
-// requests over the subjects asked about longest ago.
+// When each news source was last asked about each subject (a ticker for a paid
+// provider; GDELT's rows are by company CNPJ and no longer written), so every
+// night spreads its requests over the subjects asked about longest ago.
 export const sentimentFetches = pgTable(
   "sentiment_fetches",
   {
@@ -140,6 +139,7 @@ export const sentimentFetches = pgTable(
     subject: text("subject").notNull(),
     query: text("query"),
     status: text("status").$type<SentimentFetchStatus>().notNull(),
+    reason: text("reason"),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

@@ -120,16 +120,31 @@ describe("upsertCashDistributions", () => {
 describe("issuer tracking", () => {
   it("tracks new issuers unfetched and rotates oldest-fetched first", async () => {
     const db = getDb();
+    const since = new Date("2026-12-29T00:00:00Z");
     await trackIssuers(db, ["PETR", "ITUB"]);
 
-    const due = await issuersDueForFetch(db, ["PETR", "ITUB"]);
-    expect(due).toContain("PETR");
-    expect(due).toContain("ITUB");
+    const due = await issuersDueForFetch(db, ["PETR", "ITUB"], since);
+    expect(due.issuers).toContain("PETR");
+    expect(due.issuers).toContain("ITUB");
+    expect(due.more).toBe(false);
 
     await markIssuerFetched(db, "PETR", new Date("2026-01-01T00:00:00Z"));
     await markIssuerFetched(db, "ITUB", new Date("2026-06-01T00:00:00Z"));
 
-    expect(await issuersDueForFetch(db, ["PETR", "ITUB"])).toEqual(["PETR", "ITUB"]);
+    expect((await issuersDueForFetch(db, ["PETR", "ITUB"], since)).issuers).toEqual([
+      "PETR",
+      "ITUB",
+    ]);
+  });
+
+  it("leaves out an issuer already fetched since the given instant", async () => {
+    const db = getDb();
+    const since = new Date("2026-12-29T00:00:00Z");
+    await trackIssuers(db, ["PETR", "ITUB"]);
+    await markIssuerFetched(db, "PETR", since);
+    await markIssuerFetched(db, "ITUB", new Date("2026-12-28T23:59:59Z"));
+
+    expect((await issuersDueForFetch(db, ["PETR", "ITUB"], since)).issuers).toEqual(["ITUB"]);
   });
 
   it("does not overwrite an already-tracked issuer", async () => {

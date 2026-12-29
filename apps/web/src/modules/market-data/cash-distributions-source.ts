@@ -16,6 +16,8 @@ import { optionSeries } from "./schema";
 export interface ProventosOutcome {
   rowCount: number;
   skippedRows: number;
+  // Some issuer of the universe is still to be asked for today.
+  pending?: true;
 }
 
 function issuerOf(ticker: string): string {
@@ -54,7 +56,8 @@ export async function issuerUniverseOf(
 // instead (docs/adr/0091).
 const RETRY_AFFORDABLE_MS = 2 * PROVENTOS_REQUEST_TIMEOUT_MS;
 
-// Runs once per invocation, sequentially, over at most 80 issuers rotated oldest-fetched first
+// Runs once per invocation, sequentially, over at most 80 issuers not yet fetched on `now`'s UTC
+// day, rotated oldest-fetched first
 // (docs/adr/0091). An issuer not yet attempted once `deadlineAt` passes is left entirely alone —
 // not attempted, its `last_fetched_at` untouched — so it rotates to the front of the next run
 // instead of risking the caller's own budget. An issuer's `last_fetched_at` only advances once
@@ -62,12 +65,15 @@ const RETRY_AFFORDABLE_MS = 2 * PROVENTOS_REQUEST_TIMEOUT_MS;
 // failure keeps it at the front of the queue rather than falsely marking it done. Malformed or
 // undecodable rows from a successfully-fetched issuer are counted in `skippedRows`; when every
 // issuer this run attempted failed outright, the whole step throws so `runSource` records it
-// `failed`, not `succeeded`, and a later same-day invocation retries those same issuers.
+// `failed`, not `succeeded`, and a later same-day invocation retries those same issuers. Any issuer
+// left over (failed, not reached, or beyond the batch) makes the result `pending`, so a later
+// same-day invocation asks for it.
 export async function runProventos(
   db: Database,
   candidateTickers: readonly string[],
   fetchImpl: typeof fetch,
   deadlineAt = Infinity,
+  now = new Date(),
 ): Promise<ProventosOutcome> {
   const universe = await issuerUniverseOf(db, candidateTickers);
   await trackIssuers(db, universe);
@@ -75,7 +81,8 @@ export async function runProventos(
   // minimization): an issuer no longer followed or held by anyone drops out of tracking rather
   // than being kept forever.
   await pruneIssuers(db, universe);
-  const due = await issuersDueForFetch(db, universe);
+  const startOfDay = new Date(`${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const { issuers: due, more } = await issuersDueForFetch(db, universe, startOfDay);
 
   let rowCount = 0;
   let skippedRows = 0;
@@ -96,7 +103,7 @@ export async function runProventos(
       );
       rowCount += await upsertCashDistributions(db, rows);
       skippedRows += malformed + skipped;
-      await markIssuerFetched(db, issuer, new Date());
+      await markIssuerFetched(db, issuer, now);
     } catch {
       failedIssuers += 1;
     }
@@ -106,5 +113,10 @@ export async function runProventos(
       `B3 listed-company service failed for every issuer attempted this run (${String(failedIssuers)})`,
     );
   }
-  return { rowCount, skippedRows: skippedRows + failedIssuers };
+  const pending = more || failedIssuers > 0 || attempted < due.length;
+  return {
+    rowCount,
+    skippedRows: skippedRows + failedIssuers,
+    ...(pending ? { pending: true as const } : {}),
+  };
 }

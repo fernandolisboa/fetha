@@ -93,3 +93,9 @@ The effective federal funds rate (EFFR) comes from the New York Fed's public rat
 data, no key, read once a night by the nightly job alone and not behind `MarketDataProvider`. Its terms allow use and
 redistribution with a notice, which the dollar's page carries. Bacen's SGS adds one series, the
 monthly real exchange rate of the dollar (11753).
+
+## Amendment (2026-12-29, #517): GDELT is retired
+
+GDELT's DOC 2.0 API stopped being a source: it practically never answered in production. The
+`NewsSentimentProvider` seam and Marketaux are unchanged. See the ADR-0065 addendum of the same
+date.

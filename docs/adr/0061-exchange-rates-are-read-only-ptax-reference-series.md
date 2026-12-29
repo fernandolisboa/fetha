@@ -156,3 +156,9 @@ input, backtest instrument or option underlying. See docs/adr/0101.
 The dollar's PTAX is also compared with its own past through Bacen's real exchange rate index, and with what the CDI
 pays. Those two series live in `exchange_rate_context`, shared reference data like this one. The PTAX is still no strategy
 input, backtest instrument or option underlying. See docs/adr/0104.
+
+## Addendum: an answer without the session's own rate is pending (2026-12-29, #517)
+
+SGS can answer with only the days before the session. The rows received are stored, but a pair with no point dated
+the session counts as not published: the newest session stays `pending` for a later run, which asks only from the
+day after the last stored one, and an older gap fails, as for the CDI.

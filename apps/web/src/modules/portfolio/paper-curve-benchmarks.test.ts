@@ -7,27 +7,34 @@ import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks
 const rate = (value: string) => value as DecimalString;
 
 describe("cdiBenchmark (docs/adr/0092 'Benchmarks')", () => {
-  it("compounds a constant annual rate over 252 sessions into exactly one year of CDI", () => {
-    const rates = Array.from({ length: 253 }, () => rate("0.1065"));
-    const curve = cdiBenchmark(1_000_000, rates);
+  const day = (value: string) => [rate(value)];
+
+  it("compounds a constant annual rate over 252 bank days into exactly one year of CDI", () => {
+    const accruals = Array.from({ length: 253 }, () => day("0.1065"));
+    const curve = cdiBenchmark(1_000_000, accruals);
     expect(curve).toHaveLength(253);
     expect(curve?.[0]).toBe(1_000_000);
     expect(curve?.[252]).toBe(1_106_500);
   });
 
-  it("accrues each session at the rate visible at its own close, the first session at none", () => {
+  it("accrues into each session its own rates, the first session none", () => {
     // 1 000 000,00 centavos; then × 1.1065^(1/252), then × 1.15^(1/252):
     // 1.1065^(1/252) = 1.000401675..., 1.15^(1/252) = 1.000554765...
-    const curve = cdiBenchmark(100_000_000, [rate("0.50"), rate("0.1065"), rate("0.15")]);
+    const curve = cdiBenchmark(100_000_000, [day("0.50"), day("0.1065"), day("0.15")]);
     expect(curve).toEqual([100_000_000, 100_040_168, 100_095_666]);
   });
 
-  it("is absent when a session has no visible rate: a gap would understate it silently", () => {
-    expect(cdiBenchmark(1_000_000, [rate("0.1"), null, rate("0.1")])).toBeNull();
+  it("compounds two rates into one session like two sessions of one", () => {
+    const curve = cdiBenchmark(100_000_000, [null, [rate("0.1065"), rate("0.15")]]);
+    expect(curve).toEqual([100_000_000, 100_095_666]);
+  });
+
+  it("is absent when a session lacks a rate: a gap would understate it silently", () => {
+    expect(cdiBenchmark(1_000_000, [day("0.1"), null, day("0.1")])).toBeNull();
   });
 
   it("ignores the first session's own rate", () => {
-    expect(cdiBenchmark(1_000_000, [null, rate("0.1")])).not.toBeNull();
+    expect(cdiBenchmark(1_000_000, [null, day("0.1")])).not.toBeNull();
   });
 });
 

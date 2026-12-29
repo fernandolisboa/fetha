@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { tickerSchema, type Ticker } from "@fetha/contracts";
 
 import { getDb } from "@/db/client";
+import { impliedVolatilityIndexPoints } from "@/modules/market-data/schema";
 import {
   cleanRadarFixture,
   clearRadar,
@@ -100,6 +101,7 @@ describe("scanRadar (#308)", () => {
       readThisRun: 3,
       pending: 0,
       errors: 0,
+      unchecked: [],
     });
     const radar = await latestRadar(getDb());
     expect(radar?.session).toBe(SCAN_SESSION);
@@ -211,6 +213,24 @@ describe("scanRadar (#308)", () => {
       .where(inArray(radarReadings.underlying, underlyings));
     expect(rows).toHaveLength(0);
   });
+
+  it("reports the recipes one missing IV session inside the window switched off (#517)", async () => {
+    await clearRadar();
+    const hole = and(
+      eq(impliedVolatilityIndexPoints.underlying, UP_LOW_IV.ticker),
+      eq(impliedVolatilityIndexPoints.session, SESSIONS[SCAN_INDEX - 10] ?? ""),
+    );
+    const removed = await getDb().delete(impliedVolatilityIndexPoints).where(hole).returning();
+    try {
+      const outcome = await scanRadar(getDb(), { session: SCAN_SESSION, ivIndexComputed: true });
+
+      // Nine, not every recipe: where another part of the entry condition is already false, the
+      // verdict is known without the volatility rank.
+      expect(outcome.unchecked).toEqual([{ reason: "missing:iv_rank", recipes: 9, checks: 9 }]);
+    } finally {
+      await getDb().insert(impliedVolatilityIndexPoints).values(removed);
+    }
+  }, 120_000);
 
   it("stores each priced match as a suggestion for one standard lot, claimed at its break-even", async () => {
     await clearRadar();

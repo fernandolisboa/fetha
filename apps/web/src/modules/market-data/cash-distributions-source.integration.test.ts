@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db/client";
@@ -18,6 +18,7 @@ afterEach(async () => {
   await db
     .delete(cashDistributions)
     .where(inArray(cashDistributions.ticker, ["PETR4", "PETR3", "HGLG11"]));
+  await db.delete(cashDistributionIssuers).where(like(cashDistributionIssuers.issuer, "Z%"));
 });
 
 describe("issuerUniverseOf", () => {
@@ -112,6 +113,7 @@ describe("runProventos", () => {
     const result = await runProventos(db, ["PETR4", "HGLG11"], mixedFetch);
     expect(result.rowCount).toBe(0);
     expect(result.skippedRows).toBe(1);
+    expect(result.pending).toBe(true);
 
     const rows = await db
       .select()
@@ -128,13 +130,66 @@ describe("runProventos", () => {
     const neverResolvingFetch: typeof fetch = () => new Promise(() => undefined);
 
     const result = await runProventos(db, ["PETR4", "HGLG11"], neverResolvingFetch, Date.now() - 1);
-    expect(result).toEqual({ rowCount: 0, skippedRows: 0 });
+    expect(result).toEqual({ rowCount: 0, skippedRows: 0, pending: true });
 
     const rows = await db
       .select()
       .from(cashDistributionIssuers)
       .where(inArray(cashDistributionIssuers.issuer, ["PETR", "HGLG"]));
     expect(rows.every((row) => row.lastFetchedAt === null)).toBe(true);
+  });
+
+  // Records the issuer of every request; the ones in `failing` are refused.
+  function issuerFetch(asked: string[], failing: readonly string[] = []): typeof fetch {
+    return (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const { issuingCompany } = JSON.parse(
+        Buffer.from(url.split("/").pop() ?? "", "base64").toString("utf8"),
+      ) as { issuingCompany: string };
+      asked.push(issuingCompany);
+      return Promise.resolve(
+        failing.includes(issuingCompany)
+          ? new Response("bad request", { status: 400 })
+          : new Response(JSON.stringify([]), { status: 200 }),
+      );
+    };
+  }
+
+  it("asks only for the missing issuer later the same day, and for all of them the next", async () => {
+    const db = getDb();
+    const tickers = ["PETR4", "HGLG11"];
+    const morning = new Date("2026-12-29T01:00:00.000Z");
+    const evening = new Date("2026-12-29T23:00:00.000Z");
+    const nextDay = new Date("2026-12-30T01:00:00.000Z");
+
+    const first = await runProventos(db, tickers, issuerFetch([], ["HGLG"]), Infinity, morning);
+    expect(first.pending).toBe(true);
+
+    const second: string[] = [];
+    const completed = await runProventos(db, tickers, issuerFetch(second), Infinity, evening);
+    expect(second).toEqual(["HGLG"]);
+    expect(completed).toEqual({ rowCount: 0, skippedRows: 0 });
+
+    const third: string[] = [];
+    await runProventos(db, tickers, issuerFetch(third), Infinity, nextDay);
+    expect(third.sort()).toEqual(["HGLG", "PETR"]);
+  });
+
+  it("stays pending over a universe larger than one batch until a later run takes the rest", async () => {
+    const db = getDb();
+    const tickers = Array.from({ length: 81 }, (_, index) => `Z${String(index).padStart(3, "0")}3`);
+    const now = new Date("2026-12-29T01:00:00.000Z");
+
+    const first: string[] = [];
+    const firstResult = await runProventos(db, tickers, issuerFetch(first), Infinity, now);
+    expect(first).toHaveLength(80);
+    expect(firstResult.pending).toBe(true);
+
+    const second: string[] = [];
+    const secondResult = await runProventos(db, tickers, issuerFetch(second), Infinity, now);
+    expect(second).toHaveLength(1);
+    expect(first).not.toContain(second[0]);
+    expect(secondResult.pending).toBeUndefined();
   });
 
   it("prunes an issuer no longer in the universe, never wiping all issuers on an empty universe", async () => {

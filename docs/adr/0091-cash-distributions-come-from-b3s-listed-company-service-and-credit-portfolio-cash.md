@@ -119,3 +119,9 @@ and ticker, and the paper portfolio's "sem proventos" note goes away.
 ## Addendum: the same service for share events (2026-12-24, #496)
 
 ADR-0105 also reads `stockDividends` from this service, for splits, groupings and bonuses.
+
+## Addendum: a partial proventos run stays pending (2026-12-29, #517)
+
+When an issuer failed, was not reached before the hard stop or did not fit in the batch of 80, the step reports
+`pending`, so the day is not marked as succeeded. A later run the same day (UTC, the marker's date) asks only for
+the issuers not fetched that day. When every issuer attempted fails, the step still fails.

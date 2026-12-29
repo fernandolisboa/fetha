@@ -16,11 +16,7 @@ import {
   type ResearchResult,
   type SuggestionCalibration,
 } from "@/modules/radar";
-import {
-  AVERAGE_WINDOW_DAYS,
-  sentimentForInstrument,
-  type SentimentView,
-} from "@/modules/sentiment";
+import { sentimentForInstrument, type SentimentView } from "@/modules/sentiment";
 import { recipeById } from "@/modules/strategies";
 
 import { researchFacts, type ResearchIdeaFactsInput } from "./analysis-facts";
@@ -43,15 +39,11 @@ export function selectIdeasToSend(
   };
 }
 
-type IdeaContext = Pick<
-  ResearchIdeaFactsInput,
-  "trackRecord" | "filings" | "newsTone" | "providerNews"
->;
+type IdeaContext = Pick<ResearchIdeaFactsInput, "trackRecord" | "filings" | "providerNews">;
 
 const NO_CONTEXT: IdeaContext = {
   trackRecord: null,
   filings: [],
-  newsTone: null,
   providerNews: [],
 };
 
@@ -86,13 +78,6 @@ export function ideaContextOf(
       tone: filing.tone,
       summary: filing.summary,
     })),
-    newsTone: sentiment.newsTone.average
-      ? {
-          tone: sentiment.newsTone.average.tone,
-          articles: sentiment.newsTone.average.articles,
-          windowDays: AVERAGE_WINDOW_DAYS,
-        }
-      : null,
   };
 }
 

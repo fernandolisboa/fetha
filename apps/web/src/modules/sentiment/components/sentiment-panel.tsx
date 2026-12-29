@@ -12,8 +12,6 @@ import { sessionDateToDisplayDate } from "@/modules/market-data";
 import type { SentimentView } from "../queries";
 import { t } from "../strings";
 
-import { NewsToneChart } from "./news-tone-chart";
-
 const toneClass: Record<FilingTone, string> = {
   positive: "text-up",
   neutral: "text-muted-foreground",
@@ -108,48 +106,6 @@ function FilingsSection({ view }: { view: SentimentView }) {
   );
 }
 
-function newsStatusNote(view: SentimentView): string | null {
-  const strings = t.news;
-  switch (view.newsTone.status) {
-    case null:
-      return strings.notYet;
-    case "rate_limited":
-      return strings.rateLimited;
-    case "failed":
-      return strings.failed;
-    case "ok":
-      return null;
-  }
-}
-
-function NewsSection({ view }: { view: SentimentView }) {
-  const strings = t.news;
-  if (!view.mapped) {
-    return null;
-  }
-  const { newsTone } = view;
-  const statusNote = newsStatusNote(view);
-  const plotted = newsTone.points.filter((point) => point.articles > 0);
-  const fetchedOn = newsTone.fetchedAt ? formatDate(newsTone.fetchedAt) : null;
-  return (
-    <Section title={strings.title}>
-      {plotted.length > 1 && <NewsToneChart points={newsTone.points} label={strings.chartLabel} />}
-      {newsTone.average ? (
-        <p className="text-[13px]">
-          {strings.average(formatDecimal(newsTone.average.tone), newsTone.average.articles)}
-        </p>
-      ) : (
-        newsTone.status === "ok" && <Note>{strings.noArticles}</Note>
-      )}
-      {statusNote && <Note>{statusNote}</Note>}
-      <Note>{strings.explainer}</Note>
-      {newsTone.query && <Note>{strings.query(newsTone.query)}</Note>}
-      {fetchedOn && <Note>{strings.fetchedOn(fetchedOn)}</Note>}
-      <Note>{strings.attribution}</Note>
-    </Section>
-  );
-}
-
 function sentimentWord(score: string): keyof typeof t.provider.sentiment {
   const value = new Decimal(score);
   if (value.isZero()) {
@@ -214,7 +170,6 @@ export function SentimentPanel({
     <div className="flex flex-col gap-3">
       {!onWatchlist && <Note>{t.panel.notWatched}</Note>}
       <FilingsSection view={view} />
-      <NewsSection view={view} />
       <ProviderSection view={view} />
     </div>
   );

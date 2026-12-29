@@ -54,19 +54,21 @@ describe("parseMarketauxBody", () => {
     });
   });
 
-  it("reads the plan's limits as rate limited and other errors as failures", () => {
-    expect(parseMarketauxBody(402, fixture("usage-limit-reached.json"), ["PETR4"])).toEqual({
-      kind: "rate_limited",
-    });
-    expect(parseMarketauxBody(429, null, ["PETR4"])).toEqual({ kind: "rate_limited" });
-    expect(parseMarketauxBody(401, fixture("invalid-api-token.json"), ["PETR4"])).toEqual({
-      kind: "failed",
-      reason: "invalid_api_token",
-    });
-    expect(parseMarketauxBody(500, "oops", ["PETR4"])).toEqual({
-      kind: "failed",
-      reason: "HTTP 500",
-    });
+  it.each([
+    [402, fixture("usage-limit-reached.json"), "usage_limit_reached"],
+    [429, null, "http_429"],
+    [429, { error: { code: "Slow down, please" } }, "http_429"],
+  ])("reads the plan's limits as rate limited, with a reason (%i)", (status, body, reason) => {
+    expect(parseMarketauxBody(status, body, ["PETR4"])).toEqual({ kind: "rate_limited", reason });
+  });
+
+  it.each([
+    [401, fixture("invalid-api-token.json"), "invalid_api_token"],
+    [500, "oops", "http_500"],
+    [500, { error: { code: "Internal error: token abc123 rejected" } }, "http_500"],
+    [500, { error: { code: "a".repeat(41) } }, "http_500"],
+  ])("never keeps the provider's free text as a reason (%i)", (status, body, reason) => {
+    expect(parseMarketauxBody(status, body, ["PETR4"])).toEqual({ kind: "failed", reason });
   });
 
   it("rejects an article whose link is not https", () => {
@@ -77,18 +79,28 @@ describe("parseMarketauxBody", () => {
     }
     expect(parseMarketauxBody(200, news, ["PETR4"])).toEqual({
       kind: "failed",
-      reason: "unexpected shape",
+      reason: "unexpected_shape",
     });
   });
 });
 
 describe("createMarketauxProvider", () => {
-  it("fails without throwing when the provider does not answer with JSON", async () => {
-    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response("<html>")));
-    const provider = createMarketauxProvider("secret", fetchImpl);
-    expect(await provider.latestArticles(["PETR4"], now)).toEqual({
-      kind: "failed",
-      reason: "no response",
-    });
+  const timeout = () => new DOMException("timed out", "TimeoutError");
+  const unreadable = (error: Error, status = 200) => {
+    const response = new Response("{}", { status });
+    response.json = () => Promise.reject(error);
+    return response;
+  };
+
+  it.each([
+    ["timeout", () => Promise.reject(timeout())],
+    ["timeout", () => Promise.resolve(unreadable(timeout()))],
+    ["network", () => Promise.reject(new TypeError("fetch failed"))],
+    ["network", () => Promise.resolve(unreadable(new TypeError("terminated")))],
+    ["not_json", () => Promise.resolve(new Response("<html>"))],
+    ["http_502", () => Promise.resolve(new Response("<html>", { status: 502 }))],
+  ])("fails without throwing, reason %s", async (reason, answer) => {
+    const provider = createMarketauxProvider("secret", vi.fn<typeof fetch>(answer));
+    expect(await provider.latestArticles(["PETR4"], now)).toEqual({ kind: "failed", reason });
   });
 });

@@ -131,12 +131,6 @@ filing ends labelled, rejected (the reply broke the contract) or unreadable, and
 never rewritten.
 _Avoid_: sentiment score, rating, AI opinion
 
-**News tone**:
-GDELT's average tone of the Portuguese-language news matching a company's name or tickers, per
-day, with the day's article count (ADR-0065). Experimental; the 30-day figure is weighted by
-articles.
-_Avoid_: sentiment index, buzz
-
 **Option series**:
 One listed option contract on an underlying: call or put, strike, expiry, exercise style. B3
 reuses a ticker across listing cycles (ADR-0017), so a lookup by ticker alone (the Ctrl K search

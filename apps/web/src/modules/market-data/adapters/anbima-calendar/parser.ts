@@ -20,7 +20,7 @@ export function parseHolidaysFile(content: unknown): Holiday[] {
 
 // B3 also closes Dec 24 and Dec 31 every year, which ANBIMA's national
 // holiday file (bank holidays only) does not list (docs/adr/0017).
-function b3ExtraClosures(year: number): string[] {
+export function b3ExtraClosures(year: number): string[] {
   return [`${String(year)}-12-24`, `${String(year)}-12-31`];
 }
 
