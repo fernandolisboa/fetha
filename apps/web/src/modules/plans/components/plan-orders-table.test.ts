@@ -11,9 +11,7 @@ const legs = [
   { leg: { role: "call", side: "sell", ticker: "PETRA370", quantity: 1100 }, limitPrice: "0.45" },
 ] as unknown as Props["legs"];
 
-const html = renderToStaticMarkup(
-  createElement(PlanOrdersTable, { legs, seriesByTicker: {} as Props["seriesByTicker"] }),
-);
+const html = renderToStaticMarkup(createElement(PlanOrdersTable, { legs, seriesByTicker: {} }));
 const headers = [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/g)].map((match) => match[1]);
 const rows = [...(html.split("<tbody")[1] ?? "").matchAll(/<tr\b[^>]*>(.*?)<\/tr>/g)].map((row) =>
   [...(row[1] ?? "").matchAll(/<td\b([^>]*)>/g)].map((cell) => cell[1] ?? ""),
