@@ -1,7 +1,7 @@
 import { expect, test } from "./tour";
 
 import { password, registerAndSignIn } from "./helpers";
-import { throttleSignUp } from "./support";
+import { signIn, submitFilledSignUp } from "./support";
 
 // Runs by hand against a Vercel preview deployment; see apps/web/e2e/README.md.
 const e2eSecret = process.env.E2E_SECRET;
@@ -26,9 +26,7 @@ test("a session that ended leads to sign-in and back to the requested page", asy
   await page.getByRole("link", { name: "Carteira" }).first().click();
   await expect(page).toHaveURL(/\/entrar\?voltar=%2Fcarteira$/);
 
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signIn(page, { email, password }, page.url());
   await expect(page).toHaveURL(/\/carteira$/);
 
   await context.clearCookies();
@@ -72,19 +70,14 @@ test("a refused sign-up keeps the fields and the consent", async ({ page }) => {
 
   await terms.click();
   await expect(terms).toBeChecked();
-  await throttleSignUp();
-  await submit.click();
-  await expect(page).toHaveURL(/\/verificar-email\?email=/);
+  await submitFilledSignUp(page, submit);
 });
 
 test("a return path to another site is ignored", async ({ page, context, baseURL, request }) => {
   const email = await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await context.clearCookies();
 
-  await page.goto("/entrar?voltar=//evil.example");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha").fill(password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await signIn(page, { email, password }, "/entrar?voltar=//evil.example");
 
   await expect(page).toHaveURL(baseURL ?? "/");
 });

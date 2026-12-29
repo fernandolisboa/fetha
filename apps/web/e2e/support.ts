@@ -26,7 +26,7 @@ async function waitOutRateLimit(page: Page, waitMs: number): Promise<void> {
   await page.waitForTimeout(waitMs);
 }
 
-export async function throttleSignUp(): Promise<void> {
+async function throttleSignUp(): Promise<void> {
   const now = Date.now();
   if (now - windowStartedAt >= RATE_LIMIT_WINDOW_MS) {
     signUpsInWindow = 0;
@@ -118,6 +118,29 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
   await expect(page).toHaveURL(/\/verificar-email\?email=/);
 }
 
+// Submits a filled sign-up again after the window when it was rate-limited,
+// without filling it again: a refusal keeps the fields and the consent (#510).
+export async function submitFilledSignUp(page: Page, submit: Locator): Promise<void> {
+  await throttleSignUp();
+
+  const reached = (url: URL): boolean => url.pathname === "/verificar-email";
+  const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
+
+  for (let attempt = 1; attempt <= SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+    await submit.click();
+    await waitForUrlOrAlert(page, reached, [rateLimitedAlert]);
+    if (reached(new URL(page.url())) || attempt === SIGN_UP_MAX_ATTEMPTS) {
+      break;
+    }
+    await waitOutRateLimit(page, RATE_LIMIT_WINDOW_MS);
+    if (reached(new URL(page.url()))) {
+      break;
+    }
+  }
+
+  await expect(page).toHaveURL(/\/verificar-email\?email=/);
+}
+
 export interface SignInFields {
   email: string;
   password: string;
@@ -128,11 +151,15 @@ export interface SignInFields {
 // password sign-in each in the parallel "default" project and the
 // single-worker "auth" project), so a module-level throttle like
 // `throttleSignUp`'s cannot see it coming; this owns the whole /entrar
-// submission and retries instead. Every attempt navigates to /entrar first,
+// submission and retries instead. Every attempt navigates to `from` first,
 // fresh, so an alert left by an earlier call is never read as this one's.
 const SIGN_IN_MAX_ATTEMPTS = 3;
 
-export async function signIn(page: Page, fields: SignInFields): Promise<void> {
+export async function signIn(
+  page: Page,
+  fields: SignInFields,
+  from: string = "/entrar",
+): Promise<void> {
   const emailInput = page.getByLabel("E-mail");
   const passwordInput = page.getByLabel("Senha");
   const signInButton = page.getByRole("button", { name: "Entrar" });
@@ -140,7 +167,7 @@ export async function signIn(page: Page, fields: SignInFields): Promise<void> {
   const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
 
   const fillForm = async (): Promise<void> => {
-    await page.goto("/entrar");
+    await page.goto(from);
     await emailInput.fill(fields.email);
     await passwordInput.fill(fields.password);
   };
