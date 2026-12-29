@@ -332,7 +332,7 @@ export function OperationBuilderForm({
         .catch(() => {
           if (pricingRequestId.current !== requestId) return;
           setRequest(null);
-          setSaveError(t.builder.saveError);
+          setSaveError(t.builder.saveUnconfirmed);
         });
     });
   }

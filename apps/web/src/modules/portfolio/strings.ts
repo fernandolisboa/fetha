@@ -13,6 +13,8 @@ const en = {
     saving: "Saving…",
     saved: "Operation saved.",
     saveError: "Could not save this operation.",
+    saveUnconfirmed:
+      "Could not confirm the operation was saved. Check your portfolio before trying again.",
     chain: {
       loading: (underlying: string) => `Loading ${underlying} series…`,
       error: (underlying: string) => `Could not load ${underlying} series.`,
@@ -588,6 +590,8 @@ const ptBR = {
     saving: "Salvando…",
     saved: "Operação salva.",
     saveError: "Não foi possível salvar esta operação.",
+    saveUnconfirmed:
+      "Não deu para confirmar se a operação foi salva. Confira a carteira antes de tentar de novo.",
     chain: {
       loading: (underlying: string) => `Carregando séries de ${underlying}…`,
       error: (underlying: string) => `Não foi possível carregar as séries de ${underlying}.`,
