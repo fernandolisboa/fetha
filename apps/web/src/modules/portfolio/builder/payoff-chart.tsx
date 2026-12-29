@@ -24,11 +24,12 @@ import {
   formatAxisPrice,
   guideLabelY,
   guideVisible,
-  focusWindow,
+  expiryCurve,
   nearestIndex,
   nearestStrikeAtPixel,
   pnlAt,
   pnlNowAt,
+  priceDomain,
   staggeredBelow,
 } from "./payoff-chart-layout";
 
@@ -111,7 +112,13 @@ const labelText = {
   fontFamily: "var(--font-mono)",
 } as const;
 
-function Chart({
+export function payoffChartTitle(pointsNow: readonly PayoffPoint[] | null | undefined): string {
+  return (pointsNow?.length ?? 0) > 0
+    ? t.builder.payoffChart.pnlWithToday
+    : t.builder.payoffChart.pnl;
+}
+
+export function Chart({
   width,
   points,
   pointsNow,
@@ -141,18 +148,19 @@ function Chart({
 
   const plot = plotPoints(points);
   const plotNow = pointsNow ? plotPoints(pointsNow) : [];
-  const underlyings = plot.map((point) => point.underlying);
-  const [xMin, xMax] = framed
-    ? focusWindow(plot, spot, breakEvens.map(Number))
-    : [Math.min(...underlyings), Math.max(...underlyings)];
+  const [xMin, xMax] = priceDomain(plot, spot, breakEvens.map(Number), framed);
+  const curve = expiryCurve(plot, [xMin, xMax], extremes);
+  const inDomain = ({ value }: PayoffStrikeTick) => value >= xMin && value <= xMax;
+  const hasHandles = (handles?.length ?? 0) > 0;
+  const label = payoffChartTitle(pointsNow);
   const shown = plot
     .map((point, index) => ({ ...point, index }))
     .filter((point) => point.underlying >= xMin && point.underlying <= xMax);
   const shownNow = plotNow.filter((point) => point.underlying >= xMin && point.underlying <= xMax);
   const pnls = [
     ...shown.map((point) => point.pnl),
-    pnlAt(plot, xMin),
-    pnlAt(plot, xMax),
+    pnlAt(curve, xMin),
+    pnlAt(curve, xMax),
     ...shownNow.map((point) => point.pnl),
     ...(plotNow.length > 0 ? [pnlAt(plotNow, xMin), pnlAt(plotNow, xMax)] : []),
   ];
@@ -279,20 +287,17 @@ function Chart({
 
   return (
     <div className="relative">
-      <svg
-        width={width}
-        height={height}
-        role="img"
-        aria-label={
-          plotNow.length > 0 ? t.builder.payoffChart.pnlWithToday : t.builder.payoffChart.pnl
-        }
-      >
+      <svg width={width} height={height} role={hasHandles ? "group" : "img"} aria-label={label}>
         <defs>
           <clipPath id={clipId}>
             <rect y={-2} width={innerWidth} height={innerHeight + 4} />
           </clipPath>
         </defs>
-        <Group left={left} top={MARGIN.top}>
+        <Group
+          left={left}
+          top={MARGIN.top}
+          {...(hasHandles ? { role: "img", "aria-label": label } : {})}
+        >
           <Line
             from={{ x: 0, y: yScale(0) }}
             to={{ x: innerWidth, y: yScale(0) }}
@@ -326,7 +331,7 @@ function Chart({
           />
           <Group clipPath={`url(#${clipId})`}>
             <AreaClosed
-              data={plot}
+              data={curve}
               x={(point) => xScale(point.underlying)}
               y={(point) => (point.pnl >= 0 ? yScale(point.pnl) : yScale(0))}
               yScale={yScale}
@@ -335,7 +340,7 @@ function Chart({
               opacity={0.12}
             />
             <AreaClosed
-              data={plot}
+              data={curve}
               x={(point) => xScale(point.underlying)}
               y={(point) => (point.pnl < 0 ? yScale(point.pnl) : yScale(0))}
               yScale={yScale}
@@ -354,7 +359,7 @@ function Chart({
               />
             ) : null}
             <LinePath
-              data={plot}
+              data={curve}
               x={(point) => xScale(point.underlying)}
               y={(point) => yScale(point.pnl)}
               stroke="var(--chart-stroke)"
@@ -449,12 +454,14 @@ function Chart({
               if (event.pointerType === "mouse") setHovered(null);
             }}
           />
+        </Group>
+        <Group left={left} top={MARGIN.top}>
           {handles?.map((handle) => {
             const dragging = handle.key in dragPixel;
             const cx = dragPixel[handle.key] ?? xScale(handle.value);
             return (
               <Group key={handle.key}>
-                {handle.ticks.map((tick) => (
+                {handle.ticks.filter(inDomain).map((tick) => (
                   <Line
                     key={tick.value}
                     from={{ x: xScale(tick.value), y: innerHeight - 5 }}

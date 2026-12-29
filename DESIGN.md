@@ -49,6 +49,9 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   and risk on the right. Sections are hairline-bordered panels with a 13px title row. The asset
   page puts the chart first, "Leitura do ativo", "Faixa esperada", "Força relativa", "Montar plano" and "Próximos passos" in the side
   column, and every other panel under the chart; stacked, the order is chart, side panels, the rest.
+  The plan page runs, full width: risk notice, summary, a "Números" panel of five stat blocks in
+  one row (two columns under 48rem), then the grid with chart, "Ajustar o plano" (which holds what
+  changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
   `--font-mono` with tabular figures, buy/sell side colored by `--up`/`--down`; stat blocks

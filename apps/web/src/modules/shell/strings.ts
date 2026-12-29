@@ -81,11 +81,6 @@ const en = {
       title: "The catalog has not loaded yet",
       sentence: "The operation structures show up here once the catalog is loaded.",
     },
-    planStart: {
-      title: "Choose where to start",
-      sentence: "A plan starts from a suggestion or from an asset.",
-      action: "See suggestions",
-    },
   },
   tableActions: "Actions",
   tabBar: {
@@ -189,11 +184,6 @@ const ptBR = {
     structures: {
       title: "O catálogo ainda não foi carregado",
       sentence: "As estruturas de operação aparecem aqui quando o catálogo for carregado.",
-    },
-    planStart: {
-      title: "Escolha por onde começar",
-      sentence: "Um plano começa em uma sugestão ou em um ativo.",
-      action: "Ver sugestões",
     },
   },
   tableActions: "Ações",

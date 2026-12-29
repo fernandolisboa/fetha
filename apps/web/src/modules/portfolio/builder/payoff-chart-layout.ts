@@ -101,15 +101,82 @@ export function focusWindow(
   return [Math.max(first, low - margin), Math.min(last, high + margin)];
 }
 
-// The payoff at expiry is linear between the engine's samples, so the value where the focused
-// window cuts the line is exact; it only sizes the y axis and is never printed.
+// The engine's outermost spot samples (packages/engine price-operation.ts), rounded to a price.
+const SPOT_RANGE = { lower: 0.8, upper: 1.2 };
+const SAMPLE_TOLERANCE = 0.01;
+
+// The price axis: the focused window (or every sample), widened until each break-even and the spot
+// have at least 5% of spot, and 15% of their span, on both sides, so both sides of a crossing of
+// zero are drawn even when the engine's samples stop at it. It widens past an outermost sample only
+// when that sample is a break-even or the engine's own 0.8x / 1.2x of spot, where the expiry line
+// goes on straight. Past an outermost strike the slope changes and the samples do not say to what,
+// so the axis stops there: the break-even is already inside.
+export function priceDomain(
+  samples: readonly Sample[],
+  spot: number,
+  breakEvens: readonly number[],
+  framed: boolean,
+): [number, number] {
+  const [from, to] = framed
+    ? focusWindow(samples, spot, breakEvens)
+    : [samples[0]?.underlying ?? spot, samples.at(-1)?.underlying ?? spot];
+  const marks = [...breakEvens, spot];
+  const low = Math.min(...marks);
+  const high = Math.max(...marks);
+  const room = Math.max(spot * 0.05, (high - low) * 0.15);
+  const first = samples[0]?.underlying ?? spot;
+  const last = samples.at(-1)?.underlying ?? spot;
+  const straightPast = (edge: number, factor: number) =>
+    [...breakEvens, spot * factor].some((mark) => Math.abs(edge - mark) < SAMPLE_TOLERANCE);
+  const floor = straightPast(first, SPOT_RANGE.lower) ? 0 : first;
+  const ceiling = straightPast(last, SPOT_RANGE.upper) ? Infinity : last;
+  return [
+    Math.max(floor, Math.min(from, low - room)),
+    Math.min(ceiling, Math.max(to, high + room)),
+  ];
+}
+
+// Carries the outermost segments of the expiry payoff to the edges `priceDomain` allows. The
+// engine's own maximum gain and loss bound them, for a break-even that sits exactly on a strike.
+// The extended values are drawn and size the y axis, never printed.
+export function expiryCurve(
+  samples: readonly Sample[],
+  [low, high]: readonly [number, number],
+  {
+    maxGain,
+    maxLoss,
+  }: { maxGain?: number | "unbounded" | undefined; maxLoss?: number | "unbounded" | undefined },
+): Sample[] {
+  const ceiling = typeof maxGain === "number" ? maxGain : Infinity;
+  const floor = typeof maxLoss === "number" ? -maxLoss : -Infinity;
+  const extend = (a: Sample, b: Sample, underlying: number): Sample => ({
+    underlying,
+    pnl: Math.max(floor, Math.min(ceiling, lineAt(a, b, underlying))),
+  });
+  const [first, second] = samples;
+  const last = samples.at(-1);
+  const beforeLast = samples.at(-2);
+  if (!first || !second || !last || !beforeLast) return [...samples];
+  return [
+    ...(low < first.underlying ? [extend(first, second, low)] : []),
+    ...samples,
+    ...(high > last.underlying ? [extend(beforeLast, last, high)] : []),
+  ];
+}
+
+function lineAt(a: Sample, b: Sample, underlying: number): number {
+  return a.pnl + ((b.pnl - a.pnl) * (underlying - a.underlying)) / (b.underlying - a.underlying);
+}
+
+// Linear between samples and held at the end values outside them: the T+0 curve is not linear,
+// so it is never carried past its last sample. It only sizes the y axis and is never printed.
 export function pnlAt(samples: readonly Sample[], underlying: number): number {
   const after = samples.findIndex((sample) => sample.underlying >= underlying);
   if (after <= 0) return (after === 0 ? samples[0] : samples.at(-1))?.pnl ?? 0;
   const a = samples[after - 1];
   const b = samples[after];
   if (!a || !b) return 0;
-  return a.pnl + ((b.pnl - a.pnl) * (underlying - a.underlying)) / (b.underlying - a.underlying);
+  return lineAt(a, b, underlying);
 }
 
 // The engine samples the T+0 curve at every underlying the expiry curve has (ADR-0077), so the

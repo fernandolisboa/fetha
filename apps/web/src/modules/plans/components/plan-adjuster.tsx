@@ -1,26 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { SessionDate, Ticker } from "@fetha/contracts";
 import type { OperationPricing } from "@fetha/engine";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ErrorNotice } from "@/components/error-notice";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
-import { formatQuantity } from "@/lib/format/quantity";
 import { exitText } from "@/modules/recipes/client";
-import { PayoffChart, RiskNotice, type PayoffStrikeHandle } from "@/modules/portfolio/client";
+import {
+  PayoffChart,
+  payoffChartTitle,
+  RiskNotice,
+  type PayoffStrikeHandle,
+} from "@/modules/portfolio/client";
+import { Panel } from "@/modules/shell/client";
 
 import {
   adjustPlanAction,
@@ -51,7 +48,8 @@ import {
 } from "../rank-edit";
 import { t } from "../strings";
 import { optionLegsOf } from "../template-legs";
-import { InstrumentCell, legTotalCentavos, riskUsedText, StatBlock } from "./plan-parts";
+import { PlanOrdersTable } from "./plan-orders-table";
+import { riskUsedText, StatBlock } from "./plan-parts";
 import { SavePlanButton } from "./save-plan-button";
 
 type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
@@ -99,11 +97,13 @@ export function PlanAdjuster({
   riskLimitCentavos,
   input,
   ChatButton,
+  children,
 }: {
   outcome: Ok;
   riskLimitCentavos: number;
   input: BuildPlanActionInput;
   ChatButton?: OperationChatButton;
+  children?: ReactNode;
 }) {
   const [original] = useState<Ok>(outcome);
   const [current, setCurrent] = useState<Ok>(outcome);
@@ -247,6 +247,8 @@ export function PlanAdjuster({
     setCurrent(original);
     setPreviewPricing(null);
     setError(null);
+    setAdjustFailed(false);
+    setExpiryRemapFailed(false);
   }
 
   const plan = current.plan;
@@ -331,304 +333,277 @@ export function PlanAdjuster({
   });
 
   const previewSource = previewPricing;
+  const pointsNow = previewSource ? (previewSource.payoffNow ?? null) : plan.payoffNow;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-[14px]">
       {plan.limitBreaches.length > 0 && <RiskNotice breaches={plan.limitBreaches} />}
+      {children}
 
-      <div className="grid grid-cols-2 gap-4 @min-[40rem]:grid-cols-5">
-        <StatBlock
-          label={t.screen.numbers.maxLoss}
-          value={
-            plan.maxLossCentavos === "unbounded"
-              ? t.screen.numbers.unbounded
-              : formatBRL(plan.maxLossCentavos)
-          }
-        />
-        <StatBlock
-          label={t.screen.numbers.maxGain}
-          value={
-            plan.maxGainCentavos === "unbounded"
-              ? t.screen.numbers.unbounded
-              : formatBRL(plan.maxGainCentavos)
-          }
-        />
-        <StatBlock
-          label={t.screen.numbers.breakEvens}
-          value={
-            plan.breakEvens.length > 0
-              ? plan.breakEvens.map((value) => formatPriceBRL(value)).join(" / ")
-              : "—"
-          }
-        />
-        <StatBlock label={t.screen.numbers.cashToday} value={formatBRL(plan.netPremiumCentavos)} />
-        <StatBlock
-          label={t.screen.numbers.riskUsed}
-          value={riskUsedText(plan.maxLossCentavos, riskLimitCentavos)}
-        />
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-medium">{t.screen.orders.title}</h2>
-        <Table stacked>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t.screen.orders.instrument}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.quantity}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.limitPrice}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.total}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {plan.legs.map(({ leg, limitPrice }, index) => (
-              <TableRow key={index}>
-                <TableCell
-                  data-stack="title"
-                  className="font-medium"
-                  style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}
-                >
-                  {leg.side === "buy" ? t.screen.orders.buy : t.screen.orders.sell}
-                </TableCell>
-                <TableCell data-label={t.screen.orders.instrument} data-stack="full">
-                  <InstrumentCell leg={leg} series={current.seriesByTicker[leg.ticker]} />
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.quantity}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatQuantity(leg.quantity)}
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.limitPrice}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatPriceBRL(limitPrice)}
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.total}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatBRL(legTotalCentavos(limitPrice, leg.quantity))}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-medium">{t.adjust.title}</h2>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
-            {t.adjust.lotsLabel}
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label={t.adjust.decreaseLots}
-            onClick={() => {
-              onLotsStep(-1);
-            }}
-            disabled={pending}
-          >
-            −
-          </Button>
-          <span className="w-8 text-center font-mono tabular-nums">{plan.lots}</span>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label={t.adjust.increaseLots}
-            onClick={() => {
-              onLotsStep(1);
-            }}
-            disabled={pending}
-          >
-            +
-          </Button>
-        </div>
-
-        {current.expiryOptions.length > 0 && (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
-              {t.adjust.expiryLabel}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {current.expiryOptions.map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  variant={option === expiry ? "secondary" : "outline"}
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => {
-                    onExpirySelect(option);
-                  }}
-                >
-                  {formatSessionDate(option)}
-                </Button>
-              ))}
-            </div>
+      <Panel title={t.screen.numbers.title}>
+        <div className="grid grid-cols-2 gap-4 @min-[48rem]:grid-cols-5">
+          <StatBlock
+            label={t.screen.numbers.maxLoss}
+            value={
+              plan.maxLossCentavos === "unbounded"
+                ? t.screen.numbers.unbounded
+                : formatBRL(plan.maxLossCentavos)
+            }
+          />
+          <StatBlock
+            label={t.screen.numbers.maxGain}
+            value={
+              plan.maxGainCentavos === "unbounded"
+                ? t.screen.numbers.unbounded
+                : formatBRL(plan.maxGainCentavos)
+            }
+          />
+          <StatBlock
+            label={t.screen.numbers.breakEvens}
+            value={
+              plan.breakEvens.length > 0
+                ? plan.breakEvens.map((value) => formatPriceBRL(value)).join(" / ")
+                : "—"
+            }
+          />
+          <StatBlock
+            label={t.screen.numbers.cashToday}
+            value={formatBRL(plan.netPremiumCentavos)}
+          />
+          <div className="col-span-2 @min-[48rem]:col-span-1">
+            <StatBlock
+              label={t.screen.numbers.riskUsed}
+              value={riskUsedText(plan.maxLossCentavos, riskLimitCentavos)}
+            />
           </div>
-        )}
+        </div>
+      </Panel>
 
-        {/* Mandatory phone/keyboard alternative to the chart's own strike handles below (ticket
+      <div className="grid gap-[14px] @min-[60rem]:grid-cols-[minmax(0,1fr)_320px]">
+        <Panel title={payoffChartTitle(pointsNow)} className="min-w-0">
+          <PayoffChart
+            points={previewSource?.payoff ?? plan.payoff}
+            pointsNow={pointsNow}
+            spot={previewSource?.spot ?? plan.spot}
+            breakEvens={previewSource?.breakEvens ?? plan.breakEvens}
+            maxGain={previewSource?.maxGain ?? plan.maxGainCentavos}
+            maxLoss={previewSource?.maxLoss ?? plan.maxLossCentavos}
+            spotLabel={formatPriceBRL(previewSource?.spot ?? plan.spot)}
+            framed
+            handles={strikeHandles}
+          />
+        </Panel>
+
+        <Panel title={t.adjust.title} className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+              {t.adjust.lotsLabel}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t.adjust.decreaseLots}
+              onClick={() => {
+                onLotsStep(-1);
+              }}
+              disabled={pending}
+            >
+              −
+            </Button>
+            <span className="w-8 text-center font-mono tabular-nums">{plan.lots}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t.adjust.increaseLots}
+              onClick={() => {
+                onLotsStep(1);
+              }}
+              disabled={pending}
+            >
+              +
+            </Button>
+          </div>
+
+          {current.expiryOptions.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+                {t.adjust.expiryLabel}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {current.expiryOptions.map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    variant={option === expiry ? "secondary" : "outline"}
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => {
+                      onExpirySelect(option);
+                    }}
+                  >
+                    {formatSessionDate(option)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Mandatory phone/keyboard alternative to the chart's own strike handles below (ticket
             #380), not a fallback: one row of ← → buttons per strike rank, calling the exact
             same `onRankStep` the chart handle's own arrow keys call — a straddle's call and put
             share one row, since they always move together. */}
-        <div className="flex flex-col gap-3">
-          {ranks.map((rank, rankIndex) => {
-            const rights = [
-              ...new Set(
-                rank.legIndices
-                  .map((templateIndex) => optionTemplateLegs[templateIndex]?.role)
-                  .filter((right): right is "call" | "put" => right !== undefined),
-              ),
-            ];
-            if (!expiry || rights.length === 0) return null;
-            const series = seriesOfRank(rankEditContext, rank);
-            if (!series) return null;
-            const bound = rankBounds[rankIndex] ?? { lower: null, upper: null };
-            const strikes = boundedStrikes(
-              commonSelectableStrikes(chain, rights, expiry),
-              bound.lower,
-              bound.upper,
-            );
-            const index = strikes.findIndex(
-              (entry) => Number(entry.strike) === Number(series.strike),
-            );
-            const label = rank.legIndices
-              .flatMap((templateIndex) => {
-                const fullIndex = optionFullIndices[templateIndex];
-                const leg = fullIndex === undefined ? undefined : legs[fullIndex];
-                return leg
-                  ? [t.adjust.strikeLabel(sideLabel[leg.side], t.adjust.roleNames[leg.role])]
-                  : [];
-              })
-              .join(" / ");
-            return (
-              <div key={`rank-${String(rank.strikeRank)}`} className="flex flex-col gap-1.5">
-                <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
-                  {label}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label={t.adjust.decreaseStrike}
-                    disabled={pending || index <= 0}
-                    onClick={() => {
-                      onRankStep(rank, strikes, -1);
-                    }}
-                  >
-                    ←
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label={t.adjust.increaseStrike}
-                    disabled={pending || index === -1 || index >= strikes.length - 1}
-                    onClick={() => {
-                      onRankStep(rank, strikes, 1);
-                    }}
-                  >
-                    →
-                  </Button>
-                  <span className="w-20 text-right font-mono text-[13px] tabular-nums">
-                    {formatPriceBRL(series.strike)}
+          <div className="flex flex-col gap-3">
+            {ranks.map((rank, rankIndex) => {
+              const rights = [
+                ...new Set(
+                  rank.legIndices
+                    .map((templateIndex) => optionTemplateLegs[templateIndex]?.role)
+                    .filter((right): right is "call" | "put" => right !== undefined),
+                ),
+              ];
+              if (!expiry || rights.length === 0) return null;
+              const series = seriesOfRank(rankEditContext, rank);
+              if (!series) return null;
+              const bound = rankBounds[rankIndex] ?? { lower: null, upper: null };
+              const strikes = boundedStrikes(
+                commonSelectableStrikes(chain, rights, expiry),
+                bound.lower,
+                bound.upper,
+              );
+              const index = strikes.findIndex(
+                (entry) => Number(entry.strike) === Number(series.strike),
+              );
+              const label = rank.legIndices
+                .flatMap((templateIndex) => {
+                  const fullIndex = optionFullIndices[templateIndex];
+                  const leg = fullIndex === undefined ? undefined : legs[fullIndex];
+                  return leg
+                    ? [t.adjust.strikeLabel(sideLabel[leg.side], t.adjust.roleNames[leg.role])]
+                    : [];
+                })
+                .join(" / ");
+              return (
+                <div key={`rank-${String(rank.strikeRank)}`} className="flex flex-col gap-1.5">
+                  <span className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+                    {label}
                   </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={t.adjust.decreaseStrike}
+                      disabled={pending || index <= 0}
+                      onClick={() => {
+                        onRankStep(rank, strikes, -1);
+                      }}
+                    >
+                      ←
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={t.adjust.increaseStrike}
+                      disabled={pending || index === -1 || index >= strikes.length - 1}
+                      onClick={() => {
+                        onRankStep(rank, strikes, 1);
+                      }}
+                    >
+                      →
+                    </Button>
+                    <span className="w-20 text-right font-mono text-[13px] tabular-nums">
+                      {formatPriceBRL(series.strike)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
 
-        {pending && <Badge variant="secondary">{t.adjust.adjusting}</Badge>}
-        {previewSource && !pending && <Badge variant="outline">{t.adjust.preview}</Badge>}
-        {error && <ErrorNotice>{t.screen.errors[error]}</ErrorNotice>}
-        {adjustFailed && <ErrorNotice>{t.adjust.errors.adjust_failed}</ErrorNotice>}
-        {expiryRemapFailed && <ErrorNotice>{t.adjust.errors.expiry_remap_failed}</ErrorNotice>}
-      </section>
+          <div role="status" className="min-h-5">
+            {pending && <Badge variant="secondary">{t.adjust.adjusting}</Badge>}
+            {previewSource && !pending && <Badge variant="outline">{t.adjust.preview}</Badge>}
+          </div>
+          {error && <ErrorNotice>{t.screen.errors[error]}</ErrorNotice>}
+          {adjustFailed && <ErrorNotice>{t.adjust.errors.adjust_failed}</ErrorNotice>}
+          {expiryRemapFailed && <ErrorNotice>{t.adjust.errors.expiry_remap_failed}</ErrorNotice>}
 
-      <PayoffChart
-        points={previewSource?.payoff ?? plan.payoff}
-        pointsNow={previewSource ? (previewSource.payoffNow ?? null) : plan.payoffNow}
-        spot={previewSource?.spot ?? plan.spot}
-        breakEvens={previewSource?.breakEvens ?? plan.breakEvens}
-        maxGain={previewSource?.maxGain ?? plan.maxGainCentavos}
-        maxLoss={previewSource?.maxLoss ?? plan.maxLossCentavos}
-        spotLabel={formatPriceBRL(previewSource?.spot ?? plan.spot)}
-        framed
-        handles={strikeHandles}
-      />
+          <div className="border-line-soft flex flex-col gap-3 border-t pt-3">
+            <h3 className="text-[13px] font-medium">{t.adjust.whatChanged.title}</h3>
+            {changes.length === 0 ? (
+              <p className="text-muted-foreground text-[13px]">{t.adjust.whatChanged.none}</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-[13px]">
+                {changes.map((change, index) => (
+                  <li key={index}>
+                    {change.kind === "lots"
+                      ? t.adjust.whatChanged.lots(change.from, change.to)
+                      : t.adjust.whatChanged.leg(
+                          sideLabel[change.side],
+                          t.adjust.roleNames[change.role],
+                          change.from,
+                          change.to,
+                        )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {changes.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                onClick={onReset}
+                disabled={pending}
+              >
+                {t.adjust.reset}
+              </Button>
+            )}
+          </div>
+        </Panel>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-medium">{t.screen.rules.title}</h2>
-        <ul className="flex flex-col gap-1.5 text-[13px]">
-          {plan.exitRules.map((resolved, index) => (
-            <li key={index} className="flex flex-wrap items-baseline gap-2">
-              <span>{exitText(resolved.rule)}</span>
-              {resolved.session && (
-                <span className="text-muted-foreground font-mono text-xs tabular-nums">
-                  {formatSessionDate(resolved.session)}
-                </span>
-              )}
-            </li>
-          ))}
-          <li className="flex flex-wrap items-baseline gap-2">
-            <span className="text-muted-foreground">{t.screen.rules.rollLabel}:</span>
-            <span>
-              {plan.roll.applies
-                ? plan.roll.session
-                  ? t.screen.rules.rollApplies(formatSessionDate(plan.roll.session))
-                  : t.screen.rules.rollApplies("—")
-                : t.screen.rules.rollDoesNotApply}
-            </span>
-          </li>
-        </ul>
-      </section>
+        <Panel title={t.screen.orders.title} className="min-w-0">
+          <PlanOrdersTable legs={plan.legs} seriesByTicker={current.seriesByTicker} />
+        </Panel>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[13px] font-medium">{t.adjust.whatChanged.title}</h2>
-        {changes.length === 0 ? (
-          <p className="text-muted-foreground text-[13px]">{t.adjust.whatChanged.none}</p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-[13px]">
-            {changes.map((change, index) => (
-              <li key={index}>
-                {change.kind === "lots"
-                  ? t.adjust.whatChanged.lots(change.from, change.to)
-                  : t.adjust.whatChanged.leg(
-                      sideLabel[change.side],
-                      t.adjust.roleNames[change.role],
-                      change.from,
-                      change.to,
-                    )}
+        <Panel title={t.screen.rules.title} className="min-w-0">
+          <ul className="flex flex-col gap-1.5 text-[13px]">
+            {plan.exitRules.map((resolved, index) => (
+              <li key={index} className="flex flex-wrap items-baseline gap-2">
+                <span>{exitText(resolved.rule)}</span>
+                {resolved.session && (
+                  <span className="text-muted-foreground font-mono text-xs tabular-nums">
+                    {formatSessionDate(resolved.session)}
+                  </span>
+                )}
               </li>
             ))}
+            <li className="flex flex-wrap items-baseline gap-2">
+              <span className="text-muted-foreground">{t.screen.rules.rollLabel}:</span>
+              <span>
+                {plan.roll.applies
+                  ? plan.roll.session
+                    ? t.screen.rules.rollApplies(formatSessionDate(plan.roll.session))
+                    : t.screen.rules.rollApplies("—")
+                  : t.screen.rules.rollDoesNotApply}
+              </span>
+            </li>
           </ul>
-        )}
-        {changes.length > 0 && (
-          <Button type="button" variant="ghost" size="sm" onClick={onReset} disabled={pending}>
-            {t.adjust.reset}
-          </Button>
-        )}
-      </section>
+        </Panel>
+      </div>
 
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="flex min-w-48 flex-1 flex-col">
-          <SavePlanButton
-            input={input}
-            fingerprint={current.fingerprint}
-            adjustment={
-              changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
-            }
-          />
-        </div>
+      <SavePlanButton
+        input={input}
+        fingerprint={current.fingerprint}
+        repricing={pending}
+        adjustment={
+          changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
+        }
+      >
         {ChatButton && (
           <ChatButton
             subject={{
@@ -646,7 +621,7 @@ export function PlanAdjuster({
             }}
           />
         )}
-      </div>
+      </SavePlanButton>
     </div>
   );
 }
