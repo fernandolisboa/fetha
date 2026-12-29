@@ -79,6 +79,7 @@ import {
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
+import { realizedResultCentavos } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
 export interface PositionRow {
@@ -109,6 +110,10 @@ export interface OperationRow {
   valuation: OperationValuation | null;
   entryPayoff: EntryPayoff;
   pendingSettlement: boolean;
+  // Strike, right and expiry of each open option leg, by ticker, from the series reference data.
+  legSeries: Record<string, SeriesFacts>;
+  // Null while the operation is open, or while it still holds something (`realized-result.ts`).
+  realized: Centavos | null;
 }
 
 export interface ExpiredHolding {
@@ -559,6 +564,22 @@ export async function loadPortfolio(
         pendingSettlement: pendingSettlements.some(
           (pending) => pending.operation.id === operation.id,
         ),
+        legSeries: Object.fromEntries(
+          (state?.legs ?? []).flatMap((leg) => {
+            const facts = state?.expiry
+              ? series.get(holdingKey(leg.ticker, state.expiry))
+              : undefined;
+            return facts ? [[leg.ticker, facts]] : [];
+          }),
+        ),
+        realized:
+          operation.status === "open"
+            ? null
+            : realizedResultCentavos(
+                fills.filter((fill) => fill.operationId === operation.id),
+                operation.openedAt,
+                corporateActions.get(operation.underlying),
+              ),
       };
     }),
     pendingSettlements,

@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+
+import { operationLegViews } from "./operation-legs";
+import type { OperationRow } from "./portfolio-service";
+
+const series = { PETRJ300: { right: "call", strike: "30.00", expiry: "2026-10-16" } };
+const state = {
+  legs: [{ role: "call", side: "buy", ticker: "PETRJ300", quantity: 100, entryPrice: "2.000000" }],
+};
+
+function row(overrides: Record<string, unknown>): OperationRow {
+  return { state, legSeries: series, valuation: null, ...overrides } as unknown as OperationRow;
+}
+
+describe("operationLegViews", () => {
+  it("has no legs for an operation that holds nothing", () => {
+    expect(operationLegViews(row({ state: null }))).toEqual([]);
+  });
+
+  it("shows the recorded leg with no market figures when the operation is not priced", () => {
+    expect(operationLegViews(row({}))).toEqual([
+      {
+        ticker: "PETRJ300",
+        side: "buy",
+        role: "call",
+        quantity: 100,
+        strike: "30.00",
+        expiry: "2026-10-16",
+        entryPrice: "2.000000",
+        price: null,
+        stale: null,
+        fairValue: null,
+        delta: null,
+        impliedVolatility: null,
+      },
+    ]);
+  });
+
+  it("takes the quantity and market figures from the engine's priced leg", () => {
+    const valuation = {
+      pricing: {
+        legs: [
+          {
+            leg: { ticker: "PETRJ300", quantity: 200 },
+            price: "3.10",
+            stale: { session: "2026-09-30" },
+            fairValue: "3.05",
+            greeks: { delta: "0.6000" },
+            impliedVolatility: "0.35",
+          },
+        ],
+      },
+    };
+    expect(operationLegViews(row({ valuation }))[0]).toMatchObject({
+      quantity: 200,
+      price: "3.10",
+      stale: { session: "2026-09-30" },
+      fairValue: "3.05",
+      delta: "0.6000",
+      impliedVolatility: "0.35",
+      entryPrice: "2.000000",
+    });
+  });
+
+  it("leaves strike and expiry blank for a stock leg", () => {
+    const stock = {
+      legs: [{ role: "stock", side: "sell", ticker: "PETR4", quantity: 100, entryPrice: "30" }],
+    };
+    expect(operationLegViews(row({ state: stock }))[0]).toMatchObject({
+      strike: null,
+      expiry: null,
+    });
+  });
+});
