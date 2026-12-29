@@ -16,8 +16,9 @@ later request found anything to renew (#510).
 
 - Server reads (`auth/session.ts`) pass `disableRefresh`.
 - One place renews: `SessionRenewal`, rendered by the shell layout, calls
-  `GET /api/auth/get-session` on mount, on navigation and when the tab becomes visible, at most
-  once an hour per tab. Better Auth's router writes the row and the cookie in the same response.
+  `GET /api/auth/get-session` on mount, on a pathname change, when the tab becomes visible, on
+  window focus and on a pointer press, at most once an hour per tab (a minute after a failed
+  attempt). Better Auth's router writes the row and the cookie in the same response.
 - `session.updateAge` is pinned at one day beside `expiresIn`.
 
 ## Consequences
