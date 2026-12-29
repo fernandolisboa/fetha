@@ -52,6 +52,7 @@ vi.mock("@/modules/relative-strength", async () => ({
 }));
 vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/market-index")),
+  ...(await vi.importActual("@/modules/market-data/contract-size")),
   ...(await vi.importActual("@/modules/market-data/close-freshness")),
   ...(await vi.importActual("@/modules/market-data/exchange-rate-match")),
   ...(await vi.importActual("@/modules/market-data/adapters/bacen-sgs/schema")),

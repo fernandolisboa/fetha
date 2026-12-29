@@ -142,6 +142,8 @@ export const sentimentFetches = pgTable(
     status: text("status").$type<SentimentFetchStatus>().notNull(),
     reason: text("reason"),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    // The last attempt that worked; a failure overwrites `fetchedAt`, never this.
+    succeededAt: timestamp("succeeded_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({ columns: [table.source, table.subject] }),

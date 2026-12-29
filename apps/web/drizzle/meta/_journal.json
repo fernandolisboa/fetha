@@ -575,6 +575,13 @@
       "when": 1798560561096,
       "tag": "0081_home_and_radar",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798571100201,
+      "tag": "0082_nostalgic_queen_noir",
+      "breakpoints": true
     }
   ]
 }

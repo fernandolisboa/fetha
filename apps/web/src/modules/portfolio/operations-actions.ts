@@ -17,6 +17,7 @@ import {
 import {
   corporateActionFactorsForUnderlying,
   countSessionsClosedAfter,
+  isSpotComparable,
   latestCandle,
   latestSessionOnOrBefore,
   optionChainForUnderlying,
@@ -68,25 +69,21 @@ async function currentSessionDate(): Promise<string | null> {
 
 const EMPTY_CHAIN: BuilderChain = { series: [], spot: null };
 
-// The picker compares this close with today's registry strikes. It is
-// withheld when it trails the calendar by more than the nightly ingestion
-// lag, or when a corporate action falls after it: that close is on the
-// pre-event scale (the engine rescales it when pricing, #285), and every
-// distance would be off by the event's factor.
-const MAX_SPOT_LAG_SESSIONS = 1;
-
+// The picker compares this close with today's registry strikes. The engine rescales a close from
+// before a corporate action when pricing (#285), the picker does not, so it is withheld.
 async function pickerSpot(
   candle: { close: string; session: string },
-  corporateActions: { exDate: string }[],
+  corporateActions: { exDate: string; factor: string }[],
   session: string,
   now: Date,
 ): Promise<BuilderChain["spot"]> {
-  const closeBeforeEvent = corporateActions.some(
-    (action) => action.exDate > candle.session && action.exDate <= session,
-  );
-  if (closeBeforeEvent) return null;
-  const lag = await countSessionsClosedAfter(getDb(), candle.session, now);
-  return lag > MAX_SPOT_LAG_SESSIONS ? null : { value: candle.close, session: candle.session };
+  const comparable = isSpotComparable({
+    spotSession: candle.session,
+    through: session,
+    sessionsSince: await countSessionsClosedAfter(getDb(), candle.session, now),
+    corporateActions,
+  });
+  return comparable ? { value: candle.close, session: candle.session } : null;
 }
 
 export async function loadChainAction(underlying: string): Promise<BuilderChain> {

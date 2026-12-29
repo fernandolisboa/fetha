@@ -182,7 +182,7 @@ _Avoid_: option board, grade de opções
 
 **Distance to spot / in, at, out of the money** (pt-BR: _distância_, _dentro / no / fora do
 dinheiro_):
-Display labels in the builder's series picker. Distance is strike / last close − 1, shown as a
+Display labels in the builder's series picker and on the option series page. Distance is strike / last close − 1, shown as a
 signed percent; a series is at the money when that percent, rounded to two decimals, is under 1%,
 otherwise a call above the close (a put below it) is out of the money. The close is the
 underlying's latest daily candle, withheld when it trails the calendar by more than one session or
@@ -569,7 +569,8 @@ A contemplated operation plus the rules Fetha chose for it: a one-sentence reaso
 exit rules (profit target, stop, days before expiry) each resolved to a session, and, for a
 structure that rolls (covered call, credit spreads), a roll rule and its date. Generated
 deterministically (ADR-0079) from a suggestion or from the user's stated view of an underlying
-("sobe / cai / fica de lado / não sei") and the current IV regime; the user may move a strike,
+("sobe / cai / fica de lado / se mexe muito / não sei"; for a plan, "não sei" considers only
+`sideways` and `big_move`) and the current IV regime; the user may move a strike,
 the lot count or the expiry before saving (drag-to-adjust, #380), but every number shown, before
 or after an edit, still comes from the engine — the user picks which listed series and lot count
 to price, never a number itself. Saving one records both the contemplated operation and an

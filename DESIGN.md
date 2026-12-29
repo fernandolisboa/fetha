@@ -47,8 +47,15 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   chips (expiry and sessions left, pricing model), primary and secondary actions on the right.
   Content is a two-column grid `minmax(0,1fr) 320px`: work on the left (tables, charts), results
   and risk on the right. Sections are hairline-bordered panels with a 13px title row. The asset
-  page puts the chart first, "Leitura do ativo", "Faixa esperada", "Força relativa", "Montar plano" and "Próximos passos" in the side
-  column, and every other panel under the chart; stacked, the order is chart, side panels, the rest.
+  page has the last close and its change beside the ticker and is laid out in rows: the chart and
+  "O que você espera de TICKER?" with "Leitura do ativo" and "Acompanhar" in the side column; then
+  explicit column stacks under container queries (three from 64rem, two from 48rem with the third
+  spanning both and split in two, one below, never CSS multicolumn); then "Eventos recentes" full
+  width, five rows and the rest folded. While the page is one column, a sticky row of section links
+  sits under the header. The exchange-rate page follows the same rule: chart with "Médias e
+  suportes" beside it, then "O dólar está caro?" and "Faixa esperada" side by side from 64rem.
+  Method text is folded by default behind a trigger that says what is inside; a fold holding a
+  warning about reliability keeps one sentence of it visible.
   The plan page runs, full width: risk notice, summary, a "Números" panel of five stat blocks in
   one row (two columns under 48rem), then the grid with chart, "Ajustar o plano" (which holds what
   changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
@@ -281,14 +288,14 @@ per group and never `--up`, `--down` or `--accent`, which would read as gain, lo
 support and resistance `--muted`, breakout `--ink`, Fibonacci `--greek-gamma`, head and shoulders
 `--greek-vega`, double top or bottom `--greek-theta`. Breakout levels, Fibonacci ratios and
 necklines are dashed. The readings' lines never change the price scale and have no price line or crosshair
-marker; only levels, the breakout and the ratios are named on the price axis. The chart writes dates,
+marker; only levels, the breakout and the ratios are named on the price axis. Under 560px of chart no drawing and no volume has a tag on that axis, only the last price, and a line under the legend points at where the values are. The chart writes dates,
 prices (two decimals) and compact volume in pt-BR and opens on the last 130 candles, fewer where a
 candle would get under 6px; earlier ones are a scroll away. A wrapping row of
 checkboxes with a colour swatch is both the legend and the way to hide a group, remembered in the
 browser. On the nominal price nothing is drawn and a line says why. The readings panel and the notices
 have targets 32px tall, 44px on phones (the legend's whole row is its target), and never break "R$"
 from its number. In the readings panel under the chart, rows go started, holding, then drawing only;
-a drawing-only row keeps its verdict sentence and folds its tables behind "Ver o histórico". Each row has at most one quiet
+every row keeps its verdict sentence and folds its tables behind "Ver o histórico". Each row has at most one quiet
 "Perguntar sobre isso" text button, between its sentences and its record, which only drafts a
 question in the chat. A comparison of backtest runs draws each run's cumulative
 return (`equity / initialCapital − 1`) on one percentage axis, one line per run in `--series-1`,
@@ -332,7 +339,8 @@ line, a table cell, a panel footer) takes `standaloneLink`, which underlines on 
 it the 32px / 44px target. Unchecked checkboxes and radios are bordered in `--muted`, not `--line`.
 A table or other sideways scroller is a tab stop (`ScrollRegion`) only while it actually scrolls.
 
-Domain components (custom): AppShell (grid, rail or top tabs, header, status bar), TopNav (Studio's
+Domain components (custom): Fold (a ghost trigger with a chevron over a Collapsible, closed),
+SectionNav (the one-column section links, 44px targets, current one in `--accent`), AppShell (grid, rail or top tabs, header, status bar), TopNav (Studio's
 header tabs), StatusBar (Studio's foot), MarketBar, PageHeader, Panel,
 StatBlock, LegsTable (side, quantity, instrument, type, strike, expiry, price, delta, IV),
 PayoffChart, GreeksPanel, ErrorNotice (the Error state over the shadcn Alert; field validation

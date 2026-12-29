@@ -32,6 +32,7 @@ import {
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
   distributionsForTickers,
+  isSeriesExpired,
   optionSeriesForFills,
   seriesFactsOf,
   seriesKey,
@@ -182,7 +183,7 @@ async function expiredBy(
   await Promise.all(
     [...new Set(expiries)].map(async (expiry) => {
       const session = await tradingSessionForDate(db, expiry);
-      if (session ? new Date(session.close) <= atDate : expiry < at.slice(0, 10)) {
+      if (isSeriesExpired(expiry, session?.close, atDate)) {
         expired.add(expiry);
       }
     }),

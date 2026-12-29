@@ -54,7 +54,7 @@ export function ChartWithReadings({
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <ChartModeToggle mode={mode} />
         <div className="md:ml-auto">{priceControl}</div>
@@ -94,6 +94,19 @@ export function ChartWithReadings({
             ))}
           </ul>
         )
+      )}
+      {!adjustedHref && visible.some((drawing) => drawing.group !== "expected_range") && (
+        // The phone chart names no line on its price axis (`axisTag`, 560px).
+        <p className="text-muted-foreground text-xs @min-[35rem]:hidden">
+          {t.valuesIn}{" "}
+          <a
+            href="#leituras"
+            className="text-primary inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+          >
+            {t.panel.title}
+          </a>
+          .
+        </p>
       )}
     </div>
   );

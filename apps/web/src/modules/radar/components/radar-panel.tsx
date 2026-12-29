@@ -117,7 +117,7 @@ export async function RadarPanel() {
                         ) : (
                           <AddToWatchlistButton ticker={row.ticker} variant="outline" />
                         )}
-                        <Link href={`/ativos/${row.ticker}#receitas`} className={textAction}>
+                        <Link href={`/ativos/${row.ticker}#expectativa`} className={textAction}>
                           {t.table.seeRecipes}
                         </Link>
                       </div>

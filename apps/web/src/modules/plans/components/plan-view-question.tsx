@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type SyntheticEvent } from "react";
-import { tickerSchema, type Ticker } from "@fetha/contracts";
+import { tickerSchema } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,15 +12,10 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { planViews, type PlanView } from "../view";
 import { t } from "../strings";
 
-// The plan's one question (ticket #379): "O que você espera de TICKER nas próximas semanas?",
-// answered sobe / cai / fica de lado / não sei, straight to the plan screen. Without a ticker
-// (`/planos/novo` opened bare) it asks for the asset too.
 export function PlanViewQuestion({
-  ticker,
   initialTicker = "",
   initialView = null,
 }: {
-  ticker?: Ticker;
   initialTicker?: string;
   initialView?: PlanView | null;
 }) {
@@ -35,7 +30,7 @@ export function PlanViewQuestion({
   function submit(event: SyntheticEvent) {
     event.preventDefault();
     if (!view) return;
-    const chosen = tickerSchema.safeParse(ticker ?? typed.trim().toUpperCase());
+    const chosen = tickerSchema.safeParse(typed.trim().toUpperCase());
     if (!chosen.success) {
       setInvalid(true);
       return;
@@ -47,33 +42,29 @@ export function PlanViewQuestion({
 
   return (
     <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-      {ticker === undefined && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={tickerId}>{t.view.tickerLabel}</Label>
-          <Input
-            id={tickerId}
-            className="w-36 font-mono uppercase placeholder:normal-case"
-            placeholder={t.view.tickerPlaceholder}
-            autoComplete="off"
-            value={typed}
-            aria-invalid={invalid}
-            aria-describedby={invalid ? errorId : undefined}
-            onChange={(event) => {
-              setTyped(event.target.value.toUpperCase());
-              setInvalid(false);
-            }}
-          />
-          {invalid && (
-            <p id={errorId} className="text-destructive text-xs">
-              {t.view.invalidTicker}
-            </p>
-          )}
-        </div>
-      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={tickerId}>{t.view.tickerLabel}</Label>
+        <Input
+          id={tickerId}
+          className="w-36 font-mono uppercase placeholder:normal-case"
+          placeholder={t.view.tickerPlaceholder}
+          autoComplete="off"
+          value={typed}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => {
+            setTyped(event.target.value.toUpperCase());
+            setInvalid(false);
+          }}
+        />
+        {invalid && (
+          <p id={errorId} className="text-destructive text-xs">
+            {t.view.invalidTicker}
+          </p>
+        )}
+      </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-[13px] font-medium">
-          {ticker === undefined ? t.view.openQuestion : t.view.question.replace("{ticker}", ticker)}
-        </legend>
+        <legend className="mb-1 text-[13px] font-medium">{t.view.openQuestion}</legend>
         <RadioGroup
           value={view}
           onValueChange={(value) => {
@@ -90,13 +81,7 @@ export function PlanViewQuestion({
           ))}
         </RadioGroup>
       </fieldset>
-      <Button
-        type="submit"
-        variant={ticker === undefined ? "default" : "outline"}
-        size="sm"
-        className="self-start"
-        disabled={view === null || isPending}
-      >
+      <Button type="submit" size="sm" className="self-start" disabled={view === null || isPending}>
         {t.view.submit}
       </Button>
     </form>

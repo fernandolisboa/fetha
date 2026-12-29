@@ -1,17 +1,5 @@
 const en = {
-  panel: {
-    title: "Use a recipe",
-    subtitle:
-      "Say what you expect from {ticker}: Fetha builds a ready-made strategy and tests it on history.",
-  },
   picker: {
-    moveQuestion: "What do you expect from {ticker}?",
-    moves: {
-      up: "To rise",
-      down: "To fall",
-      sideways: "To move sideways",
-      big_move: "A big move, either way",
-    },
     riskQuestion: "How much do you accept to lose per operation?",
     risks: {
       "0.01": "Little: 1% of your capital",
@@ -21,7 +9,6 @@ const en = {
     riskAmount: "about {amount}",
     noRiskProfile: "To test a recipe, first declare your capital in Settings.",
     noRiskProfileLink: "Open Settings",
-    pickMove: "Choose what you expect to see the recipes.",
     listTitle: "Recipes for this expectation",
     ivRegimes: {
       low: "Best when volatility is low",
@@ -155,19 +142,7 @@ const en = {
 };
 
 const ptBR = {
-  panel: {
-    title: "Usar uma receita",
-    subtitle:
-      "Diga o que você espera de {ticker}: o Fetha monta uma estratégia pronta e testa no histórico.",
-  },
   picker: {
-    moveQuestion: "O que você espera de {ticker}?",
-    moves: {
-      up: "Que suba",
-      down: "Que caia",
-      sideways: "Que fique de lado",
-      big_move: "Que se mexa muito, para qualquer lado",
-    },
     riskQuestion: "Quanto você aceita perder por operação?",
     risks: {
       "0.01": "Pouco: 1% do capital",
@@ -177,7 +152,6 @@ const ptBR = {
     riskAmount: "cerca de {amount}",
     noRiskProfile: "Para testar uma receita, informe antes o seu capital em Configurações.",
     noRiskProfileLink: "Abrir Configurações",
-    pickMove: "Escolha o que você espera para ver as receitas.",
     listTitle: "Receitas para essa expectativa",
     ivRegimes: {
       low: "Melhor com volatilidade baixa",

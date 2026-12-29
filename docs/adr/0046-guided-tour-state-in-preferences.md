@@ -52,8 +52,10 @@ tour starts.
 
 A layman owner asked the asset page (`/ativos/[ticker]`) to explain itself the first time he opens
 one, the same way the shell explains itself once. Three new anchors on that page —
-`[data-tour="asset-reading"]` (the asset's reading panel), `[data-tour="asset-next-steps"]` (the
-panel naming a strategy as optional) and `[data-tour="asset-chart"]` (the candle chart) — get their
+`[data-tour="asset-reading"]` (the asset's reading panel), `[data-tour="asset-expectation"]` (the
+"O que você espera" panel, #515; on an index page, which has none, the step falls back to
+`[data-tour="asset-next-steps"]`, the follow panel) and `[data-tour="asset-chart"]` (the candle
+chart) — get their
 own three-step tour, dismissed the same way: `preferences.asset_tour_dismissed_at`, nullable,
 written once by `dismissAssetTourAction` and never moved again (`PreferencesRepository.
 dismissAssetTour`, same `coalesce`-on-conflict shape as `dismissTour`).

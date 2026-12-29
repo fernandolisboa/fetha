@@ -58,9 +58,9 @@ const en = {
         title: "The asset's reading",
         body: "These chips summarize trend, momentum, swing size and implied volatility, recomputed every night from B3 data. They are here whether or not you have a strategy for this asset.",
       },
-      assetNextSteps: {
-        title: "Next steps",
-        body: "Keep following the asset, study an operation in the builder, or wait for a ready-made recipe. A strategy is optional: it only adds the nightly evaluation that can raise a signal in Sinais.",
+      assetExpectation: {
+        title: "What do you expect?",
+        body: "Here you go from reading to acting. On a stock, say what you expect and see what holds today, build a plan or test a recipe on history. On an index, follow it or open the builder.",
       },
       assetChart: {
         title: "The chart",
@@ -229,9 +229,9 @@ const ptBR = {
         title: "A leitura do ativo",
         body: "Essas etiquetas resumem tendência, força do movimento, tamanho das oscilações e volatilidade implícita, recalculadas toda noite com dados da B3. Elas aparecem aqui mesmo sem nenhuma estratégia para este ativo.",
       },
-      assetNextSteps: {
-        title: "Próximos passos",
-        body: "Continue acompanhando o ativo, estude uma operação no montador, ou espere por uma receita pronta. Uma estratégia é opcional: ela só soma a avaliação noturna, que pode gerar um sinal em Sinais.",
+      assetExpectation: {
+        title: "O que você espera?",
+        body: "Daqui você passa da leitura para a ação. Numa ação, diga o que espera e veja o que vale hoje, monte um plano ou teste uma receita no histórico. Num índice, acompanhe ou abra o montador.",
       },
       assetChart: {
         title: "O gráfico",

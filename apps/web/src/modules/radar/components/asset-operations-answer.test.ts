@@ -12,8 +12,9 @@ import {
 import type { OperationChatButton } from "@/components/operation-chat-button";
 
 import type { AssetOperation, AssetOperations } from "../asset-operations";
+import type { ShownOperations } from "../filter-operations";
 import { AssetOperationCard } from "./asset-operation-card";
-import { AssetOperationsAnswer, AssetOperationsPanel } from "./asset-operations-panel";
+import { AssetOperationsAnswer } from "./asset-operations-answer";
 
 vi.mock("../asset-operations-actions", () => ({ findAssetOperationsAction: vi.fn() }));
 
@@ -79,7 +80,7 @@ const operations: AssetOperations = {
   timedOut: false,
 };
 
-function answer(value: AssetOperations): string {
+function answer(value: ShownOperations): string {
   return renderToStaticMarkup(
     createElement(AssetOperationsAnswer, {
       ticker: "PETR4",
@@ -88,27 +89,6 @@ function answer(value: AssetOperations): string {
   );
 }
 
-describe("AssetOperationsPanel", () => {
-  const closed = (hasOptions: boolean | null) =>
-    renderToStaticMarkup(createElement(AssetOperationsPanel, { ticker: "PETR4", hasOptions }));
-
-  it("opens closed, with one button and no result", () => {
-    const html = closed(true);
-
-    expect(html).toContain("Operações para PETR4");
-    expect(html).toContain("Ver operações possíveis");
-    expect(html).not.toContain("asset-operations-summary");
-    expect(closed(null)).toContain("Ver operações possíveis");
-  });
-
-  it("says there are no listed options and offers no button", () => {
-    const html = closed(false);
-
-    expect(html).toContain("não conhece opções listadas");
-    expect(html).not.toContain("<button");
-  });
-});
-
 describe("AssetOperationsAnswer", () => {
   it("sums up the close, names what holds and what was left out, and folds the rest", () => {
     const html = answer(operations);
@@ -116,7 +96,7 @@ describe("AssetOperationsAnswer", () => {
     expect(html).toContain(
       "Fechamento de 23/10/2026 · 12 de 12 receitas conferidas · 2 valem hoje",
     );
-    expect(html).toContain("Valem hoje");
+    expect(html).toContain("Prontas para montar");
     expect(html).toContain("sem ranking");
     expect(html).toContain("a perda passa do seu capital");
     expect(html).toContain("Não valem hoje (1)");
@@ -221,6 +201,33 @@ describe("AssetOperationsAnswer", () => {
 
     expect(html).toContain("01/10/2026");
     expect(html).toContain("Sem preço atual");
+  });
+});
+
+describe("AssetOperationsAnswer narrowed to an expectation", () => {
+  const narrowed = { ...operations, holding: [], heldButOut: [], recipesInBook: 3 };
+
+  it("speaks of that expectation's recipes and says how many others hold", () => {
+    const html = answer({ ...narrowed, recipesChecked: 1, hiddenHolding: 2 });
+
+    expect(html).toContain("1 de 3 receitas para essa expectativa conferidas");
+    expect(html).toContain("Nenhuma receita para essa expectativa vale hoje, e não entrar");
+    expect(html).toContain(
+      "Fora dessa expectativa, 2 receitas valem hoje. Escolha “Não sei” para ver todas.",
+    );
+  });
+
+  it("words one hidden recipe in the singular", () => {
+    expect(answer({ ...narrowed, hiddenHolding: 1 })).toContain(
+      "Fora dessa expectativa, 1 receita vale hoje.",
+    );
+  });
+
+  it("adds no line when nothing holds outside it", () => {
+    const html = answer({ ...narrowed, hiddenHolding: 0 });
+
+    expect(html).toContain("Nenhuma receita para essa expectativa vale hoje");
+    expect(html).not.toContain("Fora dessa expectativa");
   });
 });
 

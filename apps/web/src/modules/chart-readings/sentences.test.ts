@@ -11,7 +11,7 @@ import {
 } from "@fetha/engine";
 
 import { ChartReadingsPanel } from "./components/chart-readings-panel";
-import { TrackRecordTable } from "./components/track-record-table";
+import { TrackRecordGrid, TrackRecordVerdictLine } from "./components/track-record-table";
 import { chartReadingFacts } from "./facts";
 import {
   chartReadingItems,
@@ -148,6 +148,24 @@ describe("chartReadingItems", () => {
     expect(outside[0]?.sentences).toEqual([
       "Caiu de R$ 30,00 a R$ 40,00 e já recuperou 20% dessa queda. A leitura só vale entre 38,2% e 61,8%.",
     ]);
+  });
+
+  it("lists the price of every drawn retracement level, which a phone chart does not tag", () => {
+    const retracement = {
+      direction: "up" as const,
+      start: point("2026-09-01", "30.00"),
+      end: point("2026-11-01", "40.00"),
+      retraced: price("0.450000"),
+      levels: [
+        { ratio: price("0.382"), price: price("36.18") },
+        { ratio: price("0.5"), price: price("35.00") },
+        { ratio: price("0.618"), price: price("33.82") },
+      ],
+    };
+
+    expect(items({ retracement })[0]?.sentences[1]).toBe(
+      "Níveis de Fibonacci: 38,2% em R$ 36,18; 50% em R$ 35,00; 61,8% em R$ 33,82.",
+    );
   });
 
   it.each([
@@ -317,8 +335,14 @@ const outcomes: ChartOutcome[] = chartOutcomeThresholds.horizons.map((horizon) =
 
 describe("the track record", () => {
   it("never prints a percentage for a sample too small", () => {
+    const props = { outcomes, kind: "breakout_up", heading: false } as const;
     const html = renderToStaticMarkup(
-      createElement(TrackRecordTable, { outcomes, kind: "breakout_up", heading: false }),
+      createElement(
+        "div",
+        null,
+        createElement(TrackRecordVerdictLine, props),
+        createElement(TrackRecordGrid, props),
+      ),
     );
 
     expect(html).toContain("amostra insuficiente");
@@ -361,15 +385,14 @@ describe("a drawn row's record", () => {
 
     expect(html).toContain("Apareceu poucas vezes para medir.");
     expect(html).toContain("Ver o histórico");
-    expect(html).toContain("Esconder o histórico");
     expect(html).not.toContain("<table");
   });
 
-  it("shows the table of a reading that holds", () => {
+  it("folds the table of a reading that holds too", () => {
     const html = render(["breakout_up"]);
 
-    expect(html).toContain("<table");
-    expect(html).not.toContain("Ver o histórico");
+    expect(html).toContain("Ver o histórico");
+    expect(html).not.toContain("<table");
   });
 
   it("never breaks an amount from its currency on screen", () => {

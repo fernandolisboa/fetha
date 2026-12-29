@@ -40,24 +40,12 @@ const en = {
     strategiesLink: "See strategies",
   },
   nextSteps: {
-    title: "Next steps",
-    subtitle: "Three ways to go from here. A strategy is optional.",
+    title: "Follow",
+    openBuilder: "Open the builder",
     follow: {
-      title: "Keep following",
       onWatchlist: "It's on your watchlist: the reading refreshes after every close.",
       notOnWatchlist: "Add it to your watchlist to see its reading there after every close.",
       add: "Add to watchlist",
-    },
-    study: {
-      title: "Study an operation",
-      body: (ticker: string) =>
-        `Open the builder with ${ticker} filled in, pick a structure and see max loss, max gain and break-evens before deciding.`,
-      action: "Open the builder",
-    },
-    recipe: {
-      title: "Use a ready recipe",
-      body: "Ready-made strategies chosen by what you expect from the asset, backtested on it in one click.",
-      action: "Choose a recipe",
     },
     strategy: {
       active:
@@ -112,24 +100,12 @@ const ptBR = {
     strategiesLink: "Ver estratégias",
   },
   nextSteps: {
-    title: "Próximos passos",
-    subtitle: "Três caminhos a partir daqui. Ter uma estratégia é opcional.",
+    title: "Acompanhar",
+    openBuilder: "Abrir o montador",
     follow: {
-      title: "Continuar acompanhando",
       onWatchlist: "Está na sua watchlist: a leitura se atualiza a cada fechamento.",
       notOnWatchlist: "Adicione à watchlist para ver a leitura dele lá a cada fechamento.",
       add: "Adicionar à watchlist",
-    },
-    study: {
-      title: "Estudar uma operação",
-      body: (ticker: string) =>
-        `Abra o montador já com ${ticker} preenchido, escolha uma estrutura e veja perda máxima, ganho máximo e pontos de equilíbrio antes de decidir.`,
-      action: "Abrir o montador",
-    },
-    recipe: {
-      title: "Usar uma receita pronta",
-      body: "Estratégias prontas escolhidas pelo que você espera do ativo, com backtest nele em um clique.",
-      action: "Escolher uma receita",
     },
     strategy: {
       active:

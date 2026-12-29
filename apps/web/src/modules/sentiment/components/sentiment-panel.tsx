@@ -10,6 +10,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 
+import { providerNewsSentence, providerNewsState } from "../provider-news-state";
 import type { SentimentView } from "../queries";
 import { t } from "../strings";
 
@@ -32,8 +33,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-muted-foreground text-xs">{children}</p>;
+function Note({ children, warning = false }: { children: ReactNode; warning?: boolean }) {
+  return (
+    <p
+      className="text-muted-foreground text-xs"
+      style={warning ? { color: "var(--warning)" } : undefined}
+    >
+      {children}
+    </p>
+  );
 }
 
 function Chip({ children, className }: { children: ReactNode; className?: string }) {
@@ -120,11 +128,11 @@ function ProviderSection({ view }: { view: SentimentView }) {
   if (!view.provider.enabled && view.provider.articles.length === 0) {
     return null;
   }
+  const state = providerNewsState(view.provider);
+  const sentence = providerNewsSentence(state);
   return (
     <Section title={strings.title}>
-      {view.provider.articles.length === 0 ? (
-        <Note>{strings.none}</Note>
-      ) : (
+      {view.provider.articles.length > 0 && (
         <ul className="flex flex-col gap-2">
           {view.provider.articles.map((article) => {
             const word = sentimentWord(article.sentiment);
@@ -155,7 +163,8 @@ function ProviderSection({ view }: { view: SentimentView }) {
           })}
         </ul>
       )}
-      <Note>{strings.attribution}</Note>
+      {sentence && <Note warning={state.kind === "failed"}>{sentence}</Note>}
+      {view.provider.articles.length > 0 && <Note>{strings.attribution}</Note>}
     </Section>
   );
 }

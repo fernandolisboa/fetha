@@ -14,12 +14,7 @@ import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { Candle } from "@fetha/engine";
 
 import type { ChartMode } from "../chart-mode";
-import {
-  AXIS_TITLES_FROM_PX,
-  axisTitleRoom,
-  formatAxisVolume,
-  openingRange,
-} from "./chart-formats";
+import { axisTag, axisTitleRoom, formatAxisVolume, openingRange } from "./chart-formats";
 import {
   anchorTimeAxis,
   PRICE_FORMAT,
@@ -81,6 +76,8 @@ export function CandleChart({
     const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "custom", minMove: 1, formatter: formatAxisVolume },
       priceScaleId: "",
+      lastValueVisible: axisTag(container.clientWidth, "").lastValueVisible,
+      priceLineVisible: axisTag(container.clientWidth, "").lastValueVisible,
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
 
@@ -125,14 +122,13 @@ export function CandleChart({
       return;
     }
 
-    const titled = (containerRef.current?.clientWidth ?? 0) >= AXIS_TITLES_FROM_PX;
+    const width = containerRef.current?.clientWidth ?? 0;
     const series = drawings.map((drawing) => {
       const line = chart.addSeries(LineSeries, {
         color: resolvedToken(drawing.color),
         lineWidth: drawing.width,
         lineStyle: drawing.dashed ? LineStyle.Dashed : LineStyle.Solid,
-        title: titled && drawing.title !== null ? drawing.title : "",
-        lastValueVisible: drawing.title !== null,
+        ...axisTag(width, drawing.title),
         priceFormat: PRICE_FORMAT,
         priceLineVisible: false,
         crosshairMarkerVisible: false,

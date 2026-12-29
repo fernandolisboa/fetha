@@ -5,6 +5,8 @@ const en = {
       down: "Fetha built this {structure} on {ticker} because you expect it to fall and volatility is {ivRegime}.",
       sideways:
         "Fetha built this {structure} on {ticker} because you expect it to move sideways and volatility is {ivRegime}.",
+      big_move:
+        "Fetha built this {structure} on {ticker} because you expect a big move, either way, and volatility is {ivRegime}.",
       unsure:
         "Fetha built this {structure} on {ticker} to fit the current, {ivRegime} volatility, since you have no view on direction.",
     },
@@ -16,6 +18,8 @@ const en = {
       down: "Fetha built this {structure} on {ticker} because you expect it to fall; there is not yet enough history to measure volatility.",
       sideways:
         "Fetha built this {structure} on {ticker} because you expect it to move sideways; there is not yet enough history to measure volatility.",
+      big_move:
+        "Fetha built this {structure} on {ticker} because you expect a big move, either way; there is not yet enough history to measure volatility.",
       unsure:
         "Fetha built this {structure} on {ticker} since you have no view on direction; there is not yet enough history to measure volatility.",
     },
@@ -25,10 +29,42 @@ const en = {
   doesNotFit:
     "Even one lot of this {structure} loses more than your risk limit allows per operation; Fetha could not fit it.",
   ivRegimes: { low: "low", high: "high", normal: "normal", any: "any" },
-  panel: { title: "Build a plan" },
+  expectation: {
+    title: (ticker: string) => `What do you expect from ${ticker}?`,
+    answers: {
+      up: "To rise",
+      down: "To fall",
+      sideways: "To move sideways",
+      big_move: "A big move, either way",
+      unsure: "Not sure",
+    },
+    hint: "Choose what you expect to use the three ways below.",
+    today: {
+      title: "See what holds today",
+      body: "Fetha checks the ready recipes at the last close and builds those whose rule holds.",
+      button: "Check the recipes",
+      again: "Check again",
+    },
+    plan: {
+      title: "Build a plan",
+      body: "Fetha picks the structure and sizes it to your risk.",
+      button: "Build plan",
+    },
+    history: {
+      title: "Test on history",
+      body: "Choose a ready recipe and see how it would have done in the last two years.",
+      button: "Choose a recipe",
+    },
+    builderLink: "Prefer to pick the structure yourself? Open the builder",
+  },
   view: {
-    question: "What do you expect from {ticker} in the coming weeks?",
-    options: { up: "It rises", down: "It falls", sideways: "It stays flat", unsure: "Not sure" },
+    options: {
+      up: "It rises",
+      down: "It falls",
+      sideways: "It stays flat",
+      big_move: "It moves a lot",
+      unsure: "Not sure",
+    },
     submit: "Build plan",
     openQuestion: "What do you expect from the asset in the coming weeks?",
     tickerLabel: "Asset",
@@ -169,6 +205,8 @@ const ptBR = {
       down: "O Fetha montou essa {structure} em {ticker} porque você espera queda e a volatilidade está {ivRegime}.",
       sideways:
         "O Fetha montou essa {structure} em {ticker} porque você espera lateralização e a volatilidade está {ivRegime}.",
+      big_move:
+        "O Fetha montou essa {structure} em {ticker} porque você espera um movimento forte, para qualquer lado, e a volatilidade está {ivRegime}.",
       unsure:
         "O Fetha montou essa {structure} em {ticker} para a volatilidade atual, {ivRegime}, já que você não tem uma visão de direção.",
     },
@@ -177,6 +215,8 @@ const ptBR = {
       down: "O Fetha montou essa {structure} em {ticker} porque você espera queda; ainda não há histórico suficiente para medir a volatilidade.",
       sideways:
         "O Fetha montou essa {structure} em {ticker} porque você espera lateralização; ainda não há histórico suficiente para medir a volatilidade.",
+      big_move:
+        "O Fetha montou essa {structure} em {ticker} porque você espera um movimento forte, para qualquer lado; ainda não há histórico suficiente para medir a volatilidade.",
       unsure:
         "O Fetha montou essa {structure} em {ticker} já que você não tem uma visão de direção; ainda não há histórico suficiente para medir a volatilidade.",
     },
@@ -186,10 +226,42 @@ const ptBR = {
   doesNotFit:
     "Mesmo um lote dessa {structure} perde mais do que o seu limite de risco permite por operação; o Fetha não conseguiu encaixar o plano.",
   ivRegimes: { low: "baixa", high: "alta", normal: "normal", any: "qualquer" },
-  panel: { title: "Montar plano" },
+  expectation: {
+    title: (ticker: string) => `O que você espera de ${ticker}?`,
+    answers: {
+      up: "Que suba",
+      down: "Que caia",
+      sideways: "Que fique de lado",
+      big_move: "Que se mexa muito, para qualquer lado",
+      unsure: "Não sei",
+    },
+    hint: "Escolha o que você espera para usar os três caminhos abaixo.",
+    today: {
+      title: "Ver o que vale hoje",
+      body: "O Fetha confere as receitas prontas no último fechamento e monta as que valem.",
+      button: "Conferir as receitas",
+      again: "Conferir de novo",
+    },
+    plan: {
+      title: "Montar um plano",
+      body: "O Fetha escolhe a estrutura e calcula o tamanho pelo seu risco.",
+      button: "Montar plano",
+    },
+    history: {
+      title: "Testar no histórico",
+      body: "Escolha uma receita pronta e veja como ela teria se saído nos últimos dois anos.",
+      button: "Escolher receita",
+    },
+    builderLink: "Prefere escolher a estrutura? Abrir o montador",
+  },
   view: {
-    question: "O que você espera de {ticker} nas próximas semanas?",
-    options: { up: "Sobe", down: "Cai", sideways: "Fica de lado", unsure: "Não sei" },
+    options: {
+      up: "Sobe",
+      down: "Cai",
+      sideways: "Fica de lado",
+      big_move: "Se mexe muito",
+      unsure: "Não sei",
+    },
     submit: "Montar plano",
     openQuestion: "O que você espera do ativo nas próximas semanas?",
     tickerLabel: "Ativo",

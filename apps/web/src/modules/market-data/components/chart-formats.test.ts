@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  AXIS_TITLES_FROM_PX,
+  axisTag,
   axisTitleRoom,
   formatAxisPrice,
   formatAxisRate,
@@ -38,13 +40,16 @@ describe("openingRange", () => {
 
   it.each([
     [500, 1200, { from: 390, to: 519 }],
-    [500, 340, { from: 464, to: 519 }],
+    [500, 340, { from: 458, to: 513 }],
     [120, 1200, { from: 10, to: 139 }],
     [100, 1200, { from: 0, to: 119 }],
     [500, 0, null],
-  ])("keeps the same room on %i candles at %i px with 20 sessions ahead", (count, width, range) => {
-    expect(openingRange(count, width, 20)).toEqual(range);
-  });
+  ])(
+    "opens %i candles at %i px with 20 sessions ahead, at most a quarter of what shows",
+    (count, width, range) => {
+      expect(openingRange(count, width, 20)).toEqual(range);
+    },
+  );
 });
 
 describe("axisTitleRoom", () => {
@@ -62,5 +67,22 @@ describe("withOpacity", () => {
     expect(withOpacity("#3fb8c8", 0.12)).toBe("rgba(63, 184, 200, 0.12)");
     expect(withOpacity("#FFFFFF", 1)).toBe("rgba(255, 255, 255, 1)");
     expect(withOpacity("#000000", 0)).toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+describe("axisTag", () => {
+  it("tags no drawing and no volume below the width that fits them", () => {
+    expect(axisTag(AXIS_TITLES_FROM_PX - 1, "Suporte")).toEqual({
+      title: "",
+      lastValueVisible: false,
+    });
+  });
+
+  it("names a titled line and leaves an untitled one without a tag when wide", () => {
+    expect(axisTag(AXIS_TITLES_FROM_PX, "Suporte")).toEqual({
+      title: "Suporte",
+      lastValueVisible: true,
+    });
+    expect(axisTag(1200, null)).toEqual({ title: "", lastValueVisible: false });
   });
 });

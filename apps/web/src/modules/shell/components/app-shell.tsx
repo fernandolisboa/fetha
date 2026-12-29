@@ -82,6 +82,8 @@ export function AppShell({
             <main
               className={cn(
                 "relative min-w-0 flex-1 overflow-y-auto",
+                // A scroll container would keep a page's section bar from sticking to the window.
+                "has-[[data-section-nav]]:overflow-x-clip has-[[data-section-nav]]:overflow-y-visible",
                 dock && "md:pl-[calc(var(--shell-dock-width)+var(--shell-float-inset))]",
               )}
             >

@@ -16,7 +16,11 @@ import type { NewsSentimentProvider, ProviderArticle } from "./news-sentiment-pr
 import { refreshProviderArticles } from "./provider-articles-job";
 import { sentimentForInstrument } from "./queries";
 import { recordFinalFilingLabel } from "./repositories/filing-label-repository";
-import { insertNewsArticles } from "./repositories/news-repository";
+import {
+  insertNewsArticles,
+  recordSentimentFetch,
+  sentimentFetchState,
+} from "./repositories/news-repository";
 import { runSentimentJob } from "./run-sentiment-job";
 import { filingLabels, newsArticles, newsProviderRequests, sentimentFetches } from "./schema";
 import { sentimentUniverse } from "./universe";
@@ -863,6 +867,42 @@ describe("sentimentForInstrument", () => {
   it("says a code with no listed company is not mapped", async () => {
     const view = await sentimentForInstrument(getDb(), `${randomLetters(4)}11`);
     expect(view).toMatchObject({ mapped: false, filings: { latest: [] } });
+  });
+});
+
+describe("recordSentimentFetch", () => {
+  it("dates a success and keeps that date through later failures", async () => {
+    const db = getDb();
+    const fixture = await company(1);
+    const [ticker = ""] = fixture.tickers;
+
+    await recordSentimentFetch(db, "marketaux", ticker, "failed", "http_500");
+    const never = await sentimentFetchState(db, "marketaux", ticker);
+    await recordSentimentFetch(db, "marketaux", ticker, "ok");
+    const succeeded = await sentimentFetchState(db, "marketaux", ticker);
+    await recordSentimentFetch(db, "marketaux", ticker, "failed", "http_500");
+    const failed = await sentimentFetchState(db, "marketaux", ticker);
+
+    expect(never).toMatchObject({ status: "failed", succeededAt: null });
+    expect(succeeded?.succeededAt).toEqual(succeeded?.fetchedAt);
+    expect(failed).toMatchObject({ status: "failed", succeededAt: succeeded?.succeededAt });
+  });
+
+  it("is what the asset page reads, for a code with no listed company too, never under knownAt", async () => {
+    const db = getDb();
+    const fixture = await company(1);
+    const ticker = `${randomLetters(4)}11`;
+    fixture.tickers.push(ticker);
+
+    const before = await sentimentForInstrument(db, ticker);
+    await recordSentimentFetch(db, "marketaux", ticker, "ok");
+    const after = await sentimentForInstrument(db, ticker);
+    const known = await sentimentForInstrument(db, ticker, new Date(), new Date());
+
+    expect(before.provider).toMatchObject({ lastAttempt: null, lastSuccessAt: null });
+    expect(after.provider.lastAttempt?.status).toBe("ok");
+    expect(after.provider.lastSuccessAt).toEqual(after.provider.lastAttempt?.at);
+    expect(known.provider).toMatchObject({ lastAttempt: null, lastSuccessAt: null });
   });
 });
 

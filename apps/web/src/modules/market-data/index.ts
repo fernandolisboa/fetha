@@ -89,6 +89,11 @@ export {
 } from "./repositories/calendar-repository";
 export { filterToMonthlyExpiries, isB3MonthlyExpiry } from "./monthly-expiry";
 export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
+export { OptionSeriesQuote, OptionSeriesSummary } from "./components/option-series-summary";
+export { optionSeriesSnapshot, type OptionSeriesSnapshot } from "./option-series-snapshot";
+export { isSeriesExpired } from "./series-expiry";
+export { isSpotComparable } from "./moneyness";
+export { CONTRACT_SIZE } from "./contract-size";
 export { searchOptionSeriesAction } from "./actions";
 export { searchOptionSeriesForUser, type SearchOptionSeriesResult } from "./option-series-search";
 export { OptionSeriesPricesTable } from "./components/option-series-prices-table";
@@ -113,6 +118,8 @@ export {
 } from "./exchange-rate-match";
 export { exchangeRatePairSchema, type ExchangeRatePair } from "./adapters/bacen-sgs/schema";
 export { RateLineChart, type RatePoint } from "./components/rate-line-chart";
+export { priceQuote } from "./price-quote";
+export { QuoteLine } from "./components/quote-line";
 export { ExchangeRateChart } from "./components/exchange-rate-chart";
 export { ExchangeRateReadingPanel } from "./components/exchange-rate-reading-panel";
 export { readExchangeRates } from "./exchange-rate-reading";

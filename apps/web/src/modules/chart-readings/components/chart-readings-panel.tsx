@@ -4,7 +4,7 @@ import { chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 
 import { textAction } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Fold } from "@/components/fold";
 import { keepCurrencyTogether } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { Panel } from "@/modules/shell/client";
@@ -18,7 +18,7 @@ import {
   type ChartReadingItem,
 } from "../sentences";
 import { t } from "../strings";
-import { TrackRecordGrid, TrackRecordTable, TrackRecordVerdictLine } from "./track-record-table";
+import { TrackRecordGrid, TrackRecordVerdictLine } from "./track-record-table";
 
 const strings = t.panel;
 
@@ -30,25 +30,16 @@ function ItemRecord({ item, outcomes }: { item: ChartReadingItem; outcomes: Char
     outcomes: outcomes.outcomes,
     heading: item.kinds.length > 1,
   }));
-  if (item.state !== "drawn") {
-    return records.map((record) => <TrackRecordTable key={record.kind} {...record} />);
-  }
   return (
     <>
       {records.map((record) => (
         <TrackRecordVerdictLine key={record.kind} {...record} />
       ))}
-      <Collapsible className="flex flex-col gap-2">
-        <CollapsibleTrigger className={`${textAction} group self-start`}>
-          <span className="group-data-[panel-open]:hidden">{strings.history.show}</span>
-          <span className="hidden group-data-[panel-open]:inline">{strings.history.hide}</span>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="flex flex-col gap-2">
-          {records.map((record) => (
-            <TrackRecordGrid key={record.kind} {...record} />
-          ))}
-        </CollapsibleContent>
-      </Collapsible>
+      <Fold title={strings.history.show} contentClassName="flex flex-col gap-2">
+        {records.map((record) => (
+          <TrackRecordGrid key={record.kind} {...record} />
+        ))}
+      </Fold>
     </>
   );
 }
@@ -65,7 +56,7 @@ function Row({
   ask: Ask | undefined;
 }) {
   return (
-    <li className="border-line-soft grid gap-1 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+    <li className="border-line-soft grid gap-1 border-t py-3 first:border-t-0 first:pt-0 @xl:grid-cols-[180px_minmax(0,1fr)] @xl:gap-4">
       <div className="flex flex-col gap-1">
         <h3 className="text-muted-foreground text-[11px] font-normal tracking-[0.06em] uppercase">
           {item.name}
@@ -116,7 +107,7 @@ function Body({
       ) : items.length === 0 ? (
         <p className="text-muted-foreground text-[13px]">{strings.nothing}</p>
       ) : (
-        <ul className="flex flex-col">
+        <ul className="@container flex flex-col">
           {items.map((item) => {
             const [kind] = item.kinds;
             return (
@@ -146,7 +137,11 @@ export function ChartReadingsPanel({
   ask?: Ask;
 }) {
   return (
-    <div id="leituras" className="scroll-mt-16">
+    <div
+      id="leituras"
+      tabIndex={-1}
+      className="focus-visible:ring-ring scroll-mt-16 outline-none focus-visible:ring-1"
+    >
       <Panel
         title={strings.title}
         subtitle={

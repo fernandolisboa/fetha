@@ -14,7 +14,7 @@ import type { ExchangeRateLevel, ExchangeRateReadingThresholds } from "@fetha/en
 
 import type { ExpectedRangeLine } from "../expected-range-projection";
 import { t } from "../strings";
-import { AXIS_TITLES_FROM_PX, axisTitleRoom, formatAxisRate } from "./chart-formats";
+import { axisTag, axisTitleRoom, formatAxisRate } from "./chart-formats";
 import { anchorTimeAxis } from "./price-series";
 
 export interface RatePoint {
@@ -162,7 +162,7 @@ export function RateLineChart({
       );
       return series;
     });
-    const titled = (containerRef.current?.clientWidth ?? 0) >= AXIS_TITLES_FROM_PX;
+    const width = containerRef.current?.clientWidth ?? 0;
     // Price lines, which never stretch the price scale.
     const priceLines = levels.map((level) =>
       rates.createPriceLine({
@@ -170,8 +170,8 @@ export function RateLineChart({
         color: resolvedToken("--muted"),
         lineWidth: 1,
         lineStyle: LineStyle.Solid,
-        axisLabelVisible: true,
-        title: titled ? t.exchangeRate.chart.role[level.role] : "",
+        axisLabelVisible: axisTag(width, "").lastValueVisible,
+        title: axisTag(width, t.exchangeRate.chart.role[level.role]).title,
       }),
     );
 

@@ -6,7 +6,7 @@ import type { Database } from "@/db/client";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
-import { isMarketIndex, latestCandle, type CandleRow } from "@/modules/market-data";
+import { CONTRACT_SIZE, isMarketIndex, latestCandle, type CandleRow } from "@/modules/market-data";
 
 import type { ChatAssumedPrice, ChatReadSession, ChatToolName } from "../types";
 import type { ChatToolContext, ChatToolDefinition, ChatToolOutcome, PricedStructure } from "./tool";
@@ -15,7 +15,7 @@ export const INVALID_INPUT = "Invalid input for this tool. Follow its input sche
 export const UNKNOWN_TICKER = "Unknown ticker: Fetha holds no data for it.";
 export const UNAVAILABLE = "Fetha cannot compute this with the data it holds.";
 
-export const CONTRACT_SIZE = 100;
+export { CONTRACT_SIZE };
 export const MAX_FACT_TEXT = 200;
 export const NO_MARKET_PRICE = "A leg has no market price, so this operation cannot be priced.";
 

@@ -48,3 +48,10 @@ No AI call, nothing stored, no engine change.
 - An evaluation that ends in `insufficient_market_data_for_proposal` now counts as a rule that held,
   here and in ADR-0075's research: the engine records it only after the entry condition held. The
   research therefore drops such a finding as `unpriced`, not as `not_evaluable`.
+
+## Addendum (2026-12-29, #515): filtering by the answer is stated on screen
+
+The check still runs every recipe of the book (decision 1); the asset page narrows what it shows
+to the expectation the user stated, except for "não sei". Decision 3 holds: a narrowed answer says
+it counts the recipes for that expectation, and when recipes outside it hold (set up or left out)
+it says how many and that "Não sei" shows them all.

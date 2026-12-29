@@ -19,9 +19,13 @@ export const assetTourSteps: readonly TourStep[] = [
     body: t.assetTour.steps.assetReading.body,
   },
   {
-    id: "assetNextSteps",
-    targets: [{ selector: '[data-tour="asset-next-steps"]', side: "left" }],
-    title: t.assetTour.steps.assetNextSteps.title,
-    body: t.assetTour.steps.assetNextSteps.body,
+    id: "assetExpectation",
+    // An index page has no expectation panel: the step falls back to the follow panel.
+    targets: [
+      { selector: '[data-tour="asset-expectation"]', side: "top" },
+      { selector: '[data-tour="asset-next-steps"]', side: "left" },
+    ],
+    title: t.assetTour.steps.assetExpectation.title,
+    body: t.assetTour.steps.assetExpectation.body,
   },
 ];

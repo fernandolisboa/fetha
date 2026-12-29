@@ -10,6 +10,7 @@ const en = {
     double: "Double top or bottom",
     expected_range: "Expected range",
   },
+  valuesIn: "The lines' values are in",
   legendLabel: "Drawings on the chart",
   nominalNotice: "The drawings use the adjusted price.",
   seeAdjusted: "See adjusted",
@@ -29,7 +30,7 @@ const en = {
     nothing: "No reading at the last close.",
     allTechniques: "See every technique",
     state: { started: "Started this session", holding: "Holding", drawn: "Drawing only" },
-    history: { show: "See the history", hide: "Hide the history" },
+    history: { show: "See the history" },
     names: {
       levels: "Support and resistance",
       breakout: "Breakout",
@@ -65,6 +66,8 @@ const en = {
       `Between ${low} and ${high}, Fibonacci readers expect the rise to resume.`,
     downswingInside: (low: string, high: string) =>
       `Between ${low} and ${high}, Fibonacci readers expect the fall to resume.`,
+    retracementLevel: (ratio: string, price: string) => `${ratio} at ${price}`,
+    retracementLevels: (levels: string) => `Fibonacci levels: ${levels}.`,
     outsideBand: (low: string, high: string) =>
       `The reading only holds between ${low} and ${high}.`,
     figure: {
@@ -188,6 +191,7 @@ const ptBR: typeof en = {
     double: "Topo ou fundo duplo",
     expected_range: "Faixa esperada",
   },
+  valuesIn: "Os valores das linhas estão em",
   legendLabel: "Desenhos no gráfico",
   nominalNotice: "Os desenhos usam o preço ajustado.",
   seeAdjusted: "Ver ajustado",
@@ -207,7 +211,7 @@ const ptBR: typeof en = {
     nothing: "Nenhuma leitura no último fechamento.",
     allTechniques: "Ver todas as técnicas",
     state: { started: "Começou neste pregão", holding: "Valendo", drawn: "Só no desenho" },
-    history: { show: "Ver o histórico", hide: "Esconder o histórico" },
+    history: { show: "Ver o histórico" },
     names: {
       levels: "Suportes e resistências",
       breakout: "Rompimento",
@@ -241,6 +245,8 @@ const ptBR: typeof en = {
       `Entre ${low} e ${high}, quem usa Fibonacci espera que a alta volte.`,
     downswingInside: (low, high) =>
       `Entre ${low} e ${high}, quem usa Fibonacci espera que a queda volte.`,
+    retracementLevel: (ratio, price) => `${ratio} em ${price}`,
+    retracementLevels: (levels) => `Níveis de Fibonacci: ${levels}.`,
     outsideBand: (low, high) => `A leitura só vale entre ${low} e ${high}.`,
     figure: {
       head_and_shoulders: (date) =>

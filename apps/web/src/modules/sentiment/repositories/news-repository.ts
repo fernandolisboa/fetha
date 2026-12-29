@@ -54,11 +54,38 @@ export async function recordSentimentFetch(
 ): Promise<void> {
   await db
     .insert(sentimentFetches)
-    .values({ source, subject, status, reason })
+    .values({ source, subject, status, reason, succeededAt: status === "ok" ? sql`now()` : null })
     .onConflictDoUpdate({
       target: [sentimentFetches.source, sentimentFetches.subject],
-      set: { status, reason, fetchedAt: sql`now()` },
+      set: {
+        status,
+        reason,
+        fetchedAt: sql`now()`,
+        ...(status === "ok" ? { succeededAt: sql`now()` } : {}),
+      },
     });
+}
+
+export interface SentimentFetchState {
+  status: SentimentFetchStatus;
+  fetchedAt: Date;
+  succeededAt: Date | null;
+}
+
+export async function sentimentFetchState(
+  db: Database,
+  source: SentimentFetchSource,
+  subject: string,
+): Promise<SentimentFetchState | null> {
+  const [row] = await db
+    .select({
+      status: sentimentFetches.status,
+      fetchedAt: sentimentFetches.fetchedAt,
+      succeededAt: sentimentFetches.succeededAt,
+    })
+    .from(sentimentFetches)
+    .where(and(eq(sentimentFetches.source, source), eq(sentimentFetches.subject, subject)));
+  return row ?? null;
 }
 
 export async function insertNewsArticles(

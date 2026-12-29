@@ -52,7 +52,7 @@ export function ExchangeRateChart({
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="@container flex flex-col gap-3">
       <RateLineChart
         exchangeRate
         points={points}
@@ -88,6 +88,19 @@ export function ExchangeRateChart({
             </li>
           ))}
         </ul>
+      )}
+      {visibleLevels.length > 0 && (
+        // The phone chart names no line on its price axis (`axisTag`, 560px).
+        <p className="text-muted-foreground text-xs @min-[35rem]:hidden">
+          {labels.valuesIn}{" "}
+          <a
+            href="#medias"
+            className="text-primary inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+          >
+            {t.exchangeRate.reading.title}
+          </a>
+          .
+        </p>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { Fold } from "@/components/fold";
 import Link from "next/link";
 import type { RelativeStrengthReading } from "@fetha/contracts";
 import { relativeStrengthGroups, type RelativeStrengthGroup } from "@fetha/engine";
@@ -19,7 +20,6 @@ import { loadRelativeStrength } from "../queries";
 import { howSentences, rankingHeader, signedReturnText } from "../sentences";
 import { hasEnoughHistory } from "../standing";
 import { t } from "../strings";
-import { CollapsibleSection } from "./collapsible-section";
 import { RecordSection } from "./record-section";
 
 const { columns, groups } = t.tab;
@@ -97,7 +97,7 @@ export function RelativeStrengthRanking({ reading }: { reading: RelativeStrength
           ))}
         </div>
         {reading.excluded.length > 0 && (
-          <CollapsibleSection title={t.tab.excludedTitle(reading.excluded.length)}>
+          <Fold title={t.tab.excludedTitle(reading.excluded.length)}>
             <ul className="flex flex-col gap-1 text-xs">
               {reading.excluded.map((entry) => (
                 <li key={entry.ticker} className="flex items-baseline gap-2">
@@ -106,15 +106,15 @@ export function RelativeStrengthRanking({ reading }: { reading: RelativeStrength
                 </li>
               ))}
             </ul>
-          </CollapsibleSection>
+          </Fold>
         )}
-        <CollapsibleSection title={t.tab.howTitle}>
+        <Fold title={t.tab.howTitle}>
           <div className="text-muted-foreground flex max-w-[72ch] flex-col gap-1 text-xs text-pretty">
             {howSentences().map((sentence) => (
               <p key={sentence}>{sentence}</p>
             ))}
           </div>
-        </CollapsibleSection>
+        </Fold>
       </div>
     </Panel>
   );

@@ -20,6 +20,23 @@ const en = {
       put: "Put",
     },
   },
+  sectionNav: {
+    label: "Page sections",
+    sections: {
+      chart: "Chart",
+      expectation: "What you expect",
+      reading: "Reading",
+      chartReadings: "Chart readings",
+      fundamentals: "Fundamentals",
+      options: "Options",
+      relativeStrength: "Strength",
+      expectedRange: "Range",
+      sentiment: "Sentiment and news",
+      events: "Filings",
+      averages: "Averages",
+      valuation: "Dollar value",
+    },
+  },
   marketBar: {
     noData: "no data yet",
     closeFreshnessToday: "today's close",
@@ -123,6 +140,23 @@ const ptBR = {
     optionRight: {
       call: "Call",
       put: "Put",
+    },
+  },
+  sectionNav: {
+    label: "Seções da página",
+    sections: {
+      chart: "Gráfico",
+      expectation: "O que você espera",
+      reading: "Leitura",
+      chartReadings: "Leituras do gráfico",
+      fundamentals: "Fundamentos",
+      options: "Opções",
+      relativeStrength: "Força",
+      expectedRange: "Faixa",
+      sentiment: "Sentimento e notícias",
+      events: "Eventos",
+      averages: "Médias",
+      valuation: "Dólar caro?",
     },
   },
   marketBar: {

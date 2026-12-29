@@ -1,9 +1,21 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement, type ComponentProps, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { aheadSessions, expectedRange, sessionOf } from "../expected-range.fixtures";
 import { ExpectedRangePanel } from "./expected-range-panel";
+
+const folds = vi.hoisted(() => ({ open: true }));
+
+vi.mock("@/components/fold", () => ({
+  Fold: ({ title, children }: { title: ReactNode; children: ReactNode }) =>
+    createElement(
+      "section",
+      null,
+      createElement("button", null, title),
+      folds.open ? children : null,
+    ),
+}));
 
 const panel = (props: Partial<ComponentProps<typeof ExpectedRangePanel>> = {}) =>
   renderToStaticMarkup(
@@ -16,7 +28,24 @@ const panel = (props: Partial<ComponentProps<typeof ExpectedRangePanel>> = {}) =
     }),
   );
 
+beforeEach(() => {
+  folds.open = true;
+});
+
 describe("the expected range panel", () => {
+  it("folds the method text, keeping one caveat per fold of record and options", () => {
+    folds.open = false;
+    const html = panel();
+
+    for (const title of ["O que as opções esperam", "O que isso já mostrou", "Como se calcula"]) {
+      expect(html).toContain(`<button>${title}</button>`);
+    }
+    expect(html).toContain("não diz se as opções estão caras ou baratas");
+    expect(html).toContain("Mostra o que já aconteceu, não o que vai acontecer.");
+    expect(html).not.toContain("67% a 71%");
+    expect(html).not.toContain("Em 20 sessões, pelas opções");
+  });
+
   it("shows an asset's horizons, its options' side and its record", () => {
     const html = panel();
 

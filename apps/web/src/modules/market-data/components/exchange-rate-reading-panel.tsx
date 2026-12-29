@@ -1,9 +1,7 @@
-import { ChevronDown } from "lucide-react";
 import type { DecimalString } from "@fetha/contracts";
 import type { ExchangeRateLevel, ExchangeRateReading } from "@fetha/engine";
 
-import { buttonVariants } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Fold } from "@/components/fold";
 import { formatExchangeRateBRL, keepCurrencyTogether } from "@/lib/format/brl";
 
 import type { ExchangeRatePair } from "../adapters/bacen-sgs/schema";
@@ -83,6 +81,8 @@ export function ExchangeRateReadingPanel({
   const { rate } = reading;
   if (rate === null) return null;
   const trend = trendSentences(reading);
+  const record = recordSentences(pair);
+  const recordCaveat = record.pop();
 
   return (
     <div className="flex flex-col gap-3 text-[13px]">
@@ -123,30 +123,22 @@ export function ExchangeRateReadingPanel({
         <Levels reading={reading} rate={rate} />
       </Section>
 
-      <Section title={labels.record.title}>
-        <p className="text-xs">{recordSentences(pair).join(" ")}</p>
-      </Section>
+      <div className="border-line-soft flex flex-col gap-2 border-t pt-3">
+        <p className="text-xs">{recordCaveat}</p>
+        <Fold title={labels.record.title}>
+          <p className="text-xs">{record.join(" ")}</p>
+        </Fold>
+      </div>
 
-      <Collapsible className="border-line-soft flex flex-col gap-2 border-t pt-2">
-        <CollapsibleTrigger
-          className={buttonVariants({
-            variant: "ghost",
-            size: "sm",
-            className: "group/how -ml-2 self-start",
-          })}
-        >
-          {labels.how.title}
-          <ChevronDown
-            aria-hidden="true"
-            className="size-4 transition-transform group-data-[panel-open]/how:rotate-180 motion-reduce:transition-none"
-          />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="text-muted-foreground flex flex-col gap-2 text-xs">
-          {howSentences(reading).map((sentence) => (
-            <p key={sentence}>{sentence}</p>
-          ))}
-        </CollapsibleContent>
-      </Collapsible>
+      <Fold
+        title={labels.how.title}
+        className="border-line-soft border-t pt-2"
+        contentClassName="text-muted-foreground flex flex-col gap-2 text-xs"
+      >
+        {howSentences(reading).map((sentence) => (
+          <p key={sentence}>{sentence}</p>
+        ))}
+      </Fold>
     </div>
   );
 }

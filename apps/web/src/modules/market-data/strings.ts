@@ -85,6 +85,7 @@ const en = {
     adjusted: "Adjusted",
     nominal: "Nominal",
     priceLabel: "Price",
+    closeOn: (date: string) => `Close of ${date}`,
     chartModeLabel: "Chart mode",
     chartModes: { candles: "Candles", bars: "Bars", line: "Line", area: "Area" },
     volume: "Volume",
@@ -105,6 +106,102 @@ const en = {
     expires: (date: string) => `Expires ${date}`,
     expired: (date: string) => `Expired ${date}`,
     openUnderlying: (underlying: string) => `Open ${underlying}`,
+    buildWithSeries: "Build an operation with this series",
+    summary: {
+      title: "Series reading",
+      subtitle: (session: string) =>
+        `For whoever buys one option, at the close of ${session}. The engine prices it as a European option (Black-Scholes).`,
+      subtitleNoPrice: "No traded price yet.",
+      priceOf: (session: string) => `Close of ${session}`,
+      priceOfSince: (session: string, since: string) =>
+        `Close of ${session}, compared with ${since}`,
+      noPrice: "No trades recorded",
+      behind: (session: string, underlying: string, underlyingSession: string) =>
+        `This series last traded on ${session}: price and greeks are of that day. ${underlying} already has a close for ${underlyingSession}.`,
+      derivedStrike: "The strike was adjusted by the engine for today's corporate action.",
+      moneyness: {
+        label: "Moneyness",
+        in: "In the money",
+        at: "At the money",
+        out: "Out of the money",
+        unknown: "Not available",
+        above: (percent: string) => `strike ${percent} above the close`,
+        below: (percent: string) => `strike ${percent} below the close`,
+        inSentence: (underlying: string, close: string, side: string, strike: string) =>
+          `${underlying} closed at ${close}, ${side} the ${strike} strike: at expiry on that close, the option would be worth the difference.`,
+        outSentence: (underlying: string, close: string, side: string, strike: string) =>
+          `${underlying} closed at ${close}, ${side} the ${strike} strike: at expiry on that close, the option would be worth nothing.`,
+        atSentence: (underlying: string, close: string, strike: string) =>
+          `The ${strike} strike is less than 1% away from ${underlying}'s close of ${close}.`,
+        aboveSide: "above",
+        belowSide: "below",
+        unknownSentence: (underlying: string) =>
+          `There is no recent ${underlying} close comparable to this strike.`,
+      },
+      sessions: {
+        label: "Sessions to expiry",
+        value: (count: number) => String(count),
+        today: "It expires today.",
+        sentence: (count: number, expiry: string) =>
+          `${count === 1 ? "1 session is" : `${String(count)} sessions are`} left until expiry, on ${expiry}.`,
+        expired: (expiry: string) => `This series expired on ${expiry}.`,
+      },
+      volatility: {
+        label: "Implied volatility",
+        sentence: (underlying: string, percent: string) =>
+          `The option's price assumes ${underlying} will swing about ${percent} in a year.`,
+      },
+      delta: {
+        label: "Delta",
+        gains: (underlying: string, step: string, amount: string) =>
+          `If ${underlying} rises ${step}, this option tends to gain about ${amount}.`,
+        loses: (underlying: string, step: string, amount: string) =>
+          `If ${underlying} rises ${step}, this option tends to lose about ${amount}.`,
+        flat: (underlying: string, step: string) =>
+          `If ${underlying} rises ${step}, this option's price barely moves.`,
+      },
+      gamma: {
+        label: "Gamma",
+        more: (step: string, amount: string) =>
+          `After a rise of ${step}, the option reacts more: about ${amount} more for each ${step}.`,
+        less: (step: string, amount: string) =>
+          `After a rise of ${step}, the option reacts less: about ${amount} less for each ${step}.`,
+        flat: (underlying: string, step: string) =>
+          `How much the option reacts to ${step} of ${underlying} barely changes with the price.`,
+      },
+      theta: {
+        label: "Theta",
+        unit: "/ session",
+        takes: (amount: string) =>
+          `Each session that passes takes about ${amount} off the price, if nothing else changes.`,
+        adds: (amount: string) =>
+          `Each session that passes adds about ${amount} to the price, if nothing else changes.`,
+        flat: "One more session barely changes the price, if nothing else changes.",
+      },
+      vega: {
+        label: "Vega",
+        unit: "/ point",
+        rises: (from: string, to: string, amount: string) =>
+          `If implied volatility goes from ${from} to ${to}, the price rises about ${amount}.`,
+        flat: (from: string, to: string) =>
+          `If implied volatility goes from ${from} to ${to}, the price barely changes.`,
+      },
+      points: (count: string) => `${count} points`,
+      unavailableLabel: "Volatility and greeks",
+      unavailableValue: "Not computed",
+      unavailable: {
+        expired: "The series has expired, so there are no greeks to compute.",
+        no_trades: "This series has no recorded trade yet, so there is no price to compute from.",
+        no_underlying_close: (underlying: string) =>
+          `${underlying}'s close is missing for the session of the series' last trade.`,
+        rate_defaulted: "The interest rate (CDI) for that session is missing.",
+        strike_unadjusted:
+          "A corporate event changed the strike, and we can't confirm the recorded price is already under the new one.",
+        stale: "The only price available for that session comes from an earlier trade.",
+        not_converged: "No volatility explains the traded price.",
+        unpriced: "Market data for that session is missing.",
+      },
+    },
     prices: {
       title: "Recent sessions",
       subtitle: "Daily data from B3's COTAHIST file.",
@@ -114,6 +211,8 @@ const en = {
       trades: "Trades",
       noTrades: "no trades",
       empty: "No session recorded for this series yet.",
+      showMore: (count: number) => `Show ${String(count)} more sessions`,
+      showLess: "Show fewer",
     },
     history: {
       title: "Price and volatility history",
@@ -163,6 +262,7 @@ const en = {
       legend: "Chart lines",
       average: (length: number) => `Average ${String(length)}`,
       levels: "Supports and resistances",
+      valuesIn: "The lines' values are in",
       expectedRange: "Expected range",
       role: { support: "Support", resistance: "Resistance" },
     },
@@ -452,6 +552,7 @@ const en = {
     record: {
       title: "What this has shown",
       horizon: "Ahead",
+      caveat: "It shows what already happened, not what will happen.",
       narrow: "Narrow range",
       wide: "Wide range",
       period: {
@@ -527,6 +628,7 @@ const en = {
       "Financial statements (DFP and ITR) filed with the CVM. Source: CVM open data (ODbL).",
   },
   companyFilings: {
+    more: (count: number) => `See ${String(count)} more`,
     title: "Recent events",
     subtitle:
       "Material facts, market notices, shareholder notices and meetings filed with the CVM. Source: CVM open data (ODbL).",
@@ -646,6 +748,7 @@ const ptBR = {
     adjusted: "Ajustada",
     nominal: "Nominal",
     priceLabel: "Preço",
+    closeOn: (date: string) => `Fechamento de ${date}`,
     chartModeLabel: "Modo do gráfico",
     chartModes: { candles: "Candles", bars: "Barras", line: "Linha", area: "Área" },
     volume: "Volume",
@@ -666,15 +769,114 @@ const ptBR = {
     expires: (date: string) => `Vence em ${date}`,
     expired: (date: string) => `Venceu em ${date}`,
     openUnderlying: (underlying: string) => `Ver ${underlying}`,
+    buildWithSeries: "Montar operação com esta série",
+    summary: {
+      title: "Leitura da série",
+      subtitle: (session: string) =>
+        `Para quem compra 1 opção, no fechamento de ${session}. O motor calcula como opção europeia (Black-Scholes).`,
+      subtitleNoPrice: "Ainda sem preço negociado.",
+      priceOf: (session: string) => `Fechamento de ${session}`,
+      priceOfSince: (session: string, since: string) =>
+        `Fechamento de ${session}, comparado ao de ${since}`,
+      noPrice: "Sem negócios registrados",
+      behind: (session: string, underlying: string, underlyingSession: string) =>
+        `O último negócio desta série foi em ${session}: o preço e as gregas são desse dia. ${underlying} já tem fechamento de ${underlyingSession}.`,
+      derivedStrike: "O motor ajustou o strike pelo evento corporativo deste pregão.",
+      moneyness: {
+        label: "Situação",
+        in: "Dentro do dinheiro",
+        at: "No dinheiro",
+        out: "Fora do dinheiro",
+        unknown: "Indisponível",
+        above: (percent: string) => `strike ${percent} acima do fechamento`,
+        below: (percent: string) => `strike ${percent} abaixo do fechamento`,
+        inSentence: (underlying: string, close: string, side: string, strike: string) =>
+          `${underlying} fechou a ${close}, ${side} do strike de ${strike}: se vencesse nesse fechamento, a opção valeria a diferença.`,
+        outSentence: (underlying: string, close: string, side: string, strike: string) =>
+          `${underlying} fechou a ${close}, ${side} do strike de ${strike}: se vencesse nesse fechamento, a opção não valeria nada.`,
+        atSentence: (underlying: string, close: string, strike: string) =>
+          `O strike de ${strike} está a menos de 1% do fechamento de ${underlying}, ${close}.`,
+        aboveSide: "acima",
+        belowSide: "abaixo",
+        unknownSentence: (underlying: string) =>
+          `Não há um fechamento recente de ${underlying} comparável a este strike.`,
+      },
+      sessions: {
+        label: "Pregões até o vencimento",
+        value: (count: number) => String(count),
+        today: "Vence hoje.",
+        sentence: (count: number, expiry: string) =>
+          `${count === 1 ? "Falta 1 pregão" : `Faltam ${String(count)} pregões`} até o vencimento, em ${expiry}.`,
+        expired: (expiry: string) => `Esta série venceu em ${expiry}.`,
+      },
+      volatility: {
+        label: "Volatilidade implícita",
+        sentence: (underlying: string, percent: string) =>
+          `O preço desta opção supõe que ${underlying} vai oscilar perto de ${percent} em um ano.`,
+      },
+      delta: {
+        label: "Delta",
+        gains: (underlying: string, step: string, amount: string) =>
+          `Se ${underlying} subir ${step}, esta opção tende a ganhar perto de ${amount}.`,
+        loses: (underlying: string, step: string, amount: string) =>
+          `Se ${underlying} subir ${step}, esta opção tende a perder perto de ${amount}.`,
+        flat: (underlying: string, step: string) =>
+          `Se ${underlying} subir ${step}, o preço desta opção quase não muda.`,
+      },
+      gamma: {
+        label: "Gama",
+        more: (step: string, amount: string) =>
+          `Depois de uma alta de ${step}, a opção passa a reagir mais: perto de ${amount} a mais a cada ${step}.`,
+        less: (step: string, amount: string) =>
+          `Depois de uma alta de ${step}, a opção passa a reagir menos: perto de ${amount} a menos a cada ${step}.`,
+        flat: (underlying: string, step: string) =>
+          `O quanto a opção reage a ${step} de ${underlying} quase não muda com o preço.`,
+      },
+      theta: {
+        label: "Teta",
+        unit: "/ pregão",
+        takes: (amount: string) =>
+          `Cada pregão que passa tira perto de ${amount} do preço, se o resto não mudar.`,
+        adds: (amount: string) =>
+          `Cada pregão que passa soma perto de ${amount} ao preço, se o resto não mudar.`,
+        flat: "Um pregão a mais quase não muda o preço, se o resto não mudar.",
+      },
+      vega: {
+        label: "Vega",
+        unit: "/ ponto",
+        rises: (from: string, to: string, amount: string) =>
+          `Se a volatilidade implícita for de ${from} para ${to}, o preço sobe perto de ${amount}.`,
+        flat: (from: string, to: string) =>
+          `Se a volatilidade implícita for de ${from} para ${to}, o preço quase não muda.`,
+      },
+      points: (count: string) => `${count} pontos`,
+      unavailableLabel: "Volatilidade e gregas",
+      unavailableValue: "Sem cálculo",
+      unavailable: {
+        expired: "A série venceu, então não há gregas a calcular.",
+        no_trades:
+          "Esta série ainda não teve negócio registrado, então não há preço para fazer o cálculo.",
+        no_underlying_close: (underlying: string) =>
+          `Falta o fechamento de ${underlying} no pregão do último negócio da série.`,
+        rate_defaulted: "Falta a taxa de juros (CDI) daquele pregão.",
+        strike_unadjusted:
+          "Um evento corporativo mudou o strike e não dá para confirmar que o preço registrado já é do strike novo.",
+        stale: "O único preço disponível para aquele pregão é de um negócio anterior.",
+        not_converged: "Nenhuma volatilidade explica o preço negociado.",
+        unpriced: "Faltam dados de mercado daquele pregão.",
+      },
+    },
     prices: {
       title: "Últimos pregões",
       subtitle: "Dados diários do arquivo COTAHIST da B3.",
       session: "Pregão",
       close: "Fechamento",
-      average: "Preço médio",
+      average: "Médio",
       trades: "Negócios",
       noTrades: "sem negócios",
       empty: "Ainda não há pregão registrado para esta série.",
+      showMore: (count: number) => `Ver mais ${String(count)} pregões`,
+      showLess: "Ver menos",
     },
     history: {
       title: "Histórico de preço e volatilidade",
@@ -725,6 +927,7 @@ const ptBR = {
       legend: "Linhas do gráfico",
       average: (length: number) => `Média ${String(length)}`,
       levels: "Suportes e resistências",
+      valuesIn: "Os valores das linhas estão em",
       expectedRange: "Faixa esperada",
       role: { support: "Suporte", resistance: "Resistência" },
     },
@@ -1012,6 +1215,7 @@ const ptBR = {
     record: {
       title: "O que isso já mostrou",
       horizon: "Prazo",
+      caveat: "Mostra o que já aconteceu, não o que vai acontecer.",
       narrow: "Faixa estreita",
       wide: "Faixa larga",
       period: {
@@ -1086,6 +1290,7 @@ const ptBR = {
       "Demonstrações financeiras (DFP e ITR) entregues à CVM. Fonte: dados abertos da CVM (ODbL).",
   },
   companyFilings: {
+    more: (count) => `Ver mais ${String(count)}`,
     title: "Eventos recentes",
     subtitle:
       "Fatos relevantes, comunicados, avisos aos acionistas e assembleias entregues à CVM. Fonte: dados abertos da CVM (ODbL).",

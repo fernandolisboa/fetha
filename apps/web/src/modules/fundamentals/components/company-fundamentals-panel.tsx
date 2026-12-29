@@ -32,7 +32,7 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
   const periodEnd = statement ? formatSessionDate(statement.periodEnd) : null;
 
   return (
-    <Panel title={t.panel.title} className="gap-4">
+    <Panel title={t.panel.title} className="@container gap-4">
       <div className="flex flex-col gap-1">
         <p className="text-muted-foreground font-mono text-xs tabular-nums">
           {t.panel.session(formatSessionDate(fundamentals.session))}
@@ -52,7 +52,7 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
         />
         <Figure name={figures.evToEbit} value={multipleText(reading.evToEbit)} headline />
       </dl>
-      <dl className="border-line-soft grid grid-cols-2 gap-4 border-t pt-3 sm:grid-cols-4">
+      <dl className="border-line-soft grid grid-cols-2 gap-4 border-t pt-3 @md:grid-cols-4">
         <Figure name={figures.ebit} value={amountText(reading.ebit)} />
         <Figure name={figures.marketCap} value={amountText(reading.marketCap)} />
         <Figure name={figures.enterpriseValue} value={amountText(reading.enterpriseValue)} />
