@@ -1,7 +1,9 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
 
 import {
+  expiryCurve,
   focusWindow,
   formatAxisPrice,
   guideLabelY,
@@ -10,6 +12,7 @@ import {
   nearestStrikeAtPixel,
   pnlAt,
   pnlNowAt,
+  priceDomain,
   staggeredBelow,
 } from "./payoff-chart-layout";
 
@@ -154,6 +157,152 @@ describe("pnlAt", () => {
   it("holds the end values outside the samples", () => {
     expect(pnlAt(spread, 10)).toBe(-4500);
     expect(pnlAt(spread, 99)).toBe(5500);
+  });
+});
+
+// 100 shares bought at 30,50 with the stock at 39,00: the lowest sample is the break-even itself.
+const profitableStock = [
+  { underlying: 30.5, pnl: 0 },
+  { underlying: 31.2, pnl: 7000 },
+  { underlying: 39, pnl: 85000 },
+  { underlying: 46.8, pnl: 163000 },
+];
+
+describe("priceDomain", () => {
+  it("leaves room below a break-even that is the lowest sample", () => {
+    const domain = priceDomain(profitableStock, 39, [30.5], true);
+    const curve = expiryCurve(profitableStock, domain, {
+      maxGain: "unbounded",
+      maxLoss: 305000,
+    });
+
+    expect(domain[0]).toBeLessThan(30.5);
+    expect(pnlAt(curve, domain[0])).toBeLessThan(0);
+  });
+
+  it("applies the same room to the unframed chart", () => {
+    const [low, high] = priceDomain(profitableStock, 39, [30.5], false);
+
+    expect(low).toBeCloseTo(30.5 - 39 * 0.05, 6);
+    expect(high).toBe(46.8);
+  });
+
+  it("keeps a kink outside 0.8x to 1.2x of spot in view", () => {
+    const samples = [
+      { underlying: 20, pnl: -5000 },
+      { underlying: 21, pnl: 0 },
+      { underlying: 40, pnl: 190000 },
+      { underlying: 50, pnl: 290000 },
+      { underlying: 60, pnl: 290000 },
+    ];
+    const [low, high] = priceDomain(samples, 50, [21], true);
+
+    expect(low).toBeLessThan(21);
+    expect(high).toBeGreaterThan(50);
+  });
+
+  it("never goes below a price of zero", () => {
+    const samples = [
+      { underlying: 0.1, pnl: 0 },
+      { underlying: 10, pnl: 990 },
+    ];
+
+    expect(priceDomain(samples, 10, [0.1], true)[0]).toBe(0);
+  });
+
+  const price = fc.integer({ min: 500, max: 20000 }).map((cents) => cents / 100);
+  const ratio = fc.integer({ min: 60, max: 140 }).map((percent) => percent / 100);
+
+  const scenario = fc
+    .record({ spot: price, strikeRatio: ratio, widthRatio: ratio, premiumShare: ratio })
+    .map(({ spot, strikeRatio, widthRatio, premiumShare }) => {
+      const strike = spot * strikeRatio;
+      const width = (spot * widthRatio) / 10;
+      const premium = (width * premiumShare) / 2;
+      const payoff = (underlying: number) =>
+        Math.min(Math.max(underlying - strike, 0), width) - premium;
+      const breakEven = strike + premium;
+      const samples = [
+        ...new Set([spot * 0.8, spot, spot * 1.2, strike, strike + width, breakEven]),
+      ]
+        .sort((a, b) => a - b)
+        .map((underlying) => ({ underlying, pnl: payoff(underlying) }));
+      return { spot, breakEven, samples, payoff, bounds: { maxGain: width - premium, premium } };
+    });
+
+  it("holds every break-even and the spot strictly inside, with room on both sides", () => {
+    fc.assert(
+      fc.property(scenario, fc.boolean(), ({ spot, breakEven, samples }, framed) => {
+        const [low, high] = priceDomain(samples, spot, [breakEven], framed);
+        const room = Math.max(spot * 0.05, Math.abs(spot - breakEven) * 0.15);
+        for (const mark of [spot, breakEven]) {
+          expect(mark - low).toBeGreaterThanOrEqual(Math.min(mark, room) - 1e-9);
+          expect(high - mark).toBeGreaterThanOrEqual(room - 1e-9);
+        }
+        expect(low).toBeGreaterThanOrEqual(0);
+      }),
+    );
+  });
+
+  it("draws both the losing and the winning side of a crossing", () => {
+    fc.assert(
+      fc.property(scenario, ({ spot, breakEven, samples, bounds }) => {
+        const domain = priceDomain(samples, spot, [breakEven], true);
+        const curve = expiryCurve(samples, domain, {
+          maxGain: bounds.maxGain,
+          maxLoss: bounds.premium,
+        });
+        const inDomain = curve.filter(
+          (point) => point.underlying >= domain[0] && point.underlying <= domain[1],
+        );
+
+        expect(inDomain.some((point) => point.underlying < breakEven && point.pnl < 0)).toBe(true);
+        expect(pnlAt(curve, domain[1])).toBeGreaterThan(0);
+        expect(pnlAt(curve, domain[0])).toBeLessThan(0);
+      }),
+    );
+  });
+
+  it("extends a capped spread exactly past its samples", () => {
+    fc.assert(
+      fc.property(scenario, ({ spot, breakEven, samples, payoff, bounds }) => {
+        const domain = priceDomain(samples, spot, [breakEven], true);
+        const curve = expiryCurve(samples, domain, {
+          maxGain: bounds.maxGain,
+          maxLoss: bounds.premium,
+        });
+        for (const edge of domain) expect(pnlAt(curve, edge)).toBeCloseTo(payoff(edge), 6);
+      }),
+    );
+  });
+});
+
+describe("expiryCurve", () => {
+  it("extends the outermost segments to the domain edges", () => {
+    const curve = expiryCurve(profitableStock, [28.5, 50], {
+      maxGain: "unbounded",
+      maxLoss: 305000,
+    });
+
+    expect(curve[0]).toEqual({ underlying: 28.5, pnl: expect.closeTo(-20000, 6) as number });
+    expect(curve.at(-1)).toEqual({ underlying: 50, pnl: expect.closeTo(195000, 6) as number });
+    expect(curve.slice(1, -1)).toEqual(profitableStock);
+  });
+
+  it("never extends past the engine's own maximum loss", () => {
+    const samples = [
+      { underlying: 30, pnl: -100 },
+      { underlying: 30.3, pnl: 0 },
+      { underlying: 31, pnl: 233 },
+    ];
+
+    expect(expiryCurve(samples, [27, 31], { maxGain: 233, maxLoss: 100 })[0]?.pnl).toBe(-100);
+  });
+
+  it("adds nothing inside the samples", () => {
+    expect(
+      expiryCurve(profitableStock, [31, 40], { maxGain: "unbounded", maxLoss: 305000 }),
+    ).toEqual(profitableStock);
   });
 });
 

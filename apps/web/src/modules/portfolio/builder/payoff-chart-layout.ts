@@ -101,15 +101,67 @@ export function focusWindow(
   return [Math.max(first, low - margin), Math.min(last, high + margin)];
 }
 
-// The payoff at expiry is linear between the engine's samples, so the value where the focused
-// window cuts the line is exact; it only sizes the y axis and is never printed.
+// The price axis: the focused window (or every sample), widened until each break-even and the spot
+// have at least 5% of spot, and 15% of their span, on both sides, so both sides of a crossing of
+// zero are drawn even when the engine's samples stop at it.
+export function priceDomain(
+  samples: readonly Sample[],
+  spot: number,
+  breakEvens: readonly number[],
+  framed: boolean,
+): [number, number] {
+  const [from, to] = framed
+    ? focusWindow(samples, spot, breakEvens)
+    : [samples[0]?.underlying ?? spot, samples.at(-1)?.underlying ?? spot];
+  const marks = [...breakEvens, spot];
+  const low = Math.min(...marks);
+  const high = Math.max(...marks);
+  const room = Math.max(spot * 0.05, (high - low) * 0.15);
+  return [Math.max(0, Math.min(from, low - room)), Math.max(to, high + room)];
+}
+
+// The expiry payoff is linear past the outermost samples, so the outermost segment is carried to
+// the domain edge. When that sample is a strike far outside 0.8x to 1.2x of spot the slope beyond
+// it is not in the samples; the engine's own maximum gain and loss cap the extension, which holds a
+// spread's flat wing flat. The extended values are drawn and size the y axis, never printed.
+export function expiryCurve(
+  samples: readonly Sample[],
+  [low, high]: readonly [number, number],
+  {
+    maxGain,
+    maxLoss,
+  }: { maxGain?: number | "unbounded" | undefined; maxLoss?: number | "unbounded" | undefined },
+): Sample[] {
+  const ceiling = typeof maxGain === "number" ? maxGain : Infinity;
+  const floor = typeof maxLoss === "number" ? -maxLoss : -Infinity;
+  const extend = (a: Sample, b: Sample, underlying: number): Sample => ({
+    underlying,
+    pnl: Math.max(floor, Math.min(ceiling, lineAt(a, b, underlying))),
+  });
+  const [first, second] = samples;
+  const last = samples.at(-1);
+  const beforeLast = samples.at(-2);
+  if (!first || !second || !last || !beforeLast) return [...samples];
+  return [
+    ...(low < first.underlying ? [extend(first, second, low)] : []),
+    ...samples,
+    ...(high > last.underlying ? [extend(beforeLast, last, high)] : []),
+  ];
+}
+
+function lineAt(a: Sample, b: Sample, underlying: number): number {
+  return a.pnl + ((b.pnl - a.pnl) * (underlying - a.underlying)) / (b.underlying - a.underlying);
+}
+
+// Linear between samples and held at the end values outside them: the T+0 curve is not linear,
+// so it is never carried past its last sample. It only sizes the y axis and is never printed.
 export function pnlAt(samples: readonly Sample[], underlying: number): number {
   const after = samples.findIndex((sample) => sample.underlying >= underlying);
   if (after <= 0) return (after === 0 ? samples[0] : samples.at(-1))?.pnl ?? 0;
   const a = samples[after - 1];
   const b = samples[after];
   if (!a || !b) return 0;
-  return a.pnl + ((b.pnl - a.pnl) * (underlying - a.underlying)) / (b.underlying - a.underlying);
+  return lineAt(a, b, underlying);
 }
 
 // The engine samples the T+0 curve at every underlying the expiry curve has (ADR-0077), so the
