@@ -81,7 +81,11 @@ export function StrategyEditorForm({
   const [pending, setPending] = useState(false);
   const [anyFieldInvalid, setAnyFieldInvalid] = useState(false);
 
-  const exitWarning = missingExitWarning({ exitRules: exit.length, strikes: strikes.length });
+  const exitWarning = missingExitWarning({
+    exitRules: exit.length,
+    strikes: strikes.length,
+    adjustments: adjustments.length,
+  });
 
   function buildDefinition(): StrategyDefinition {
     return {

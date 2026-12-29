@@ -44,7 +44,7 @@ const en = {
     noInstrument: "Choose at least one instrument.",
     missingDates: "Fill in the From and To dates.",
     unreachable: "Couldn't reach the server. Check your internet and try again.",
-    invalidCapital: "Enter the initial capital as a valid amount, e.g. 10.000,00.",
+    invalidCapital: "Enter an initial capital greater than zero, e.g. 10.000,00.",
     noRiskProfile:
       "Declare a risk profile in Settings before running a backtest, so its limits can be enforced.",
     empty: "Add at least one instrument to your watchlist to run a backtest.",
@@ -76,7 +76,7 @@ const en = {
         unauthenticated: "Your session ended. Sign in again to continue. Your progress is saved.",
         not_found: "This run no longer exists. Start a new backtest from the strategy page.",
         server_error:
-          "The server had a problem. Wait a minute and press Continue. Your progress is saved.",
+          "The server had a problem. Wait a few minutes and press Continue. Your progress is saved.",
         network:
           "The connection failed. Check your internet and press Continue. Your progress is saved.",
       },
@@ -94,7 +94,7 @@ const en = {
       winRate: "Win rate",
       profitFactor: "Profit factor",
       exposure: "Exposure",
-      fees: "Fees",
+      fees: "Fees and brokerage",
       taxes: "Taxes",
       slippage: "Slippage",
     },
@@ -124,8 +124,14 @@ const en = {
       cdiMissing: "The CDI rate is missing for part of this period, so there is no CDI line.",
     },
     help: {
-      totalReturn: "How much your money grew or shrank, after costs and taxes.",
-      cdi: (value: string) => `The CDI paid ${value} over the same period.`,
+      totalReturn:
+        "How much your money grew or shrank, after the costs and taxes paid in the period.",
+      totalReturnStillOpen:
+        "Operations still open count at their value on the last day, without exit cost or tax.",
+      cdi: (value: string) =>
+        `The CDI paid about ${value} over the same period. In this run, idle money earns nothing.`,
+      cdiWarmUp:
+        "This number includes the first sessions, in which the strategy could not trade yet.",
       maxDrawdown: (value: string) =>
         `At its worst, the equity was ${value} below its highest point. This is the max drawdown.`,
       noDrawdown: "The equity never fell below its highest point (max drawdown).",
@@ -142,17 +148,19 @@ const en = {
         value: (won: string) =>
           `For each R$ 1,00 lost by losing operations, winning ones made ${won}. With few operations this swings a lot.`,
         noClosed: "No operation was closed, so there is nothing to compare.",
-        noLoss: "No closed operation lost money, so there is nothing to divide by.",
+        noLoss: "No closed operation lost money, so the profit factor cannot be calculated.",
       },
-      operations: "How many times the strategy entered the market.",
+      operations: "How many operations were opened. Each roll counts as a new operation.",
       cagr: "The total return turned into a yearly rate, to compare different periods.",
       sharpe:
         "Return above the CDI for each unit of swing. Negative means that on average it earned less than the CDI.",
       exposure: "Share of sessions with an operation open.",
       sessions: "Trading days that entered the calculation.",
       fees: "Paid to the exchange and the broker on the orders.",
-      taxes: "Income tax on profits, already taken from the equity.",
-      slippage: "What it cost to fill at a worse price than the reference.",
+      taxes:
+        "Income tax on each month's profits, already taken from the equity. In this run, a month's loss does not offset later profits.",
+      slippage:
+        "What it cost to trade options at a worse price than the reference. For shares, the run uses the opening price and counts no slippage.",
     },
     operationsTable: {
       title: "Operations",
@@ -160,7 +168,7 @@ const en = {
       empty: "No operations in this period.",
       stillOpen: "Still open at the end of the period",
       stillOpenNote:
-        "For operations still open at the end, the result is their value on the last day. Nothing was sold.",
+        "For operations still open at the end, the result is the gain or loss up to the last day, at the last known price. They were not closed: the cost of leaving and the tax are not deducted.",
     },
     missedEntries: {
       title: "Missed entries",
@@ -290,24 +298,32 @@ const en = {
     missing_bars: "Some bars were missing in the period; orders filled at the next bar available.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
-    invalid_input: "Invalid input.",
-    unsupported: "This combination is not supported yet.",
-    missing_instrument: "One of the instruments has no data.",
-    insufficient_data: "Not enough historical data for this period.",
-    no_series_matches: "No option series matches the strategy's strikes.",
-    degenerate_strikes: "The resolved strikes were degenerate.",
-    unsizeable: "The strategy could not be sized.",
-    checkpoint_mismatch: "The engine was updated; the run restarted from the beginning.",
+    invalid_input:
+      "The run got a value it cannot use. Review the strategy and create a new backtest.",
+    unsupported:
+      "This combination cannot be simulated yet. Change the strategy's structure or rules and create a new backtest.",
+    missing_instrument:
+      "One of the instruments has no data. Choose other instruments and create a new backtest.",
+    insufficient_data:
+      "There is not enough history for this period. Choose a longer or more recent period and create a new backtest.",
+    no_series_matches:
+      "No option series matches the strategy's strikes and expiry. Change them and create a new backtest.",
+    degenerate_strikes:
+      "Two strikes of the strategy landed on the same option. Move the strikes apart and create a new backtest.",
+    unsizeable:
+      "What you accept to risk does not buy one unit. Raise the capital or the strategy's fraction and create a new backtest.",
+    checkpoint_mismatch: "The engine was updated and the run must start over. Press Retry.",
   } satisfies Record<EngineErrorCode, string>,
   // Web-layer error codes runBacktestChunk can also store in the run's
   // `error` column, distinct from the engine's own EngineErrorCode: not a
   // Record<> since the set is open-ended by design (see runErrorMessage).
   webErrors: {
     data_version_changed:
-      "The underlying data changed between chunks; the run was stopped rather than mix two datasets.",
-    no_market_data: "No market data is available for this period; the run was stopped.",
+      "The market data changed in the middle of the run, so it stopped instead of mixing the two. Create a new backtest.",
+    no_market_data:
+      "There is no market data for this period. Choose other dates and create a new backtest.",
     market_view_too_large:
-      "This universe and period list more option series than a single run can load. Narrow the universe or shorten the period and try again.",
+      "This universe and period list more option series than one run can load. Narrow the universe or shorten the period and create a new backtest.",
   },
   discard: {
     action: "Discard",
@@ -387,7 +403,7 @@ const ptBR = {
     noInstrument: "Escolha pelo menos um ativo.",
     missingDates: "Preencha as datas em De e em Até.",
     unreachable: "Não conseguimos falar com o servidor. Confira sua internet e tente de novo.",
-    invalidCapital: "Informe o capital inicial como um valor válido, por exemplo 10.000,00.",
+    invalidCapital: "Informe um valor maior que zero como capital inicial, por exemplo 10.000,00.",
     noRiskProfile:
       "Declare um perfil de risco em Configurações antes de rodar um backtest, para que os limites possam ser aplicados.",
     empty: "Adicione ao menos um ativo à sua watchlist para rodar um backtest.",
@@ -411,9 +427,9 @@ const ptBR = {
       stopping: "Parando… a parte atual termina antes.",
       stopped: (done: number, total: number | null) =>
         total === null
-          ? `Parado no pregão ${String(done)}.`
-          : `Parado no pregão ${String(done)} de ${String(total)}.`,
-      stoppedEarly: "Parado antes do primeiro pregão.",
+          ? `Parada no pregão ${String(done)}.`
+          : `Parada no pregão ${String(done)} de ${String(total)}.`,
+      stoppedEarly: "Parada antes do primeiro pregão.",
       resume: "Continuar",
       finishing: "Pronto. O relatório já vai aparecer.",
       signIn: "Entrar de novo",
@@ -422,7 +438,7 @@ const ptBR = {
           "Sua sessão terminou. Entre de novo para continuar. O que já foi calculado está salvo.",
         not_found: "Esta simulação não existe mais. Crie uma nova na página da estratégia.",
         server_error:
-          "O servidor teve um problema. Espere um minuto e clique em Continuar. O que já foi calculado está salvo.",
+          "O servidor teve um problema. Espere alguns minutos e clique em Continuar. O que já foi calculado está salvo.",
         network:
           "A conexão falhou. Confira sua internet e clique em Continuar. O que já foi calculado está salvo.",
       },
@@ -440,7 +456,7 @@ const ptBR = {
       winRate: "Taxa de acerto",
       profitFactor: "Fator de lucro",
       exposure: "Exposição",
-      fees: "Taxas B3",
+      fees: "Taxas e corretagem",
       taxes: "Impostos",
       slippage: "Deslizamento",
     },
@@ -470,8 +486,14 @@ const ptBR = {
       cdiMissing: "Falta a taxa do CDI em parte do período, então a linha do CDI não aparece.",
     },
     help: {
-      totalReturn: "Quanto o seu dinheiro cresceu ou encolheu, já pagos os custos e impostos.",
-      cdi: (value: string) => `O CDI rendeu ${value} no mesmo período.`,
+      totalReturn:
+        "Quanto o seu dinheiro cresceu ou encolheu, já descontados os custos e impostos pagos no período.",
+      totalReturnStillOpen:
+        "As operações ainda abertas entram pelo valor do último dia, sem custo de saída nem imposto.",
+      cdi: (value: string) =>
+        `O CDI rendeu cerca de ${value} no mesmo período. Nesta simulação, o dinheiro parado não rende nada.`,
+      cdiWarmUp:
+        "Esse número inclui os primeiros pregões, em que a estratégia ainda não podia operar.",
       maxDrawdown: (value: string) =>
         `No pior momento, o patrimônio ficou ${value} abaixo do ponto mais alto. É o drawdown máximo.`,
       noDrawdown: "O patrimônio nunca caiu abaixo do ponto mais alto (drawdown máximo).",
@@ -488,17 +510,20 @@ const ptBR = {
         value: (won: string) =>
           `Para cada R$ 1,00 perdido nas operações com prejuízo, as com lucro ganharam ${won}. Com poucas operações, esse número muda muito.`,
         noClosed: "Nenhuma operação foi fechada, então não há o que comparar.",
-        noLoss: "Nenhuma operação fechada deu prejuízo, então não há por quanto dividir.",
+        noLoss:
+          "Nenhuma operação fechada deu prejuízo, então não dá para calcular o fator de lucro.",
       },
-      operations: "Quantas vezes a estratégia entrou no mercado.",
+      operations: "Quantas operações foram abertas. Cada rolagem conta como uma nova operação.",
       cagr: "O retorno total transformado em uma taxa por ano, para comparar períodos diferentes.",
       sharpe:
         "Quanto rendeu acima do CDI para cada unidade de oscilação. Negativo quer dizer que, na média, rendeu menos que o CDI.",
       exposure: "Parte dos pregões em que havia uma operação aberta.",
       sessions: "Dias de bolsa que entraram na conta.",
       fees: "O que foi pago à bolsa e à corretora nas ordens.",
-      taxes: "Imposto de renda sobre os lucros, já tirado do patrimônio.",
-      slippage: "Quanto custou negociar a um preço pior que o de referência.",
+      taxes:
+        "Imposto de renda sobre os lucros de cada mês, já tirado do patrimônio. O prejuízo de um mês não abate o lucro dos seguintes nesta simulação.",
+      slippage:
+        "Quanto custou negociar opções a um preço pior que o de referência. Em ações, a simulação usa o preço de abertura e não conta deslizamento.",
     },
     operationsTable: {
       title: "Operações",
@@ -511,7 +536,7 @@ const ptBR = {
       empty: "Nenhuma operação nesse período.",
       stillOpen: "Em aberto no fim do período",
       stillOpenNote:
-        "Nas operações ainda abertas no fim, o resultado é quanto elas valiam no último dia. Nada foi vendido.",
+        "Nas operações ainda abertas no fim, o resultado é o ganho ou a perda até o último dia, pelo último preço conhecido. Elas não foram encerradas: o custo de saída e o imposto não estão descontados.",
     },
     missedEntries: {
       title: "Entradas perdidas",
@@ -649,22 +674,30 @@ const ptBR = {
       "Faltaram candles no período; as ordens foram executadas no candle seguinte disponível.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
-    invalid_input: "Entrada inválida.",
-    unsupported: "Essa combinação ainda não é suportada.",
-    missing_instrument: "Um dos ativos não tem dados.",
-    insufficient_data: "Histórico insuficiente para esse período.",
-    no_series_matches: "Nenhuma série de opções corresponde aos strikes da estratégia.",
-    degenerate_strikes: "Os strikes resolvidos ficaram degenerados.",
-    unsizeable: "Não foi possível dimensionar a estratégia.",
-    checkpoint_mismatch: "O motor foi atualizado; a simulação recomeçou do início.",
+    invalid_input:
+      "A simulação recebeu um valor que não consegue usar. Revise a estratégia e crie um novo backtest.",
+    unsupported:
+      "Ainda não dá para simular essa combinação. Mude a estrutura ou as regras da estratégia e crie um novo backtest.",
+    missing_instrument:
+      "Um dos ativos não tem dados. Escolha outros ativos e crie um novo backtest.",
+    insufficient_data:
+      "Não há histórico suficiente para esse período. Escolha um período maior ou mais recente e crie um novo backtest.",
+    no_series_matches:
+      "Nenhuma opção corresponde aos strikes e ao vencimento da estratégia. Mude esses valores e crie um novo backtest.",
+    degenerate_strikes:
+      "Dois strikes da estratégia caíram na mesma opção. Afaste os strikes e crie um novo backtest.",
+    unsizeable:
+      "O valor que você aceita arriscar não compra nem uma unidade. Aumente o capital ou a fração da estratégia e crie um novo backtest.",
+    checkpoint_mismatch:
+      "O sistema foi atualizado e a simulação precisa recomeçar. Clique em Tentar novamente.",
   } satisfies Record<EngineErrorCode, string>,
   webErrors: {
     data_version_changed:
-      "Os dados de mercado mudaram entre os pedaços da simulação; ela foi interrompida em vez de misturar dois conjuntos de dados.",
+      "Os dados de mercado mudaram no meio da simulação, e ela parou para não misturar os dois. Crie um novo backtest.",
     no_market_data:
-      "Não há dados de mercado disponíveis para esse período; a simulação foi interrompida.",
+      "Não há dados de mercado para esse período. Escolha outras datas e crie um novo backtest.",
     market_view_too_large:
-      "Esse universo e esse período listam mais séries de opções do que uma simulação consegue carregar de uma vez. Reduza o universo ou encurte o período e tente de novo.",
+      "Esses ativos e esse período têm mais opções do que uma simulação consegue carregar. Escolha menos ativos ou um período menor e crie um novo backtest.",
   },
   discard: {
     action: "Descartar",

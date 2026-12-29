@@ -48,6 +48,8 @@ async function fillNewRun(
   await page.getByRole("combobox", { name: "Estrutura" }).click();
   await page.getByRole("option", { name: "Compra de ação", exact: true }).click();
 
+  // No exit rule: the editor warns and still saves.
+  await expect(page.getByText(/^Sem regra de saída/).first()).toBeVisible();
   await page.getByRole("button", { name: "Criar estratégia" }).click();
   await expect(page).toHaveURL(/\/estrategias\/(?!nova$)[^/]+$/);
 
@@ -80,12 +82,31 @@ test("run a backtest and open its report", async ({ page, baseURL, request }) =>
     .toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
 
+  // The first chunk never reaches the server, and the page is left without "Parar".
+  let held = false;
+  await page.route("**/api/backtests/*/run", async (route) => {
+    if (route.request().method() === "POST") {
+      held = true;
+      return;
+    }
+    await route.fallback();
+  });
   await page.getByRole("button", { name: "Rodar backtest" }).click();
 
   await expect(page).toHaveURL(/\/backtests\/(?!novo$)[^/]+$/);
+  await expect.poll(() => held).toBe(true);
+  await page.unroute("**/api/backtests/*/run");
+  await page.reload();
 
   // The run starts by itself on arrival and posts chunk after chunk to the end.
   await expect(page.getByText("Curva de patrimônio")).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+  await expect(page.getByText(/O CDI rendeu cerca de|Falta a taxa do CDI/).first()).toBeVisible();
+  await expect(page.getByText("Capital inicial", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Dias de bolsa que entraram na conta.")).toBeVisible();
+  // With no exit rule, any operation of this window is still open at its end.
+  if ((await page.getByText("Nenhuma operação nesse período.").count()) === 0) {
+    await expect(page.getByText("Em aberto no fim do período").first()).toBeVisible();
+  }
   // visx's ParentSize clips the chart to its own measured box, so a chart
   // with no explicit height is in the DOM yet drawn 0px tall.
   const equityChart = page.getByRole("img", { name: "Curva de patrimônio" });
@@ -155,7 +176,7 @@ test("a stopped run stays stopped after a reload and continues on request", asyn
   await page.getByRole("button", { name: "Parar" }).click();
   await expect(page.getByText("Parando… a parte atual termina antes.")).toBeVisible();
   release();
-  await expect(page.getByText("Parado no pregão 0 de 2.")).toBeVisible();
+  await expect(page.getByText("Parada no pregão 0 de 2.")).toBeVisible();
 
   await page.unroute("**/api/backtests/*/run");
   await page.reload();

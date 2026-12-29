@@ -17,7 +17,14 @@ import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
-import { formatDrawdown, markedAtPeriodEnd, profitFactorText, winRateText } from "../report";
+import {
+  cdiText,
+  formatDrawdown,
+  markedAtPeriodEnd,
+  profitFactorText,
+  totalReturnText,
+  winRateText,
+} from "../report";
 import { noteMessage, t } from "../strings";
 import { DistributionChart } from "./distribution-chart";
 import { DrawdownChart } from "./drawdown-chart";
@@ -208,10 +215,10 @@ function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
         <Stat
           label={labels.totalReturn}
           value={formatSignedPercent(metrics.totalReturn)}
-          help={help.totalReturn}
+          help={totalReturnText(run)}
           notes={
             cdiValue === null ? undefined : (
-              <p className="text-xs text-pretty">{help.cdi(cdiValue)}</p>
+              <p className="text-xs text-pretty">{cdiText(run, cdiValue)}</p>
             )
           }
         />

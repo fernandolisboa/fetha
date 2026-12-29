@@ -228,8 +228,10 @@ const en = {
       fraction: "Fraction",
       fixed_fractional: "Fixed fractional",
       fixed_risk: "Fixed risk",
-      fixed_fractionalHint: "0,1 = use up to 10% of the capital in each operation.",
-      fixed_riskHint: "0,1 = risk up to 10% of the capital in each operation.",
+      fixed_fractionalHint:
+        "0,1 = up to 10% of the capital in each operation. For shares, the purchase value counts. For options, the max loss or the premium paid counts, whichever is larger.",
+      fixed_riskHint:
+        "0,1 = risk up to 10% of the capital in each operation. For bought shares, the risk counted is the whole purchase value, even with a stop.",
     },
     exit: {
       title: "Exit rules",
@@ -245,8 +247,11 @@ const en = {
       businessDays: "Business days",
       fractionOfPremiumHint:
         "0,5 = exit when the gain reaches 50% of what was paid or received to open.",
-      multipleOfMaxLossHint: "0,5 = exit when the loss reaches half of the operation's max loss.",
+      multipleOfMaxLossHint:
+        "0,5 = exit when the loss reaches half of the operation's max loss. For bought shares, the max loss is the whole value paid: 0,1 = exit on a 10% fall.",
       missing: {
+        rolled:
+          "No exit rule. The operation only ends when it is rolled or at expiry. Add a rule to exit earlier.",
         options:
           "No exit rule. Options run to expiry and no rule closes the operation before that. Add a rule to exit earlier.",
         stock:
@@ -460,8 +465,10 @@ const ptBR = {
       fraction: "Fração",
       fixed_fractional: "Fração fixa",
       fixed_risk: "Risco fixo",
-      fixed_fractionalHint: "0,1 = usar até 10% do capital em cada operação.",
-      fixed_riskHint: "0,1 = arriscar até 10% do capital em cada operação.",
+      fixed_fractionalHint:
+        "0,1 = até 10% do capital em cada operação. Em ações, conta o valor da compra. Em opções, conta a perda máxima ou o prêmio pago, o que for maior.",
+      fixed_riskHint:
+        "0,1 = arriscar até 10% do capital em cada operação. Em ações compradas, o risco contado é todo o valor da compra, mesmo com stop.",
     },
     exit: {
       title: "Regras de saída",
@@ -478,8 +485,10 @@ const ptBR = {
       fractionOfPremiumHint:
         "0,5 = sair quando o ganho chegar a 50% do que você pagou ou recebeu ao abrir.",
       multipleOfMaxLossHint:
-        "0,5 = sair quando a perda chegar à metade da perda máxima da operação.",
+        "0,5 = sair quando a perda chegar à metade da perda máxima da operação. Em ações compradas, a perda máxima é todo o valor pago: 0,1 = sair com queda de 10%.",
       missing: {
+        rolled:
+          "Sem regra de saída. A operação só termina quando é rolada ou no vencimento. Adicione uma regra para sair antes.",
         options:
           "Sem regra de saída. As opções vão até o vencimento e nenhuma regra encerra a operação antes. Adicione uma regra para sair antes.",
         stock:

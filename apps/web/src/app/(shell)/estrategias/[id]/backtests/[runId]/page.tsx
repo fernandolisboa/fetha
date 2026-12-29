@@ -128,12 +128,10 @@ export default async function BacktestReportPage({
                 }
               : {})}
           >
-            {run.status === "failed" ? null : (
-              <DiscardRunButton
-                runId={run.id}
-                runLabel={`${formatDate(sessionDateToDisplayDate(run.period.from))} — ${formatDate(sessionDateToDisplayDate(run.period.to))}`}
-              />
-            )}
+            <DiscardRunButton
+              runId={run.id}
+              runLabel={`${formatDate(sessionDateToDisplayDate(run.period.from))} — ${formatDate(sessionDateToDisplayDate(run.period.to))}`}
+            />
           </RunProgress>
         </Panel>
       )}

@@ -5,10 +5,14 @@ import { t } from "./strings";
 export function missingExitWarning({
   exitRules,
   strikes,
+  adjustments,
 }: {
   exitRules: number;
   strikes: number;
+  adjustments: number;
 }): string | null {
   if (exitRules > 0) return null;
-  return strikes > 0 ? t.editor.exit.missing.options : t.editor.exit.missing.stock;
+  const { missing } = t.editor.exit;
+  if (strikes === 0) return missing.stock;
+  return adjustments > 0 ? missing.rolled : missing.options;
 }

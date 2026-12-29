@@ -7,7 +7,7 @@ const filled = {
   universeSize: 1,
   from: "2025-01-02",
   to: "2025-02-03",
-  capitalValid: true,
+  capitalCentavos: 1_000_000,
 };
 
 describe("createRunFieldsMessage", () => {
@@ -21,7 +21,8 @@ describe("createRunFieldsMessage", () => {
     [{ to: "" }, t.create.missingDates],
     [{ from: "2025-02-03", to: "2025-02-03" }, t.create.errors.period_order],
     [{ from: "2025-03-01" }, t.create.errors.period_order],
-    [{ capitalValid: false }, t.create.invalidCapital],
+    [{ capitalCentavos: null }, t.create.invalidCapital],
+    [{ capitalCentavos: 0 }, t.create.invalidCapital],
   ])("says what is wrong with %j", (change, message) => {
     expect(createRunFieldsMessage({ ...filled, ...change })).toBe(message);
   });

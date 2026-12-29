@@ -8,7 +8,7 @@ import { formatPercent } from "@/lib/format/percent";
 import { t } from "./strings";
 
 // The exact opposite of the engine's settled operation (ADR-0013 "Equity and metrics"): its
-// result is the value on the last day, not money taken out.
+// pnl is an unrealised gain or loss at the last known price, not money taken out.
 export function markedAtPeriodEnd(operation: SimulatedOperation): boolean {
   return operation.status === "closed"
     ? operation.closeReason.kind === "period_end"
@@ -43,4 +43,18 @@ export function profitFactorText(run: BacktestRun): string {
     return keepCurrencyTogether(help.value(formatPriceBRL(profitFactor)));
   }
   return settled(run).length === 0 ? help.noClosed : help.noLoss;
+}
+
+export function totalReturnText(run: BacktestRun): string {
+  const help = t.report.help;
+  return run.operations.some(markedAtPeriodEnd)
+    ? `${help.totalReturn} ${help.totalReturnStillOpen}`
+    : help.totalReturn;
+}
+
+export function cdiText(run: BacktestRun, value: string): string {
+  const help = t.report.help;
+  return run.notes.some((note) => note.code === "warm_up_sessions_excluded")
+    ? `${help.cdi(value)} ${help.cdiWarmUp}`
+    : help.cdi(value);
 }

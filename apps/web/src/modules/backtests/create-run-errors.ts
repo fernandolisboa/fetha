@@ -26,11 +26,12 @@ export function createRunFieldsMessage(fields: {
   universeSize: number;
   from: string;
   to: string;
-  capitalValid: boolean;
+  capitalCentavos: number | null;
 }): string | null {
   if (fields.universeSize === 0) return t.create.noInstrument;
   if (!fields.from || !fields.to) return t.create.missingDates;
   if (fields.from >= fields.to) return t.create.errors.period_order;
-  if (!fields.capitalValid) return t.create.invalidCapital;
+  if (fields.capitalCentavos === null || fields.capitalCentavos <= 0)
+    return t.create.invalidCapital;
   return null;
 }

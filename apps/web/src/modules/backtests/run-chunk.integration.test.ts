@@ -329,30 +329,40 @@ describe("runBacktestChunk", () => {
     ).rejects.toThrow();
   });
 
-  it("measures the wall-clock budget from the chunk's own start, so time already spent claiming and loading counts against it", async () => {
+  it("starts the wall-clock budget after the MarketView load", async () => {
     const db = getDb();
     const setup = await setUp();
-    const repository = new BacktestRunRepository(db, setup.testUser);
-    const run = await repository.create(runConfig(setup));
+    const run = await new BacktestRunRepository(db, setup.testUser).create(runConfig(setup));
 
-    // The first `now()` call (chunkStart) reads 0; every call after that
-    // jumps to 2000, as if the claim and the MarketView load alone had
-    // already burned the whole clock. A 1000ms budget measured from
-    // chunkStart is already exhausted before the loop's first deadline
-    // check, so it must pause after exactly one inner step; measured from
-    // whatever `now()` returns post-load (the pre-fix behaviour) it would
-    // instead see a fresh 1000ms from that inflated reading and run to
-    // completion in one pass.
+    // The chunk starts at 0 and everything after reads 100 s, as if the load alone had taken
+    // that long: a 1 s budget counted from the chunk's start would pause after one step.
     let calls = 0;
     const now = (): number => {
       calls += 1;
-      return calls === 1 ? 0 : 2000;
+      return calls === 1 ? 0 : 100_000;
     };
 
     const outcome = await runBacktestChunk(db, setup.testUser, run.id, {
-      maxSessions: 999,
       innerStepSessions: 5,
       wallClockBudgetMs: 1000,
+      now,
+    });
+
+    expect(outcome.status).toBe("complete");
+  });
+
+  it("stops after one step when the load already passed the chunk's hard ceiling", async () => {
+    const db = getDb();
+    const setup = await setUp();
+    const run = await new BacktestRunRepository(db, setup.testUser).create(runConfig(setup));
+    let calls = 0;
+    const now = (): number => {
+      calls += 1;
+      return calls === 1 ? 0 : 250_000;
+    };
+
+    const outcome = await runBacktestChunk(db, setup.testUser, run.id, {
+      innerStepSessions: 5,
       now,
     });
 

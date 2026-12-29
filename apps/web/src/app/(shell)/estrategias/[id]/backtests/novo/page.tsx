@@ -42,6 +42,7 @@ export default async function NewBacktestRunPage({ params }: { params: Promise<{
     : missingExitWarning({
         exitRules: latestVersion.definition.exit.length,
         strikes: latestVersion.definition.strikes.length,
+        adjustments: latestVersion.definition.adjustments.length,
       });
 
   return (

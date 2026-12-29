@@ -200,7 +200,7 @@ export function RunProgress({
             {t.report.retry}
           </Button>
         ) : null}
-        {children}
+        {status !== "failed" || (state !== null && view !== "retry") ? children : null}
       </div>
     </div>
   );

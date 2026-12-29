@@ -68,7 +68,7 @@ export function CreateRunForm({
       universeSize: universe.length,
       from,
       to,
-      capitalValid: capitalCentavos !== null,
+      capitalCentavos,
     });
     if (fieldsMessage !== null || capitalCentavos === null) {
       setError(fieldsMessage ?? t.create.invalidCapital);

@@ -30,11 +30,15 @@ import { isDiscardedRun } from "./run-status";
 // engine's per-call setup more often.
 export const DEFAULT_INNER_STEP_SESSIONS = 50;
 
-// Measured from the chunk's own start, so the claim and the MarketView load
-// count against it; at least one inner step always runs. 30 s: the run route
-// allows 6 calls a minute and two runs may be active, so a client looping on
-// chunks never reaches the limit, and stopping takes effect within one chunk.
+// Measured from after the MarketView load, so a big universe does useful work
+// for each load it pays; at least one inner step always runs. 30 s: the run
+// route allows 6 calls a minute and two runs may be active, so a client looping
+// on chunks never reaches the limit, and stopping takes effect within one chunk.
 export const DEFAULT_WALL_CLOCK_BUDGET_MS = 30_000;
+
+// From the chunk's own start, claim and load included: no inner step starts
+// past it, which leaves room under the route's 300 s `maxDuration`.
+export const WALL_CLOCK_CEILING_MS = 240_000;
 
 export class StrategyVersionNotFoundError extends Error {
   constructor() {
@@ -111,12 +115,6 @@ export async function runBacktestChunk(
   runId: string,
   options: RunBacktestChunkOptions = {},
 ): Promise<BacktestChunkOutcome> {
-  // Captured before the claim and the MarketView load, not after: the
-  // wall-clock budget below is measured from the chunk's real start, so a
-  // load that grows with the universe/session ceiling
-  // eats into the same 240s window the inner loop runs under instead of
-  // sitting on top of it unaccounted for, which is what let the worst
-  // permitted chunk's total exceed route.ts's 300s `maxDuration`.
   const now = options.now ?? Date.now;
   const chunkStart = now();
 
@@ -248,7 +246,10 @@ export async function runBacktestChunk(
     throw new BacktestRunClaimError();
   }
 
-  const deadline = chunkStart + (options.wallClockBudgetMs ?? DEFAULT_WALL_CLOCK_BUDGET_MS);
+  const deadline = Math.min(
+    now() + (options.wallClockBudgetMs ?? DEFAULT_WALL_CLOCK_BUDGET_MS),
+    chunkStart + WALL_CLOCK_CEILING_MS,
+  );
   const innerStep = options.innerStepSessions ?? DEFAULT_INNER_STEP_SESSIONS;
   const sessionBudget = options.maxSessions ?? Number.POSITIVE_INFINITY;
 
@@ -327,8 +328,8 @@ export async function runBacktestChunk(
   };
 }
 
-// The raw engine code is what the "error" column stores; the report and
-// button translate it to pt-BR at display time (strings.ts
+// The raw engine code is what the "error" column stores; the report
+// translates it to pt-BR at display time (strings.ts
 // runErrorMessage), the same split NoteCode already uses.
 function describeEngineError(error: { code: EngineErrorCode }): string {
   return error.code;

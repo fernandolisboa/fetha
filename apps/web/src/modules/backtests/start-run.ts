@@ -50,10 +50,10 @@ export const startBacktestRunInputSchema = z.strictObject({
 });
 
 const CREATE_RATE_LIMIT = { windowSeconds: 60, max: 10 };
-// Every chunk loads the whole-period MarketView (run-chunk.ts) inside its own
-// time budget, so this bounds that load: ~23.5s measured at 250 sessions x 50
-// tickers, well under the route's `maxDuration`. It stays small enough that a
-// multi-year, near-full-universe request can actually hit it.
+// Every chunk loads the whole-period MarketView (run-chunk.ts), so this bounds
+// that load. The only measurement is ~23.5s for one chunk of 250 sessions x 50
+// tickers (12,500); a run at this cap has not been measured. It stays small
+// enough that a multi-year, near-full-universe request can actually hit it.
 const MAX_SESSIONS_TIMES_UNIVERSE = 100_000;
 
 // Signed 32-bit range: the column is a signed Postgres `integer`, while

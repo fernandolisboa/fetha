@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BacktestRun, SimulatedOperation } from "@fetha/engine";
 
-import { formatDrawdown, markedAtPeriodEnd, profitFactorText, winRateText } from "./report";
+import {
+  cdiText,
+  formatDrawdown,
+  markedAtPeriodEnd,
+  profitFactorText,
+  totalReturnText,
+  winRateText,
+} from "./report";
 
 function closed(kind: string, pnl = 100): SimulatedOperation {
   return { status: "closed", closeReason: { kind }, pnl } as unknown as SimulatedOperation;
@@ -71,10 +78,39 @@ describe("profitFactorText", () => {
 
   it("says there was no loss to divide by", () => {
     expect(profitFactorText(run([closed("stop", 10)], "1"))).toContain("prejuízo");
-    expect(profitFactorText(run([closed("stop", 10)], "1"))).toContain("dividir");
+    expect(profitFactorText(run([closed("stop", 10)], "1"))).toContain(
+      "não dá para calcular o fator de lucro",
+    );
   });
 
   it("reads the factor as reais won per real lost", () => {
     expect(profitFactorText(run([closed("stop")], "0.5", "1.8"))).toContain("R$\u00a01,80");
+  });
+});
+
+describe("totalReturnText", () => {
+  const open = "As operações ainda abertas entram pelo valor do último dia";
+
+  it("mentions open operations only when some are marked at the end", () => {
+    expect(totalReturnText(run([closed("period_end")], null))).toContain(open);
+    expect(totalReturnText(run([closed("stop")], "1"))).not.toContain(open);
+    expect(totalReturnText(run([], null))).not.toContain(open);
+  });
+});
+
+describe("cdiText", () => {
+  const withNotes = (codes: string[]): BacktestRun =>
+    ({ notes: codes.map((code) => ({ code })) }) as unknown as BacktestRun;
+
+  it("says idle money earns nothing in the run", () => {
+    expect(cdiText(withNotes([]), "2%")).toBe(
+      "O CDI rendeu cerca de 2% no mesmo período. Nesta simulação, o dinheiro parado não rende nada.",
+    );
+  });
+
+  it("warns that the warm-up sessions are in the number", () => {
+    expect(cdiText(withNotes(["warm_up_sessions_excluded"]), "2%")).toContain(
+      "inclui os primeiros pregões",
+    );
   });
 });
