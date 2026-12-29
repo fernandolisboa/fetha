@@ -190,6 +190,7 @@ export function OperationBuilderForm({
     invalidateInFlightPricing();
     setPricing(null);
     setSavedId(null);
+    setPriceError(null);
   }
 
   // A builder opened from an asset page (`?ticker=`) starts with that underlying's chain, the
@@ -428,6 +429,7 @@ export function OperationBuilderForm({
             value={underlying}
             onChange={(event) => {
               setUnderlying(event.target.value.toUpperCase());
+              setPriceError(null);
             }}
             onBlur={(event) => {
               void loadUnderlying(event.target.value.trim().toUpperCase());
