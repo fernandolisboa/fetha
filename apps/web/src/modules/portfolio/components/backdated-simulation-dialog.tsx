@@ -2,7 +2,6 @@
 
 import { startTransition, useState } from "react";
 import Link from "next/link";
-import { quantitySchema } from "@fetha/contracts";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -25,7 +24,6 @@ import {
 } from "@/components/ui/select";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { parsePtBrInteger } from "@/lib/format/parse-integer";
 import { formatQuantity } from "@/lib/format/quantity";
 
 import {
@@ -39,7 +37,7 @@ import type { FillSide } from "../schema";
 import { t } from "../strings";
 
 import { AssetPicker, type AssetSearch } from "./asset-picker";
-import { backdatedErrorText, priceSourceNote } from "./backdated-simulation";
+import { backdatedErrorText, priceSourceNote, typedBackdatedLegs } from "./backdated-simulation";
 import { RetroactiveMarker } from "./retroactive-marker";
 
 const labels = t.backdated;
@@ -139,12 +137,12 @@ export function BackdatedSimulationDialog({
     if (source.kind === "legs") {
       legs = source.legs;
     } else {
-      const quantity = parsePtBrInteger(value("quantity"));
-      if (quantity === null || !quantitySchema.safeParse(quantity).success) {
+      const typed = typedBackdatedLegs(ticker, side, value("quantity"));
+      if (!typed) {
         setError(labels.errors.invalid_quantity);
         return;
       }
-      legs = [{ ticker, side, quantity }];
+      legs = typed;
     }
     const exit = value("exitSession");
     const input: SimulateBackdatedInput = {

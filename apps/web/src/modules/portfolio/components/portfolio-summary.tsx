@@ -23,21 +23,26 @@ export function signedMoney(value: Centavos | null): string {
   return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
 }
 
+function unmarkedCount(model: PortfolioReadModel): number {
+  return (
+    model.unknownSeries.length + model.expiredHoldings.length + model.pendingSettlements.length
+  );
+}
+
 // The read model has no valuation when nothing is live to mark; cash stands for equity only
 // when nothing unmarked is held either.
 function equityOf(model: PortfolioReadModel): Centavos | null {
   if (model.valuation) {
     return model.valuation.ok ? model.valuation.value.totals.equity : null;
   }
-  const unmarked =
-    model.unknownSeries.length + model.expiredHoldings.length + model.pendingSettlements.length;
-  return unmarked === 0 ? (model.cash as Centavos) : null;
+  return unmarkedCount(model) === 0 ? (model.cash as Centavos) : null;
 }
 
 export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
   const valuation = model.valuation?.ok ? model.valuation.value : null;
   const totals = valuation?.totals;
   const equity = equityOf(model);
+  const leftOut = valuation !== null && unmarkedCount(model) > 0;
   return (
     <div className="order-1 flex flex-col gap-[14px] @min-[64rem]:order-2">
       <Panel>
@@ -93,6 +98,7 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
           {labels.equityUnknown}
         </p>
       )}
+      {leftOut && <p className="text-muted-foreground text-[12px]">{labels.equityExcludes}</p>}
       {valuation && valuation.notes.length > 0 && (
         <ul className="flex flex-col gap-1">
           {valuationNotes(valuation).map((text) => (

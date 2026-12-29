@@ -9,7 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/format/date-time";
 
-import { citedFact } from "../cited-facts";
+import type { CitedFact } from "../cited-facts";
 import { t } from "../strings";
 
 import { modelDisplayName } from "@/modules/ai-models/client";
@@ -20,6 +20,7 @@ export interface AnalysisPanelData {
   promptVersion: string;
   requestedAt: Date;
   inputs: AnalysisInputs;
+  cited: CitedFact[];
 }
 
 function citedFactValue(inputs: AnalysisInputs, path: string): string | null {
@@ -32,7 +33,9 @@ const labels = t.analysis.panel;
 // docs/adr/0058: the outlook in words, with the instrument and level read
 // from the facts its paths name. `analysis@1` replies carry no outlook field
 // and show no outlook section at all.
-export function panelOutlookSentence(analysis: AnalysisPanelData): string | null {
+export function panelOutlookSentence(
+  analysis: Pick<AnalysisPanelData, "output" | "inputs">,
+): string | null {
   if (!("outlook" in analysis.output)) {
     return null;
   }
@@ -132,15 +135,12 @@ export function AnalysisPanel({ analysis }: { analysis: AnalysisPanelData }) {
       <section className="border-line-soft flex flex-col gap-1 border-t pt-3">
         <h3 className="text-muted-foreground text-[11px] uppercase">{labels.inputsCited}</h3>
         <ul className="flex flex-col gap-1">
-          {[...new Set(analysis.output.inputsCited)].map((path) => {
-            const { label, value } = citedFact(analysis.inputs.facts, path);
-            return (
-              <li key={path} className="flex items-baseline justify-between gap-3 text-[12px]">
-                <span className="text-muted-foreground">{label}</span>
-                {value !== null && <span className="font-mono tabular-nums">{value}</span>}
-              </li>
-            );
-          })}
+          {analysis.cited.map(({ label, value }, index) => (
+            <li key={index} className="flex items-baseline justify-between gap-3 text-[12px]">
+              <span className="text-muted-foreground">{label}</span>
+              {value !== null && <span className="font-mono tabular-nums">{value}</span>}
+            </li>
+          ))}
         </ul>
       </section>
 

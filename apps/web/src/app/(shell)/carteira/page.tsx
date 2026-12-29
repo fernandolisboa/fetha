@@ -226,6 +226,7 @@ export default async function PortfolioPage({
             </Link>
             {(!paper || (paperWindow && !portfolio.portfolio.archivedAt)) && (
               <RecordFillDialog
+                key={portfolio.portfolio.id}
                 today={today}
                 portfolioId={portfolio.portfolio.id}
                 paperSessions={
@@ -239,6 +240,7 @@ export default async function PortfolioPage({
             {!paper && <ImportCashEntriesDialog />}
             {backdatedBounds && (paper ? writablePaper : true) && (
               <BackdatedSimulationDialog
+                key={portfolio.portfolio.id}
                 source={{
                   kind: "asset",
                   search: {

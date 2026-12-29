@@ -13,6 +13,7 @@ import {
 import { formatBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { formatQuantity } from "@/lib/format/quantity";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
@@ -363,7 +364,7 @@ function OperationsTable({
                       <Fragment key={index}>
                         {index > 0 && " · "}
                         <span className="whitespace-nowrap">
-                          {`${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`}
+                          {`${leg.side === "buy" ? "+" : "−"}${formatQuantity(leg.quantity)} ${leg.ticker}`}
                         </span>
                       </Fragment>
                     ))

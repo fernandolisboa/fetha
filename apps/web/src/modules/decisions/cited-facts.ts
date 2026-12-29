@@ -1,11 +1,12 @@
-import { factAt, type AnalysisFacts } from "@fetha/contracts";
+import { factAt, type AnalysisFacts, type AnalysisInputs } from "@fetha/contracts";
 
 import { marketDataT } from "@/modules/market-data/client";
-import { portfolioT } from "@/modules/portfolio/client";
-import { sentimentT } from "@/modules/sentiment/client";
-import { catalog } from "@/modules/strategies/client";
+import { t as portfolioT } from "@/modules/portfolio";
+import { t as sentimentT } from "@/modules/sentiment";
+import { catalog } from "@/modules/strategies";
 
 import { t as cited } from "./cited-facts-strings";
+import { LIMIT_BREACH_ALERT_PREFIX } from "./limit-alert";
 import { t } from "./strings";
 
 export interface CitedFact {
@@ -15,7 +16,6 @@ export interface CitedFact {
 
 const INDEX = /^(0|[1-9]\d*)$/;
 const CODE = /^([a-z][a-z0-9]*([_:-][A-Za-z0-9]+)*|[a-z]+([A-Z][a-z0-9]*)+)$/;
-const LIMIT_ALERT = "limit_breach:";
 
 function known(dictionary: Record<string, string>, key: string): string | undefined {
   return Object.hasOwn(dictionary, key) ? dictionary[key] : undefined;
@@ -73,8 +73,8 @@ function citedValue(path: string, value: string): string | null {
   const key = path.split(".").findLast((segment) => !INDEX.test(segment)) ?? "";
   const dictionary = valueDictionaries[key];
   if (!dictionary) return value;
-  if (key === "engineAlerts" && value.startsWith(LIMIT_ALERT)) {
-    const limit = known(limits, value.slice(LIMIT_ALERT.length));
+  if (key === "engineAlerts" && value.startsWith(LIMIT_BREACH_ALERT_PREFIX)) {
+    const limit = known(limits, value.slice(LIMIT_BREACH_ALERT_PREFIX.length));
     return limit === undefined ? null : cited.limitBreached(limit);
   }
   return known(dictionary, value) ?? (CODE.test(value) ? null : value);
@@ -85,5 +85,16 @@ export function citedFact(facts: AnalysisFacts, path: string): CitedFact {
   return {
     label: citedFactLabel(path),
     value: typeof value === "string" ? citedValue(path, value) : null,
+  };
+}
+
+export function withCitedFacts<
+  T extends { output: { inputsCited: readonly string[] }; inputs: AnalysisInputs },
+>(analysis: T): T & { cited: CitedFact[] } {
+  return {
+    ...analysis,
+    cited: [...new Set(analysis.output.inputsCited)].map((path) =>
+      citedFact(analysis.inputs.facts, path),
+    ),
   };
 }

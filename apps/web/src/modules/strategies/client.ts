@@ -1,4 +1,3 @@
-export { catalog } from "./catalog";
 export { ArchiveStrategyButton } from "./components/archive-strategy-button";
 export { CopyStrategyButton } from "./components/copy-strategy-button";
 export { ReevaluateSessionButton } from "./components/reevaluate-session-button";

@@ -28,6 +28,7 @@ import { toForexOpinionVerdictView, type ForexOpinionVerdictView } from "./forex
 import { researchCalibration, type ResearchCalibration } from "./research-calibration";
 import { ResearchRepository } from "./research-repository";
 import { ResearchScoresRepository } from "./research-scores-repository";
+import { withCitedFacts, type CitedFact } from "./cited-facts";
 import { researchViewOf, type ResearchView } from "./research-view";
 
 export const getMyDecisions = cache(async (): Promise<DecisionListItem[]> => {
@@ -108,10 +109,11 @@ export async function getMyDecisionsByHeldOperationId(
 export async function getMyLatestAnalyses(
   subjectKind: AnalysisObjectKind,
   subjectIds: readonly string[],
-): Promise<Map<string, LatestAcceptedAnalysis>> {
+): Promise<Map<string, LatestAcceptedAnalysis & { cited: CitedFact[] }>> {
   const repository = await forCurrentUser(getDb(), AnalysesRepository);
   await recordAccess("decisions_read");
-  return repository.latestAccepted(subjectKind, subjectIds);
+  const latest = await repository.latestAccepted(subjectKind, subjectIds);
+  return new Map([...latest].map(([id, analysis]) => [id, withCitedFacts(analysis)]));
 }
 
 // The journal's analyses (docs/adr/0058): every accepted one, newest first.

@@ -4968,7 +4968,8 @@ paused across the deploy restarts.
 The limit is the maximum option premium bought, but its ratio read the net premium of every leg, so
 buying 100 shares breached it. The ratio is now the net premium paid over the option legs only (role
 other than `stock`), over the declared capital, when that net is a debit, with the same per-leg
-premium `netPremium` sums (index price factor and stale rescale included). Option legs still net
+premium in reais that `netPremium` sums (a quoted index premium is already in reais per unit;
+stale rescale included). Option legs still net
 against each other: a debit spread counts its net debit, a covered call's short call is a credit and
 never breaches, a protective put counts the put alone. `maxLossPerOperation` and
 `maxExposurePerOperation` still cover the stock, and `OperationPricing.netPremium` does not change.

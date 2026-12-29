@@ -50,6 +50,31 @@ describe("PortfolioSummary equity", () => {
   });
 });
 
+describe("PortfolioSummary holdings left out of equity", () => {
+  const valuation = {
+    ok: true,
+    value: {
+      totals: { equity: 500_000, unrealizedPnl: 0 },
+      limitBreaches: [],
+      notes: [],
+    },
+  };
+
+  it.each([
+    ["an unknown series", { unknownSeries: [{ ticker: "PETRA1" }] }],
+    ["an expired holding", { expiredHoldings: [{}] }],
+    ["an operation awaiting settlement", { pendingSettlements: [{}] }],
+  ])("says equity does not include %s", (_case, overrides) => {
+    const html = markup({ valuation, ...overrides });
+    expect(equityOf(html)).toContain("5.000,00");
+    expect(html).toContain(t.dashboard.equityExcludes);
+  });
+
+  it("says nothing when everything held is in the total", () => {
+    expect(markup({ valuation })).not.toContain(t.dashboard.equityExcludes);
+  });
+});
+
 describe("PortfolioDashboard", () => {
   it("remounts its stateful panels when the portfolio changes", () => {
     const element = PortfolioDashboard({

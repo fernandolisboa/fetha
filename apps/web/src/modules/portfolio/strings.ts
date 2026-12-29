@@ -1,3 +1,5 @@
+import { formatQuantity } from "@/lib/format/quantity";
+
 const en = {
   chip: { noRiskProfile: "no risk profile" },
   builder: {
@@ -147,6 +149,8 @@ const en = {
       vega: "Vega",
     },
     equityUnknown: "Equity could not be calculated. What is known is the cash.",
+    equityExcludes:
+      "Equity does not include expired holdings still to be settled or series unknown to the reference data.",
     valuationNotes: {
       noRiskProfile: "No risk profile declared, so no limit was checked.",
       noMarketPrice: "Some positions have no market price; the figures may be incomplete.",
@@ -436,7 +440,7 @@ const en = {
       pricesRequired:
         "Type each leg's price: today's session has opened, or a leg did not trade at the latest close, so there is no current close to stand for it.",
       legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
-        `${side === "buy" ? "Buy" : "Sell"} ${String(quantity)} ${ticker}: price`,
+        `${side === "buy" ? "Buy" : "Sell"} ${formatQuantity(quantity)} ${ticker}: price`,
       description:
         "Records every leg as a simulated fill at the latest closed session's reference close (once today's session has opened, at the price you type), with the default cost model's costs, grouped into one operation.",
       target: "Simulated portfolio",
@@ -732,6 +736,8 @@ const ptBR = {
       vega: "Vega",
     },
     equityUnknown: "Não foi possível calcular o patrimônio. O que se sabe é o Caixa.",
+    equityExcludes:
+      "O patrimônio não inclui posições vencidas ainda não liquidadas nem séries fora dos dados de referência.",
     valuationNotes: {
       noRiskProfile: "Sem perfil de risco declarado, nenhum limite foi conferido.",
       noMarketPrice:
@@ -1026,7 +1032,7 @@ const ptBR = {
       pricesRequired:
         "Informe o preço de cada perna: o pregão de hoje já abriu ou alguma perna não negociou no último pregão, então não há um fechamento atual que sirva de referência.",
       legPrice: (side: "buy" | "sell", quantity: number, ticker: string) =>
-        `Preço para ${side === "buy" ? "comprar" : "vender"} ${String(quantity)} ${ticker}`,
+        `Preço para ${side === "buy" ? "comprar" : "vender"} ${formatQuantity(quantity)} ${ticker}`,
       description:
         "Registra cada perna como execução simulada pelo fechamento de referência do último pregão (com o pregão de hoje aberto, pelo preço que você informar) e com os custos do modelo padrão, tudo agrupado numa operação.",
       target: "Carteira simulada",
