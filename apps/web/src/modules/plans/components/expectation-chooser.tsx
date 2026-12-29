@@ -8,6 +8,7 @@ import type { Ticker } from "@fetha/contracts";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "@/lib/utils";
 import {
   AssetOperationsAnswer,
   findAssetOperationsAction,
@@ -124,7 +125,10 @@ export function ExpectationChooser({
             {planViews.map((view) => (
               <label
                 key={view}
-                className="flex min-h-8 cursor-pointer items-center gap-2 text-sm has-[[value=big_move]]:col-span-2 max-md:min-h-11"
+                className={cn(
+                  "flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11",
+                  view === "big_move" && "col-span-2",
+                )}
               >
                 <RadioGroupItem value={view} />
                 {strings.answers[view]}
