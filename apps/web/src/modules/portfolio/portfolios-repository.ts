@@ -69,6 +69,15 @@ export class PortfoliosRepository extends UserScopedRepository {
     return row ? toRef(row) : null;
   }
 
+  async hasAnyOperation(): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: operations.id })
+      .from(operations)
+      .where(eq(operations.userId, this.userId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async list(): Promise<PortfolioRef[]> {
     await this.real();
     const rows = await this.db

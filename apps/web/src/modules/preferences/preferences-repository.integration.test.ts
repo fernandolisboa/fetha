@@ -77,6 +77,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -109,6 +110,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: true,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -132,6 +134,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -164,9 +167,51 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: true,
       assetTourDismissed: true,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
+  });
+
+  it("user A dismissing the first steps leaves user B's untouched", async () => {
+    const db = getDb();
+    const emailA = uniqueEmail("steps-a");
+    const emailB = uniqueEmail("steps-b");
+    createdEmails.push(emailA, emailB);
+    const userA = await insertBareUser(emailA);
+    const userB = await insertBareUser(emailB);
+    await new PreferencesRepository(db, userB).setTheme("amplo");
+
+    await new PreferencesRepository(db, userA).dismissFirstSteps();
+
+    expect(await new PreferencesRepository(db, userA).find()).toMatchObject({
+      firstStepsDismissed: true,
+    });
+    expect(await new PreferencesRepository(db, userB).find()).toMatchObject({
+      theme: "amplo",
+      firstStepsDismissed: false,
+    });
+  });
+
+  it("keeps the first time of the first steps dismissal", async () => {
+    const db = getDb();
+    const email = uniqueEmail("steps-again");
+    createdEmails.push(email);
+    const testUser = await insertBareUser(email);
+    const repository = new PreferencesRepository(db, testUser);
+    const stored = () =>
+      db
+        .select({ dismissed: preferences.firstStepsDismissedAt })
+        .from(preferences)
+        .where(eq(preferences.userId, testUser.id));
+
+    await repository.dismissFirstSteps();
+    const [first] = await stored();
+    await repository.dismissFirstSteps();
+    const [second] = await stored();
+
+    expect(first?.dismissed).toBeInstanceOf(Date);
+    expect(second).toEqual(first);
   });
 
   it("defaults to instrumento and an expanded rail before any preference is stored", async () => {
@@ -183,6 +228,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -205,6 +251,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: true,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -226,6 +273,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: true,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -261,6 +309,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -283,6 +332,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: true,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -306,6 +356,7 @@ describe("PreferencesRepository isolation", () => {
       railCollapsed: false,
       tourDismissed: false,
       assetTourDismissed: false,
+      firstStepsDismissed: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });

@@ -31,6 +31,10 @@ test("see today's suggestion, open its recipe and record a decision on it", asyn
   const panel = page.getByTestId("today-suggestions");
   const card = panel.getByRole("article", { name: HEADLINE });
   await expect(card).toBeVisible();
+  await expect(page.getByTestId(/^home-(suggestions|assets)$/).first()).toHaveAttribute(
+    "data-testid",
+    "home-suggestions",
+  );
   await expect(card.getByRole("table")).toContainText("100");
   await card.getByRole("button", { name: "Detalhes" }).click();
   await expect(card.getByText(/^A tese: /)).toBeVisible();
@@ -173,6 +177,8 @@ test("choose when seen suggestions leave today's suggestions", async ({
   expect(seeded.status()).toBe(201);
 
   await page.goto("/");
+  const about = page.getByRole("button", { name: "Sobre as sugestões" });
+  await about.click();
   const setting = page.getByTestId("suggestion-archive-setting");
   await expect(setting).toContainText("As sugestões que você já viu continuam aqui.");
   const adjust = setting.getByRole("link", { name: "Ajustar" });

@@ -36,6 +36,7 @@ export {
   getMyOperationSummary,
   getMyPortfolio,
   getMyPortfolios,
+  hasMyAnyOperation,
   type OperationSummary,
 } from "./portfolio-queries";
 export { loadPortfolio, recordFillsAsOperation } from "./portfolio-service";

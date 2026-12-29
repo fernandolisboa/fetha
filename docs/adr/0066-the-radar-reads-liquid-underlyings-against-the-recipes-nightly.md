@@ -135,3 +135,8 @@ positions and does not blank a window with a missing session as evaluation does 
 ADR-0051), and the asset reading ranks IV over another lookback. A recipe whose verdict another
 part of its condition already decides is not counted. A pair missing two indicators counts under
 both.
+
+## Amendment (2026-12-29, ADR-0108)
+
+`radar_readings` gains `checks`, what each reading could evaluate, and the radar tab says why it
+has nothing to list instead of one "no recipe found an entry" sentence. See docs/adr/0108.

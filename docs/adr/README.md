@@ -112,3 +112,4 @@ supersedes or amends them and says so.
 | 0105 | Past splits, groupings and bonuses come from a reviewed table loaded once; the nightly run will read new ones from B3 (#496, amends 0052, 0054, 0091)                       |
 | 0106 | Page reads never renew a session; the browser renews row and cookie together (#510, amends 0033)                                                                            |
 | 0107 | A backtest run drives itself from the browser (#516, extends 0037 and 0064)                                                                                                 |
+| 0108 | The radar says what actually happened when it has no suggestion (#514, amends 0066, 0067, 0073)                                                                             |

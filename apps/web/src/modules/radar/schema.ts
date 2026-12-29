@@ -18,7 +18,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "../auth/schema";
-import type { RadarFacts, RadarLeg } from "./match";
+import type { RadarChecks, RadarFacts, RadarLeg } from "./match";
 
 // Reference data (docs/adr/0066): no user_id, written only by the nightly radar scan and read
 // by every user, the same class as the IV index. A row with a null `reading` is an underlying
@@ -31,6 +31,7 @@ export const radarReadings = pgTable(
     asOf: timestamp("as_of", { withTimezone: true }).notNull(),
     reading: jsonb("reading").$type<AssetReading>(),
     computedAt: timestamp("computed_at", { withTimezone: true }),
+    checks: jsonb("checks").$type<RadarChecks>(),
   },
   (table) => [
     primaryKey({ columns: [table.underlying, table.session] }),

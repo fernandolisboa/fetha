@@ -7,3 +7,4 @@ export { Panel } from "./components/panel";
 export { PageHeader } from "./components/page-header";
 export type { SearchOutcomes } from "./search";
 export { shellStrings, t } from "./strings";
+export { ShellRefresher } from "./components/shell-refresher";

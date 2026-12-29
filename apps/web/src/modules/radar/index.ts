@@ -1,4 +1,6 @@
 export { RadarPanel } from "./components/radar-panel";
+export { RadarStatusMessage } from "./components/radar-status-message";
+export type { RadarStatus } from "./radar-status";
 export { SuggestionCalibrationPanel } from "./components/suggestion-calibration-panel";
 export { SuggestionCard, suggestionHeadline } from "./components/suggestion-card";
 export { SuggestionRow } from "./components/suggestion-row";
@@ -11,6 +13,7 @@ export {
   type SeedE2ERadarResult,
 } from "./e2e-seed";
 export {
+  getRadar,
   getSuggestion,
   getSuggestionCalibration,
   getMyTodaySuggestions,

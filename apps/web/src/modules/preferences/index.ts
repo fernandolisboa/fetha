@@ -1,5 +1,6 @@
 export {
   dismissAssetTourAction,
+  dismissFirstStepsAction,
   dismissTourAction,
   setLayoutAction,
   setRailCollapsedAction,

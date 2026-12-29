@@ -8,7 +8,7 @@ import { ErrorNotice } from "@/components/error-notice";
 import { addToWatchlistAction } from "../actions";
 import { t } from "../strings";
 
-export function AddToWatchlistButton({ ticker }: { ticker: string }) {
+export function AddToWatchlistButton({ ticker, variant }: { ticker: string; variant?: "outline" }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"invalid" | "cap" | null>(null);
@@ -35,7 +35,7 @@ export function AddToWatchlistButton({ ticker }: { ticker: string }) {
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <Button type="button" size="sm" onClick={add} disabled={pending}>
+      <Button type="button" size="sm" variant={variant} onClick={add} disabled={pending}>
         {t.nextSteps.follow.add}
       </Button>
       {error && <ErrorNotice>{error === "cap" ? t.add.cap : t.add.error}</ErrorNotice>}

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import {
   confidenceSchema,
   costModelSchema,
@@ -182,6 +182,20 @@ export class DecisionsRepository extends UserScopedRepository {
       }
       throw error;
     }
+  }
+
+  async hasSuggestionOrResearchDecision(): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: decisions.id })
+      .from(decisions)
+      .where(
+        and(
+          eq(decisions.userId, this.userId),
+          or(isNotNull(decisions.suggestionId), isNotNull(decisions.researchIdeaId)),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async listMine(): Promise<DecisionListItem[]> {

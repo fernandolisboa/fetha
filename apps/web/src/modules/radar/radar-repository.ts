@@ -5,7 +5,15 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import type { Database } from "@/db/client";
 import { isMarketIndex } from "@/modules/market-data";
 
-import { radarFactsSchema, radarLegsSchema, type RadarFacts, type RadarLeg } from "./match";
+import {
+  radarChecksSchema,
+  radarFactsSchema,
+  radarLegsSchema,
+  type RadarChecks,
+  type RadarFacts,
+  type RadarLeg,
+} from "./match";
+import type { RadarStatusInput } from "./radar-status";
 import type { RadarMatch } from "./read-underlying";
 import type { Candidate } from "./research-rules";
 import { radarMatches, radarReadings, suggestions } from "./schema";
@@ -81,12 +89,17 @@ export async function saveRead(
     asOf: Date;
     reading: AssetReading;
     matches: RadarMatch[];
+    checks: RadarChecks;
   },
 ): Promise<void> {
   await db.transaction(async (tx) => {
     await tx
       .update(radarReadings)
-      .set({ reading: read.reading, computedAt: new Date() })
+      .set({
+        reading: read.reading,
+        checks: radarChecksSchema.parse(read.checks),
+        computedAt: new Date(),
+      })
       .where(
         and(eq(radarReadings.underlying, read.underlying), eq(radarReadings.session, read.session)),
       );
@@ -180,6 +193,52 @@ export async function latestRadar(db: Database): Promise<StoredRadar | null> {
           ]
         : [];
     }),
+  };
+}
+
+// The stored side of the radar's status (docs/adr/0108): the newest read and seeded sessions,
+// and what each asset of the newest read one could check, without loading any reading.
+export async function radarStatusSource(
+  db: Database,
+): Promise<Pick<RadarStatusInput, "read" | "newestSeeded">> {
+  const [sessions] = await db
+    .select({
+      seeded: sql<string | null>`max(${radarReadings.session})`,
+      read: sql<
+        string | null
+      >`max(${radarReadings.session}) filter (where ${isNotNull(radarReadings.reading)})`,
+    })
+    .from(radarReadings);
+  const newestSeeded = sessions?.seeded ? sessionDateSchema.parse(sessions.seeded) : null;
+  if (!sessions?.read) return { read: null, newestSeeded };
+  const session = sessionDateSchema.parse(sessions.read);
+
+  const rows = await db
+    .select({
+      read: sql<boolean>`${isNotNull(radarReadings.reading)}`,
+      matched: sql<boolean>`count(${radarMatches.recipeId}) > 0`,
+      checks: radarReadings.checks,
+    })
+    .from(radarReadings)
+    .leftJoin(
+      radarMatches,
+      and(
+        eq(radarMatches.underlying, radarReadings.underlying),
+        eq(radarMatches.session, radarReadings.session),
+      ),
+    )
+    .where(eq(radarReadings.session, session))
+    .groupBy(radarReadings.underlying, radarReadings.session)
+    .orderBy(asc(radarReadings.underlying));
+  return {
+    newestSeeded,
+    read: {
+      session,
+      rows: rows.map((row) => ({
+        ...row,
+        checks: radarChecksSchema.safeParse(row.checks).data ?? null,
+      })),
+    },
   };
 }
 

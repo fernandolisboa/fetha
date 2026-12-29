@@ -61,3 +61,9 @@ time, with automatic archiving on or off and the delay chosen by the user.
   asked for a typed value with its unit instead, and the shortcuts keep the common ones one tap.
 - Months as a unit: their length varies, and a week count covers the range up to a year.
 - Null delay meaning off: a separate flag keeps the chosen delay when the user pauses the option.
+
+## Amendment (2026-12-29, #514)
+
+Item 4's "always says how the option is set" now holds in two places. While automatic archiving is
+on, the sentence and its link stay visible on the panel. While it is off, they sit inside the
+panel's "Sobre as sugestões" disclosure.

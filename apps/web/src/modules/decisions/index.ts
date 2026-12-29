@@ -26,6 +26,7 @@ export {
   getMyLatestAnalyses,
   getMyPaperTrackRecordStats,
   getMyTrackRecordStats,
+  hasMySuggestionOrResearchDecision,
 } from "./queries";
 export {
   defaultHorizonsForHeldOperations,
