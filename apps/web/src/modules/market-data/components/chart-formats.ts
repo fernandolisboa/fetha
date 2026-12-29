@@ -34,6 +34,16 @@ export function openingRange(
 export const AXIS_TITLES_FROM_PX = 560;
 const AXIS_TITLE_PX = 90;
 
+// What a line other than the price shows on the price axis. Narrow, the tags overlap each other
+// and the axis numbers, so only the last price keeps one.
+export function axisTag(
+  width: number,
+  name: string | null,
+): { title: string; lastValueVisible: boolean } {
+  if (width < AXIS_TITLES_FROM_PX || name === null) return { title: "", lastValueVisible: false };
+  return { title: name, lastValueVisible: true };
+}
+
 // Empty bars after the last session, so the names on the price axis don't cover what is drawn there.
 export function axisTitleRoom(shown: number, width: number): number {
   return width >= AXIS_TITLES_FROM_PX ? Math.ceil((shown * AXIS_TITLE_PX) / width) : 0;
