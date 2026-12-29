@@ -3,10 +3,11 @@ import { decimalStringSchema, type DecimalString } from "@fetha/contracts";
 
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
+import { distanceToSpot, moneyness, type Moneyness } from "@/modules/market-data/client";
 
 import type { ChainSeries } from "./types";
 
-export type Moneyness = "in" | "at" | "out";
+export { distanceToSpot, moneyness, type Moneyness };
 
 export interface SeriesFilters {
   query: string;
@@ -28,7 +29,6 @@ export interface ExpiryOption {
   total: number;
 }
 
-const AT_THE_MONEY_BAND = new Decimal("0.01");
 const STRIKE_INPUT_DECIMALS = 8;
 
 export function expiryOptions(series: readonly ChainSeries[]): ExpiryOption[] {
@@ -51,24 +51,6 @@ export function expiryOptions(series: readonly ChainSeries[]): ExpiryOption[] {
 export function defaultExpiry(series: readonly ChainSeries[]): string | null {
   const options = expiryOptions(series);
   return (options.find((option) => option.traded > 0) ?? options[0])?.expiry ?? null;
-}
-
-export function distanceToSpot(strike: string, spot: string): DecimalString | null {
-  const spotValue = new Decimal(spot);
-  if (spotValue.lte(0)) return null;
-  return decimalStringSchema.parse(new Decimal(strike).div(spotValue).minus(1).toFixed(6));
-}
-
-export function moneyness(right: string, distance: string | null): Moneyness | null {
-  if (distance === null) return null;
-  // Decided on the distance as the column shows it (two decimals of a
-  // percent), so two rows both reading "+1%" never get different labels.
-  const value = new Decimal(distance).toDecimalPlaces(4);
-  if (value.abs().lt(AT_THE_MONEY_BAND)) return "at";
-  const strikeAboveSpot = value.isPositive();
-  if (right === "call") return strikeAboveSpot ? "out" : "in";
-  if (right === "put") return strikeAboveSpot ? "in" : "out";
-  return null;
 }
 
 // Strikes are shown with pt-BR grouping ("1.250,00"), so both sides drop the

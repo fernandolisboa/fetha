@@ -693,6 +693,27 @@ export async function optionSeriesDetail(
   };
 }
 
+// The series' newest `limit` rows that have a close, newest first: the sessions it traded on.
+export async function lastClosedOptionPrices(
+  db: Database,
+  ticker: string,
+  expiry: string,
+  limit: number,
+): Promise<(typeof optionDailyPrices.$inferSelect)[]> {
+  return db
+    .select()
+    .from(optionDailyPrices)
+    .where(
+      and(
+        eq(optionDailyPrices.ticker, ticker),
+        eq(optionDailyPrices.expiry, expiry),
+        isNotNull(optionDailyPrices.close),
+      ),
+    )
+    .orderBy(desc(optionDailyPrices.session))
+    .limit(limit);
+}
+
 export interface ResolvedOptionSeries {
   ticker: string;
   underlying: string;
