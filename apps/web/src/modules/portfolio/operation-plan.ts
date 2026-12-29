@@ -1,16 +1,13 @@
 import type { SessionDate, Ticker } from "@fetha/contracts";
-import type { CorporateActionFactor, Operation, OperationLeg, OptionRight } from "@fetha/engine";
+import type { CorporateActionFactor, Operation, OperationLeg } from "@fetha/engine";
+
+import type { OptionSeriesFacts } from "@/modules/market-data";
 
 import { holdingKey, operationLegs, type LedgerFill } from "./bookkeeping";
 import { normalizeFillsForOperationBasis } from "./corporate-action-basis";
 import type { OperationStatus } from "./schema";
 
-export interface SeriesFacts {
-  underlying: Ticker;
-  right: OptionRight;
-  strike: string;
-  expiry: SessionDate;
-}
+export type SeriesFacts = OptionSeriesFacts;
 
 // Keyed by `holdingKey(ticker, expiry)`: the facts of every option series
 // the fills being grouped traded.

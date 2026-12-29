@@ -1,7 +1,7 @@
-import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
+import type { DecimalString, Instant, SessionDate, Ticker } from "@fetha/contracts";
 import type { MarketView, OptionRight, TradingSession } from "@fetha/engine";
 
-import { tradedTickersAt } from "@/modules/market-data";
+import { latestSeriesByTicker, tradedTickersAt } from "@/modules/market-data";
 
 import { isWithinPlanWindow } from "./plan-window";
 
@@ -18,22 +18,15 @@ export interface PlanChainEntry {
   traded: boolean;
 }
 
-// The monthly-filtered view's own option chain (ticket #380): one entry per series, the latest
-// registry record as of `at` (mirroring `seriesFactsOf` in actions.ts), marked traded against
-// the same anchor session every plan already prices at.
+// The monthly-filtered view's own option chain (ticket #380): one entry per series, marked traded
+// against the same anchor session every plan already prices at.
 export function chainFromMonthlyView(
   monthlyView: MarketView,
   session: SessionDate,
-  at: string,
+  at: Instant,
 ): PlanChainEntry[] {
   const traded = tradedTickersAt(monthlyView, session);
-  const latestByTicker = new Map<string, MarketView["optionSeries"][number]>();
-  for (const series of monthlyView.optionSeries) {
-    if (series.asOf > at) continue;
-    const current = latestByTicker.get(series.ticker);
-    if (!current || series.asOf > current.asOf) latestByTicker.set(series.ticker, series);
-  }
-  return [...latestByTicker.values()].map((series) => ({
+  return [...latestSeriesByTicker(monthlyView.optionSeries, at).values()].map((series) => ({
     ticker: series.ticker,
     right: series.right,
     strike: series.strike,

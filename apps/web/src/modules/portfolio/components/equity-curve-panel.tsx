@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Centavos } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorNotice } from "@/components/error-notice";
-import { formatBRL } from "@/lib/format/brl";
+import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatPercent } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
@@ -23,6 +22,7 @@ import {
   type CurveState,
 } from "./equity-curve-view";
 import { CURVE_LINES, PaperEquityCharts } from "./paper-equity-charts";
+import { signColor } from "./display";
 
 const labels = t.equityCurve;
 
@@ -40,15 +40,6 @@ function errorText(state: Exclude<LoadState, { kind: "loading" } | { kind: "ok" 
     case "failed":
       return labels.errors.other;
   }
-}
-
-function signedMoney(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
-}
-
-function tone(value: number): string | undefined {
-  if (value === 0) return undefined;
-  return value > 0 ? "var(--up)" : "var(--down)";
 }
 
 function Legend() {
@@ -170,9 +161,9 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
             </p>
             <p
               className="font-mono text-[18px] tabular-nums"
-              style={{ color: tone(summary.last.pnl) }}
+              style={{ color: signColor(summary.last.pnl) }}
             >
-              {signedMoney(summary.last.pnl)}
+              {formatSignedBRL(summary.last.pnl)}
             </p>
             {summary.pnlReturn && (
               <p className="text-muted-foreground font-mono text-[12px] tabular-nums">

@@ -37,6 +37,7 @@ export {
   getMyOperationSummary,
   getMyPortfolio,
   getMyPortfolios,
+  hasMyAnyOperation,
   type OperationSummary,
 } from "./portfolio-queries";
 export { loadPortfolio, recordFillsAsOperation } from "./portfolio-service";
@@ -85,7 +86,8 @@ export type {
 } from "./portfolio-service";
 export { countLiveOpenOperations } from "./portfolio-service";
 export type { RawFillInput } from "./fill-validation";
-export { PortfolioDashboard, type OperationDecisionSlot } from "./components/portfolio-dashboard";
+export { PortfolioDashboard } from "./components/portfolio-dashboard";
+export type { OperationDecisionSlot } from "./components/operation-actions";
 export {
   getMyHeldOperation,
   getMyOpenOperationExpiries,
@@ -120,3 +122,7 @@ export {
 export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";
 export { RebalanceHistory } from "./rebalance/components/rebalance-history";
 export { formFromTarget, type TargetForm } from "./rebalance/target-form";
+export { PortfolioSummary } from "./components/portfolio-summary";
+export { isEmptyPortfolio } from "./empty-portfolio";
+export { OperationPage } from "./components/operation-page";
+export { portfolioHref, portfolioTabOf, type PortfolioTab } from "./tab-links";

@@ -7,7 +7,8 @@ import { AssetReadingChips } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 import { AddToWatchlistButton } from "@/modules/watchlist";
 
-import { getRadar } from "../queries";
+import { getMyTodaySuggestions, getRadar, getRadarStanding } from "../queries";
+import { radarPanelNotes } from "../radar-tab";
 import type { RadarRowMatch } from "../radar-view";
 import { t } from "../strings";
 import { displayDate, Facts, legText } from "./radar-facts";
@@ -26,15 +27,17 @@ function Match({ match }: { match: RadarRowMatch }) {
   );
 }
 
+// Why there is nothing to list is the suggestions panel's to say, on the same tab.
 export async function RadarPanel() {
-  const radar = await getRadar();
-  if (!radar) {
-    return (
-      <Panel>
-        <p className="text-muted-foreground text-[13px]">{t.panel.notRun}</p>
-      </Panel>
-    );
-  }
+  const [radar, today] = await Promise.all([getRadar(), getMyTodaySuggestions()]);
+  if (!radar) return null;
+  const overdueSessions =
+    today.kind === "none" ? (await getRadarStanding()).overdueSessions : today.overdueSessions;
+  const { showPending, showOverdue } = radarPanelNotes(
+    today,
+    overdueSessions,
+    radar.pending.length,
+  );
   const date = displayDate(radar.session);
 
   return (
@@ -47,19 +50,23 @@ export async function RadarPanel() {
         >
           {t.panel.session(date, radar.scanned, radar.universe)}
         </p>
-        {radar.pending.length > 0 && (
+        {showPending && (
           <p className="text-muted-foreground text-xs">{t.panel.pending(radar.pending.length)}</p>
         )}
       </div>
-      {radar.rows.length === 0 ? (
-        radar.pending.length === 0 && (
-          <p className="text-muted-foreground text-[13px]">{t.panel.none(date)}</p>
-        )
-      ) : (
+      {radar.rows.length > 0 && (
         <>
+          {showOverdue && (
+            <p className="text-warning text-xs text-pretty" data-testid="radar-overdue">
+              {t.suggestions.overdue(overdueSessions)}
+            </p>
+          )}
           <p className="text-muted-foreground text-xs">{t.panel.order}</p>
-          <ScrollRegion>
-            <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
+          <ScrollRegion className="@container/table">
+            <table
+              data-stacked=""
+              className="w-full text-left text-sm @min-[36rem]/table:[&_td:not(:first-child)]:pl-3 @min-[36rem]/table:[&_th:not(:first-child)]:pl-3"
+            >
               <thead>
                 <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
                   <th className="py-2 pr-4 font-normal whitespace-nowrap">
@@ -77,7 +84,7 @@ export async function RadarPanel() {
               <tbody>
                 {radar.rows.map((row) => (
                   <tr key={row.ticker} className="border-line-soft border-b align-top">
-                    <td className="py-3 pr-4">
+                    <td className="py-3 pr-4" data-stack="title">
                       <div className="flex flex-col gap-1.5">
                         <Link
                           href={`/ativos/${row.ticker}`}
@@ -88,14 +95,17 @@ export async function RadarPanel() {
                         <AssetReadingChips reading={row.reading} />
                       </div>
                     </td>
-                    <td className="min-w-[280px] py-3 pr-4">
+                    <td className="py-3 pr-4 @min-[36rem]/table:min-w-[280px]" data-stack="full">
                       <ul className="flex flex-col gap-3">
                         {row.matches.map((match) => (
                           <Match key={match.recipeId} match={match} />
                         ))}
                       </ul>
                     </td>
-                    <td className="text-muted-foreground py-3 pr-4 text-right font-mono text-xs whitespace-nowrap tabular-nums">
+                    <td
+                      data-label={t.table.columns.options}
+                      className="text-muted-foreground py-3 pr-4 text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                    >
                       {t.table.tradedSeries(row.reading.options.tradedSeries)}
                     </td>
                     <td className="py-3">
@@ -105,7 +115,7 @@ export async function RadarPanel() {
                             {t.table.onWatchlist}
                           </span>
                         ) : (
-                          <AddToWatchlistButton ticker={row.ticker} />
+                          <AddToWatchlistButton ticker={row.ticker} variant="outline" />
                         )}
                         <Link href={`/ativos/${row.ticker}#expectativa`} className={textAction}>
                           {t.table.seeRecipes}

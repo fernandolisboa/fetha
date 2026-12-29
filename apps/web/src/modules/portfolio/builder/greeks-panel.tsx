@@ -24,17 +24,25 @@ function GreekValue({
   );
 }
 
-export function GreeksPanel({ greeks }: { greeks: Greeks }) {
+// `aggregated` is DESIGN.md's rule for a held operation: delta and gamma as integers.
+export function GreeksPanel({
+  greeks,
+  aggregated = false,
+}: {
+  greeks: Greeks;
+  aggregated?: boolean;
+}) {
+  const digits = aggregated ? 0 : 4;
   return (
     <div className="flex flex-col gap-3">
       <GreekValue
         label={t.builder.greeksPanel.delta}
-        value={formatDecimal(greeks.delta, 4)}
+        value={formatDecimal(greeks.delta, digits)}
         token="--greek-delta"
       />
       <GreekValue
         label={t.builder.greeksPanel.gamma}
-        value={formatDecimal(greeks.gamma, 4)}
+        value={formatDecimal(greeks.gamma, digits)}
         token="--greek-gamma"
       />
       <GreekValue

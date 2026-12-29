@@ -13,7 +13,7 @@ export { isActiveRun, isDiscardedRun } from "./run-status";
 export { resolveStructure, runBacktestChunk, StructureNotFoundError } from "./run-chunk";
 export { backtestCandleBounds } from "./candle-bounds";
 export { DEFAULT_COST_MODEL, DEFAULT_WALK_FORWARD_WINDOW } from "./default-config";
-export { AUTO_RUN_PARAM, reportHref } from "./report-href";
+export { reportHref } from "./report-href";
 export {
   startBacktestRun,
   type StartBacktestRunError,
@@ -21,8 +21,10 @@ export {
   type StartBacktestRunResult,
 } from "./start-run";
 export {
+  getBacktestCdiCurve,
   getMyActiveBacktestRuns,
   getMyBacktestRun,
+  getMyBacktestRunStatus,
   getMyBacktestRunsForStrategy,
   getMyComparison,
 } from "./queries";
@@ -31,5 +33,11 @@ export { ComparisonView } from "./components/comparison-view";
 export { CompareRunsPicker } from "./components/compare-runs-picker";
 export { ReadingNotes } from "./components/reading-notes";
 export { ReportPanel } from "./components/report-panel";
-export { IN_PROGRESS_RUNS_HREF, runErrorMessage, isResumableRunError, t } from "./strings";
+export {
+  IN_PROGRESS_RUNS_HREF,
+  runErrorMessage,
+  isResumableRunError,
+  runStatusLabel,
+  t,
+} from "./strings";
 export { BacktestsDataExport } from "./data-export";

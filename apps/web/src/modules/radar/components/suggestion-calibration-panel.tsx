@@ -28,28 +28,22 @@ export async function SuggestionCalibrationPanel() {
   const calibration = await getSuggestionCalibration();
   return (
     <Panel title={t.calibration.title} subtitle={t.calibration.subtitle}>
-      {calibration.overall.scored === 0 ? (
-        <p className="text-muted-foreground text-[13px]" data-testid="suggestion-calibration-empty">
-          {t.calibration.empty}
-        </p>
-      ) : (
-        <table className="w-full text-left text-xs" data-testid="suggestion-calibration">
-          <thead>
-            <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-              <th className="py-1.5 pr-3 font-normal">{t.calibration.columns.recipe}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t.calibration.columns.scored}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t.calibration.columns.held}</th>
-              <th className="py-1.5 text-right font-normal">{t.calibration.columns.pnl}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <Row line={calibration.overall} label={t.calibration.all} />
-            {calibration.byRecipe.map((line) => (
-              <Row key={line.recipeId} line={line} label={line.recipeName ?? ""} />
-            ))}
-          </tbody>
-        </table>
-      )}
+      <table className="w-full text-left text-xs" data-testid="suggestion-calibration">
+        <thead>
+          <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
+            <th className="py-1.5 pr-3 font-normal">{t.calibration.columns.recipe}</th>
+            <th className="py-1.5 pr-3 text-right font-normal">{t.calibration.columns.scored}</th>
+            <th className="py-1.5 pr-3 text-right font-normal">{t.calibration.columns.held}</th>
+            <th className="py-1.5 text-right font-normal">{t.calibration.columns.pnl}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <Row line={calibration.overall} label={t.calibration.all} />
+          {calibration.byRecipe.map((line) => (
+            <Row key={line.recipeId} line={line} label={line.recipeName ?? ""} />
+          ))}
+        </tbody>
+      </table>
     </Panel>
   );
 }

@@ -221,3 +221,68 @@ describe("POST /api/backtests/[id]/run", () => {
     expect(stillB.status).toBe("pending");
   });
 });
+
+describe("GET /api/backtests/[id]/run", () => {
+  async function createRun(owner: CurrentUser) {
+    const db = getDb();
+    const strategy = await new StrategiesRepository(db, owner).createWithVersion(definition());
+    const version = strategy.versions[0];
+    if (!version) throw new Error("expected a version");
+    return new BacktestRunRepository(db, owner).create({
+      strategyId: strategy.id,
+      strategyVersionId: version.id,
+      structure: STOCK_STRUCTURE,
+      universe: ["ZQRT3"],
+      period: { from: "2025-01-02", to: "2025-01-10" },
+      initialCapital: centavos(1_000_000),
+      costModel: DEFAULT_COST_MODEL,
+      riskProfile: defaultRiskProfile(centavos(1_000_000)),
+      limits: "warn",
+      sizing: version.definition.sizing,
+      walkForward: null,
+      seed: 1,
+    });
+  }
+
+  async function get(id: string): Promise<Response> {
+    vi.resetModules();
+    const { GET } = await import("./route");
+    return GET(new Request(`http://localhost/api/backtests/${id}/run`), {
+      params: Promise.resolve({ id }),
+    });
+  }
+
+  it("answers the owner with the run's status and session counts", async () => {
+    const email = uniqueEmail("status-own");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+    const run = await createRun(currentUser);
+
+    const response = await get(run.id);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ok: true,
+      status: "pending",
+      sessionsDone: null,
+      sessionsTotal: null,
+    });
+  });
+
+  it("returns 404 for user A reading user B's run, and 401 without a session", async () => {
+    const emailA = uniqueEmail("status-a");
+    const emailB = uniqueEmail("status-b");
+    createdEmails.push(emailA, emailB);
+    const userA = await insertBareUser(emailA);
+    const userB = await insertBareUser(emailB);
+    const runB = await createRun(userB);
+
+    currentUser = userA;
+    const crossUser = await get(runB.id);
+    expect(crossUser.status).toBe(404);
+    await expect(crossUser.json()).resolves.toEqual({ ok: false, error: "not_found" });
+
+    currentUser = null;
+    expect((await get(runB.id)).status).toBe(401);
+  });
+});

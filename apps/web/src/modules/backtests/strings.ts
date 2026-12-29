@@ -1,6 +1,6 @@
 import type { EngineErrorCode, NoteCode } from "@fetha/engine";
 
-import { DISCARDED_RUN_ERROR } from "./run-status";
+import { DISCARDED_RUN_ERROR, isActiveRun, isDiscardedRun } from "./run-status";
 
 const en = {
   create: {
@@ -20,7 +20,7 @@ const en = {
       b3_default: "B3 default (zero stock brokerage)",
       discount_broker: "Discount broker (R$ 4,90 per stock order)",
     },
-    walkForward: "Walk-forward windows",
+    walkForward: "Result per window (walk-forward)",
     walkForwardHint:
       "The period is cut into consecutive windows and each window's metrics are shown next to the whole run's.",
     walkForwardOptions: {
@@ -30,8 +30,21 @@ const en = {
       252: "252 sessions (about a year)",
     },
     submit: "Run backtest",
-    error: "Couldn't create the run. Check the fields and try again.",
-    invalidCapital: "Enter the initial capital as a valid amount, e.g. 10.000,00.",
+    errors: {
+      invalid: "Couldn't create the run. Reload the page and check the fields.",
+      period_order: "The From date must come before the To date. Change the dates.",
+      no_data: "There are no quotes for these instruments in this period. Choose other dates.",
+      too_large:
+        "The period and the list of instruments are too big together. Choose a shorter period or fewer instruments.",
+      not_in_watchlist:
+        "One of the instruments is no longer on your watchlist. Reload the page and choose again.",
+      not_found: "We couldn't find this strategy or this version. Reload the page.",
+      rate_limited: "You created many runs in a short time. Wait a minute and try again.",
+    },
+    noInstrument: "Choose at least one instrument.",
+    missingDates: "Fill in the From and To dates.",
+    unreachable: "Couldn't reach the server. Check your internet and try again.",
+    invalidCapital: "Enter an initial capital greater than zero, e.g. 10.000,00.",
     noRiskProfile:
       "Declare a risk profile in Settings before running a backtest, so its limits can be enforced.",
     empty: "Add at least one instrument to your watchlist to run a backtest.",
@@ -40,11 +53,34 @@ const en = {
   },
   report: {
     overline: "Backtest",
-    pending: "Not run yet.",
-    run: "Run",
-    running: "Running…",
-    paused: "Paused at session {sessionsDone} of {sessionsTotal}. Continue to keep going.",
-    resume: "Continue",
+    progress: {
+      name: "Backtest progress",
+      count: (done: number, total: number, percent: number) =>
+        `Session ${String(done)} of ${String(total)} (${String(percent)}%)`,
+      preparing: "Preparing the run…",
+      calculating: "Calculating the backtest.",
+      closeHint: "You can close this page. The run goes on from where it was when you come back.",
+      elsewhere: "A part of this run is still being calculated… It goes on by itself.",
+      rateLimited: "Too many requests in a short time. It goes on by itself in 20 seconds.",
+      stop: "Stop",
+      stopping: "Stopping… the current part ends first.",
+      stopped: (done: number, total: number | null) =>
+        total === null
+          ? `Stopped at session ${String(done)}.`
+          : `Stopped at session ${String(done)} of ${String(total)}.`,
+      stoppedEarly: "Stopped before the first session.",
+      resume: "Continue",
+      finishing: "Done. The report is about to show.",
+      signIn: "Sign in",
+      errors: {
+        unauthenticated: "Your session ended. Sign in again to continue. Your progress is saved.",
+        not_found: "This run no longer exists. Start a new backtest from the strategy page.",
+        server_error:
+          "The server had a problem. Wait a few minutes and press Continue. Your progress is saved.",
+        network:
+          "The connection failed. Check your internet and press Continue. Your progress is saved.",
+      },
+    },
     failed: "The run failed: {error}",
     retry: "Retry",
     cannotResume: "This run cannot be resumed; start a new backtest instead.",
@@ -52,33 +88,119 @@ const en = {
       sessions: "Sessions",
       operations: "Operations",
       totalReturn: "Total return",
-      cagr: "CAGR",
-      maxDrawdown: "Max drawdown",
+      cagr: "Return per year (CAGR)",
+      maxDrawdown: "Max fall",
       sharpe: "Sharpe",
       winRate: "Win rate",
       profitFactor: "Profit factor",
       exposure: "Exposure",
-      fees: "Fees",
+      fees: "Fees and brokerage",
       taxes: "Taxes",
       slippage: "Slippage",
     },
     equityCurve: "Equity curve",
-    drawdown: "Drawdown",
+    drawdown: "Fall from the peak (drawdown)",
+    drawdownBasis: "How far the equity was below its highest point so far.",
     distribution: "Distribution of returns",
-    distributionBasis: "One bar per trading session's own equity return.",
+    distributionBasis: "Each bar counts how many sessions had that daily return.",
     distributionFlat: "Every session's return was 0%; there is no distribution to plot.",
+    histogram: {
+      unchanged: (count: number) =>
+        count === 1
+          ? "1 session without change was left out of the chart."
+          : `${String(count)} sessions without change were left out of the chart.`,
+      below: (value: string) => `below ${value}`,
+      above: (value: string) => `above ${value}`,
+      between: (from: string, to: string) => `from ${from} to ${to}`,
+      count: (count: number) => (count === 1 ? "1 session" : `${String(count)} sessions`),
+      cappedBelow: (value: string) => `The first bar gathers the sessions below ${value}.`,
+      cappedAbove: (value: string) => `The last bar gathers the sessions above ${value}.`,
+    },
+    curve: {
+      equity: "Equity",
+      cdi: "CDI",
+      initialCapital: "Initial capital",
+      keyboard: "Equity values per session. Use the arrow keys to read each one.",
+      cdiMissing: "The CDI rate is missing for part of this period, so there is no CDI line.",
+    },
+    help: {
+      totalReturn:
+        "How much your money grew or shrank, after the costs and taxes paid in the period.",
+      totalReturnStillOpen:
+        "Operations still open count at their value on the last day, without exit cost or tax.",
+      cdi: (value: string) =>
+        `The CDI paid about ${value} over the same period. In this run, idle money earns nothing.`,
+      cdiWarmUp:
+        "This number includes the first sessions, in which the strategy could not trade yet.",
+      maxDrawdown: (value: string) =>
+        `At its worst, the equity was ${value} below its highest point. This is the max drawdown.`,
+      noDrawdown: "The equity never fell below its highest point (max drawdown).",
+      winRate: {
+        value: (wins: number, closed: number) =>
+          `${String(wins)} of ${String(closed)} closed operations made money. With few operations this swings a lot.`,
+        noOperation: "No operation was opened, so there is no hit or miss to count.",
+        oneStillOpen:
+          "The only operation was still open at the end of the period, so there is no hit or miss to count.",
+        allStillOpen: (count: number) =>
+          `The ${String(count)} operations were still open at the end of the period, so there is no hit or miss to count.`,
+      },
+      profitFactor: {
+        value: (won: string) =>
+          `For each R$ 1,00 lost by losing operations, winning ones made ${won}. With few operations this swings a lot.`,
+        noClosed: "No operation was closed, so there is nothing to compare.",
+        noLoss: "No closed operation lost money, so the profit factor cannot be calculated.",
+      },
+      operations: "How many operations were opened. Each roll counts as a new operation.",
+      cagr: "The total return turned into a yearly rate, to compare different periods.",
+      sharpe:
+        "Return above the CDI for each unit of swing. Negative means that on average it earned less than the CDI.",
+      exposure: "Share of sessions with an operation open.",
+      sessions: "Trading days that entered the calculation.",
+      fees: "Paid to the exchange and the broker on the orders.",
+      taxes:
+        "Income tax on each month's profits, already taken from the equity. Share profits are exempt in months with sales of up to R$ 20 thousand. In this run, a month's loss does not offset later profits.",
+      slippage:
+        "What it cost to trade options at a worse price than the reference. For shares, the run uses the opening price and counts no slippage.",
+    },
+    rows: {
+      showLess: "Show fewer",
+      showAll: {
+        operations: (total: number) => `Show all ${String(total)} operations`,
+        missedEntries: (total: number) => `Show all ${String(total)} missed entries`,
+        limitBreaches: (total: number) => `Show all ${String(total)} breaches`,
+      },
+      showing: {
+        operations: (first: number, total: number, open: number) =>
+          open === 0
+            ? `Showing the first ${String(first)} of ${String(total)} operations.`
+            : `Showing the first ${String(first)} of ${String(total)} operations and ${String(open)} still open at the end of the period.`,
+        missedEntries: (first: number, total: number) =>
+          `Showing the first ${String(first)} of ${String(total)} missed entries.`,
+        limitBreaches: (first: number, total: number) =>
+          `Showing the first ${String(first)} of ${String(total)} breaches.`,
+      },
+    },
     operationsTable: {
       title: "Operations",
-      columns: { underlying: "Instrument", openedAt: "Opened", closedAt: "Closed", pnl: "P&L" },
+      columns: { underlying: "Instrument", openedAt: "Opened", closedAt: "Closed", pnl: "Result" },
       empty: "No operations in this period.",
+      stillOpen: "Still open at the end of the period",
+      stillOpenNote:
+        "For operations still open at the end, the result is the gain or loss up to the last day, at the last known price. They were not closed: the cost of leaving and the tax are not deducted.",
     },
     missedEntries: {
       title: "Missed entries",
+      explanation:
+        "The strategy signaled an entry, but it was not made. It is out of the result, and the reason is listed.",
       columns: { ticker: "Instrument", signalAt: "Signal", reason: "Reason" },
       empty: "No missed entries.",
     },
     limitBreaches: {
       title: "Limit breaches",
+      explanationEnforce:
+        "A breach is an operation beyond what your risk profile accepts. With the limits enforced, it is not made and shows up under missed entries.",
+      explanationWarn:
+        "A breach is an operation beyond what your risk profile accepts. In warn mode it is made anyway and noted here.",
       columns: { session: "Session", ticker: "Instrument", limit: "Limit" },
       empty: "No limit breaches.",
       declaredLimits: "Declared limits",
@@ -94,9 +216,9 @@ const en = {
     notes: "Notes",
   },
   walkForward: {
-    title: "Walk-forward windows",
+    title: "Result per window (walk-forward)",
     subtitle:
-      "Each window's metrics start from the equity the previous window ended with. Not out-of-sample: nothing is fitted.",
+      "The period is cut into parts to see whether the result came from one lucky stretch. Each part starts with the money the previous one left. It is not a test on unseen data: nothing was tuned.",
     unavailable:
       "This run was created before walk-forward windows existed. Run a new backtest to see them.",
     wholePeriod: "Whole period",
@@ -106,7 +228,7 @@ const en = {
       sessions: "Sessions",
       operations: "Ops.",
       totalReturn: "Return",
-      maxDrawdown: "Max drawdown",
+      maxDrawdown: "Max fall",
       winRate: "Win rate",
       profitFactor: "Profit factor",
       exposure: "Exposure",
@@ -129,7 +251,7 @@ const en = {
       universe: "Universe",
       capital: "Initial capital",
       limits: "Risk limits",
-      walkForward: "Walk-forward",
+      walkForward: "Walk-forward window",
       walkForwardNone: "Not computed",
     },
     differentPeriods:
@@ -138,10 +260,10 @@ const en = {
     metric: "Metric",
     equityTitle: "Cumulative return",
     equitySubtitle: "Each run's equity as a return on its own initial capital.",
-    windowsTitle: "Return per walk-forward window",
+    windowsTitle: "Result per window (walk-forward)",
     windowsSubtitle:
       "Rows line up when the runs share a period and window length; a dash means that run has no window with those dates.",
-    windowsNone: "None of these runs has walk-forward windows.",
+    windowsNone: "None of these runs has a result per window.",
   },
   notes: {
     european_pricing: "Priced as a European option; early exercise is not modeled.",
@@ -194,24 +316,32 @@ const en = {
     missing_bars: "Some bars were missing in the period; orders filled at the next bar available.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
-    invalid_input: "Invalid input.",
-    unsupported: "This combination is not supported yet.",
-    missing_instrument: "One of the instruments has no data.",
-    insufficient_data: "Not enough historical data for this period.",
-    no_series_matches: "No option series matches the strategy's strikes.",
-    degenerate_strikes: "The resolved strikes were degenerate.",
-    unsizeable: "The strategy could not be sized.",
-    checkpoint_mismatch: "The engine was updated; the run restarted from the beginning.",
+    invalid_input:
+      "The run got a value it cannot use. Review the strategy and create a new backtest.",
+    unsupported:
+      "This combination cannot be simulated yet. Change the strategy's structure or rules and create a new backtest.",
+    missing_instrument:
+      "One of the instruments has no data. Choose other instruments and create a new backtest.",
+    insufficient_data:
+      "There is not enough history for this period. Choose a longer or more recent period and create a new backtest.",
+    no_series_matches:
+      "No option series matches the strategy's strikes and expiry. Change them and create a new backtest.",
+    degenerate_strikes:
+      "Two strikes of the strategy landed on the same option. Move the strikes apart and create a new backtest.",
+    unsizeable:
+      "What you accept to risk does not buy one unit. Raise the capital or the strategy's fraction and create a new backtest.",
+    checkpoint_mismatch: "The engine was updated and the run must start over. Press Retry.",
   } satisfies Record<EngineErrorCode, string>,
   // Web-layer error codes runBacktestChunk can also store in the run's
   // `error` column, distinct from the engine's own EngineErrorCode: not a
   // Record<> since the set is open-ended by design (see runErrorMessage).
   webErrors: {
     data_version_changed:
-      "The underlying data changed between chunks; the run was stopped rather than mix two datasets.",
-    no_market_data: "No market data is available for this period; the run was stopped.",
+      "The market data changed in the middle of the run, so it stopped instead of mixing the two. Create a new backtest.",
+    no_market_data:
+      "There is no market data for this period. Choose other dates and create a new backtest.",
     market_view_too_large:
-      "This universe and period list more option series than a single run can load. Narrow the universe or shorten the period and try again.",
+      "This universe and period list more option series than one run can load. Narrow the universe or shorten the period and create a new backtest.",
   },
   discard: {
     action: "Discard",
@@ -230,16 +360,15 @@ const en = {
     link: "See runs in progress",
     empty: "No backtest is in progress.",
     columns: { strategy: "Strategy", period: "Period", status: "Status" },
+    sessions: (done: number, total: number) => `${String(done)} of ${String(total)} sessions`,
     statusLabels: { pending: "Pending", running: "Running", paused: "Paused" },
+    failedLabel: "Failed",
+    discardedLabel: "Discarded",
   },
-  networkError: "Network error. Try again.",
   tooManyActive: "You already have two backtests in progress. Finish one before starting another.",
   readingNotes: {
     title: "How to read this result",
     items: [
-      "Total return: how much the initial capital gained or lost over the period, after fees and taxes.",
-      "Max drawdown: the largest fall of the equity from a previous peak. It is the scare you would have lived through.",
-      "Win rate and profit factor: with few operations these numbers swing a lot; trust them more once there are dozens.",
       "Zero operations usually means the entry conditions never happened in the period, or there was not enough history yet (volatility, for instance). It can also mean no option had the strike and expiry the rules ask for, or the operation did not fit what you accept to lose.",
       "The past does not promise the future: a backtest shows how the rules would have behaved, not how they will.",
     ],
@@ -264,10 +393,10 @@ const ptBR = {
     limitsWarn: "Só avisar",
     costModel: "Modelo de custos",
     costModelPresets: {
-      b3_default: "Padrão B3 (corretagem de ações zerada)",
+      b3_default: "Padrão B3 (ações sem corretagem)",
       discount_broker: "Corretora desconto (R$ 4,90 por ordem de ação)",
     },
-    walkForward: "Janelas de walk-forward",
+    walkForward: "Resultado por janela (walk-forward)",
     walkForwardHint:
       "O período é dividido em janelas consecutivas, e as métricas de cada uma aparecem ao lado das do período inteiro.",
     walkForwardOptions: {
@@ -277,8 +406,22 @@ const ptBR = {
       252: "252 pregões (cerca de um ano)",
     },
     submit: "Rodar backtest",
-    error: "Não foi possível criar a simulação. Confira os campos e tente novamente.",
-    invalidCapital: "Informe o capital inicial como um valor válido, por exemplo 10.000,00.",
+    errors: {
+      invalid: "Não foi possível criar a simulação. Recarregue a página e confira os campos.",
+      period_order: "A data em De precisa vir antes da data em Até. Troque as datas.",
+      no_data: "Não há cotações desses ativos nesse período. Escolha outras datas.",
+      too_large:
+        "O período e a lista de ativos são grandes demais juntos. Escolha um período menor ou menos ativos.",
+      not_in_watchlist:
+        "Um dos ativos não está mais na sua watchlist. Recarregue a página e escolha de novo.",
+      not_found: "Não encontramos esta estratégia ou esta versão. Recarregue a página.",
+      rate_limited:
+        "Você criou muitas simulações em pouco tempo. Espere um minuto e tente de novo.",
+    },
+    noInstrument: "Escolha pelo menos um ativo.",
+    missingDates: "Preencha as datas em De e em Até.",
+    unreachable: "Não conseguimos falar com o servidor. Confira sua internet e tente de novo.",
+    invalidCapital: "Informe um valor maior que zero como capital inicial, por exemplo 10.000,00.",
     noRiskProfile:
       "Declare um perfil de risco em Configurações antes de rodar um backtest, para que os limites possam ser aplicados.",
     empty: "Adicione ao menos um ativo à sua watchlist para rodar um backtest.",
@@ -287,11 +430,37 @@ const ptBR = {
   },
   report: {
     overline: "Backtest",
-    pending: "Ainda não foi executado.",
-    run: "Executar",
-    running: "Executando…",
-    paused: "Pausado no pregão {sessionsDone} de {sessionsTotal}. Continue para prosseguir.",
-    resume: "Continuar",
+    progress: {
+      name: "Andamento da simulação",
+      count: (done: number, total: number, percent: number) =>
+        `Pregão ${String(done)} de ${String(total)} (${String(percent)}%)`,
+      preparing: "Preparando a simulação…",
+      calculating: "Calculando a simulação.",
+      closeHint: "Você pode fechar esta página. Quando voltar, a simulação continua de onde parou.",
+      elsewhere:
+        "Uma parte desta simulação ainda está sendo calculada… Espere, ela continua sozinha.",
+      rateLimited:
+        "Foram muitos pedidos em pouco tempo. Espere, a simulação continua sozinha em 20 segundos.",
+      stop: "Parar",
+      stopping: "Parando… a parte atual termina antes.",
+      stopped: (done: number, total: number | null) =>
+        total === null
+          ? `Parada no pregão ${String(done)}.`
+          : `Parada no pregão ${String(done)} de ${String(total)}.`,
+      stoppedEarly: "Parada antes do primeiro pregão.",
+      resume: "Continuar",
+      finishing: "Pronto. O relatório já vai aparecer.",
+      signIn: "Entrar de novo",
+      errors: {
+        unauthenticated:
+          "Sua sessão terminou. Entre de novo para continuar. O que já foi calculado está salvo.",
+        not_found: "Esta simulação não existe mais. Crie uma nova na página da estratégia.",
+        server_error:
+          "O servidor teve um problema. Espere alguns minutos e clique em Continuar. O que já foi calculado está salvo.",
+        network:
+          "A conexão falhou. Confira sua internet e clique em Continuar. O que já foi calculado está salvo.",
+      },
+    },
     failed: "A simulação falhou: {error}",
     retry: "Tentar novamente",
     cannotResume: "Essa simulação não pode ser retomada; rode um novo backtest.",
@@ -299,33 +468,128 @@ const ptBR = {
       sessions: "Pregões",
       operations: "Operações",
       totalReturn: "Retorno total",
-      cagr: "CAGR",
-      maxDrawdown: "Drawdown máximo",
+      cagr: "Retorno por ano (CAGR)",
+      maxDrawdown: "Queda máxima",
       sharpe: "Sharpe",
       winRate: "Taxa de acerto",
       profitFactor: "Fator de lucro",
       exposure: "Exposição",
-      fees: "Taxas B3",
+      fees: "Taxas e corretagem",
       taxes: "Impostos",
       slippage: "Deslizamento",
     },
     equityCurve: "Curva de patrimônio",
-    drawdown: "Drawdown",
+    drawdown: "Queda desde o pico (drawdown)",
+    drawdownBasis: "Quanto o patrimônio estava abaixo do ponto mais alto até ali.",
     distribution: "Distribuição de retornos",
-    distributionBasis: "Uma barra por pregão, com o retorno de patrimônio daquele próprio pregão.",
+    distributionBasis: "Cada barra conta quantos pregões tiveram aquele retorno no dia.",
     distributionFlat: "O retorno de todos os pregões foi 0%; não há distribuição para exibir.",
+    histogram: {
+      unchanged: (count: number) =>
+        count === 1
+          ? "1 pregão sem variação ficou fora do gráfico."
+          : `${String(count)} pregões sem variação ficaram fora do gráfico.`,
+      below: (value: string) => `menos de ${value}`,
+      above: (value: string) => `mais de ${value}`,
+      between: (from: string, to: string) => `de ${from} a ${to}`,
+      count: (count: number) => (count === 1 ? "1 pregão" : `${String(count)} pregões`),
+      cappedBelow: (value: string) => `A primeira barra junta os pregões com menos de ${value}.`,
+      cappedAbove: (value: string) => `A última barra junta os pregões com mais de ${value}.`,
+    },
+    curve: {
+      equity: "Patrimônio",
+      cdi: "CDI",
+      initialCapital: "Capital inicial",
+      keyboard: "Valores do patrimônio em cada pregão. Use as setas para ler um por um.",
+      cdiMissing: "Falta a taxa do CDI em parte do período, então a linha do CDI não aparece.",
+    },
+    help: {
+      totalReturn:
+        "Quanto o seu dinheiro cresceu ou encolheu, já descontados os custos e impostos pagos no período.",
+      totalReturnStillOpen:
+        "As operações ainda abertas entram pelo valor do último dia, sem custo de saída nem imposto.",
+      cdi: (value: string) =>
+        `O CDI rendeu cerca de ${value} no mesmo período. Nesta simulação, o dinheiro parado não rende nada.`,
+      cdiWarmUp:
+        "Esse número inclui os primeiros pregões, em que a estratégia ainda não podia operar.",
+      maxDrawdown: (value: string) =>
+        `No pior momento, o patrimônio ficou ${value} abaixo do ponto mais alto. É o drawdown máximo.`,
+      noDrawdown: "O patrimônio nunca caiu abaixo do ponto mais alto (drawdown máximo).",
+      winRate: {
+        value: (wins: number, closed: number) =>
+          `${String(wins)} de ${String(closed)} ${closed === 1 ? "operação fechada" : "operações fechadas"} ${wins === 1 ? "deu" : "deram"} lucro. Com poucas operações, esse número muda muito.`,
+        noOperation: "Nenhuma operação foi aberta, então não há acerto nem erro para contar.",
+        oneStillOpen:
+          "A única operação ainda estava aberta no fim do período, então não há acerto nem erro para contar.",
+        allStillOpen: (count: number) =>
+          `As ${String(count)} operações ainda estavam abertas no fim do período, então não há acerto nem erro para contar.`,
+      },
+      profitFactor: {
+        value: (won: string) =>
+          `Para cada R$ 1,00 perdido nas operações com prejuízo, as com lucro ganharam ${won}. Com poucas operações, esse número muda muito.`,
+        noClosed: "Nenhuma operação foi fechada, então não há o que comparar.",
+        noLoss:
+          "Nenhuma operação fechada deu prejuízo, então não dá para calcular o fator de lucro.",
+      },
+      operations: "Quantas operações foram abertas. Cada rolagem conta como uma nova operação.",
+      cagr: "O retorno total transformado em uma taxa por ano, para comparar períodos diferentes.",
+      sharpe:
+        "Quanto rendeu acima do CDI para cada unidade de oscilação. Negativo quer dizer que, na média, rendeu menos que o CDI.",
+      exposure: "Parte dos pregões em que havia uma operação aberta.",
+      sessions: "Dias de bolsa que entraram na conta.",
+      fees: "O que foi pago à bolsa e à corretora nas ordens.",
+      taxes:
+        "Imposto de renda sobre os lucros de cada mês, já tirado do patrimônio. O lucro com ações fica isento nos meses em que as vendas somam até R$ 20 mil. O prejuízo de um mês não abate o lucro dos seguintes nesta simulação.",
+      slippage:
+        "Quanto custou negociar opções a um preço pior que o de referência. Em ações, a simulação usa o preço de abertura e não conta deslizamento.",
+    },
+    rows: {
+      showLess: "Mostrar menos",
+      showAll: {
+        operations: (total: number) => `Mostrar todas as ${String(total)} operações`,
+        missedEntries: (total: number) => `Mostrar todas as ${String(total)} entradas perdidas`,
+        limitBreaches: (total: number) => `Mostrar todos os ${String(total)} estouros`,
+      },
+      showing: {
+        operations: (first: number, total: number, open: number) => {
+          const shown = `Mostrando as ${String(first)} primeiras de ${String(total)} operações`;
+          if (open === 0) return `${shown}.`;
+          return open === 1
+            ? `${shown} e mais 1 em aberto no fim do período.`
+            : `${shown} e mais ${String(open)} em aberto no fim do período.`;
+        },
+        missedEntries: (first: number, total: number) =>
+          `Mostrando as ${String(first)} primeiras de ${String(total)} entradas perdidas.`,
+        limitBreaches: (first: number, total: number) =>
+          `Mostrando os ${String(first)} primeiros de ${String(total)} estouros.`,
+      },
+    },
     operationsTable: {
       title: "Operações",
-      columns: { underlying: "Ativo", openedAt: "Aberta em", closedAt: "Fechada em", pnl: "P&L" },
+      columns: {
+        underlying: "Ativo",
+        openedAt: "Aberta em",
+        closedAt: "Fechada em",
+        pnl: "Resultado",
+      },
       empty: "Nenhuma operação nesse período.",
+      stillOpen: "Em aberto no fim do período",
+      stillOpenNote:
+        "Nas operações ainda abertas no fim, o resultado é o ganho ou a perda até o último dia, pelo último preço conhecido. Elas não foram encerradas: o custo de saída e o imposto não estão descontados.",
     },
     missedEntries: {
       title: "Entradas perdidas",
+      explanation:
+        "A estratégia deu sinal de entrada, mas a operação não foi feita. Ela fica fora do resultado, e o motivo aparece aqui.",
       columns: { ticker: "Ativo", signalAt: "Sinal", reason: "Motivo" },
       empty: "Nenhuma entrada perdida.",
     },
     limitBreaches: {
       title: "Estouros de limite",
+      explanationEnforce:
+        "Estouro é uma operação que passa do que o seu perfil de risco aceita. Com os limites aplicados, ela não é feita e aparece em Entradas perdidas.",
+      explanationWarn:
+        "Estouro é uma operação que passa do que o seu perfil de risco aceita. No modo de aviso, ela é feita mesmo assim e fica anotada aqui.",
       columns: { session: "Pregão", ticker: "Ativo", limit: "Limite" },
       empty: "Nenhum estouro de limite.",
       declaredLimits: "Limites declarados",
@@ -341,9 +605,9 @@ const ptBR = {
     notes: "Notas",
   },
   walkForward: {
-    title: "Janelas de walk-forward",
+    title: "Resultado por janela (walk-forward)",
     subtitle:
-      "As métricas de cada janela partem do patrimônio com que a anterior terminou. Não é teste fora da amostra: nada é ajustado.",
+      "O período foi cortado em partes para ver se o resultado veio de um único trecho de sorte. Cada parte começa com o dinheiro que a anterior deixou. Não é um teste com dados novos: nada foi ajustado.",
     unavailable:
       "Esta simulação foi criada antes das janelas de walk-forward. Rode um novo backtest para vê-las.",
     wholePeriod: "Período inteiro",
@@ -353,7 +617,7 @@ const ptBR = {
       sessions: "Pregões",
       operations: "Oper.",
       totalReturn: "Retorno",
-      maxDrawdown: "Drawdown máx.",
+      maxDrawdown: "Queda máx.",
       winRate: "Acerto",
       profitFactor: "Fator de lucro",
       exposure: "Exposição",
@@ -377,7 +641,7 @@ const ptBR = {
       universe: "Universo",
       capital: "Capital inicial",
       limits: "Limites de risco",
-      walkForward: "Walk-forward",
+      walkForward: "Janela (walk-forward)",
       walkForwardNone: "Não calculado",
     },
     differentPeriods:
@@ -386,10 +650,10 @@ const ptBR = {
     metric: "Métrica",
     equityTitle: "Retorno acumulado",
     equitySubtitle: "O patrimônio de cada simulação como retorno sobre o próprio capital inicial.",
-    windowsTitle: "Retorno por janela de walk-forward",
+    windowsTitle: "Resultado por janela (walk-forward)",
     windowsSubtitle:
       "As linhas se alinham quando as simulações têm o mesmo período e o mesmo tamanho de janela; o traço indica que a simulação não tem janela com essas datas.",
-    windowsNone: "Nenhuma dessas simulações tem janelas de walk-forward.",
+    windowsNone: "Nenhuma dessas simulações tem resultado por janela.",
   },
   // Every engine NoteCode (ADR-0013), translated once here so a report never
   // shows the engine's own English developer-facing message
@@ -449,22 +713,30 @@ const ptBR = {
       "Faltaram candles no período; as ordens foram executadas no candle seguinte disponível.",
   } satisfies Record<NoteCode, string>,
   engineErrors: {
-    invalid_input: "Entrada inválida.",
-    unsupported: "Essa combinação ainda não é suportada.",
-    missing_instrument: "Um dos ativos não tem dados.",
-    insufficient_data: "Histórico insuficiente para esse período.",
-    no_series_matches: "Nenhuma série de opções corresponde aos strikes da estratégia.",
-    degenerate_strikes: "Os strikes resolvidos ficaram degenerados.",
-    unsizeable: "Não foi possível dimensionar a estratégia.",
-    checkpoint_mismatch: "O motor foi atualizado; a simulação recomeçou do início.",
+    invalid_input:
+      "A simulação recebeu um valor que não consegue usar. Revise a estratégia e crie um novo backtest.",
+    unsupported:
+      "Ainda não dá para simular essa combinação. Mude a estrutura ou as regras da estratégia e crie um novo backtest.",
+    missing_instrument:
+      "Um dos ativos não tem dados. Escolha outros ativos e crie um novo backtest.",
+    insufficient_data:
+      "Não há histórico suficiente para esse período. Escolha um período maior ou mais recente e crie um novo backtest.",
+    no_series_matches:
+      "Nenhuma opção corresponde aos strikes e ao vencimento da estratégia. Mude esses valores e crie um novo backtest.",
+    degenerate_strikes:
+      "Dois strikes da estratégia caíram na mesma opção. Afaste os strikes e crie um novo backtest.",
+    unsizeable:
+      "O valor que você aceita arriscar não compra nem uma unidade. Aumente o capital ou a fração da estratégia e crie um novo backtest.",
+    checkpoint_mismatch:
+      "O sistema foi atualizado e a simulação precisa recomeçar. Clique em Tentar novamente.",
   } satisfies Record<EngineErrorCode, string>,
   webErrors: {
     data_version_changed:
-      "Os dados de mercado mudaram entre os pedaços da simulação; ela foi interrompida em vez de misturar dois conjuntos de dados.",
+      "Os dados de mercado mudaram no meio da simulação, e ela parou para não misturar os dois. Crie um novo backtest.",
     no_market_data:
-      "Não há dados de mercado disponíveis para esse período; a simulação foi interrompida.",
+      "Não há dados de mercado para esse período. Escolha outras datas e crie um novo backtest.",
     market_view_too_large:
-      "Esse universo e esse período listam mais séries de opções do que uma simulação consegue carregar de uma vez. Reduza o universo ou encurte o período e tente de novo.",
+      "Esses ativos e esse período têm mais opções do que uma simulação consegue carregar. Escolha menos ativos ou um período menor e crie um novo backtest.",
   },
   discard: {
     action: "Descartar",
@@ -483,17 +755,16 @@ const ptBR = {
     link: "Ver simulações em andamento",
     empty: "Nenhuma simulação em andamento.",
     columns: { strategy: "Estratégia", period: "Período", status: "Status" },
+    sessions: (done: number, total: number) => `${String(done)} de ${String(total)} pregões`,
     statusLabels: { pending: "Pendente", running: "Rodando", paused: "Pausado" },
+    failedLabel: "Falhou",
+    discardedLabel: "Descartada",
   },
-  networkError: "Erro de rede. Tente novamente.",
   tooManyActive:
     "Você já tem dois backtests em andamento. Conclua ou descarte um deles antes de começar outro.",
   readingNotes: {
     title: "Como ler este resultado",
     items: [
-      "Retorno total: quanto o capital inicial ganhou ou perdeu no período, já descontadas taxas e impostos.",
-      "Drawdown máximo: a maior queda do patrimônio a partir de um pico anterior. É o tamanho do susto que você teria passado.",
-      "Taxa de acerto e fator de lucro: com poucas operações, esses números variam muito; confie mais neles quando houver dezenas.",
       "Nenhuma operação costuma querer dizer que as condições de entrada não aconteceram no período ou que ainda faltava histórico (de volatilidade, por exemplo). Também pode ser que não houvesse opção com o strike e o vencimento das regras, ou que a operação não coubesse no valor que você aceita perder.",
       "O passado não garante o futuro: o backtest mostra como as regras teriam se comportado, não como vão se comportar.",
     ],
@@ -531,4 +802,10 @@ export function runErrorMessage(code: string): string {
   if (code in t.engineErrors) return t.engineErrors[code as EngineErrorCode];
   if (code in t.webErrors) return t.webErrors[code as keyof typeof t.webErrors];
   return code;
+}
+
+export function runStatusLabel(run: { status: string; error: string | null }): string | null {
+  if (isActiveRun(run)) return t.inProgress.statusLabels[run.status];
+  if (run.status !== "failed") return null;
+  return isDiscardedRun(run) ? t.inProgress.discardedLabel : t.inProgress.failedLabel;
 }

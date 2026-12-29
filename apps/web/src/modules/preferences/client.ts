@@ -4,6 +4,7 @@
 // the module's main index.
 export {
   dismissAssetTourAction,
+  dismissFirstStepsAction,
   dismissTourAction,
   setLayoutAction,
   setRailCollapsedAction,

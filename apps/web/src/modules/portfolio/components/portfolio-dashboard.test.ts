@@ -7,7 +7,8 @@ import type { OperationRecord } from "../portfolio-repository";
 import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
-import { corporateActionNotice, settlementLegs } from "./portfolio-dashboard";
+import { corporateActionNotice } from "./portfolio-dashboard";
+import { settlementLegs } from "./settlement-legs";
 
 function baseState(corporateActionNormalizationSkipped?: boolean): OperationState {
   return {

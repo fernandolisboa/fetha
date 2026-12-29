@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Decimal } from "decimal.js";
-import type { Centavos, RiskProfile } from "@fetha/contracts";
+import type { Centavos, DecimalString, RiskProfile } from "@fetha/contracts";
 import type {
   BacktestRun,
   EquityPoint,
@@ -10,14 +10,23 @@ import type {
   RiskLimit,
 } from "@fetha/engine";
 
-import { formatBRL } from "@/lib/format/brl";
+import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
+import {
+  cdiText,
+  formatDrawdown,
+  markedAtPeriodEnd,
+  profitFactorText,
+  totalReturnText,
+  winRateText,
+} from "../report";
 import { noteMessage, t } from "../strings";
+import { BoundedTable } from "./bounded-table";
 import { DistributionChart } from "./distribution-chart";
 import { DrawdownChart } from "./drawdown-chart";
 import { EquityCurveChart } from "./equity-curve-chart";
@@ -85,14 +94,37 @@ function DeclaredLimits({ riskProfile, mode }: { riskProfile: RiskProfile; mode:
   );
 }
 
-function Stat({ label, value, notes }: { label: string; value: string; notes?: ReactNode }) {
+function Stat({
+  label,
+  value,
+  help,
+  notes,
+}: {
+  label: string;
+  value: string;
+  help: ReactNode;
+  notes?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
-      <p className="font-mono text-[18px] tabular-nums">{value}</p>
-      {notes}
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
+        <p className="text-muted-foreground text-xs text-pretty">{help}</p>
+        {notes}
+      </div>
+      <p className="font-mono text-[18px] whitespace-nowrap tabular-nums">{value}</p>
     </div>
   );
+}
+
+// The CDI's own return over the run's sessions, as a fraction of the initial capital.
+export function cdiReturn(
+  initialCapital: Centavos,
+  cdi: readonly Centavos[] | null,
+): string | null {
+  const last = cdi?.at(-1);
+  if (last === undefined || initialCapital <= 0) return null;
+  return formatPercent(new Decimal(last).div(initialCapital).minus(1).toFixed(6) as DecimalString);
 }
 
 const equityDrawdownCodes: NoteCode[] = ["negative_cash"];
@@ -173,204 +205,258 @@ export function sessionReturns(initialCapital: Centavos, equityCurve: EquityPoin
   return returns;
 }
 
-export function ReportPanel({ run }: { run: BacktestRun }) {
+function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
   const { metrics } = run;
+  const labels = t.report.metrics;
+  const help = t.report.help;
+  const cdiValue = cdiReturn(run.config.initialCapital, cdi);
+  return (
+    <Panel className="@container">
+      <div className="grid gap-x-6 gap-y-4 @min-[36rem]:grid-cols-2">
+        <Stat
+          label={labels.totalReturn}
+          value={formatSignedPercent(metrics.totalReturn)}
+          help={totalReturnText(run)}
+          notes={
+            cdiValue === null ? undefined : (
+              <p className="text-xs text-pretty">{cdiText(run, cdiValue)}</p>
+            )
+          }
+        />
+        <Stat
+          label={labels.maxDrawdown}
+          value={formatDrawdown(metrics.maxDrawdown)}
+          help={
+            new Decimal(metrics.maxDrawdown).isZero()
+              ? help.noDrawdown
+              : help.maxDrawdown(formatPercent(metrics.maxDrawdown))
+          }
+        />
+        <Stat
+          label={labels.winRate}
+          value={metrics.winRate ? formatPercent(metrics.winRate) : "—"}
+          help={winRateText(run)}
+        />
+        <Stat
+          label={labels.profitFactor}
+          value={metrics.profitFactor ? formatDecimal(metrics.profitFactor) : "—"}
+          help={profitFactorText(run)}
+        />
+        <Stat label={labels.operations} value={String(metrics.operations)} help={help.operations} />
+        <Stat
+          label={labels.cagr}
+          value={metrics.cagr ? formatSignedPercent(metrics.cagr) : "—"}
+          help={help.cagr}
+          notes={<NotesFor run={run} codes={annualizedCodes} />}
+        />
+        <Stat
+          label={labels.sharpe}
+          value={metrics.sharpe ? formatDecimal(metrics.sharpe) : "—"}
+          help={help.sharpe}
+          notes={<NotesFor run={run} codes={annualizedCodes} />}
+        />
+        <Stat
+          label={labels.exposure}
+          value={formatPercent(metrics.exposure)}
+          help={help.exposure}
+        />
+        <Stat
+          label={labels.sessions}
+          value={String(metrics.sessions)}
+          help={help.sessions}
+          notes={<NotesFor run={run} codes={sessionsCodes} />}
+        />
+        <Stat label={labels.fees} value={formatBRL(metrics.fees)} help={help.fees} />
+        <Stat label={labels.taxes} value={formatBRL(metrics.taxes)} help={help.taxes} />
+        <Stat label={labels.slippage} value={formatBRL(metrics.slippage)} help={help.slippage} />
+      </div>
+    </Panel>
+  );
+}
+
+function OperationsTable({ run }: { run: BacktestRun }) {
+  const strings = t.report.operationsTable;
+  if (run.operations.length === 0) {
+    return <p className="text-muted-foreground text-sm">{strings.empty}</p>;
+  }
+  return (
+    <div className="@container/table">
+      <BoundedTable
+        kind="operations"
+        head={[
+          { label: strings.columns.underlying },
+          { label: strings.columns.openedAt },
+          { label: strings.columns.closedAt },
+          { label: strings.columns.pnl, numeric: true },
+        ]}
+        rows={run.operations.map((operation) => ({
+          pinned: markedAtPeriodEnd(operation),
+          node: (
+            <tr key={operation.id} className="border-line-soft border-b">
+              <td className="py-2 font-mono uppercase" data-stack="title">
+                {operation.underlying}
+              </td>
+              <td className="py-2 font-mono tabular-nums" data-label={strings.columns.openedAt}>
+                {formatDate(sessionDateToDisplayDate(operation.openedAt))}
+              </td>
+              <td className="py-2 font-mono tabular-nums" data-label={strings.columns.closedAt}>
+                {markedAtPeriodEnd(operation) ? (
+                  <span className="text-muted-foreground font-sans">{strings.stillOpen}</span>
+                ) : (
+                  formatDate(sessionDateToDisplayDate(operation.closedAt))
+                )}
+              </td>
+              <td
+                data-label={strings.columns.pnl}
+                className={`py-2 text-right font-mono whitespace-nowrap tabular-nums ${operation.pnl < 0 ? "text-down" : "text-up"}`}
+              >
+                {formatSignedBRL(operation.pnl)}
+              </td>
+            </tr>
+          ),
+        }))}
+      />
+      {run.operations.some(markedAtPeriodEnd) ? (
+        <p className="text-muted-foreground mt-2 text-xs">{strings.stillOpenNote}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function MissedEntries({ run }: { run: BacktestRun }) {
+  const strings = t.report.missedEntries;
+  if (run.missedEntries.length === 0) {
+    return <p className="text-muted-foreground text-sm">{strings.empty}</p>;
+  }
+  return (
+    <div className="@container/table">
+      <BoundedTable
+        kind="missedEntries"
+        head={[
+          { label: strings.columns.ticker },
+          { label: strings.columns.signalAt },
+          { label: strings.columns.reason },
+        ]}
+        rows={run.missedEntries.map((entry, index) => ({
+          node: (
+            <tr key={`${entry.ticker}-${String(index)}`} className="border-line-soft border-b">
+              <td className="py-2 font-mono uppercase" data-stack="title">
+                {entry.ticker}
+              </td>
+              <td className="py-2 font-mono tabular-nums" data-label={strings.columns.signalAt}>
+                {formatDateTime(new Date(entry.signalAt))}
+              </td>
+              <td className="py-2" data-label={strings.columns.reason}>
+                {missedEntryReasonLabel[entry.reason]}
+              </td>
+            </tr>
+          ),
+        }))}
+      />
+    </div>
+  );
+}
+
+function LimitBreaches({ run }: { run: BacktestRun }) {
+  const strings = t.report.limitBreaches;
+  if (run.limitBreaches.length === 0) {
+    return <p className="text-muted-foreground text-sm">{strings.empty}</p>;
+  }
+  return (
+    <div className="@container/table">
+      <BoundedTable
+        kind="limitBreaches"
+        head={[
+          { label: strings.columns.session },
+          { label: strings.columns.ticker },
+          { label: strings.columns.limit },
+        ]}
+        rows={run.limitBreaches.map((breach, index) => ({
+          node: (
+            <tr key={`${breach.session}-${String(index)}`} className="border-line-soft border-b">
+              <td className="py-2 font-mono tabular-nums" data-label={strings.columns.session}>
+                {formatDate(sessionDateToDisplayDate(breach.session))}
+              </td>
+              <td className="py-2 font-mono uppercase" data-stack="title">
+                {breach.ticker}
+              </td>
+              <td className="text-warning py-2" data-label={strings.columns.limit}>
+                {riskLimitLabel[breach.limit]}
+              </td>
+            </tr>
+          ),
+        }))}
+      />
+    </div>
+  );
+}
+
+function Explanation({ children }: { children: ReactNode }) {
+  return <p className="text-muted-foreground text-xs text-pretty">{children}</p>;
+}
+
+// Both empty is the common case: one short panel instead of two.
+function EntriesAndLimits({ run }: { run: BacktestRun }) {
+  const missed = t.report.missedEntries;
+  const breaches = t.report.limitBreaches;
+  const explanation =
+    run.config.limits === "enforce" ? breaches.explanationEnforce : breaches.explanationWarn;
+  const limits = <DeclaredLimits riskProfile={run.config.riskProfile} mode={run.config.limits} />;
+
+  if (run.missedEntries.length === 0 && run.limitBreaches.length === 0) {
+    return (
+      <Panel title={`${missed.title} · ${breaches.title}`}>
+        <Explanation>
+          {missed.empty} {breaches.empty} {explanation}
+        </Explanation>
+        {limits}
+        <NotesFor run={run} codes={limitBreachCodes} />
+      </Panel>
+    );
+  }
+  return (
+    <>
+      <Panel title={missed.title}>
+        <Explanation>{missed.explanation}</Explanation>
+        <MissedEntries run={run} />
+      </Panel>
+      <Panel title={breaches.title}>
+        <Explanation>{explanation}</Explanation>
+        {limits}
+        <NotesFor run={run} codes={limitBreachCodes} />
+        <LimitBreaches run={run} />
+      </Panel>
+    </>
+  );
+}
+
+export function ReportPanel({
+  run,
+  cdi,
+  aside,
+}: {
+  run: BacktestRun;
+  cdi: Centavos[] | null;
+  aside?: ReactNode;
+}) {
   const returns = sessionReturns(run.config.initialCapital, run.equityCurve);
   const generalNotes = generalNotesFor(run);
 
   return (
     <div className="@container">
-      <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="@container flex min-w-0 flex-col gap-[14px]">
+      <div className="grid items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px] @min-[64rem]:grid-rows-[auto_1fr]">
+        <div className="min-w-0">
           <Panel title={t.report.equityCurve}>
-            <EquityCurveChart points={run.equityCurve} />
+            <EquityCurveChart
+              points={run.equityCurve}
+              initialCapital={run.config.initialCapital}
+              cdi={cdi}
+            />
             <NotesFor run={run} codes={equityDrawdownCodes} />
           </Panel>
-          <div className="grid items-start gap-[14px] @min-[80rem]:grid-cols-2">
-            <Panel title={t.report.drawdown}>
-              <DrawdownChart points={run.equityCurve} />
-            </Panel>
-            <Panel title={t.report.distribution} subtitle={t.report.distributionBasis}>
-              <DistributionChart returns={returns} />
-            </Panel>
-          </div>
-          <WalkForwardTable run={run} />
-
-          <Panel title={t.report.operationsTable.title}>
-            {run.operations.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{t.report.operationsTable.empty}</p>
-            ) : (
-              <div className="@container/table">
-                <table
-                  className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3"
-                  data-stacked=""
-                >
-                  <thead>
-                    <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-                      <th className="py-2 font-normal">
-                        {t.report.operationsTable.columns.underlying}
-                      </th>
-                      <th className="py-2 font-normal">
-                        {t.report.operationsTable.columns.openedAt}
-                      </th>
-                      <th className="py-2 font-normal">
-                        {t.report.operationsTable.columns.closedAt}
-                      </th>
-                      <th className="py-2 text-right font-normal">
-                        {t.report.operationsTable.columns.pnl}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {run.operations.map((operation) => (
-                      <tr key={operation.id} className="border-line-soft border-b">
-                        <td className="py-2 font-mono uppercase" data-stack="title">
-                          {operation.underlying}
-                        </td>
-                        <td
-                          className="py-2 font-mono tabular-nums"
-                          data-label={t.report.operationsTable.columns.openedAt}
-                        >
-                          {formatDate(sessionDateToDisplayDate(operation.openedAt))}
-                        </td>
-                        <td
-                          className="py-2 font-mono tabular-nums"
-                          data-label={t.report.operationsTable.columns.closedAt}
-                        >
-                          {formatDate(sessionDateToDisplayDate(operation.closedAt))}
-                        </td>
-                        <td
-                          data-label={t.report.operationsTable.columns.pnl}
-                          className={`py-2 text-right font-mono whitespace-nowrap tabular-nums ${operation.pnl < 0 ? "text-down" : "text-up"}`}
-                        >
-                          {formatBRL(operation.pnl)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Panel>
-
-          <Panel title={t.report.missedEntries.title}>
-            {run.missedEntries.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{t.report.missedEntries.empty}</p>
-            ) : (
-              <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
-                <thead>
-                  <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-                    <th className="py-2 font-normal">{t.report.missedEntries.columns.ticker}</th>
-                    <th className="py-2 font-normal">{t.report.missedEntries.columns.signalAt}</th>
-                    <th className="py-2 font-normal">{t.report.missedEntries.columns.reason}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {run.missedEntries.map((entry, index) => (
-                    <tr
-                      key={`${entry.ticker}-${String(index)}`}
-                      className="border-line-soft border-b"
-                    >
-                      <td className="py-2 font-mono uppercase">{entry.ticker}</td>
-                      <td className="py-2 font-mono tabular-nums">
-                        {formatDateTime(new Date(entry.signalAt))}
-                      </td>
-                      <td className="py-2">{missedEntryReasonLabel[entry.reason]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Panel>
-
-          <Panel title={t.report.limitBreaches.title}>
-            <DeclaredLimits riskProfile={run.config.riskProfile} mode={run.config.limits} />
-            <NotesFor run={run} codes={limitBreachCodes} />
-            {run.limitBreaches.length === 0 ? (
-              <p className="text-muted-foreground text-sm">{t.report.limitBreaches.empty}</p>
-            ) : (
-              <div className="@container/table">
-                <table
-                  className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3"
-                  data-stacked=""
-                >
-                  <thead>
-                    <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-                      <th className="py-2 font-normal">{t.report.limitBreaches.columns.session}</th>
-                      <th className="py-2 font-normal">{t.report.limitBreaches.columns.ticker}</th>
-                      <th className="py-2 font-normal">{t.report.limitBreaches.columns.limit}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {run.limitBreaches.map((breach, index) => (
-                      <tr
-                        key={`${breach.session}-${String(index)}`}
-                        className="border-line-soft border-b"
-                      >
-                        <td
-                          className="py-2 font-mono tabular-nums"
-                          data-label={t.report.limitBreaches.columns.session}
-                        >
-                          {formatDate(sessionDateToDisplayDate(breach.session))}
-                        </td>
-                        <td className="py-2 font-mono uppercase" data-stack="title">
-                          {breach.ticker}
-                        </td>
-                        <td
-                          className="text-warning py-2"
-                          data-label={t.report.limitBreaches.columns.limit}
-                        >
-                          {riskLimitLabel[breach.limit]}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Panel>
         </div>
-        <div className="flex min-w-0 flex-col gap-[14px]">
-          <Panel className="@container">
-            <div className="grid grid-cols-2 gap-4 @min-[36rem]:grid-cols-4">
-              <Stat
-                label={t.report.metrics.sessions}
-                value={String(metrics.sessions)}
-                notes={<NotesFor run={run} codes={sessionsCodes} />}
-              />
-              <Stat label={t.report.metrics.operations} value={String(metrics.operations)} />
-              <Stat
-                label={t.report.metrics.totalReturn}
-                value={formatPercent(metrics.totalReturn)}
-              />
-              <Stat
-                label={t.report.metrics.cagr}
-                value={metrics.cagr ? formatPercent(metrics.cagr) : "—"}
-                notes={<NotesFor run={run} codes={annualizedCodes} />}
-              />
-              <Stat
-                label={t.report.metrics.maxDrawdown}
-                value={formatPercent(metrics.maxDrawdown)}
-              />
-              <Stat
-                label={t.report.metrics.sharpe}
-                value={metrics.sharpe ? formatDecimal(metrics.sharpe) : "—"}
-                notes={<NotesFor run={run} codes={annualizedCodes} />}
-              />
-              <Stat
-                label={t.report.metrics.winRate}
-                value={metrics.winRate ? formatPercent(metrics.winRate) : "—"}
-              />
-              <Stat
-                label={t.report.metrics.profitFactor}
-                value={metrics.profitFactor ? formatDecimal(metrics.profitFactor) : "—"}
-              />
-              <Stat label={t.report.metrics.exposure} value={formatPercent(metrics.exposure)} />
-              <Stat label={t.report.metrics.fees} value={formatBRL(metrics.fees)} />
-              <Stat label={t.report.metrics.taxes} value={formatBRL(metrics.taxes)} />
-              <Stat label={t.report.metrics.slippage} value={formatBRL(metrics.slippage)} />
-            </div>
-          </Panel>
+        <div className="flex min-w-0 flex-col gap-[14px] @min-[64rem]:row-span-2">
+          <Metrics run={run} cdi={cdi} />
           {generalNotes.length > 0 ? (
             <Panel title={t.report.notes}>
               <ul className="text-muted-foreground flex flex-col gap-1 text-xs">
@@ -380,7 +466,7 @@ export function ReportPanel({ run }: { run: BacktestRun }) {
               </ul>
             </Panel>
           ) : null}
-
+          {aside}
           <Panel title={t.report.provenance.title}>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
               <span>
@@ -397,6 +483,23 @@ export function ReportPanel({ run }: { run: BacktestRun }) {
               </span>
             </div>
           </Panel>
+        </div>
+        <div className="@container flex min-w-0 flex-col gap-[14px]">
+          <div className="grid gap-[14px] @min-[80rem]:grid-cols-2">
+            <Panel title={t.report.drawdown} subtitle={t.report.drawdownBasis}>
+              <DrawdownChart points={run.equityCurve} />
+            </Panel>
+            <Panel title={t.report.distribution} subtitle={t.report.distributionBasis}>
+              <DistributionChart returns={returns} />
+            </Panel>
+          </div>
+          <WalkForwardTable run={run} />
+
+          <Panel title={t.report.operationsTable.title}>
+            <OperationsTable run={run} />
+          </Panel>
+
+          <EntriesAndLimits run={run} />
         </div>
       </div>
     </div>

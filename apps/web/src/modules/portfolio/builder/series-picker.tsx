@@ -22,7 +22,7 @@ import { formatPriceBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatSignedPercent } from "@/lib/format/percent";
 
 import { t } from "../strings";
 import {
@@ -50,11 +50,6 @@ function keepKeysInField(event: KeyboardEvent<HTMLInputElement>) {
   if (["Enter", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
     event.stopPropagation();
   }
-}
-
-function signedPercent(distance: string): string {
-  const formatted = formatPercent(decimalStringSchema.parse(distance));
-  return formatted.startsWith("−") || formatted === "0%" ? formatted : `+${formatted}`;
 }
 
 // Rows arrive sorted by expiry; with every cycle shown, each one gets a
@@ -114,7 +109,8 @@ function SeriesRowContent({ row }: { row: SeriesRow }) {
         formatDecimal(decimalStringSchema.parse(series.lastPriceStrike)),
       )
     : null;
-  const distanceText = distance === null ? "—" : signedPercent(distance);
+  const distanceText =
+    distance === null ? "—" : formatSignedPercent(decimalStringSchema.parse(distance));
   const moneynessText = moneyness === null ? "—" : strings.moneyness[moneyness];
   const secondLine = [
     distance === null ? null : distanceText,

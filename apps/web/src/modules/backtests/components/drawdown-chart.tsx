@@ -11,9 +11,11 @@ import type { EquityPoint } from "@fetha/engine";
 import { DATE_TICK_SPACING, evenlySpaced, ticksThatFit } from "@/lib/chart-ticks";
 import { formatSessionDate } from "@/lib/format/date-time";
 
+import { t } from "../strings";
+
 // The right margin holds half a dd/mm/yyyy tick label, centered on the last session.
 const MARGIN = { top: 8, right: 40, bottom: 28, left: 64 };
-const HEIGHT = 120;
+const HEIGHT = 180;
 
 const Y_TICKS = 3;
 
@@ -62,7 +64,7 @@ function Chart({ width, points }: { width: number; points: EquityPoint[] }) {
   const decimals = percentTickDecimals(yScale.ticks(Y_TICKS));
 
   return (
-    <svg width={width} height={HEIGHT} role="img" aria-label="Drawdown">
+    <svg width={width} height={HEIGHT} role="img" aria-label={t.report.drawdown}>
       <Group left={MARGIN.left} top={MARGIN.top}>
         <AreaClosed
           data={points}

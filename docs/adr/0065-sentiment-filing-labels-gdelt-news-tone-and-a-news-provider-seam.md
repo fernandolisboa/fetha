@@ -334,7 +334,7 @@ a rate limited ticker records no fetch and stays due.
 ## Addendum (2026-12-29, #515): the news panel says when it last looked
 
 `sentiment_fetches.fetched_at` is the last attempt, failures included, so `succeeded_at`
-(migration 0081) keeps the last one that worked; existing `ok` rows were backfilled. The panel
+(migration 0082) keeps the last one that worked; existing `ok` rows were backfilled. The panel
 tells four cases apart: never asked, asked and nothing found, articles with their collection date,
 and a failed last attempt with what the shown articles date from. A rate limited request still
 records no fetch, and `reason` stays off the screen. Research (`knownAt`) and the chat tool read

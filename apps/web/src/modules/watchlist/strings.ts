@@ -1,10 +1,10 @@
 const en = {
   page: {
-    overline: "Watchlist",
+    overline: "Home",
     title: "Watchlist",
   },
   tabs: {
-    watchlist: "Watchlist",
+    watchlist: "Assets",
     radar: "Radar",
     fundamentals: "Fundamentals",
     relativeStrength: "Relative strength",
@@ -60,11 +60,11 @@ const en = {
 
 const ptBR = {
   page: {
-    overline: "Watchlist",
+    overline: "Início",
     title: "Watchlist",
   },
   tabs: {
-    watchlist: "Watchlist",
+    watchlist: "Ativos",
     radar: "Radar",
     fundamentals: "Fundamentos",
     relativeStrength: "Força relativa",

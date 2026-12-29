@@ -25,39 +25,20 @@ import {
 } from "./backtest-run-repository";
 import { isDiscardedRun } from "./run-status";
 
-// A generous total-session ceiling under a raised `maxDuration`: the route
-// handler leans on this default; the chunk-invariance integration test
-// overrides it with a small value to force the same run across several
-// outer calls without needing hundreds of ingested sessions.
-export const DEFAULT_SESSION_BUDGET = 250;
-
-// The size of each *inner* `engine.runBacktest` call inside one outer
-// `runBacktestChunk` call: small enough that the checkpoint persisted after
-// it (saveCheckpoint, below) is never far behind, so a process the platform
-// kills mid-chunk still resumes from real progress instead of repeating the
-// whole chunk from its start.
-//
-// Measured against a realistic view (250 sessions x 50
-// tickers, the DEFAULT_SESSION_BUDGET x the create-run universe ceiling):
-// one full chunk in a single `engine.runBacktest` call (its own setup and
-// O(candles) index builds paid once) took ~23.5s; the same chunk split
-// into ten inner calls of 25 sessions each (this constant's old value, each
-// paying that setup again) took ~27.4s — about 17% pure repeated-setup
-// overhead. Raising the step to 50 (five inner calls instead of ten) roughly
-// halves that overhead while still checkpointing often enough that a kill
-// mid-chunk loses at most 50 sessions of progress, not materially different
-// from the 25-session loss the wall-clock budget (240s) was already
-// generous enough to absorb.
+// Each inner `engine.runBacktest` call is followed by a saved checkpoint, so a
+// killed chunk loses at most this many sessions. Smaller steps pay the
+// engine's per-call setup more often.
 export const DEFAULT_INNER_STEP_SESSIONS = 50;
 
-// route.ts raises `maxDuration` to 300s. Measured from the chunk's own
-// start, not from after the MarketView load, so this 240s
-// budget already includes the claim and the load, not just the inner loop:
-// the 60s left over is headroom for the DB round trip around each inner
-// call and the one inner step the loop can still run past its deadline
-// check, so the platform's own timeout — not this budget — is never what
-// kills a chunk's progress.
-export const DEFAULT_WALL_CLOCK_BUDGET_MS = 240_000;
+// Measured from after the MarketView load, so a big universe does useful work
+// for each load it pays; at least one inner step always runs. 30 s: the run
+// route allows 6 calls a minute and two runs may be active, so a client looping
+// on chunks never reaches the limit, and stopping takes effect within one chunk.
+export const DEFAULT_WALL_CLOCK_BUDGET_MS = 30_000;
+
+// From the chunk's own start, claim and load included: no inner step starts
+// past it, which leaves room under the route's 300 s `maxDuration`.
+export const WALL_CLOCK_CEILING_MS = 240_000;
 
 export class StrategyVersionNotFoundError extends Error {
   constructor() {
@@ -134,12 +115,6 @@ export async function runBacktestChunk(
   runId: string,
   options: RunBacktestChunkOptions = {},
 ): Promise<BacktestChunkOutcome> {
-  // Captured before the claim and the MarketView load, not after: the
-  // wall-clock budget below is measured from the chunk's real start, so a
-  // load that grows with the universe/session ceiling
-  // eats into the same 240s window the inner loop runs under instead of
-  // sitting on top of it unaccounted for, which is what let the worst
-  // permitted chunk's total exceed route.ts's 300s `maxDuration`.
   const now = options.now ?? Date.now;
   const chunkStart = now();
 
@@ -271,9 +246,12 @@ export async function runBacktestChunk(
     throw new BacktestRunClaimError();
   }
 
-  const deadline = chunkStart + (options.wallClockBudgetMs ?? DEFAULT_WALL_CLOCK_BUDGET_MS);
+  const deadline = Math.min(
+    now() + (options.wallClockBudgetMs ?? DEFAULT_WALL_CLOCK_BUDGET_MS),
+    chunkStart + WALL_CLOCK_CEILING_MS,
+  );
   const innerStep = options.innerStepSessions ?? DEFAULT_INNER_STEP_SESSIONS;
-  const sessionBudget = options.maxSessions ?? DEFAULT_SESSION_BUDGET;
+  const sessionBudget = options.maxSessions ?? Number.POSITIVE_INFINITY;
 
   let checkpoint: BacktestCheckpoint | null = run.checkpoint;
   let sessionsUsed = 0;
@@ -289,29 +267,12 @@ export async function runBacktestChunk(
     });
 
     if (!result.ok) {
+      // An engine-version bump between chunks: the checkpoint can never
+      // resume, but restarting the same immutable config is deterministic
+      // (ADR-0004). It goes back through the loop, under the same deadline.
       if (result.error.code === "checkpoint_mismatch" && checkpoint) {
-        // An engine-version or schema bump between chunks: the checkpoint
-        // this loop holds can never resume against the current engine, but
-        // a full restart from session zero against the same immutable
-        // config still produces the same deterministic result (ADR-0004),
-        // so this is recoverable rather than terminal.
-        const restarted = await engine.runBacktest({
-          view,
-          config,
-          maxSessions: sessionBudget - sessionsUsed,
-        });
-        if (restarted.ok) {
-          return persistProgress(
-            repository,
-            runId,
-            restarted.value,
-            dataVersion,
-            resolvedCalendarVersion,
-          );
-        }
-        const message = describeEngineError(restarted.error);
-        await repository.fail(runId, message);
-        return { status: "failed", error: message };
+        checkpoint = null;
+        continue;
       }
       const message = describeEngineError(result.error);
       await repository.fail(runId, message);
@@ -319,7 +280,14 @@ export async function runBacktestChunk(
     }
 
     if (result.value.status === "complete") {
-      return persistProgress(repository, runId, result.value, dataVersion, resolvedCalendarVersion);
+      const completed = await repository.complete(runId, {
+        result: result.value.run,
+        configDigest: result.value.run.configDigest,
+        sessionsDone: result.value.run.metrics.sessions,
+        dataVersion,
+        calendarVersion: resolvedCalendarVersion,
+      });
+      return { status: "complete", run: completed };
     }
 
     // Persisted immediately, status left "running": a process the platform
@@ -360,43 +328,8 @@ export async function runBacktestChunk(
   };
 }
 
-async function persistProgress(
-  repository: BacktestRunRepository,
-  runId: string,
-  value: BacktestProgress,
-  dataVersion: string | null,
-  calendarVersion: string | null,
-): Promise<BacktestChunkOutcome> {
-  if (value.status === "paused") {
-    const saved = await repository.saveProgress(runId, {
-      status: "paused",
-      checkpoint: value.checkpoint,
-      configDigest: value.checkpoint.configDigest,
-      sessionsDone: value.sessionsDone,
-      sessionsTotal: value.sessionsTotal,
-      dataVersion,
-      calendarVersion,
-    });
-    return {
-      status: "paused",
-      run: saved,
-      sessionsDone: value.sessionsDone,
-      sessionsTotal: value.sessionsTotal,
-    };
-  }
-
-  const saved = await repository.complete(runId, {
-    result: value.run,
-    configDigest: value.run.configDigest,
-    sessionsDone: value.run.metrics.sessions,
-    dataVersion,
-    calendarVersion,
-  });
-  return { status: "complete", run: saved };
-}
-
-// The raw engine code is what the "error" column stores; the report and
-// button translate it to pt-BR at display time (strings.ts
+// The raw engine code is what the "error" column stores; the report
+// translates it to pt-BR at display time (strings.ts
 // runErrorMessage), the same split NoteCode already uses.
 function describeEngineError(error: { code: EngineErrorCode }): string {
   return error.code;

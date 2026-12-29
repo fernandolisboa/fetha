@@ -1,5 +1,5 @@
 {
-  "id": "b121efc1-bf28-4472-9cef-108b066dcbcf",
+  "id": "b44f878c-8a82-4af9-b706-709026eed110",
   "prevId": "05a184d3-6bf1-42f1-bf93-1fd2847720f1",
   "version": "7",
   "dialect": "postgresql",
@@ -8293,6 +8293,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "first_steps_dismissed_at": {
+          "name": "first_steps_dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "suggestion_archive_enabled": {
           "name": "suggestion_archive_enabled",
           "type": "boolean",
@@ -8750,12 +8756,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "succeeded_at": {
-          "name": "succeeded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -8882,6 +8882,12 @@
         "computed_at": {
           "name": "computed_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checks": {
+          "name": "checks",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

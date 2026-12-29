@@ -1,6 +1,7 @@
 "use client";
 
 import { decimalStringSchema, exitRuleKinds, type ExitRule } from "@fetha/contracts";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +24,15 @@ function defaultForKind(kind: ExitRule["kind"]): ExitRule {
     case "condition":
       return { kind: "condition", condition: defaultCompareCondition };
   }
+}
+
+function LabelledField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-muted-foreground text-xs">{label}</span>
+      {children}
+    </div>
+  );
 }
 
 export function ExitRuleRow({
@@ -54,32 +64,38 @@ export function ExitRuleRow({
         </div>
 
         {value.kind === "profit_target" && (
-          <DecimalField
-            ariaLabel={`${t.editor.exit.fractionOfPremium} #${String(index + 1)}`}
-            value={value.fractionOfPremium}
-            onChange={(fractionOfPremium) => {
-              onChange({ kind: "profit_target", fractionOfPremium });
-            }}
-          />
+          <LabelledField label={t.editor.exit.fractionOfPremium}>
+            <DecimalField
+              ariaLabel={`${t.editor.exit.fractionOfPremium} #${String(index + 1)}`}
+              value={value.fractionOfPremium}
+              onChange={(fractionOfPremium) => {
+                onChange({ kind: "profit_target", fractionOfPremium });
+              }}
+            />
+          </LabelledField>
         )}
         {value.kind === "stop_loss" && (
-          <DecimalField
-            ariaLabel={`${t.editor.exit.multipleOfMaxLoss} #${String(index + 1)}`}
-            value={value.multipleOfMaxLoss}
-            onChange={(multipleOfMaxLoss) => {
-              onChange({ kind: "stop_loss", multipleOfMaxLoss });
-            }}
-          />
+          <LabelledField label={t.editor.exit.multipleOfMaxLoss}>
+            <DecimalField
+              ariaLabel={`${t.editor.exit.multipleOfMaxLoss} #${String(index + 1)}`}
+              value={value.multipleOfMaxLoss}
+              onChange={(multipleOfMaxLoss) => {
+                onChange({ kind: "stop_loss", multipleOfMaxLoss });
+              }}
+            />
+          </LabelledField>
         )}
         {value.kind === "days_before_expiry" && (
-          <NumberField
-            min={0}
-            ariaLabel={`${t.editor.exit.businessDays} #${String(index + 1)}`}
-            value={value.businessDays}
-            onChange={(businessDays) => {
-              onChange({ kind: "days_before_expiry", businessDays });
-            }}
-          />
+          <LabelledField label={t.editor.exit.businessDays}>
+            <NumberField
+              min={0}
+              ariaLabel={`${t.editor.exit.businessDays} #${String(index + 1)}`}
+              value={value.businessDays}
+              onChange={(businessDays) => {
+                onChange({ kind: "days_before_expiry", businessDays });
+              }}
+            />
+          </LabelledField>
         )}
 
         {removable && (
@@ -88,6 +104,13 @@ export function ExitRuleRow({
           </Button>
         )}
       </div>
+
+      {value.kind === "profit_target" && (
+        <p className="text-muted-foreground text-xs">{t.editor.exit.fractionOfPremiumHint}</p>
+      )}
+      {value.kind === "stop_loss" && (
+        <p className="text-muted-foreground text-xs">{t.editor.exit.multipleOfMaxLossHint}</p>
+      )}
 
       {value.kind === "condition" &&
         (() => {

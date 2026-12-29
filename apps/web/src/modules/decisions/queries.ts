@@ -205,3 +205,9 @@ export async function getMyResearchIdeaLot(ideaId: string) {
     legs: idea.legs.map(({ role, side, ticker, quantity }) => ({ role, side, ticker, quantity })),
   };
 }
+
+export const hasMySuggestionOrResearchDecision = cache(async (): Promise<boolean> => {
+  const repository = await forCurrentUser(getDb(), DecisionsRepository);
+  await recordAccess("decisions_read");
+  return repository.hasSuggestionOrResearchDecision();
+});

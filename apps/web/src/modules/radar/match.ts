@@ -17,6 +17,14 @@ export const radarFactsSchema = z.strictObject({
 });
 export type RadarFacts = z.infer<typeof radarFactsSchema>;
 
+// unpriced ids are also inside checked (docs/adr/0108).
+export const radarChecksSchema = z.strictObject({
+  checked: z.number().int().nonnegative(),
+  notEvaluable: z.array(z.string()),
+  unpriced: z.array(z.string()),
+});
+export type RadarChecks = z.infer<typeof radarChecksSchema>;
+
 export const radarLegSchema = z.strictObject({
   role: z.enum(["stock", "call", "put"]),
   side: z.enum(["buy", "sell"]),

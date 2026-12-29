@@ -27,7 +27,7 @@ import {
 import { recipes } from "@/modules/strategies";
 
 import { lotLegsOf, type LotLeg } from "./lot-legs";
-import { type RadarFacts, type RadarLeg } from "./match";
+import { type RadarChecks, type RadarFacts, type RadarLeg } from "./match";
 import { recipeStructure } from "./recipe-structure";
 import { SUGGESTION_LOT, suggestionFrom, type SuggestionDraft } from "./suggestion";
 import type { UncheckedReason, UncheckedRecipe } from "./unchecked";
@@ -40,7 +40,13 @@ export interface RadarMatch {
 }
 
 export type UnderlyingRead =
-  | { ok: true; reading: AssetReading; matches: RadarMatch[]; unchecked: UncheckedRecipe[] }
+  | {
+      ok: true;
+      reading: AssetReading;
+      matches: RadarMatch[];
+      checks: RadarChecks;
+      unchecked: UncheckedRecipe[];
+    }
   | { ok: false; code: EngineErrorCode };
 
 // The outcomes ADR-0014 (Q45) records only after the entry condition held: the radar has no
@@ -278,15 +284,9 @@ async function matchRecipe(
   series: IndicatorSeries,
 ): Promise<RadarMatch | null> {
   const lot = await priceRecipeLot(input);
-  if (!lot) return null;
   const facts = factsFor(input.recipe, series);
-  if (!facts) return null;
-  return {
-    recipeId: input.recipe.id,
-    facts,
-    legs: lot.legs,
-    suggestion: lot.suggestion,
-  };
+  if (!lot || !facts) return null;
+  return { recipeId: input.recipe.id, facts, legs: lot.legs, suggestion: lot.suggestion };
 }
 
 // The asset reading plus the series of every indicator any recipe of the book reads, at `at`.
@@ -327,18 +327,23 @@ export async function readUnderlying(
   if (!read.ok) return read;
 
   const matches: RadarMatch[] = [];
+  const checks: RadarChecks = { checked: 0, notEvaluable: [], unpriced: [] };
   const unchecked: UncheckedRecipe[] = [];
   const probes = new Map<string, Promise<boolean>>();
   for (const recipe of recipes) {
     const input = { recipe, view, ticker, at };
     const check = await checkEntry(input);
     if (check.state === "not_evaluable") {
+      checks.notEvaluable.push(recipe.id);
       const reasons = await uncheckedReasons(input, check.reason, probes);
       unchecked.push({ recipeId: recipe.id, reasons });
-    } else if (check.state === "held") {
-      const match = await matchRecipe(input, read.series);
-      if (match) matches.push(match);
+      continue;
     }
+    checks.checked += 1;
+    if (check.state !== "held") continue;
+    const match = await matchRecipe(input, read.series);
+    if (match) matches.push(match);
+    else checks.unpriced.push(recipe.id);
   }
-  return { ok: true, reading: read.reading, matches, unchecked };
+  return { ok: true, reading: read.reading, matches, checks, unchecked };
 }

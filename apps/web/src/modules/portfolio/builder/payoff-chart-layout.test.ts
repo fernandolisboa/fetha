@@ -254,11 +254,11 @@ describe("priceDomain", () => {
           maxGain: bounds.maxGain,
           maxLoss: bounds.premium,
         });
-        const inDomain = curve.filter(
-          (point) => point.underlying >= domain[0] && point.underlying <= domain[1],
-        );
 
-        expect(inDomain.some((point) => point.underlying < breakEven && point.pnl < 0)).toBe(true);
+        // The chart clips the line at the axis, so the sample on the losing side may sit just outside.
+        expect(curve[0]?.underlying).toBeLessThanOrEqual(domain[0]);
+        expect(curve.at(-1)?.underlying).toBeGreaterThanOrEqual(domain[1]);
+        expect(domain[0]).toBeLessThan(breakEven);
         expect(pnlAt(curve, domain[1])).toBeGreaterThan(0);
         expect(pnlAt(curve, domain[0])).toBeLessThan(0);
       }),

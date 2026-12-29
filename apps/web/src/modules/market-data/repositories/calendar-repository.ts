@@ -380,3 +380,15 @@ export async function calendarWindowWithFuture(
 
   return [...pastRows, ...futureRows];
 }
+
+export async function sessionsBetweenDates(
+  db: Database,
+  from: string,
+  to: string,
+): Promise<Array<{ date: string; open: Date; close: Date }>> {
+  return db
+    .select()
+    .from(tradingSessions)
+    .where(and(gte(tradingSessions.date, from), lte(tradingSessions.date, to)))
+    .orderBy(asc(tradingSessions.date));
+}

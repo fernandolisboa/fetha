@@ -34,6 +34,7 @@ import {
   distributionsForTickers,
   isSeriesExpired,
   optionSeriesForFills,
+  seriesFactsOf,
   seriesKey,
   tradingSessionForDate,
   type CashDistributionRecord,
@@ -80,6 +81,8 @@ import {
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
+import { legSeriesOf } from "./operation-legs";
+import { realizedResultOf, type RealizedResult } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
 export interface PositionRow {
@@ -110,6 +113,10 @@ export interface OperationRow {
   valuation: OperationValuation | null;
   entryPayoff: EntryPayoff;
   pendingSettlement: boolean;
+  // Strike, right and expiry of each open option leg, by ticker, from the series reference data.
+  legSeries: Record<string, SeriesFacts>;
+  // Null while the operation is open or has no fills.
+  realized: RealizedResult | null;
 }
 
 export interface ExpiredHolding {
@@ -159,7 +166,7 @@ export async function seriesByHolding(
     facts.set(holdingKey(fill.ticker, fill.expiry), {
       underlying: tickerSchema.parse(series.underlying),
       right: optionRightSchema.parse(series.right),
-      strike: series.strike,
+      strike: decimalStringSchema.parse(series.strike),
       expiry: sessionDateSchema.parse(series.expiry),
     });
   }
@@ -478,8 +485,10 @@ export async function loadPortfolio(
   let greeks: Greeks | null = null;
   const fairValues = new Map<string, LegValuation["fairValue"]>();
   const entryPayoffs = new Map<string, EntryPayoff>();
+  let seriesInView: MarketView["optionSeries"] = [];
   if (underlyings.length > 0) {
     const view = await buildPortfolioMarketView(db, underlyings, at);
+    seriesInView = view.optionSeries;
     valuation = await engine.markToMarket({
       view,
       at,
@@ -549,6 +558,11 @@ export async function loadPortfolio(
     expiredHoldings,
     operations: operations.map((operation) => {
       const state = stateById.get(operation.id) ?? null;
+      const inForce = seriesFactsOf(
+        (state?.legs ?? []).map((leg) => ({ leg })),
+        seriesInView,
+        at,
+      );
       return {
         operation,
         state,
@@ -560,6 +574,20 @@ export async function loadPortfolio(
         pendingSettlement: pendingSettlements.some(
           (pending) => pending.operation.id === operation.id,
         ),
+        legSeries: Object.fromEntries(
+          (state?.legs ?? []).flatMap((leg) => {
+            const facts = legSeriesOf(leg.ticker, state?.expiry ?? null, inForce, series);
+            return facts ? [[leg.ticker, facts]] : [];
+          }),
+        ),
+        realized:
+          operation.status === "open"
+            ? null
+            : realizedResultOf(
+                fills.filter((fill) => fill.operationId === operation.id),
+                operation.openedAt,
+                corporateActions.get(operation.underlying),
+              ),
       };
     }),
     pendingSettlements,

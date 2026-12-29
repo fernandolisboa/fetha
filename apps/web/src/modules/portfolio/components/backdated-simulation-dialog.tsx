@@ -39,6 +39,7 @@ import { t } from "../strings";
 import { AssetPicker, type AssetSearch } from "./asset-picker";
 import { backdatedErrorText, priceSourceNote, typedBackdatedLegs } from "./backdated-simulation";
 import { RetroactiveMarker } from "./retroactive-marker";
+import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
 
 const labels = t.backdated;
 const NEW_TARGET = "__new__";
@@ -103,14 +104,15 @@ export function BackdatedSimulationDialog({
   bounds,
   defaultPortfolioId,
   disabled = false,
-}: {
+  ...dialog
+}: ControlledDialogProps & {
   source: BackdatedSource;
   paperPortfolios: { id: string; name: string }[];
   bounds: BackdatedBounds;
   defaultPortfolioId?: string;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const { controlled, open, setOpen } = useDialogOpen(dialog);
   const [target, setTarget] = useState(defaultPortfolioId ?? paperPortfolios[0]?.id ?? NEW_TARGET);
   const [ticker, setTicker] = useState("");
   const [side, setSide] = useState<FillSide>("buy");
@@ -184,12 +186,17 @@ export function BackdatedSimulationDialog({
         }
       }}
     >
-      <DialogTrigger
-        render={<Button type="button" variant="outline" size="sm" disabled={disabled} />}
+      {!controlled && (
+        <DialogTrigger
+          render={<Button type="button" variant="outline" size="sm" disabled={disabled} />}
+        >
+          {fromBuilder ? labels.builderAction : labels.action}
+        </DialogTrigger>
+      )}
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg"
+        finalFocus={dialog.finalFocus}
       >
-        {fromBuilder ? labels.builderAction : labels.action}
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             {fromBuilder ? labels.builderTitle : labels.title}

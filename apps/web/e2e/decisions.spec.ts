@@ -88,6 +88,9 @@ test('recording "não entrar" on a signal shows it in the journal', async ({
   await expect(signalRow.getByText("Não entrar")).toBeVisible();
 
   await page.goto("/diario");
+  // Nothing is scored yet: one sentence in place of the panels.
+  await expect(page.getByTestId("journal-waiting")).toBeVisible();
+  await expect(page.getByTestId("journal-scores")).toHaveCount(0);
   await expect(page.getByText("Não entrar", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(RATIONALE)).toBeVisible();
 });

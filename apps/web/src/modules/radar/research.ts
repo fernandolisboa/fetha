@@ -62,7 +62,7 @@ export interface Idea {
 // What a card draws and what reaches the browser: of the pricing, only what the payoff chart
 // needs. `lessonHref` is resolved here, server-side, rather than by the card component itself —
 // `ResearchIdeaCard` is re-exported from `radar/client.ts` for a "use client" ancestor
-// (`decisions/components/research-panel.tsx`), and a component reachable from a client boundary
+// (`decisions/components/today-suggestions-panel.tsx`), and a component reachable from a client boundary
 // may never import `@/modules/learning`'s main entry point: that would bundle the DB, auth and
 // every lesson's own quiz answer key into the browser (ADR-0081 addendum). It also carries the
 // probability of profit (ADR-0082) the card prints next to the other figures.

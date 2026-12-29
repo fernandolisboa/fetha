@@ -9,10 +9,11 @@ import {
   filterToTradedSeries,
   latestCandle,
   tradingSessionForDate,
+  latestSeriesByTicker,
 } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
-import { latestEpochPerTicker, selectNearestStrikeAtExpiry } from "./roll-series-selection";
+import { selectNearestStrikeAtExpiry } from "./roll-series-selection";
 
 export interface RollPairCandidate {
   underlying: Ticker;
@@ -55,7 +56,7 @@ export async function seedE2ERollPair(
   const view = filterToTradedSeries(filterToMonthlyExpiries(rawView), trading.date);
   // The view carries one row per strike epoch: a series listed before a dividend still has its old
   // strike in it, and the real roll reads the latest one.
-  const chain = latestEpochPerTicker(view.optionSeries, trading.close);
+  const chain = [...latestSeriesByTicker(view.optionSeries, trading.close).values()];
   // The held leg must still be open by the time the spec records it, not merely unexpired as
   // of the ingested session: the real wall clock runs well past the e2e dataset's fixed
   // sessions, so "unexpired" is judged against today, not against `trading.date`.

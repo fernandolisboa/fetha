@@ -37,7 +37,7 @@ export function WatchlistSparkline({
         width={SPARKLINE_WIDTH}
         height={SPARKLINE_HEIGHT}
         viewBox={`0 0 ${String(SPARKLINE_WIDTH)} ${String(SPARKLINE_HEIGHT)}`}
-        className="shrink-0"
+        className="shrink-0 @max-[36rem]/table:min-w-0 @max-[36rem]/table:shrink"
       >
         <polyline
           points={sparkline.points}

@@ -3,6 +3,7 @@ import type { RiskProfile } from "@fetha/contracts";
 import type { BacktestRun, EquityPoint, Note } from "@fetha/engine";
 
 import {
+  cdiReturn,
   declaredLimitValues,
   generalNotesFor,
   limitModeLabel,
@@ -122,5 +123,16 @@ describe("generalNotesFor", () => {
     expect(surfacedNoteCodes).not.toContain("adjustment_not_applied");
     const run = runWithNotes([note("adjustment_not_applied")]);
     expect(generalNotesFor(run)).toEqual([note("adjustment_not_applied")]);
+  });
+});
+
+describe("cdiReturn", () => {
+  it("is the CDI's gain over the initial capital at the last session", () => {
+    expect(cdiReturn(1_000_000 as never, [1_000_000, 1_241_000] as never)).toBe("24,1%");
+  });
+
+  it("is absent without a CDI curve", () => {
+    expect(cdiReturn(1_000_000 as never, null)).toBeNull();
+    expect(cdiReturn(1_000_000 as never, [])).toBeNull();
   });
 });

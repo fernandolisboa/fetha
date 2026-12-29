@@ -4,24 +4,24 @@ import { useId, useState } from "react";
 import { decimalStringSchema, type DecimalString } from "@fetha/contracts";
 
 import { Input } from "@/components/ui/input";
+import {
+  formatDecimalInput,
+  parseDecimalInput,
+  usesDotAsDecimal,
+} from "@/lib/format/decimal-input";
 
 import { t } from "../strings";
 import { useFieldValidityRegistration } from "./field-validity";
 
 // The same class of bug `NumberField` fixes, for decimal fields: casting
-// `event.target.value as DecimalString` (the pattern this replaces) lets an
-// unparseable string ("-", "0.", "1,5") reach the domain as if it were a
-// validated `DecimalString`. This field keeps the raw string the user is
-// typing in local state and only calls `onChange` once `schema` accepts it
-// — an in-progress value like "0." is left uncommitted, marked
-// `aria-invalid`, and registered with `FieldValidityProvider` so the form
-// can refuse to submit while it stays uncommitted. `schema` defaults to the
-// bare `decimalStringSchema` but callers with a narrower domain (a delta
-// target, a sizing fraction) pass their own, so an out-of-range value is
-// caught here instead of only at save time.
+// `event.target.value as DecimalString` lets an unparseable string reach the
+// domain as if it were a validated `DecimalString`. This field keeps the raw
+// pt-BR text the user is typing and only calls `onChange` once it parses and
+// `schema` accepts it; anything else is marked `aria-invalid` and registered
+// with `FieldValidityProvider` so the form can refuse to submit.
 //
-// `raw` resyncs from `value` by comparing against `committedValue` during
-// render, the same prop-change pattern `NumberField` uses.
+// `raw` is resynced only when the incoming `value` differs from what the text
+// already means, so "0,50" is not rewritten as "0,5" under the cursor.
 interface DecimalStringSchema {
   safeParse: (value: unknown) => { success: boolean };
 }
@@ -35,39 +35,46 @@ export function DecimalField({
   value: DecimalString;
   onChange: (value: DecimalString) => void;
   ariaLabel: string;
-  // Every schema this accepts (openUnitIntervalSchema, leftOpenUnitIntervalSchema,
-  // positiveDecimalSchema, ...) is decimalStringSchema with a tighter regex, so a
-  // value it accepts is always a valid DecimalString too; re-parsing with
-  // decimalStringSchema below gets the properly branded type back without a cast.
+  // Every schema this accepts is decimalStringSchema with a tighter regex, so
+  // re-parsing with decimalStringSchema below gets the branded type back.
   schema?: DecimalStringSchema;
 }) {
   const id = useId();
-  const [raw, setRaw] = useState<string>(value);
+  const [raw, setRaw] = useState(() => formatDecimalInput(value));
   const [committedValue, setCommittedValue] = useState<DecimalString>(value);
 
   if (value !== committedValue) {
     setCommittedValue(value);
-    setRaw(value);
+    if (parseDecimalInput(raw) !== value) {
+      setRaw(formatDecimalInput(value));
+    }
   }
 
-  const valid = schema.safeParse(raw).success;
+  const parsed = parseDecimalInput(raw);
+  const valid = parsed !== null && schema.safeParse(parsed).success;
   useFieldValidityRegistration(id, valid);
 
   return (
     <div className="flex flex-col gap-1">
       <Input
+        inputMode="decimal"
         aria-label={ariaLabel}
         aria-invalid={!valid}
         value={raw}
         onChange={(event) => {
           const next = event.target.value;
           setRaw(next);
-          if (schema.safeParse(next).success) {
-            onChange(decimalStringSchema.parse(next));
+          const candidate = parseDecimalInput(next);
+          if (candidate !== null && schema.safeParse(candidate).success) {
+            onChange(decimalStringSchema.parse(candidate));
           }
         }}
       />
-      {!valid && <p className="text-destructive text-xs">{t.editor.fieldInvalid}</p>}
+      {!valid && (
+        <p className="text-destructive text-xs">
+          {usesDotAsDecimal(raw) ? t.editor.fieldUseComma : t.editor.fieldInvalid}
+        </p>
+      )}
     </div>
   );
 }

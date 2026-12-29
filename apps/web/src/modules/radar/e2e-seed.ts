@@ -103,6 +103,7 @@ async function seedOneUnderlying(db: Database, underlying: Ticker): Promise<Seed
     session: trading.date,
     asOf: new Date(at),
     reading: reading.value,
+    checks: { checked: 1, notEvaluable: [], unpriced: [] },
     matches: [
       {
         recipeId: FIXTURE_RECIPE_ID,
