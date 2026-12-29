@@ -50,7 +50,7 @@ export function radarStatus({
   const readRows = rows.filter((row) => row.read);
   const known = readRows.flatMap((row) => row.checks ?? []);
   const checked = known.reduce((sum, checks) => sum + checks.checked, 0);
-  if (known.length > 0 && checked === 0) {
+  if (known.length > 0 && checked === 0 && !readRows.some((row) => row.matched)) {
     return { kind: "not_checked", session, reason: "no_data" };
   }
   const held = readRows.filter((row) => row.matched || (row.checks?.unpriced.length ?? 0) > 0);

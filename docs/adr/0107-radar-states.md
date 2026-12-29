@@ -25,7 +25,7 @@ kept the matches alone, so nothing stored could tell them apart.
    the overdue closes of ADR-0073:
    1. no R: `not_checked` (unread) for S, or `not_run` when nothing was ever seeded;
    2. overdue closes: `not_checked` (unread) for S when S is later than R, else `late`;
-   3. no recipe checked in R while at least one reading has known checks: `not_checked`
+   3. no recipe checked in R and no match, while at least one reading has known checks: `not_checked`
       (no data);
    4. any match or unpriced entry in R: `found_unpriced`, counting assets;
    5. otherwise `nothing_found`, with the checks left out and the assets still pending. Unknown

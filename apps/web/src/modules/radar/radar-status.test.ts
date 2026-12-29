@@ -86,6 +86,16 @@ describe("radarStatus", () => {
     ).toEqual({ kind: "not_checked", session: R, reason: "no_data" });
   });
 
+  it("says an entry was found when a match predates the stored checks and no recipe was checked", () => {
+    expect(
+      radarStatus(
+        input({
+          read: { session: R, rows: [nothingChecked, row({ matched: true, checks: null })] },
+        }),
+      ),
+    ).toEqual({ kind: "found_unpriced", session: R, count: 1 });
+  });
+
   it("claims nothing was found only for rows from before the checks were stored", () => {
     expect(radarStatus(input({ read: { session: R, rows: [row({ checks: null })] } }))).toEqual({
       kind: "nothing_found",
