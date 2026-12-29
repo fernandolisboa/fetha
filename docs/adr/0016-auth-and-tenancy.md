@@ -276,8 +276,8 @@ Two Neon projects, one per environment class, the same shape Feudo settled on:
   `main` only, `concurrency: { group: migrate-production, cancel-in-progress: false }`, running
   `pnpm --filter @fetha/web run db:migrate` then `db:seed-structures`, both with
   `DATABASE_URL: secrets.DATABASE_URL_PRODUCTION` and `ALLOW_PRODUCTION_DATABASE=1`.
-  It is lean — install, migrate and seed, no build — because `apps/web/vercel.json`'s `buildCommand` no
-  longer runs a migration itself (`pnpm build` only); Vercel's own build must never be the thing
+  It is lean — install, migrate and seed, no build — because `apps/web/vercel.json`'s `buildCommand` runs
+  no migration itself (it only waits for one, addendum of 2026-12-29); Vercel's own build must never be the thing
   that mutates the production schema, since a build can run for a preview or be retried.
 - **No per-PR Neon branch.** This deviates from Feudo's stated preview-branch-per-PR plan in
   `CLAUDE.md`'s Stack section (updated alongside this ADR) for the same reason Feudo itself ended
@@ -285,11 +285,11 @@ Two Neon projects, one per environment class, the same shape Feudo settled on:
   schema every run, not from isolating it per PR.
 - **Every migration merged to `main` must be expand/contract, compatible with the previously
   deployed code.** `migrate-production.yml` (push to `main`) and Vercel's production deploy both
-  trigger off the same push and run concurrently, with no ordering guarantee between them: a
-  migration can apply before, during or after the new code goes live, and the _previous_ code
-  keeps serving traffic for however long the deploy takes either way. A migration on `main` may
-  therefore only add (a nullable or defaulted column, a new table, a new index) or keep an
-  existing shape queryable by code that does not yet know about the change; renaming or dropping a
+  trigger off the same push and run concurrently. Since the 2026-12-29 addendum below, the
+  production build does not go live before its migration is applied, but the _previous_ code
+  still serves traffic against the new schema until the new deployment takes over. A migration on
+  `main` may therefore only add (a nullable or defaulted column, a new table, a new index) or keep
+  an existing shape queryable by code that does not yet know about the change; renaming or dropping a
   column, tightening a constraint, or any other change the previous release cannot tolerate must
   be split into an expand release (ship the new shape, keep the old one working), a code release
   that stops using the old shape, and a contract release (drop the old shape) — never one
@@ -416,3 +416,43 @@ serverless runtime, the `VERCEL_PROTECTION_BYPASS` path in `playwright.config.ts
 production, unless someone runs the suite by hand against a preview (`e2e/README.md`). `scripts/wait-for-vercel-preview.mjs`
 is no longer called from any workflow; it is left in place, unused, rather than removed, since
 nothing about this change needed its deletion.
+
+## Addendum 2026-12-29: the production build waits for its migration (#532)
+
+Expand/contract protects the previous code from the new schema, not the new code from the old
+schema. Twice on 2026-12-29 the new code was live before its migration (about 9 minutes for PR
+#527, about 4.5 for PR #528), and pages failed in that window.
+
+**Decision.** `buildCommand` is now `pnpm build && node scripts/wait-for-production-migrations.mjs`.
+On `VERCEL_ENV=production` the script reads the newest `when` in `drizzle/meta/_journal.json` and
+polls `max(created_at)` in `drizzle.__drizzle_migrations`, read-only, every 5 seconds until the
+database is at or ahead of the repository. After 25 minutes it fails the build, so the previous
+deployment stays live. It runs after the build so that waiting overlaps building. Every other
+environment returns at once. The build still never migrates.
+
+**Cost.**
+
+- The build machine idles while the runner queue holds the migration, up to 25 minutes. That is
+  billed build time, and it occupies a build slot.
+- A build that reaches the limit needs a manual redeploy.
+- A commit whose migration fails leaves the old version live and also blocks every later deploy
+  until the migration is fixed, which is intended: each of them expects that schema.
+- A push without a migration adds about one query.
+- The catalog seed runs about a second after the migration and is not waited for, so a
+  catalog-only change keeps the old race.
+- The script depends on where drizzle-kit keeps its journal and its applied-migrations table; the
+  `integration` job runs it against a migrated database, so an upgrade that moves either fails
+  there first.
+- Promoting or rolling back to an existing deployment (Force Promote, Instant Rollback) builds
+  nothing, so the gate does not run.
+
+**Rejected.**
+
+- [Vercel Deployment Checks](https://vercel.com/docs/deployment-checks) on the
+  `migrate-production` job: needs a project setting and no secret, but holds every push, with a
+  migration or not, behind the runner queue, which took 0.5 to 10 minutes on 2026-12-29 and so
+  breaks the limit of one minute of delay for a push without a migration.
+- Auto-assignment of the production domain off, plus a job that calls promote: the promote job
+  sits behind the same runner queue on every push, so it breaks the same limit, and it needs a
+  Vercel token as a new GitHub secret.
+- Process only (a column ships one PR before the code that reads it): depends on discipline.

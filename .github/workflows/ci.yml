@@ -357,6 +357,14 @@ jobs:
       - name: Migrate the local database
         run: pnpm --filter @fetha/web run db:migrate
 
+      # The production build's own gate, against a real migrated database: a wrong table or journal
+      # path would otherwise first show as a production build that waits and fails (docs/adr/0016).
+      - name: Check that the production migration gate passes
+        timeout-minutes: 1
+        env:
+          VERCEL_ENV: production
+        run: node apps/web/scripts/wait-for-production-migrations.mjs
+
       - name: Seed the structure catalog
         run: pnpm --filter @fetha/web run db:seed-structures
 
