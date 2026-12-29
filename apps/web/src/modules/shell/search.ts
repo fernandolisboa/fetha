@@ -1,4 +1,5 @@
-import { sessionDateSchema, type DecimalString, type OptionRight } from "@fetha/contracts";
+import { decimalStringSchema, optionRightSchema, sessionDateSchema } from "@fetha/contracts";
+import { z } from "zod";
 
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -6,45 +7,35 @@ import { sessionDateToDisplayDate } from "@/modules/market-data/client";
 
 import { t } from "./strings";
 
-export interface InstrumentSearchHit {
-  ticker: string;
+const instrumentHitSchema = z.object({ ticker: z.string() });
+
+const optionSeriesHitSchema = z.object({
+  ticker: z.string(),
+  underlying: z.string(),
+  right: optionRightSchema,
+  strike: decimalStringSchema,
+  expiry: sessionDateSchema,
+});
+
+const strategyHitSchema = z.object({ id: z.string(), name: z.string() });
+
+function searchOutcomeSchema<Hit extends z.ZodType>(hit: Hit) {
+  return z.discriminatedUnion("status", [
+    z.object({ status: z.literal("ok"), results: z.array(hit) }),
+    z.object({ status: z.literal("error"), error: z.literal("rate_limited") }),
+  ]);
 }
 
-export interface OptionSeriesSearchHit {
-  ticker: string;
-  underlying: string;
-  right: OptionRight;
-  strike: DecimalString;
-  expiry: string;
-}
+export const searchOutcomesSchema = z.object({
+  instruments: searchOutcomeSchema(instrumentHitSchema),
+  optionSeries: searchOutcomeSchema(optionSeriesHitSchema),
+  strategies: searchOutcomeSchema(strategyHitSchema),
+});
 
-export interface StrategySearchHit {
-  id: string;
-  name: string;
-}
-
-type SearchOutcome<Hit> =
-  { status: "ok"; results: Hit[] } | { status: "error"; error: "rate_limited" };
-
-export type InstrumentSearchOutcome = SearchOutcome<InstrumentSearchHit>;
-export type OptionSeriesSearchOutcome = SearchOutcome<OptionSeriesSearchHit>;
-export type StrategySearchOutcome = SearchOutcome<StrategySearchHit>;
-
-export type InstrumentSearchFn = (input: { query: string }) => Promise<InstrumentSearchOutcome>;
-export type OptionSeriesSearchFn = (input: { query: string }) => Promise<OptionSeriesSearchOutcome>;
-export type StrategySearchFn = (input: { query: string }) => Promise<StrategySearchOutcome>;
-
-export interface SearchSources {
-  instruments: InstrumentSearchFn;
-  optionSeries: OptionSeriesSearchFn;
-  strategies: StrategySearchFn;
-}
-
-export interface SearchOutcomes {
-  instruments: InstrumentSearchOutcome;
-  optionSeries: OptionSeriesSearchOutcome;
-  strategies: StrategySearchOutcome;
-}
+export type InstrumentSearchHit = z.infer<typeof instrumentHitSchema>;
+export type OptionSeriesSearchHit = z.infer<typeof optionSeriesHitSchema>;
+export type StrategySearchHit = z.infer<typeof strategyHitSchema>;
+export type SearchOutcomes = z.infer<typeof searchOutcomesSchema>;
 
 export type MergedSearchOutcome =
   | {
@@ -56,7 +47,7 @@ export type MergedSearchOutcome =
     }
   | { kind: "rate_limited" };
 
-function resultsOf<Hit>(outcome: SearchOutcome<Hit>): Hit[] {
+function resultsOf<Hit>(outcome: { status: "ok"; results: Hit[] } | { status: "error" }): Hit[] {
   return outcome.status === "ok" ? outcome.results : [];
 }
 
@@ -108,7 +99,7 @@ export function matchForexModule(query: string, pairs: readonly string[]): Modul
 }
 
 export function optionSeriesSummary(hit: OptionSeriesSearchHit): string {
-  const expiry = formatDate(sessionDateToDisplayDate(sessionDateSchema.parse(hit.expiry)));
+  const expiry = formatDate(sessionDateToDisplayDate(hit.expiry));
   return [hit.underlying, t.search.optionRight[hit.right], formatDecimal(hit.strike), expiry].join(
     " · ",
   );

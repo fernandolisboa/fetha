@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
-import { loadChatPanelAction, openChatConversationAction } from "../actions";
 import { effortSnapshot, setEffort, subscribeToEffort } from "../effort-setting";
 import { followExchange } from "../follow";
-import { initialPanelState, panelReducer, panelView } from "../panel-state";
+import { createPanelLoads } from "../panel-loads";
+import { initialPanelState, panelReducer, panelView, type PanelEvent } from "../panel-state";
+import { fetchChatConversation, fetchChatPanel } from "../read-chat";
 import { askChatQuestion, readChatStream } from "../stream-reader";
 import { DEFAULT_CHAT_EFFORT, type ChatSubject } from "../types";
 import { takeOverPanel } from "./open-panel";
@@ -39,13 +40,16 @@ export function useChat(screen: ChatSubject) {
     };
   }, []);
 
-  async function load() {
-    try {
-      dispatch({ type: "panel_loaded", data: await loadChatPanelAction() });
-    } catch {
-      dispatch({ type: "panel_failed" });
-    }
-  }
+  const [loads] = useState(() => createPanelLoads(fetchChatPanel, dispatch));
+  const { load } = loads;
+
+  const change = useCallback(
+    (event: PanelEvent) => {
+      dispatch(event);
+      if (event.type === "renamed" || event.type === "deleted") void loads.restartPending();
+    },
+    [loads],
+  );
 
   function onOpenChange(next: boolean) {
     setOpen(next);
@@ -62,7 +66,7 @@ export function useChat(screen: ChatSubject) {
     dispatch({ type: "following", exchangeId });
     const result = await followExchange(
       { conversationId, exchangeId, immediately },
-      { open: openChatConversationAction, wait, alive: () => mounted.current },
+      { open: fetchChatConversation, wait, alive: () => mounted.current },
     );
     following.current.delete(exchangeId);
     switch (result.kind) {
@@ -147,7 +151,7 @@ export function useChat(screen: ChatSubject) {
   async function openConversation(id: string) {
     dispatch({ type: "conversation_opening", id });
     try {
-      const result = await openChatConversationAction(id);
+      const result = await fetchChatConversation(id);
       if (result.status !== "ok") {
         dispatch({ type: "conversation_open_failed", id, code: "not_found" });
         void load();
@@ -167,7 +171,7 @@ export function useChat(screen: ChatSubject) {
     open,
     superseded,
     onOpenChange,
-    dispatch,
+    dispatch: change,
     effort,
     setEffort,
     send,
