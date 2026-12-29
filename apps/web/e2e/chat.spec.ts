@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./tour";
 
-import { ownerStorageState } from "./helpers";
+import { ownerStorageState, registerAndSignIn } from "./helpers";
 
 // CI answers the chat with a scripted model (`E2E_CHAT_REPLAY`), which reads the underlying with
 // the real tool, so the figures below are the ingested ones and pass the real figure check. It
@@ -261,5 +261,45 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Excluir", exact: true }).click();
     await panel.getByRole("button", { name: "Fechar" }).click();
     await expect(panel).toBeHidden();
+  });
+});
+
+test.describe("while a Server Action is still running", () => {
+  // A new account, so the asset page offers the watchlist button; page.route does not see
+  // requests a service worker answers.
+  test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
+
+  test("the panel loads, answers and reopens a conversation", async ({
+    page,
+    baseURL,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+    await page.goto(`/ativos/${TICKER}`);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/*", async (route) => {
+      if (route.request().headers()["next-action"] !== undefined) await held;
+      await route.continue();
+    });
+    const action = page.waitForRequest((sent) => sent.headers()["next-action"] !== undefined);
+    // Not by role: the open panel may hide the page from the accessibility tree.
+    const add = page.locator("button", { hasText: "Adicionar à watchlist" });
+    await add.click();
+    await action;
+
+    const panel = await openChat(page);
+    const question = `Como está ${TICKER} com uma ação pendente`;
+    await expect(await ask(panel, question)).toContainText(QUOTE);
+
+    await panel.getByRole("button", { name: "Conversas anteriores" }).click();
+    await page.getByRole("button", { name: new RegExp(`^${question}`) }).click();
+    await expect(panel.getByRole("heading", { name: question })).toBeVisible();
+    await expect(panel.getByRole("log")).toContainText(QUOTE);
+    await expect(add).toBeDisabled();
+    release();
   });
 });

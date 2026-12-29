@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { AccountMenu } from "./account-menu";
 import { CommandSearch } from "./command-search";
 import { MarketBar, type IbovMarketBarQuote, type UsdBrlMarketBarQuote } from "./market-bar";
-import type { SearchSources } from "../search";
 import { t } from "../strings";
 
 // `navigation` is the Studio layout's destination tabs (ADR-0069): with them
@@ -11,14 +10,12 @@ import { t } from "../strings";
 // for the phone shell both layouts share.
 export function Header({
   email,
-  search,
   forexPairs,
   usdBrl,
   ibov,
   navigation,
 }: {
   email: string;
-  search: SearchSources;
   forexPairs: readonly string[];
   usdBrl: UsdBrlMarketBarQuote | null;
   ibov: IbovMarketBarQuote | null;
@@ -33,10 +30,10 @@ export function Header({
       {navigation}
       {navigation ? (
         <span className="flex min-w-0 shrink md:ml-auto">
-          <CommandSearch search={search} forexPairs={forexPairs} />
+          <CommandSearch forexPairs={forexPairs} />
         </span>
       ) : (
-        <CommandSearch search={search} forexPairs={forexPairs} />
+        <CommandSearch forexPairs={forexPairs} />
       )}
       <span className={navigation ? "contents md:hidden" : "contents"}>
         <MarketBar usdBrl={usdBrl} ibov={ibov} />

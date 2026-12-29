@@ -18,6 +18,8 @@ vi.mock("next/server", async (importOriginal) => ({
   after: (work: Promise<unknown>) => background.push(work),
 }));
 
+import { GET as getConversation } from "@/app/api/chat/conversations/[id]/route";
+import { GET as getPanel } from "@/app/api/chat/panel/route";
 import { POST } from "@/app/api/chat/questions/route";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
@@ -35,12 +37,7 @@ import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-re
 import { candles, ingestionRuns } from "@/modules/market-data/schema";
 import { OperationsRepository } from "@/modules/portfolio";
 
-import {
-  deleteChatConversationAction,
-  loadChatPanelAction,
-  openChatConversationAction,
-  renameChatConversationAction,
-} from "./actions";
+import { deleteChatConversationAction, renameChatConversationAction } from "./actions";
 import { ChatRepository } from "./chat-repository";
 import { chatExchanges } from "./schema";
 import type { AskChatBody, ChatStreamEvent } from "./types";
@@ -175,6 +172,17 @@ function post(body: unknown, headers: Record<string, string> = {}): Promise<Resp
   );
 }
 
+function readPanel(headers: Record<string, string> = {}): Promise<Response> {
+  return getPanel(new Request("http://localhost:3000/api/chat/panel", { headers }));
+}
+
+function readConversation(id: string, headers: Record<string, string> = {}): Promise<Response> {
+  return getConversation(
+    new Request(`http://localhost:3000/api/chat/conversations/${id}`, { headers }),
+    { params: Promise.resolve({ id }) },
+  );
+}
+
 function body(overrides: Partial<AskChatBody> = {}): AskChatBody {
   return {
     conversationId: null,
@@ -239,16 +247,20 @@ describe("POST /api/chat/questions", () => {
     expect(replay).toContain("Como fechou?");
     expect(replay).toContain("facts_read");
 
-    const panel = await loadChatPanelAction();
-    expect(panel).toMatchObject({
+    const panel = await readPanel();
+    expect(panel.headers.get("cache-control")).toBe("no-store");
+    await expect(panel.json()).resolves.toMatchObject({
       status: "ready",
       defaultModelId: "anthropic:sonnet",
       quota: { used: 2, cap: 300 },
       conversations: [{ id: accepted.conversation.id, title: "Como fechou?" }],
     });
-    await expect(openChatConversationAction(accepted.conversation.id)).resolves.toMatchObject({
-      status: "ok",
-      conversation: { modelOptionId: "anthropic:sonnet", exchanges: [{}, {}] },
+    const opened = await readConversation(accepted.conversation.id);
+    expect(opened.status).toBe(200);
+    expect(opened.headers.get("cache-control")).toBe("no-store");
+    await expect(opened.json()).resolves.toMatchObject({
+      modelOptionId: "anthropic:sonnet",
+      exchanges: [{}, {}],
     });
     await expect(
       renameChatConversationAction(accepted.conversation.id, "  Novo nome "),
@@ -259,9 +271,8 @@ describe("POST /api/chat/questions", () => {
 
     const owner = currentHeaders;
     await signedInUser();
-    await expect(openChatConversationAction(accepted.conversation.id)).resolves.toEqual({
-      status: "not_found",
-    });
+    expect((await readConversation(accepted.conversation.id)).status).toBe(404);
+    await expect((await readPanel()).json()).resolves.toMatchObject({ conversations: [] });
     await expect(renameChatConversationAction(accepted.conversation.id, "x")).resolves.toEqual({
       status: "not_found",
     });
@@ -276,6 +287,17 @@ describe("POST /api/chat/questions", () => {
     await expect(deleteChatConversationAction(accepted.conversation.id)).resolves.toEqual({
       status: "ok",
     });
+  });
+
+  it("refuses the reads without a session, from another site or for a malformed id", async () => {
+    expect((await readPanel()).status).toBe(401);
+    expect((await readConversation(crypto.randomUUID())).status).toBe(401);
+    await signedInUser();
+    const crossSite = { "sec-fetch-site": "cross-site" };
+    expect((await readPanel(crossSite)).status).toBe(403);
+    expect((await readConversation(crypto.randomUUID(), crossSite)).status).toBe(403);
+    expect((await readConversation("not-a-uuid")).status).toBe(404);
+    expect((await readConversation(crypto.randomUUID())).status).toBe(404);
   });
 
   it("answers a bare 500 and never logs the question when the start fails", async () => {

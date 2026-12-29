@@ -4,6 +4,7 @@ export {
   searchInstrumentsAction,
   type WatchlistActionResult,
 } from "./actions";
+export { searchInstrumentsForUser } from "./search";
 export { AddInstrumentCombobox } from "./components/add-instrument-combobox";
 export { RemoveFromWatchlistButton } from "./components/remove-from-watchlist-button";
 export {

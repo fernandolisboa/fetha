@@ -125,6 +125,36 @@ test.describe("menu feedback", () => {
   });
 });
 
+test.describe("while a Server Action is still running", () => {
+  // page.route does not see requests a service worker answers.
+  test.use({ serviceWorkers: "block" });
+
+  test("Ctrl K still returns results", async ({ page, baseURL, request }) => {
+    await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/*", async (route) => {
+      if (route.request().headers()["next-action"] !== undefined) await held;
+      await route.continue();
+    });
+    await page.goto("/estrategias/nova");
+    await page.getByLabel("Nome").fill("Ação demorada");
+    await page.getByRole("combobox", { name: "Estrutura" }).click();
+    await page.getByRole("option", { name: "Compra de ação", exact: true }).click();
+    const action = page.waitForRequest((sent) => sent.headers()["next-action"] !== undefined);
+    await page.getByRole("button", { name: "Criar estratégia" }).click();
+    await action;
+
+    await page.getByRole("button", { name: "Buscar ativo, série ou estratégia" }).click();
+    await page.getByPlaceholder("Buscar ativo, série ou estratégia").fill("PETR");
+    await expect(page.getByRole("option", { name: "PETR4", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/estrategias\/nova$/);
+    release();
+  });
+});
+
 test("empty Sinais, Estratégias and Diário keep their heading and offer a next step", async ({
   page,
   baseURL,

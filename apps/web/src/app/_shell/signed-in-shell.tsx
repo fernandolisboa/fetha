@@ -7,7 +7,6 @@ import {
   ibovespa,
   latestCandle,
   latestExchangeRate,
-  searchOptionSeriesAction,
   type ExchangeRateRow,
   type CandleRow,
 } from "@/modules/market-data";
@@ -16,8 +15,7 @@ import { TourProvider } from "@/modules/help";
 import { getMyDeclaredCapital } from "@/modules/portfolio";
 import { getPreferences } from "@/modules/preferences";
 import { AppShell, ShellRefresher } from "@/modules/shell";
-import { getMyUnreadSignalCount, searchMyStrategiesAction } from "@/modules/strategies";
-import { searchInstrumentsAction } from "@/modules/watchlist";
+import { getMyUnreadSignalCount } from "@/modules/strategies";
 
 export async function SignedInShell({
   user,
@@ -60,11 +58,6 @@ export async function SignedInShell({
         preferences={preferences}
         unreadSignalCount={unreadSignalCount}
         declaredCapital={declaredCapital}
-        search={{
-          instruments: searchInstrumentsAction,
-          optionSeries: searchOptionSeriesAction,
-          strategies: searchMyStrategiesAction,
-        }}
         forex={{ entry: forex.keySaved, pairs: forex.pairs }}
         usdBrl={usdBrl}
         ibov={ibov}

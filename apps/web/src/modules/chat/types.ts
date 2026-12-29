@@ -160,6 +160,9 @@ export type ChatPanelData = {
   | { status: "own_key_unreadable" }
 );
 
+export type OpenChatConversationResult =
+  { status: "ok"; conversation: ChatConversation } | { status: "not_found" };
+
 // Why a question was not even asked: nothing stored, nothing billed.
 export const chatRefusalCodes = [
   "unauthenticated",
