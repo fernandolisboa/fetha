@@ -1,6 +1,6 @@
 import type { Centavos, DecimalString } from "@fetha/contracts";
 
-import { formatBRL } from "@/lib/format/brl";
+import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 import { cn } from "@/lib/utils";
 
@@ -37,13 +37,6 @@ function moneyOrUnbounded(value: Centavos | "unbounded"): string {
   return value === "unbounded" ? t.builder.statBlocks.unbounded : formatBRL(value);
 }
 
-// DESIGN.md's money convention: a credit (money received, positive net
-// premium) is prefixed "+ R$"; a debit already reads negative through
-// `formatBRL`'s own minus sign.
-function formatNetPremium(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
-}
-
 export function StatBlocks({
   netPremium,
   maxLoss,
@@ -57,7 +50,7 @@ export function StatBlocks({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <StatBlock label={t.builder.statBlocks.netPremium} value={formatNetPremium(netPremium)} />
+      <StatBlock label={t.builder.statBlocks.netPremium} value={formatSignedBRL(netPremium)} />
       <StatBlock label={t.builder.statBlocks.maxLoss} value={moneyOrUnbounded(maxLoss)} />
       <StatBlock label={t.builder.statBlocks.maxGain} value={moneyOrUnbounded(maxGain)} />
       <StatBlock

@@ -156,3 +156,8 @@ the other nine. Item 3's table is corrected and extended:
 
 Every recipe has option legs, so its backtest, and the check made before copying it, start no earlier
 than the first stored option price (ADR-0017 addendum on the daily candles since 2024-01-02).
+
+## Addendum: the run starts by itself (2026-12-29, #516)
+
+Every unfinished run now starts when its report page opens (ADR-0107), so the redirect of
+decision 5 no longer carries `?executar=1`.

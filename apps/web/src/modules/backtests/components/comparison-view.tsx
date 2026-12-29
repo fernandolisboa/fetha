@@ -7,12 +7,13 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { formatBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
 import { alignWindows, cumulativeReturns, returnTone, type ComparedRun } from "../comparison";
+import { formatDrawdown } from "../report";
 import { t } from "../strings";
 import { ComparisonChart } from "./comparison-chart";
 import { limitModeLabel } from "./report-panel";
@@ -37,9 +38,9 @@ function decimalOrDash(value: BacktestMetrics["sharpe"]): string {
 }
 
 const metricRows: { label: string; render: (m: BacktestMetrics) => ReactNode }[] = [
-  { label: t.report.metrics.totalReturn, render: (m) => formatPercent(m.totalReturn) },
-  { label: t.report.metrics.cagr, render: (m) => percentOrDash(m.cagr) },
-  { label: t.report.metrics.maxDrawdown, render: (m) => formatPercent(m.maxDrawdown) },
+  { label: t.report.metrics.totalReturn, render: (m) => formatSignedPercent(m.totalReturn) },
+  { label: t.report.metrics.cagr, render: (m) => (m.cagr ? formatSignedPercent(m.cagr) : "—") },
+  { label: t.report.metrics.maxDrawdown, render: (m) => formatDrawdown(m.maxDrawdown) },
   { label: t.report.metrics.sharpe, render: (m) => decimalOrDash(m.sharpe) },
   { label: t.report.metrics.winRate, render: (m) => percentOrDash(m.winRate) },
   { label: t.report.metrics.profitFactor, render: (m) => decimalOrDash(m.profitFactor) },
@@ -203,7 +204,7 @@ export function ComparisonView({ runs }: { runs: ComparedRun[] }) {
                         : "text-muted-foreground",
                     )}
                   >
-                    {cell ? formatPercent(cell.metrics.totalReturn) : "—"}
+                    {cell ? formatSignedPercent(cell.metrics.totalReturn) : "—"}
                   </td>
                 ))}
               </tr>

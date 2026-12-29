@@ -10,6 +10,7 @@ import {
   compareHref,
   getMyBacktestRunsForStrategy,
   isActiveRun,
+  runStatusLabel,
   t as backtestsStrings,
 } from "@/modules/backtests";
 import { DiscardRunButton } from "@/modules/backtests/client";
@@ -142,6 +143,9 @@ export default async function EditStrategyPage({ params }: { params: Promise<{ i
                       <span className="text-muted-foreground text-xs">
                         ({formatDate(run.createdAt)})
                       </span>
+                      {runStatusLabel(run) ? (
+                        <span className="text-muted-foreground text-xs">{runStatusLabel(run)}</span>
+                      ) : null}
                       {isActiveRun(run) ? (
                         <DiscardRunButton runId={run.id} runLabel={periodLabel(run.period)} />
                       ) : null}

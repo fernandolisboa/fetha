@@ -7,6 +7,11 @@ export function formatBRL(centavos: Centavos): string {
   return formatMinorUnits("R$", centavos);
 }
 
+// A gain or credit carries "+ "; a loss already carries formatBRL's minus.
+export function formatSignedBRL(value: Centavos): string {
+  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
+}
+
 const COMPACT_UNITS = [
   { size: new Decimal(1e9), suffix: " bi" },
   { size: new Decimal(1e6), suffix: " mi" },

@@ -20,6 +20,7 @@ import {
 import { parseCentavosInput } from "@/lib/format/parse-money";
 
 import { createBacktestRunAction } from "../actions";
+import { createRunErrorMessage, createRunFieldsMessage } from "../create-run-errors";
 import {
   costModelPresetIds,
   DEFAULT_WALK_FORWARD_WINDOW,
@@ -63,8 +64,14 @@ export function CreateRunForm({
     setError(null);
     setTooManyActive(false);
     const capitalCentavos = parseCentavosInput(capital);
-    if (universe.length === 0 || !from || !to || capitalCentavos === null) {
-      setError(capitalCentavos === null ? t.create.invalidCapital : t.create.error);
+    const fieldsMessage = createRunFieldsMessage({
+      universeSize: universe.length,
+      from,
+      to,
+      capitalValid: capitalCentavos !== null,
+    });
+    if (fieldsMessage !== null || capitalCentavos === null) {
+      setError(fieldsMessage ?? t.create.invalidCapital);
       return;
     }
     setPending(true);
@@ -84,24 +91,14 @@ export function CreateRunForm({
           costModel,
           walkForwardWindowSessions: windowSessions,
         });
-        if (result.error === "no_risk_profile") {
-          setError(t.create.noRiskProfile);
-        } else if (result.error === "too_many_active") {
-          setError(t.tooManyActive);
-          setTooManyActive(true);
-        } else if (result.error === "archived") {
-          setError(t.create.archived);
-        } else if (result.error === "index_in_universe") {
-          setError(t.create.indexInUniverse);
-        } else {
-          setError(t.create.error);
-        }
+        setError(createRunErrorMessage(result.error));
+        setTooManyActive(result.error === "too_many_active");
         setPending(false);
       } catch (submitError) {
         if (submitError instanceof Error && submitError.message.includes("NEXT_REDIRECT")) {
           throw submitError;
         }
-        setError(t.create.error);
+        setError(t.create.unreachable);
         setPending(false);
       }
     });

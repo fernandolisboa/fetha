@@ -406,6 +406,30 @@ describe("runBacktestChunk", () => {
     expect(status).toBe("complete");
   });
 
+  it("restarts from the first session in one inner step when the checkpoint no longer matches", async () => {
+    const db = getDb();
+    const setup = await setUp();
+    const repository = new BacktestRunRepository(db, setup.testUser);
+    const run = await repository.create(runConfig(setup));
+    await runBacktestChunk(db, setup.testUser, run.id, { maxSessions: 10 });
+    const saved = await repository.findMine(run.id);
+    if (!saved.checkpoint) throw new Error("expected a checkpoint");
+    await db
+      .update(backtestRuns)
+      .set({ checkpoint: { ...saved.checkpoint, engineVersion: "0.0.0-older" } })
+      .where(eq(backtestRuns.id, run.id));
+
+    const outcome = await runBacktestChunk(db, setup.testUser, run.id, {
+      innerStepSessions: 5,
+      wallClockBudgetMs: 0,
+    });
+
+    if (outcome.status !== "paused") {
+      throw new Error(`expected "paused", got "${outcome.status}"`);
+    }
+    expect(outcome.sessionsDone).toBe(5);
+  });
+
   it("fails the run with no_market_data instead of throwing when loadMarketView reports the period unavailable", async () => {
     const db = getDb();
     const setup = await setUp();

@@ -27,6 +27,7 @@ import {
   type StrategyActionResult,
 } from "../actions";
 import { catalogDefaults } from "../catalog";
+import { missingExitWarning } from "../exit-warning";
 import { t } from "../strings";
 import { AdjustmentRow } from "./adjustment-row";
 import { fromEditableEntry, toEditableEntry, type EditableEntry } from "./compare-conditions";
@@ -79,6 +80,8 @@ export function StrategyEditorForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [anyFieldInvalid, setAnyFieldInvalid] = useState(false);
+
+  const exitWarning = missingExitWarning({ exitRules: exit.length, strikes: strikes.length });
 
   function buildDefinition(): StrategyDefinition {
     return {
@@ -248,6 +251,11 @@ export function StrategyEditorForm({
             </Panel>
 
             <Panel title={t.editor.exit.title}>
+              {exitWarning ? (
+                <p role="status" className="text-warning text-xs">
+                  {exitWarning}
+                </p>
+              ) : null}
               {exit.map((rule, index) => (
                 <ExitRuleRow
                   key={index}
@@ -311,7 +319,7 @@ export function StrategyEditorForm({
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={submit} disabled={pending || anyFieldInvalid}>
             {strategyId ? t.editor.submit.save : t.editor.submit.create}
           </Button>
@@ -324,6 +332,9 @@ export function StrategyEditorForm({
           >
             {t.editor.cancel}
           </Button>
+          {exitWarning ? (
+            <p className="text-warning text-xs">{t.editor.exit.missingShort}</p>
+          ) : null}
         </div>
       </div>
     </FieldValidityProvider>

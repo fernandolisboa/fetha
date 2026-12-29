@@ -10,12 +10,12 @@ import {
 } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
-import type { CashDistributionRecord } from "@/modules/market-data";
+import { cdiBenchmark, cdiRateAt, type CashDistributionRecord } from "@/modules/market-data";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
-import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
+import { drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
@@ -103,22 +103,6 @@ function previousSessions(calendar: readonly TradingSession[]): Map<string, Trad
     if (previous) previousOf.set(session.date, previous);
   });
   return previousOf;
-}
-
-// The rate that accrues into `session` is the one dated the session before, which SGS publishes
-// by `session`'s close. Any other visible point would carry a stale rate, so none is used.
-function cdiRateAt(
-  view: MarketView,
-  session: TradingSession,
-  previous: TradingSession | undefined,
-): DecimalString | null {
-  let latest: MarketView["macro"][number] | null = null;
-  for (const point of view.macro) {
-    if (point.series !== "cdi" || point.date !== previous?.date) continue;
-    if (!isAtOrBefore(point.asOf, session.close)) continue;
-    if (latest === null || !isAtOrBefore(point.asOf, latest.asOf)) latest = point;
-  }
-  return latest?.annualRate ?? null;
 }
 
 function expiredBy(calendar: readonly TradingSession[], at: TradingSession) {
@@ -250,7 +234,7 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   const previousOf = previousSessions(view.calendar);
   const cdi = cdiBenchmark(
     start,
-    marks.map((mark) => cdiRateAt(view, mark.session, previousOf.get(mark.session.date))),
+    marks.map((mark) => cdiRateAt(view.macro, mark.session, previousOf.get(mark.session.date))),
   );
   const ibov = ibovBenchmark(
     start,

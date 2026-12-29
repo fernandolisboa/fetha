@@ -22,6 +22,12 @@ export function formatPercent(fraction: DecimalString): string {
   return `${sign}${formatted}%`;
 }
 
+// "+2,08%", "−1,5%", "0%": the sign follows the rounded value, as formatPercent's does.
+export function formatSignedPercent(fraction: DecimalString): string {
+  const formatted = formatPercent(fraction);
+  return formatted.startsWith(MINUS_SIGN) || formatted === "0%" ? formatted : `+${formatted}`;
+}
+
 // Seeds an editable percent input from a stored fraction without the
 // two-decimal rounding `formatPercent` applies for display, so re-opening
 // the risk profile form never silently narrows a declared limit

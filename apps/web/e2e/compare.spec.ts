@@ -21,8 +21,9 @@ async function runBacktestOfLatestVersion(page: Page, strategyUrl: string): Prom
   await page.getByLabel("Até", { exact: true }).fill(TO_SESSION);
   await page.getByRole("button", { name: "Rodar backtest" }).click();
   await expect(page).toHaveURL(/\/backtests\/(?!novo$)[^/]+$/);
-  await page.getByRole("button", { name: /Executar|Continuar/ }).click();
-  await expect(page.getByText("Janelas de walk-forward")).toBeVisible();
+  await expect(page.getByText("Resultado por janela (walk-forward)")).toBeVisible({
+    timeout: 60_000,
+  });
 }
 
 test("compare the backtests of two versions of a strategy", async ({ page, baseURL, request }) => {

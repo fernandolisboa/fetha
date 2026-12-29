@@ -241,8 +241,13 @@ the engine's expiry samples and never prints an interpolated value, adding "Hoje
 the expiry line and, when drawn, the T+0 line ("Resultado hoje"); away from the builder
 (suggestion cards) it also names the spot and the break-even mark. Pricing stored before the T+0
 curve existed draws the expiry line alone.
-Equity curve in `--chart-stroke` with drawdown as a `--down` area below; distribution of returns
-as `--surface-2` bars with the zero bin marked. Greeks by their tokens, never by `--up`/`--down`.
+Backtest equity curve: 260px, the y scale fitted to what is drawn (never forced to zero, no area
+fill), equity in `--chart-stroke`, the CDI over the same sessions thin in `--series-2`, the initial
+capital as a dashed `--muted` line with its label, a legend above and a readout per session by
+pointer or arrow keys; drawdown is a `--down` area in its own panel. Distribution of returns: one
+bar per readable bin (12 to 40, zero always an edge), losses `--down` and gains `--up`, unchanged
+sessions left out and counted in a sentence, extreme ones gathered in a capped end bar. The paper
+portfolio's curve keeps drawdown below it. Greeks by their tokens, never by `--up`/`--down`.
 Risk bands: within limit `--up`, near limit (≥ 80%) `--warning`, breach `--down`. Grid recessive
 (`--line-soft`), axis labels `--muted` 11px mono, direct labels only for extremes and break-evens.
 Never dual axes, never pie charts.
@@ -324,8 +329,11 @@ ChartNoticeList (watchlist tab: ticker, sentence, `nova` chip, muted verdict in 
 rows, the rest behind a Collapsible whose trigger turns into "Ver menos"; a line counts the tickers
 not read yet), ClosingChainPanel (asset page side column: month chips, then call price, strike and put
 price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
-trade), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
-declared limits), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
+trade), BacktestReport (equity with CDI, drawdown beside distribution at the same height,
+result per walk-forward window, operations (one still open at the end says so instead of a closing
+date), missed entries and limit breaches (one short panel when both are empty); the 320px side
+column has one metric per row, label and a plain sentence at left and value at right, total return
+and the CDI first, then notes and how to read the result; gains carry "+", the max fall its "−"), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),

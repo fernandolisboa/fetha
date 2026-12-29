@@ -211,7 +211,10 @@ const en = {
       kind: "Method",
       kinds: { delta: "Delta", moneyness: "Moneyness", nearest: "Nearest" },
       delta: { target: "Target delta" },
-      moneyness: { percent: "Moneyness (%)" },
+      moneyness: {
+        percent: "Moneyness",
+        hint: "0,05 = a strike 5% above the share price. -0,05 = 5% below.",
+      },
       nearest: { price: "Reference price" },
     },
     expiry: {
@@ -225,6 +228,8 @@ const en = {
       fraction: "Fraction",
       fixed_fractional: "Fixed fractional",
       fixed_risk: "Fixed risk",
+      fixed_fractionalHint: "0,1 = use up to 10% of the capital in each operation.",
+      fixed_riskHint: "0,1 = risk up to 10% of the capital in each operation.",
     },
     exit: {
       title: "Exit rules",
@@ -238,6 +243,16 @@ const en = {
       fractionOfPremium: "Fraction of the premium",
       multipleOfMaxLoss: "Multiple of the max loss",
       businessDays: "Business days",
+      fractionOfPremiumHint:
+        "0,5 = exit when the gain reaches 50% of what was paid or received to open.",
+      multipleOfMaxLossHint: "0,5 = exit when the loss reaches half of the operation's max loss.",
+      missing: {
+        options:
+          "No exit rule. Options run to expiry and no rule closes the operation before that. Add a rule to exit earlier.",
+        stock:
+          "No exit rule. The shares stay bought until the backtest period ends, so the win rate stays empty. Add a rule to exit.",
+      },
+      missingShort: "No exit rule. See the warning under Exit rules.",
       readOnlyNotice:
         "This exit condition combines and/or/not in a way the editor cannot show as rows yet. It is kept unchanged.",
     },
@@ -250,8 +265,10 @@ const en = {
     },
     submit: { create: "Create strategy", save: "Save new version" },
     cancel: "Cancel",
+    openStrategy: "Open the strategy to add a rule",
     invalid: "Some fields are invalid. Review the values before saving.",
     fieldInvalid: "Invalid value",
+    fieldUseComma: "Use a comma for decimals, for example 0,2.",
     fieldAboveMax: (max: number) => `At most ${new Intl.NumberFormat("en-US").format(max)}`,
     errors: {
       invalid: "Some fields are invalid. Review the values before saving.",
@@ -426,7 +443,10 @@ const ptBR = {
       kind: "Método",
       kinds: { delta: "Delta", moneyness: "Moneyness", nearest: "Mais próximo" },
       delta: { target: "Delta alvo" },
-      moneyness: { percent: "Moneyness (%)" },
+      moneyness: {
+        percent: "Moneyness",
+        hint: "0,05 = strike 5% acima do preço da ação. -0,05 = 5% abaixo.",
+      },
       nearest: { price: "Preço de referência" },
     },
     expiry: {
@@ -440,6 +460,8 @@ const ptBR = {
       fraction: "Fração",
       fixed_fractional: "Fração fixa",
       fixed_risk: "Risco fixo",
+      fixed_fractionalHint: "0,1 = usar até 10% do capital em cada operação.",
+      fixed_riskHint: "0,1 = arriscar até 10% do capital em cada operação.",
     },
     exit: {
       title: "Regras de saída",
@@ -453,6 +475,17 @@ const ptBR = {
       fractionOfPremium: "Fração do prêmio",
       multipleOfMaxLoss: "Múltiplo da perda máxima",
       businessDays: "Dias úteis",
+      fractionOfPremiumHint:
+        "0,5 = sair quando o ganho chegar a 50% do que você pagou ou recebeu ao abrir.",
+      multipleOfMaxLossHint:
+        "0,5 = sair quando a perda chegar à metade da perda máxima da operação.",
+      missing: {
+        options:
+          "Sem regra de saída. As opções vão até o vencimento e nenhuma regra encerra a operação antes. Adicione uma regra para sair antes.",
+        stock:
+          "Sem regra de saída. A ação comprada fica até o fim do período do backtest, e a taxa de acerto fica vazia. Adicione uma regra para sair.",
+      },
+      missingShort: "Sem regra de saída. Veja o aviso em Regras de saída.",
       readOnlyNotice:
         "Essa condição de saída combina e/ou/não de um jeito que o editor ainda não consegue mostrar em linhas. Ela é mantida sem alteração.",
     },
@@ -465,8 +498,10 @@ const ptBR = {
     },
     submit: { create: "Criar estratégia", save: "Salvar nova versão" },
     cancel: "Cancelar",
+    openStrategy: "Abrir a estratégia e criar uma regra",
     invalid: "Alguns campos estão inválidos. Revise os valores antes de salvar.",
     fieldInvalid: "Valor inválido",
+    fieldUseComma: "Use vírgula para decimais, por exemplo 0,2.",
     fieldAboveMax: (max: number) => `No máximo ${new Intl.NumberFormat("pt-BR").format(max)}`,
     errors: {
       invalid: "Alguns campos estão inválidos. Revise os valores antes de salvar.",

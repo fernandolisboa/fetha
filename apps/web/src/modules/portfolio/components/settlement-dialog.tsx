@@ -24,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatBRL } from "@/lib/format/brl";
+import { formatSignedBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatQuantity } from "@/lib/format/quantity";
 
@@ -65,14 +65,6 @@ interface Choice {
 }
 
 const labels = t.dashboard.settlements;
-
-// DESIGN.md's money convention: a credit (money received, positive signed
-// cash flow) is prefixed "+ R$"; a debit already reads negative through
-// `formatBRL`'s own minus sign. `signedMoney` and `formatNetPremium` apply the
-// same convention to net premium elsewhere in the dashboard.
-function formatSignedBRL(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
-}
 
 // ADR-0062: an ITM cash-settled leg's cash flow is never zero, so "expired worthless" is never a
 // legitimate choice for it. The trigger's labels and the listed options come from this one list.

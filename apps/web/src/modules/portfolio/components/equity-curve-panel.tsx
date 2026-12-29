@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Centavos } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorNotice } from "@/components/error-notice";
-import { formatBRL } from "@/lib/format/brl";
+import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatPercent } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
@@ -40,10 +39,6 @@ function errorText(state: Exclude<LoadState, { kind: "loading" } | { kind: "ok" 
     case "failed":
       return labels.errors.other;
   }
-}
-
-function signedMoney(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
 }
 
 function tone(value: number): string | undefined {
@@ -172,7 +167,7 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
               className="font-mono text-[18px] tabular-nums"
               style={{ color: tone(summary.last.pnl) }}
             >
-              {signedMoney(summary.last.pnl)}
+              {formatSignedBRL(summary.last.pnl)}
             </p>
             {summary.pnlReturn && (
               <p className="text-muted-foreground font-mono text-[12px] tabular-nums">

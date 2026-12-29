@@ -1,9 +1,15 @@
 import { cache } from "react";
+import type { Centavos } from "@fetha/contracts";
+import type { BacktestRun } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { forCurrentUser } from "@/modules/auth";
-import { sessionDateToDisplayDate } from "@/modules/market-data";
+import {
+  cdiAnnualRatesForSessions,
+  cdiBenchmark,
+  sessionDateToDisplayDate,
+} from "@/modules/market-data";
 import { getMyArchivedStrategies, getMyStrategies, getMyStrategy } from "@/modules/strategies";
 
 import {
@@ -18,6 +24,11 @@ export const getMyBacktestRun = cache(async (runId: string): Promise<BacktestRun
   const repository = await forCurrentUser(getDb(), BacktestRunRepository);
   return repository.findMine(runId);
 });
+
+export async function getMyBacktestRunStatus(runId: string) {
+  const repository = await forCurrentUser(getDb(), BacktestRunRepository);
+  return repository.statusOf(runId);
+}
 
 export interface ActiveBacktestRunItem {
   id: string;
@@ -132,4 +143,14 @@ export async function getMyComparison(ids: readonly string[]): Promise<Compariso
     result,
   }));
   return { groups, runs };
+}
+
+// What the run's capital would have become at the CDI, session by session, or null when a rate
+// is missing. Computed at read time from shared reference data: the stored run stays as it was.
+export async function getBacktestCdiCurve(run: BacktestRun): Promise<Centavos[] | null> {
+  const rates = await cdiAnnualRatesForSessions(
+    getDb(),
+    run.equityCurve.map((point) => point.session),
+  );
+  return cdiBenchmark(run.config.initialCapital, rates) as Centavos[] | null;
 }

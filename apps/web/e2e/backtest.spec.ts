@@ -1,3 +1,5 @@
+import type { APIRequestContext, Page } from "@playwright/test";
+
 import { expect, test } from "./tour";
 
 import { registerAndSignIn, TEST_TIMEOUT_MS } from "./helpers";
@@ -8,11 +10,15 @@ import { FROM_SESSION, TO_SESSION } from "./sessions";
 // below before this spec runs.
 const e2eSecret = process.env.E2E_SECRET;
 const TICKER = "PETR4";
+const RUN_TIMEOUT_MS = 60_000;
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the backtest run-and-report flow.");
 
-test("run a backtest and open its report", async ({ page, baseURL, request }) => {
-  test.setTimeout(TEST_TIMEOUT_MS);
+async function fillNewRun(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<void> {
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
 
   // A backtest run refuses to create without a declared risk profile (its
@@ -48,6 +54,21 @@ test("run a backtest and open its report", async ({ page, baseURL, request }) =>
   await page.getByRole("link", { name: "Rodar backtest" }).click();
   await expect(page).toHaveURL(/\/backtests\/novo$/);
 
+  await page.locator("label", { hasText: TICKER }).getByRole("checkbox").check();
+
+  // getByLabel matches by substring: "De" also matches "Modelo de custos"
+  // and "Limites de risco" further down this same form, and "Até" is one
+  // word away from the same fate the moment a label containing "até"
+  // appears. Exact keeps both queries tied to their own date input instead
+  // of Playwright's strict-mode check picking that ambiguity up first.
+  await page.getByLabel("De", { exact: true }).fill(FROM_SESSION);
+  await page.getByLabel("Até", { exact: true }).fill(TO_SESSION);
+}
+
+test("run a backtest and open its report", async ({ page, baseURL, request }) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  await fillNewRun(page, request, baseURL);
+
   // On a wide monitor the run form's fields flow across the page instead of one narrow column.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect
@@ -59,21 +80,12 @@ test("run a backtest and open its report", async ({ page, baseURL, request }) =>
     .toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await page.locator("label", { hasText: TICKER }).getByRole("checkbox").check();
-
-  // getByLabel matches by substring: "De" also matches "Modelo de custos"
-  // and "Limites de risco" further down this same form, and "Até" is one
-  // word away from the same fate the moment a label containing "até"
-  // appears. Exact keeps both queries tied to their own date input instead
-  // of Playwright's strict-mode check picking that ambiguity up first.
-  await page.getByLabel("De", { exact: true }).fill(FROM_SESSION);
-  await page.getByLabel("Até", { exact: true }).fill(TO_SESSION);
   await page.getByRole("button", { name: "Rodar backtest" }).click();
 
   await expect(page).toHaveURL(/\/backtests\/(?!novo$)[^/]+$/);
 
-  await page.getByRole("button", { name: /Executar|Continuar/ }).click();
-  await expect(page.getByText("Curva de patrimônio")).toBeVisible();
+  // The run starts by itself on arrival and posts chunk after chunk to the end.
+  await expect(page.getByText("Curva de patrimônio")).toBeVisible({ timeout: RUN_TIMEOUT_MS });
   // visx's ParentSize clips the chart to its own measured box, so a chart
   // with no explicit height is in the DOM yet drawn 0px tall.
   const equityChart = page.getByRole("img", { name: "Curva de patrimônio" });
@@ -111,4 +123,43 @@ test("run a backtest and open its report", async ({ page, baseURL, request }) =>
       );
     })
     .toBe(true);
+});
+
+test("a stopped run stays stopped after a reload and continues on request", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(TEST_TIMEOUT_MS);
+  await fillNewRun(page, request, baseURL);
+
+  // The first chunk is held so the run is still going when "Parar" is pressed; it is then
+  // answered as a chunk that paused without reaching the server.
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/backtests/*/run", async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.fulfill({
+      json: { ok: true, status: "paused", sessionsDone: 0, sessionsTotal: 2 },
+    });
+  });
+
+  await page.getByRole("button", { name: "Rodar backtest" }).click();
+  await expect(page.getByRole("progressbar", { name: "Andamento da simulação" })).toBeVisible();
+  await page.getByRole("button", { name: "Parar" }).click();
+  await expect(page.getByText("Parando… a parte atual termina antes.")).toBeVisible();
+  release();
+  await expect(page.getByText("Parado no pregão 0 de 2.")).toBeVisible();
+
+  await page.unroute("**/api/backtests/*/run");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Continuar" })).toBeVisible();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await expect(page.getByText("Curva de patrimônio")).toBeVisible({ timeout: RUN_TIMEOUT_MS });
 });

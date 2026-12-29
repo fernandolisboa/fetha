@@ -113,3 +113,21 @@ export async function upsertMacroPoints(db: Database, rows: MacroPoint[]): Promi
 
   return deduped.length;
 }
+
+export async function cdiPointsInRange(
+  db: Database,
+  fromDate: string,
+  toDate: string,
+): Promise<Array<typeof macroPoints.$inferSelect>> {
+  return db
+    .select()
+    .from(macroPoints)
+    .where(
+      and(
+        eq(macroPoints.series, "cdi"),
+        gte(macroPoints.date, fromDate),
+        lte(macroPoints.date, toDate),
+      ),
+    )
+    .orderBy(asc(macroPoints.date));
+}
