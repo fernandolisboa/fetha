@@ -31,7 +31,13 @@ describe("fetchFilingDocument", () => {
     const fetchImpl = fakeFetch(bytes, { headers: { "content-type": "text/html" } });
     const document = await fetchFilingDocument(URL_OK, fetchImpl);
     expect(document).toEqual({ kind: "pdf", bytes });
-    expect(fetchImpl).toHaveBeenCalledWith(URL_OK, expect.objectContaining({ redirect: "error" }));
+    expect(fetchImpl).toHaveBeenCalledWith(
+      URL_OK,
+      expect.objectContaining({
+        redirect: "error",
+        signal: expect.any(AbortSignal) as AbortSignal,
+      }),
+    );
   });
 
   it("never requests a host other than RAD", async () => {

@@ -165,6 +165,15 @@ describe("runProventos", () => {
     const first = await runProventos(db, tickers, issuerFetch([], ["HGLG"]), Infinity, morning);
     expect(first.pending).toBe(true);
 
+    const stillFailing = await runProventos(
+      db,
+      tickers,
+      issuerFetch([], ["HGLG"]),
+      Infinity,
+      evening,
+    );
+    expect(stillFailing).toEqual({ rowCount: 0, skippedRows: 1, pending: true });
+
     const second: string[] = [];
     const completed = await runProventos(db, tickers, issuerFetch(second), Infinity, evening);
     expect(second).toEqual(["HGLG"]);

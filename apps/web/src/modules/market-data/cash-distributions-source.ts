@@ -64,7 +64,7 @@ const RETRY_AFFORDABLE_MS = 2 * PROVENTOS_REQUEST_TIMEOUT_MS;
 // its fetch actually succeeds (whether or not every one of its rows was kept): a transient
 // failure keeps it at the front of the queue rather than falsely marking it done. Malformed or
 // undecodable rows from a successfully-fetched issuer are counted in `skippedRows`; when every
-// issuer this run attempted failed outright, the whole step throws so `runSource` records it
+// issuer this run attempted failed outright and none was fetched earlier the same day, the whole step throws so `runSource` records it
 // `failed`, not `succeeded`, and a later same-day invocation retries those same issuers. Any issuer
 // left over (failed, not reached, or beyond the batch) makes the result `pending`, so a later
 // same-day invocation asks for it.
@@ -108,7 +108,10 @@ export async function runProventos(
       failedIssuers += 1;
     }
   }
-  if (attempted > 0 && failedIssuers === attempted) {
+  // Once some issuer was fetched today the service is up, so one that keeps failing is only
+  // left over.
+  const noneFetchedToday = more || due.length === universe.length;
+  if (noneFetchedToday && attempted > 0 && failedIssuers === attempted) {
     throw new Error(
       `B3 listed-company service failed for every issuer attempted this run (${String(failedIssuers)})`,
     );

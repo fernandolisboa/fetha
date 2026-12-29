@@ -55,6 +55,7 @@ export async function refreshProviderArticles(
     return outcome;
   }
   const source = provider.name;
+  const reasons = new Map<string, number>();
   const fetches = await sentimentFetchesOf(db, source, options.tickers);
   const lastFetch = new Map(fetches.map((row) => [row.subject, row.fetchedAt.getTime()]));
   const watched = new Set(options.watchedTickers);
@@ -81,7 +82,7 @@ export async function refreshProviderArticles(
     }
     const result = await provider.latestArticles([ticker], options.now);
     if (result.kind !== "ok") {
-      outcome.reasons[result.reason] = (outcome.reasons[result.reason] ?? 0) + 1;
+      reasons.set(result.reason, (reasons.get(result.reason) ?? 0) + 1);
     }
     if (result.kind === "rate_limited") {
       outcome.status = "rate_limited";
@@ -100,5 +101,5 @@ export async function refreshProviderArticles(
     await recordSentimentFetch(db, source, ticker, "ok");
     outcome.refreshed += 1;
   }
-  return outcome;
+  return { ...outcome, reasons: Object.fromEntries(reasons) };
 }

@@ -12,7 +12,7 @@ import {
 
 import { isAtOrBefore } from "@/lib/instant";
 import type { CashDistributionRecord } from "@/modules/market-data";
-import { b3ExtraClosures } from "@/modules/market-data/client";
+import { bankDaysWithoutSession } from "@/modules/market-data/client";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
@@ -107,18 +107,6 @@ function previousSessions(calendar: readonly TradingSession[]): Map<string, Trad
     if (previous) previousOf.set(session.date, previous);
   });
   return previousOf;
-}
-
-// CDI is paid per bank day, and 12-24 and 12-31 are bank days without a B3 session.
-function bankDaysWithoutSession(after: string, before: string): string[] {
-  const days: string[] = [];
-  for (let year = Number(after.slice(0, 4)); year <= Number(before.slice(0, 4)); year += 1) {
-    for (const day of b3ExtraClosures(year)) {
-      const weekday = new Date(`${day}T00:00:00.000Z`).getUTCDay();
-      if (day > after && day < before && weekday !== 0 && weekday !== 6) days.push(day);
-    }
-  }
-  return days;
 }
 
 // The rates accruing into `session` are those of every bank day from the session before up to it,

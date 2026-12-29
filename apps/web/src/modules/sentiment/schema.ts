@@ -137,6 +137,7 @@ export const sentimentFetches = pgTable(
   {
     source: text("source").$type<SentimentFetchSource>().notNull(),
     subject: text("subject").notNull(),
+    // Kept only for the old GDELT rows; nothing writes it.
     query: text("query"),
     status: text("status").$type<SentimentFetchStatus>().notNull(),
     reason: text("reason"),

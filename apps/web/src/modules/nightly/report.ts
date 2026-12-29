@@ -4,6 +4,7 @@ import { safeDbErrorMessage } from "@/db/pg-error";
 import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
 import { relativeStrengthErrors, relativeStrengthStatuses } from "@/modules/relative-strength";
+import { providerFailureReasonSchema } from "@/modules/sentiment/client";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
 
@@ -72,8 +73,6 @@ const rebalancesReportSchema = z.object({
   errorCount: z.number().int().nonnegative(),
 });
 
-const reasonSchema = z.string().regex(/^[a-z0-9_]{1,40}$/);
-
 const sentimentReportSchema = z.object({
   labels: z.object({
     status: z.enum(["off", "ran", "failed"]),
@@ -99,7 +98,7 @@ const sentimentReportSchema = z.object({
     failed: z.number().int().nonnegative(),
     deferred: z.number().int().nonnegative(),
     // Absent from runs recorded before #517.
-    reasons: z.record(reasonSchema, z.number().int().positive()).optional(),
+    reasons: z.record(providerFailureReasonSchema, z.number().int().positive()).optional(),
   }),
 });
 

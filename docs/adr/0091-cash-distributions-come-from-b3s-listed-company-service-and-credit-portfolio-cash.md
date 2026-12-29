@@ -124,4 +124,5 @@ ADR-0105 also reads `stockDividends` from this service, for splits, groupings an
 
 When an issuer failed, was not reached before the hard stop or did not fit in the batch of 80, the step reports
 `pending`, so the day is not marked as succeeded. A later run the same day (UTC, the marker's date) asks only for
-the issuers not fetched that day. When every issuer attempted fails, the step still fails.
+the issuers not fetched that day. When every issuer attempted fails and none was fetched
+earlier that day, the step still fails; a later run with only failing issuers left stays `pending`.

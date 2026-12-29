@@ -103,4 +103,10 @@ describe("createMarketauxProvider", () => {
     const provider = createMarketauxProvider("secret", vi.fn<typeof fetch>(answer));
     expect(await provider.latestArticles(["PETR4"], now)).toEqual({ kind: "failed", reason });
   });
+
+  it("gives every request a time limit", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response("{}")));
+    await createMarketauxProvider("secret", fetchImpl).latestArticles(["PETR4"], now);
+    expect(fetchImpl.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
 });

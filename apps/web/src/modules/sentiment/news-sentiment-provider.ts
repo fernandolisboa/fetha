@@ -1,6 +1,7 @@
 import type { DecimalString } from "@fetha/contracts";
 
 import { createMarketauxProvider } from "./adapters/marketaux/provider";
+import type { ProviderFailureReason } from "./provider-failure-reason";
 import type { NewsProvider } from "./schema";
 
 export interface ProviderArticle {
@@ -13,11 +14,6 @@ export interface ProviderArticle {
   // The provider's own score for this ticker, in [-1, 1], as a decimal string.
   sentiment: DecimalString;
 }
-
-// A closed list plus the provider's own error code when it looks like one
-// (`^[a-z0-9_]{1,40}$`): the reason is stored, and free text from the provider
-// never is.
-export type ProviderFailureReason = string;
 
 export type ProviderResult =
   | { kind: "ok"; articles: ProviderArticle[] }

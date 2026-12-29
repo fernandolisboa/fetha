@@ -20,8 +20,22 @@ export function parseHolidaysFile(content: unknown): Holiday[] {
 
 // B3 also closes Dec 24 and Dec 31 every year, which ANBIMA's national
 // holiday file (bank holidays only) does not list (docs/adr/0017).
-export function b3ExtraClosures(year: number): string[] {
+function b3ExtraClosures(year: number): string[] {
   return [`${String(year)}-12-24`, `${String(year)}-12-31`];
+}
+
+// The bank days strictly between two dates on which B3 stays closed: the CDI is paid on them.
+export function bankDaysWithoutSession(after: string, before: string): string[] {
+  const days: string[] = [];
+  for (let year = Number(after.slice(0, 4)); year <= Number(before.slice(0, 4)); year += 1) {
+    for (const day of b3ExtraClosures(year)) {
+      const weekday = new Date(`${day}T00:00:00.000Z`).getUTCDay();
+      if (day > after && day < before && weekday !== SUNDAY && weekday !== SATURDAY) {
+        days.push(day);
+      }
+    }
+  }
+  return days;
 }
 
 export function holidaysForYear(allHolidays: Holiday[], year: number): string[] {

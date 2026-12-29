@@ -756,7 +756,7 @@ Bacen answers with such a day's CDI but not the session's own, the session stays
 The daily COTAHIST download times out at 30 s, body included, and the hand-started yearly one at 10 minutes, parsing included. A timeout
 or a network failure is reported naming the session (or year) and which of the two it was. No `cotahist` session
 starts past 25% of `maxDurationMs`; the oldest still go first, since evaluation advances in order, and the deferred
-ones stay gaps. A run that covered no session reports none, even when one was asked for.
+ones stay gaps. A run whose sessions were all deferred reports none, even when one was asked for.
 
 The calendar is loaded through the later of next year and the year of the furthest listed option expiry, at most ten
 years ahead (a wrong expiry must not load decades) and never past the ANBIMA file. A failed read of that expiry is

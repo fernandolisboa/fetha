@@ -4,9 +4,12 @@ import type { DecimalString } from "@fetha/contracts";
 import type {
   NewsSentimentProvider,
   ProviderArticle,
-  ProviderFailureReason,
   ProviderResult,
 } from "../../news-sentiment-provider";
+import {
+  providerFailureReasonSchema,
+  type ProviderFailureReason,
+} from "../../provider-failure-reason";
 
 import { marketauxErrorSchema, marketauxNewsSchema, type MarketauxNews } from "./schema";
 
@@ -15,7 +18,6 @@ const TIMEOUT_MS = 15_000;
 const LOOKBACK_DAYS = 7;
 // The free plan returns at most three articles a request (marketaux.com/pricing).
 const ARTICLES_PER_REQUEST = 3;
-const ERROR_CODE = /^[a-z0-9_]{1,40}$/;
 const RATE_LIMIT_CODES = new Set(["usage_limit_reached", "rate_limit_reached"]);
 
 export function marketauxSymbol(ticker: string): string {
@@ -75,7 +77,7 @@ export function parseMarketauxBody(
   if (status !== 200) {
     const error = marketauxErrorSchema.safeParse(body);
     const code = error.success ? error.data.error.code : undefined;
-    const reason = code !== undefined && ERROR_CODE.test(code) ? code : `http_${String(status)}`;
+    const reason = providerFailureReasonSchema.catch(`http_${String(status)}`).parse(code);
     const limited = status === 429 || (code !== undefined && RATE_LIMIT_CODES.has(code));
     return { kind: limited ? "rate_limited" : "failed", reason };
   }
