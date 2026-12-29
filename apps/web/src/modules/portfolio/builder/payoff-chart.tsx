@@ -144,6 +144,7 @@ export function Chart({
   const plotNow = pointsNow ? plotPoints(pointsNow) : [];
   const [xMin, xMax] = priceDomain(plot, spot, breakEvens.map(Number), framed);
   const curve = expiryCurve(plot, [xMin, xMax], extremes);
+  const inDomain = ({ value }: PayoffStrikeTick) => value >= xMin && value <= xMax;
   const hasHandles = (handles?.length ?? 0) > 0;
   const label = plotNow.length > 0 ? t.builder.payoffChart.pnlWithToday : t.builder.payoffChart.pnl;
   const shown = plot
@@ -454,7 +455,7 @@ export function Chart({
             const cx = dragPixel[handle.key] ?? xScale(handle.value);
             return (
               <Group key={handle.key}>
-                {handle.ticks.map((tick) => (
+                {handle.ticks.filter(inDomain).map((tick) => (
                   <Line
                     key={tick.value}
                     from={{ x: xScale(tick.value), y: innerHeight - 5 }}

@@ -379,7 +379,7 @@ export function PlanAdjuster({
         </div>
       </Panel>
 
-      <div className="grid items-start gap-[14px] @min-[60rem]:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-[14px] @min-[60rem]:grid-cols-[minmax(0,1fr)_320px]">
         <Panel
           title={
             pointsNow?.length

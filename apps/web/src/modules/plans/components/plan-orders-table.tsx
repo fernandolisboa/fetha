@@ -43,7 +43,11 @@ export function PlanOrdersTable({
             >
               {leg.side === "buy" ? t.screen.orders.buy : t.screen.orders.sell}
             </TableCell>
-            <TableCell data-label={t.screen.orders.instrument} data-stack="full">
+            <TableCell
+              data-label={t.screen.orders.instrument}
+              data-stack="full"
+              className="py-1.5 whitespace-normal"
+            >
               <InstrumentCell leg={leg} series={seriesByTicker[leg.ticker]} />
             </TableCell>
             <TableCell
