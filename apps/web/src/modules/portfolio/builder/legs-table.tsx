@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { decimalStringSchema, quantitySchema } from "@fetha/contracts";
 
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,39 @@ function otherLegsExpiry(legs: BuilderLeg[], chain: ChainSeries[]): string | nul
     if (series) return series.expiry;
   }
   return null;
+}
+
+function QuantityInput({
+  label,
+  quantity,
+  onChange,
+}: {
+  label: string;
+  quantity: number | null;
+  onChange: (quantity: number) => void;
+}) {
+  const [draft, setDraft] = useState<{ text: string; quantity: number | null } | null>(null);
+  if (draft && draft.quantity !== quantity) setDraft(null);
+  const shown = quantity === null ? "" : String(quantity);
+
+  return (
+    <Input
+      aria-label={label}
+      inputMode="numeric"
+      className="w-20 text-right font-mono tabular-nums"
+      disabled={quantity === null}
+      value={draft && draft.quantity === quantity ? draft.text : shown}
+      onChange={(event) => {
+        const text = event.target.value;
+        const parsed = quantitySchema.safeParse(Number(text));
+        setDraft({ text, quantity: parsed.success ? parsed.data : quantity });
+        if (parsed.success) onChange(parsed.data);
+      }}
+      onBlur={() => {
+        setDraft(null);
+      }}
+    />
+  );
 }
 
 export function LegsTable({
@@ -120,16 +154,11 @@ export function LegsTable({
                 {selected ? formatSessionDate(selected.expiry) : "—"}
               </TableCell>
               <TableCell data-label={t.builder.legsTable.quantity} className="text-right">
-                <Input
-                  aria-label={`${t.builder.legsTable.quantity} ${String(index + 1)}`}
-                  inputMode="numeric"
-                  className="w-20 text-right font-mono tabular-nums"
-                  value={leg ? String(leg.quantity) : ""}
-                  onChange={(event) => {
-                    const parsed = quantitySchema.safeParse(Number(event.target.value));
-                    if (parsed.success) {
-                      onChangeQuantity(index, parsed.data);
-                    }
+                <QuantityInput
+                  label={`${t.builder.legsTable.quantity} ${String(index + 1)}`}
+                  quantity={leg?.quantity ?? null}
+                  onChange={(quantity) => {
+                    onChangeQuantity(index, quantity);
                   }}
                 />
               </TableCell>
