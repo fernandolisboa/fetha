@@ -239,6 +239,8 @@ export function PlanAdjuster({
     setCurrent(original);
     setPreviewPricing(null);
     setError(null);
+    setAdjustFailed(false);
+    setExpiryRemapFailed(false);
   }
 
   const plan = current.plan;
@@ -573,6 +575,7 @@ export function PlanAdjuster({
           <SavePlanButton
             input={input}
             fingerprint={current.fingerprint}
+            repricing={pending}
             adjustment={
               changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
             }

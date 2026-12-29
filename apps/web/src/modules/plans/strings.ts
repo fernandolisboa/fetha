@@ -67,6 +67,9 @@ const en = {
     save: "Save plan",
     saving: "Saving...",
     saved: "Plan saved.",
+    savedEarlier:
+      "An earlier version of this plan is already in your portfolio. Saving again creates another plan.",
+    saveFailed: "Could not save the plan; try again.",
     goToPortfolio: "Go to your portfolio",
     doesNotFitTitle: "This plan does not fit your risk limit",
     errors: {
@@ -219,6 +222,9 @@ const ptBR = {
     save: "Salvar plano",
     saving: "Salvando...",
     saved: "Plano salvo.",
+    savedEarlier:
+      "Uma versão anterior deste plano já está na carteira. Salvar de novo cria outro plano.",
+    saveFailed: "Não foi possível salvar o plano; tente de novo.",
     goToPortfolio: "Ir para a carteira",
     doesNotFitTitle: "Esse plano não cabe no seu limite de risco",
     errors: {
