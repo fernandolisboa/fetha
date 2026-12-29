@@ -1,4 +1,4 @@
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import type { APIRequestContext, Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 // `/sign-up/email` and `/sign-in/email` each get their own rate-limit
@@ -284,4 +284,9 @@ export async function openMagicLink(page: Page, link: string): Promise<void> {
     );
   }
   throw new Error("The magic link was still rate limited after every attempt.");
+}
+
+// Server actions are POSTs to the page's own URL carrying a `next-action` header.
+export function isServerAction(route: Route): boolean {
+  return route.request().method() === "POST" && "next-action" in route.request().headers();
 }
