@@ -10,8 +10,17 @@ const en = {
     pricing: "Pricing…",
     priceError: "Could not price this operation with the current data.",
     save: "Save operation",
+    saving: "Saving…",
     saved: "Operation saved.",
     saveError: "Could not save this operation.",
+    saveUnconfirmed:
+      "Could not confirm the operation was saved. Check your portfolio before trying again.",
+    chain: {
+      loading: (underlying: string) => `Loading ${underlying} series…`,
+      error: (underlying: string) => `Could not load ${underlying} series.`,
+      retry: "Try again",
+      empty: (underlying: string) => `No option series found for ${underlying}.`,
+    },
     saveErrorNoMarketPrice:
       "One or more legs no longer have a market price; re-price before saving again.",
     notes: {
@@ -578,8 +587,17 @@ const ptBR = {
     pricing: "Precificando…",
     priceError: "Não foi possível precificar esta operação com os dados atuais.",
     save: "Salvar operação",
+    saving: "Salvando…",
     saved: "Operação salva.",
     saveError: "Não foi possível salvar esta operação.",
+    saveUnconfirmed:
+      "Não deu para confirmar se a operação foi salva. Confira a carteira antes de tentar de novo.",
+    chain: {
+      loading: (underlying: string) => `Carregando séries de ${underlying}…`,
+      error: (underlying: string) => `Não foi possível carregar as séries de ${underlying}.`,
+      retry: "Tentar de novo",
+      empty: (underlying: string) => `Nenhuma série de opções encontrada para ${underlying}.`,
+    },
     saveErrorNoMarketPrice:
       "Uma ou mais pernas perderam o preço de mercado; precifique novamente antes de salvar.",
     notes: {

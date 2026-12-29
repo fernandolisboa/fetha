@@ -87,3 +87,13 @@ instant (`at`), mark-to-model, over a range of underlying prices.
 - **Extra samples on the expiry curve too.** The expiry curve is piecewise linear between its
   strikes, so its current samples are exact; adding points changes stored artifacts and the AI
   fact sheet for nothing.
+
+## Addendum 2026-12-29: the chart may carry the expiry line past its last sample (#512)
+
+A stock position in profit has its break-even below 0.8x of spot, so the engine's samples started at
+the crossing and the losing side was never drawn. The chart now extends the outermost expiry segment
+by up to 5% of spot (or 15% of the span of spot and break-evens), only when the outermost sample is a
+break-even or the 0.8x / 1.2x of spot sample: the payoff is linear there. Past an outermost strike the
+slope changes and the samples do not hold the new one, so the axis stops at that strike. The
+extension only draws the line and sizes the y axis; no value from it is printed or offered by the
+read-out. The T+0 curve is not linear and is never extended.

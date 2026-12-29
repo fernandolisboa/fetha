@@ -1,6 +1,7 @@
 import { expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
+import { isServerAction } from "./support";
 
 // Same seed as radar.spec.ts and suggestions.spec.ts (#379): one PETR4 bull call spread
 // suggestion at the newest ingested close.
@@ -8,6 +9,9 @@ const e2eSecret = process.env.E2E_SECRET;
 const HEADLINE = "Trava de alta com calls em PETR4";
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the plan flow.");
+
+// `page.route` does not see a request a service worker takes.
+test.use({ serviceWorkers: "block" });
 
 test("build a plan from a suggestion, save it, and decide on it from the portfolio", async ({
   page,
@@ -231,4 +235,78 @@ test("build a plan from the asset page's own view question and see its orders", 
   await expect(page.getByText("Perda máxima", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ordens" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "PETR4" }).first()).toBeVisible();
+});
+
+test("save state follows the plan on screen, a bare plan page asks, and the layout holds", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  const seeded = await page.request.post("/api/e2e/seed-radar", {
+    headers: { "x-e2e-secret": e2eSecret ?? "" },
+  });
+  expect(seeded.status()).toBe(201);
+  const { suggestionId } = (await seeded.json()) as { suggestionId: string | null };
+  expect(suggestionId, "the engine should price the seeded spread").toBeTruthy();
+
+  await page.goto(`/planos/novo?sugestao=${suggestionId ?? ""}`);
+  const save = page.getByRole("button", { name: "Salvar plano" });
+  await save.click();
+  await expect(page.getByText("Plano salvo.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Um lote a mais" }).click();
+  await expect(page.getByText("Plano salvo.")).toHaveCount(0);
+  await expect(
+    page.getByText("Uma versão anterior deste plano já está na carteira."),
+  ).toBeVisible();
+  await expect(save).toBeEnabled();
+
+  const actions = "**/planos/novo*";
+  await page.route(actions, (route) => (isServerAction(route) ? route.abort() : route.fallback()));
+  await save.click();
+  await expect(page.getByText(/^Não deu para confirmar se o plano foi salvo/)).toBeVisible();
+  await expect(save).toBeEnabled();
+
+  await page.unroute(actions);
+  await save.click();
+  await expect(page.getByText("Plano salvo.")).toBeVisible();
+
+  await page.goto("/planos/novo");
+  await page.getByRole("textbox", { name: "Ativo", exact: true }).fill("PETR4");
+  await page.getByRole("radio", { name: "Sobe" }).click();
+  await page.getByRole("button", { name: "Montar plano" }).click();
+  await expect(page).toHaveURL(/\/planos\/novo\?ticker=PETR4&view=up$/);
+  await expect(page.getByRole("heading", { name: "Ordens" })).toBeVisible();
+
+  const panel = (heading: string | RegExp) =>
+    page.locator("section").filter({ has: page.getByRole("heading", { name: heading }) });
+  const chart = panel(/^Resultado no vencimento/);
+  const adjust = panel("Ajustar o plano");
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect
+    .poll(async () => {
+      const left = await chart.boundingBox();
+      const right = await adjust.boundingBox();
+      if (!left || !right) return false;
+      return (
+        right.x >= left.x + left.width &&
+        right.y < left.y + left.height &&
+        left.y < right.y + right.height
+      );
+    })
+    .toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 });

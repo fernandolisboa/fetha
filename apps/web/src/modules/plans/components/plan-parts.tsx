@@ -10,7 +10,7 @@ import { t } from "../strings";
 // just to reach a `<StatBlock>`.
 export function StatBlock({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border-line-soft flex flex-col gap-1 border-t pt-3 first:border-t-0 first:pt-0">
+    <div className="flex flex-col gap-1">
       <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
       <p className="font-mono text-[18px] tabular-nums">{value}</p>
     </div>
