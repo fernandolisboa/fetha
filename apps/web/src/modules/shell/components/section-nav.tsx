@@ -60,7 +60,10 @@ export function SectionNav({
         className,
       )}
     >
-      <ul ref={listRef} className="relative flex overflow-x-auto px-3">
+      <ul
+        ref={listRef}
+        className="relative flex overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] pr-8 pl-3"
+      >
         {sections.map(({ id, name }) => (
           <li key={id} className="shrink-0">
             <a

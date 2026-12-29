@@ -250,7 +250,7 @@ const ptBR = {
     },
     history: {
       title: "Testar no histórico",
-      body: "Escolha uma receita pronta e veja como ela teria ido nos últimos dois anos.",
+      body: "Escolha uma receita pronta e veja como ela teria se saído nos últimos dois anos.",
       button: "Escolher receita",
     },
     builderLink: "Prefere escolher a estrutura? Abrir o montador",

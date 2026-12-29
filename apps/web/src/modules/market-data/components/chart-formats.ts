@@ -15,17 +15,18 @@ export const formatAxisVolume = (value: number): string => volume.format(value);
 // About the sessions the chart readings look at, fewer where a candle would get under 6 px.
 const OPENING_CANDLES = 130;
 const MIN_CANDLE_PX = 6;
+const MAX_AHEAD_SHARE = 0.25;
 
 // Null leaves the chart's own range: a width not known yet, or too few candles to cut with no empty
-// sessions `ahead` of the last one. With those, the range is explicit and ends at the last of them,
-// which the chart's own range would leave off screen.
+// sessions `ahead` of the last one. With those, the range is explicit and shows them, which
+// the chart's own range would leave off screen, up to a share that keeps the history readable.
 export function openingRange(
   count: number,
   width: number,
   ahead = 0,
 ): { from: number; to: number } | null {
   const shown = Math.min(OPENING_CANDLES, Math.floor(width / MIN_CANDLE_PX));
-  const total = count + ahead;
+  const total = count + Math.min(ahead, Math.floor(shown * MAX_AHEAD_SHARE));
   if (shown <= 0 || (ahead === 0 && total <= shown)) return null;
   return { from: Math.max(0, total - shown), to: total - 1 };
 }

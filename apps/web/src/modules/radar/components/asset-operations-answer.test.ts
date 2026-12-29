@@ -95,7 +95,7 @@ describe("AssetOperationsAnswer", () => {
     expect(html).toContain(
       "Fechamento de 23/10/2026 · 12 de 12 receitas conferidas · 2 valem hoje",
     );
-    expect(html).toContain("Valem hoje");
+    expect(html).toContain("Prontas para montar");
     expect(html).toContain("sem ranking");
     expect(html).toContain("a perda passa do seu capital");
     expect(html).toContain("Não valem hoje (1)");

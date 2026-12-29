@@ -108,9 +108,9 @@ const en = {
     openUnderlying: (underlying: string) => `Open ${underlying}`,
     buildWithSeries: "Build an operation with this series",
     summary: {
-      title: "What the series is worth",
+      title: "Series reading",
       subtitle: (session: string) =>
-        `One option bought, at the close of ${session}. The engine prices it as a European option (Black-Scholes).`,
+        `For whoever buys one option, at the close of ${session}. The engine prices it as a European option (Black-Scholes).`,
       subtitleNoPrice: "No traded price yet.",
       priceOf: (session: string) => `Close of ${session}`,
       priceOfSince: (session: string, since: string) =>
@@ -772,9 +772,9 @@ const ptBR = {
     openUnderlying: (underlying: string) => `Ver ${underlying}`,
     buildWithSeries: "Montar operação com esta série",
     summary: {
-      title: "O que a série vale",
+      title: "Leitura da série",
       subtitle: (session: string) =>
-        `Uma opção comprada, no fechamento de ${session}. O motor calcula como opção europeia (Black-Scholes).`,
+        `Para quem compra 1 opção, no fechamento de ${session}. O motor calcula como opção europeia (Black-Scholes).`,
       subtitleNoPrice: "Ainda sem preço negociado.",
       priceOf: (session: string) => `Fechamento de ${session}`,
       priceOfSince: (session: string, since: string) =>
@@ -857,7 +857,7 @@ const ptBR = {
       unavailable: {
         expired: "A série venceu, então não há gregas a calcular.",
         no_trades:
-          "Esta série ainda não teve negócio registrado, então não há preço de onde calcular.",
+          "Esta série ainda não teve negócio registrado, então não há preço para fazer o cálculo.",
         no_underlying_close: (underlying: string) =>
           `Falta o fechamento de ${underlying} no pregão do último negócio da série.`,
         rate_defaulted: "Falta a taxa de juros (CDI) daquele pregão.",
@@ -873,7 +873,7 @@ const ptBR = {
       subtitle: "Dados diários do arquivo COTAHIST da B3.",
       session: "Pregão",
       close: "Fechamento",
-      average: "Preço médio",
+      average: "Médio",
       trades: "Negócios",
       noTrades: "sem negócios",
       empty: "Ainda não há pregão registrado para esta série.",

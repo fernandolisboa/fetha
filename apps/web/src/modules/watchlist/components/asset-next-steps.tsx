@@ -31,7 +31,7 @@ export function AssetNextSteps({
       <p className="text-[13px]">
         {onWatchlist ? strings.follow.onWatchlist : strings.follow.notOnWatchlist}
       </p>
-      {!onWatchlist && <AddToWatchlistButton ticker={ticker} />}
+      {!onWatchlist && <AddToWatchlistButton ticker={ticker} variant="outline" />}
       {isIndex ? (
         <Link
           href={`/carteira/nova-operacao?ticker=${encodeURIComponent(ticker)}`}

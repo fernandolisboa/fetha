@@ -320,7 +320,7 @@ const en = {
       `Thin trading: ${String(series)} option series traded at this close. Prices may be hard to get.`,
     registryBehind: (date: string) =>
       `Fetha's list of option series is from ${date}. Series created since then are left out, and strikes adjusted since then may be wrong: check them at your broker.`,
-    holdingTitle: "Valid today",
+    holdingTitle: "Ready to set up",
     bookOrder: "In a fixed order, without ranking.",
     noneHolds:
       "No recipe holds today, and not entering is an answer too. See what failed in the list below.",
@@ -706,7 +706,7 @@ const ptBR = {
       `Pouca negociação: ${String(series)} ${series === 1 ? "série de opção negociada" : "séries de opções negociadas"} neste fechamento. Pode ser difícil conseguir esses preços.`,
     registryBehind: (date: string) =>
       `A lista de séries de opções do Fetha é de ${date}. Séries criadas depois disso ficam de fora, e strikes ajustados desde então podem estar errados: confira na corretora.`,
-    holdingTitle: "Valem hoje",
+    holdingTitle: "Prontas para montar",
     bookOrder: "Em ordem fixa, sem ranking.",
     noneHolds:
       "Nenhuma receita vale hoje, e não entrar também é uma resposta. Veja o que falhou na lista abaixo.",

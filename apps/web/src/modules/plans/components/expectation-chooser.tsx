@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Ticker } from "@fetha/contracts";
@@ -61,7 +61,17 @@ export function ExpectationChooser({
   const [found, setFound] = useState<Found | null>(null);
   const [error, setError] = useState<FindError | null>(null);
   const [pending, setPending] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [navigating, startNavigation] = useTransition();
+
+  // On a phone the three paths stack, so what a tap opened can start below the screen.
+  useEffect(() => {
+    const result = resultRef.current;
+    if (!result || open === null) return;
+    if (result.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      result.scrollIntoView({ block: "start" });
+    }
+  }, [open, found, error]);
 
   const builderLink = (
     <Link
@@ -193,33 +203,35 @@ export function ExpectationChooser({
         <p aria-live="polite" className="sr-only">
           {pending ? search.pending : null}
         </p>
-        <div
-          id={todayId}
-          data-testid="asset-operations"
-          className="flex flex-col gap-3 empty:hidden"
-        >
-          {open === "today" && (
-            <>
-              {error && (
-                <p role="alert" className="text-destructive text-[13px] text-pretty">
-                  {search.errors[error]}
-                </p>
-              )}
-              {shown && (
-                <AssetOperationsAnswer ticker={ticker} answer={shown} ChatButton={ChatButton} />
-              )}
-            </>
-          )}
-        </div>
-        <div id={historyId} className="empty:hidden">
-          {open === "history" && answer && (
-            <RecipePicker
-              ticker={ticker}
-              cards={listed}
-              listKey={answer}
-              riskOptions={riskOptions}
-            />
-          )}
+        <div ref={resultRef} className="hidden scroll-mt-28 has-[>:not(:empty)]:block">
+          <div
+            id={todayId}
+            data-testid="asset-operations"
+            className="flex flex-col gap-3 empty:hidden"
+          >
+            {open === "today" && (
+              <>
+                {error && (
+                  <p role="alert" className="text-destructive text-[13px] text-pretty">
+                    {search.errors[error]}
+                  </p>
+                )}
+                {shown && (
+                  <AssetOperationsAnswer ticker={ticker} answer={shown} ChatButton={ChatButton} />
+                )}
+              </>
+            )}
+          </div>
+          <div id={historyId} className="empty:hidden">
+            {open === "history" && answer && (
+              <RecipePicker
+                ticker={ticker}
+                cards={listed}
+                listKey={answer}
+                riskOptions={riskOptions}
+              />
+            )}
+          </div>
         </div>
         {builderLink}
       </div>

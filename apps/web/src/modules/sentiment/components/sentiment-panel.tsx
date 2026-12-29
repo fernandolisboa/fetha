@@ -33,8 +33,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-muted-foreground text-xs">{children}</p>;
+function Note({ children, warning = false }: { children: ReactNode; warning?: boolean }) {
+  return (
+    <p
+      className="text-muted-foreground text-xs"
+      style={warning ? { color: "var(--warning)" } : undefined}
+    >
+      {children}
+    </p>
+  );
 }
 
 function Chip({ children, className }: { children: ReactNode; className?: string }) {
@@ -121,7 +128,8 @@ function ProviderSection({ view }: { view: SentimentView }) {
   if (!view.provider.enabled && view.provider.articles.length === 0) {
     return null;
   }
-  const sentence = providerNewsSentence(providerNewsState(view.provider));
+  const state = providerNewsState(view.provider);
+  const sentence = providerNewsSentence(state);
   return (
     <Section title={strings.title}>
       {view.provider.articles.length > 0 && (
@@ -155,7 +163,7 @@ function ProviderSection({ view }: { view: SentimentView }) {
           })}
         </ul>
       )}
-      {sentence && <Note>{sentence}</Note>}
+      {sentence && <Note warning={state.kind === "failed"}>{sentence}</Note>}
       {view.provider.articles.length > 0 && <Note>{strings.attribution}</Note>}
     </Section>
   );

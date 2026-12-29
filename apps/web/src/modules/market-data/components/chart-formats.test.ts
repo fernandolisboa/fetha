@@ -40,13 +40,16 @@ describe("openingRange", () => {
 
   it.each([
     [500, 1200, { from: 390, to: 519 }],
-    [500, 340, { from: 464, to: 519 }],
+    [500, 340, { from: 458, to: 513 }],
     [120, 1200, { from: 10, to: 139 }],
     [100, 1200, { from: 0, to: 119 }],
     [500, 0, null],
-  ])("keeps the same room on %i candles at %i px with 20 sessions ahead", (count, width, range) => {
-    expect(openingRange(count, width, 20)).toEqual(range);
-  });
+  ])(
+    "opens %i candles at %i px with 20 sessions ahead, at most a quarter of what shows",
+    (count, width, range) => {
+      expect(openingRange(count, width, 20)).toEqual(range);
+    },
+  );
 });
 
 describe("axisTitleRoom", () => {

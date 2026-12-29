@@ -1,7 +1,7 @@
 const en = {
   panel: {
     title: "Sentiment",
-    subtitle: "Experimental. Updated every night for the assets on a watchlist.",
+    subtitle: "Experimental.",
     notWatched:
       "Sentiment is gathered every night for the assets on a watchlist. Add this asset to yours to follow it.",
   },
@@ -45,11 +45,11 @@ const en = {
   provider: {
     title: "News with sentiment",
     attribution: "Source: Marketaux. Score from −1 to 1 computed by Marketaux for this ticker.",
-    neverAsked:
-      "We haven't searched for news on this asset yet. The search runs every night for the assets on a watchlist.",
+    neverAsked: "We haven't searched for news on this asset yet. The search runs every night.",
     noArticle: (date: string) => `We searched on ${date} and found no recent news on this asset.`,
     collected: (date: string) => `Last collection on ${date}.`,
-    failed: (date: string) => `The last search, on ${date}, failed; we'll try again next night.`,
+    failed: (date: string) =>
+      `The last search, on ${date}, failed. We'll try again in the next nightly update.`,
     earlier: {
       withArticles: (date: string) => `What you see is from the ${date} collection.`,
       withoutArticles: (date: string) => `The ${date} collection found no recent news.`,
@@ -64,7 +64,7 @@ const en = {
 const ptBR = {
   panel: {
     title: "Sentimento",
-    subtitle: "Experimental. Atualizado toda noite para os ativos que estão em alguma watchlist.",
+    subtitle: "Experimental.",
     notWatched:
       "O sentimento é coletado toda noite para os ativos que estão em alguma watchlist. Adicione este ativo à sua para acompanhar.",
   },
@@ -108,17 +108,16 @@ const ptBR = {
   provider: {
     title: "Notícias com sentimento",
     attribution: "Fonte: Marketaux. Nota de −1 a 1 calculada pela Marketaux para este código.",
-    neverAsked:
-      "Ainda não buscamos notícias deste ativo. A busca roda toda noite para os ativos que estão em alguma watchlist.",
+    neverAsked: "Ainda não buscamos notícias deste ativo. A busca roda toda noite.",
     noArticle: (date: string) => `Buscamos em ${date} e não havia notícia recente deste ativo.`,
     collected: (date: string) => `Última coleta em ${date}.`,
     failed: (date: string) =>
-      `A última busca, em ${date}, falhou; tentamos de novo na próxima noite.`,
+      `A última busca, em ${date}, falhou. Vamos tentar de novo na próxima atualização da noite.`,
     earlier: {
       withArticles: (date: string) => `O que aparece aqui é da coleta de ${date}.`,
       withoutArticles: (date: string) => `Na coleta de ${date}, não havia notícia recente.`,
       undated: "O que aparece aqui é de antes da falha.",
-      none: "Ainda não houve nenhuma coleta que desse certo.",
+      none: "Nenhuma coleta deu certo até agora.",
     },
     sentiment: { positive: "positiva", neutral: "neutra", negative: "negativa" },
     openArticle: (title: string) => `${title} (abre a notícia no site de origem)`,
