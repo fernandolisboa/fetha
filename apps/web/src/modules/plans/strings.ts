@@ -30,10 +30,14 @@ const en = {
     question: "What do you expect from {ticker} in the coming weeks?",
     options: { up: "It rises", down: "It falls", sideways: "It stays flat", unsure: "Not sure" },
     submit: "Build plan",
+    openQuestion: "What do you expect from the asset in the coming weeks?",
+    tickerLabel: "Asset",
+    tickerPlaceholder: "e.g. PETR4",
+    invalidTicker: "Type the asset's code, such as PETR4.",
   },
   screen: {
     title: "Operation plan",
-    overline: "{ticker}",
+    newPlan: "New plan",
     numbers: {
       maxLoss: "Max loss",
       maxGain: "Max gain",
@@ -185,10 +189,14 @@ const ptBR = {
     question: "O que você espera de {ticker} nas próximas semanas?",
     options: { up: "Sobe", down: "Cai", sideways: "Fica de lado", unsure: "Não sei" },
     submit: "Montar plano",
+    openQuestion: "O que você espera do ativo nas próximas semanas?",
+    tickerLabel: "Ativo",
+    tickerPlaceholder: "ex.: PETR4",
+    invalidTicker: "Digite o código do ativo, como PETR4.",
   },
   screen: {
     title: "Plano de operação",
-    overline: "{ticker}",
+    newPlan: "Novo plano",
     numbers: {
       maxLoss: "Perda máxima",
       maxGain: "Ganho máximo",
