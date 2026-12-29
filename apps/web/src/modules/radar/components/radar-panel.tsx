@@ -63,8 +63,11 @@ export async function RadarPanel() {
             </p>
           )}
           <p className="text-muted-foreground text-xs">{t.panel.order}</p>
-          <ScrollRegion>
-            <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
+          <ScrollRegion className="@container/table">
+            <table
+              data-stacked=""
+              className="w-full text-left text-sm @min-[36rem]/table:[&_td:not(:first-child)]:pl-3 @min-[36rem]/table:[&_th:not(:first-child)]:pl-3"
+            >
               <thead>
                 <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
                   <th className="py-2 pr-4 font-normal whitespace-nowrap">
@@ -82,7 +85,7 @@ export async function RadarPanel() {
               <tbody>
                 {radar.rows.map((row) => (
                   <tr key={row.ticker} className="border-line-soft border-b align-top">
-                    <td className="py-3 pr-4">
+                    <td className="py-3 pr-4" data-stack="title">
                       <div className="flex flex-col gap-1.5">
                         <Link
                           href={`/ativos/${row.ticker}`}
@@ -93,14 +96,17 @@ export async function RadarPanel() {
                         <AssetReadingChips reading={row.reading} />
                       </div>
                     </td>
-                    <td className="min-w-[280px] py-3 pr-4">
+                    <td className="py-3 pr-4 @min-[36rem]/table:min-w-[280px]" data-stack="full">
                       <ul className="flex flex-col gap-3">
                         {row.matches.map((match) => (
                           <Match key={match.recipeId} match={match} />
                         ))}
                       </ul>
                     </td>
-                    <td className="text-muted-foreground py-3 pr-4 text-right font-mono text-xs whitespace-nowrap tabular-nums">
+                    <td
+                      data-label={t.table.columns.options}
+                      className="text-muted-foreground py-3 pr-4 text-right font-mono text-xs whitespace-nowrap tabular-nums"
+                    >
                       {t.table.tradedSeries(row.reading.options.tradedSeries)}
                     </td>
                     <td className="py-3">

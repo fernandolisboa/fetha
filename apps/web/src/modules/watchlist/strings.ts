@@ -4,7 +4,7 @@ const en = {
     title: "Watchlist",
   },
   tabs: {
-    watchlist: "My assets",
+    watchlist: "Assets",
     radar: "Radar",
     fundamentals: "Fundamentals",
     relativeStrength: "Relative strength",
@@ -76,7 +76,7 @@ const ptBR = {
     title: "Watchlist",
   },
   tabs: {
-    watchlist: "Meus ativos",
+    watchlist: "Ativos",
     radar: "Radar",
     fundamentals: "Fundamentos",
     relativeStrength: "Força relativa",

@@ -411,7 +411,10 @@ export function ResearchPanel({
         {t.research.hint(RESEARCH_WINDOW_SESSIONS)}
       </p>
       {children}
-      <div className="flex flex-col gap-3 empty:hidden" data-testid="suggestion-research">
+      <div
+        className="flex flex-col gap-3 not-has-[>:not(:empty)]:hidden"
+        data-testid="suggestion-research"
+      >
         <p
           aria-live="polite"
           className="text-muted-foreground text-[13px] text-pretty empty:hidden"

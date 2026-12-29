@@ -37,7 +37,7 @@ test("open the radar tab, see a recipe's entry and add the asset to the watchlis
   await row.getByRole("button", { name: "Adicionar à watchlist" }).click();
   await expect(row.getByText("Na sua watchlist")).toBeVisible();
 
-  await page.getByRole("tab", { name: "Meus ativos" }).click();
+  await page.getByRole("tab", { name: "Ativos", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${baseURL ?? ""}/?$`));
   await expect(page.getByRole("link", { name: TICKER, exact: true })).toBeVisible();
 });

@@ -54,8 +54,8 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
   The home page (overline "Início", headline "Watchlist") stacks, 14px apart: header, "Primeiros
   passos" (while shown), the roll agenda (only with an open option operation in the real
-  portfolio), the tabs ("Meus ativos", "Radar", "Fundamentos", "Força relativa") and the tab's
-  content. "Meus ativos" holds "Sugestões de hoje" and the assets (table, then the chart notices,
+  portfolio), the tabs ("Ativos", "Radar", "Fundamentos", "Força relativa") and the tab's
+  content. "Ativos" holds "Sugestões de hoje" and the assets (table, then the chart notices,
   always below it); from 80rem of content they are two equal columns, below it they stack. The
   block with something to show comes first, in the DOM too: suggestions when there is one,
   otherwise the assets. "Radar" lists every suggestion above its own panel; the other two tabs

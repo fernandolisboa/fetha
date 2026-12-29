@@ -78,7 +78,14 @@ function Step({ step }: { step: FirstStep }) {
           </Link>
         )}
         <span className="sr-only">{step.done ? t.done : t.pending}</span>
-        <p className="text-muted-foreground text-xs text-pretty">{strings.sentence}</p>
+        <p
+          className={cn(
+            "text-muted-foreground text-xs text-pretty",
+            step.done && "@max-[36rem]:hidden",
+          )}
+        >
+          {strings.sentence}
+        </p>
       </div>
     </li>
   );
