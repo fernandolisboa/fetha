@@ -1,13 +1,12 @@
 "use client";
 
 import type { MouseEvent } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import type { Centavos } from "@fetha/contracts";
 
 import { cn } from "@/lib/utils";
 
 import { DeclaredCapitalValue } from "./declared-capital";
+import { DestinationLink, useDestinationPathname } from "./navigation";
 import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
@@ -22,7 +21,7 @@ export function Dock({
   declaredCapital: Centavos | null;
   forexEntry: boolean;
 }) {
-  const pathname = usePathname();
+  const pathname = useDestinationPathname();
 
   return (
     <nav
@@ -34,13 +33,12 @@ export function Dock({
         const active = isActiveDestination(pathname, destination.href);
         const unread = destination.showUnreadBadge && unreadSignalCount > 0;
         return (
-          <Link
+          <DestinationLink
             key={destination.href}
             href={destination.href}
-            aria-current={active ? "page" : undefined}
             onClick={blurAfterPointerClick}
             className={cn(
-              "relative flex h-9 shrink-0 items-center gap-2.5 rounded-[var(--radius)] px-2.5 text-[13px] transition-colors duration-[120ms]",
+              "touch:h-11 relative flex h-9 shrink-0 items-center gap-2.5 rounded-[var(--radius)] px-2.5 text-[13px] transition-colors duration-[120ms]",
               active
                 ? "bg-accent text-primary"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -55,7 +53,7 @@ export function Dock({
                 {formatUnreadCount(unreadSignalCount)}
               </span>
             ) : null}
-          </Link>
+          </DestinationLink>
         );
       })}
 

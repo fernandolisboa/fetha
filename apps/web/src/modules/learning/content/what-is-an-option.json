@@ -51,7 +51,7 @@
       "tone": "info",
       "text": {
         "en": "The premium above is a made-up price, from a fictitious market invented for this lesson, never a real quote. The break-even, the max loss and the chart, though, are not made up: Fetha's own pricing engine computes them from that premium.",
-        "pt": "O prêmio acima é um preço inventado, de um mercado fictício criado para esta lição, nunca uma cotação real. Já o ponto de equilíbrio, a perda máxima e o gráfico não são inventados: o motor de cálculo da própria Fetha os calcula a partir desse prêmio."
+        "pt": "O prêmio acima é um preço inventado, de um mercado fictício criado para esta lição, nunca uma cotação real. Já o ponto de equilíbrio, a perda máxima e o gráfico não são inventados: o motor de cálculo do próprio Fetha os calcula a partir desse prêmio."
       }
     }
   ],

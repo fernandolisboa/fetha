@@ -52,7 +52,7 @@ export function ChatPanel({
           <Button
             variant="outline"
             size="sm"
-            className="h-auto min-h-7 py-1 text-left whitespace-normal max-md:min-h-11"
+            className="h-auto min-h-8 py-1 text-left whitespace-normal"
             onClick={() => {
               dispatch({ type: "new_conversation" });
               composerRef.current?.focus();

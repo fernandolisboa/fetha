@@ -44,7 +44,17 @@ export default async function SignalsPage() {
     planSignals.length === 0 &&
     rebalances.length === 0
   ) {
-    return <EmptyState sentence={shellStrings.emptyStates.signals.sentence} />;
+    const { title, sentence, action } = shellStrings.emptyStates.signals;
+    return (
+      <div className="flex flex-col gap-8 px-5 py-8">
+        <PageHeader overline={t.inbox.overline} headline={t.inbox.title} />
+        <EmptyState
+          title={title}
+          sentence={sentence}
+          action={{ label: action, href: "/estrategias" }}
+        />
+      </div>
+    );
   }
 
   const signalIds = signals.map((signal) => signal.id);
@@ -67,9 +77,7 @@ export default async function SignalsPage() {
 
       <Panel>
         {signals.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {shellStrings.emptyStates.signals.sentence}
-          </p>
+          <p className="text-muted-foreground text-sm">{shellStrings.emptyStates.signals.title}</p>
         ) : (
           <div className="@container/table">
             <table className="w-full text-left text-sm" aria-label={t.inbox.title} data-stacked="">
@@ -77,10 +85,14 @@ export default async function SignalsPage() {
                 <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
                   <th className="py-2 font-normal">{t.inbox.columns.strategy}</th>
                   <th className="py-2 font-normal">{t.inbox.columns.instrument}</th>
-                  <th className="py-2 font-normal" />
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{t.inbox.columns.type}</span>
+                  </th>
                   <th className="py-2 font-normal">{t.inbox.columns.evaluatedAt}</th>
                   <th className="py-2 font-normal">{t.inbox.columns.proposal}</th>
-                  <th className="py-2 font-normal" />
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{shellStrings.tableActions}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -144,7 +156,9 @@ export default async function SignalsPage() {
                   <th className="py-2 font-normal">{t.inbox.columns.instrument}</th>
                   <th className="py-2 font-normal">{t.inbox.columns.evaluatedAt}</th>
                   <th className="py-2 font-normal">{t.inbox.outcomes.signal}</th>
-                  <th className="py-2 font-normal" />
+                  <th className="py-2 font-normal">
+                    <span className="sr-only">{shellStrings.tableActions}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

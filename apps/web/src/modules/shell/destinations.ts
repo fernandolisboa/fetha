@@ -53,6 +53,22 @@ export function navigationDestinations({
   ];
 }
 
+const TAB_BAR_CELLS: readonly DestinationHref[] = ["/", "/sinais", "/carteira", "/diario"];
+
+// Seven labelled cells do not fit at 320px: the phone tab bar shows four and keeps the rest in
+// its "Mais" menu.
+export function isTabBarCell(href: DestinationHref): boolean {
+  return TAB_BAR_CELLS.includes(href);
+}
+
+export function tabBarDestinations(): { cells: Destination[]; more: Destination[] } {
+  const all = destinations();
+  return {
+    cells: all.filter((destination) => isTabBarCell(destination.href)),
+    more: all.filter((destination) => !isTabBarCell(destination.href)),
+  };
+}
+
 // A destination stays current on its own sub-pages (`/estrategias/<id>`,
 // `/carteira/nova-operacao`); the watchlist at `/` only on itself, or every
 // page would light it.
@@ -61,7 +77,7 @@ export function isActiveDestination(pathname: string, href: NavigationHref): boo
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// A 53px tab-bar cell at 320px fits two digits; the rail shows the same text so
+// A tab-bar cell at 320px fits two digits; the rail shows the same text so
 // the count does not change when the viewport crosses 768px.
 const MAX_SHOWN_UNREAD = 99;
 

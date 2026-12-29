@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Panel } from "@/modules/shell/client";
 
 import type { KeyStatus } from "../forex-repository";
@@ -16,7 +18,7 @@ export function ForexRiskNotice() {
       <p>{t.screen.riskNotice}</p>
       <Link
         href="/aprender/forex-regulation-in-brazil"
-        className="text-primary w-fit underline-offset-4 hover:underline max-md:py-2.5"
+        className={cn(standaloneLink, "text-primary w-fit")}
       >
         {t.screen.riskLesson}
       </Link>
@@ -55,7 +57,7 @@ export function ForexKeyStatusPanel({
       </dl>
       <Link
         href="/configuracoes/forex"
-        className="text-primary w-fit text-[13px] underline-offset-4 hover:underline max-md:py-2.5"
+        className={cn(standaloneLink, "text-primary w-fit text-[13px]")}
       >
         {t.screen.keysLink}
       </Link>

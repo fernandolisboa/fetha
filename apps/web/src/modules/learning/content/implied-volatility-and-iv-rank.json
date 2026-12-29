@@ -8,7 +8,7 @@
   },
   "summary": {
     "en": "The volatility the market is pricing into an option, and how Fetha reads it as high, normal or low for this underlying.",
-    "pt": "A volatilidade que o mercado está precificando numa opção, e como a Fetha lê isso como alta, normal ou baixa para este ativo."
+    "pt": "A volatilidade que o mercado está precificando numa opção, e como o Fetha lê isso como alta, normal ou baixa para este ativo."
   },
   "blocks": [
     {
@@ -22,7 +22,7 @@
       "type": "paragraph",
       "text": {
         "en": "A single implied volatility number is hard to judge on its own: 30% is high for one stock and low for another. Fetha reads each underlying's own implied volatility index against its own recent history and labels it low, normal or high — that reading is IV rank.",
-        "pt": "Um número de volatilidade implícita sozinho é difícil de julgar: 30% é alto para uma ação e baixo para outra. A Fetha lê o índice de volatilidade implícita de cada ativo contra o próprio histórico recente dele e rotula isso como baixa, normal ou alta — essa leitura é o IV rank."
+        "pt": "Um número de volatilidade implícita sozinho é difícil de julgar: 30% é alto para uma ação e baixo para outra. O Fetha lê o índice de volatilidade implícita de cada ativo contra o próprio histórico recente dele e rotula isso como baixa, normal ou alta — essa leitura é o IV rank."
       }
     },
     {
@@ -30,7 +30,7 @@
       "tone": "info",
       "text": {
         "en": "IV rank, in Fetha, is a percentile: it says what share of the underlying's own recent readings sat strictly below today's implied volatility — not a min-to-max scale from the lowest to the highest reading in the window, which is a different, more common calculation elsewhere and reads differently near the extremes.",
-        "pt": "O IV rank, na Fetha, é um percentil: diz qual fração das leituras recentes do próprio ativo ficou estritamente abaixo da volatilidade implícita de hoje — não uma escala de mínimo a máximo das leituras da janela, que é um cálculo diferente, mais comum em outros lugares, e que lê de outro jeito perto dos extremos."
+        "pt": "O IV rank, no Fetha, é um percentil: diz qual fração das leituras recentes do próprio ativo ficou estritamente abaixo da volatilidade implícita de hoje — não uma escala de mínimo a máximo das leituras da janela, que é um cálculo diferente, mais comum em outros lugares, e que lê de outro jeito perto dos extremos."
       }
     },
     {
@@ -89,7 +89,7 @@
       "id": "q2",
       "prompt": {
         "en": "Fetha's IV rank is:",
-        "pt": "O IV rank da Fetha é:"
+        "pt": "O IV rank do Fetha é:"
       },
       "options": [
         {
@@ -117,7 +117,7 @@
       "correctOptionId": "c",
       "explanation": {
         "en": "IV rank, in Fetha, is a percentile against the underlying's own recent history, not a min-max scale and not a market-wide index like the VIX.",
-        "pt": "O IV rank, na Fetha, é um percentil contra o próprio histórico recente do ativo, não uma escala mínimo-máximo e não um índice de mercado como o VIX."
+        "pt": "O IV rank, no Fetha, é um percentil contra o próprio histórico recente do ativo, não uma escala mínimo-máximo e não um índice de mercado como o VIX."
       }
     },
     {
@@ -159,7 +159,7 @@
       "id": "q4",
       "prompt": {
         "en": "Why does Fetha read IV rank instead of a raw implied volatility percentage?",
-        "pt": "Por que a Fetha lê o IV rank em vez de um percentual bruto de volatilidade implícita?"
+        "pt": "Por que o Fetha lê o IV rank em vez de um percentual bruto de volatilidade implícita?"
       },
       "options": [
         {

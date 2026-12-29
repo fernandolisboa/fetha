@@ -1,4 +1,4 @@
-import type { DestinationHref } from "@/modules/shell/client";
+import { isTabBarCell, type DestinationHref } from "@/modules/shell/client";
 
 import { t } from "./strings";
 
@@ -26,17 +26,19 @@ const DOCK = '[data-tour="dock"]';
 const TOP_NAV = '[data-tour="top-nav"]';
 const TAB_BAR = '[data-tour="tab-bar"]';
 
-function navigation(link = ""): readonly TourTarget[] {
+function navigation(link = "", tabBarLink = link): readonly TourTarget[] {
   return [
     { selector: `${RAIL}${link}`, side: "right" },
     { selector: `${DOCK}${link}`, side: "right" },
     { selector: `${TOP_NAV}${link}`, side: "bottom" },
-    { selector: `${TAB_BAR}${link}`, side: "top" },
+    { selector: `${TAB_BAR}${tabBarLink}`, side: "top" },
   ];
 }
 
 function destinationLink(href: DestinationHref): readonly TourTarget[] {
-  return navigation(` a[href="${href}"]`);
+  const link = ` a[href="${href}"]`;
+  // A destination without its own tab-bar cell lives in the "Mais" menu, which is closed.
+  return navigation(link, isTabBarCell(href) ? link : " [data-tab-more]");
 }
 
 function step(id: TourStepId, targets: readonly TourTarget[]): TourStep {

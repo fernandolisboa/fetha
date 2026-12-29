@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { AuthShell, ResetPasswordForm, t } from "@/modules/auth";
 
 export const metadata: Metadata = { title: `Fetha · ${t.passwordReset.confirmTitle}` };
@@ -16,10 +18,7 @@ export default async function ConfirmPasswordResetPage({
     return (
       <AuthShell title={t.passwordReset.invalidLinkTitle}>
         <p className="text-sm">{t.passwordReset.invalidLinkBody}</p>
-        <Link
-          href="/redefinir-senha"
-          className="mt-4 inline-block text-sm underline underline-offset-4"
-        >
+        <Link href="/redefinir-senha" className={cn(standaloneLink, "mt-4 text-sm underline")}>
           {t.passwordReset.requestAgainLink}
         </Link>
       </AuthShell>

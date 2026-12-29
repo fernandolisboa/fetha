@@ -11,6 +11,7 @@ import {
 } from "@fetha/contracts";
 import type { LimitBreach, NoteCode, OperationPricing } from "@fetha/engine";
 
+import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -440,7 +441,7 @@ export function OperationBuilderForm({
         </div>
 
         {showNoRiskProfileChip ? (
-          <Link href="/configuracoes/risco">
+          <Link href="/configuracoes/risco" className={standaloneLink}>
             <Badge
               variant="outline"
               style={{ borderColor: "var(--warning)", color: "var(--warning)" }}

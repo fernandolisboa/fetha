@@ -14,6 +14,8 @@ const en = {
     rankedCount: (count: number) =>
       count === 1 ? "1 company ranked" : `${String(count)} companies ranked`,
     showing: (shown: number) => `showing the first ${String(shown)}`,
+    emptyTitle: "No ranking yet",
+    unreadableTitle: "The ranking is unavailable",
     empty:
       "The ranking appears after the next nightly run, once B3's closing prices and the companies' statements have been read.",
     unreadable:
@@ -163,6 +165,8 @@ const ptBR = {
     rankedCount: (count: number) =>
       count === 1 ? "1 empresa no ranking" : `${String(count)} empresas no ranking`,
     showing: (shown: number) => `mostrando as ${String(shown)} primeiras`,
+    emptyTitle: "Ainda não há ranking",
+    unreadableTitle: "O ranking está indisponível",
     empty:
       "O ranking aparece depois da próxima rodada noturna, quando os fechamentos da B3 e os balanços das empresas já tiverem sido lidos.",
     unreadable:

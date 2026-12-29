@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import { requirePageUser } from "@/modules/auth";
 import {
@@ -41,10 +43,7 @@ export default async function ForexStrategyPage({ params }: { params: Promise<{ 
 
   return (
     <div className="flex min-w-0 flex-col gap-[14px] px-5 py-4">
-      <Link
-        href="/forex"
-        className="text-muted-foreground inline-flex min-h-8 w-fit items-center text-[12px] underline-offset-4 hover:underline max-md:min-h-11"
-      >
+      <Link href="/forex" className={cn(standaloneLink, "text-muted-foreground w-fit text-[12px]")}>
         {t.strategyPage.back}
       </Link>
       <PageHeader overline={t.strategyPage.overline} headline={entry.definition.name} />

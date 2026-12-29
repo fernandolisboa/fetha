@@ -184,12 +184,12 @@ const ptBR = {
     finish: "Concluir",
     steps: {
       welcome: {
-        title: "Boas-vindas à Fetha",
+        title: "Boas-vindas ao Fetha",
         body: "Um tour rápido pela estação: onde fica cada coisa e por onde começar. Pule quando quiser; o guia Como usar continua no menu da conta.",
       },
       rail: {
         title: "Navegação",
-        body: "Os destinos da Fetha ficam aqui. Em Configurações › Aparência você escolhe entre a barra lateral (layout Workspace, que o botão no fim dela recolhe), abas no cabeçalho (layout Studio) e um menu flutuante que mostra os nomes quando você passa o mouse (layout Dock).",
+        body: "Os destinos do Fetha ficam aqui. Em Configurações › Aparência você escolhe entre a barra lateral (layout Workspace, que o botão no fim dela recolhe), abas no cabeçalho (layout Studio) e um menu flutuante que mostra os nomes quando você passa o mouse (layout Dock).",
       },
       commandSearch: {
         title: "Busca",
@@ -209,7 +209,7 @@ const ptBR = {
       },
       portfolio: {
         title: "Carteira",
-        body: "Suas posições reais, lançadas à mão ou importadas da planilha da B3. A Fetha não envia ordens.",
+        body: "Suas posições reais, lançadas à mão ou importadas da planilha da B3. O Fetha não envia ordens.",
       },
       journal: {
         title: "Diário",
@@ -243,11 +243,11 @@ const ptBR = {
     cta: "Ir para Aprender",
   },
   guide: {
-    title: "Como usar a Fetha",
+    title: "Como usar o Fetha",
     documentTitle: "Como usar",
     overline: "Ajuda",
     intro:
-      "A Fetha é um laboratório para estudar ativos da B3 antes de arriscar dinheiro. Ela precifica, faz backtests e avalia suas estratégias com dados diários públicos, e guarda um diário das suas decisões, pontuadas contra o que de fato aconteceu.",
+      "O Fetha é um laboratório para estudar ativos da B3 antes de arriscar dinheiro. Ele precifica, faz backtests e avalia suas estratégias com dados diários públicos, e guarda um diário das suas decisões, pontuadas contra o que de fato aconteceu.",
     open: (destination: string) => `Abrir ${destination}`,
     flow: {
       title: "O caminho de sempre",
@@ -269,7 +269,7 @@ const ptBR = {
       ],
     },
     principles: {
-      title: "O que a Fetha não faz",
+      title: "O que o Fetha não faz",
       steps: [
         "Não envia ordens nem se conecta a corretora ou banco.",
         "Todo número vem do motor de cálculo, com dados públicos da B3 e do Bacen atualizados toda noite.",

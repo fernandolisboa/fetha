@@ -188,7 +188,9 @@ export function FillsPanel({
       <Table stacked>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-8" />
+            <TableHead className="w-8">
+              <span className="sr-only">{labels.select}</span>
+            </TableHead>
             <TableHead>{labels.date}</TableHead>
             <TableHead>{labels.side}</TableHead>
             <TableHead>{labels.instrument}</TableHead>
@@ -197,7 +199,9 @@ export function FillsPanel({
             <TableHead className="text-right">{labels.costs}</TableHead>
             <TableHead>{labels.source}</TableHead>
             <TableHead>{labels.operation}</TableHead>
-            <TableHead />
+            <TableHead>
+              <span className="sr-only">{labels.actions}</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

@@ -139,7 +139,7 @@ function How({ valuation }: { valuation: ExchangeRateValuation }) {
         className={buttonVariants({
           variant: "ghost",
           size: "sm",
-          className: "group/how -ml-2 self-start max-md:min-h-11",
+          className: "group/how -ml-2 self-start",
         })}
       >
         {labels.how.title}

@@ -1,5 +1,6 @@
 import type { BacktestMetrics, BacktestRun } from "@fetha/engine";
 
+import { ScrollRegion } from "@/components/scroll-region";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
@@ -54,7 +55,7 @@ export function WalkForwardTable({ run }: { run: BacktestRun }) {
       {run.walkForward === null ? (
         <p className="text-muted-foreground text-sm">{t.walkForward.unavailable}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <ScrollRegion>
           <table className="w-full text-left text-sm [&_td:not(:first-child)]:pl-3 [&_th:not(:first-child)]:pl-3">
             <thead>
               <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
@@ -86,7 +87,7 @@ export function WalkForwardTable({ run }: { run: BacktestRun }) {
               </tr>
             </tfoot>
           </table>
-        </div>
+        </ScrollRegion>
       )}
     </Panel>
   );

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Table,
@@ -316,7 +318,9 @@ export default async function PortfolioPage({
                 <TableHead className="text-right whitespace-normal">
                   {t.list.columns.breach}
                 </TableHead>
-                <TableHead className="text-right" />
+                <TableHead className="text-right">
+                  <span className="sr-only">{t.list.columns.actions}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -376,7 +380,10 @@ export default async function PortfolioPage({
                               {planRules.operationId ? (
                                 <Link
                                   href={`/carteira/operacoes/${planRules.operationId}`}
-                                  className="text-muted-foreground text-xs underline"
+                                  className={cn(
+                                    standaloneLink,
+                                    "text-muted-foreground text-xs underline",
+                                  )}
                                 >
                                   {plansT.execute.executed}
                                 </Link>

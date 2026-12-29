@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Panel } from "@/modules/shell";
 
 import { t } from "../../strings";
@@ -30,10 +32,7 @@ export async function RollAgendaPanel({ portfolioId = null }: { portfolioId?: st
               className="flex items-center justify-between gap-3 py-2 text-[13px]"
             >
               <span>
-                <Link
-                  href={href}
-                  className="font-mono uppercase underline-offset-4 hover:underline"
-                >
+                <Link href={href} className={cn(standaloneLink, "font-mono uppercase")}>
                   {item.underlying}
                 </Link>{" "}
                 <span className="text-muted-foreground">

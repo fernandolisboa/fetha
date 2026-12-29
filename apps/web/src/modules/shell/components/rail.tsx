@@ -1,8 +1,6 @@
 "use client";
 
 import { startTransition, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { Centavos } from "@fetha/contracts";
 
@@ -11,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { setRailCollapsedAction } from "@/modules/preferences/client";
 
 import { DeclaredCapitalValue } from "./declared-capital";
+import { DestinationLink, useDestinationPathname } from "./navigation";
 import { formatUnreadCount, isActiveDestination, navigationDestinations } from "../destinations";
 import { t } from "../strings";
 
@@ -26,7 +25,7 @@ export function Rail({
   forexEntry: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(initialCollapsed);
-  const pathname = usePathname();
+  const pathname = useDestinationPathname();
 
   function toggle() {
     const previous = collapsed;
@@ -59,12 +58,12 @@ export function Rail({
       {navigationDestinations({ forex: forexEntry }).map((destination) => {
         const active = isActiveDestination(pathname, destination.href);
         return (
-          <Link
+          <DestinationLink
             key={destination.href}
             href={destination.href}
             title={destination.label}
             className={cn(
-              "flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px]",
+              "touch:min-h-11 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px]",
               active ? "bg-secondary text-primary" : "text-muted-foreground hover:bg-secondary",
             )}
           >
@@ -83,7 +82,7 @@ export function Rail({
                 {formatUnreadCount(unreadSignalCount)}
               </Badge>
             ) : null}
-          </Link>
+          </DestinationLink>
         );
       })}
 
@@ -91,7 +90,7 @@ export function Rail({
         type="button"
         onClick={toggle}
         aria-label={collapsed ? t.rail.expand : t.rail.collapse}
-        className="text-muted-foreground hover:bg-secondary mt-2 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px] max-lg:hidden"
+        className="text-muted-foreground hover:bg-secondary touch:min-h-11 mt-2 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px] max-lg:hidden"
       >
         {collapsed ? (
           <PanelLeftOpen className="size-4" aria-hidden />

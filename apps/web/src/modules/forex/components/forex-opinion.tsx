@@ -38,7 +38,7 @@ function NoticeLine({ state }: { state: Extract<OpinionState, { kind: "notice" }
     return (
       <>
         {t.opinion.noKeyBefore}
-        <Link href="/configuracoes/ia" className="text-primary underline-offset-4 hover:underline">
+        <Link href="/configuracoes/ia" className="text-primary underline underline-offset-4">
           {t.opinion.noKeyLink}
         </Link>
       </>
@@ -131,7 +131,7 @@ export function ForexFreshIdeas({
         <Button
           type="button"
           variant="outline"
-          className="self-start max-md:min-h-11"
+          className="self-start"
           disabled={pending}
           aria-busy={pending}
           onClick={() => void ask()}

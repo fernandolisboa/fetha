@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/components/scroll-region";
 import { Panel } from "@/modules/shell/client";
 
 import { forexSummaryFigures, forexStrategyHasOwnTimeExit } from "../forex-summary-model";
@@ -14,7 +15,7 @@ function WindowsTable({ windows }: { windows: ReturnType<typeof forexSummaryFigu
   if (windows.length === 0) return null;
   const columns = sum.windows.columns;
   return (
-    <div className="overflow-x-auto">
+    <ScrollRegion>
       <table className="w-full min-w-[32rem] border-collapse text-[12px]">
         <thead>
           <tr className="border-line-soft border-b text-left">
@@ -38,7 +39,7 @@ function WindowsTable({ windows }: { windows: ReturnType<typeof forexSummaryFigu
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
   );
 }
 

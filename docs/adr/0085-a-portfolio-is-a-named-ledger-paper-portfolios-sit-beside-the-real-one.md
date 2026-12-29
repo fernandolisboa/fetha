@@ -206,3 +206,6 @@ ADR-0027). The data export includes the `portfolios` table. Account deletion rem
 - Moving fills between portfolios, backdated paper fills, an equity curve per portfolio and
   rebalancing are out of scope. Proventos credited to a paper portfolio are in scope, derived
   rather than imported (docs/adr/0091 "Paper portfolios: derived, never stored").
+
+2026-12-29 (#511): pages under a `loading.tsx` stream, so their not-found screen answers 200; only an
+address that matches no route answers 404.

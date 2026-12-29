@@ -55,7 +55,6 @@ export function AssetOperationCard({
           className={buttonVariants({
             variant: "outline",
             size: "sm",
-            className: "max-md:min-h-11",
           })}
         >
           {t.suggestions.actions.builder}

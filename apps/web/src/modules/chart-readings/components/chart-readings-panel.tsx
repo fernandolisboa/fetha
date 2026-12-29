@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { chartReadingThresholds, type ChartReadings } from "@fetha/engine";
 
+import { textAction } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { keepCurrencyTogether } from "@/lib/format/brl";
@@ -17,7 +18,6 @@ import {
   type ChartReadingItem,
 } from "../sentences";
 import { t } from "../strings";
-import { textAction } from "./text-action";
 import { TrackRecordGrid, TrackRecordTable, TrackRecordVerdictLine } from "./track-record-table";
 
 const strings = t.panel;

@@ -89,9 +89,7 @@ export function RunBacktestButton({
           {tooManyActive ? (
             <>
               {" "}
-              <Link href={IN_PROGRESS_RUNS_HREF} className="underline-offset-4 hover:underline">
-                {t.inProgress.link}
-              </Link>
+              <Link href={IN_PROGRESS_RUNS_HREF}>{t.inProgress.link}</Link>
             </>
           ) : null}
         </ErrorNotice>

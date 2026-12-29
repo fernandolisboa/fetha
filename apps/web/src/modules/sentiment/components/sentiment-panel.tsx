@@ -3,6 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { filingTones, type FilingTone } from "@fetha/contracts";
 import { Decimal } from "decimal.js";
 
+import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -89,7 +90,7 @@ function FilingsSection({ view }: { view: SentimentView }) {
                 href={filing.documentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-primary inline-flex items-start gap-1 text-[13px] underline-offset-4 hover:underline"
+                className={cn(standaloneLink, "hover:text-primary items-start text-[13px]")}
                 aria-label={`${filing.summary} ${strings.openDocument(strings.topic[filing.topic])}`}
               >
                 <span>{filing.summary}</span>
@@ -136,7 +137,7 @@ function ProviderSection({ view }: { view: SentimentView }) {
                   href={article.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-primary inline-flex items-start gap-1 text-[13px] underline-offset-4 hover:underline"
+                  className={cn(standaloneLink, "hover:text-primary items-start text-[13px]")}
                   aria-label={strings.openArticle(article.title)}
                 >
                   <span className="line-clamp-2">{article.title}</span>

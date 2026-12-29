@@ -22,10 +22,10 @@ export const securityHeaders = [
 // must not also get this header: Next reads the nonce from the request's
 // Content-Security-Policy, and on Vercel a static one reaches the render.
 // Router prefetches, which the proxy also skips, get neither policy.
+const nonDocumentPrefixes = ["api", "_next", "icons"];
+
 export const nonDocumentSources = [
-  "/api/:path*",
-  "/_next/:path*",
-  "/icons/:path*",
+  ...nonDocumentPrefixes.map((prefix) => `/${prefix}/:path*`),
   "/:file(favicon\\.ico|sw\\.js|offline\\.html|manifest\\.webmanifest)",
 ];
 
@@ -33,3 +33,8 @@ export const staticContentSecurityPolicy = {
   key: "Content-Security-Policy",
   value: BASE_CONTENT_SECURITY_POLICY.join("; "),
 };
+
+// Case-insensitive like the `headers()` matcher.
+export function isNonDocumentPath(segments: readonly string[]): boolean {
+  return nonDocumentPrefixes.includes(segments[0]?.toLowerCase() ?? "");
+}

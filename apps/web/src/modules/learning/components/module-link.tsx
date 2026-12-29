@@ -3,12 +3,12 @@ import { ArrowRight } from "lucide-react";
 
 import { t } from "../strings";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
+
 export function ModuleLink({ href }: { href: string }) {
   return (
-    <Link
-      href={href}
-      className="text-primary inline-flex items-center gap-1.5 self-start text-[13px] underline-offset-4 hover:underline max-md:min-h-11"
-    >
+    <Link href={href} className={cn(standaloneLink, "text-primary gap-1.5 self-start text-[13px]")}>
       {t.openForexModule}
       <ArrowRight className="size-3.5" aria-hidden />
     </Link>

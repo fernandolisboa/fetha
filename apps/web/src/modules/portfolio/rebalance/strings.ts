@@ -190,7 +190,7 @@ const ptBR = {
   detail: {
     title: (portfolio: string) => `Rebalancear ${portfolio}`,
     description: (date: string) =>
-      `Proposta no fechamento de ${date}. A Fetha nunca envia ordens: as negociações ficam por sua conta.`,
+      `Proposta no fechamento de ${date}. O Fetha nunca envia ordens: as negociações ficam por sua conta.`,
     trades: "Negociações",
     columns: {
       side: "Lado",

@@ -92,7 +92,7 @@ function Answer({
         return (
           <div className="flex flex-col items-start gap-2">
             <ErrorNotice live={false}>{t.lost}</ErrorNotice>
-            <Button variant="outline" size="sm" className="max-md:h-11" onClick={onReload}>
+            <Button variant="outline" size="sm" onClick={onReload}>
               {t.retry}
             </Button>
           </div>
@@ -126,7 +126,7 @@ function Answer({
           <ErrorNotice live={false}>{t.failures[state.reason]}</ErrorNotice>
           <SearchedLine queries={state.queries} className="text-muted-foreground text-xs" />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="max-md:h-11" onClick={onRetry}>
+            <Button variant="outline" size="sm" onClick={onRetry}>
               {t.retry}
             </Button>
             {state.reason === "key_rejected" ? (

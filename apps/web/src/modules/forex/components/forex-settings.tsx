@@ -3,6 +3,8 @@
 import { startTransition, useState, type SyntheticEvent } from "react";
 import { X } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -170,7 +172,7 @@ function KeySection({
         href={link.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary w-fit text-xs underline-offset-2 hover:underline"
+        className={cn(standaloneLink, "text-primary w-fit text-xs")}
       >
         {link.label}
       </a>

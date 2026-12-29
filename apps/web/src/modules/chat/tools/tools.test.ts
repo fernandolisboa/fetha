@@ -1508,7 +1508,7 @@ describe("read_exchange_rate's valuation of the dollar", () => {
     const said = await read("EURBRL");
 
     expect(market.readDollarValuation).not.toHaveBeenCalled();
-    expect(said.valuation).toBe("A Fetha mede se uma moeda está cara ou barata só para o dólar.");
+    expect(said.valuation).toBe("O Fetha mede se uma moeda está cara ou barata só para o dólar.");
   });
 });
 

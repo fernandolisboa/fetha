@@ -71,7 +71,7 @@ function WebSearched({ queries, sources }: { queries: string[]; sources: ChatWeb
                 <WebSourceLink
                   source={source}
                   label={source.site}
-                  className="inline-flex min-h-8 items-center max-md:min-h-11"
+                  className="touch:min-h-11 inline-flex min-h-8 items-center"
                 />
               </li>
             ))}
@@ -138,13 +138,13 @@ export function AnswerFooter({
         <p>{t.answeredBy(modelDisplayName(state.model), state.effort)}</p>
       </footer>
       {state.builder !== null || decision ? (
-        <div className="flex flex-wrap items-center gap-2 [&>button]:max-md:h-11">
+        <div className="flex flex-wrap items-center gap-2">
           {state.builder !== null ? (
             <Link
               href={state.builder.href}
               className={buttonVariants({
                 variant: "outline",
-                className: "h-auto min-h-8 py-1 text-left whitespace-normal max-md:min-h-11",
+                className: "h-auto min-h-8 py-1 text-left whitespace-normal",
               })}
             >
               {t.openBuilder(state.builder.structure)}

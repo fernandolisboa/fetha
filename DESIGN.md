@@ -24,11 +24,14 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   Watchlist page (`/?aba=radar`), never its own destination. Configurações is split into tabs, each with its own URL
   (`/configuracoes/<aba>`): Aparência, Risco, IA, Conta and, for the owner only, Administração;
   `/configuracoes` opens Aparência and links about a missing risk profile open Risco. Under 1024px the rail collapses; under 768px
-  it becomes a 56px bottom tab bar (rare: desktop first): seven equal icon-only cells (never
-  Forex: eight cells at 320px would fall under 44px; phones reach it from the search and
-  Aprender), like the
-  collapsed rail, the active one in `--accent` with a 2px top line, Sinais' unread count as a
-  small accent pill; it is fixed to the viewport bottom and the page keeps a gutter its height.
+  it becomes a 56px bottom tab bar (rare: desktop first): five cells, each an icon over an 11px
+  label: Watchlist, Sinais, Carteira, Diário and "Mais", a menu opening upward with Estratégias,
+  Aprender and Configurações (items at least 44px tall), since seven labels do not fit at 320px. No
+  Forex entry: phones reach it from the search and Aprender. The active cell is in `--accent` with a
+  2px top line ("Mais" while one of its destinations is current), Sinais' unread count is a small
+  accent pill; the bar is fixed to the viewport bottom and the page keeps a gutter its height. A
+  click on a destination marks it current at once and shows the page skeleton until the page
+  arrives, in every layout.
   Installed on a notched phone (`viewport-fit=cover`), the page is inset by
   `env(safe-area-inset-*)`: the header's and the tab bar's surfaces extend under the status bar,
   the home indicator and the side insets, while their contents stay inside; the tab bar's cells
@@ -70,7 +73,7 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   shell above is **Workspace** (default). **Studio**, from 768px up, puts the destinations in
   the header as tabs (icon and label from 1280px, icon only below, the active one boxed in
   `--accent` on `--accent-soft`, Sinais' unread count as a pill), renders no rail, moves the market
-  bar into a 28px status bar fixed to the bottom (unread-signal count on the left, market bar on
+  bar into a 32px (44px on touch) status bar fixed to the bottom (unread-signal count on the left, market bar on
   the right; the page keeps a gutter its height) and sets the page's overline and headline on one
   line, the headline at 18px. **Dock** (ADR-0071), from 768px up, floats the destinations in
   a panel over the page's left edge instead of a rail column: 12px below the header and from the
@@ -206,7 +209,9 @@ grid `minmax(0,1fr) 320px`, stacked when the content area is too narrow for both
 content area at every width: no page sits in a centered max-width column, and only running prose
 is held to 72ch. Charts fill their panel width; payoff keeps a 800×340 aspect up to 420px tall,
 equity and drawdown a fixed height. Hit targets ≥ 32px desktop in every theme, table row actions included, ≥ 44px on
-touch.
+touch. "Touch" is the `touch:` variant (under 768px or a coarse pointer): the shared primitives
+grow by themselves, so callers never add their own size override; checkboxes, radios and switches
+keep their drawn size and grow only the hit area.
 
 ### Motion
 
@@ -293,6 +298,11 @@ shadcn/ui primitives (mandatory, restyled by tokens): Button, Input, Label, Sele
 (instrument and series search), Tabs, Dialog, DropdownMenu, Popover, Tooltip, Toast, Sheet, Table,
 Badge (chips), Progress, Skeleton, Switch, Form controls, Command (`Ctrl K` palette).
 
+Links inside a sentence are always underlined (a base rule in `globals.css`). A link on its own (a
+line, a table cell, a panel footer) takes `standaloneLink`, which underlines on hover only and gives
+it the 32px / 44px target. Unchecked checkboxes and radios are bordered in `--muted`, not `--line`.
+A table or other sideways scroller is a tab stop (`ScrollRegion`) only while it actually scrolls.
+
 Domain components (custom): AppShell (grid, rail or top tabs, header, status bar), TopNav (Studio's
 header tabs), StatusBar (Studio's foot), MarketBar, PageHeader, Panel,
 StatBlock, LegsTable (side, quantity, instrument, type, strike, expiry, price, delta, IV),
@@ -326,12 +336,16 @@ card sits over the target).
 
 ## States
 
-- **Loading**: skeleton blocks in `--surface-2` matching the final layout; never spinners over
-  numbers.
-- **Empty**: one sentence saying what will appear and one action ("Adicione um ativo à watchlist
-  para ver sinais"). No illustrations.
+- **Loading**: skeleton blocks in `--surface-2`, one page skeleton (header, main and side column) while a
+  route loads, panel skeletons matching their final layout; never spinners over
+  numbers; no pulse under `prefers-reduced-motion`.
+- **Empty**: a title, one sentence saying what will appear and one action ("Sua watchlist está
+  vazia"), under the page's normal header; no action where one already sits in the header or where
+  the panel only waits for data. No illustrations.
 - **Error**: notice with `--danger` icon, plain-language cause, one retry action; numbers already
-  on screen stay visible.
+  on screen stay visible. A page that fails to render shows a title, one sentence, "Tentar de
+  novo", a way out and the error code, never the error's message.
+- **Not found**: a title, one sentence and one way out, inside the shell when signed in.
 - **Stale**: freshness in the market bar ("fechamento de ontem", "cotação com atraso de 5 min");
   a stale mark on a position shows its date next to the value and the fair value alongside
   (ADR-0014).

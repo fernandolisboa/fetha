@@ -149,10 +149,7 @@ export function SuggestionArchivePicker({
               event.preventDefault();
               if (dirty) save({ enabled: true, afterMinutes: draftMinutes });
             }}
-            className={cn(
-              "border-line-soft flex flex-col gap-3 border-t pt-4 transition-opacity duration-[120ms]",
-              !enabled && "opacity-50",
-            )}
+            className="border-line-soft flex flex-col gap-3 border-t pt-4"
           >
             <div role="group" aria-labelledby={`${ids}-delay`} className="flex flex-col gap-1.5">
               <span id={`${ids}-delay`} className="text-muted-foreground text-xs">

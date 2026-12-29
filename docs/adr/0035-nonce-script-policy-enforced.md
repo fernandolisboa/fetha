@@ -67,7 +67,8 @@ base-uri 'self'; form-action 'self'; object-src 'none'`.
 - A 404 under an excluded prefix (`/api/nope`) or a case variant of one (`/API/x`, which the
   case-sensitive matcher misses and `headers()` matches) renders Next's not-found page with the
   static policy only, or with both. That is what every path had before, and such pages reflect
-  no input.
+  no input. Since 2026-12-29 (#511) a catch-all route renders the app's own not-found page; on
+  these prefixes it leaves the signed-in shell out (`isNonDocumentPath`), so this still holds.
 - Router prefetches (RSC payloads) and the trailing-slash redirects of excluded paths carry no
   CSP. Neither is a document, and `X-Frame-Options: DENY` stays on both.
 - There is no `report-uri` in production. An endpoint would need rate limiting and would store

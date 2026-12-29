@@ -5,6 +5,7 @@ import {
   type ChartReadingKind,
 } from "@fetha/engine";
 
+import { ScrollRegion } from "@/components/scroll-region";
 import { formatQuantity } from "@/lib/format/quantity";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
   return (
     <div className="flex flex-col gap-1">
       {heading && <KindHeading kind={kind} />}
-      <div className="overflow-x-auto">
+      <ScrollRegion>
         <table className="w-full text-left text-[11px] sm:text-xs">
           <thead>
             <tr className="text-muted-foreground border-line-soft border-b text-[11px] sm:uppercase">
@@ -83,7 +84,7 @@ export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div>
   );
 }

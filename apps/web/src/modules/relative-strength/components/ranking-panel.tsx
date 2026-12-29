@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { RelativeStrengthReading } from "@fetha/contracts";
 import { relativeStrengthGroups, type RelativeStrengthGroup } from "@fetha/engine";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -24,10 +26,7 @@ const { columns, groups } = t.tab;
 
 function TickerLink({ ticker }: { ticker: string }) {
   return (
-    <Link
-      href={`/ativos/${ticker}`}
-      className="inline-flex min-h-8 items-center font-mono uppercase underline-offset-4 hover:underline max-md:min-h-11"
-    >
+    <Link href={`/ativos/${ticker}`} className={cn(standaloneLink, "font-mono uppercase")}>
       {ticker}
     </Link>
   );
@@ -72,8 +71,9 @@ function GroupTable({
 }
 
 export function RelativeStrengthRanking({ reading }: { reading: RelativeStrengthReading | null }) {
-  if (!reading) return <EmptyState sentence={t.noRanking} />;
-  if (!hasEnoughHistory(reading)) return <EmptyState sentence={t.notEnoughHistory} />;
+  if (!reading) return <EmptyState title={t.noRankingTitle} sentence={t.noRanking} />;
+  if (!hasEnoughHistory(reading))
+    return <EmptyState title={t.notEnoughHistoryTitle} sentence={t.notEnoughHistory} />;
   return (
     <Panel title={t.title}>
       <div className="@container flex flex-col gap-3">
