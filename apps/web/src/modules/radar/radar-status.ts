@@ -49,7 +49,7 @@ export function radarStatus({
   }
   const { session, rows } = read;
   if (overdueSessions > 0) {
-    return newestSeeded && newestSeeded > session && overdueAfterSeeded === 0
+    return newestSeeded && newestSeeded > session && overdueSessions === 1
       ? { kind: "not_checked", session: newestSeeded, reason: "unread" }
       : { kind: "late", session, overdueSessions };
   }

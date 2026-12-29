@@ -1,8 +1,7 @@
 import type { TodaySuggestionsResult } from "./today-suggestions";
 
-// The suggestions panel shares the radar tab and already says the status, and the overdue closes
-// when it has suggestions or a "late" status (docs/adr/0107): the radar panel adds only what is
-// left unsaid.
+// The suggestions panel shares the radar tab and already says the status (docs/adr/0107). With no
+// suggestion the radar rows come first, so old rows carry their own overdue warning.
 export function radarPanelNotes(
   today: TodaySuggestionsResult,
   overdueSessions: number,
@@ -11,6 +10,6 @@ export function radarPanelNotes(
   if (today.kind === "open") return { showPending: pending > 0, showOverdue: false };
   return {
     showPending: pending > 0 && !("pending" in today.status),
-    showOverdue: overdueSessions > 0 && today.status.kind !== "late",
+    showOverdue: overdueSessions > 0,
   };
 }

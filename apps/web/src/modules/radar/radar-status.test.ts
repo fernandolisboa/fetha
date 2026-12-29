@@ -55,6 +55,14 @@ describe("radarStatus", () => {
     });
   });
 
+  it("is late when closes before the later seeded one are overdue too", () => {
+    expect(radarStatus(input({ newestSeeded: S, overdueSessions: 3 }))).toEqual({
+      kind: "late",
+      session: R,
+      overdueSessions: 3,
+    });
+  });
+
   it("is late on the read session when closes are overdue after the later seeded one too", () => {
     expect(
       radarStatus(input({ newestSeeded: S, overdueSessions: 3, overdueAfterSeeded: 2 })),

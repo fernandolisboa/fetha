@@ -19,17 +19,17 @@ describe("radarPanelNotes", () => {
     expect(radarPanelNotes(open, 1, 2)).toEqual({ showPending: true, showOverdue: false });
   });
 
-  it("repeats neither the pending assets nor the lateness the status says", () => {
+  it("does not repeat the pending assets the status says", () => {
     expect(
       radarPanelNotes(none({ kind: "found_unpriced", session, count: 1, pending: 2 }), 0, 2),
     ).toEqual({ showPending: false, showOverdue: false });
-    expect(radarPanelNotes(none({ kind: "late", session, overdueSessions: 2 }), 2, 1)).toEqual({
-      showPending: true,
-      showOverdue: false,
-    });
   });
 
-  it("warns about old rows when the status speaks of a later close instead", () => {
+  it("warns about old rows whenever they come first", () => {
+    expect(radarPanelNotes(none({ kind: "late", session, overdueSessions: 2 }), 2, 1)).toEqual({
+      showPending: true,
+      showOverdue: true,
+    });
     expect(radarPanelNotes(none({ kind: "not_checked", session, reason: "unread" }), 1, 0)).toEqual(
       { showPending: false, showOverdue: true },
     );

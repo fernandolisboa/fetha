@@ -25,8 +25,8 @@ kept the matches alone, so nothing stored could tell them apart.
    the overdue closes of ADR-0073, counted after R and after S:
    1. no R: `not_run` when nothing was ever seeded; `not_checked` (unread) for S while no close
       after S is overdue; else `late` with no session, counting the closes from S on;
-   2. closes overdue after R: `not_checked` (unread) for S when S is later than R and no close
-      after S is overdue, else `late`;
+   2. closes overdue after R: `not_checked` (unread) for S when S is later than R and only one
+      close is overdue, else `late`;
    3. no recipe checked in R and no match, while at least one reading has known checks: `not_checked`
       (no data);
    4. any match or unpriced entry in R: `found_unpriced`, counting assets;
@@ -37,9 +37,9 @@ kept the matches alone, so nothing stored could tell them apart.
 
 3. **One message.** Every message names the close it speaks for, when there is one. `late` uses
    the warning color. The Today panel says it; on the radar tab, which shows that panel too, the
-   radar panel repeats neither the status, the pending count the status carries, nor an overdue
-   warning already said, and it goes above the suggestions panel when it has rows and there is no
-   suggestion. With no radar at all it renders nothing.
+   radar panel repeats neither the status nor the pending count the status carries. It goes above
+   the suggestions panel when it has rows and there is no suggestion, and then warns that its rows
+   are overdue; with suggestions, their panel says it. With no radar at all it renders nothing.
 
 ## Consequences
 
