@@ -121,3 +121,8 @@ confirm the consequence already stated above: "adding a recipe to the book adds 
 with no code change." Item 7's ordering is unchanged; the suggestions panel's per-structure
 display cap (ADR-0067's amendment) is a `TodaySuggestions`/`SuggestionList` concern and does not
 reach `RadarPanel`'s own rows.
+
+## Amendment (2026-12-29, ADR-0107)
+
+`radar_readings` gains `checks`, what each reading could evaluate, and the radar tab says why it
+has nothing to list instead of one "no recipe found an entry" sentence. See docs/adr/0107.
