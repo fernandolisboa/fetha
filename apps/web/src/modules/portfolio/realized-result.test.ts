@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decimalStringSchema, type SessionDate } from "@fetha/contracts";
 
 import type { LedgerFill } from "./bookkeeping";
-import { realizedResultCentavos } from "./realized-result";
+import { operationResultCentavos, realizedResultCentavos } from "./realized-result";
 
 let seq = 0;
 
@@ -92,5 +92,26 @@ describe("realizedResultCentavos", () => {
 
   it("is unknown without fills", () => {
     expect(realizedResultCentavos([], openedAt)).toBeNull();
+  });
+});
+
+describe("operationResultCentavos", () => {
+  const row = (status: "open" | "closed", realized: number | null) =>
+    ({
+      operation: { status },
+      valuation: { unrealizedPnl: 4000 },
+      realized,
+    }) as unknown as Parameters<typeof operationResultCentavos>[0];
+
+  it("is the marked result while the operation is open", () => {
+    expect(operationResultCentavos(row("open", null))).toBe(4000);
+  });
+
+  it("is the realized result once it is closed", () => {
+    expect(operationResultCentavos(row("closed", 13000))).toBe(13000);
+  });
+
+  it("is unknown for a closed operation that still holds shares", () => {
+    expect(operationResultCentavos(row("closed", null))).toBeNull();
   });
 });

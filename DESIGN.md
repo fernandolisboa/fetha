@@ -62,7 +62,8 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   shows one empty state with its ways to start, and the header drops its accent button.
   The operation page: a link back to the portfolio as overline, status chips (opened, expiry and
   sessions left, closed), "Análise" as primary action, then legs, payoff, the operation's fills and
-  roll history on the left and result, greeks and notes on the right. A closed operation shows its
+  roll history on the left and result, greeks and notes on the right (the legs table carries each
+  leg's expiry under its ticker; one column under 72rem). A closed operation shows its
   fills and realized result only.
   The journal shows a scoring panel only once it has a score; with none, the timeline takes the
   full width and one muted line says when scores appear.

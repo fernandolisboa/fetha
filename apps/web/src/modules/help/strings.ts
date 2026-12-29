@@ -318,7 +318,7 @@ const ptBR = {
           "Agrupe as execuções em operações para acompanhar o resultado de cada uma.",
           "“Nova operação”, também em “Mais ações”, abre o montador: monte a estrutura perna a perna e veja payoff, gregas, pontos de equilíbrio e perda máxima.",
           "O ticker de uma operação abre a página dela, com cada perna, o payoff, o resultado e as execuções.",
-          "Na aba “Carteira-alvo” ficam a alocação alvo e o histórico de rebalanceamentos.",
+          "Na aba “Carteira-alvo” ficam a alocação-alvo e o histórico de rebalanceamentos.",
           "Séries vencidas esperam a sua confirmação antes de qualquer liquidação.",
         ],
       },
@@ -326,7 +326,7 @@ const ptBR = {
         summary: "Todas as decisões que você registrou, pontuadas quando chega o horizonte.",
         steps: [
           "Cada registro mostra a decisão, sua justificativa, o horizonte e, depois dele, a pontuação.",
-          "Os painéis de acertos mostram como suas decisões envelheceram; cada um aparece quando tiver a primeira pontuação.",
+          "Os painéis de acertos mostram como suas decisões envelheceram; cada um aparece assim que tem a primeira pontuação.",
         ],
       },
       "/aprender": {

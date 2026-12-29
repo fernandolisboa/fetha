@@ -30,6 +30,7 @@ import {
   OperationPayoff,
   operationLegViews,
   operationNotes,
+  operationResultCentavos,
   portfolioHref,
   PriceCell,
   RollChainHistory,
@@ -169,7 +170,6 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
           <TableHead>{columns.instrument}</TableHead>
           <TableHead>{columns.type}</TableHead>
           <TableHead className="text-right">{columns.strike}</TableHead>
-          <TableHead>{columns.expiry}</TableHead>
           <TableHead className="text-right">{columns.entryPrice}</TableHead>
           <TableHead className="text-right">{columns.price}</TableHead>
           <TableHead className="text-right">{columns.delta}</TableHead>
@@ -190,15 +190,18 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
             </TableCell>
             <TableCell data-stack="title" className="font-mono uppercase">
               {leg.ticker}
+              {leg.expiry !== null && (
+                <span className="text-muted-foreground block text-[11px] tabular-nums">
+                  <span className="sr-only">{columns.expiry} </span>
+                  {session(leg.expiry)}
+                </span>
+              )}
             </TableCell>
             <TableCell data-label={columns.type} className="text-muted-foreground text-[12px]">
               {legType(leg)}
             </TableCell>
             <TableCell data-label={columns.strike} className="text-right font-mono tabular-nums">
               {leg.strike === null ? "—" : formatDecimal(leg.strike)}
-            </TableCell>
-            <TableCell data-label={columns.expiry} className="font-mono tabular-nums">
-              {leg.expiry === null ? "—" : session(leg.expiry)}
             </TableCell>
             <TableCell
               data-label={columns.entryPrice}
@@ -287,7 +290,7 @@ function tone(value: Centavos | null): string | undefined {
 
 function Result({ row }: { row: OperationRow }) {
   const open = row.operation.status === "open";
-  const value = open ? (row.valuation?.unrealizedPnl ?? null) : row.realized;
+  const value = operationResultCentavos(row);
   return (
     <Panel title={labels.result}>
       <div className="flex flex-col gap-1" data-testid="operation-result">
@@ -322,8 +325,8 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
     <div className="@container flex flex-col gap-[14px]">
       <Settlement model={model} row={row} />
       {/* Narrow: one column, the result first. Wide: the result and greeks on the right. */}
-      <div className="flex flex-col gap-[14px] @min-[64rem]:grid @min-[64rem]:grid-cols-[minmax(0,1fr)_320px] @min-[64rem]:items-start">
-        <div className="contents min-w-0 @min-[64rem]:order-2 @min-[64rem]:flex @min-[64rem]:flex-col @min-[64rem]:gap-[14px]">
+      <div className="flex flex-col gap-[14px] @min-[72rem]:grid @min-[72rem]:grid-cols-[minmax(0,1fr)_320px] @min-[72rem]:items-start">
+        <div className="contents min-w-0 @min-[72rem]:order-2 @min-[72rem]:flex @min-[72rem]:flex-col @min-[72rem]:gap-[14px]">
           <div className="order-1">
             <Result row={row} />
           </div>
@@ -331,7 +334,7 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
             <div className="order-3 flex flex-col gap-[14px]">
               {valuation && (
                 <Panel title={labels.greeks}>
-                  <GreeksPanel greeks={valuation.pricing.greeks} />
+                  <GreeksPanel greeks={valuation.pricing.greeks} aggregated />
                 </Panel>
               )}
               {notes.length > 0 && (
@@ -346,7 +349,7 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
             </div>
           )}
         </div>
-        <div className="contents min-w-0 @min-[64rem]:order-1 @min-[64rem]:flex @min-[64rem]:flex-col @min-[64rem]:gap-[14px]">
+        <div className="contents min-w-0 @min-[72rem]:order-1 @min-[72rem]:flex @min-[72rem]:flex-col @min-[72rem]:gap-[14px]">
           {(legs.length > 0 || (open && !pendingSettlement && state)) && (
             <div className="order-2 flex min-w-0 flex-col gap-[14px]">
               {legs.length > 0 && (

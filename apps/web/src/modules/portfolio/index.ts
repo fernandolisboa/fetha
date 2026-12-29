@@ -127,6 +127,7 @@ export { FillsPanel } from "./components/fills-panel";
 export { UngroupButton } from "./components/operation-buttons";
 export { RollDialog } from "./roll/components/roll-dialog";
 export { operationLegViews, type OperationLegView } from "./operation-legs";
+export { operationResultCentavos } from "./realized-result";
 export { GreeksPanel } from "./builder/greeks-panel";
 export { operationNotes } from "./components/valuation-notes";
 export { portfolioHref, portfolioTabOf, type PortfolioTab } from "./tab-links";

@@ -21,6 +21,7 @@ import { Panel } from "@/modules/shell";
 
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
 import { paperSettlementCosts } from "../paper-costs";
+import { operationResultCentavos } from "../realized-result";
 import { t } from "../strings";
 
 import { DistributionsPanel } from "./distributions-panel";
@@ -65,7 +66,7 @@ export function PriceCell({
     return <span className="text-muted-foreground">{labels.positions.noPrice}</span>;
   }
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className="inline-flex flex-col items-end @max-[36rem]/table:items-start">
       <span>{formatDecimal(price)}</span>
       {stale && (
         <span className="text-[11px]" style={{ color: "var(--warning)" }}>
@@ -316,7 +317,9 @@ function OperationsTable({
           <TableHead className="text-right">{labels.operations.unrealizedPnl}</TableHead>
         </TableRow>
       </TableHeader>
-      {model.operations.map(({ operation, state, valuation, pendingSettlement }) => {
+      {model.operations.map((row) => {
+        const { operation, state, pendingSettlement } = row;
+        const result = operationResultCentavos(row);
         const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
         const actionable = operation.status === "open" && !pendingSettlement;
         // The actions take a line of their own: as a column they stacked one per line once
@@ -387,15 +390,15 @@ function OperationsTable({
               <TableCell
                 data-label={labels.operations.unrealizedPnl}
                 className="text-right font-mono tabular-nums"
-                style={{ color: tone(valuation?.unrealizedPnl ?? null) }}
+                style={{ color: tone(result) }}
               >
-                {signedMoney(valuation?.unrealizedPnl ?? null)}
+                {signedMoney(result)}
               </TableCell>
             </TableRow>
             {actionable && (
               <TableRow className="pt-0!">
                 <TableCell colSpan={6} data-stack="full" className="pb-2 text-right">
-                  <span className="inline-flex flex-wrap items-start justify-end gap-2">
+                  <span className="inline-flex flex-wrap items-start justify-end gap-2 @max-[36rem]/table:justify-start">
                     {chatSlot?.(operation.id)}
                     {analysisSlot?.(operation.id)}
                     {decisionSlot?.(operation.id)}
