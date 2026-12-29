@@ -99,12 +99,12 @@ describe("legSeriesOf", () => {
   const own: SeriesByHolding = new Map([[holdingKey(ticker, expiry), facts("30.00", expiry)]]);
 
   it("takes the strike in force of the operation's own cycle", () => {
-    const inForce = new Map([[ticker as string, facts("28.50", expiry)]]);
+    const inForce = new Map<string, SeriesFacts>([[ticker, facts("28.50", expiry)]]);
     expect(legSeriesOf(ticker, expiry, inForce, own)?.strike).toBe("28.50");
   });
 
   it("keeps the operation's own series when the ticker was listed again for a later cycle", () => {
-    const inForce = new Map([[ticker as string, facts("41.00", "2027-10-15")]]);
+    const inForce = new Map<string, SeriesFacts>([[ticker, facts("41.00", "2027-10-15")]]);
     expect(legSeriesOf(ticker, expiry, inForce, own)?.strike).toBe("30.00");
   });
 });
