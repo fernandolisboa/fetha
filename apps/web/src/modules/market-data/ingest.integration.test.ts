@@ -595,6 +595,75 @@ describe("ingest", () => {
     expect(seriesRow?.ticker).toBe(OPTION_TICKER);
   });
 
+  describe("a bank day B3 stays closed on (2026-12-24)", () => {
+    const yearEnd = ["2026-12-23", "2026-12-24", "2026-12-28"];
+    const deleteYearEnd = async () => {
+      const db = getDb();
+      await db.delete(macroPoints).where(inArray(macroPoints.date, yearEnd));
+      await db.delete(ingestionRuns).where(eq(ingestionRuns.session, "2026-12-28"));
+    };
+    beforeEach(async () => {
+      await deleteYearEnd();
+      await getDb()
+        .insert(macroPoints)
+        .values(
+          (["cdi", "selic", "ipca"] as const).map((series) => ({
+            series,
+            date: "2026-12-23",
+            asOf: new Date("2026-12-28T13:00:00.000Z"),
+            annualRate: "0.13649989",
+          })),
+        );
+    });
+    afterEach(deleteYearEnd);
+
+    const ingestYearEnd = async (publishedDays: string[]) => {
+      const base = fakeFetch("2026-12-28");
+      const result = await ingest(getDb(), {
+        session: "2026-12-28",
+        now: new Date("2026-12-29T01:00:00.000Z"),
+        fetchImpl: ((input: string, init?: RequestInit) =>
+          /bcdata\.sgs\.(12|432|13522)\//.test(input)
+            ? Promise.resolve(
+                new Response(
+                  JSON.stringify(publishedDays.map((data) => ({ data, valor: "0.05" }))),
+                ),
+              )
+            : base(input, init)) as unknown as typeof fetch,
+      });
+      return result.sources.find((source) => source.source === "sgs");
+    };
+    const storedCdi = () =>
+      getDb()
+        .select({ date: macroPoints.date, asOf: macroPoints.asOf })
+        .from(macroPoints)
+        .where(and(eq(macroPoints.series, "cdi"), inArray(macroPoints.date, yearEnd)))
+        .orderBy(macroPoints.date);
+
+    it("stores its CDI, visible at the next session's open", async () => {
+      const sgs = await ingestYearEnd(["24/12/2026", "28/12/2026"]);
+
+      expect(sgs?.error).toBeUndefined();
+      expect(sgs?.pending).toBeUndefined();
+      expect(await storedCdi()).toEqual([
+        { date: "2026-12-23", asOf: new Date("2026-12-28T13:00:00.000Z") },
+        { date: "2026-12-24", asOf: new Date("2026-12-28T13:00:00.000Z") },
+        { date: "2026-12-28", asOf: new Date("2026-12-29T13:00:00.000Z") },
+      ]);
+    });
+
+    it("keeps the next session pending when Bacen has only that day's CDI", async () => {
+      const sgs = await ingestYearEnd(["24/12/2026"]);
+      expect(sgs?.error).toBeUndefined();
+      expect(sgs?.pending).toBe(true);
+      expect((await storedCdi()).map((point) => point.date)).toEqual(["2026-12-23", "2026-12-24"]);
+
+      const later = await ingestYearEnd(["28/12/2026"]);
+      expect(later?.pending).toBeUndefined();
+      expect((await storedCdi()).map((point) => point.date)).toEqual(yearEnd);
+    });
+  });
+
   it("reports sgs pending, not failed, when Bacen has not published the session's CDI yet, and fills it on a later run", async () => {
     const db = getDb();
     const published = fakeFetch(TEST_SESSION);
