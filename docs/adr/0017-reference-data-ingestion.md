@@ -748,4 +748,5 @@ Bacen publishes the CDI on bank days B3 stays closed (12-24, 12-31). After 2026-
 2026-12-24, and the calendar handed to the parser started at the next session, so the coverage guard took the
 point for one older than the calendar and failed the source, on every run from then on. `sgs` now reads the calendar from
 the session before the first missing day. The guard is unchanged: a point older than the calendar itself still fails.
-A CDI of such a day becomes visible at the next session's open, like any other.
+A CDI of such a day becomes visible at the next session's open, like any other. When
+Bacen answers with such a day's CDI but not the session's own, the session stays `pending` and the next run asks again.

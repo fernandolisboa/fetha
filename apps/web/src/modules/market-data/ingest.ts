@@ -720,6 +720,10 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       try {
         const points = await fetchSgsSeries(series, from, session, sessions, fetchImpl);
         total += await upsertMacroPoints(db, points);
+        // Bacen can answer with only the bank day before `session`: its own CDI is still missing.
+        if (series === "cdi" && !points.some((point) => point.date === session)) {
+          notPublished.push(series);
+        }
       } catch (error) {
         if (!(error instanceof SgsNotPublishedError)) {
           throw error;
