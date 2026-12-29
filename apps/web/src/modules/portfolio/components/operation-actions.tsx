@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import type { SessionDate } from "@fetha/contracts";
 
+import { formatSessionDate } from "@/lib/format/date-time";
+
 import type { OperationRow, PortfolioReadModel } from "../portfolio-service";
 import { RollDialog } from "../roll/components/roll-dialog";
 import { t } from "../strings";
 
-import { sessionLabel } from "./display";
 import { UngroupButton } from "./operation-buttons";
 import { SettlementDialog } from "./settlement-dialog";
 import { settlementLegs } from "./settlement-legs";
@@ -79,7 +80,7 @@ export function SettlementAction({
       portfolioId={model.portfolio.id}
       operationId={pending.operation.id}
       underlying={pending.operation.underlying}
-      expiry={sessionLabel(pending.proposal.expiry)}
+      expiry={formatSessionDate(pending.proposal.expiry)}
       underlyingClose={pending.proposal.underlyingClose}
       legs={settlementLegs(pending, model.portfolio.kind === "paper")}
     />

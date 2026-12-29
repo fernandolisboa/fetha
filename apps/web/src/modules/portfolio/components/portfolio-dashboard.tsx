@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 
+import { formatSessionDate } from "@/lib/format/date-time";
 import { cn } from "@/lib/utils";
 import { standaloneLink } from "@/components/text-link";
 import {
@@ -26,7 +27,7 @@ import { FillsPanel, type FillRow } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
 import { signedMoney } from "./portfolio-summary";
-import { sessionLabel, signColor } from "./display";
+import { signColor } from "./display";
 import {
   isActionable,
   OperationActions,
@@ -63,7 +64,7 @@ export function PriceCell({
       <span>{formatDecimal(price)}</span>
       {stale && (
         <span className="text-[11px]" style={{ color: "var(--warning)" }}>
-          {sessionLabel(stale.session)}
+          {formatSessionDate(stale.session)}
         </span>
       )}
       {fairValue && (
@@ -99,7 +100,7 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
                 {row.holding.ticker}
                 {row.holding.expiry && (
                   <span className="text-muted-foreground ml-2 text-[11px] normal-case">
-                    {sessionLabel(row.holding.expiry)}
+                    {formatSessionDate(row.holding.expiry)}
                   </span>
                 )}
                 {notice && (
@@ -180,7 +181,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
               <span className="font-mono uppercase">{pending.operation.underlying}</span>{" "}
               <span className="text-muted-foreground text-[12px]">
                 {labels.settlements.expiredOn}{" "}
-                {pending.state.expiry && sessionLabel(pending.state.expiry)}
+                {pending.state.expiry && formatSessionDate(pending.state.expiry)}
               </span>
             </span>
             <SettlementAction model={model} pending={pending} />
@@ -198,7 +199,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
               </span>{" "}
               <span className="text-muted-foreground text-[12px]">
                 {labels.settlements.expiredOn}{" "}
-                {expired.holding.expiry && sessionLabel(expired.holding.expiry)} ·{" "}
+                {expired.holding.expiry && formatSessionDate(expired.holding.expiry)} ·{" "}
                 {labels.settlements.ungroupedHint}
               </span>
             </span>
@@ -300,10 +301,10 @@ function OperationsTable({
                 )}
               </TableCell>
               <TableCell data-label={labels.operations.opened} className="font-mono tabular-nums">
-                {sessionLabel(operation.openedAt)}
+                {formatSessionDate(operation.openedAt)}
               </TableCell>
               <TableCell data-label={labels.operations.expiry} className="font-mono tabular-nums">
-                {operation.expiry ? sessionLabel(operation.expiry) : "—"}
+                {operation.expiry ? formatSessionDate(operation.expiry) : "—"}
               </TableCell>
               <TableCell
                 data-label={labels.operations.legs}
@@ -362,7 +363,7 @@ export function fillRows(
   const labelOf = operationLabels(model);
   return [...fills].reverse().map((fill) => ({
     id: fill.id,
-    date: sessionLabel(fill.session),
+    date: formatSessionDate(fill.session),
     side: fill.side,
     ticker: fill.ticker,
     quantity: fill.quantity,
@@ -377,7 +378,7 @@ function operationLabels(model: PortfolioReadModel): Map<string, string> {
   return new Map(
     model.operations.map(({ operation }) => [
       operation.id,
-      `${operation.underlying} · ${sessionLabel(operation.openedAt)}`,
+      `${operation.underlying} · ${formatSessionDate(operation.openedAt)}`,
     ]),
   );
 }

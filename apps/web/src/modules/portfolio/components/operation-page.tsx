@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getDb } from "@/db/client";
+import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
@@ -29,7 +30,7 @@ import { RollChainHistory } from "../roll/components/roll-chain-history";
 import { t } from "../strings";
 import { portfolioHref } from "../tab-links";
 
-import { sessionLabel, signColor } from "./display";
+import { signColor } from "./display";
 import { FillsPanel } from "./fills-panel";
 import { OperationPayoff, UnchartedPayoffs } from "./open-operation-payoffs";
 import {
@@ -126,19 +127,19 @@ async function Header({
       />
       <ul className="flex flex-wrap gap-2" data-testid="operation-chips">
         <li>
-          <Badge variant="outline">{labels.opened(sessionLabel(operation.openedAt))}</Badge>
+          <Badge variant="outline">{labels.opened(formatSessionDate(operation.openedAt))}</Badge>
         </li>
         {operation.expiry && (
           <li>
             <Badge variant="outline">
-              {(open ? labels.expires : labels.expiry)(sessionLabel(operation.expiry))}
+              {(open ? labels.expires : labels.expiry)(formatSessionDate(operation.expiry))}
               {left !== null && ` · ${labels.sessionsLeft(left)}`}
             </Badge>
           </li>
         )}
         {operation.closedAt && (
           <li>
-            <Badge variant="outline">{labels.closed(sessionLabel(operation.closedAt))}</Badge>
+            <Badge variant="outline">{labels.closed(formatSessionDate(operation.closedAt))}</Badge>
           </li>
         )}
       </ul>
@@ -183,7 +184,7 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
               {leg.expiry !== null && (
                 <span className="text-muted-foreground block text-[11px] tabular-nums">
                   <span className="sr-only">{columns.expiry} </span>
-                  {sessionLabel(leg.expiry)}
+                  {formatSessionDate(leg.expiry)}
                 </span>
               )}
             </TableCell>
@@ -250,7 +251,7 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
       <p>
         {settlements.title}: {settlements.expiredOn}{" "}
         <span className="font-mono tabular-nums">
-          {pending.state.expiry && sessionLabel(pending.state.expiry)}
+          {pending.state.expiry && formatSessionDate(pending.state.expiry)}
         </span>
         . {settlements.subtitle}
       </p>
@@ -275,7 +276,7 @@ function Result({ row }: { row: OperationRow }) {
           <p className="text-muted-foreground text-[12px]">{labels.realizedNote}</p>
         )}
         {!open && row.realized?.kind === "shares_remain" && (
-          <p className="text-muted-foreground text-[12px]">{labels.sharesDelivered}</p>
+          <p className="text-muted-foreground text-[12px]">{labels.sharesRemain}</p>
         )}
         {!open && row.realized?.kind === "not_adjusted" && (
           <p className="text-muted-foreground text-[12px]">{corporateActionNotice(true)}</p>

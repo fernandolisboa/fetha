@@ -81,7 +81,7 @@ import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { legSeriesOf } from "./operation-legs";
-import { realizedResultCentavos, type RealizedResult } from "./realized-result";
+import { realizedResultOf, type RealizedResult } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
 export interface PositionRow {
@@ -582,7 +582,7 @@ export async function loadPortfolio(
         realized:
           operation.status === "open"
             ? null
-            : realizedResultCentavos(
+            : realizedResultOf(
                 fills.filter((fill) => fill.operationId === operation.id),
                 operation.openedAt,
                 corporateActions.get(operation.underlying),

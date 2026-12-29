@@ -604,8 +604,8 @@ const en = {
     unrealized: "Unrealized result",
     realized: "Realized result",
     realizedNote: "Fills and costs only; distributions and income tax are not included.",
-    sharesDelivered:
-      "This operation delivered shares, and its result depends on their sale, which is not part of it.",
+    sharesRemain:
+      "Shares from this operation remain, and its result depends on their sale, which is not part of it.",
     greeks: "Greeks",
   },
   list: {
@@ -1253,8 +1253,8 @@ const ptBR = {
     unrealized: "Resultado não realizado",
     realized: "Resultado realizado",
     realizedNote: "Considera só execuções e custos, sem proventos nem IR.",
-    sharesDelivered:
-      "Esta operação teve entrega de ações, e o resultado dela depende da venda delas, que não faz parte da operação.",
+    sharesRemain:
+      "Restaram ações desta operação, e o resultado dela depende da venda delas, que não faz parte da operação.",
     greeks: "Gregas",
   },
   list: {
