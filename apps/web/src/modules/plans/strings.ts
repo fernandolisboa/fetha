@@ -58,7 +58,6 @@ const en = {
     builderLink: "Prefer to pick the structure yourself? Open the builder",
   },
   view: {
-    question: "What do you expect from {ticker} in the coming weeks?",
     options: {
       up: "It rises",
       down: "It falls",
@@ -256,7 +255,6 @@ const ptBR = {
     builderLink: "Prefere escolher a estrutura? Abrir o montador",
   },
   view: {
-    question: "O que você espera de {ticker} nas próximas semanas?",
     options: {
       up: "Sobe",
       down: "Cai",

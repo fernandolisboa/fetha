@@ -12,6 +12,7 @@ import {
 import type { OperationChatButton } from "@/components/operation-chat-button";
 
 import type { AssetOperation, AssetOperations } from "../asset-operations";
+import type { ShownOperations } from "../filter-operations";
 import { AssetOperationCard } from "./asset-operation-card";
 import { AssetOperationsAnswer } from "./asset-operations-answer";
 
@@ -79,7 +80,7 @@ const operations: AssetOperations = {
   timedOut: false,
 };
 
-function answer(value: AssetOperations): string {
+function answer(value: ShownOperations): string {
   return renderToStaticMarkup(
     createElement(AssetOperationsAnswer, {
       ticker: "PETR4",
@@ -200,6 +201,33 @@ describe("AssetOperationsAnswer", () => {
 
     expect(html).toContain("01/10/2026");
     expect(html).toContain("Sem preço atual");
+  });
+});
+
+describe("AssetOperationsAnswer narrowed to an expectation", () => {
+  const narrowed = { ...operations, holding: [], heldButOut: [], recipesInBook: 3 };
+
+  it("speaks of that expectation's recipes and says how many others hold", () => {
+    const html = answer({ ...narrowed, recipesChecked: 1, hiddenHolding: 2 });
+
+    expect(html).toContain("1 de 3 receitas para essa expectativa conferidas");
+    expect(html).toContain("Nenhuma receita para essa expectativa vale hoje, e não entrar");
+    expect(html).toContain(
+      "Fora dessa expectativa, 2 receitas valem hoje. Escolha “Não sei” para ver todas.",
+    );
+  });
+
+  it("words one hidden recipe in the singular", () => {
+    expect(answer({ ...narrowed, hiddenHolding: 1 })).toContain(
+      "Fora dessa expectativa, 1 receita vale hoje.",
+    );
+  });
+
+  it("adds no line when nothing holds outside it", () => {
+    const html = answer({ ...narrowed, hiddenHolding: 0 });
+
+    expect(html).toContain("Nenhuma receita para essa expectativa vale hoje");
+    expect(html).not.toContain("Fora dessa expectativa");
   });
 });
 

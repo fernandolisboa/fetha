@@ -40,7 +40,8 @@ describe("operationsForRecipes", () => {
     expect(filtered.timedOut).toBe(true);
   });
 
-  it("returns the whole answer when there is no set to filter by", () => {
-    expect(operationsForRecipes(operations, null)).toBe(operations);
+  it("counts the recipes that hold outside the chosen set, set up or left out", () => {
+    expect(operationsForRecipes(operations, new Set(["a", "d"])).hiddenHolding).toBe(2);
+    expect(operationsForRecipes(operations, new Set(["a", "b", "c"])).hiddenHolding).toBe(0);
   });
 });

@@ -329,6 +329,20 @@ const en = {
       `None of the recipes that could be checked holds today. ${String(missing)} could not be checked, for want of data, so there may be an operation I cannot see.`,
     nothingChecked:
       "No recipe could be checked today, for want of data. That does not mean there is no operation, only that I cannot tell.",
+    forExpectation: {
+      summary: (close: string, checked: number, total: number, holding: number) =>
+        `Close of ${close} · ${String(checked)} of ${String(total)} recipes for this expectation checked · ${String(holding)} ${holding === 1 ? "holds" : "hold"} today`,
+      noneHolds:
+        "No recipe for this expectation holds today, and not entering is an answer too. See what failed in the list below.",
+      noneToSetUp:
+        "No operation for this expectation can be set up today. See below what was left out and why.",
+      noneChecked: (missing: number) =>
+        `None of the recipes for this expectation that could be checked holds today. ${String(missing)} could not be checked, for want of data, so there may be an operation I cannot see.`,
+      nothingChecked:
+        "No recipe for this expectation could be checked today, for want of data. That does not mean there is no operation, only that I cannot tell.",
+      others: (count: number) =>
+        `Outside this expectation, ${String(count)} ${count === 1 ? "recipe holds" : "recipes hold"} today. Choose “Not sure” to see them all.`,
+    },
     heldButOutTitle: "The rule holds, but it was left out",
     reasons: {
       unpriced: "some leg has no series or no price at this close",
@@ -718,6 +732,22 @@ const ptBR = {
         : `Nenhuma das receitas que deu para conferir vale hoje. ${String(missing)} ficaram sem conferir, por falta de dado, então pode haver uma operação que eu não consigo ver.`,
     nothingChecked:
       "Não deu para conferir nenhuma receita hoje, por falta de dado. Isso não quer dizer que não haja operação, só que eu não consigo dizer.",
+    forExpectation: {
+      summary: (close: string, checked: number, total: number, holding: number) =>
+        `Fechamento de ${close} · ${String(checked)} de ${String(total)} receitas para essa expectativa conferidas · ${String(holding)} ${holding === 1 ? "vale" : "valem"} hoje`,
+      noneHolds:
+        "Nenhuma receita para essa expectativa vale hoje, e não entrar também é uma resposta. Veja o que falhou na lista abaixo.",
+      noneToSetUp:
+        "Nenhuma operação para essa expectativa pode ser montada hoje. Veja abaixo o que ficou de fora e por quê.",
+      noneChecked: (missing: number) =>
+        missing === 1
+          ? "Nenhuma das receitas para essa expectativa que deu para conferir vale hoje. Uma ficou sem conferir, por falta de dado, então pode haver uma operação que eu não consigo ver."
+          : `Nenhuma das receitas para essa expectativa que deu para conferir vale hoje. ${String(missing)} ficaram sem conferir, por falta de dado, então pode haver uma operação que eu não consigo ver.`,
+      nothingChecked:
+        "Não deu para conferir nenhuma receita para essa expectativa hoje, por falta de dado. Isso não quer dizer que não haja operação, só que eu não consigo dizer.",
+      others: (count: number) =>
+        `Fora dessa expectativa, ${count === 1 ? "1 receita vale" : `${String(count)} receitas valem`} hoje. Escolha “Não sei” para ver todas.`,
+    },
     heldButOutTitle: "A regra vale, mas ficaram de fora",
     reasons: {
       unpriced: "falta série ou preço para alguma perna neste fechamento",
