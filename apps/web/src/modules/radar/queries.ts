@@ -63,11 +63,16 @@ export interface RadarStanding {
 export const getRadarStanding = cache(async (): Promise<RadarStanding> => {
   const db = getDb();
   const source = await radarStatusSource(db);
-  const overdueSessions = source.read ? await overdueAfter(db, source.read.session) : 0;
+  const readSession = source.read?.session;
+  const [overdueSessions, overdueAfterSeeded] = await Promise.all([
+    readSession ? overdueAfter(db, readSession) : 0,
+    source.newestSeeded ? overdueAfter(db, source.newestSeeded) : 0,
+  ]);
   const close =
     source.read || source.newestSeeded ? undefined : await latestSessionOnOrBefore(db, new Date());
   const newestClose = close ? sessionDateSchema.parse(close.date) : null;
-  return { overdueSessions, status: radarStatus({ ...source, newestClose, overdueSessions }) };
+  const status = radarStatus({ ...source, newestClose, overdueSessions, overdueAfterSeeded });
+  return { overdueSessions, status };
 });
 
 // Today's suggestions (docs/adr/0073): the radar's newest read session, however old, with how

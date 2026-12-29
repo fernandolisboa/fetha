@@ -89,6 +89,7 @@ export async function dismissAssetTourAction(): Promise<PreferencesActionResult>
     await repository.dismissAssetTour();
   });
 
+  revalidatePath("/");
   return { status: "ok" };
 }
 
@@ -99,14 +100,5 @@ export async function dismissFirstStepsAction(): Promise<PreferencesActionResult
   });
 
   revalidatePath("/");
-  return { status: "ok" };
-}
-
-export async function recordAssetOpenedAction(): Promise<PreferencesActionResult> {
-  await withAuthenticatedAction(async () => {
-    const repository = await forCurrentUser(getDb(), PreferencesRepository);
-    await repository.recordAssetOpened();
-  });
-
   return { status: "ok" };
 }

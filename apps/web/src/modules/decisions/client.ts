@@ -6,7 +6,7 @@ export {
   type RequestAnalysisActionInput,
   type RequestAnalysisActionResult,
 } from "./analysis-actions";
-export { ResearchPanel } from "./components/research-panel";
+export { TodaySuggestionsPanel } from "./components/today-suggestions-panel";
 export {
   obtainSuggestionsAction,
   type ObtainSuggestionsResult,

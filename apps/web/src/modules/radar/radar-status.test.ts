@@ -22,6 +22,7 @@ function input(fields: Partial<RadarStatusInput> = {}): RadarStatusInput {
     newestSeeded: R,
     newestClose: R,
     overdueSessions: 0,
+    overdueAfterSeeded: 0,
     ...fields,
   };
 }
@@ -54,6 +55,33 @@ describe("radarStatus", () => {
     });
   });
 
+  it("is late on the read session when closes are overdue after the later seeded one too", () => {
+    expect(
+      radarStatus(input({ newestSeeded: S, overdueSessions: 3, overdueAfterSeeded: 2 })),
+    ).toEqual({ kind: "late", session: R, overdueSessions: 3 });
+  });
+
+  it("is late, with no session to name, when nothing was ever read and the seeded one is old", () => {
+    expect(radarStatus(input({ read: null, newestSeeded: S, overdueAfterSeeded: 2 }))).toEqual({
+      kind: "late",
+      session: null,
+      overdueSessions: 3,
+    });
+  });
+
+  it("carries the pending assets when nothing could be checked or nothing could be priced", () => {
+    const unread = row({ read: false, checks: null });
+    expect(radarStatus(input({ read: { session: R, rows: [nothingChecked, unread] } }))).toEqual({
+      kind: "not_checked",
+      session: R,
+      reason: "no_data",
+      pending: 1,
+    });
+    expect(
+      radarStatus(input({ read: { session: R, rows: [row({ matched: true }), unread] } })),
+    ).toEqual({ kind: "found_unpriced", session: R, count: 1, pending: 1 });
+  });
+
   it("is late when closes are overdue and none of them was seeded", () => {
     expect(radarStatus(input({ overdueSessions: 2 }))).toEqual({
       kind: "late",
@@ -83,7 +111,7 @@ describe("radarStatus", () => {
   it("could not check a read session where no recipe was evaluable", () => {
     expect(
       radarStatus(input({ read: { session: R, rows: [nothingChecked, nothingChecked] } })),
-    ).toEqual({ kind: "not_checked", session: R, reason: "no_data" });
+    ).toEqual({ kind: "not_checked", session: R, reason: "no_data", pending: 0 });
   });
 
   it("says an entry was found when a match predates the stored checks and no recipe was checked", () => {
@@ -93,7 +121,7 @@ describe("radarStatus", () => {
           read: { session: R, rows: [nothingChecked, row({ matched: true, checks: null })] },
         }),
       ),
-    ).toEqual({ kind: "found_unpriced", session: R, count: 1 });
+    ).toEqual({ kind: "found_unpriced", session: R, count: 1, pending: 0 });
   });
 
   it("claims nothing was found only for rows from before the checks were stored", () => {
@@ -122,7 +150,7 @@ describe("radarStatus", () => {
           },
         }),
       ),
-    ).toEqual({ kind: "found_unpriced", session: R, count: 3 });
+    ).toEqual({ kind: "found_unpriced", session: R, count: 3, pending: 0 });
   });
 
   it("sums the checks of the read assets and counts the pending ones", () => {

@@ -18,13 +18,13 @@ function toneOf(action: RollAgendaAction): string | undefined {
 
 export async function RollAgendaPanel({
   portfolioId = null,
-  onlyWithOpenOptions = false,
+  hideWhenEmpty = false,
 }: {
   portfolioId?: string | null;
-  onlyWithOpenOptions?: boolean;
+  hideWhenEmpty?: boolean;
 }) {
-  const { hasOpenOptions, items } = await getMyRollAgenda(portfolioId);
-  if (onlyWithOpenOptions && !hasOpenOptions) return null;
+  const items = await getMyRollAgenda(portfolioId);
+  if (hideWhenEmpty && items.length === 0) return null;
   const href = portfolioId ? `/carteira?carteira=${portfolioId}` : "/carteira";
 
   return (

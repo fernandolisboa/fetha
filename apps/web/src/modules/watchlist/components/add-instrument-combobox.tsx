@@ -30,7 +30,10 @@ type SearchOutcome =
   | { query: string; kind: "rate_limited" }
   | { query: string; kind: "failed" };
 
-export function AddInstrumentCombobox({ inlineLabel }: { inlineLabel?: string } = {}) {
+export function AddInstrumentCombobox({
+  inlineLabel,
+  inlineClassName,
+}: { inlineLabel?: string; inlineClassName?: string } = {}) {
   const inline = inlineLabel !== undefined;
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -135,7 +138,7 @@ export function AddInstrumentCombobox({ inlineLabel }: { inlineLabel?: string } 
         <PopoverTrigger
           render={
             inline ? (
-              <Button type="button" variant="link" className="px-0">
+              <Button type="button" variant="link" className={cn("px-0", inlineClassName)}>
                 {inlineLabel}
               </Button>
             ) : (

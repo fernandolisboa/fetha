@@ -21,6 +21,13 @@ test("a new account sees its first steps, ticks them off and dismisses them for 
   await expect(steps).toHaveCount(4);
   await expect(steps.filter({ hasText: "a fazer" })).toHaveCount(4);
   await expect(page.getByRole("heading", { name: "Agenda de rolagem" })).toHaveCount(0);
+  // Suggestions are shared reference data: another spec may have seeded some by now.
+  await expect(page.getByTestId("today-suggestions")).toBeVisible();
+  const suggested = await page.getByTestId("today-suggestions").getByRole("article").count();
+  await expect(page.getByTestId(/^home-(suggestions|assets)$/).first()).toHaveAttribute(
+    "data-testid",
+    suggested > 0 ? "home-suggestions" : "home-assets",
+  );
 
   await page.getByRole("button", { name: "Adicionar um ativo" }).focus();
   await page.keyboard.press("Enter");

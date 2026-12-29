@@ -22,17 +22,24 @@ kept the matches alone, so nothing stored could tell them apart.
    `checked`). A null or invalid value is unknown, which is every row read before the column.
 2. **One status, one rule order.** `radarStatus` (`modules/radar/radar-status.ts`) applies when
    there is no suggestion to show. With R the newest read session, S the newest seeded one, and
-   the overdue closes of ADR-0073:
-   1. no R: `not_checked` (unread) for S, or `not_run` when nothing was ever seeded;
-   2. overdue closes: `not_checked` (unread) for S when S is later than R, else `late`;
+   the overdue closes of ADR-0073, counted after R and after S:
+   1. no R: `not_run` when nothing was ever seeded; `not_checked` (unread) for S while no close
+      after S is overdue; else `late` with no session, counting the closes from S on;
+   2. closes overdue after R: `not_checked` (unread) for S when S is later than R and no close
+      after S is overdue, else `late`;
    3. no recipe checked in R and no match, while at least one reading has known checks: `not_checked`
       (no data);
    4. any match or unpriced entry in R: `found_unpriced`, counting assets;
-   5. otherwise `nothing_found`, with the checks left out and the assets still pending. Unknown
-      checks add nothing.
-3. **One message.** The Today panel and the radar tab render the same component from the same
-   query, and every message names the close it speaks for, when there is one. `late` uses the
-   warning color. The radar tab also shows the overdue warning above its rows.
+   5. otherwise `nothing_found`, with the checks left out. Unknown checks add nothing.
+
+   `not_checked` (no data), `found_unpriced` and `nothing_found` also count the assets of R still
+   pending, and `nothing_found` with any pending speaks only for the assets read so far.
+
+3. **One message.** Every message names the close it speaks for, when there is one. `late` uses
+   the warning color. The Today panel says it; on the radar tab, which shows that panel too, the
+   radar panel repeats neither the status, the pending count the status carries, nor an overdue
+   warning already said, and it goes above the suggestions panel when it has rows and there is no
+   suggestion. With no radar at all it renders nothing.
 
 ## Consequences
 
@@ -40,3 +47,5 @@ kept the matches alone, so nothing stored could tell them apart.
 - A close read before this column, with no match, still reads as "nothing found": what it could
   check is unknown.
 - The research panel's empty message (ADR-0075) still does not distinguish these cases.
+- A research result computed by the engine alone is never stored (ADR-0076), so switching the
+  home page's tabs, which unmounts the suggestions panel, loses it.

@@ -13,7 +13,12 @@ import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
 import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
 import { getMyPortfolios, RollAgendaPanel } from "@/modules/portfolio";
 import { CreateTargetFromRankingDialog } from "@/modules/portfolio/client";
-import { getMyTodaySuggestions, RadarPanel } from "@/modules/radar";
+import {
+  getMyTodaySuggestions,
+  getRadar,
+  RadarPanel,
+  type MyTodaySuggestions,
+} from "@/modules/radar";
 import { RelativeStrengthRankingPanel } from "@/modules/relative-strength";
 import { EmptyState, PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
@@ -57,13 +62,10 @@ export default async function WatchlistPage({
         actions={<AddInstrumentCombobox />}
       />
       <FirstSteps />
-      <RollAgendaPanel onlyWithOpenOptions />
+      <RollAgendaPanel hideWhenEmpty />
       <WatchlistTabs tab={tab} />
       {tab === "radar" ? (
-        <>
-          <TodaySuggestions />
-          <RadarPanel />
-        </>
+        <RadarTab />
       ) : tab === "fundamentals" ? (
         <FundamentalsRanking settings={rankingSettingsFrom(params)} />
       ) : tab === "relativeStrength" ? (
@@ -75,25 +77,42 @@ export default async function WatchlistPage({
   );
 }
 
+function hasSuggestions(today: MyTodaySuggestions): boolean {
+  return today.kind === "open" && today.suggestions.length > 0;
+}
+
+// The radar's rows go first when they are all there is to show. The keys keep the suggestions
+// panel's client state when the two swap.
+async function RadarTab() {
+  const [today, radar] = await Promise.all([getMyTodaySuggestions(), getRadar()]);
+  const suggestions = <TodaySuggestions key="suggestions" />;
+  const rows = <RadarPanel key="radar" />;
+  const rowsFirst = !hasSuggestions(today) && (radar?.rows.length ?? 0) > 0;
+  return <>{rowsFirst ? [rows, suggestions] : [suggestions, rows]}</>;
+}
+
 // Side by side from 80rem of content; the block with something to show comes first, in the DOM
 // too. The keys keep the suggestions panel's client state when the two swap.
 async function MyAssets() {
   const today = await getMyTodaySuggestions();
   const suggestions = (
-    <div key="suggestions" className="@container min-w-0">
+    <div key="suggestions" className="@container min-w-0" data-testid="home-suggestions">
       <TodaySuggestions limit={WATCHLIST_SUGGESTIONS} />
     </div>
   );
   const assets = (
-    <div key="assets" className="@container flex min-w-0 flex-col gap-3.5">
+    <div
+      key="assets"
+      className="@container flex min-w-0 flex-col gap-3.5"
+      data-testid="home-assets"
+    >
       <WatchlistTable />
     </div>
   );
-  const suggestionsFirst = today.kind === "open" && today.suggestions.length > 0;
   return (
     <div className="@container">
       <div className="grid grid-cols-1 items-start gap-3.5 @min-[80rem]:grid-cols-2">
-        {suggestionsFirst ? [suggestions, assets] : [assets, suggestions]}
+        {hasSuggestions(today) ? [suggestions, assets] : [assets, suggestions]}
       </div>
     </div>
   );
@@ -202,7 +221,7 @@ async function WatchlistTable() {
         {!hasActiveStrategy && (
           <p className="text-muted-foreground text-[13px]" data-testid="no-active-strategy">
             {t.table.noStrategy}{" "}
-            <Link href="/estrategias" className="text-primary">
+            <Link href="/estrategias" className="text-primary whitespace-nowrap">
               {t.table.strategiesLink}
             </Link>
           </p>

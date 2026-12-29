@@ -2,14 +2,12 @@ export {
   dismissAssetTourAction,
   dismissFirstStepsAction,
   dismissTourAction,
-  recordAssetOpenedAction,
   setLayoutAction,
   setRailCollapsedAction,
   setSuggestionDensityAction,
   setThemeAction,
   type PreferencesActionResult,
 } from "./actions";
-export { AssetOpenedRecorder } from "./components/asset-opened-recorder";
 export { SettingsTabs } from "./components/settings-tabs";
 export { LayoutPicker } from "./components/layout-picker";
 export { ThemePicker } from "./components/theme-picker";

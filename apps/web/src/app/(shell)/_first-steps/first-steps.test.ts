@@ -6,7 +6,7 @@ const fresh: FirstStepsInput = {
   dismissed: false,
   capitalDeclared: false,
   firstTicker: null,
-  assetOpened: false,
+  assetTourDismissed: false,
   openSuggestionId: null,
   tested: false,
 };
@@ -27,7 +27,7 @@ describe("firstSteps", () => {
   });
 
   it("emphasizes the first pending step, even after later ones are done", () => {
-    const steps = firstSteps({ ...fresh, capitalDeclared: true, assetOpened: true });
+    const steps = firstSteps({ ...fresh, capitalDeclared: true, assetTourDismissed: true });
     expect(steps?.filter((step) => step.done).map((step) => step.id)).toEqual([
       "capital",
       "reading",
@@ -45,7 +45,7 @@ describe("firstSteps", () => {
         ...fresh,
         capitalDeclared: true,
         firstTicker: "VALE3",
-        assetOpened: true,
+        assetTourDismissed: true,
         tested: true,
       }),
     ).toBeNull();
@@ -54,6 +54,15 @@ describe("firstSteps", () => {
   it("points the reading step at the first watchlist asset, PETR4 when there is none", () => {
     expect(hrefOf(fresh, "reading")).toBe("/ativos/PETR4");
     expect(hrefOf({ ...fresh, firstTicker: "VALE3" }, "reading")).toBe("/ativos/VALE3");
+  });
+
+  it("says whether there is a suggestion to try", () => {
+    const flag = (openSuggestionId: string | null) =>
+      firstSteps({ ...fresh, openSuggestionId })?.flatMap((step) =>
+        step.id === "suggestion" ? [step.hasSuggestion] : [],
+      );
+    expect(flag(null)).toEqual([false]);
+    expect(flag("s-1")).toEqual([true]);
   });
 
   it("points the last step at the first open suggestion, the radar when there is none", () => {

@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("../research-actions", () => ({ obtainSuggestionsAction: vi.fn() }));
 
 import type { ResearchIdeaView, ResearchView } from "../research-view";
-import { ResearchPanel } from "./research-panel";
+import { TodaySuggestionsPanel } from "./today-suggestions-panel";
 
 const session = (value: string) => sessionDateSchema.parse(value);
 const decimal = (value: string) => decimalStringSchema.parse(value);
@@ -96,9 +96,9 @@ function view(
 }
 
 const render = (stored: ResearchView | null) =>
-  renderToStaticMarkup(createElement(ResearchPanel, { stored }));
+  renderToStaticMarkup(createElement(TodaySuggestionsPanel, { stored }));
 
-describe("ResearchPanel", () => {
+describe("TodaySuggestionsPanel", () => {
   it("offers 'Obter sugestões' and nothing else when no research is stored", () => {
     const html = render(null);
     expect(html).toContain("Obter sugestões");

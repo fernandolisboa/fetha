@@ -7,11 +7,11 @@ import { AssetReadingChips } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 import { AddToWatchlistButton } from "@/modules/watchlist";
 
-import { getRadar, getRadarStanding } from "../queries";
+import { getMyTodaySuggestions, getRadar, getRadarStanding } from "../queries";
+import { radarPanelNotes } from "../radar-tab";
 import type { RadarRowMatch } from "../radar-view";
 import { t } from "../strings";
 import { displayDate, Facts, legText } from "./radar-facts";
-import { RadarStatusMessage } from "./radar-status-message";
 
 function Match({ match }: { match: RadarRowMatch }) {
   return (
@@ -27,17 +27,18 @@ function Match({ match }: { match: RadarRowMatch }) {
   );
 }
 
+// Why there is nothing to list is the suggestions panel's to say, on the same tab.
 export async function RadarPanel() {
-  const [radar, { status, overdueSessions }] = await Promise.all([getRadar(), getRadarStanding()]);
-  if (!radar) {
-    return (
-      <Panel>
-        <RadarStatusMessage status={status} />
-      </Panel>
-    );
-  }
+  const [radar, today] = await Promise.all([getRadar(), getMyTodaySuggestions()]);
+  if (!radar) return null;
+  const overdueSessions =
+    today.kind === "none" ? (await getRadarStanding()).overdueSessions : today.overdueSessions;
+  const { showPending, showOverdue } = radarPanelNotes(
+    today,
+    overdueSessions,
+    radar.pending.length,
+  );
   const date = displayDate(radar.session);
-  const statusSaysPending = radar.rows.length === 0 && status.kind === "nothing_found";
 
   return (
     <Panel>
@@ -49,15 +50,13 @@ export async function RadarPanel() {
         >
           {t.panel.session(date, radar.scanned, radar.universe)}
         </p>
-        {radar.pending.length > 0 && !statusSaysPending && (
+        {showPending && (
           <p className="text-muted-foreground text-xs">{t.panel.pending(radar.pending.length)}</p>
         )}
       </div>
-      {radar.rows.length === 0 ? (
-        <RadarStatusMessage status={status} />
-      ) : (
+      {radar.rows.length > 0 && (
         <>
-          {overdueSessions > 0 && (
+          {showOverdue && (
             <p className="text-warning text-xs text-pretty" data-testid="radar-overdue">
               {t.suggestions.overdue(overdueSessions)}
             </p>
@@ -116,7 +115,7 @@ export async function RadarPanel() {
                             {t.table.onWatchlist}
                           </span>
                         ) : (
-                          <AddToWatchlistButton ticker={row.ticker} />
+                          <AddToWatchlistButton ticker={row.ticker} variant="outline" />
                         )}
                         <Link href={`/ativos/${row.ticker}#receitas`} className={textAction}>
                           {t.table.seeRecipes}

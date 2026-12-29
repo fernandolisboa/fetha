@@ -106,6 +106,7 @@ describe("the radar's status (docs/adr/0107)", () => {
       kind: "not_checked",
       session: SCAN_SESSION,
       reason: "no_data",
+      pending: 0,
     });
   }, 120_000);
 
@@ -116,6 +117,17 @@ describe("the radar's status (docs/adr/0107)", () => {
     expect(await getTodaySuggestions()).toEqual({
       kind: "none",
       status: { kind: "not_checked", session: SCAN_SESSION, reason: "unread" },
+    });
+  }, 120_000);
+
+  it("is late with no session when a seeded close was never read and newer ones went by", async () => {
+    await seedUnread();
+
+    setNowAfter(SCAN_INDEX + 2);
+    expect((await getRadarStanding()).status).toEqual({
+      kind: "late",
+      session: null,
+      overdueSessions: 3,
     });
   }, 120_000);
 

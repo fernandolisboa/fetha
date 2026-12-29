@@ -11,6 +11,7 @@ import { Panel } from "@/modules/shell";
 import { AddInstrumentCombobox, getMyWatchlistTickers } from "@/modules/watchlist";
 
 import { DismissFirstSteps } from "./dismiss-first-steps";
+import { RecordFirstStepsDone } from "./record-first-steps-done";
 import { firstSteps, type FirstStep } from "./first-steps";
 import { t } from "./strings";
 
@@ -29,11 +30,12 @@ export async function FirstSteps() {
     dismissed: false,
     capitalDeclared: capital !== null,
     firstTicker: tickers[0] ?? null,
-    assetOpened: preferences.assetOpened,
+    assetTourDismissed: preferences.assetTourDismissed,
     openSuggestionId: today.kind === "open" ? (today.suggestions[0]?.id ?? null) : null,
     tested: decided || operated,
   });
-  if (!steps) return null;
+  // Finished once is finished: a watchlist emptied later does not bring the steps back.
+  if (!steps) return <RecordFirstStepsDone />;
 
   return (
     <Panel className="@container gap-2">
@@ -56,24 +58,30 @@ export async function FirstSteps() {
 function Step({ step }: { step: FirstStep }) {
   const strings = t.steps[step.id];
   const Icon = step.done ? CircleCheck : Circle;
+  const tone = step.done ? "text-muted-foreground" : "text-primary";
+  const sentence =
+    step.id === "suggestion" && !step.hasSuggestion ? t.steps.suggestion.none : strings.sentence;
   return (
     <li
       className={cn(
         "flex items-start gap-2 rounded-[var(--radius)] border p-2",
+        step.done && "@max-[36rem]:py-0",
         step.current ? "border-primary bg-secondary" : "border-line-soft",
       )}
       aria-current={step.current ? "step" : undefined}
     >
       <Icon
         aria-hidden="true"
-        className={cn("touch:mt-3.5 mt-2 size-4 shrink-0", !step.done && "text-muted-foreground")}
-        style={step.done ? { color: "var(--up)" } : undefined}
+        className={cn(
+          "touch:mt-3.5 mt-2 size-4 shrink-0",
+          step.done ? "text-primary" : "text-muted-foreground",
+        )}
       />
       <div className="flex min-w-0 flex-col items-start">
         {step.id === "asset" ? (
-          <AddInstrumentCombobox inlineLabel={strings.action} />
+          <AddInstrumentCombobox inlineLabel={strings.action} inlineClassName={tone} />
         ) : (
-          <Link href={step.href} className={cn(standaloneLink, "text-primary text-sm font-medium")}>
+          <Link href={step.href} className={cn(standaloneLink, "text-sm font-medium", tone)}>
             {strings.action}
           </Link>
         )}
@@ -84,7 +92,7 @@ function Step({ step }: { step: FirstStep }) {
             step.done && "@max-[36rem]:hidden",
           )}
         >
-          {strings.sentence}
+          {sentence}
         </p>
       </div>
     </li>

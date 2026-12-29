@@ -6,7 +6,6 @@ export {
   dismissAssetTourAction,
   dismissFirstStepsAction,
   dismissTourAction,
-  recordAssetOpenedAction,
   setLayoutAction,
   setRailCollapsedAction,
   setThemeAction,

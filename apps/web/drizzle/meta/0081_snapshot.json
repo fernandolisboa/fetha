@@ -1,5 +1,5 @@
 {
-  "id": "b924b10c-bfbe-4129-a561-c2b6da3a12dd",
+  "id": "4c1a1cbd-7df5-48d6-82d8-41f9c3fed110",
   "prevId": "09959de6-3582-4bd0-baff-5083a4b72e93",
   "version": "7",
   "dialect": "postgresql",
@@ -8295,12 +8295,6 @@
         },
         "first_steps_dismissed_at": {
           "name": "first_steps_dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "asset_opened_at": {
-          "name": "asset_opened_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

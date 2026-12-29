@@ -344,7 +344,7 @@ function NoticeLine({ state }: { state: ResearchPanelState }) {
 
 // The whole "Sugestões de hoje" panel, a client component because its header button and the
 // results under the cards share one state; the cards arrive rendered by the server.
-export function ResearchPanel({
+export function TodaySuggestionsPanel({
   stored,
   subtitle,
   footer,

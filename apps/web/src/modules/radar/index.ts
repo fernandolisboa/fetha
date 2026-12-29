@@ -13,6 +13,7 @@ export {
   type SeedE2ERadarResult,
 } from "./e2e-seed";
 export {
+  getRadar,
   getSuggestion,
   getSuggestionCalibration,
   getMyTodaySuggestions,

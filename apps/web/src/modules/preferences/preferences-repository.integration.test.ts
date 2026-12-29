@@ -1,10 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db/client";
 import { user } from "@/modules/auth/schema";
 import { deleteTestUser } from "@/db/test/cleanup";
-import { loadMigrationStatements } from "@/db/test/migration-sql";
 import { preferences } from "./schema";
 
 import { PreferencesRepository } from "./preferences-repository";
@@ -79,7 +78,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -113,7 +111,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: true,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -138,7 +135,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -172,13 +168,12 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: true,
       assetTourDismissed: true,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
   });
 
-  it("user A dismissing the first steps and opening an asset leaves user B's untouched", async () => {
+  it("user A dismissing the first steps leaves user B's untouched", async () => {
     const db = getDb();
     const emailA = uniqueEmail("steps-a");
     const emailB = uniqueEmail("steps-b");
@@ -188,20 +183,17 @@ describe("PreferencesRepository isolation", () => {
     await new PreferencesRepository(db, userB).setTheme("amplo");
 
     await new PreferencesRepository(db, userA).dismissFirstSteps();
-    await new PreferencesRepository(db, userA).recordAssetOpened();
 
     expect(await new PreferencesRepository(db, userA).find()).toMatchObject({
       firstStepsDismissed: true,
-      assetOpened: true,
     });
     expect(await new PreferencesRepository(db, userB).find()).toMatchObject({
       theme: "amplo",
       firstStepsDismissed: false,
-      assetOpened: false,
     });
   });
 
-  it("keeps the first time of the first steps dismissal and of the first asset opened", async () => {
+  it("keeps the first time of the first steps dismissal", async () => {
     const db = getDb();
     const email = uniqueEmail("steps-again");
     createdEmails.push(email);
@@ -209,37 +201,17 @@ describe("PreferencesRepository isolation", () => {
     const repository = new PreferencesRepository(db, testUser);
     const stored = () =>
       db
-        .select({
-          dismissed: preferences.firstStepsDismissedAt,
-          opened: preferences.assetOpenedAt,
-        })
+        .select({ dismissed: preferences.firstStepsDismissedAt })
         .from(preferences)
         .where(eq(preferences.userId, testUser.id));
 
     await repository.dismissFirstSteps();
-    await repository.recordAssetOpened();
     const [first] = await stored();
     await repository.dismissFirstSteps();
-    await repository.recordAssetOpened();
     const [second] = await stored();
 
     expect(first?.dismissed).toBeInstanceOf(Date);
-    expect(first?.opened).toBeInstanceOf(Date);
     expect(second).toEqual(first);
-  });
-
-  it("counts an already dismissed asset tour as an asset opened when migrating", async () => {
-    const db = getDb();
-    const email = uniqueEmail("backfill");
-    createdEmails.push(email);
-    const testUser = await insertBareUser(email);
-    const repository = new PreferencesRepository(db, testUser);
-    await repository.dismissAssetTour();
-    const backfill = loadMigrationStatements("0081_first_steps").at(-1) ?? "";
-
-    await db.execute(sql.raw(`${backfill.replace(/;$/, "")} AND "user_id" = '${testUser.id}';`));
-
-    expect((await repository.find()).assetOpened).toBe(true);
   });
 
   it("defaults to instrumento and an expanded rail before any preference is stored", async () => {
@@ -257,7 +229,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -281,7 +252,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -304,7 +274,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -341,7 +310,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -365,7 +333,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });
@@ -390,7 +357,6 @@ describe("PreferencesRepository isolation", () => {
       tourDismissed: false,
       assetTourDismissed: false,
       firstStepsDismissed: false,
-      assetOpened: false,
       suggestionArchive: { enabled: false, afterMinutes: 1440 },
       suggestionDensity: "full",
     });

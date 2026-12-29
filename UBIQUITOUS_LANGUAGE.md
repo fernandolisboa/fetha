@@ -371,6 +371,17 @@ engine fully prices for one standard lot becomes a suggestion (ADR-0067). Shown 
 watchlist page; reference data, never a user's strategy.
 _Avoid_: screener, scanner, ranking, suggestion (that is the priced match, its own entry)
 
+**Radar status**:
+Why there is no suggestion to show (ADR-0107): not run, not checked, late, nothing found, or
+found but not priced. Each names the close it speaks for, when there is one.
+_Avoid_: empty state, no results
+
+**First steps** (pt-BR: _Para começar_):
+The four things a new account is invited to do on the home page: declare capital, add an asset,
+see an asset's reading, try a suggestion. Gone once all are done or the user dismisses it
+(ADR-0046 addendum). Not the lesson level "Primeiros passos".
+_Avoid_: onboarding, checklist, tour (that is the guided tour)
+
 **Suggestion** (pt-BR: _Sugestão_):
 A radar match made concrete, titled "<estrutura> em <TICKER>" with Fetha's own voice in the
 payoff sentence under it (e.g. "Você paga R$ 1,98 e ganha até R$ 5,00 se VALE3 fechar entre
@@ -600,7 +611,7 @@ from the Carteira's roll above, it resolves the new legs through the strategy's 
 _Avoid_: adjust (a decision kind, never journaled by a roll), rollover
 
 **Roll agenda**:
-The list, on `/carteira`, of open operations whose expiry is within its own agenda window,
+The list, on `/carteira` and, when it has an item, on the home page, of open operations whose expiry is within its own agenda window,
 each with a suggested action (roll, let it expire, watch, or close now for assignment risk)
 computed from sessions to expiry and each short leg's moneyness (ADR-0080).
 _Avoid_: roll reminders, expiring positions

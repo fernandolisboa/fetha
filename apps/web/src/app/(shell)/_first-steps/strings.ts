@@ -1,6 +1,7 @@
 const en = {
-  title: "First steps",
+  title: "To get started",
   dismiss: "Dismiss",
+  dismissError: "I could not dismiss this now. Try again in a moment.",
   done: "done",
   pending: "to do",
   steps: {
@@ -17,15 +18,17 @@ const en = {
       sentence: "Trend, momentum and volatility in plain words.",
     },
     suggestion: {
-      action: "Test a suggestion",
+      action: "Try a suggestion",
       sentence: "Open one, simulate it or record your decision.",
+      none: "Suggestions show up after the radar's nightly reading.",
     },
   },
 };
 
 const ptBR = {
-  title: "Primeiros passos",
+  title: "Para começar",
   dismiss: "Dispensar",
+  dismissError: "Não consegui dispensar agora. Tente de novo daqui a pouco.",
   done: "feito",
   pending: "a fazer",
   steps: {
@@ -42,8 +45,9 @@ const ptBR = {
       sentence: "Tendência, força e oscilação em palavras simples.",
     },
     suggestion: {
-      action: "Testar uma sugestão",
+      action: "Experimentar uma sugestão",
       sentence: "Abra uma, simule ou registre sua decisão.",
+      none: "As sugestões aparecem depois da leitura noturna do radar.",
     },
   },
 } satisfies typeof en;

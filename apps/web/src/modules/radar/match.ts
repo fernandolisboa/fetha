@@ -17,8 +17,7 @@ export const radarFactsSchema = z.strictObject({
 });
 export type RadarFacts = z.infer<typeof radarFactsSchema>;
 
-// What one reading could check (docs/adr/0107): how many recipes' entry conditions the engine
-// could answer, which it could not, and which held without a lot that could be priced.
+// unpriced ids are also inside checked (docs/adr/0107).
 export const radarChecksSchema = z.strictObject({
   checked: z.number().int().nonnegative(),
   notEvaluable: z.array(z.string()),

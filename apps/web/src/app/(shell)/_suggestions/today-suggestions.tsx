@@ -6,7 +6,7 @@ import { standaloneLink, textAction } from "@/components/text-link";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { getMyCurrentResearch } from "@/modules/decisions";
-import { ResearchPanel } from "@/modules/decisions/client";
+import { TodaySuggestionsPanel } from "@/modules/decisions/client";
 import { archiveDelayText, settingsTabHref, type SuggestionArchive } from "@/modules/preferences";
 import {
   getMyTodaySuggestions,
@@ -28,11 +28,11 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
   const [today, research] = await Promise.all([getMyTodaySuggestions(), getMyCurrentResearch()]);
   if (today.kind === "none") {
     return (
-      <ResearchPanel stored={research} footer={<Disclaimer />}>
+      <TodaySuggestionsPanel stored={research} footer={<Disclaimer />}>
         <div data-testid="today-suggestions">
           <RadarStatusMessage status={today.status} />
         </div>
-      </ResearchPanel>
+      </TodaySuggestionsPanel>
     );
   }
 
@@ -42,12 +42,13 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
   const shown = limit === undefined ? suggestions : pickVariedSuggestions(suggestions, limit);
 
   return (
-    <ResearchPanel
+    <TodaySuggestionsPanel
       stored={research}
       subtitle={t.suggestions.subtitle(formatSessionDate(session))}
       footer={
         <>
           <Disclaimer />
+          {archive.enabled && <ArchiveSetting archive={archive} />}
           <About archive={archive} />
         </>
       }
@@ -72,7 +73,7 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
         </Link>
       )}
       {archivedSeen.length > 0 && <ArchivedSeen suggestions={archivedSeen} />}
-    </ResearchPanel>
+    </TodaySuggestionsPanel>
   );
 }
 
@@ -91,10 +92,8 @@ function About({ archive }: { archive: SuggestionArchive }) {
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-xs text-pretty">
-          {t.suggestions.basis} {t.suggestions.order}
-        </p>
-        <ArchiveSetting archive={archive} />
+        <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.order}</p>
+        {!archive.enabled && <ArchiveSetting archive={archive} />}
       </CollapsibleContent>
     </Collapsible>
   );

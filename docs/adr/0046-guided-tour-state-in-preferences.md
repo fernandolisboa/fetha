@@ -73,10 +73,14 @@ the "Mais" trigger (`[data-tab-more]`), since the menu is closed during the tour
 
 ## Addendum: the home page's first steps keep their state in preferences (2026-12-29, #514)
 
-The home page lists four first steps until they are all done or dismissed. Two nullable
-timestamps on `preferences` hold what cannot be derived: `first_steps_dismissed_at`
-("Dispensar") and `asset_opened_at`, written once by the asset page's first load, both with
-`dismissTour`'s `coalesce` shape. The migration fills `asset_opened_at` from
-`asset_tour_dismissed_at`, since whoever dismissed that tour has opened an asset page. The other
-three ticks are read from the data itself: a declared risk profile, a non-empty watchlist, and a
-decision on a suggestion or research idea or any operation in any portfolio.
+The home page lists four first steps until they are all done or dismissed. One nullable
+timestamp on `preferences` holds what cannot be derived, `first_steps_dismissed_at`, with
+`dismissTour`'s `coalesce` shape. It is written by "Dispensar" and by the first home page load
+that finds all four done, so emptying the watchlist later does not bring the steps back. It is an
+interface preference like `tour_dismissed_at`, exported and deleted with the account.
+
+The four ticks are read from data already held: a declared risk profile, a non-empty watchlist,
+the asset page's tour closed or finished (`asset_tour_dismissed_at`; it opens by itself on the
+first asset page visit of a user who closed the main tour), and a decision on a suggestion or
+research idea or any operation in any portfolio. No record of which pages a user opened is kept:
+that would be new behavioural data, outside the privacy policy.

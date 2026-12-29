@@ -11,20 +11,24 @@ const en = {
   status: {
     nothingFound: (date: string) =>
       `The radar checked the recipes at the close of ${date} and none found an entry. Staying out is an answer too.`,
+    nothingFoundSoFar: (date: string) =>
+      `On the assets read so far at the close of ${date}, no recipe found an entry.`,
     notEvaluable: (count: number, total: number) =>
       `${String(count)} of ${String(total)} checks ${count === 1 ? "was" : "were"} left out for lack of data.`,
     noData: (date: string) =>
       `The recipes could not be checked at the close of ${date}: price or volatility history was missing. That does not mean there was no entry.`,
     unread: (date: string) =>
-      `The recipes could not be checked at the close of ${date}: the radar started but has not read any asset yet. It tries again the next night.`,
+      `The recipes could not be checked at the close of ${date}: the radar started but has not read any asset yet. The next reading happens at night, after the data ingestion.`,
     late: (date: string, count: number) =>
       `The radar is behind: the last close it read was ${date}, and ${String(count)} more recent ${count === 1 ? "one is" : "ones are"} missing. Until then, there is no telling whether there is an entry today.`,
+    neverReadLate: (count: number) =>
+      `The radar is behind: it has not managed to read any close yet, and ${String(count)} ${count === 1 ? "has" : "have"} already gone unread. Until then, there is no telling whether there is an entry today.`,
     notRun: "The radar has not read any close yet.",
     notRunSchedule: "It reads at night, after the data ingestion.",
     newestClose: (date: string) =>
       `The newest one is ${date}; the reading happens at night, after the data ingestion.`,
     foundUnpriced: (date: string, count: number) =>
-      `At the close of ${date}, the entry condition held on ${String(count)} ${count === 1 ? "asset" : "assets"}, but no suggestion could be set up: a series or a price was missing for some leg.`,
+      `At the close of ${date}, the entry condition was confirmed on ${String(count)} ${count === 1 ? "asset" : "assets"}, but no suggestion could be set up: a series or a price was missing for some leg.`,
   },
   table: {
     columns: {
@@ -243,8 +247,8 @@ const en = {
       `From the radar at the close of ${date}, priced for one standard lot (100 per leg).`,
     order: "Ordered by how many option series traded at the close, never by a score.",
     about: "About the suggestions",
-    basis: "Fetha suggests from the recipes' rules, from models and from past data.",
-    footnote: "A suggestion can be wrong; the decision, and any order at your broker, is yours.",
+    footnote:
+      "Fetha suggests from the recipes' rules, from models and from past data. A suggestion can be wrong; the decision, and any order at your broker, is yours.",
     more: (count: number) => `See all ${String(count)} suggestions in the radar`,
     overdue: (count: number) =>
       count === 1
@@ -413,20 +417,24 @@ const ptBR = {
   status: {
     nothingFound: (date: string) =>
       `O radar conferiu as receitas no fechamento de ${date} e nenhuma encontrou entrada. Não entrar também é uma resposta.`,
+    nothingFoundSoFar: (date: string) =>
+      `Nos ativos lidos até agora no fechamento de ${date}, nenhuma receita encontrou entrada.`,
     notEvaluable: (count: number, total: number) =>
       `${String(count)} de ${String(total)} conferências ${count === 1 ? "ficou" : "ficaram"} de fora por falta de dados.`,
     noData: (date: string) =>
       `Não deu para conferir as receitas no fechamento de ${date}: faltou histórico de preços ou de volatilidade. Isso não quer dizer que não havia entrada.`,
     unread: (date: string) =>
-      `Não deu para conferir as receitas no fechamento de ${date}: o radar começou, mas ainda não conseguiu ler nenhum ativo. Ele tenta de novo na próxima noite.`,
+      `Não deu para conferir as receitas no fechamento de ${date}: o radar começou, mas ainda não conseguiu ler nenhum ativo. A próxima leitura acontece à noite, depois da ingestão dos dados.`,
     late: (date: string, count: number) =>
       `O radar está atrasado: o último fechamento que ele leu foi o de ${date}, e ${count === 1 ? "falta 1 mais recente" : `faltam ${String(count)} mais recentes`}. Enquanto isso, não dá para saber se há entrada hoje.`,
+    neverReadLate: (count: number) =>
+      `O radar está atrasado: ele ainda não conseguiu ler nenhum fechamento, e já ${count === 1 ? "é 1" : `são ${String(count)}`} sem leitura. Enquanto isso, não dá para saber se há entrada hoje.`,
     notRun: "O radar ainda não leu nenhum fechamento.",
     notRunSchedule: "A leitura acontece à noite, depois da ingestão dos dados.",
     newestClose: (date: string) =>
       `O mais recente é o de ${date}; a leitura acontece à noite, depois da ingestão dos dados.`,
     foundUnpriced: (date: string, count: number) =>
-      `No fechamento de ${date}, a condição de entrada valeu em ${String(count)} ${count === 1 ? "ativo" : "ativos"}, mas não deu para montar uma sugestão: faltou série ou preço em alguma perna.`,
+      `No fechamento de ${date}, a condição de entrada se confirmou em ${String(count)} ${count === 1 ? "ativo" : "ativos"}, mas não deu para montar uma sugestão: faltou série ou preço em alguma perna.`,
   },
   table: {
     columns: {
@@ -474,8 +482,8 @@ const ptBR = {
     order:
       "Ordenadas pela quantidade de séries de opções negociadas no fechamento, nunca por nota.",
     about: "Sobre as sugestões",
-    basis: "O Fetha sugere a partir das regras das receitas, dos modelos e de dados passados.",
-    footnote: "Uma sugestão pode errar; a decisão, e qualquer ordem na corretora, é sua.",
+    footnote:
+      "O Fetha sugere a partir das regras das receitas, dos modelos e de dados passados. Uma sugestão pode errar; a decisão, e qualquer ordem na corretora, é sua.",
     more: (count: number) => `Ver as ${String(count)} sugestões no radar`,
     overdue: (count: number) =>
       count === 1
