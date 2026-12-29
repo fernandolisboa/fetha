@@ -71,7 +71,8 @@ Handlers.
   a separate, free `fetha-preview` project is connected to Vercel Preview and Development, and CI
   resets and migrates it on every run for preview deployments (integration tests use a local
   Postgres, see Testing) — no per-PR branch. Production is migrated by a
-  dedicated `migrate-production` job on push to `main`, never by the build. Drizzle ORM +
+  dedicated `migrate-production` job on push to `main`, never by the build, which only waits for
+  it (ADR-0016). Drizzle ORM +
   drizzle-kit migrations committed to the repo. Time series in monthly-partitioned tables. Prices
   as fixed-point decimals (`decimal.js` / Drizzle `numeric`), money as integer centavos. **Never
   JavaScript `number` for money.**
