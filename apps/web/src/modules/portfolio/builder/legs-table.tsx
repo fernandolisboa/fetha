@@ -127,6 +127,7 @@ export function LegsTable({
                   aria-label={`${t.builder.legsTable.quantity} ${String(index + 1)}`}
                   inputMode="numeric"
                   className="w-20 text-right font-mono tabular-nums"
+                  disabled={!leg}
                   aria-invalid={quantityInvalid}
                   aria-describedby={quantityInvalid ? quantityErrorId : undefined}
                   value={leg ? (builderLeg.quantityDraft ?? String(leg.quantity)) : ""}

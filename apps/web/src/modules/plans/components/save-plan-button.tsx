@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useState } from "react";
+import { startTransition, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { AnalysisDialog } from "@/modules/decisions/client";
@@ -13,57 +13,80 @@ import {
   type BuildPlanActionInput,
   type SavePlanResult,
 } from "../actions";
+import { emptySaveHistory, recordFailed, recordSaved, saveViewFor } from "../save-history";
 import { t } from "../strings";
+
+type Saved = Extract<SavePlanResult, { status: "ok" }>;
 
 export function SavePlanButton({
   input,
   fingerprint,
   adjustment,
+  repricing,
+  children,
 }: {
   input: BuildPlanActionInput;
   fingerprint: string;
   adjustment?: AdjustmentFields;
+  repricing: boolean;
+  children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
-  const [result, setResult] = useState<SavePlanResult | null>(null);
+  const [history, setHistory] = useState(() => emptySaveHistory<Saved>());
+  const view = saveViewFor(history, fingerprint);
 
-  if (result?.status === "ok") {
-    return (
-      <div className="flex flex-col gap-3">
+  function save() {
+    setPending(true);
+    startTransition(async () => {
+      try {
+        const next = await savePlanAction({ ...input, fingerprint, adjustment });
+        setHistory((current) =>
+          next.status === "ok"
+            ? recordSaved(current, fingerprint, next)
+            : recordFailed(current, fingerprint, t.screen.errors[next.error]),
+        );
+      } catch {
+        setHistory((current) => recordFailed(current, fingerprint, t.screen.saveFailed));
+      } finally {
+        setPending(false);
+      }
+    });
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {view.kind === "saved" ? (
         <p className="text-[13px]">
           {t.screen.saved}{" "}
           <Link href="/carteira" className="text-primary underline-offset-4 hover:underline">
             {t.screen.goToPortfolio}
           </Link>
         </p>
-        <AnalysisDialog
-          subjectKind="contemplated_operation"
-          subjectId={result.operationId}
-          latest={null}
-          usage={result.analysis.usage}
-          available={result.analysis.available}
-        />
+      ) : (
+        <>
+          {view.savedBefore && (
+            <p className="text-muted-foreground text-xs text-pretty">{t.screen.savedEarlier}</p>
+          )}
+          {view.error !== null && <ErrorNotice>{view.error}</ErrorNotice>}
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {view.kind === "saved" ? (
+          <AnalysisDialog
+            key={view.saved.operationId}
+            subjectKind="contemplated_operation"
+            subjectId={view.saved.operationId}
+            latest={null}
+            usage={view.saved.analysis.usage}
+            available={view.saved.analysis.available}
+          />
+        ) : (
+          <Button type="button" disabled={pending || repricing} onClick={save}>
+            {pending ? t.screen.saving : t.screen.save}
+          </Button>
+        )}
+        {children}
       </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Button
-        type="button"
-        disabled={pending}
-        onClick={() => {
-          setPending(true);
-          startTransition(async () => {
-            const next = await savePlanAction({ ...input, fingerprint, adjustment });
-            setResult(next);
-            setPending(false);
-          });
-        }}
-      >
-        {pending ? t.screen.saving : t.screen.save}
-      </Button>
-      {result?.status === "error" && <ErrorNotice>{t.screen.errors[result.error]}</ErrorNotice>}
     </div>
   );
 }

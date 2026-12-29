@@ -1,8 +1,10 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./plan-adjuster", () => ({ PlanAdjuster: () => null }));
+vi.mock("./plan-adjuster", () => ({
+  PlanAdjuster: ({ children }: { children: ReactNode }) => children,
+}));
 
 import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
 import { PlanScreen } from "./plan-screen";

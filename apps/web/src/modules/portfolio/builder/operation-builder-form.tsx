@@ -35,12 +35,14 @@ import { t } from "../strings";
 import { GreeksPanel } from "./greeks-panel";
 import { isQuantityDraftInvalid, readyToPrice, withQuantityDraft } from "./leg-quantity";
 import { LegsTable } from "./legs-table";
-import { PayoffChart } from "./payoff-chart";
+import { PayoffChart, payoffChartTitle } from "./payoff-chart";
 import { RiskNotice } from "./risk-notice";
 import { StatBlocks } from "./stat-blocks";
 import type { BuilderChain, BuilderLeg } from "./types";
 
-const EMPTY_BUILDER_CHAIN: BuilderChain = { series: [], spot: null };
+const DEFAULT_STRUCTURE_ID = "long-call";
+
+type LoadedChain = BuilderChain & { underlying: string };
 
 const DISPLAYED_NOTE_CODES = [
   "no_market_price",
@@ -113,12 +115,14 @@ export function OperationBuilderForm({
   const router = useRouter();
   const [structureId, setStructureId] = useState(
     structures.find((candidate) => candidate.id === initialStructureId)?.id ??
+      structures.find((candidate) => candidate.id === DEFAULT_STRUCTURE_ID)?.id ??
       structures[0]?.id ??
       "",
   );
   const structure = structures.find((candidate) => candidate.id === structureId) ?? structures[0];
   const [underlying, setUnderlying] = useState(initialUnderlying);
-  const [chain, setChain] = useState<BuilderChain>(EMPTY_BUILDER_CHAIN);
+  const [chain, setChain] = useState<LoadedChain | null>(null);
+  const [chainState, setChainState] = useState<"idle" | "loading" | "error">("idle");
   function filledLegs(filled: Structure): BuilderLeg[] {
     const templates = legsForStructure(filled, initialUnderlying);
     return filled.id === initialStructureId ? withInitialLegs(templates, initialLegs) : templates;
@@ -131,7 +135,7 @@ export function OperationBuilderForm({
   const [priceError, setPriceError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [request, setRequest] = useState<"price" | "save" | null>(null);
   const pricingRequestId = useRef(0);
   const chainRequestId = useRef(0);
   const [filledKey, setFilledKey] = useState(refillKey);
@@ -150,20 +154,31 @@ export function OperationBuilderForm({
       setSavedId(null);
       setPriceError(null);
       setSaveError(null);
+      setRequest(null);
     }
   }
 
-  // A builder opened from an asset page (`?ticker=`) starts with that underlying's chain, the
-  // same load a blur on the field triggers.
-  useEffect(() => {
-    pricingRequestId.current += 1;
-    if (!tickerSchema.safeParse(initialUnderlying).success) return;
+  // Sequenced against `chainRequestId`: loading PETR4 then VALE3 must not let a slow PETR4
+  // response land after VALE3's own and repaint the picker for the wrong underlying.
+  async function loadChain(nextUnderlying: string) {
     const requestId = chainRequestId.current + 1;
     chainRequestId.current = requestId;
-    void loadChainAction(initialUnderlying).then((loaded) => {
-      if (chainRequestId.current === requestId) setChain(loaded);
-    });
-  }, [initialUnderlying, refillKey]);
+    setChain((current) => (current?.underlying === nextUnderlying ? current : null));
+    if (!tickerSchema.safeParse(nextUnderlying).success) {
+      setChainState("idle");
+      return;
+    }
+    setChainState("loading");
+    try {
+      const loaded = await loadChainAction(nextUnderlying);
+      if (chainRequestId.current !== requestId) return;
+      setChain({ ...loaded, underlying: nextUnderlying });
+      setChainState("idle");
+    } catch {
+      if (chainRequestId.current !== requestId) return;
+      setChainState("error");
+    }
+  }
 
   // Any edit invalidates whatever pricing request is still in flight:
   // without this, a slow response from a leg set the user has
@@ -172,6 +187,7 @@ export function OperationBuilderForm({
   // the request it itself started.
   function invalidateInFlightPricing() {
     pricingRequestId.current += 1;
+    setRequest(null);
   }
 
   function resetPricingState() {
@@ -179,6 +195,16 @@ export function OperationBuilderForm({
     setPricing(null);
     setSavedId(null);
   }
+
+  // A builder opened from an asset page (`?ticker=`) starts with that underlying's chain, the
+  // same load a blur on the field triggers. Deferred because an effect may not set state while it
+  // runs (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    queueMicrotask(() => {
+      invalidateInFlightPricing();
+      void loadChain(initialUnderlying);
+    });
+  }, [initialUnderlying, refillKey]);
 
   function selectStructure(nextId: string) {
     setStructureId(nextId);
@@ -190,34 +216,24 @@ export function OperationBuilderForm({
 
   async function loadUnderlying(nextUnderlying: string) {
     setUnderlying(nextUnderlying);
+    if (nextUnderlying === legsUnderlying) return;
     setLegsUnderlying(nextUnderlying);
-    if (nextUnderlying !== legsUnderlying) setDraftLegs(null);
+    setDraftLegs(null);
     resetPricingState();
     if (!structure) return;
     setLegs(legsForStructure(structure, nextUnderlying));
-    // Sequenced against `chainRequestId`: blurring PETR4
-    // then VALE3 must not let a slow PETR4 chain response land after
-    // VALE3's own, faster one, and repaint the picker for the wrong
-    // underlying.
-    const requestId = chainRequestId.current + 1;
-    chainRequestId.current = requestId;
-    if (tickerSchema.safeParse(nextUnderlying).success) {
-      const loaded = await loadChainAction(nextUnderlying);
-      if (chainRequestId.current !== requestId) return;
-      setChain(loaded);
-    } else {
-      if (chainRequestId.current !== requestId) return;
-      setChain(EMPTY_BUILDER_CHAIN);
-    }
+    await loadChain(nextUnderlying);
   }
+
+  const series = chain?.series ?? [];
 
   // A structure's option legs share one expiry (validate-legs rejects a mix),
   // so picking a series from another cycle clears the legs left behind in the
   // old one instead of leaving a leg set that can never be saved.
   function changeTicker(index: number, ticker: string) {
-    const expiry = chain.series.find((series) => series.ticker === ticker)?.expiry;
+    const expiry = series.find((candidate) => candidate.ticker === ticker)?.expiry;
     const expiryOf = (other: string) =>
-      chain.series.find((series) => series.ticker === other)?.expiry;
+      series.find((candidate) => candidate.ticker === other)?.expiry;
     setLegs((current) =>
       current.map((builderLeg, position) => {
         if (position === index) {
@@ -261,15 +277,14 @@ export function OperationBuilderForm({
     }
     setPriceError(null);
     setSaveError(null);
-    setSavedId(null);
-    setPending(true);
+    setRequest("price");
     const requestId = pricingRequestId.current + 1;
     pricingRequestId.current = requestId;
     startTransition(() => {
       priceOperationAction({ underlying, legs: readyLegs })
         .then((result) => {
           if (pricingRequestId.current !== requestId) return;
-          setPending(false);
+          setRequest(null);
           if (result.status === "ok") {
             setPricing(result.pricing);
             setLegs((current) => applyValuations(current, result.pricing));
@@ -280,23 +295,24 @@ export function OperationBuilderForm({
         })
         .catch(() => {
           if (pricingRequestId.current !== requestId) return;
-          setPending(false);
+          setRequest(null);
           setPriceError(t.builder.priceError);
         });
     });
   }
 
-  function persist(readyLegs: ContemplatedLeg[]) {
+  function persist(readyLegs: ContemplatedLeg[], requestId: number) {
     if (!structure) return;
     startTransition(() => {
       saveOperationAction({ structureId: structure.id, underlying, legs: readyLegs })
         .then((result) => {
-          setPending(false);
+          if (result.status === "ok") router.refresh();
+          if (pricingRequestId.current !== requestId) return;
+          setRequest(null);
           if (result.status === "ok") {
             setSavedId(result.operationId);
             setPricing(result.pricing);
             setLegs((current) => applyValuations(current, result.pricing));
-            router.refresh();
           } else if (result.error === "no_market_price") {
             setSaveError(t.builder.saveErrorNoMarketPrice);
           } else {
@@ -304,8 +320,9 @@ export function OperationBuilderForm({
           }
         })
         .catch(() => {
-          setPending(false);
-          setSaveError(t.builder.saveError);
+          if (pricingRequestId.current !== requestId) return;
+          setRequest(null);
+          setSaveError(t.builder.saveUnconfirmed);
         });
     });
   }
@@ -327,7 +344,7 @@ export function OperationBuilderForm({
     const readyLegs = readyToPrice(legs);
     if (!readyLegs || !structure || savedId) return;
     setSaveError(null);
-    setPending(true);
+    setRequest("save");
 
     const acknowledgedBreaches = breachSignature(pricing?.limitBreaches ?? []);
     const requestId = pricingRequestId.current + 1;
@@ -337,7 +354,7 @@ export function OperationBuilderForm({
         .then((result) => {
           if (pricingRequestId.current !== requestId) return;
           if (result.status !== "ok") {
-            setPending(false);
+            setRequest(null);
             setSaveError(t.builder.saveError);
             return;
           }
@@ -345,14 +362,14 @@ export function OperationBuilderForm({
           setLegs((current) => applyValuations(current, result.pricing));
           const freshBreaches = breachSignature(result.pricing.limitBreaches);
           if (freshBreaches !== acknowledgedBreaches) {
-            setPending(false);
+            setRequest(null);
             return;
           }
-          persist(readyLegs);
+          persist(readyLegs, requestId);
         })
         .catch(() => {
           if (pricingRequestId.current !== requestId) return;
-          setPending(false);
+          setRequest(null);
           setSaveError(t.builder.saveError);
         });
     });
@@ -375,11 +392,16 @@ export function OperationBuilderForm({
   );
   const staleLegCount = (pricing?.legs ?? []).filter((leg) => leg.stale !== null).length;
   const blocksSave = displayedNotes.some((note) => note.code === "no_market_price");
+  const saving = request === "save";
+  const hasNoSeries =
+    chainState === "idle" &&
+    chain?.series.length === 0 &&
+    structure?.legs.some((template) => template.role !== "stock") === true;
 
   return (
     <div className="@container flex flex-col gap-6">
       <div className="flex flex-wrap items-end gap-4">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" inert={saving}>
           <Label htmlFor="structure">{t.builder.structure}</Label>
           <Select
             items={structures.map((candidate) => ({ value: candidate.id, label: candidate.name }))}
@@ -401,7 +423,7 @@ export function OperationBuilderForm({
           </Select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" inert={saving}>
           <Label htmlFor="underlying">{t.builder.underlying}</Label>
           <Input
             id="underlying"
@@ -412,7 +434,7 @@ export function OperationBuilderForm({
               setUnderlying(event.target.value.toUpperCase());
             }}
             onBlur={(event) => {
-              void loadUnderlying(event.target.value.toUpperCase());
+              void loadUnderlying(event.target.value.trim().toUpperCase());
             }}
           />
         </div>
@@ -453,8 +475,8 @@ export function OperationBuilderForm({
               disabled={readyLegs === null}
             />
           )}
-          <Button type="button" onClick={price} disabled={pending}>
-            {pending ? t.builder.pricing : t.builder.price}
+          <Button type="button" onClick={price} disabled={request !== null}>
+            {request === "price" ? t.builder.pricing : t.builder.price}
           </Button>
         </div>
       </div>
@@ -464,26 +486,44 @@ export function OperationBuilderForm({
       <div className="grid items-start gap-[14px] @min-[60rem]:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex min-w-0 flex-col gap-[14px]">
           {structure ? (
-            <Panel title={t.builder.legsTable.title}>
-              <LegsTable
-                underlying={underlying}
-                legs={legs}
-                chain={chain.series}
-                spot={chain.spot}
-                onChangeTicker={changeTicker}
-                onChangeQuantity={changeQuantity}
-              />
-            </Panel>
+            <div inert={saving}>
+              <Panel title={t.builder.legsTable.title}>
+                <p role="status" className="text-muted-foreground min-h-4 text-xs">
+                  {chainState === "loading"
+                    ? t.builder.chain.loading(legsUnderlying)
+                    : hasNoSeries
+                      ? t.builder.chain.empty(chain.underlying)
+                      : null}
+                </p>
+                {chainState === "error" ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ErrorNotice>{t.builder.chain.error(legsUnderlying)}</ErrorNotice>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        void loadChain(legsUnderlying);
+                      }}
+                    >
+                      {t.builder.chain.retry}
+                    </Button>
+                  </div>
+                ) : null}
+                <LegsTable
+                  underlying={underlying}
+                  legs={legs}
+                  chain={series}
+                  spot={chain?.spot ?? null}
+                  onChangeTicker={changeTicker}
+                  onChangeQuantity={changeQuantity}
+                />
+              </Panel>
+            </div>
           ) : null}
 
           {pricing ? (
-            <Panel
-              title={
-                (pricing.payoffNow?.length ?? 0) > 0
-                  ? t.builder.payoffChart.pnlWithToday
-                  : t.builder.payoffChart.pnl
-              }
-            >
+            <Panel title={payoffChartTitle(pricing.payoffNow)}>
               <PayoffChart
                 points={pricing.payoff}
                 pointsNow={pricing.payoffNow}
@@ -542,10 +582,14 @@ export function OperationBuilderForm({
             <Button
               type="button"
               onClick={save}
-              disabled={pending || blocksSave || savedId !== null}
+              disabled={request !== null || blocksSave || savedId !== null}
               className="self-start"
             >
-              {hasBreaches ? t.builder.riskNotice.recordAnyway : t.builder.save}
+              {saving
+                ? t.builder.saving
+                : hasBreaches
+                  ? t.builder.riskNotice.recordAnyway
+                  : t.builder.save}
             </Button>
           </div>
         ) : null}

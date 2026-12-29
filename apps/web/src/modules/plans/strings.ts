@@ -30,11 +30,16 @@ const en = {
     question: "What do you expect from {ticker} in the coming weeks?",
     options: { up: "It rises", down: "It falls", sideways: "It stays flat", unsure: "Not sure" },
     submit: "Build plan",
+    openQuestion: "What do you expect from the asset in the coming weeks?",
+    tickerLabel: "Asset",
+    tickerPlaceholder: "e.g. PETR4",
+    invalidTicker: "Type the asset's code, such as PETR4.",
   },
   screen: {
     title: "Operation plan",
-    overline: "{ticker}",
+    newPlan: "New plan",
     numbers: {
+      title: "Numbers",
       maxLoss: "Max loss",
       maxGain: "Max gain",
       breakEvens: "Break-even(s)",
@@ -44,6 +49,7 @@ const en = {
     },
     orders: {
       title: "Orders",
+      side: "Side",
       instrument: "Instrument",
       quantity: "Quantity",
       limitPrice: "Unit limit price",
@@ -66,6 +72,9 @@ const en = {
     save: "Save plan",
     saving: "Saving...",
     saved: "Plan saved.",
+    savedEarlier:
+      "An earlier version of this plan is already in your portfolio. Saving again creates another plan.",
+    saveFailed: "Could not confirm the plan was saved. Check your portfolio before trying again.",
     goToPortfolio: "Go to your portfolio",
     doesNotFitTitle: "This plan does not fit your risk limit",
     errors: {
@@ -182,11 +191,16 @@ const ptBR = {
     question: "O que você espera de {ticker} nas próximas semanas?",
     options: { up: "Sobe", down: "Cai", sideways: "Fica de lado", unsure: "Não sei" },
     submit: "Montar plano",
+    openQuestion: "O que você espera do ativo nas próximas semanas?",
+    tickerLabel: "Ativo",
+    tickerPlaceholder: "ex.: PETR4",
+    invalidTicker: "Digite o código do ativo, como PETR4.",
   },
   screen: {
     title: "Plano de operação",
-    overline: "{ticker}",
+    newPlan: "Novo plano",
     numbers: {
+      title: "Números",
       maxLoss: "Perda máxima",
       maxGain: "Ganho máximo",
       breakEvens: "Ponto(s) de equilíbrio",
@@ -196,6 +210,7 @@ const ptBR = {
     },
     orders: {
       title: "Ordens",
+      side: "Lado",
       instrument: "Instrumento",
       quantity: "Quantidade",
       limitPrice: "Preço limite por unidade",
@@ -218,6 +233,10 @@ const ptBR = {
     save: "Salvar plano",
     saving: "Salvando...",
     saved: "Plano salvo.",
+    savedEarlier:
+      "Uma versão anterior deste plano já está na carteira. Salvar de novo cria outro plano.",
+    saveFailed:
+      "Não deu para confirmar se o plano foi salvo. Confira a carteira antes de tentar de novo.",
     goToPortfolio: "Ir para a carteira",
     doesNotFitTitle: "Esse plano não cabe no seu limite de risco",
     errors: {
