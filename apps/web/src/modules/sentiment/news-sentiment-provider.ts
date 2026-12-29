@@ -1,6 +1,7 @@
 import type { DecimalString } from "@fetha/contracts";
 
 import { createMarketauxProvider } from "./adapters/marketaux/provider";
+import type { ProviderFailureReason } from "./provider-failure-reason";
 import type { NewsProvider } from "./schema";
 
 export interface ProviderArticle {
@@ -18,8 +19,8 @@ export type ProviderResult =
   | { kind: "ok"; articles: ProviderArticle[] }
   // Out of requests for now (rate or plan limit): the job stops and the next
   // run tries again.
-  | { kind: "rate_limited" }
-  | { kind: "failed"; reason: string };
+  | { kind: "rate_limited"; reason: ProviderFailureReason }
+  | { kind: "failed"; reason: ProviderFailureReason };
 
 // The paid-news seam (docs/adr/0065): one call, the latest articles about
 // these tickers with the provider's sentiment for each ticker. An adapter

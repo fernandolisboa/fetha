@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { DecimalString, FilingLabelInputs } from "@fetha/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,19 +13,12 @@ import { watchlistItems } from "@/modules/watchlist/schema";
 import type { FilingLabelClient, FilingLabelReply } from "./filing-label-model";
 import { labelFilings } from "./label-filings";
 import type { NewsSentimentProvider, ProviderArticle } from "./news-sentiment-provider";
-import { refreshNewsTone } from "./news-tone-job";
 import { refreshProviderArticles } from "./provider-articles-job";
 import { sentimentForInstrument } from "./queries";
 import { recordFinalFilingLabel } from "./repositories/filing-label-repository";
 import { insertNewsArticles } from "./repositories/news-repository";
 import { runSentimentJob } from "./run-sentiment-job";
-import {
-  filingLabels,
-  newsArticles,
-  newsProviderRequests,
-  newsTonePoints,
-  sentimentFetches,
-} from "./schema";
+import { filingLabels, newsArticles, newsProviderRequests, sentimentFetches } from "./schema";
 import { sentimentUniverse } from "./universe";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,7 +46,6 @@ afterEach(async () => {
       await db.delete(companyFilings).where(inArray(companyFilings.protocol, fixture.protocols));
     }
     await db.delete(companyTickers).where(eq(companyTickers.cnpj, fixture.cnpj));
-    await db.delete(newsTonePoints).where(eq(newsTonePoints.cnpj, fixture.cnpj));
     await db
       .delete(sentimentFetches)
       .where(inArray(sentimentFetches.subject, [fixture.cnpj, ...fixture.tickers]));
@@ -183,7 +175,7 @@ function deadline(): number {
 }
 
 describe("sentimentUniverse", () => {
-  it("groups every watched ticker under its company and keeps ETFs as bare tickers", async () => {
+  it("lists a company once for all its watched tickers and keeps ETFs as bare tickers", async () => {
     const fixture = await company();
     const etf = `${randomLetters(4)}11`;
     fixture.tickers.push(etf);
@@ -195,8 +187,6 @@ describe("sentimentUniverse", () => {
     expect(universe.tickers).toEqual(expect.arrayContaining(fixture.tickers));
     expect(universe.companies.find((entry) => entry.cnpj === fixture.cnpj)).toEqual({
       cnpj: fixture.cnpj,
-      companyName: "EMPRESA TESTE S.A. - TESTE",
-      tickers: fixture.tickers.slice(0, 2).sort(),
       watched: true,
     });
   });
@@ -310,10 +300,8 @@ describe("sentimentUniverse with the radar's findings (docs/adr/0065)", () => {
     const universe = await sentimentUniverse(getDb());
 
     expect(universe.tickers).toContain(bare);
-    expect(universe.companies.find((entry) => entry.cnpj === found.cnpj)?.tickers).toEqual(
-      [...found.tickers].sort(),
-    );
-    expect(universe.companies.flatMap((entry) => entry.tickers)).not.toContain(bare);
+    expect(universe.tickers).toEqual(expect.arrayContaining(found.tickers));
+    expect(universe.companies.filter((entry) => entry.cnpj === found.cnpj)).toHaveLength(1);
   });
 });
 
@@ -518,145 +506,6 @@ describe("labelFilings", () => {
   });
 });
 
-function gdeltFetch(days: readonly { day: string; tone: number; articles: number }[]) {
-  const date = (day: string) => `${day.replaceAll("-", "")}T000000Z`;
-  return vi.fn<typeof fetch>((input) => {
-    const url = new URL(
-      typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
-    );
-    const volume = url.searchParams.get("mode") === "timelinevolraw";
-    const data = days.map((entry) => ({
-      date: date(entry.day),
-      value: volume ? entry.articles : entry.tone,
-    }));
-    return Promise.resolve(
-      new Response(
-        JSON.stringify({ timeline: [{ series: volume ? "Article Count" : "Average Tone", data }] }),
-      ),
-    );
-  });
-}
-
-describe("refreshNewsTone", () => {
-  it("stores GDELT's daily tone and asks again only after a day", async () => {
-    const db = getDb();
-    const fixture = await company();
-    const companies = [
-      {
-        cnpj: fixture.cnpj,
-        companyName: "EMPRESA TESTE S.A. - TESTE",
-        tickers: fixture.tickers,
-        watched: true,
-      },
-    ];
-    const fetchImpl = gdeltFetch([
-      { day: daysAgo(2), tone: -1.5, articles: 4 },
-      { day: daysAgo(1), tone: 0.5, articles: 0 },
-    ]);
-    const sleep = vi.fn(noSleep);
-
-    const outcome = await refreshNewsTone(db, {
-      companies,
-      fetchImpl,
-      now: new Date(),
-      deadlineAt: deadline(),
-      sleep,
-    });
-
-    expect(outcome).toEqual({ status: "ran", refreshed: 1, failed: 0, deferred: 0 });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(sleep).toHaveBeenCalledWith(6000);
-    const points = await db
-      .select({
-        day: newsTonePoints.day,
-        tone: newsTonePoints.tone,
-        articles: newsTonePoints.articles,
-      })
-      .from(newsTonePoints)
-      .where(eq(newsTonePoints.cnpj, fixture.cnpj))
-      .orderBy(newsTonePoints.day);
-    expect(points).toEqual([
-      { day: daysAgo(2), tone: "-1.5000", articles: 4 },
-      { day: daysAgo(1), tone: "0.0000", articles: 0 },
-    ]);
-    const [fetchRow] = await db
-      .select()
-      .from(sentimentFetches)
-      .where(and(eq(sentimentFetches.source, "gdelt"), eq(sentimentFetches.subject, fixture.cnpj)));
-    expect(fetchRow?.status).toBe("ok");
-    expect(fetchRow?.query).toContain('"teste"');
-
-    await refreshNewsTone(db, {
-      companies,
-      fetchImpl,
-      now: new Date(),
-      deadlineAt: deadline(),
-      sleep,
-    });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
-  it("asks about a watched company before a never-asked radar one", async () => {
-    const db = getDb();
-    const watched = await company(1);
-    const found = await company(1);
-    await db.insert(sentimentFetches).values({
-      source: "gdelt",
-      subject: watched.cnpj,
-      query: "q",
-      status: "ok",
-      fetchedAt: new Date(Date.now() - 21 * 60 * 60 * 1000),
-    });
-    const fetchImpl = vi.fn<typeof fetch>(() =>
-      Promise.resolve(new Response("Please limit requests to one every 5 seconds")),
-    );
-
-    await refreshNewsTone(db, {
-      companies: [
-        { cnpj: found.cnpj, companyName: null, tickers: found.tickers, watched: false },
-        { cnpj: watched.cnpj, companyName: null, tickers: watched.tickers, watched: true },
-      ],
-      fetchImpl,
-      now: new Date(),
-      deadlineAt: deadline(),
-      sleep: noSleep,
-    });
-
-    const rows = await db
-      .select()
-      .from(sentimentFetches)
-      .where(inArray(sentimentFetches.subject, [watched.cnpj, found.cnpj]));
-    expect(rows.map((row) => [row.subject, row.status])).toEqual([[watched.cnpj, "rate_limited"]]);
-  });
-
-  it("leaves the company due when GDELT asks to slow down", async () => {
-    const db = getDb();
-    const fixture = await company();
-    const fetchImpl = vi.fn<typeof fetch>(() =>
-      Promise.resolve(new Response("Please limit requests to one every 5 seconds")),
-    );
-    const options = {
-      companies: [
-        { cnpj: fixture.cnpj, companyName: null, tickers: fixture.tickers, watched: true },
-      ],
-      fetchImpl,
-      now: new Date(),
-      sleep: noSleep,
-    };
-
-    const outcome = await refreshNewsTone(db, { ...options, deadlineAt: deadline() });
-
-    expect(outcome).toEqual({ status: "rate_limited", refreshed: 0, failed: 0, deferred: 1 });
-    const [row] = await db
-      .select()
-      .from(sentimentFetches)
-      .where(eq(sentimentFetches.subject, fixture.cnpj));
-    expect(row?.status).toBe("rate_limited");
-    await refreshNewsTone(db, { ...options, deadlineAt: deadline() });
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-});
-
 function fakeProvider(articles: (ticker: string) => ProviderArticle[]) {
   const latestArticles = vi.fn<NewsSentimentProvider["latestArticles"]>((tickers) =>
     Promise.resolve({ kind: "ok", articles: tickers.flatMap(articles) }),
@@ -689,7 +538,14 @@ describe("refreshProviderArticles", () => {
         now: new Date(),
         deadlineAt: deadline(),
       }),
-    ).toEqual({ status: "off", refreshed: 0, articles: 0, failed: 0, deferred: 0 });
+    ).toEqual({
+      status: "off",
+      refreshed: 0,
+      articles: 0,
+      failed: 0,
+      deferred: 0,
+      reasons: {},
+    });
   });
 
   it("refreshes a watched ticker ahead of a full run of never-fetched radar ones", async () => {
@@ -734,7 +590,14 @@ describe("refreshProviderArticles", () => {
 
     const outcome = await refreshProviderArticles(db, { ...options, now: new Date() });
 
-    expect(outcome).toEqual({ status: "ran", refreshed: 2, articles: 2, failed: 0, deferred: 0 });
+    expect(outcome).toEqual({
+      status: "ran",
+      refreshed: 2,
+      articles: 2,
+      failed: 0,
+      deferred: 0,
+      reasons: {},
+    });
     expect(latestArticles.mock.calls.map((call) => call[0])).toEqual(
       fixture.tickers.map((t) => [t]),
     );
@@ -746,6 +609,65 @@ describe("refreshProviderArticles", () => {
       now: new Date(Date.now() + 21 * 60 * 60 * 1000),
     });
     expect(later).toMatchObject({ refreshed: 2, articles: 0 });
+  });
+});
+
+async function fetchRowsOf(tickers: readonly string[]) {
+  const rows = await getDb()
+    .select({
+      subject: sentimentFetches.subject,
+      status: sentimentFetches.status,
+      reason: sentimentFetches.reason,
+    })
+    .from(sentimentFetches)
+    .where(inArray(sentimentFetches.subject, [...tickers]));
+  return rows.sort((a, b) => a.subject.localeCompare(b.subject));
+}
+
+describe("refreshProviderArticles failure reasons (#517)", () => {
+  it("stores why each request failed, counts it, and clears it on the next success", async () => {
+    const fixture = await company();
+    const third = `${randomLetters(4)}3`;
+    fixture.tickers.push(third);
+    const [first = "", second = ""] = fixture.tickers;
+    const latestArticles = vi.fn<NewsSentimentProvider["latestArticles"]>((tickers) =>
+      Promise.resolve(
+        tickers[0] === third
+          ? { kind: "failed", reason: "http_500" }
+          : { kind: "failed", reason: "timeout" },
+      ),
+    );
+    const options = {
+      tickers: fixture.tickers,
+      watchedTickers: fixture.tickers,
+      deadlineAt: deadline(),
+    };
+
+    const outcome = await refreshProviderArticles(getDb(), {
+      ...options,
+      provider: { name: "marketaux", latestArticles },
+      now: new Date(),
+    });
+
+    expect(outcome).toMatchObject({ failed: 3, reasons: { timeout: 2, http_500: 1 } });
+    expect(await fetchRowsOf([first, second, third])).toEqual(
+      [
+        { subject: first, status: "failed", reason: "timeout" },
+        { subject: second, status: "failed", reason: "timeout" },
+        { subject: third, status: "failed", reason: "http_500" },
+      ].sort((a, b) => a.subject.localeCompare(b.subject)),
+    );
+
+    await refreshProviderArticles(getDb(), {
+      ...options,
+      provider: fakeProvider(() => []).provider,
+      now: new Date(Date.now() + 21 * 60 * 60 * 1000),
+    });
+    expect((await fetchRowsOf(fixture.tickers)).map((row) => [row.status, row.reason])).toEqual([
+      ["ok", null],
+      ["ok", null],
+      ["ok", null],
+    ]);
   });
 });
 
@@ -789,6 +711,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
       articles: 0,
       failed: 0,
       deferred: 2,
+      reasons: {},
     });
     expect(await requestsOnRecord()).toBe(20);
   });
@@ -796,7 +719,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
   it("counts a request that came back rate limited", async () => {
     const fixture = await company();
     const latestArticles = vi.fn<NewsSentimentProvider["latestArticles"]>(() =>
-      Promise.resolve({ kind: "rate_limited" }),
+      Promise.resolve({ kind: "rate_limited", reason: "usage_limit_reached" }),
     );
 
     const outcome = await refreshProviderArticles(getDb(), {
@@ -807,8 +730,13 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
       deadlineAt: deadline(),
     });
 
-    expect(outcome).toMatchObject({ status: "rate_limited", deferred: 2 });
+    expect(outcome).toMatchObject({
+      status: "rate_limited",
+      deferred: 2,
+      reasons: { usage_limit_reached: 1 },
+    });
     expect(await requestsOnRecord()).toBe(1);
+    expect(await fetchRowsOf(fixture.tickers)).toEqual([]);
   });
 
   it("gives the last request to only one of two overlapping runs", async () => {
@@ -837,7 +765,7 @@ describe("refreshProviderArticles within the provider's daily quota (docs/adr/00
 });
 
 describe("sentimentForInstrument", () => {
-  it("shows the stored labels, news tone and articles of the ticker's company", async () => {
+  it("shows the stored labels and articles of the ticker's company", async () => {
     const db = getDb();
     const fixture = await company();
     const [ticker = ""] = fixture.tickers;
@@ -849,19 +777,6 @@ describe("sentimentForInstrument", () => {
       { outcome: "labelled", topic: "buyback", tone: "positive", summary: "Recompra aprovada." },
       null,
     );
-    await refreshNewsTone(db, {
-      companies: [
-        { cnpj: fixture.cnpj, companyName: null, tickers: fixture.tickers, watched: true },
-      ],
-      fetchImpl: gdeltFetch([
-        { day: daysAgo(40), tone: 9, articles: 50 },
-        { day: daysAgo(5), tone: -2, articles: 1 },
-        { day: daysAgo(4), tone: 1, articles: 3 },
-      ]),
-      now: new Date(),
-      deadlineAt: deadline(),
-      sleep: noSleep,
-    });
     await refreshProviderArticles(db, {
       provider: fakeProvider((t) => [article(t, `${t}-x`, "-0.2500")]).provider,
       tickers: [ticker],
@@ -891,17 +806,12 @@ describe("sentimentForInstrument", () => {
         },
       ],
     });
-    expect(view.newsTone).toMatchObject({
-      status: "ok",
-      average: { tone: "0.2500", articles: 4 },
-    });
-    expect(view.newsTone.points).toHaveLength(3);
     expect(view.provider.articles).toEqual([
       expect.objectContaining({ ticker, articleId: `${ticker}-x`, sentiment: "-0.2500" }),
     ]);
   });
 
-  it("with knownAt shows only what was known by then: earlier filings, tone days and articles (docs/adr/0076)", async () => {
+  it("with knownAt shows only what was known by then: earlier filings and articles (docs/adr/0076)", async () => {
     const db = getDb();
     const fixture = await company();
     const [ticker = ""] = fixture.tickers;
@@ -927,19 +837,6 @@ describe("sentimentForInstrument", () => {
         null,
       );
     }
-    await refreshNewsTone(db, {
-      companies: [
-        { cnpj: fixture.cnpj, companyName: null, tickers: fixture.tickers, watched: true },
-      ],
-      fetchImpl: gdeltFetch([
-        { day: daysAgo(9), tone: 1, articles: 2 },
-        { day: todaySaoPauloDate(knownAt), tone: -4, articles: 10 },
-        { day: daysAgo(2), tone: -6, articles: 10 },
-      ]),
-      now: new Date(),
-      deadlineAt: deadline(),
-      sleep: noSleep,
-    });
     await insertNewsArticles(
       db,
       [
@@ -960,29 +857,22 @@ describe("sentimentForInstrument", () => {
     const view = await sentimentForInstrument(db, ticker, new Date(), knownAt);
 
     expect(view.filings.latest.map((entry) => entry.summary)).toEqual(["Conhecido."]);
-    expect(view.newsTone.points.map((point) => point.day)).toEqual([daysAgo(9)]);
-    expect(view.newsTone.average).toEqual({ tone: "1.0000", articles: 2 });
     expect(view.provider.articles.map((entry) => entry.articleId)).toEqual([`${ticker}-before`]);
   });
 
   it("says a code with no listed company is not mapped", async () => {
     const view = await sentimentForInstrument(getDb(), `${randomLetters(4)}11`);
-    expect(view).toMatchObject({ mapped: false, newsTone: { points: [], average: null } });
+    expect(view).toMatchObject({ mapped: false, filings: { latest: [] } });
   });
 });
 
 describe("runSentimentJob", () => {
-  it("runs the three sources for the watched companies and reports each one", async () => {
+  it("runs the two sources for the watched companies and reports each one", async () => {
     const db = getDb();
     const fixture = await company(1);
     await watch(fixture, fixture.tickers);
     const target = await filing(fixture, { deliveredOn: daysAgo(1) });
-    const gdelt = gdeltFetch([{ day: daysAgo(1), tone: 1, articles: 2 }]);
-    const rad = radFetch({ [target.protocol]: "pdf" });
-    const fetchImpl = vi.fn<typeof fetch>((input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      return url.includes("gdeltproject") ? gdelt(input, init) : rad(input, init);
-    });
+    const fetchImpl = radFetch({ [target.protocol]: "pdf" });
     const { client } = labelClient(goodReply);
     const { provider } = fakeProvider(() => []);
 
@@ -996,7 +886,6 @@ describe("runSentimentJob", () => {
 
     expect(outcome.labels).toMatchObject({ status: "ran" });
     expect(outcome.labels.labelled).toBeGreaterThanOrEqual(1);
-    expect(outcome.newsTone).toMatchObject({ status: "ran" });
     expect(outcome.provider).toMatchObject({ status: "ran" });
     const [row] = await labelsOf([target.protocol]);
     expect(row).toMatchObject({ outcome: "labelled" });

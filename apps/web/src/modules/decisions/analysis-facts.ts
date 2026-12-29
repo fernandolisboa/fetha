@@ -224,7 +224,6 @@ export interface ResearchIdeaFactsInput {
   } | null;
   // The underlying's labelled CVM filings of the last 90 days, newest first, at most five.
   filings: readonly { deliveredOn: SessionDate; topic: string; tone: string; summary: string }[];
-  newsTone: { tone: DecimalString; articles: number; windowDays: number } | null;
   providerNews: readonly { publishedOn: SessionDate; title: string; sentiment: DecimalString }[];
 }
 
@@ -284,13 +283,8 @@ function researchIdeaFacts(idea: ResearchIdeaFactsInput): AnalysisFacts {
             tone: filing.tone,
             summary: clipped(filing.summary),
           })),
-    newsTone: idea.newsTone
-      ? {
-          averageTone: formatDecimal(idea.newsTone.tone, 2),
-          articles: String(idea.newsTone.articles),
-          window: `${String(idea.newsTone.windowDays)} dias`,
-        }
-      : null,
+    // research@1 names this fact; its only source, GDELT, is retired (docs/adr/0065, #517).
+    newsTone: null,
     providerNews:
       idea.providerNews.length === 0
         ? null

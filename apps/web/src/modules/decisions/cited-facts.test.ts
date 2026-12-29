@@ -333,13 +333,16 @@ describe("cited facts of every fact builder", () => {
                 tone: filingTones[position % filingTones.length] ?? "neutral",
                 summary: "A empresa publicou um comunicado.",
               })),
-              newsTone: { tone: "0.5" as never, articles: 3, windowDays: 30 },
               providerNews: [{ publishedOn: session, title: "Título", sentiment: "0.2" as never }],
             },
           ],
         }),
       );
     }
+  });
+
+  it("still words the news tone that analyses stored before 2026-12-29 may cite", () => {
+    expect(citedFactLabel("ideas.0.newsTone.averageTone")).toBe("Tom das notícias · Tom médio");
   });
 
   it("words a backtest run of every definition", () => {

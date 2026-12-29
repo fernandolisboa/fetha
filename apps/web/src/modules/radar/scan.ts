@@ -17,6 +17,7 @@ import {
   universeSize,
 } from "./radar-repository";
 import { readUnderlying } from "./read-underlying";
+import { countUnchecked, type UncheckedCount, type UncheckedRecipe } from "./unchecked";
 
 // docs/adr/0066: options traded on at least 17 of the last 21 sessions (about four in five
 // sessions of a trading month), this project's default.
@@ -33,6 +34,8 @@ export interface RadarScanOutcome {
   pending: number;
   matches: number;
   errors: number;
+  // Recipes whose entry condition could not be checked on the underlyings this run read.
+  unchecked: UncheckedCount[];
 }
 
 export interface ScanRadarInput {
@@ -53,6 +56,7 @@ function outcome(session: string, fields: Partial<RadarScanOutcome>): RadarScanO
     pending: 0,
     matches: 0,
     errors: 0,
+    unchecked: [],
     ...fields,
   };
 }
@@ -91,6 +95,7 @@ export async function scanRadar(db: Database, input: ScanRadarInput): Promise<Ra
   let readThisRun = 0;
   let matches = 0;
   let errors = 0;
+  const unchecked: UncheckedRecipe[] = [];
   for (const underlying of pending) {
     if (input.deadlineAt !== undefined && now() >= input.deadlineAt) break;
     try {
@@ -110,6 +115,7 @@ export async function scanRadar(db: Database, input: ScanRadarInput): Promise<Ra
       });
       readThisRun += 1;
       matches += read.matches.length;
+      unchecked.push(...read.unchecked);
     } catch (error) {
       console.error("radar scan failed for an underlying", safeDbErrorMessage(error));
       errors += 1;
@@ -129,5 +135,6 @@ export async function scanRadar(db: Database, input: ScanRadarInput): Promise<Ra
     pending: left,
     matches,
     errors,
+    unchecked: countUnchecked(unchecked),
   });
 }

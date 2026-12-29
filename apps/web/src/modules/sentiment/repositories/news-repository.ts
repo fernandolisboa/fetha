@@ -1,26 +1,17 @@
-import { and, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { DecimalString } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import {
   newsArticles,
-  newsTonePoints,
   sentimentFetches,
   type NewsProvider,
   type SentimentFetchSource,
   type SentimentFetchStatus,
 } from "../schema";
 
-export interface NewsTonePoint {
-  day: string;
-  tone: DecimalString;
-  articles: number;
-}
-
 export interface SentimentFetch {
   subject: string;
-  query: string | null;
-  status: SentimentFetchStatus;
   fetchedAt: Date;
 }
 
@@ -46,8 +37,6 @@ export async function sentimentFetchesOf(
   return db
     .select({
       subject: sentimentFetches.subject,
-      query: sentimentFetches.query,
-      status: sentimentFetches.status,
       fetchedAt: sentimentFetches.fetchedAt,
     })
     .from(sentimentFetches)
@@ -60,62 +49,16 @@ export async function recordSentimentFetch(
   db: Database,
   source: SentimentFetchSource,
   subject: string,
-  query: string | null,
   status: SentimentFetchStatus,
+  reason: string | null = null,
 ): Promise<void> {
   await db
     .insert(sentimentFetches)
-    .values({ source, subject, query, status })
+    .values({ source, subject, status, reason })
     .onConflictDoUpdate({
       target: [sentimentFetches.source, sentimentFetches.subject],
-      set: { query, status, fetchedAt: sql`now()` },
+      set: { status, reason, fetchedAt: sql`now()` },
     });
-}
-
-export async function upsertNewsTonePoints(
-  db: Database,
-  cnpj: string,
-  points: readonly NewsTonePoint[],
-): Promise<number> {
-  if (points.length === 0) {
-    return 0;
-  }
-  const rows = await db
-    .insert(newsTonePoints)
-    .values(points.map((point) => ({ cnpj, ...point })))
-    .onConflictDoUpdate({
-      target: [newsTonePoints.cnpj, newsTonePoints.day],
-      set: {
-        tone: sql`excluded.tone`,
-        articles: sql`excluded.articles`,
-        fetchedAt: sql`now()`,
-      },
-    })
-    .returning({ day: newsTonePoints.day });
-  return rows.length;
-}
-
-export async function newsTonePointsSince(
-  db: Database,
-  cnpj: string,
-  since: string,
-  before?: string,
-): Promise<NewsTonePoint[]> {
-  return db
-    .select({
-      day: newsTonePoints.day,
-      tone: newsTonePoints.tone,
-      articles: newsTonePoints.articles,
-    })
-    .from(newsTonePoints)
-    .where(
-      and(
-        eq(newsTonePoints.cnpj, cnpj),
-        gte(newsTonePoints.day, since),
-        before === undefined ? undefined : lt(newsTonePoints.day, before),
-      ),
-    )
-    .orderBy(newsTonePoints.day);
 }
 
 export async function insertNewsArticles(

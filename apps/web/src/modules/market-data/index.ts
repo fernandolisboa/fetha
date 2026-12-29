@@ -33,6 +33,7 @@ export { VOLUME_WINDOW_SESSIONS } from "./volume-window";
 export { AssetReadingChips, AssetReadingPanel } from "./components/asset-reading";
 export {
   calendarUpTo,
+  cdiPointsInRange,
   firstTradingSession,
   loadMarketView,
   loadMarketViewWithCalendarVersion,

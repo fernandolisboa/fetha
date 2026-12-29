@@ -159,3 +159,9 @@ input, backtest instrument or option underlying. See docs/adr/0104.
 
 2026-12-29 (#511): pages under a `loading.tsx` stream, so their not-found screen answers 200; only an
 address that matches no route answers 404.
+
+## Addendum: an answer without the session's own rate is pending (2026-12-29, #517)
+
+SGS can answer with only the days before the session. The rows received are stored, but a pair with no point dated
+the session counts as not published: the newest session stays `pending` for a later run, which asks only from the
+day after the last stored one, and an older gap fails, as for the CDI.

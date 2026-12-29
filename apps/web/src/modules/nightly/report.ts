@@ -4,6 +4,7 @@ import { safeDbErrorMessage } from "@/db/pg-error";
 import { fundamentalsSnapshotErrors } from "@/modules/fundamentals";
 import type { SourceOutcome } from "@/modules/market-data";
 import { relativeStrengthErrors, relativeStrengthStatuses } from "@/modules/relative-strength";
+import { providerFailureReasonSchema } from "@/modules/sentiment/client";
 
 import type { NightlyJobOutcome } from "./run-nightly-job";
 
@@ -81,18 +82,23 @@ const sentimentReportSchema = z.object({
     retryLater: z.number().int().nonnegative(),
     deferred: z.number().int().nonnegative(),
   }),
-  newsTone: z.object({
-    status: z.enum(["ran", "rate_limited", "failed"]),
-    refreshed: z.number().int().nonnegative(),
-    failed: z.number().int().nonnegative(),
-    deferred: z.number().int().nonnegative(),
-  }),
+  // Absent from runs recorded from #517 on, which retired GDELT.
+  newsTone: z
+    .object({
+      status: z.enum(["ran", "rate_limited", "failed"]),
+      refreshed: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+      deferred: z.number().int().nonnegative(),
+    })
+    .optional(),
   provider: z.object({
     status: z.enum(["off", "ran", "budget_spent", "rate_limited", "failed"]),
     refreshed: z.number().int().nonnegative(),
     articles: z.number().int().nonnegative(),
     failed: z.number().int().nonnegative(),
     deferred: z.number().int().nonnegative(),
+    // Absent from runs recorded before #517.
+    reasons: z.record(providerFailureReasonSchema, z.number().int().positive()).optional(),
   }),
 });
 
@@ -117,6 +123,16 @@ const radarReportSchema = z.object({
   pending: z.number().int().nonnegative(),
   matches: z.number().int().nonnegative(),
   errorCount: z.number().int().nonnegative(),
+  // Absent from runs recorded before #517.
+  unchecked: z
+    .array(
+      z.object({
+        reason: z.string().regex(/^(engine_error:|missing:)?[a-z0-9_]{1,40}$/),
+        recipes: z.number().int().positive(),
+        checks: z.number().int().positive(),
+      }),
+    )
+    .optional(),
 });
 
 const chartReadingsReportSchema = z.object({
@@ -251,7 +267,6 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
     },
     sentiment: {
       labels: { ...outcome.sentiment.labels },
-      newsTone: { ...outcome.sentiment.newsTone },
       provider: { ...outcome.sentiment.provider },
     },
     fundamentals: outcome.fundamentals
@@ -278,6 +293,7 @@ export function buildNightlyRunReport(outcome: NightlyJobOutcome): NightlyRunRep
           pending: outcome.radar.pending,
           matches: outcome.radar.matches,
           errorCount: outcome.radar.errors,
+          unchecked: outcome.radar.unchecked,
         }
       : null,
     chartReadings: outcome.chartReadings

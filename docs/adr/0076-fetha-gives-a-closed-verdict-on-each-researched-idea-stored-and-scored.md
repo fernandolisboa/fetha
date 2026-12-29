@@ -202,3 +202,8 @@ journal can say whether the verdicts age well. This ADR amends six decisions:
 - Give the model an outlook and likelihood per idea (ADR-0058): a number the AI would own, against
   ADR-0009; the engine's own lot already yields the claim to score.
 - A second call per idea: 20 times the cost and the cap, and no cross-idea overview.
+
+## Amendment (2026-12-29, #517): no news tone
+
+GDELT is retired (ADR-0065 addendum), so `newsTone` is always sent as null; `research@1` is
+unchanged. Researches stored before may still show it.

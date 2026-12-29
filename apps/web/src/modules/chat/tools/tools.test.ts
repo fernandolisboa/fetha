@@ -145,7 +145,7 @@ vi.mock("@/modules/sentiment", async () => {
   const { t } = await vi.importActual<typeof import("@/modules/sentiment/strings")>(
     "@/modules/sentiment/strings",
   );
-  return { t, AVERAGE_WINDOW_DAYS: 30, sentimentForInstrument };
+  return { t, sentimentForInstrument };
 });
 vi.mock("@/modules/fundamentals", async () => ({
   ...(await vi.importActual("@/modules/fundamentals/display")),
@@ -913,7 +913,6 @@ describe("read_filings_and_news", () => {
           summary: "x".repeat(900),
         })),
       },
-      newsTone: { average: { tone: "1.2500", articles: 4 } },
       provider: {
         articles: [
           { publishedAt: new Date("2026-12-02T01:00:00.000Z"), title: "T", sentiment: "0.5" },
@@ -926,9 +925,9 @@ describe("read_filings_and_news", () => {
 
     expect(result.filings).toHaveLength(5);
     expect(result).toMatchObject({
-      newsTone: { averageTone: "1,25", articles: "4", window: "30 dias" },
       news: [{ date: "01/12/2026" }],
     });
+    expect(result).not.toHaveProperty("newsTone");
     expect(outcome.ok && outcome.sessions).toEqual([]);
   });
 });
@@ -946,7 +945,6 @@ describe("third-party text", () => {
         unlabelled: 0,
         latest: [{ deliveredOn: "2026-12-01", topic: "results", tone: "neutral", summary: TITLE }],
       },
-      newsTone: { average: null },
       provider: {
         articles: [{ publishedAt: new Date("2026-12-02T15:00:00Z"), title: TITLE, sentiment: "0" }],
       },
