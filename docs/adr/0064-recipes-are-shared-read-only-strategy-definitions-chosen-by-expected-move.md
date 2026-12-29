@@ -83,7 +83,8 @@ reusable later by the radar (#308) and suggestions (#311) as the rules they matc
    default walk-forward window. It redirects to the report with `?executar=1`, which starts the
    first chunk on arrival. The report shows reading notes for a layman and a link back to the
    strategy, where the user turns it on. The user states the expected move; the recipe only maps
-   it to a structure and never turns itself on.
+   it to a structure and never turns itself on. (Since #515 the expected move is the asset page's
+   one question, shared with the plan and today's operations: ADR-0079, addendum of 2026-12-29.)
 6. **The payoff sketch is a picture, not a figure.** It is the legs' intrinsic value at expiry
    over ±20% of a reference spot, minus its own mean, drawn without axes or numbers. Every number
    the user reads comes from the engine: the backtest report, or the operation builder. Because

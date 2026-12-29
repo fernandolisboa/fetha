@@ -543,3 +543,13 @@ signalsWritten, signalsCleared, errorCount }`, ADR-0045's addendum pattern) and 
 - **Resolve the series by querying the option chain directly in `apps/web`.** Would duplicate
   `priceOperation`'s own `LegSelection` resolution (ADR-0013's frozen interface) outside the
   engine. Rejected.
+
+## Addendum (2026-12-29, #515): one question on the asset page, five answers
+
+The question has a fifth answer, `big_move` ("que se mexa muito, para qualquer lado"), beside sobe,
+cai, fica de lado and não sei. The asset page asks it once, in one panel owned by `plans`, and the
+answer drives its three ways: today's operations, the plan and the backtest of a recipe.
+
+"Não sei" means two things, on purpose. A plan has to pick one structure, so it considers only the
+`sideways` and `big_move` recipes (`movesForView`). Today's operations and the history list the
+whole book (`cardsForAnswer`): there the user is browsing, and Fetha picks nothing.
