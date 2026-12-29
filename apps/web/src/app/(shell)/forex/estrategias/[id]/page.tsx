@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge } from "@/components/ui/badge";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   ForexIdeaRecord,
   ForexStrategyEvidence,
@@ -28,7 +28,7 @@ export async function generateMetadata({
 }
 
 export default async function ForexStrategyPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { id } = await params;
   const found = forexCatalogEntry(id);
   if (!found) {

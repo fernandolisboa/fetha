@@ -5,35 +5,44 @@ import { useActionState } from "react";
 
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
+import { AuthField } from "./auth-field";
+import { useRefusedForm } from "./use-refused-form";
 import { initialActionState } from "../action-state";
 import { signInAction } from "../actions";
+import { RETURN_PATH_PARAM, withReturnPath } from "../return-path";
 import { t } from "../strings";
 
-export function SignInForm() {
+export function SignInForm({ returnPath }: { returnPath?: string }) {
   const [state, formAction, isPending] = useActionState(signInAction, initialActionState);
+  const { formRef, fieldErrors, values } = useRefusedForm(state);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       {state.status === "error" ? <ErrorNotice>{state.message}</ErrorNotice> : null}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">{t.signIn.emailLabel}</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
-      </div>
+      {returnPath ? <input type="hidden" name={RETURN_PATH_PARAM} value={returnPath} /> : null}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="password">{t.signIn.passwordLabel}</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-      </div>
+      <AuthField
+        id="email"
+        name="email"
+        label={t.signIn.emailLabel}
+        type="email"
+        autoComplete="email"
+        defaultValue={values.email}
+        error={fieldErrors.email}
+        required
+      />
+
+      <AuthField
+        id="password"
+        name="password"
+        label={t.signIn.passwordLabel}
+        type="password"
+        autoComplete="current-password"
+        error={fieldErrors.password}
+        required
+      />
 
       <Button type="submit" disabled={isPending}>
         {t.signIn.submit}
@@ -46,7 +55,10 @@ export function SignInForm() {
       </p>
 
       <p className="text-muted-foreground text-sm">
-        <Link href="/link-magico" className="text-foreground underline underline-offset-4">
+        <Link
+          href={withReturnPath("/link-magico", returnPath)}
+          className="text-foreground underline underline-offset-4"
+        >
           {t.signIn.magicLinkLink}
         </Link>
       </p>

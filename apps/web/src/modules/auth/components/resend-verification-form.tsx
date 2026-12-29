@@ -5,9 +5,9 @@ import { useActionState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
+import { AuthField } from "./auth-field";
+import { useRefusedForm } from "./use-refused-form";
 import { initialActionState } from "../action-state";
 import { resendVerificationAction } from "../actions";
 import { t } from "../strings";
@@ -17,20 +17,20 @@ export function ResendVerificationForm({ email }: { email?: string }) {
     resendVerificationAction,
     initialActionState,
   );
+  const { formRef, fieldErrors, values } = useRefusedForm(state);
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="resend-email">{t.signIn.emailLabel}</Label>
-        <Input
-          id="resend-email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          defaultValue={email}
-          required
-        />
-      </div>
+    <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+      <AuthField
+        id="resend-email"
+        name="email"
+        label={t.signIn.emailLabel}
+        type="email"
+        autoComplete="email"
+        defaultValue={values.email ?? email}
+        error={fieldErrors.email}
+        required
+      />
 
       {state.status === "error" ? <ErrorNotice>{state.message}</ErrorNotice> : null}
 

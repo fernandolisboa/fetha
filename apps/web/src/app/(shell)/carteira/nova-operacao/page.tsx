@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { tickerSchema } from "@fetha/contracts";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton, getMyChatStructureLot } from "@/modules/chat";
 import { getMyResearchIdeaLot } from "@/modules/decisions";
 import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
@@ -36,7 +36,7 @@ export default async function NewOperationPage({
     receita?: string | string[];
   }>;
 }) {
-  const user = await requireUser();
+  const user = await requirePageUser();
   const { ticker: rawTicker, sugestao, pesquisa, conversa, receita } = await searchParams;
   const typedTicker = tickerSchema.safeParse(
     typeof rawTicker === "string" ? rawTicker.toUpperCase() : undefined,

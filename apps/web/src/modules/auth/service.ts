@@ -248,6 +248,7 @@ export async function resendVerification(
 
 export interface SignInMagicLinkInput {
   email: string;
+  callbackURL?: string;
 }
 
 export type SignInMagicLinkOutcome =
@@ -261,7 +262,7 @@ export async function signInMagicLink(
     "/sign-in/magic-link",
     {
       email: input.email,
-      callbackURL: "/",
+      callbackURL: input.callbackURL ?? "/",
       errorCallbackURL: "/link-magico/erro",
     },
     requestHeaders,
