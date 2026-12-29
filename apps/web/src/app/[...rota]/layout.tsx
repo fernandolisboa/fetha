@@ -18,8 +18,9 @@ export default async function UnknownAddressLayout({
 }) {
   // The proxy sets no script policy on the excluded prefixes (docs/adr/0035), so nothing of the
   // user's may render there.
-  if (isNonDocumentPath((await params).rota) || !(await getSession())) {
+  const user = isNonDocumentPath((await params).rota) ? null : await getSession();
+  if (!user) {
     return <main className="flex flex-1 flex-col">{children}</main>;
   }
-  return <SignedInShell>{children}</SignedInShell>;
+  return <SignedInShell user={user}>{children}</SignedInShell>;
 }

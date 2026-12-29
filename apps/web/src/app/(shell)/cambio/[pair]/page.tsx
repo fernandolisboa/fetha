@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/db/client";
 import { formatExchangeRateBRL } from "@/lib/format/brl";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
   DollarValuationPanel,
@@ -39,7 +39,7 @@ export async function generateMetadata({
 }
 
 export default async function ExchangeRatePage({ params }: { params: Promise<{ pair: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { pair: rawPair } = await params;
   const parsed = exchangeRatePairSchema.safeParse(rawPair.toUpperCase());
   if (!parsed.success) {

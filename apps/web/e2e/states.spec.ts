@@ -108,8 +108,14 @@ test.describe("menu feedback", () => {
       }
       await route.continue();
     });
+    // The aborted prefetch shows the link is hydrated.
+    const prefetch = page.waitForRequest(
+      (sent) =>
+        sent.headers()["next-router-prefetch"] !== undefined &&
+        new URL(sent.url()).pathname === "/carteira",
+    );
     await page.reload();
-    await page.waitForLoadState("networkidle");
+    await prefetch;
 
     expect(await millisecondsToFeedback(page, "Carteira")).toBeLessThan(100);
     await expect(page).toHaveURL(/\/carteira$/, { timeout: 15_000 });

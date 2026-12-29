@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
   buildPlanAction,
@@ -34,7 +34,7 @@ export default async function NewPlanPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const input = inputFrom(await searchParams);
   if (!input) {
     const { title, sentence, action } = shellStrings.emptyStates.planStart;

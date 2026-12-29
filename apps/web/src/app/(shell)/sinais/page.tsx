@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { getDb } from "@/db/client";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
   allowedDecisionKinds,
@@ -30,7 +30,7 @@ export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations
 export const maxDuration = 120;
 
 export default async function SignalsPage() {
-  await requireUser();
+  await requirePageUser();
   const [signals, evaluationLog, planSignals, rebalances] = await Promise.all([
     getMySignals(),
     getMyEvaluationLog(),

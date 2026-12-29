@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { getDb } from "@/db/client";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { ChatPanelButton } from "@/modules/chat";
@@ -50,7 +50,7 @@ async function AskAboutOperation({ operation }: { operation: HeldOperation }) {
 }
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { id } = await params;
   const operation = await getMyOperationSummary(id);
   if (!operation) {

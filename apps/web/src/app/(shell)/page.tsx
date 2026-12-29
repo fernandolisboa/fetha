@@ -7,7 +7,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChartNoticesPanel } from "@/modules/chart-readings";
 import { AssetReadingChips, isMarketIndex } from "@/modules/market-data";
 import { FundamentalsRankingPanel, rankingSettingsFrom } from "@/modules/fundamentals";
@@ -44,7 +44,7 @@ export default async function WatchlistPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const params = await searchParams;
   const tab = watchlistTabOf(params.aba);
 

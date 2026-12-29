@@ -30,8 +30,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
             {t.errorScreen.retry}
           </Button>
           {/* A document load: the boundary clears only when the pathname changes, so a client
-              navigation would leave an error on "/" in place, and an expired session would never
-              reach the layout's redirect. */}
+              navigation would leave an error on "/" in place. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" className={buttonVariants({ variant: "outline" })}>
             {t.errorScreen.home}

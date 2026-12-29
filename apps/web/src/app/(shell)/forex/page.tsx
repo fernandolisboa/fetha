@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   askForexOpinionAction,
   getMyForexVerdictRecord,
@@ -38,7 +38,7 @@ export const metadata: Metadata = { title: "Fetha · Forex" };
 export const maxDuration = 300;
 
 export default async function ForexPage() {
-  await requireUser();
+  await requirePageUser();
   const [{ settings, pairs }, { openIdeas, record }] = await Promise.all([
     getMyForexDesk(),
     getMyForexIdeasAndRecord(),

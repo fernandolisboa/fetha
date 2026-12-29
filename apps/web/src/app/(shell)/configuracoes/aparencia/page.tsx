@@ -1,4 +1,4 @@
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   getPreferences,
   LayoutPicker,
@@ -13,7 +13,7 @@ import { setSuggestionArchiveAction } from "@/modules/radar/client";
 import { SettingsSection } from "../_components/settings-section";
 
 export default async function AppearanceSettingsPage() {
-  await requireUser();
+  await requirePageUser();
   const preferences = await getPreferences();
 
   return (

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   comparedRunIds,
   CompareRunsPicker,
@@ -19,7 +19,7 @@ export default async function CompareBacktestsPage({
 }: {
   searchParams: Promise<{ run?: string | string[] }>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const { run } = await searchParams;
   const requested = requestedRunIds(run).length;
   const ids = comparedRunIds(run);

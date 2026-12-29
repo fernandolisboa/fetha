@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { isOwner, requireUser } from "@/modules/auth";
+import { isOwner, requirePageUser } from "@/modules/auth";
 import { SettingsTabs, t as preferencesStrings } from "@/modules/preferences";
 import { PageHeader, t } from "@/modules/shell";
 
 export const metadata: Metadata = { title: `Fetha · ${t.destinations.settings}` };
 
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
-  await requireUser();
+  await requirePageUser();
   const ownerSession = await isOwner();
 
   return (

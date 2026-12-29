@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getDb } from "@/db/client";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
@@ -91,7 +91,7 @@ export default async function PortfolioPage({
 }: {
   searchParams: Promise<{ carteira?: string | string[] }>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const { carteira } = await searchParams;
   const [portfolio, portfolios, operations, planRulesByOperation] = await Promise.all([
     getMyPortfolio(typeof carteira === "string" ? carteira : null),

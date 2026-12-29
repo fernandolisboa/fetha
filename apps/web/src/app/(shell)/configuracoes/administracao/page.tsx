@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { isOwner } from "@/modules/auth";
+import { isOwner, requirePageUser } from "@/modules/auth";
 import {
   CorporateActionPanel,
   recentCorporateActionFactorsList,
@@ -15,6 +15,7 @@ import { SettingsSection } from "../_components/settings-section";
 export const maxDuration = 300;
 
 export default async function AdministrationSettingsPage() {
+  await requirePageUser();
   if (!(await isOwner())) {
     notFound();
   }

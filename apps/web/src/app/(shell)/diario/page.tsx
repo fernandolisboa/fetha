@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   getMyAnalysisScores,
   getMyAnalysisTrackRecordStats,
@@ -25,7 +25,7 @@ const JOURNAL_GRID =
   "grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]";
 
 export default async function JournalPage() {
-  await requireUser();
+  await requirePageUser();
   const [decisions, analyses, researchCalibration] = await Promise.all([
     getMyDecisions(),
     getMyJournalAnalyses(),

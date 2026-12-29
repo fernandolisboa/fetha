@@ -7,7 +7,15 @@ import { standaloneLink } from "@/components/text-link";
 import { getDb } from "@/db/client";
 import { AuthShell, getSession, hasPassword, t } from "@/modules/auth";
 
-export const metadata: Metadata = { title: `Fetha · ${t.verificationResult.successTitle}` };
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}): Promise<Metadata> {
+  const { error } = await searchParams;
+  const { errorTitle, successTitle } = t.verificationResult;
+  return { title: `Fetha · ${error ? errorTitle : successTitle}` };
+}
 
 export default async function VerificationResultPage({
   searchParams,

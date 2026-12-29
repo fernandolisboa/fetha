@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   ContinueCard,
   getMyLessonsOverview,
@@ -74,7 +74,7 @@ export default async function LearnPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const view = lessonsViewOf((await searchParams).ver);
 
   return (

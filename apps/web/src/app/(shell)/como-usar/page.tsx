@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { HowToUseGuide, ReplayTourButton, t } from "@/modules/help";
 import { PageHeader } from "@/modules/shell";
 
 export const metadata: Metadata = { title: `Fetha · ${t.guide.documentTitle}` };
 
 export default async function HowToUsePage() {
-  await requireUser();
+  await requirePageUser();
 
   return (
     <div className="flex flex-col gap-8 px-5 py-8">

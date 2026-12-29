@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 
 import { standaloneLink } from "@/components/text-link";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   compareHref,
   getMyBacktestRunsForStrategy,
@@ -32,7 +32,7 @@ function periodLabel(period: { from: SessionDate; to: SessionDate }): string {
 }
 
 export default async function EditStrategyPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { id } = await params;
 
   const [structures, strategy, runs] = await Promise.all([

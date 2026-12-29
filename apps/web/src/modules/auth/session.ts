@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import type { Database } from "@/db/client";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { getAuth } from "./auth";
+import { signInHref } from "./return-path";
 
 export interface CurrentUser {
   id: string;
@@ -23,7 +25,12 @@ export class UnauthenticatedError extends Error {
 
 async function loadSession(): Promise<CurrentUser | null> {
   const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  // A Server Component cannot write the cookie, so a read that renewed the row
+  // would leave the browser's cookie to expire (docs/adr/0106).
+  const session = await getAuth().api.getSession({
+    headers: requestHeaders,
+    query: { disableRefresh: true },
+  });
   if (!session) {
     return null;
   }
@@ -44,6 +51,14 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   const user = await getSession();
   if (!user) {
     throw new UnauthenticatedError();
+  }
+  return user;
+});
+
+export const requirePageUser = cache(async (): Promise<CurrentUser> => {
+  const user = await getSession();
+  if (!user) {
+    redirect(signInHref((await headers()).get(REQUEST_PATH_HEADER)));
   }
   return user;
 });
