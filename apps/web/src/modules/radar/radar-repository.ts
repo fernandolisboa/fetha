@@ -196,7 +196,7 @@ export async function latestRadar(db: Database): Promise<StoredRadar | null> {
   };
 }
 
-// The stored side of the radar's status (docs/adr/0107): the newest read and seeded sessions,
+// The stored side of the radar's status (docs/adr/0108): the newest read and seeded sessions,
 // and what each asset of the newest read one could check, without loading any reading.
 export async function radarStatusSource(
   db: Database,

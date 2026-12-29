@@ -17,7 +17,7 @@ export const radarFactsSchema = z.strictObject({
 });
 export type RadarFacts = z.infer<typeof radarFactsSchema>;
 
-// unpriced ids are also inside checked (docs/adr/0107).
+// unpriced ids are also inside checked (docs/adr/0108).
 export const radarChecksSchema = z.strictObject({
   checked: z.number().int().nonnegative(),
   notEvaluable: z.array(z.string()),

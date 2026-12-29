@@ -1,6 +1,6 @@
 import type { TodaySuggestionsResult } from "./today-suggestions";
 
-// The suggestions panel shares the radar tab and already says the status (docs/adr/0107). With no
+// The suggestions panel shares the radar tab and already says the status (docs/adr/0108). With no
 // suggestion the radar rows come first, so old rows carry their own overdue warning.
 export function radarPanelNotes(
   today: TodaySuggestionsResult,

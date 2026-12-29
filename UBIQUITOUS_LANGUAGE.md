@@ -366,7 +366,7 @@ watchlist page; reference data, never a user's strategy.
 _Avoid_: screener, scanner, ranking, suggestion (that is the priced match, its own entry)
 
 **Radar status**:
-Why there is no suggestion to show (ADR-0107): not run, not checked, late, nothing found, or
+Why there is no suggestion to show (ADR-0108): not run, not checked, late, nothing found, or
 found but not priced. Each names the close it speaks for, when there is one.
 _Avoid_: empty state, no results
 

@@ -32,7 +32,7 @@ export type RadarStatus =
     }
   | { kind: "found_unpriced"; session: SessionDate; count: number; pending: number };
 
-// Why there is no suggestion to show (docs/adr/0107). The order of the rules is the decision.
+// Why there is no suggestion to show (docs/adr/0108). The order of the rules is the decision.
 export function radarStatus({
   read,
   newestSeeded,

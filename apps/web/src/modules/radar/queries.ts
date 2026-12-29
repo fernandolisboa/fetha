@@ -58,7 +58,7 @@ export interface RadarStanding {
   status: RadarStatus;
 }
 
-// Where the radar stands (docs/adr/0107): the overdue closes, and what to say when there is no
+// Where the radar stands (docs/adr/0108): the overdue closes, and what to say when there is no
 // suggestion to show. The panel and the radar tab both read it, so they cannot disagree.
 export const getRadarStanding = cache(async (): Promise<RadarStanding> => {
   const db = getDb();

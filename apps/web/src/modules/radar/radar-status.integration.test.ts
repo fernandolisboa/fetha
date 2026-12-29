@@ -86,7 +86,7 @@ function readWithout(underlying: Ticker) {
   });
 }
 
-describe("the radar's status (docs/adr/0107)", () => {
+describe("the radar's status (docs/adr/0108)", () => {
   it("could not check a close where no recipe was evaluable", async () => {
     await clearRadar();
     await scan();

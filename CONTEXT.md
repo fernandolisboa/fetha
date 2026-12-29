@@ -169,7 +169,7 @@ exposing module's interface, never through its tables.
    one adds the nightly evaluation and its signals.
 9. **Read today's suggestions.** The home's "Ativos" tab shows "Sugestões de hoje" beside or
    above the watchlist, and the "Radar" tab shows all of them; with none, the panel gives the
-   radar status (ADR-0107). Above the tabs, a new account sees its first steps and, when an item
+   radar status (ADR-0108). Above the tabs, a new account sees its first steps and, when an item
    is due, the roll agenda. The suggestions (ADR-0067, amended 2026-11-21):
    each radar match the engine priced for one standard lot, titled "<estrutura> em <TICKER>" with
    Fetha's own voice in the payoff sentence right under it ("Você paga R$ 1,98 e ganha até R$ 5,00

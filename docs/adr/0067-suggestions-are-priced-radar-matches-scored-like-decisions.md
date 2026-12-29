@@ -255,7 +255,7 @@ where `SuggestionList` already toggles behaviour on `onPage`. ADR-0074's seen-su
 is unchanged by the density: a collapsed compact row on screen still counts as seen, since it
 already shows the risk, gain, zone and expiry the full card would.
 
-## Amendment (2026-12-29, ADR-0107)
+## Amendment (2026-12-29, ADR-0108)
 
 With no suggestion, "Sugestões de hoje" says which of the radar's states applies, including an
-entry that held without a lot that could be priced (item 1). See docs/adr/0107.
+entry that held without a lot that could be priced (item 1). See docs/adr/0108.

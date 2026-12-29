@@ -56,8 +56,8 @@ button that looks for suggestions on demand are separate work.
 - Store an `archived_at` written by the nightly scan: a migration for a fact the newest read
   session already answers.
 
-## Amendment (2026-12-29, ADR-0107)
+## Amendment (2026-12-29, ADR-0108)
 
 With no suggestion to show, overdue closes are now reported as such (`late`, or not checked), not
 as a close where nothing was found. The radar tab shows the overdue warning too. See
-docs/adr/0107.
+docs/adr/0108.
