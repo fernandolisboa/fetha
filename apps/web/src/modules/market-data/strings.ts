@@ -141,10 +141,9 @@ const en = {
       sessions: {
         label: "Sessions to expiry",
         value: (count: number) => String(count),
+        today: "It expires today.",
         sentence: (count: number, expiry: string) =>
-          count === 0
-            ? "It expires today."
-            : `${count === 1 ? "1 session is" : `${String(count)} sessions are`} left until expiry, on ${expiry}.`,
+          `${count === 1 ? "1 session is" : `${String(count)} sessions are`} left until expiry, on ${expiry}.`,
         expired: (expiry: string) => `This series expired on ${expiry}.`,
       },
       volatility: {
@@ -805,10 +804,9 @@ const ptBR = {
       sessions: {
         label: "Pregões até o vencimento",
         value: (count: number) => String(count),
+        today: "Vence hoje.",
         sentence: (count: number, expiry: string) =>
-          count === 0
-            ? "Vence hoje."
-            : `${count === 1 ? "Falta 1 pregão" : `Faltam ${String(count)} pregões`} até o vencimento, em ${expiry}.`,
+          `${count === 1 ? "Falta 1 pregão" : `Faltam ${String(count)} pregões`} até o vencimento, em ${expiry}.`,
         expired: (expiry: string) => `Esta série venceu em ${expiry}.`,
       },
       volatility: {

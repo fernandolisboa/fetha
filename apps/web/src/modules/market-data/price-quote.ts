@@ -1,6 +1,7 @@
 import { decimalStringSchema, type DecimalString, type SessionDate } from "@fetha/contracts";
 import { Decimal } from "decimal.js";
 
+import { formatExchangeRateBRL, formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
 import { formatPercent } from "@/lib/format/percent";
 
 export type QuoteUnit = "brl" | "points" | "rate";
@@ -14,12 +15,18 @@ export interface Quote {
 const MINUS_SIGN = "−";
 
 function amount(value: Decimal, unit: QuoteUnit): string {
-  const decimals = unit === "rate" ? 4 : 2;
-  const text = new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(value.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toNumber());
-  return unit === "points" ? text : `R$\u00a0${text}`;
+  const exact = decimalStringSchema.parse(value.toFixed(8));
+  switch (unit) {
+    case "brl":
+      return keepCurrencyTogether(formatPriceBRL(exact));
+    case "rate":
+      return keepCurrencyTogether(formatExchangeRateBRL(exact));
+    case "points":
+      return new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber());
+  }
 }
 
 function changeFrom(previous: Decimal, last: Decimal, unit: QuoteUnit): Quote["change"] {

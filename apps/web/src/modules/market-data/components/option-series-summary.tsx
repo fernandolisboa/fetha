@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { Decimal } from "decimal.js";
-import type { DecimalString, OptionRight, SessionDate } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  type DecimalString,
+  type OptionRight,
+  type SessionDate,
+} from "@fetha/contracts";
 
 import { formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -15,13 +20,14 @@ import {
   gapSentence,
   moneynessSentence,
   sessionText,
-  signedChange,
   thetaSentence,
   vegaSentence,
   volatilitySentence,
 } from "../option-series-sentences";
 import type { OptionSeriesSnapshot } from "../option-series-snapshot";
+import { priceQuote } from "../price-quote";
 import { t } from "../strings";
+import { QuoteLine } from "./quote-line";
 
 const labels = t.optionSeries.summary;
 
@@ -33,33 +39,27 @@ export function OptionSeriesQuote({
   underlying: string;
 }) {
   const { price, change, underlying: underlyingClose } = snapshot;
+  const last = price && { session: price.session, price: price.close };
+  // A change is withheld across a corporate action, so the previous close comes from it alone.
+  const previous = price &&
+    change && {
+      session: change.since,
+      price: decimalStringSchema.parse(new Decimal(price.close).minus(change.amount).toFixed(6)),
+    };
+  const quote = last && priceQuote(previous ? [previous, last] : [last], "brl");
   return (
     <div className="flex flex-col gap-1" data-testid="option-series-quote">
-      {price === null ? (
+      {quote === null ? (
         <p className="text-muted-foreground text-[15px]">{labels.noPrice}</p>
       ) : (
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="md:studio:text-[18px] font-mono text-[22px] font-semibold tabular-nums">
-            {formatPriceBRL(price.close)}
-          </span>
-          {change && (
-            <span
-              className={cn(
-                "text-muted-foreground font-mono text-[13px] tabular-nums",
-                new Decimal(change.amount).gt(0) && "text-up",
-                new Decimal(change.amount).lt(0) && "text-down",
-              )}
-            >
-              {signedChange(change.amount, formatPriceBRL)} (
-              {signedChange(change.fraction, formatPercent)})
-            </span>
-          )}
-          <span className="text-muted-foreground text-xs">
-            {change
-              ? labels.priceOfSince(sessionText(price.session), sessionText(change.since))
-              : labels.priceOf(sessionText(price.session))}
-          </span>
-        </p>
+        <QuoteLine
+          quote={quote}
+          label={
+            change
+              ? labels.priceOfSince(sessionText(quote.session), sessionText(change.since))
+              : labels.priceOf(sessionText(quote.session))
+          }
+        />
       )}
       {snapshot.priceBehindUnderlying && price && underlyingClose && (
         <p className="text-xs text-pretty" style={{ color: "var(--warning)" }}>
@@ -212,7 +212,11 @@ export function OptionSeriesSummary({
               <Tile
                 label={labels.sessions.label}
                 value={labels.sessions.value(sessionsToExpiry)}
-                sentence={labels.sessions.sentence(sessionsToExpiry, sessionText(expiry))}
+                sentence={
+                  snapshot.expiresToday
+                    ? labels.sessions.today
+                    : labels.sessions.sentence(sessionsToExpiry, sessionText(expiry))
+                }
                 testId="option-series-sessions"
               />
             )}

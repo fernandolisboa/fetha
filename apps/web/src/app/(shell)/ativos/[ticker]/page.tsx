@@ -110,6 +110,7 @@ export default async function InstrumentPage({
     chartOutcomes,
     expectedRange,
     relativeStrength,
+    adjustedResult,
   ] = await Promise.all([
     latestCandle(db, ticker),
     loadCandleSeries(db, ticker, form),
@@ -123,6 +124,7 @@ export default async function InstrumentPage({
     isIndex ? Promise.resolve(null) : loadChartOutcomes(db),
     isIndex ? Promise.resolve(null) : loadExpectedRange(db, ticker),
     isIndex ? Promise.resolve(null) : loadRelativeStrength(db),
+    form === "adjusted" ? Promise.resolve(null) : loadCandleSeries(db, ticker, "adjusted"),
   ]);
   const { ahead: sessionsAhead, outdatedFrom } = await loadSessionsAhead(
     db,
@@ -139,10 +141,12 @@ export default async function InstrumentPage({
     });
   }
 
+  // The header's price and change never follow `?form=`: a nominal change reads a split as a fall.
+  const quoteSeries = adjustedResult ?? seriesResult;
   const quote =
-    lastClose && seriesResult.ok
+    lastClose && quoteSeries.ok
       ? priceQuote(
-          seriesResult.value.candles.map(({ session, close }) => ({ session, price: close })),
+          quoteSeries.value.candles.map(({ session, close }) => ({ session, price: close })),
           isIndex ? "points" : "brl",
         )
       : null;

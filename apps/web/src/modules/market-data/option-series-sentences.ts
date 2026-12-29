@@ -117,11 +117,3 @@ export function gapSentence(reason: ValuationGap, underlying: string): string {
     ? labels.unavailable.no_underlying_close(underlying)
     : labels.unavailable[reason];
 }
-
-export function signedChange(
-  value: DecimalString,
-  format: (value: DecimalString) => string,
-): string {
-  const sign = new Decimal(value).gt(0) ? "+" : "";
-  return `${sign}${format(value)}`;
-}

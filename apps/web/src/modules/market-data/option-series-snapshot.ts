@@ -12,9 +12,14 @@ import { engine, type MarketView } from "@fetha/engine";
 import type { Database } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
-import { latestIngestedSession } from "./freshness";
 import { latestSeriesRowByTicker, priceMatchesEpoch } from "./market-view";
-import { moneyness, distanceToSpot, type Moneyness } from "./moneyness";
+import {
+  adjustedBetween,
+  distanceToSpot,
+  isSpotComparable,
+  moneyness,
+  type Moneyness,
+} from "./moneyness";
 import {
   assembleOptionSeriesHistoryView,
   optionSeriesRows,
@@ -62,7 +67,9 @@ export interface OptionSeriesSnapshot {
   expired: boolean;
   price: DatedClose | null;
   change: { amount: DecimalString; fraction: DecimalString; since: SessionDate } | null;
+  // Sessions still to close up to the expiry, today's included.
   sessionsToExpiry: number | null;
+  expiresToday: boolean;
   underlying: DatedClose | null;
   moneyness: { status: Moneyness; distance: DecimalString } | null;
   // The series last traded before the underlying's newest close, so price and greeks are of
@@ -82,7 +89,6 @@ export interface OptionSeriesSnapshotInput {
   // `prices`: the newest rows with a close, newest first; `calendar` reaches the expiry.
   rows: OptionSeriesHistoryRows;
   underlying: DatedClose | null;
-  newestSession: SessionDate | null;
   now: Date;
 }
 
@@ -90,13 +96,6 @@ const unavailable = (reason: ValuationGap): OptionSeriesValuation => ({
   kind: "unavailable",
   reason,
 });
-
-function adjustedBetween(rows: OptionSeriesHistoryRows, after: string, through: string): boolean {
-  return rows.corporateActions.some(
-    (action) =>
-      action.exDate > after && action.exDate <= through && !new Decimal(action.factor).eq(1),
-  );
-}
 
 async function valuationAt(
   view: MarketView,
@@ -150,7 +149,7 @@ async function valuationAt(
 export async function computeOptionSeriesSnapshot(
   input: OptionSeriesSnapshotInput,
 ): Promise<OptionSeriesSnapshot> {
-  const { target, rows, underlying, newestSession, now } = input;
+  const { target, rows, underlying, now } = input;
   const [latest, previous] = rows.prices.flatMap((row) =>
     row.close === null
       ? []
@@ -164,7 +163,11 @@ export async function computeOptionSeriesSnapshot(
   const price = latest ?? null;
 
   let change: OptionSeriesSnapshot["change"] = null;
-  if (latest && previous && !adjustedBetween(rows, previous.session, latest.session)) {
+  if (
+    latest &&
+    previous &&
+    !adjustedBetween(rows.corporateActions, previous.session, latest.session)
+  ) {
     const amount = new Decimal(latest.close).minus(previous.close);
     const base = new Decimal(previous.close);
     if (!base.isZero()) {
@@ -184,25 +187,34 @@ export async function computeOptionSeriesSnapshot(
   const expiryClose = rows.calendar.find((day) => day.date === target.expiry)?.close;
   const expired = isSeriesExpired(target.expiry, expiryClose, now);
 
-  const newest = [newestSession, underlying?.session, price?.session]
-    .filter((session): session is SessionDate => Boolean(session))
-    .sort()
-    .at(-1);
-  const sessionsAfter = (after: string, through: string): number =>
-    rows.calendar.filter((day) => day.date > after && day.date <= through).length;
-
   const sessionsToExpiry =
-    expired || !newest || !expiryClose ? null : sessionsAfter(newest, target.expiry);
+    expired || !expiryClose
+      ? null
+      : rows.calendar.filter((day) => day.date <= target.expiry && day.close > now).length;
 
-  // The same rule as the builder's series picker: no distance against a close that trails the
-  // calendar by more than one session or sits on the scale before a corporate action.
-  const comparable =
+  const valuation = expired
+    ? unavailable("expired")
+    : await valuationAt(assembleOptionSeriesHistoryView(rows), input);
+
+  let comparable = false;
+  if (
     !expired &&
     underlying !== null &&
-    newest !== undefined &&
-    sessionsAfter(underlying.session, newest) <= 1 &&
-    !adjustedBetween(rows, underlying.session, newest);
-  const distance = comparable ? distanceToSpot(target.strike, underlying.close) : null;
+    // The engine found the strike on another scale than the close.
+    !(valuation.kind === "unavailable" && valuation.reason === "strike_unadjusted")
+  ) {
+    const closedSince = rows.calendar.filter(
+      (day) => day.date > underlying.session && day.close <= now,
+    );
+    comparable = isSpotComparable({
+      spotSession: underlying.session,
+      through: closedSince.at(-1)?.date ?? underlying.session,
+      sessionsSince: closedSince.length,
+      corporateActions: rows.corporateActions,
+    });
+  }
+  const distance =
+    comparable && underlying !== null ? distanceToSpot(target.strike, underlying.close) : null;
   const status = moneyness(target.right, distance);
 
   return {
@@ -210,14 +222,13 @@ export async function computeOptionSeriesSnapshot(
     price,
     change,
     sessionsToExpiry,
+    expiresToday: !expired && target.expiry === todaySaoPauloDate(now),
     underlying,
     moneyness: distance !== null && status !== null ? { status, distance } : null,
     priceBehindUnderlying:
       price !== null && underlying !== null && price.session < underlying.session,
     priceFactor,
-    valuation: expired
-      ? unavailable("expired")
-      : await valuationAt(assembleOptionSeriesHistoryView(rows), input),
+    valuation,
   };
 }
 
@@ -227,10 +238,9 @@ export async function optionSeriesSnapshot(
   target: OptionSeriesSnapshotTarget,
   now: Date = new Date(),
 ): Promise<OptionSeriesSnapshot> {
-  const [prices, candle, ingested] = await Promise.all([
+  const [prices, candle] = await Promise.all([
     lastClosedOptionPrices(db, target.ticker, target.expiry, 2),
     latestCandle(db, target.underlying),
-    latestIngestedSession(db),
   ]);
   const underlying = candle
     ? {
@@ -238,19 +248,12 @@ export async function optionSeriesSnapshot(
         close: decimalStringSchema.parse(candle.close),
       }
     : null;
-  const newestSession = ingested === null ? null : sessionDateSchema.parse(ingested);
   const rows = await optionSeriesRows(db, target, prices);
 
   // The history rows stop at the sessions the series traded; sessions to expiry and a series
-  // that never traded need the calendar from the underlying's close on.
+  // that never traded need the calendar from the underlying's close or today on.
   const from =
-    [
-      prices.at(-1)?.session,
-      underlying?.session,
-      newestSession,
-      todaySaoPauloDate(now),
-      target.expiry,
-    ]
+    [prices.at(-1)?.session, underlying?.session, todaySaoPauloDate(now), target.expiry]
       .filter((session): session is string => Boolean(session))
       .sort()[0] ?? target.expiry;
   const calendar = await sessionsInRange(
@@ -270,7 +273,6 @@ export async function optionSeriesSnapshot(
           : rows.corporateActions,
     },
     underlying,
-    newestSession,
     now,
   });
 }

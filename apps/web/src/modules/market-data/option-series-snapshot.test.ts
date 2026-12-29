@@ -162,7 +162,6 @@ function input(
     },
     rows: historyRows,
     underlying: { session: sessionDateSchema.parse(LAST), close: decimal(spot) },
-    newestSession: sessionDateSchema.parse(LAST),
     now: NOW,
     ...rest,
   };
@@ -259,7 +258,7 @@ describe("computeOptionSeriesSnapshot", () => {
     const snapshot = await computeOptionSeriesSnapshot(
       input(rows(), {
         underlying: { session: sessionDateSchema.parse("2026-03-05"), close: decimal(SPOT) },
-        newestSession: sessionDateSchema.parse("2026-03-05"),
+        now: new Date("2026-03-05T22:00:00.000Z"),
       }),
     );
 
@@ -269,9 +268,55 @@ describe("computeOptionSeriesSnapshot", () => {
 
   it("withholds the moneyness when the underlying's close trails the calendar", async () => {
     const snapshot = await computeOptionSeriesSnapshot(
-      input(rows(), { newestSession: sessionDateSchema.parse("2026-03-06") }),
+      input(rows(), { now: new Date("2026-03-06T22:00:00.000Z") }),
     );
 
+    expect(snapshot.moneyness).toBeNull();
+  });
+
+  it.each([
+    ["after the close, before the night's ingestion", "2026-03-05T22:00:00.000Z", 11],
+    ["on the eve of expiry after the close", "2026-03-19T22:00:00.000Z", 1],
+    ["after a night the ingestion missed", "2026-03-09T12:00:00.000Z", 10],
+  ])("counts the sessions still to close from now: %s", async (_, now, count) => {
+    const snapshot = await computeOptionSeriesSnapshot(input(rows(), { now: new Date(now) }));
+
+    expect(snapshot.sessionsToExpiry).toBe(count);
+    expect(snapshot.expiresToday).toBe(false);
+  });
+
+  it("says a series expires today on the morning of its expiry", async () => {
+    const snapshot = await computeOptionSeriesSnapshot(
+      input(rows(), { now: new Date(`${EXPIRY}T12:00:00.000Z`) }),
+    );
+
+    expect(snapshot).toMatchObject({ expired: false, expiresToday: true, sessionsToExpiry: 1 });
+  });
+
+  it("ignores a factor-1 corporate action when comparing the close to the strike", async () => {
+    const action = {
+      ticker: UNDERLYING,
+      exDate: sessionDateSchema.parse("2026-03-05"),
+      asOf: closeOf(PREVIOUS),
+      factor: decimal("1.000000"),
+      recordedAt: closeOf(PREVIOUS),
+    };
+    const snapshot = await computeOptionSeriesSnapshot(
+      input(
+        { ...rows(), corporateActions: [action] },
+        { now: new Date("2026-03-05T22:00:00.000Z") },
+      ),
+    );
+
+    expect(snapshot.moneyness?.status).toBe("in");
+  });
+
+  it("withholds the moneyness when the strike is on another scale than the close", async () => {
+    const snapshot = await computeOptionSeriesSnapshot(
+      input({ ...rows(), epochs: rows().epochs.map((epoch) => ({ ...epoch, strike: "38" })) }),
+    );
+
+    expect(snapshot.valuation).toEqual({ kind: "unavailable", reason: "strike_unadjusted" });
     expect(snapshot.moneyness).toBeNull();
   });
 

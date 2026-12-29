@@ -92,6 +92,7 @@ export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
 export { OptionSeriesQuote, OptionSeriesSummary } from "./components/option-series-summary";
 export { optionSeriesSnapshot, type OptionSeriesSnapshot } from "./option-series-snapshot";
 export { isSeriesExpired } from "./series-expiry";
+export { isSpotComparable } from "./moneyness";
 export { CONTRACT_SIZE } from "./contract-size";
 export { searchOptionSeriesAction } from "./actions";
 export { searchOptionSeriesForUser, type SearchOptionSeriesResult } from "./option-series-search";
