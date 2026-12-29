@@ -236,8 +236,8 @@ test("build a plan from the asset page's own view question and see its orders", 
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
 
   await page.goto("/ativos/PETR4");
-  await expect(page.getByText("O que você espera de PETR4 nas próximas semanas?")).toBeVisible();
-  await page.getByRole("radio", { name: "Sobe" }).click();
+  await expect(page.getByRole("heading", { name: "O que você espera de PETR4?" })).toBeVisible();
+  await page.getByRole("radio", { name: "Que suba" }).click();
   await page.getByRole("button", { name: "Montar plano" }).click();
 
   await expect(page).toHaveURL(/\/planos\/novo\?ticker=PETR4&view=up$/);

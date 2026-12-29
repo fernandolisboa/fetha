@@ -4,13 +4,13 @@ import { registerAndSignIn } from "./helpers";
 
 // PETR4 trades in every session owner.setup.ts ingests (see watchlist.spec.ts). How many
 // readings it has depends on how much history the preview holds, so this checks that every
-// reading row and the next steps render, not which label each one reads.
+// reading row and the follow panel render, not which label each one reads.
 const e2eSecret = process.env.E2E_SECRET;
 const TICKER = "PETR4";
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the asset reading flow.");
 
-test("add an asset, open its page, see its reading and the next steps", async ({
+test("add an asset, open its page, see its reading and where to go from it", async ({
   page,
   baseURL,
   request,
@@ -76,15 +76,17 @@ test("add an asset, open its page, see its reading and the next steps", async ({
     options.getByRole("link", { name: "Buscar todas as séries no montador" }),
   ).toHaveAttribute("href", `/carteira/nova-operacao?ticker=${TICKER}`);
 
-  const nextSteps = page.locator('[data-tour="asset-next-steps"]');
-  await expect(nextSteps.getByText("Está na sua watchlist", { exact: false })).toBeVisible();
+  const follow = page.locator('[data-tour="asset-next-steps"]');
+  await expect(follow.getByRole("heading", { name: "Acompanhar", exact: true })).toBeVisible();
+  await expect(follow.getByText("Está na sua watchlist", { exact: false })).toBeVisible();
   await expect(
-    nextSteps.getByText("Nenhuma estratégia ativa olha este ativo", { exact: false }),
+    follow.getByText("Nenhuma estratégia ativa olha este ativo", { exact: false }),
   ).toBeVisible();
 
   const chart = page.locator('[data-tour="asset-chart"]');
   await expect(chart.getByRole("tablist", { name: "Preço" })).toBeVisible();
-  const panels = [chart, reading, expectedRange, page.locator("#plano"), nextSteps, chartReadings];
+  const expectation = page.locator("#expectativa");
+  const panels = [chart, expectation, reading, follow, chartReadings, options, expectedRange];
   const boxes = () =>
     Promise.all(
       panels.map(async (panel) => {
@@ -96,12 +98,35 @@ test("add an asset, open its page, see its reading and the next steps", async ({
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(async () => {
-    const [chartBox, readingBox, rangeBox, planBox, nextBox, readingsBox] = await boxes();
-    for (const side of [readingBox, rangeBox, planBox, nextBox]) {
+    const [chartBox, expectBox, readingBox, followBox, ...full] = await boxes();
+    for (const side of [readingBox, followBox]) {
       expect(side?.x).toBeGreaterThanOrEqual(chartBox?.right ?? Infinity);
     }
-    expect(readingsBox?.y).toBeGreaterThanOrEqual(chartBox?.bottom ?? Infinity);
-    expect(readingsBox?.x).toBe(chartBox?.x);
+    expect(expectBox?.x).toBe(chartBox?.x);
+    expect(expectBox?.y).toBeGreaterThanOrEqual(chartBox?.bottom ?? Infinity);
+    for (const below of full) {
+      expect(below.y).toBeGreaterThanOrEqual(expectBox?.bottom ?? Infinity);
+    }
+  }).toPass();
+
+  const sectionNav = page.getByRole("navigation", { name: "Seções da página" });
+  await expect(sectionNav).toBeHidden();
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(async () => {
+    const gaps = await page.evaluate(() => {
+      const rows = new Set(
+        [...document.querySelectorAll("main [data-column]")].map((column) => column.parentElement),
+      );
+      return [...rows].map((row) => {
+        const bottoms = [...(row?.querySelectorAll(":scope > [data-column]") ?? [])].map(
+          (column) => column.lastElementChild?.getBoundingClientRect().bottom ?? 0,
+        );
+        return Math.max(...bottoms) - Math.min(...bottoms);
+      });
+    });
+    expect(gaps.length).toBeGreaterThan(0);
+    for (const gap of gaps) expect(gap).toBeLessThanOrEqual(1080);
   }).toPass();
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -111,9 +136,27 @@ test("add an asset, open its page, see its reading and the next steps", async ({
       expect(below.y).toBeGreaterThanOrEqual(stacked[index]?.bottom ?? Infinity);
     }
   }).toPass();
+
+  await sectionNav.getByRole("link", { name: "Opções", exact: true }).click();
+  await expect(page).toHaveURL(/#opcoes$/);
+  await expect(async () => {
+    const navBox = await sectionNav.boundingBox();
+    const optionsBox = await options.boundingBox();
+    expect(navBox?.y).toBeGreaterThanOrEqual(0);
+    expect(optionsBox?.y).toBeGreaterThanOrEqual((navBox?.y ?? 0) + (navBox?.height ?? 0));
+    expect(optionsBox?.y).toBeLessThan(844 / 2);
+  }).toPass();
+  await expect(sectionNav.locator("[aria-current]")).toHaveText("Opções");
+  const spill = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    sections: [...document.querySelectorAll("main section")].filter(
+      (panel) => panel.getBoundingClientRect().right > window.innerWidth,
+    ).length,
+  }));
+  expect(spill).toEqual({ page: 0, sections: 0 });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await nextSteps.getByRole("link", { name: "Abrir o montador" }).click();
+  await expectation.getByRole("link", { name: /Abrir o montador/ }).click();
   await expect(page).toHaveURL(new RegExp(`/carteira/nova-operacao\\?ticker=${TICKER}`));
   await expect(page.getByLabel("Ativo-objeto", { exact: false })).toHaveValue(TICKER);
 });
@@ -131,11 +174,17 @@ test("ask for the operations of an asset on demand, also on a phone", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/ativos/${TICKER}`);
 
-  const operations = page.getByTestId("asset-operations");
-  await expect(operations.getByRole("heading", { name: `Operações para ${TICKER}` })).toBeVisible();
+  const expectation = page.locator("#expectativa");
+  await expect(
+    expectation.getByRole("heading", { name: `O que você espera de ${TICKER}?` }),
+  ).toBeVisible();
+  const operations = expectation.getByTestId("asset-operations");
   await expect(operations.getByTestId("asset-operations-summary")).toHaveCount(0);
+  const check = expectation.getByRole("button", { name: "Conferir as receitas" });
+  await expect(check).toBeDisabled();
 
-  await operations.getByRole("button", { name: "Ver operações possíveis" }).click();
+  await expectation.getByRole("radio", { name: "Não sei" }).click();
+  await check.click();
   await expect(operations.getByTestId("asset-operations-summary")).toContainText(
     "receitas conferidas",
     { timeout: 45_000 },

@@ -157,7 +157,7 @@ for (const viewport of [
     const steps = [
       { title: "O gráfico", target: '[data-tour="asset-chart"]' },
       { title: "A leitura do ativo", target: '[data-tour="asset-reading"]' },
-      { title: "Próximos passos", target: '[data-tour="asset-next-steps"]' },
+      { title: "O que você espera?", target: '[data-tour="asset-expectation"]' },
     ];
     for (const [index, step] of steps.entries()) {
       await expect(card.getByRole("heading", { name: step.title, exact: true })).toBeVisible();
