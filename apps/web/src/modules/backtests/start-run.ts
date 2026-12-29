@@ -22,6 +22,10 @@ import { resolveStructure, StructureNotFoundError } from "./run-chunk";
 
 export type StartBacktestRunError =
   | "invalid"
+  | "period_order"
+  | "no_data"
+  | "too_large"
+  | "not_in_watchlist"
   | "not_found"
   | "rate_limited"
   | "no_risk_profile"
@@ -46,17 +50,10 @@ export const startBacktestRunInputSchema = z.strictObject({
 });
 
 const CREATE_RATE_LIMIT = { windowSeconds: 60, max: 10 };
-// `10_000 * 50` (a full ~40-year B3 calendar x the universe ceiling) is
-// above anything the calendar has ever actually been ingested to, so it
-// never fires. Every chunk re-materialises the *whole*
-// MarketView on every call regardless of how many sessions it then
-// simulates (run-chunk.ts), so the real constraint is what one such call
-// can load and index before its own wall-clock budget: measured at
-// ~23.5s for 250 sessions x 50 tickers (12,500 candles) against
-// a 240s per-chunk budget, i.e. roughly 8-10x headroom before that budget
-// itself would be the failure mode. 100,000 stays comfortably under that
-// measured capacity with margin, while still being small enough that a
-// realistic multi-year, near-full-universe request can actually hit it.
+// Every chunk loads the whole-period MarketView (run-chunk.ts), so this bounds
+// that load. The only measurement is ~23.5s for one chunk of 250 sessions x 50
+// tickers (12,500); a run at this cap has not been measured. It stays small
+// enough that a multi-year, near-full-universe request can actually hit it.
 const MAX_SESSIONS_TIMES_UNIVERSE = 100_000;
 
 // Signed 32-bit range: the column is a signed Postgres `integer`, while
@@ -75,7 +72,7 @@ export async function startBacktestRun(
   parsed: StartBacktestRunInput,
 ): Promise<StartBacktestRunResult> {
   if (parsed.from >= parsed.to) {
-    return { status: "error", error: "invalid" };
+    return { status: "error", error: "period_order" };
   }
   const user = await requireUser();
 
@@ -110,19 +107,19 @@ export async function startBacktestRun(
   const rangeSessions = calendar.filter((session) => session.date >= parsed.from);
   const lastCalendarSession = rangeSessions.at(-1);
   if (!lastCalendarSession) {
-    return { status: "error", error: "invalid" };
+    return { status: "error", error: "no_data" };
   }
   // Every chunk re-materialises the whole-period MarketView: bounding
   // sessions x universe at creation keeps a single run's data footprint
   // sane rather than letting the request body alone decide it.
   if (rangeSessions.length * parsed.universe.length > MAX_SESSIONS_TIMES_UNIVERSE) {
-    return { status: "error", error: "invalid" };
+    return { status: "error", error: "too_large" };
   }
 
   const watchlist = await new WatchlistRepository(db, user).list();
   const watchlistTickers = new Set(watchlist.map((item) => item.ticker));
   if (!parsed.universe.every((ticker) => watchlistTickers.has(ticker))) {
-    return { status: "error", error: "invalid" };
+    return { status: "error", error: "not_in_watchlist" };
   }
   // A market index cannot reach a backtest (ADR-0062): ATR, high/low
   // and tradedQuantity conditions must never read its synthetic candle.
@@ -185,7 +182,7 @@ export async function startBacktestRun(
     { from: parsed.from, to: lastCalendarSession.date },
   );
   if (!candleBounds) {
-    return { status: "error", error: "invalid" };
+    return { status: "error", error: "no_data" };
   }
   const period = { from: candleBounds.first, to: candleBounds.last };
 

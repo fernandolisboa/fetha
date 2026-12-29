@@ -6,6 +6,7 @@ import {
   formatExchangeRateBRL,
   formatPriceBRL,
   parseBRLToCentavos,
+  formatSignedBRL,
 } from "./brl";
 
 describe("formatBRL", () => {
@@ -140,5 +141,15 @@ describe("formatCompactBRL", () => {
     expect(compact(-950_000_00)).toBe("−R$ 950 mil");
     expect(compact(-999_99)).toBe("−R$ 1,0 mil");
     expect(compact(-999_00)).toBe("−R$ 999");
+  });
+});
+
+describe("formatSignedBRL", () => {
+  it.each([
+    [123456, "+ R$ 1.234,56"],
+    [-123456, "−R$ 1.234,56"],
+    [0, "R$ 0,00"],
+  ])("formats %s centavos as %s", (centavos, expected) => {
+    expect(formatSignedBRL(centavos as never)).toBe(expected);
   });
 });

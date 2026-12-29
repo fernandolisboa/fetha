@@ -25,6 +25,8 @@ export function StrikeList({
   // the schema would accept.
   minStrikes?: number;
 }) {
+  const hintIndex = strikes.findIndex((strike) => strike.kind === "moneyness");
+
   return (
     <div className="flex flex-col gap-2">
       {strikes.map((strike, index) => (
@@ -32,6 +34,7 @@ export function StrikeList({
           key={index}
           rank={index + 1}
           value={strike}
+          showHint={index === hintIndex}
           removable={strikes.length > minStrikes}
           onChange={(next) => {
             onChange(strikes.map((s, i) => (i === index ? next : s)));

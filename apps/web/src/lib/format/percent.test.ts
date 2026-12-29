@@ -1,7 +1,12 @@
 import { decimalStringSchema } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
 
-import { formatPercent, fractionToPercentInputValue, parsePercentToFraction } from "./percent";
+import {
+  formatPercent,
+  formatSignedPercent,
+  fractionToPercentInputValue,
+  parsePercentToFraction,
+} from "./percent";
 
 describe("formatPercent", () => {
   it("formats a whole percent", () => {
@@ -34,6 +39,18 @@ describe("formatPercent", () => {
 
   it("shows no sign for a negative fraction that rounds to zero", () => {
     expect(formatPercent(decimalStringSchema.parse("-0.0000001"))).toBe("0%");
+  });
+});
+
+describe("formatSignedPercent", () => {
+  it.each([
+    ["0.0208", "+2,08%"],
+    ["-0.015", "−1,5%"],
+    ["0", "0%"],
+    ["0.000001", "0%"],
+    ["-0.000001", "0%"],
+  ])("formats %s as %s", (fraction, expected) => {
+    expect(formatSignedPercent(decimalStringSchema.parse(fraction))).toBe(expected);
   });
 });
 

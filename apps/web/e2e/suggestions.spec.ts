@@ -159,8 +159,8 @@ test("a stored research shows on load, grouped by verdict, with the discarded on
 
   await page.goto("/diario");
   await expect(page.getByText(/Pesquisa do Fetha · /).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pesquisas do Fetha" })).toBeVisible();
-  await expect(page.getByTestId("research-calibration-empty")).toBeVisible();
+  // Nothing of this account's research has reached its horizon, so no scoring panel shows.
+  await expect(page.getByRole("heading", { name: "Pesquisas do Fetha" })).toHaveCount(0);
 });
 
 test("choose when seen suggestions leave today's suggestions", async ({

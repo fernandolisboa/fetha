@@ -71,7 +71,7 @@ const en = {
       index_stock_leg: "An index cannot be traded as a share.",
       fills_unavailable: "Record at least one trade.",
       stale:
-        "The portfolio changed since this proposal: it now sells shares it no longer has or buys more than the cash covers. Ignore it and use “Calculate now” on the Portfolio.",
+        "The portfolio changed since this proposal: it now sells shares it no longer has or buys more than the cash covers. Ignore it and use “Calculate now” on the Portfolio's “Target portfolio” tab.",
       unavailable: "Could not complete this now. Try again.",
     },
   },
@@ -250,7 +250,7 @@ const ptBR = {
       index_stock_leg: "Um índice não pode ser negociado como ação.",
       fills_unavailable: "Registre pelo menos uma negociação.",
       stale:
-        "A carteira mudou desde esta proposta: ela venderia ações que você não tem mais ou compraria além do caixa. Ignore-a e use “Calcular agora” na Carteira.",
+        "A carteira mudou desde esta proposta: ela venderia ações que você não tem mais ou compraria além do caixa. Ignore-a e use “Calcular agora” na aba “Carteira-alvo” da Carteira.",
       unavailable: "Não foi possível concluir agora. Tente de novo.",
     },
   },

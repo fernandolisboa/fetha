@@ -13,6 +13,7 @@ export {
 export { searchStrategiesForUser, type SearchStrategiesResult } from "./search";
 export { SignalRow } from "./components/signal-row";
 export { evaluateSignalsForSession, type EvaluateSignalsOutcome } from "./evaluate-signals";
+export { missingExitWarning } from "./exit-warning";
 export { reevaluationAnchors } from "./evaluation-log";
 export {
   getMyEvaluationLog,

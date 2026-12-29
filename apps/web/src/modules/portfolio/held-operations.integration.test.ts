@@ -200,11 +200,21 @@ describe("heldOperationForScoring", () => {
     const series = new Map([
       [
         holdingKey(call, EXPIRY),
-        { underlying, right: "call" as const, strike: "32.00000000", expiry: EXPIRY },
+        {
+          underlying,
+          right: "call" as const,
+          strike: decimalStringSchema.parse("32.00000000"),
+          expiry: EXPIRY,
+        },
       ],
       [
         holdingKey(nextCall, NEXT_EXPIRY),
-        { underlying, right: "call" as const, strike: "33.00000000", expiry: NEXT_EXPIRY },
+        {
+          underlying,
+          right: "call" as const,
+          strike: decimalStringSchema.parse("33.00000000"),
+          expiry: NEXT_EXPIRY,
+        },
       ],
     ]);
     const plan: PlanFromFills = (records) => {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import {
   sessionDateSchema,
@@ -43,6 +44,7 @@ import {
 } from "./paper-entry";
 import { PortfolioRepository, type NewFill } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
+import { portfolioHref } from "./tab-links";
 import {
   corporateActionsByUnderlying,
   hasExpired,
@@ -488,6 +490,19 @@ export async function ungroupOperationAction(input: unknown): Promise<PortfolioA
       ? { status: "ok" as const }
       : { status: "error" as const, error: result.reason };
   });
+}
+
+// Ungroup from the operation's own page. The redirect answers in place of the page's re-render,
+// which would be a 404 for the operation that no longer exists.
+export async function ungroupOperationAndLeaveAction(
+  input: unknown,
+): Promise<PortfolioActionResult> {
+  const result = await ungroupOperationAction(input);
+  if (result.status !== "ok") return result;
+  const { portfolioId } = targetInputSchema.parse(input);
+  const user = await requireUser();
+  const portfolio = await new PortfoliosRepository(getDb(), user).resolve(portfolioId);
+  redirect(portfolio ? portfolioHref(portfolio) : "/carteira", RedirectType.replace);
 }
 
 const settlementInputSchema = z.strictObject({

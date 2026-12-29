@@ -40,6 +40,7 @@ import {
   filterToTradedSeries,
   latestCandle,
   nthSessionBefore,
+  seriesFactsOf,
   tradingSessionForDate,
 } from "@/modules/market-data";
 import {
@@ -261,36 +262,6 @@ function daysBeforeExpiryValues(recipe: Recipe): number[] {
     ),
     DEFAULT_ROLL_SESSIONS_BEFORE_EXPIRY,
   ];
-}
-
-// The series facts (right, strike, expiry) behind each option leg's ticker, read the same way
-// the radar's own `legsOf` reads them (apps/web/src/modules/radar/read-underlying.ts): the
-// latest option series record as of `at` for that ticker. Decodes the orders table's "Call de
-// PETR4, strike R$ 36,00, vence 16/01/2027" (ticket #379) without reaching into engine internals.
-function seriesFactsOf(
-  legs: readonly { leg: { role: string; ticker: Ticker } }[],
-  optionSeries: Awaited<ReturnType<typeof buildOperationMarketView>>["optionSeries"],
-  at: string,
-): Map<string, PlanLegSeries> {
-  const facts = new Map<string, PlanLegSeries>();
-  for (const valuation of legs) {
-    if (valuation.leg.role === "stock" || facts.has(valuation.leg.ticker)) continue;
-    const series = optionSeries
-      .filter((candidate) => candidate.ticker === valuation.leg.ticker && candidate.asOf <= at)
-      .reduce<(typeof optionSeries)[number] | null>(
-        (latest, candidate) => (!latest || candidate.asOf > latest.asOf ? candidate : latest),
-        null,
-      );
-    if (series) {
-      facts.set(valuation.leg.ticker, {
-        underlying: series.underlying,
-        right: series.right,
-        strike: series.strike,
-        expiry: series.expiry,
-      });
-    }
-  }
-  return facts;
 }
 
 function expiryOf(facts: Map<string, PlanLegSeries>): SessionDate | null {

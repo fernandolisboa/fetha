@@ -215,7 +215,7 @@ describe("startRecipeAction", () => {
       riskFraction: "0.01",
     });
 
-    const match = /^\/estrategias\/([^/]+)\/backtests\/([^/?]+)\?executar=1$/.exec(target);
+    const match = /^\/estrategias\/([^/]+)\/backtests\/([^/?]+)$/.exec(target);
     expect(match).not.toBeNull();
     const [, strategyId = "", runId = ""] = match ?? [];
 

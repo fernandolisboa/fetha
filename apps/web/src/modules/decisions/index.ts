@@ -56,3 +56,4 @@ export {
   deletePaperPortfolioAction,
   type DeletePaperPortfolioActionResult,
 } from "./paper-portfolio-actions";
+export { scoringPanels, type ScoringPanelId } from "./scoring-panels";

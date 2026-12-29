@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -13,11 +14,13 @@ export function EmptyState({
   sentence,
   action,
   compact = false,
+  children,
 }: {
   title: string;
   sentence: string;
   action?: EmptyStateAction;
   compact?: boolean;
+  children?: ReactNode;
 }) {
   return (
     <div
@@ -33,6 +36,7 @@ export function EmptyState({
           {action.label}
         </Link>
       ) : null}
+      {children}
     </div>
   );
 }

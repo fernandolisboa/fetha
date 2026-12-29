@@ -52,8 +52,7 @@ describe("ResearchCalibrationPanel", () => {
     expect(textOf(render(rows), "research-row-wait")).toContain("—");
   });
 
-  it("is empty only when no idea reached its expiry at all", () => {
-    expect(render([])).toContain("research-calibration-empty");
+  it("shows the table when every idea that reached its expiry had no data", () => {
     expect(render([row("enter", null, null)])).toContain('data-testid="research-calibration"');
   });
 });

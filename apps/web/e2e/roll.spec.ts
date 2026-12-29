@@ -22,6 +22,10 @@ interface RollPair {
   nextTicker: string;
 }
 
+function toDisplayPrice(value: string): string {
+  return Number(value).toFixed(2).replace(".", ",");
+}
+
 function toDisplayDate(iso: string): string {
   const parts = iso.split("-");
   const year = parts[0] ?? "";
@@ -74,6 +78,24 @@ test("roll an open option operation to the next monthly series", async ({
   // prices for the new operation: slower than the default 5s under a cold dev-style run.
   await expect(openRow).toBeVisible({ timeout: 30_000 });
 
+  await openRow.getByRole("link", { name: pair.underlying, exact: true }).click();
+  await expect(page).toHaveURL(/\/carteira\/operacoes\/[^/]+$/);
+  const main = page.getByRole("main");
+  const legs = main.getByRole("table", { name: "Pernas" });
+  await expect(legs.locator('td[data-label="Strike"]')).toHaveText(toDisplayPrice(pair.strike));
+  await expect(legs.locator('td[data-label="Preço de entrada"]')).toHaveText(
+    toDisplayPrice(pair.close),
+  );
+  await expect(legs.locator('td[data-label="Preço atual"]')).toContainText(
+    toDisplayPrice(pair.close),
+  );
+  await expect(main.getByRole("heading", { name: "Gregas", exact: true })).toBeVisible();
+  await expect(main.getByTestId("operation-chips")).toContainText(
+    `vence em ${toDisplayDate(pair.expiry)}`,
+  );
+  await expect(main.getByRole("button", { name: "Rolar" })).toBeVisible();
+  await page.goto("/carteira");
+
   await openRow.getByRole("button", { name: "Rolar" }).click();
   const rollDialog = page.getByRole("dialog");
 
@@ -108,4 +130,18 @@ test("roll an open option operation to the next monthly series", async ({
   await expect(page.getByRole("heading", { name: "Histórico de rolagens" })).toBeVisible();
   await expect(page.getByRole("row", { name: /\d{4}-\d{2}/ })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Baixar CSV" })).toBeVisible();
+
+  await page.goto("/carteira");
+  await closedRow.getByRole("link", { name: pair.underlying, exact: true }).click();
+  await expect(page).toHaveURL(/\/carteira\/operacoes\/[^/]+$/);
+  const result = main.getByTestId("operation-result");
+  await expect(result).toContainText("Resultado realizado");
+  await expect(result).toContainText("Considera só execuções e custos, sem proventos nem IR.");
+  await expect(result).toContainText("R$");
+  await expect(main.getByRole("heading", { name: "Execuções", exact: true })).toBeVisible();
+  await expect(main.getByRole("cell", { name: pair.ticker, exact: true })).toHaveCount(2);
+  await expect(main.getByRole("table", { name: "Pernas" })).toHaveCount(0);
+  await expect(main.getByTestId("operation-chips")).toContainText(
+    `vencimento ${toDisplayDate(pair.expiry)}`,
+  );
 });

@@ -11,13 +11,12 @@ import {
 } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
-import type { CashDistributionRecord } from "@/modules/market-data";
-import { bankDaysWithoutSession } from "@/modules/market-data/client";
+import { cdiBenchmark, cdiRatesInto, type CashDistributionRecord } from "@/modules/market-data";
 
 import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
 import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
-import { cdiBenchmark, drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
+import { drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
@@ -107,27 +106,6 @@ function previousSessions(calendar: readonly TradingSession[]): Map<string, Trad
     if (previous) previousOf.set(session.date, previous);
   });
   return previousOf;
-}
-
-// The rates accruing into `session` are those of every bank day from the session before up to it,
-// which SGS publishes by `session`'s close. With one of them missing the line would be silently
-// under-accrued, so none is returned.
-function cdiRatesInto(
-  cdiPoints: readonly MacroPoint[],
-  session: TradingSession,
-  previous: TradingSession | undefined,
-): DecimalString[] | null {
-  if (!previous) return null;
-  const points = cdiPoints.filter(
-    (point) =>
-      point.date >= previous.date &&
-      point.date < session.date &&
-      isAtOrBefore(point.asOf, session.close),
-  );
-  const dates = new Set<string>(points.map((point) => point.date));
-  const required = [previous.date, ...bankDaysWithoutSession(previous.date, session.date)];
-  if (!required.every((date) => dates.has(date))) return null;
-  return points.map((point) => point.annualRate);
 }
 
 function expiredBy(calendar: readonly TradingSession[], at: TradingSession) {

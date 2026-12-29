@@ -96,8 +96,12 @@ function runErrorOf(error: StartBacktestRunError): StartRecipeError {
     case "no_risk_profile":
       return error;
     case "index_in_universe":
-      return "index_in_universe";
+    case "no_data":
+      return error;
     case "invalid":
+    case "period_order":
+    case "too_large":
+    case "not_in_watchlist":
     case "not_found":
     case "archived":
       return "invalid";
@@ -117,7 +121,7 @@ export async function startRecipeAction(input: unknown): Promise<StartRecipeResu
   if (outcome.status === "error") {
     return outcome;
   }
-  redirect(reportHref(outcome.strategyId, outcome.runId, { autoRun: true }));
+  redirect(reportHref(outcome.strategyId, outcome.runId));
 }
 
 async function startRecipe(

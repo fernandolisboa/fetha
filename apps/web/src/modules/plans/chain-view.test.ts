@@ -69,6 +69,21 @@ function viewWith(optionSeries: OptionSeries[], tradedTickers: string[]): Market
 }
 
 describe("chainFromMonthlyView", () => {
+  it("keeps the lower strike of two rows recorded at the same instant, in any order", () => {
+    const rows = [
+      series("PETRC36", "36.000000", "2027-01-15"),
+      series("PETRC36", "34.500000", "2027-01-15"),
+    ];
+    for (const optionSeries of [rows, [...rows].reverse()]) {
+      const chain = chainFromMonthlyView(
+        viewWith(optionSeries, []),
+        "2027-01-02",
+        "2027-01-02T20:00:00.000Z",
+      );
+      expect(chain.map((entry) => entry.strike)).toEqual(["34.500000"]);
+    }
+  });
+
   it("marks a series with a recorded trade at the session as traded", () => {
     const view = viewWith([series("PETRC36", "36.000000", "2027-01-15")], ["PETRC36"]);
     const chain = chainFromMonthlyView(view, "2027-01-02", "2027-01-02T20:00:00.000Z");

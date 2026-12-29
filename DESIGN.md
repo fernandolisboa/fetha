@@ -60,6 +60,22 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   otherwise the assets. "Radar" lists every suggestion above its own panel, or below it when the panel has rows and
   there is no suggestion; the other two tabs
   show no suggestions.
+  The Carteira has one accent action ("Registrar execução") and an outlined "Mais ações" menu, and
+  two tabs: "Posições e operações" and "Carteira-alvo" (`?aba=alvo`). The first runs full width,
+  one column: summary strip (net worth, cash, unrealized result, delta, theta, vega; two columns on
+  a phone) with the risk notice and valuation notes right under it, equity curve (paper), pending
+  settlements, roll agenda (only with items), positions, operations (ticker links to the operation),
+  payoffs of open operations (one card spans the panel, figures beside the chart), contemplated
+  operations, fills, distributions; a panel with nothing to show is left out. An empty portfolio
+  shows one empty state with its ways to start, and the header drops its accent button. On the
+  target tab the editor's "Salvar" is the accent, so "Registrar execução" is outlined.
+  The operation page: a link back to the portfolio as overline, status chips (opened, expiry and
+  sessions left, closed), "Análise" as primary action, then legs, payoff, the operation's fills and
+  roll history on the left and result, greeks and notes on the right (the legs table carries each
+  leg's expiry under its ticker; one column under 72rem). A closed operation shows its
+  result, its fills and, when it was rolled, the roll history: no legs, payoff, greeks or actions.
+  The journal shows a scoring panel only once it has a score; with none, the timeline takes the
+  full width and one muted line says when scores appear.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
   `--font-mono` with tabular figures, buy/sell side colored by `--up`/`--down`; stat blocks
@@ -67,9 +83,9 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   bordered panels with an icon and one action; charts fill their panel.
 - **Actions**: one primary button per screen (accent fill), secondary as outlined, tertiary as
   text. Recording a decision is its own bar (Entrar · Não entrar · Manter · Ajustar · Sair) with
-  the horizon stated next to it; on a single-object screen (a signal, an operation) the bar sits
-  inline. On list screens (Sinais, Carteira) each unanswered row opens the same bar from a
-  per-row "Registrar decisão" trigger inside a Dialog, the kind buttons and the horizon field
+  the horizon stated next to it; on a signal's own screen the bar sits inline. On list screens
+  (Sinais, Carteira) each unanswered row, and on the operation page its header, opens the same bar
+  from a "Registrar decisão" trigger inside a Dialog, the kind buttons and the horizon field
   both inside the form; an answered row shows the recorded kind and date instead of the trigger.
   Requesting an analysis is the header's primary action.
 - **Themes** are per-user (`data-theme` on `<html>`, chosen in Configurações › Aparência): three
@@ -249,8 +265,13 @@ the engine's expiry samples and never prints an interpolated value, adding "Hoje
 the expiry line and, when drawn, the T+0 line ("Resultado hoje"); away from the builder
 (suggestion cards) it also names the spot and the break-even mark. Pricing stored before the T+0
 curve existed draws the expiry line alone.
-Equity curve in `--chart-stroke` with drawdown as a `--down` area below; distribution of returns
-as `--surface-2` bars with the zero bin marked. Greeks by their tokens, never by `--up`/`--down`.
+Backtest equity curve: 260px, the y scale fitted to what is drawn (never forced to zero, no area
+fill), equity in `--chart-stroke`, the CDI over the same sessions thin in `--series-2`, the initial
+capital as a dashed `--muted` line with its label, a legend above and a readout per session by
+pointer or arrow keys; drawdown is a `--down` area in its own panel. Distribution of returns: one
+bar per readable bin (12 to 40, zero always an edge), losses `--down` and gains `--up`, unchanged
+sessions left out and counted in a sentence, extreme ones gathered in a capped end bar. The paper
+portfolio's curve keeps drawdown below it. Greeks by their tokens, never by `--up`/`--down`.
 Risk bands: within limit `--up`, near limit (≥ 80%) `--warning`, breach `--down`. Grid recessive
 (`--line-soft`), axis labels `--muted` 11px mono, direct labels only for extremes and break-evens.
 Never dual axes, never pie charts.
@@ -332,15 +353,21 @@ ChartNoticeList ("Ativos" tab: ticker, sentence, `nova` chip, muted verdict in w
 rows, the rest behind a Collapsible whose trigger turns into "Ver menos"; a line counts the tickers
 not read yet), ClosingChainPanel (asset page side column: month chips, then call price, strike and put
 price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
-trade), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
-declared limits), TodaySuggestionsPanel ("Obter sugestões" as an outlined button at the header's right, under the
+trade), BacktestReport (equity with CDI, drawdown beside distribution at the same height,
+result per walk-forward window, operations (one still open at the end says so instead of a closing
+date), missed entries and limit breaches (one short panel when both are empty), each table showing ten rows plus every operation
+still open, the rest behind "Mostrar todas"; on phones the metrics follow the equity curve; the 320px side
+column has one metric per row, label and a plain sentence at left and value at right, total return
+and the CDI first, then notes and how to read the result; gains carry "+", the max fall its "−"), TodaySuggestionsPanel ("Obter sugestões" as an outlined button at the header's right, under the
 title on phones; its hint under the header; research results under the cards; one visible
 paragraph with the basis of a suggestion, that it can be wrong and that the decision is the
 user's, the seen-archive sentence while archiving is on, then a "Sobre as sugestões"
 disclosure), FirstSteps ("Para começar": ordered list of four, a tick in `--accent` and a
 screen-reader "feito" or "a fazer" on each, a done label muted and its row compact on phones, the
 first pending one boxed in `--accent` on `--surface-2`; four columns when there is room;
-"Dispensar" hides it for good, and so does finishing all four), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
+"Dispensar" hides it for good, and so does finishing all four), PositionsTable,
+PortfolioSummary (the Carteira's stat strip), PortfolioActions
+(the Carteira's header button and menu), JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),

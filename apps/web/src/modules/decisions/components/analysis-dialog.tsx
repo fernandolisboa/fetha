@@ -22,6 +22,8 @@ interface AnalysisDialogProps {
   latest: AnalysisPanelData | null;
   usage: { used: number; cap: number };
   available: boolean;
+  // The operation page's header action is the screen's primary one (DESIGN.md).
+  triggerVariant?: "default" | "outline";
 }
 
 // The per-row "Análise" trigger (DESIGN.md's AnalysisPanel, brief item 3):
@@ -33,10 +35,11 @@ export function AnalysisDialog({
   latest,
   usage,
   available,
+  triggerVariant = "outline",
 }: AnalysisDialogProps) {
   return (
     <Dialog>
-      <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
+      <DialogTrigger render={<Button type="button" variant={triggerVariant} size="sm" />}>
         {t.analysis.dialog.trigger}
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">

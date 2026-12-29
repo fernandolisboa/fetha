@@ -3,12 +3,13 @@ import type { BacktestMetrics, BacktestRun } from "@fetha/engine";
 import { ScrollRegion } from "@/components/scroll-region";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
 import { returnTone } from "../comparison";
+import { formatDrawdown } from "../report";
 import { t } from "../strings";
 
 const toneClass = { up: "text-up", down: "text-down", flat: "" } as const;
@@ -24,10 +25,10 @@ function MetricCells({ metrics }: { metrics: BacktestMetrics }) {
           toneClass[returnTone(metrics.totalReturn)],
         )}
       >
-        {formatPercent(metrics.totalReturn)}
+        {formatSignedPercent(metrics.totalReturn)}
       </td>
       <td className="py-2 text-right font-mono tabular-nums">
-        {formatPercent(metrics.maxDrawdown)}
+        {formatDrawdown(metrics.maxDrawdown)}
       </td>
       <td className="py-2 text-right font-mono tabular-nums">
         {metrics.winRate ? formatPercent(metrics.winRate) : "—"}
@@ -72,9 +73,13 @@ export function WalkForwardTable({ run }: { run: BacktestRun }) {
             <tbody>
               {run.walkForward.map((window) => (
                 <tr key={window.from} className="border-line-soft border-b">
-                  <td className="py-2 font-mono whitespace-nowrap tabular-nums">
-                    {formatDate(sessionDateToDisplayDate(window.from))} –{" "}
-                    {formatDate(sessionDateToDisplayDate(window.to))}
+                  <td className="py-2 font-mono tabular-nums">
+                    <span className="whitespace-nowrap">
+                      {formatDate(sessionDateToDisplayDate(window.from))} –
+                    </span>{" "}
+                    <span className="whitespace-nowrap">
+                      {formatDate(sessionDateToDisplayDate(window.to))}
+                    </span>
                   </td>
                   <MetricCells metrics={window.metrics} />
                 </tr>

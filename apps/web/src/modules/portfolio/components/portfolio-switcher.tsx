@@ -38,6 +38,9 @@ import {
 import type { PortfolioKind } from "../schema";
 import { PORTFOLIO_NAME_MAX_LENGTH } from "../portfolio-name";
 import { t } from "../strings";
+import { portfolioHref, type PortfolioTab } from "../tab-links";
+
+import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
 
 export interface PortfolioOption {
   id: string;
@@ -54,10 +57,6 @@ export type DeletePaperPortfolio = (input: {
 }) => Promise<{ status: "ok" } | { status: "error"; error: Exclude<PaperError, "cap_reached"> }>;
 
 const labels = t.portfolios;
-
-export function portfolioHref(option: Pick<PortfolioOption, "id" | "kind">): string {
-  return option.kind === "real" ? "/carteira" : `/carteira?carteira=${option.id}`;
-}
 
 function errorText(error: PaperError): string {
   return t.dashboard.errors[error];
@@ -82,6 +81,7 @@ export function PaperMarker({ children }: { children?: ReactNode }) {
 }
 
 function FormDialog({
+  dialog = {},
   trigger,
   title,
   description,
@@ -90,6 +90,7 @@ function FormDialog({
   run,
   onDone,
 }: {
+  dialog?: ControlledDialogProps;
   trigger: ReactNode;
   title: string;
   description?: string;
@@ -98,7 +99,7 @@ function FormDialog({
   run: (data: FormData) => Promise<PaperPortfolioActionResult>;
   onDone: (result: Extract<PaperPortfolioActionResult, { status: "ok" }>) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const { controlled, open, setOpen } = useDialogOpen(dialog);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,10 +111,12 @@ function FormDialog({
         if (!next) setError(null);
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="ghost" size="sm" />}>
-        {trigger}
-      </DialogTrigger>
-      <DialogContent>
+      {!controlled && (
+        <DialogTrigger render={<Button type="button" variant="ghost" size="sm" />}>
+          {trigger}
+        </DialogTrigger>
+      )}
+      <DialogContent finalFocus={dialog.finalFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -165,10 +168,14 @@ function text(data: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
-export function CreatePaperPortfolioDialog() {
+export function CreatePaperPortfolioDialog({
+  tab = "positions",
+  ...dialog
+}: ControlledDialogProps & { tab?: PortfolioTab }) {
   const router = useRouter();
   return (
     <FormDialog
+      dialog={dialog}
       trigger={labels.create}
       title={labels.createTitle}
       description={labels.createDescription}
@@ -180,7 +187,7 @@ export function CreatePaperPortfolioDialog() {
         })
       }
       onDone={(result) => {
-        router.push(`/carteira?carteira=${result.portfolioId}`);
+        router.push(portfolioHref({ id: result.portfolioId, kind: "paper" }, tab));
       }}
     >
       <div className="flex flex-col gap-1">
@@ -258,9 +265,11 @@ function PaperActionButton({
 function DeletePaperPortfolioDialog({
   portfolio,
   deleteAction,
+  tab,
 }: {
   portfolio: PortfolioOption;
   deleteAction: DeletePaperPortfolio;
+  tab: PortfolioTab;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -310,7 +319,7 @@ function DeletePaperPortfolioDialog({
                     setPending(false);
                     if (result.status === "ok") {
                       setOpen(false);
-                      router.push("/carteira");
+                      router.push(portfolioHref({ id: "", kind: "real" }, tab));
                     } else {
                       setError(errorText(result.error));
                     }
@@ -336,10 +345,12 @@ export function PortfolioSwitcher({
   portfolios,
   selectedId,
   deleteAction,
+  tab = "positions",
 }: {
   portfolios: PortfolioOption[];
   selectedId: string;
   deleteAction: DeletePaperPortfolio;
+  tab?: PortfolioTab;
 }) {
   const router = useRouter();
   const selected = portfolios.find((option) => option.id === selectedId);
@@ -359,7 +370,7 @@ export function PortfolioSwitcher({
           value={selectedId}
           onValueChange={(next) => {
             const target = portfolios.find((option) => option.id === next);
-            if (target) router.push(portfolioHref(target));
+            if (target) router.push(portfolioHref(target, tab));
           }}
         >
           <SelectTrigger
@@ -412,7 +423,6 @@ export function PortfolioSwitcher({
             )}
           </>
         )}
-        <CreatePaperPortfolioDialog />
         {selected?.kind === "paper" && (
           <>
             <FormDialog
@@ -449,7 +459,11 @@ export function PortfolioSwitcher({
                 run={() => archivePaperPortfolioAction({ portfolioId: selected.id })}
               />
             )}
-            <DeletePaperPortfolioDialog portfolio={selected} deleteAction={deleteAction} />
+            <DeletePaperPortfolioDialog
+              portfolio={selected}
+              deleteAction={deleteAction}
+              tab={tab}
+            />
           </>
         )}
       </div>

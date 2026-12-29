@@ -61,6 +61,7 @@ const {
   importFillsAction,
   recordFillAction,
   ungroupOperationAction,
+  ungroupOperationAndLeaveAction,
 } = await import("./portfolio-actions");
 const { countLiveOpenOperations, loadPortfolio } = await import("./portfolio-service");
 
@@ -865,5 +866,39 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     expect(await deleteFillAction({ portfolioId: await realId(), id: first.id })).toEqual({
       status: "ok",
     });
+  });
+
+  it("does not let a user ungroup and leave another user's operation", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("leave-owner");
+    const ownerPortfolio = await realId();
+    await recordFillAction({
+      portfolioId: ownerPortfolio,
+      ticker: market.underlying,
+      side: "buy",
+      quantity: "100",
+      price: "30",
+      session: market.sessions[2] ?? "",
+      costs: "",
+    });
+    const fillIds = (await (await realLedger(getDb(), owner)).listFills()).map((fill) => fill.id);
+    await groupFillsAction({ portfolioId: ownerPortfolio, fillIds, operationId: null });
+    const [operation] = await (await realLedger(getDb(), owner)).listOperations();
+    if (!operation) throw new Error("fixture setup failed");
+
+    await signIn("leave-other");
+    for (const portfolioId of [ownerPortfolio, await realId()]) {
+      expect(await ungroupOperationAndLeaveAction({ portfolioId, id: operation.id })).toEqual({
+        status: "error",
+        error: "not_found",
+      });
+    }
+    const kept = await (await realLedger(getDb(), owner)).listOperations();
+    expect(kept.map(({ id }) => id)).toEqual([operation.id]);
+
+    currentUser = owner;
+    await expect(
+      ungroupOperationAndLeaveAction({ portfolioId: ownerPortfolio, id: operation.id }),
+    ).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") as string });
   });
 });

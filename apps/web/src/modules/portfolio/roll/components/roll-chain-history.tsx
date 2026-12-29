@@ -1,5 +1,3 @@
-import type { Centavos } from "@fetha/contracts";
-
 import {
   Table,
   TableBody,
@@ -8,7 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatBRL } from "@/lib/format/brl";
+import { formatSignedBRL } from "@/lib/format/brl";
 import { Panel } from "@/modules/shell";
 
 import { t } from "../../strings";
@@ -17,10 +15,6 @@ import { getMyRollChain } from "../roll-chain-queries";
 import { RollChainDownloadButton } from "./roll-chain-download-button";
 
 const labels = t.roll.chain;
-
-function signedBRL(value: Centavos): string {
-  return value > 0 ? `+ ${formatBRL(value)}` : formatBRL(value);
-}
 
 export async function RollChainHistory({ operationId }: { operationId: string }) {
   const rows = await getMyRollChain(operationId);
@@ -58,14 +52,14 @@ export async function RollChainHistory({ operationId }: { operationId: string })
                     {labels.open}
                   </span>
                 )}
-                {signedBRL(row.netCentavos)}
+                {formatSignedBRL(row.netCentavos)}
               </TableCell>
               <TableCell
                 data-label={labels.runningTotal}
                 className="text-right font-mono tabular-nums"
                 style={{ color: row.runningTotalCentavos >= 0 ? "var(--up)" : "var(--down)" }}
               >
-                {signedBRL(row.runningTotalCentavos)}
+                {formatSignedBRL(row.runningTotalCentavos)}
               </TableCell>
             </TableRow>
           ))}

@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { importCashEntriesAction, type ImportCashEntriesResult } from "../cash-entries-actions";
 import { t } from "../strings";
 
+import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
+
 function describe(result: ImportCashEntriesResult): { tone: "ok" | "error"; lines: string[] } {
   if (result.status === "ok") {
     const lines = [t.dashboard.importCashDialog.result(result.inserted, result.alreadyImported)];
@@ -42,9 +44,9 @@ function describe(result: ImportCashEntriesResult): { tone: "ok" | "error"; line
   };
 }
 
-export function ImportCashEntriesDialog() {
+export function ImportCashEntriesDialog(dialog: ControlledDialogProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { controlled, open, setOpen } = useDialogOpen(dialog);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: "ok" | "error"; lines: string[] } | null>(null);
 
@@ -76,10 +78,12 @@ export function ImportCashEntriesDialog() {
         if (!next) setOutcome(null);
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="ghost" />}>
-        {t.dashboard.importCashSpreadsheet}
-      </DialogTrigger>
-      <DialogContent>
+      {!controlled && (
+        <DialogTrigger render={<Button type="button" variant="ghost" />}>
+          {t.dashboard.importCashSpreadsheet}
+        </DialogTrigger>
+      )}
+      <DialogContent finalFocus={dialog.finalFocus}>
         <DialogHeader>
           <DialogTitle>{t.dashboard.importCashDialog.title}</DialogTitle>
           <DialogDescription>{t.dashboard.importCashDialog.description}</DialogDescription>
