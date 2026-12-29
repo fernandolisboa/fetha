@@ -81,7 +81,7 @@ The module is a vertical slice at **`/forex`** (ADR-0019), with strategy pages a
   answers `{ keySaved, pairs }` (the search needs the pair list with or without a key, so a
   boolean `hasForexKeySaved()` would have meant a second read). The layout passes
   `forex={{ entry: keySaved, pairs }}` into `AppShell`, as it already injects the search sources
-  (`ARCHITECTURE.md`): `shell` never imports `forex`. The read is fail-soft like the market bar's:
+  (`ARCHITECTURE.md`; since 2026-12-29 the search is fetched instead, ADR-0095 amendment): `shell` never imports `forex`. The read is fail-soft like the market bar's:
   a failure hides the entry and leaves the search on the module's names, never the shell.
   `isActiveDestination` lights the entry on `/forex` and below.
 - **Phones keep seven.** The phone tab bar (Workspace and Studio under 768px, Dock's floating tab
