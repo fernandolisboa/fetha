@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
@@ -178,6 +178,42 @@ test("phone controls are 44px tall and links in sentences are underlined", async
     "text-decoration-line",
     "underline",
   );
+});
+
+test.describe("on a touch tablet", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true });
+
+  test("the shell controls are 44px tall in the three layouts", async ({
+    page,
+    baseURL,
+    request,
+  }) => {
+    await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+    await page.goto("/configuracoes/aparencia");
+
+    const navigation = page.getByRole("navigation", { name: "Navegação principal" });
+    const expectTouchHeight = async (control: Locator) => {
+      await expect(control).toBeVisible();
+      await expect
+        .poll(async () => (await control.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(44);
+    };
+
+    for (const layout of ["workspace", "studio", "dock"]) {
+      if (layout !== "workspace") {
+        await page.getByRole("radio", { name: new RegExp(layout, "i") }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-layout", layout);
+      }
+      await expect(navigation).toHaveCount(1);
+      await expect(navigation.getByRole("link")).not.toHaveCount(0);
+      for (const link of await navigation.getByRole("link").all()) await expectTouchHeight(link);
+      await expectTouchHeight(page.getByRole("button", { name: "Menu da conta" }));
+      await expectTouchHeight(page.getByRole("button", { name: /^Buscar/ }));
+      if (layout === "workspace") {
+        await expectTouchHeight(page.getByRole("button", { name: /a navegação$/ }));
+      }
+    }
+  });
 });
 
 test("Back returns to where the page was scrolled before a menu click", async ({

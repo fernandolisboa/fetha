@@ -95,7 +95,7 @@ export function PendingPage({ children }: { children: ReactNode }) {
           before the router records where Back should return to. */}
       {pending ? (
         <div
-          className="absolute inset-0 overflow-hidden"
+          className="absolute inset-0 overflow-hidden pl-[inherit]"
           style={{ paddingTop: `${String(leavingScrollY)}px` }}
         >
           <PageSkeleton />

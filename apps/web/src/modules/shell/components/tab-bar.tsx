@@ -15,7 +15,7 @@ import { formatUnreadCount, isActiveDestination, tabBarDestinations } from "../d
 import { t } from "../strings";
 
 const CELL =
-  "relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] leading-3 whitespace-nowrap transition-colors duration-[120ms]";
+  "relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] leading-3 whitespace-nowrap transition-colors duration-[120ms]";
 const ACTIVE_CELL =
   "text-primary before:bg-primary before:absolute before:inset-x-3 before:top-0 before:h-0.5";
 const IDLE_CELL = "text-muted-foreground active:bg-secondary";

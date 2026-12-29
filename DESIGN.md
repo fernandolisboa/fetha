@@ -24,7 +24,7 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   Watchlist page (`/?aba=radar`), never its own destination. Configurações is split into tabs, each with its own URL
   (`/configuracoes/<aba>`): Aparência, Risco, IA, Conta and, for the owner only, Administração;
   `/configuracoes` opens Aparência and links about a missing risk profile open Risco. Under 1024px the rail collapses; under 768px
-  it becomes a 56px bottom tab bar (rare: desktop first): five cells, each an icon over a 10px
+  it becomes a 56px bottom tab bar (rare: desktop first): five cells, each an icon over an 11px
   label: Watchlist, Sinais, Carteira, Diário and "Mais", a menu opening upward with Estratégias,
   Aprender and Configurações (items at least 44px tall), since seven labels do not fit at 320px. No
   Forex entry: phones reach it from the search and Aprender. The active cell is in `--accent` with a

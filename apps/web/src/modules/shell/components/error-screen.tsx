@@ -17,6 +17,7 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
 
   return (
     <StateScreen
+      role="alert"
       title={t.errorScreen.title}
       sentence={t.errorScreen.sentence}
       actions={
