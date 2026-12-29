@@ -5,6 +5,7 @@ import {
   startTransition,
   useContext,
   useOptimistic,
+  useState,
   type ComponentProps,
   type ReactNode,
 } from "react";
@@ -18,6 +19,7 @@ interface Navigation {
   // Where the user is heading while a destination click is in flight, else where they are.
   destinationPathname: string;
   pending: boolean;
+  leavingScrollY: number;
   navigate: (href: NavigationHref) => void;
 }
 
@@ -29,8 +31,10 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   // Falls back to the real pathname when the transition ends, however it ends, so a failed or
   // superseded navigation cannot leave the skeleton up.
   const [destinationPathname, setDestinationPathname] = useOptimistic<string>(pathname);
+  const [leavingScrollY, setLeavingScrollY] = useState(0);
 
   function navigate(href: NavigationHref) {
+    setLeavingScrollY(window.scrollY);
     startTransition(() => {
       setDestinationPathname(href);
       router.push(href);
@@ -39,7 +43,12 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
 
   return (
     <NavigationContext
-      value={{ destinationPathname, pending: destinationPathname !== pathname, navigate }}
+      value={{
+        destinationPathname,
+        pending: destinationPathname !== pathname,
+        leavingScrollY,
+        navigate,
+      }}
     >
       {children}
     </NavigationContext>
@@ -78,12 +87,21 @@ export function DestinationLink({
 }
 
 export function PendingPage({ children }: { children: ReactNode }) {
-  const { pending } = useNavigation();
+  const { pending, leavingScrollY } = useNavigation();
 
   return (
     <>
-      {pending ? <PageSkeleton /> : null}
-      <div className={pending ? "hidden" : "contents"}>{children}</div>
+      {/* Over the outgoing page, which keeps its height: a shorter document would clamp the scroll
+          before the router records where Back should return to. */}
+      {pending ? (
+        <div
+          className="absolute inset-0 overflow-hidden"
+          style={{ paddingTop: `${String(leavingScrollY)}px` }}
+        >
+          <PageSkeleton />
+        </div>
+      ) : null}
+      <div className={pending ? "invisible contents" : "contents"}>{children}</div>
     </>
   );
 }

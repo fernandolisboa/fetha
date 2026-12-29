@@ -85,7 +85,7 @@ export function AppShell({
             ) : null}
             <main
               className={cn(
-                "min-w-0 flex-1 overflow-y-auto",
+                "relative min-w-0 flex-1 overflow-y-auto",
                 dock && "md:pl-[calc(var(--shell-dock-width)+var(--shell-float-inset))]",
               )}
             >

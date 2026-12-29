@@ -28,6 +28,15 @@ test("an unknown address is a 404 inside the shell, with a way out", async ({
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("an unknown API address never renders the shell", async ({ page, baseURL, request }) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  const response = await page.goto("/api/nao-existe");
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole("heading", NOT_FOUND)).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navegação principal" })).toHaveCount(0);
+});
+
 test("an unknown address signed out is a 404 that leads to sign-in", async ({ page }) => {
   const response = await page.goto("/nao-existe");
   expect(response?.status()).toBe(404);
@@ -142,4 +151,55 @@ test("empty Sinais, Estratégias and Diário keep their heading and offer a next
     await expect(main.getByRole("heading", { level: 2, name: title })).toBeVisible();
     await expect(main.getByRole("link", { name: action })).toBeVisible();
   }
+});
+
+test("phone controls are 44px tall and links in sentences are underlined", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/configuracoes");
+
+  const main = page.getByRole("main");
+  const controls = main
+    .getByRole("tab")
+    .or(main.getByRole("button"))
+    .or(main.getByRole("combobox"));
+  await expect(controls.first()).toBeVisible();
+  for (const control of await controls.all()) {
+    if (!(await control.isVisible())) continue;
+    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+
+  await page.goto("/");
+  await expect(page.getByTestId("suggestion-archive-setting").getByRole("link").first()).toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
+});
+
+test("Back returns to where the page was scrolled before a menu click", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/configuracoes/aparencia");
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => {
+    window.scrollTo(0, 300);
+  });
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(100);
+
+  await page
+    .getByRole("navigation", { name: "Navegação principal" })
+    .getByRole("link", { name: "Carteira" })
+    .click();
+  await expect(page).toHaveURL(/\/carteira$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/configuracoes/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrolled);
 });

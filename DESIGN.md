@@ -70,7 +70,7 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   shell above is **Workspace** (default). **Studio**, from 768px up, puts the destinations in
   the header as tabs (icon and label from 1280px, icon only below, the active one boxed in
   `--accent` on `--accent-soft`, Sinais' unread count as a pill), renders no rail, moves the market
-  bar into a 28px status bar fixed to the bottom (unread-signal count on the left, market bar on
+  bar into a 32px (44px on touch) status bar fixed to the bottom (unread-signal count on the left, market bar on
   the right; the page keeps a gutter its height) and sets the page's overline and headline on one
   line, the headline at 18px. **Dock** (ADR-0071), from 768px up, floats the destinations in
   a panel over the page's left edge instead of a rail column: 12px below the header and from the
@@ -333,10 +333,12 @@ card sits over the target).
 
 ## States
 
-- **Loading**: skeleton blocks in `--surface-2` matching the final layout; never spinners over
+- **Loading**: skeleton blocks in `--surface-2`, one page skeleton (header, main and side column) while a
+  route loads, panel skeletons matching their final layout; never spinners over
   numbers; no pulse under `prefers-reduced-motion`.
 - **Empty**: a title, one sentence saying what will appear and one action ("Sua watchlist está
-  vazia"), under the page's normal header. No illustrations.
+  vazia"), under the page's normal header; no action where one already sits in the header or where
+  the panel only waits for data. No illustrations.
 - **Error**: notice with `--danger` icon, plain-language cause, one retry action; numbers already
   on screen stay visible. A page that fails to render shows a title, one sentence, "Tentar de
   novo", a way out and the error code, never the error's message.

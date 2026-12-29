@@ -401,7 +401,10 @@
   }
   :root {
     --shell-header-height: 3rem;
-    --shell-status-height: 1.75rem;
+    --shell-status-height: 2rem;
+    @variant touch {
+      --shell-status-height: 2.75rem;
+    }
     /* The Dock layout's floating surfaces (ADR-0071): the one place the shell
        casts a shadow, because a panel over the page needs to read as above it. */
     --shell-float-inset: 0.75rem;

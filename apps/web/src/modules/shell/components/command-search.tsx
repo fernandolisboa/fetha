@@ -107,7 +107,7 @@ export function CommandSearch({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       // Caps Lock turns the key into "K"; Ctrl+Shift+K stays the browser's.
-      if (event.key.toLowerCase() === "k" && !event.shiftKey && (event.metaKey || event.ctrlKey)) {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (open) {
           closeAndReset();
@@ -182,7 +182,7 @@ export function CommandSearch({
           setOpen(true);
         }}
         aria-label={t.search.placeholder}
-        className="border-border bg-background text-muted-foreground flex size-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius)] border px-0 text-[13px] md:h-8 md:w-[360px] md:min-w-0 md:shrink md:justify-start md:px-2.5"
+        className="border-border bg-background text-muted-foreground touch:h-11 flex size-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius)] border px-0 text-[13px] md:h-8 md:w-[360px] md:min-w-0 md:shrink md:justify-start md:px-2.5"
       >
         <Search className="size-3.5" aria-hidden />
         <span className="hidden min-w-0 truncate md:inline">{t.search.placeholder}</span>

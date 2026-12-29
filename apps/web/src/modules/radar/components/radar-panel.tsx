@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
-import { standaloneLink } from "@/components/text-link";
+import { textAction, standaloneLink } from "@/components/text-link";
 import { ScrollRegion } from "@/components/scroll-region";
 import { AssetReadingChips } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
@@ -107,10 +107,7 @@ export async function RadarPanel() {
                         ) : (
                           <AddToWatchlistButton ticker={row.ticker} />
                         )}
-                        <Link
-                          href={`/ativos/${row.ticker}#receitas`}
-                          className={cn(standaloneLink, "text-primary text-xs")}
-                        >
+                        <Link href={`/ativos/${row.ticker}#receitas`} className={textAction}>
                           {t.table.seeRecipes}
                         </Link>
                       </div>

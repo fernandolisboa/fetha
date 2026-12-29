@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-
 import { Button, buttonVariants } from "@/components/ui/button";
 
 import { StateScreen } from "./state-screen";
@@ -30,9 +28,13 @@ export function ErrorScreen({ error, retry }: { error: unknown; retry: () => voi
           >
             {t.errorScreen.retry}
           </Button>
-          <Link href="/" className={buttonVariants({ variant: "outline" })}>
+          {/* A document load: the boundary clears only when the pathname changes, so a client
+              navigation would leave an error on "/" in place, and an expired session would never
+              reach the layout's redirect. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/" className={buttonVariants({ variant: "outline" })}>
             {t.errorScreen.home}
-          </Link>
+          </a>
         </>
       }
       detail={digest ? t.errorScreen.digest(digest) : undefined}

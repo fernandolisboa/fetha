@@ -2,8 +2,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { techniqueState, type Technique } from "@fetha/contracts";
 
-import { cn } from "@/lib/utils";
-import { standaloneLink } from "@/components/text-link";
+import { textAction } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -21,7 +20,6 @@ import type { TechniqueGroup } from "../techniques";
 const strings = t.techniques;
 const cell = "py-2.5 align-top text-[13px] whitespace-normal";
 const prose = "max-w-[56ch] text-pretty";
-const linkAction = cn(standaloneLink, "text-primary text-xs");
 
 function InFetha({ technique }: { technique: Technique }) {
   const state = techniqueState(technique);
@@ -57,7 +55,7 @@ function Evidence({ technique }: { technique: Technique }) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={strings.opensAnotherSite(source.label)}
-              className={linkAction}
+              className={textAction}
             >
               {source.label}
               <ExternalLink aria-hidden className="size-3 shrink-0" />
@@ -67,7 +65,7 @@ function Evidence({ technique }: { technique: Technique }) {
             <Link
               href={`/aprender/${technique.lessonId}`}
               aria-label={strings.seeLessonOf(technique.name.pt)}
-              className={linkAction}
+              className={textAction}
             >
               {strings.seeLesson}
             </Link>

@@ -68,7 +68,7 @@ function UsdBrlChip({ usdBrl }: { usdBrl: UsdBrlMarketBarQuote }) {
         // at (360/390px, e2e/shell.spec.ts): the bar is already tight there
         // with just the focused instrument, so this fixture only grows the
         // bar from a width with room to spare.
-        className="text-foreground hidden min-h-8 shrink-0 items-center font-medium sm:inline-flex"
+        className="text-foreground touch:min-h-11 hidden min-h-8 shrink-0 items-center font-medium sm:inline-flex"
       >
         USD/BRL {formatExchangeRateBRL(usdBrl.rate)}
       </Link>
@@ -90,7 +90,7 @@ function IbovChip({ ibov }: { ibov: IbovMarketBarQuote }) {
         href={`/ativos/${ibovespa.ticker}`}
         title={t.marketBar.ibovAsOf(dateLabel)}
         // Same breakpoint budget as UsdBrlChip below (e2e/shell.spec.ts, 360/390px).
-        className="text-foreground hidden min-h-8 shrink-0 items-center font-medium sm:inline-flex"
+        className="text-foreground touch:min-h-11 hidden min-h-8 shrink-0 items-center font-medium sm:inline-flex"
       >
         {ibovespa.shortLabel} {formatDecimal(ibov.close)}
       </Link>

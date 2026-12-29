@@ -44,6 +44,8 @@ export interface PanelState {
   progress: Partial<Record<string, ProgressLine[]>>;
   opening: string | null;
   draft: string;
+  // The suggestion the draft still holds as it came, which the next one replaces.
+  suggestion: string | null;
   // Off in every new or reopened conversation (docs/adr/0098).
   webSearch: boolean;
   notice: ChatNoticeCode | null;
@@ -104,6 +106,7 @@ export function initialPanelState(screen: ChatSubject): PanelState {
     progress: {},
     opening: null,
     draft: "",
+    suggestion: null,
     webSearch: false,
     notice: null,
   };
@@ -120,6 +123,7 @@ function blankConversation(state: PanelState): PanelState {
     cost: null,
     opening: null,
     draft: "",
+    suggestion: null,
     webSearch: false,
     notice: null,
   };
@@ -177,7 +181,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
     case "opened": {
       const next = state.exchanges.some(isPending)
         ? state
-        : { ...blankConversation(state), draft: state.draft };
+        : { ...blankConversation(state), draft: state.draft, suggestion: state.suggestion };
       return { ...next, load: "loading" };
     }
     case "screen_changed": {
@@ -246,13 +250,18 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
     case "question_suggested": {
       const elsewhere =
         subjectKey(state.subject) !== subjectKey(state.screen) && !state.exchanges.some(isPending);
-      const next = elsewhere ? { ...blankConversation(state), draft: state.draft } : state;
-      return { ...next, draft: draftWith(next.draft, event.question) };
+      const next = elsewhere
+        ? { ...blankConversation(state), draft: state.draft, suggestion: state.suggestion }
+        : state;
+      const typed = next.draft === next.suggestion ? "" : next.draft;
+      const draft = draftWith(typed, event.question);
+      return { ...next, draft, suggestion: draft === event.question ? draft : null };
     }
     case "asked":
       return {
         ...state,
         draft: "",
+        suggestion: null,
         notice: null,
         exchanges: [
           ...state.exchanges,

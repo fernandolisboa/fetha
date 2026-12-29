@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { SessionDate } from "@fetha/contracts";
 
 import { cn } from "@/lib/utils";
+import { textAction } from "@/components/text-link";
 import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -13,7 +14,6 @@ import { ASK_PARAMETER } from "../ask-parameter";
 import type { ChartNotice } from "../queries";
 import { noticeSentence } from "../sentences";
 import { t } from "../strings";
-import { textAction } from "./text-action";
 
 const strings = t.notices;
 const SHOWN = 6;

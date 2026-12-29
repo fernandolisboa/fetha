@@ -487,6 +487,15 @@ describe("a suggested question", () => {
     );
   });
 
+  it("replaces an earlier suggestion left as it came, even after the panel was closed", () => {
+    const other: PanelEvent = { type: "question_suggested", question: "E o suporte?" };
+
+    expect(run([...open, other, ...open, suggested]).draft).toBe("E o rompimento?");
+    expect(run([...open, other, typed("E o suporte? Explique."), suggested]).draft).toBe(
+      "E o suporte? Explique.\nE o rompimento?",
+    );
+  });
+
   it("is not added twice", () => {
     expect(run([...open, suggested, suggested]).draft).toBe("E o rompimento?");
   });

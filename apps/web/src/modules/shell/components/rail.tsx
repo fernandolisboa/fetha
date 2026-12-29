@@ -63,7 +63,7 @@ export function Rail({
             href={destination.href}
             title={destination.label}
             className={cn(
-              "flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px]",
+              "touch:min-h-11 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px]",
               active ? "bg-secondary text-primary" : "text-muted-foreground hover:bg-secondary",
             )}
           >
@@ -90,7 +90,7 @@ export function Rail({
         type="button"
         onClick={toggle}
         aria-label={collapsed ? t.rail.expand : t.rail.collapse}
-        className="text-muted-foreground hover:bg-secondary mt-2 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px] max-lg:hidden"
+        className="text-muted-foreground hover:bg-secondary touch:min-h-11 mt-2 flex items-center gap-2.5 rounded-[var(--radius)] px-3 py-2 text-[13px] max-lg:hidden"
       >
         {collapsed ? (
           <PanelLeftOpen className="size-4" aria-hidden />

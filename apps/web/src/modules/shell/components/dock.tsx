@@ -38,7 +38,7 @@ export function Dock({
             href={destination.href}
             onClick={blurAfterPointerClick}
             className={cn(
-              "relative flex h-9 shrink-0 items-center gap-2.5 rounded-[var(--radius)] px-2.5 text-[13px] transition-colors duration-[120ms]",
+              "touch:h-11 relative flex h-9 shrink-0 items-center gap-2.5 rounded-[var(--radius)] px-2.5 text-[13px] transition-colors duration-[120ms]",
               active
                 ? "bg-accent text-primary"
                 : "text-muted-foreground hover:bg-secondary hover:text-foreground",

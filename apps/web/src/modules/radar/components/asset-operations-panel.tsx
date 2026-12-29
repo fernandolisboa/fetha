@@ -4,8 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-import { standaloneLink } from "@/components/text-link";
+import { textAction } from "@/components/text-link";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -49,10 +48,7 @@ function OutRow({ recipe, label, ticker }: { recipe: RecipeOut; label: string; t
                 : formatBRL(recipe.figures.maxGain),
             )}
           </span>
-          <Link
-            href={builderHref(ticker, recipe.recipeId)}
-            className={cn(standaloneLink, "text-primary text-xs")}
-          >
+          <Link href={builderHref(ticker, recipe.recipeId)} className={textAction}>
             {t.suggestions.actions.builder}
           </Link>
         </div>

@@ -81,7 +81,6 @@ function ChatPanelRoot({
   }, [chat.open]);
 
   const suggest = useEffectEvent((question: string) => {
-    // Opening clears the draft, so the question goes in after it.
     if (!chat.open) chat.onOpenChange(true);
     chat.dispatch({ type: "question_suggested", question });
     composer.current?.focus();
