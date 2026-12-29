@@ -165,7 +165,7 @@ export async function seriesByHolding(
     facts.set(holdingKey(fill.ticker, fill.expiry), {
       underlying: tickerSchema.parse(series.underlying),
       right: optionRightSchema.parse(series.right),
-      strike: series.strike,
+      strike: decimalStringSchema.parse(series.strike),
       expiry: sessionDateSchema.parse(series.expiry),
     });
   }
