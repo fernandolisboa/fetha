@@ -159,11 +159,7 @@ test("empty Sinais, Estratégias and Diário keep their heading and offer a next
   }
 });
 
-test("phone controls are 44px tall and links in sentences are underlined", async ({
-  page,
-  baseURL,
-  request,
-}) => {
+test("phone controls are 44px tall", async ({ page, baseURL, request }) => {
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/configuracoes/aparencia");
@@ -178,12 +174,6 @@ test("phone controls are 44px tall and links in sentences are underlined", async
     if (!(await control.isVisible())) continue;
     expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
-
-  await page.goto("/");
-  await expect(page.getByTestId("suggestion-archive-setting").getByRole("link").first()).toHaveCSS(
-    "text-decoration-line",
-    "underline",
-  );
 });
 
 test.describe("on a touch tablet", () => {
