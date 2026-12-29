@@ -33,6 +33,7 @@ import { paperFillDefaultsAction, recordFillAction } from "../portfolio-actions"
 import { t } from "../strings";
 
 import { errorAfterDefaults } from "./record-fill-error";
+import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
 
 type Side = "buy" | "sell";
 
@@ -66,13 +67,14 @@ export function RecordFillDialog({
   today,
   portfolioId,
   paperSessions = null,
-}: {
+  ...dialog
+}: ControlledDialogProps & {
   today: string;
   portfolioId: string;
   paperSessions?: PaperSessions | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { controlled, open, setOpen } = useDialogOpen(dialog);
   const [side, setSide] = useState<Side>("buy");
   const paperSession = paperSessions?.today ?? paperSessions?.latestClosed ?? today;
   const [defaults, setDefaults] = useState<PaperDefaults | null>(null);
@@ -170,10 +172,10 @@ export function RecordFillDialog({
         }
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="outline" />}>
-        {t.dashboard.recordFill}
-      </DialogTrigger>
-      <DialogContent>
+      {!controlled && (
+        <DialogTrigger render={<Button type="button" />}>{t.dashboard.recordFill}</DialogTrigger>
+      )}
+      <DialogContent finalFocus={dialog.finalFocus}>
         <DialogHeader>
           <DialogTitle>{labels.title}</DialogTitle>
         </DialogHeader>

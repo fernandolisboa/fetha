@@ -25,6 +25,8 @@ function row(
     valuation: null,
     entryPayoff,
     pendingSettlement,
+    legSeries: {},
+    realized: null,
   };
 }
 

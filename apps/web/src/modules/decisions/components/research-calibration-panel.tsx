@@ -49,42 +49,35 @@ function Row({ line }: { line: ResearchVerdictLine }) {
 // from their track record, the AI calibration and the shared suggestions' panel.
 export function ResearchCalibrationPanel({ calibration }: { calibration: ResearchCalibration }) {
   const strings = t.research.calibration;
-  const scored = calibration.reduce((sum, line) => sum + line.scored + line.unscorable, 0);
   const discarded = discardedOutcome(calibration);
   return (
     <Panel title={strings.title} subtitle={strings.subtitle}>
-      {scored === 0 ? (
-        <p className="text-muted-foreground text-[13px]" data-testid="research-calibration-empty">
-          {strings.empty}
-        </p>
-      ) : (
-        <>
-          <table className="w-full text-left text-xs" data-testid="research-calibration">
-            <thead>
-              <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
-                <th className="py-1.5 pr-3 font-normal">{strings.columns.verdict}</th>
-                <th className="py-1.5 pr-3 text-right font-normal">{strings.columns.scored}</th>
-                <th className="py-1.5 pr-3 text-right font-normal">{strings.columns.held}</th>
-                <th className="py-1.5 text-right font-normal">{strings.columns.pnl}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {calibration.map((line) => (
-                <Row key={line.verdict} line={line} />
-              ))}
-            </tbody>
-          </table>
-          {discarded && (
-            <p className="text-[13px] text-pretty" data-testid="research-discarded-sentence">
-              {strings.discardedSentence(
-                discarded.count,
-                formatBRL(discarded.amount),
-                discarded.sign,
-              )}
-            </p>
-          )}
-        </>
-      )}
+      <>
+        <table className="w-full text-left text-xs" data-testid="research-calibration">
+          <thead>
+            <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
+              <th className="py-1.5 pr-3 font-normal">{strings.columns.verdict}</th>
+              <th className="py-1.5 pr-3 text-right font-normal">{strings.columns.scored}</th>
+              <th className="py-1.5 pr-3 text-right font-normal">{strings.columns.held}</th>
+              <th className="py-1.5 text-right font-normal">{strings.columns.pnl}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {calibration.map((line) => (
+              <Row key={line.verdict} line={line} />
+            ))}
+          </tbody>
+        </table>
+        {discarded && (
+          <p className="text-[13px] text-pretty" data-testid="research-discarded-sentence">
+            {strings.discardedSentence(
+              discarded.count,
+              formatBRL(discarded.amount),
+              discarded.sign,
+            )}
+          </p>
+        )}
+      </>
     </Panel>
   );
 }

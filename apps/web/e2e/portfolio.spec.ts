@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { expect, test } from "./tour";
 
-import { registerAndSignIn } from "./helpers";
+import { chooseFromPortfolioMenu, registerAndSignIn } from "./helpers";
 
 // Runs by hand against a Vercel preview deployment; see apps/web/e2e/README.md.
 // Imports the synthetic B3 "Negociação" fixture, then records a fill in a real
@@ -133,7 +133,7 @@ test("selected fills are not carried to another portfolio", async ({ page, baseU
   const grouping = page.getByRole("button", { name: "Agrupar em nova operação" });
   await expect(grouping).toBeVisible();
 
-  await page.getByRole("button", { name: "Nova carteira simulada" }).click();
+  await chooseFromPortfolioMenu(page, "Nova carteira simulada");
   const create = page.getByRole("dialog", { name: "Nova carteira simulada" });
   await create.getByLabel("Nome").fill("Outra carteira");
   await create.getByLabel("Caixa inicial").fill("50.000,00");

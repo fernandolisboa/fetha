@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { Decimal } from "decimal.js";
 import type { DecimalString, Instant, SessionDate, Ticker } from "@fetha/contracts";
+import { decimalStringSchema } from "@fetha/contracts";
 import {
   engine,
   type Candle,
@@ -395,7 +396,12 @@ const callSeries: OptionSeries = {
 const callFacts = new Map([
   [
     holdingKey(CALL, CALL_EXPIRY),
-    { underlying: STOCK, right: "call" as const, strike: "31.00", expiry: CALL_EXPIRY },
+    {
+      underlying: STOCK,
+      right: "call" as const,
+      strike: decimalStringSchema.parse("31.00"),
+      expiry: CALL_EXPIRY,
+    },
   ],
 ]);
 

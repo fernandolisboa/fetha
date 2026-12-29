@@ -16,8 +16,15 @@ function toneOf(action: RollAgendaAction): string | undefined {
   return undefined;
 }
 
-export async function RollAgendaPanel({ portfolioId = null }: { portfolioId?: string | null }) {
+export async function RollAgendaPanel({
+  portfolioId = null,
+  hideWhenEmpty = false,
+}: {
+  portfolioId?: string | null;
+  hideWhenEmpty?: boolean;
+}) {
   const items = await getMyRollAgenda(portfolioId);
+  if (hideWhenEmpty && items.length === 0) return null;
   const href = portfolioId ? `/carteira?carteira=${portfolioId}` : "/carteira";
 
   return (
