@@ -741,3 +741,12 @@ Bacen's real dollar index and the US overnight rate, natural key `(series, date)
 by the day it runs, not by a session, and off the critical path. The whole index is read each time, because Bacen
 can revise it, and only new or changed values are written; the US rate adds its newest point. One read failing still
 stores the other, and marks the run `failed` so that the next one retries.
+
+## Addendum: sgs reads the calendar from the session before its first missing day (2026-12-29)
+
+Bacen publishes the CDI on bank days B3 stays closed (12-24, 12-31). After 2026-12-23 the first missing day was
+2026-12-24, and the calendar handed to the parser started at the next session, so the coverage guard took the
+point for one older than the calendar and failed the source, on every run from then on. `sgs` now reads the calendar from
+the session before the first missing day. The guard is unchanged: a point older than the calendar itself still fails.
+A CDI of such a day becomes visible at the next session's open, like any other. When
+Bacen answers with such a day's CDI but not the session's own, the session stays `pending` and the next run asks again.
