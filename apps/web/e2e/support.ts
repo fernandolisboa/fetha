@@ -73,7 +73,7 @@ export interface SignUpFields {
 // single worker process; Playwright restarts the worker after a failed test,
 // which loses it. This owns the whole /cadastro submission as the backstop:
 // on a rate-limited or a refused response, a retry re-navigates to /cadastro
-// and fills everything again, since the restarted worker's page may be gone.
+// and fills everything again.
 const SIGN_UP_MAX_ATTEMPTS = 3;
 
 export async function signUp(page: Page, fields: SignUpFields): Promise<void> {

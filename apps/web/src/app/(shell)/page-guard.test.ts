@@ -5,20 +5,23 @@ import { describe, expect, it } from "vitest";
 
 const shell = import.meta.dirname;
 
-const pages = readdirSync(shell, { recursive: true, encoding: "utf8" })
-  .filter((file) => path.basename(file) === "page.tsx")
+const segments = readdirSync(shell, { recursive: true, encoding: "utf8" })
+  .filter((file) => ["page.tsx", "layout.tsx"].includes(path.basename(file)))
   .map((file) => ({ file, source: readFileSync(path.join(shell, file), "utf8") }));
 
 function onlyRedirects(source: string): boolean {
   return /export default function \w+\(\) \{\s*redirect\([^;]*\);\s*\}/.test(source);
 }
 
-describe("the pages of the shell", () => {
+describe("the pages and layouts of the shell", () => {
   it("are found", () => {
-    expect(pages.length).toBeGreaterThan(20);
+    expect(segments.length).toBeGreaterThan(20);
+    expect(segments.map(({ file }) => file)).toEqual(
+      expect.arrayContaining(["layout.tsx", path.join("configuracoes", "layout.tsx")]),
+    );
   });
 
-  it.each(pages.filter(({ source }) => !onlyRedirects(source)))(
+  it.each(segments.filter(({ source }) => !onlyRedirects(source)))(
     "$file sends a signed-out visitor to sign in instead of throwing",
     ({ source }) => {
       expect(source).toMatch(/await requirePageUser\(\)/);
