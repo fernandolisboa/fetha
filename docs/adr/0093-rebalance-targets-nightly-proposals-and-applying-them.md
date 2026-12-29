@@ -187,6 +187,9 @@ proposal history (session, trigger, status, trades). An archived portfolio shows
 read-only. Saving replaces the portfolio's target; removing it stops the nightly checks and
 leaves past proposals in the history.
 
+Addendum 2026-12-29 (#518): the panel, its proposals and their history are the Carteira's second
+tab, `?aba=alvo`.
+
 ### "Criar carteira-alvo" from the Magic Formula (#409)
 
 The Fundamentos tab offers "Criar carteira-alvo" over the top N tickers of the ranking shown
