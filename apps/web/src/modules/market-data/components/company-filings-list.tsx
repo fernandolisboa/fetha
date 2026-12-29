@@ -1,5 +1,6 @@
 import { ExternalLink } from "lucide-react";
 
+import { Fold } from "@/components/fold";
 import {
   Table,
   TableBody,
@@ -25,16 +26,9 @@ function headlineOf(filing: CompanyFilingRow): string {
   return filing.subject || filing.kind || labels.category[filing.category];
 }
 
-export function CompanyFilingsList({ view }: { view: CompanyFilingsView }) {
-  if (!view.loaded) {
-    return <p className="text-muted-foreground text-[13px]">{labels.notLoaded}</p>;
-  }
-  if (!view.mapped) {
-    return <p className="text-muted-foreground text-[13px]">{labels.notACompany}</p>;
-  }
-  if (view.filings.length === 0) {
-    return <p className="text-muted-foreground text-[13px]">{labels.empty}</p>;
-  }
+const RECENT_FILINGS = 5;
+
+function FilingsTable({ filings }: { filings: CompanyFilingRow[] }) {
   return (
     <Table>
       <TableHeader>
@@ -45,7 +39,7 @@ export function CompanyFilingsList({ view }: { view: CompanyFilingsView }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {view.filings.map((filing) => (
+        {filings.map((filing) => (
           <TableRow key={filing.protocol}>
             <TableCell className="align-top font-mono tabular-nums">
               {displayDate(filing.deliveredOn)}
@@ -79,5 +73,29 @@ export function CompanyFilingsList({ view }: { view: CompanyFilingsView }) {
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+export function CompanyFilingsList({ view }: { view: CompanyFilingsView }) {
+  if (!view.loaded) {
+    return <p className="text-muted-foreground text-[13px]">{labels.notLoaded}</p>;
+  }
+  if (!view.mapped) {
+    return <p className="text-muted-foreground text-[13px]">{labels.notACompany}</p>;
+  }
+  if (view.filings.length === 0) {
+    return <p className="text-muted-foreground text-[13px]">{labels.empty}</p>;
+  }
+  const recent = view.filings.slice(0, RECENT_FILINGS);
+  const older = view.filings.slice(RECENT_FILINGS);
+  return (
+    <div className="flex flex-col gap-2">
+      <FilingsTable filings={recent} />
+      {older.length > 0 && (
+        <Fold title={labels.more(older.length)}>
+          <FilingsTable filings={older} />
+        </Fold>
+      )}
+    </div>
   );
 }

@@ -14,18 +14,29 @@ export function PageHeader({
   headlineClassName,
   actions,
   actionsWrapperClassName,
+  detail,
 }: {
   overline: ReactNode;
   headline: ReactNode;
   headlineClassName?: string;
   actions?: ReactNode;
   actionsWrapperClassName?: string;
+  // Beside the headline, outside the heading's own name.
+  detail?: ReactNode;
 }) {
-  const heading = (
+  const titles = (
     <div className="md:studio:flex md:studio:flex-wrap md:studio:items-baseline md:studio:gap-x-3">
       <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{overline}</p>
       <h1 className={cn(DEFAULT_HEADLINE_CLASS_NAME, headlineClassName)}>{headline}</h1>
     </div>
+  );
+  const heading = detail ? (
+    <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+      {titles}
+      {detail}
+    </div>
+  ) : (
+    titles
   );
 
   if (!actions) {

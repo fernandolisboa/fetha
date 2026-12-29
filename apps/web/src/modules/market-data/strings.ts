@@ -85,6 +85,7 @@ const en = {
     adjusted: "Adjusted",
     nominal: "Nominal",
     priceLabel: "Price",
+    closeOn: (date: string) => `Close of ${date}`,
     chartModeLabel: "Chart mode",
     chartModes: { candles: "Candles", bars: "Bars", line: "Line", area: "Area" },
     volume: "Volume",
@@ -528,6 +529,7 @@ const en = {
       "Financial statements (DFP and ITR) filed with the CVM. Source: CVM open data (ODbL).",
   },
   companyFilings: {
+    more: (count: number) => `See ${String(count)} more`,
     title: "Recent events",
     subtitle:
       "Material facts, market notices, shareholder notices and meetings filed with the CVM. Source: CVM open data (ODbL).",
@@ -647,6 +649,7 @@ const ptBR = {
     adjusted: "Ajustada",
     nominal: "Nominal",
     priceLabel: "Preço",
+    closeOn: (date: string) => `Fechamento de ${date}`,
     chartModeLabel: "Modo do gráfico",
     chartModes: { candles: "Candles", bars: "Barras", line: "Linha", area: "Área" },
     volume: "Volume",
@@ -1088,6 +1091,7 @@ const ptBR = {
       "Demonstrações financeiras (DFP e ITR) entregues à CVM. Fonte: dados abertos da CVM (ODbL).",
   },
   companyFilings: {
+    more: (count) => `Ver mais ${String(count)}`,
     title: "Eventos recentes",
     subtitle:
       "Fatos relevantes, comunicados, avisos aos acionistas e assembleias entregues à CVM. Fonte: dados abertos da CVM (ODbL).",
