@@ -150,6 +150,24 @@ describe("chartReadingItems", () => {
     ]);
   });
 
+  it("lists the price of every drawn retracement level, which a phone chart does not tag", () => {
+    const retracement = {
+      direction: "up" as const,
+      start: point("2026-09-01", "30.00"),
+      end: point("2026-11-01", "40.00"),
+      retraced: price("0.450000"),
+      levels: [
+        { ratio: price("0.382"), price: price("36.18") },
+        { ratio: price("0.5"), price: price("35.00") },
+        { ratio: price("0.618"), price: price("33.82") },
+      ],
+    };
+
+    expect(items({ retracement })[0]?.sentences[1]).toBe(
+      "Níveis de Fibonacci: 38,2% em R$ 36,18; 50% em R$ 35,00; 61,8% em R$ 33,82.",
+    );
+  });
+
   it.each([
     ["head_and_shoulders", "Fez três topos, o do meio mais alto, e em 01/12/2026"],
     ["inverse_head_and_shoulders", "Fez três fundos, o do meio mais baixo, e em 01/12/2026"],

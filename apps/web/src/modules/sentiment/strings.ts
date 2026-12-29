@@ -45,7 +45,8 @@ const en = {
   provider: {
     title: "News with sentiment",
     attribution: "Source: Marketaux. Score from −1 to 1 computed by Marketaux for this ticker.",
-    neverAsked: "We haven't searched for news on this asset yet. The search runs every night.",
+    neverAsked:
+      "We haven't searched for news on this asset yet. The nightly search covers assets on watchlists.",
     noArticle: (date: string) => `We searched on ${date} and found no recent news on this asset.`,
     collected: (date: string) => `Last collection on ${date}.`,
     failed: (date: string) =>
@@ -54,7 +55,7 @@ const en = {
       withArticles: (date: string) => `What you see is from the ${date} collection.`,
       withoutArticles: (date: string) => `The ${date} collection found no recent news.`,
       undated: "What you see is from before the failure.",
-      none: "There has been no successful collection yet.",
+      none: "We have no record of a successful collection.",
     },
     sentiment: { positive: "positive", neutral: "neutral", negative: "negative" },
     openArticle: (title: string) => `${title} (opens the article on the source's site)`,
@@ -108,7 +109,8 @@ const ptBR = {
   provider: {
     title: "Notícias com sentimento",
     attribution: "Fonte: Marketaux. Nota de −1 a 1 calculada pela Marketaux para este código.",
-    neverAsked: "Ainda não buscamos notícias deste ativo. A busca roda toda noite.",
+    neverAsked:
+      "Ainda não buscamos notícias deste ativo. A busca da noite cobre os ativos das watchlists.",
     noArticle: (date: string) => `Buscamos em ${date} e não havia notícia recente deste ativo.`,
     collected: (date: string) => `Última coleta em ${date}.`,
     failed: (date: string) =>
@@ -117,7 +119,7 @@ const ptBR = {
       withArticles: (date: string) => `O que aparece aqui é da coleta de ${date}.`,
       withoutArticles: (date: string) => `Na coleta de ${date}, não havia notícia recente.`,
       undated: "O que aparece aqui é de antes da falha.",
-      none: "Nenhuma coleta deu certo até agora.",
+      none: "Não temos registro de uma coleta que deu certo.",
     },
     sentiment: { positive: "positiva", neutral: "neutra", negative: "negativa" },
     openArticle: (title: string) => `${title} (abre a notícia no site de origem)`,

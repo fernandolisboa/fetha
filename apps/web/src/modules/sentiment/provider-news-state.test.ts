@@ -25,7 +25,7 @@ function sentence(input: Parameters<typeof providerNewsState>[0]): string | null
 describe("providerNewsState", () => {
   it("says an asset never asked about was never searched", () => {
     expect(sentence({ articles: [], lastAttempt: null, lastSuccessAt: null })).toBe(
-      "Ainda não buscamos notícias deste ativo. A busca roda toda noite.",
+      "Ainda não buscamos notícias deste ativo. A busca da noite cobre os ativos das watchlists.",
     );
   });
 
@@ -60,8 +60,8 @@ describe("providerNewsState", () => {
     ["failed", [article], succeededAt, "O que aparece aqui é da coleta de 21/12/2026."],
     ["failed", [], succeededAt, "Na coleta de 21/12/2026, não havia notícia recente."],
     ["failed", [article], null, "O que aparece aqui é de antes da falha."],
-    ["failed", [], null, "Nenhuma coleta deu certo até agora."],
-    ["rate_limited", [], null, "Nenhuma coleta deu certo até agora."],
+    ["failed", [], null, "Não temos registro de uma coleta que deu certo."],
+    ["rate_limited", [], null, "Não temos registro de uma coleta que deu certo."],
   ] as const)(
     "after a %s attempt says what is shown is from (%#)",
     (status, articles, lastSuccessAt, earlier) => {

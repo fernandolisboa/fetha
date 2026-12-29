@@ -127,6 +127,8 @@ test("add an asset, open its page, see its reading and where to go from it", asy
     });
     expect(gaps.length).toBeGreaterThan(0);
     for (const gap of gaps) expect(gap).toBeLessThanOrEqual(1080);
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(height).toBeLessThanOrEqual(2600);
   }).toPass();
 
   await page.setViewportSize({ width: 390, height: 844 });

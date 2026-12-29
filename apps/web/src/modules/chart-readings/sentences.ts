@@ -117,6 +117,15 @@ function breakoutItem(readings: ChartReadings): ChartReadingItem[] {
   ];
 }
 
+// A phone chart tags no line on its price axis, so the drawn levels' prices are said here.
+function retracementPrices({ levels }: ChartRetracement): string[] {
+  if (levels.length === 0) return [];
+  const prices = levels.map(({ ratio, price }) =>
+    strings.retracementLevel(formatPercent(ratio), formatPriceBRL(price)),
+  );
+  return [strings.retracementLevels(prices.join("; "))];
+}
+
 function retracementItem(readings: ChartReadings): ChartReadingItem[] {
   const { retracement, thresholds } = readings;
   if (!retracement) return [];
@@ -138,7 +147,7 @@ function retracementItem(readings: ChartReadings): ChartReadingItem[] {
       id: "retracement",
       name: t.panel.names.retracement,
       state: stateOf(readings, [kind]),
-      sentences: [`${move} ${band}`],
+      sentences: [`${move} ${band}`, ...retracementPrices(retracement)],
       kinds: [kind],
     },
   ];

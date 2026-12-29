@@ -66,6 +66,8 @@ const en = {
       `Between ${low} and ${high}, Fibonacci readers expect the rise to resume.`,
     downswingInside: (low: string, high: string) =>
       `Between ${low} and ${high}, Fibonacci readers expect the fall to resume.`,
+    retracementLevel: (ratio: string, price: string) => `${ratio} at ${price}`,
+    retracementLevels: (levels: string) => `Fibonacci levels: ${levels}.`,
     outsideBand: (low: string, high: string) =>
       `The reading only holds between ${low} and ${high}.`,
     figure: {
@@ -243,6 +245,8 @@ const ptBR: typeof en = {
       `Entre ${low} e ${high}, quem usa Fibonacci espera que a alta volte.`,
     downswingInside: (low, high) =>
       `Entre ${low} e ${high}, quem usa Fibonacci espera que a queda volte.`,
+    retracementLevel: (ratio, price) => `${ratio} em ${price}`,
+    retracementLevels: (levels) => `Níveis de Fibonacci: ${levels}.`,
     outsideBand: (low, high) => `A leitura só vale entre ${low} e ${high}.`,
     figure: {
       head_and_shoulders: (date) =>
