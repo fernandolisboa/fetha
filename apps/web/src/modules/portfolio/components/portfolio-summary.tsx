@@ -2,7 +2,6 @@ import type { Centavos } from "@fetha/contracts";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
-import { cn } from "@/lib/utils";
 import { Panel } from "@/modules/shell";
 
 import { RiskNotice } from "../builder/risk-notice";
@@ -10,6 +9,7 @@ import { StatBlock } from "../builder/stat-blocks";
 import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
+import { signColor } from "./display";
 import { valuationNotes } from "./valuation-notes";
 
 const labels = t.dashboard;
@@ -17,11 +17,6 @@ const labels = t.dashboard;
 // Side by side in a grid, where the divider between consecutive blocks would cut across a row.
 const SUMMARY_STAT = "border-t-0 pt-0";
 const SUMMARY_VALUE = "@max-[40rem]:text-[15px]";
-
-function resultColor(value: Centavos | null): string | undefined {
-  if (value === null || value === 0) return undefined;
-  return value > 0 ? "text-(--up)" : "text-(--down)";
-}
 
 export function signedMoney(value: Centavos | null): string {
   if (value === null) return "—";
@@ -69,7 +64,8 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
           />
           <StatBlock
             className={SUMMARY_STAT}
-            valueClassName={cn(SUMMARY_VALUE, resultColor(totals?.unrealizedPnl ?? null))}
+            valueClassName={SUMMARY_VALUE}
+            valueColor={signColor(totals?.unrealizedPnl ?? null)}
             label={labels.stats.unrealizedPnl}
             value={signedMoney(totals?.unrealizedPnl ?? null)}
           />

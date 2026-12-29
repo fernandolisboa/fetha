@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import type { Centavos, SessionDate } from "@fetha/contracts";
+import type { SessionDate } from "@fetha/contracts";
 
 import { standaloneLink } from "@/components/text-link";
 import { Badge } from "@/components/ui/badge";
@@ -13,51 +13,39 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getDb } from "@/db/client";
-import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
-import {
-  countSessionsClosedAfter,
-  sessionDateToDisplayDate,
-  tradingSessionForDate,
-} from "@/modules/market-data";
-import {
-  corporateActionNotice,
-  FillsPanel,
-  fillRows,
-  GreeksPanel,
-  OperationPayoff,
-  operationLegViews,
-  operationNotes,
-  operationResultCentavos,
-  portfolioHref,
-  PriceCell,
-  RollChainHistory,
-  RollDialog,
-  settlementLegs,
-  signedMoney,
-  t,
-  UnchartedPayoffs,
-  UngroupButton,
-  type OperationLegView,
-  type OperationRow,
-  type OperationSummary,
-  type PortfolioReadModel,
-} from "@/modules/portfolio";
-import { PaperMarker, RetroactiveMarker, SettlementDialog } from "@/modules/portfolio/client";
+import { countSessionsClosedAfter, tradingSessionForDate } from "@/modules/market-data";
 import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
 
-import { bookingContext } from "../../../_components/booking-context";
-import { heldOperationSlots } from "../../../_components/held-operation-slots";
+import { GreeksPanel } from "../builder/greeks-panel";
+import { operationLegViews, type OperationLegView } from "../operation-legs";
+import type { OperationSummary } from "../portfolio-queries";
+import type { OperationRow, PortfolioReadModel } from "../portfolio-service";
+import { operationResultCentavos } from "../realized-result";
+import { RollChainHistory } from "../roll/components/roll-chain-history";
+import { t } from "../strings";
+import { portfolioHref } from "../tab-links";
+
+import { sessionLabel, signColor } from "./display";
+import { FillsPanel } from "./fills-panel";
+import { OperationPayoff, UnchartedPayoffs } from "./open-operation-payoffs";
+import {
+  isActionable,
+  OperationActions,
+  SettlementAction,
+  type OperationDecisionSlot,
+} from "./operation-actions";
+import { corporateActionNotice, fillRows, PriceCell } from "./portfolio-dashboard";
+import { signedMoney } from "./portfolio-summary";
+import { PaperMarker } from "./portfolio-switcher";
+import { RetroactiveMarker } from "./retroactive-marker";
+import { operationNotes } from "./valuation-notes";
 
 const labels = t.operationPage;
 const columns = labels.columns;
-
-function session(date: SessionDate): string {
-  return formatDate(sessionDateToDisplayDate(date));
-}
 
 async function sessionsLeft(expiry: SessionDate): Promise<number | null> {
   const expirySession = await tradingSessionForDate(getDb(), expiry);
@@ -65,45 +53,29 @@ async function sessionsLeft(expiry: SessionDate): Promise<number | null> {
   return countSessionsClosedAfter(getDb(), todaySaoPauloDate(), new Date(expirySession.close));
 }
 
-async function Actions({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
-  const { operation, state, pendingSettlement } = row;
-  if (operation.status !== "open" || pendingSettlement) return null;
-  const [slots, booking] = await Promise.all([
-    heldOperationSlots(model, { operationId: operation.id, analysisVariant: "default" }),
-    bookingContext(model),
-  ]);
-  const readOnly = model.portfolio.archivedAt !== null;
-  return (
-    <div className="flex flex-wrap items-start gap-2">
-      {slots.analysis(operation.id)}
-      {slots.chat(operation.id)}
-      {slots.decision(operation.id)}
-      {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
-        <RollDialog
-          portfolioId={model.portfolio.id}
-          operationId={operation.id}
-          underlying={operation.underlying}
-          today={booking.today}
-          defaultSession={booking.rollSessionDefault}
-          paperSession={booking.paperSession}
-        />
-      )}
-      {!readOnly && (
-        <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} leave />
-      )}
-    </div>
-  );
-}
-
-export async function OperationHeader({
-  summary,
-  model,
-  row,
-}: {
+interface OperationPageProps {
   summary: OperationSummary;
   model: PortfolioReadModel;
   row: OperationRow;
-}) {
+  decisionSlot?: OperationDecisionSlot;
+  analysisSlot?: OperationDecisionSlot;
+  chatSlot?: OperationDecisionSlot;
+  today: SessionDate;
+  rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
+}
+
+async function Header({
+  summary,
+  model,
+  row,
+  decisionSlot,
+  analysisSlot,
+  chatSlot,
+  today,
+  rollSessionDefault,
+  paperSession = null,
+}: OperationPageProps) {
   const { operation, heldExpiry, pendingSettlement } = row;
   const open = operation.status === "open";
   const left = open && heldExpiry && !pendingSettlement ? await sessionsLeft(heldExpiry) : null;
@@ -133,23 +105,40 @@ export async function OperationHeader({
             {summary.backdated && <RetroactiveMarker />}
           </span>
         }
-        actions={<Actions model={model} row={row} />}
+        actions={
+          isActionable(row) && (
+            <div className="flex flex-wrap items-start gap-2">
+              <OperationActions
+                model={model}
+                row={row}
+                today={today}
+                rollSessionDefault={rollSessionDefault}
+                paperSession={paperSession}
+                leave
+              >
+                {analysisSlot?.(operation.id)}
+                {chatSlot?.(operation.id)}
+                {decisionSlot?.(operation.id)}
+              </OperationActions>
+            </div>
+          )
+        }
       />
       <ul className="flex flex-wrap gap-2" data-testid="operation-chips">
         <li>
-          <Badge variant="outline">{labels.opened(session(operation.openedAt))}</Badge>
+          <Badge variant="outline">{labels.opened(sessionLabel(operation.openedAt))}</Badge>
         </li>
         {operation.expiry && (
           <li>
             <Badge variant="outline">
-              {labels.expires(session(operation.expiry))}
+              {(open ? labels.expires : labels.expiry)(sessionLabel(operation.expiry))}
               {left !== null && ` · ${labels.sessionsLeft(left)}`}
             </Badge>
           </li>
         )}
         {operation.closedAt && (
           <li>
-            <Badge variant="outline">{labels.closed(session(operation.closedAt))}</Badge>
+            <Badge variant="outline">{labels.closed(sessionLabel(operation.closedAt))}</Badge>
           </li>
         )}
       </ul>
@@ -194,7 +183,7 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
               {leg.expiry !== null && (
                 <span className="text-muted-foreground block text-[11px] tabular-nums">
                   <span className="sr-only">{columns.expiry} </span>
-                  {session(leg.expiry)}
+                  {sessionLabel(leg.expiry)}
                 </span>
               )}
             </TableCell>
@@ -253,7 +242,6 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
   );
   if (!pending) return null;
   const { settlements } = t.dashboard;
-  const paper = model.portfolio.kind === "paper";
   return (
     <div
       className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-[13px]"
@@ -262,31 +250,13 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
       <p>
         {settlements.title}: {settlements.expiredOn}{" "}
         <span className="font-mono tabular-nums">
-          {pending.state.expiry && session(pending.state.expiry)}
+          {pending.state.expiry && sessionLabel(pending.state.expiry)}
         </span>
         . {settlements.subtitle}
       </p>
-      {model.portfolio.archivedAt ? null : pending.proposal && pending.closingQuantities ? (
-        <SettlementDialog
-          portfolioId={model.portfolio.id}
-          operationId={row.operation.id}
-          underlying={row.operation.underlying}
-          expiry={session(pending.proposal.expiry)}
-          underlyingClose={pending.proposal.underlyingClose}
-          legs={settlementLegs(pending, paper)}
-        />
-      ) : (
-        <p style={{ color: "var(--warning)" }}>
-          {pending.proposal ? settlements.factorError : settlements.proposalError}
-        </p>
-      )}
+      <SettlementAction model={model} pending={pending} />
     </div>
   );
-}
-
-function tone(value: Centavos | null): string | undefined {
-  if (value === null || value === 0) return undefined;
-  return value > 0 ? "var(--up)" : "var(--down)";
 }
 
 function Result({ row }: { row: OperationRow }) {
@@ -298,7 +268,7 @@ function Result({ row }: { row: OperationRow }) {
         <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
           {open ? labels.unrealized : labels.realized}
         </p>
-        <p className="font-mono text-[18px] tabular-nums" style={{ color: tone(value) }}>
+        <p className="font-mono text-[18px] tabular-nums" style={{ color: signColor(value) }}>
           {signedMoney(value)}
         </p>
         {value !== null && !open && (
@@ -315,7 +285,7 @@ function Result({ row }: { row: OperationRow }) {
   );
 }
 
-export function OperationDetail({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
+function Body({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
   const { operation, state, valuation, pendingSettlement } = row;
   const open = operation.status === "open";
   const legs = open ? operationLegViews(row) : [];
@@ -327,6 +297,7 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
     operation.rolledFromOperationId !== null ||
     model.operations.some((other) => other.operation.rolledFromOperationId === operation.id);
   const notes = valuation ? operationNotes(valuation) : [];
+  const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
 
   return (
     <div className="@container flex flex-col gap-[14px]">
@@ -362,8 +333,12 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
               {legs.length > 0 && (
                 <Panel title={labels.legs}>
                   <LegsTable legs={legs} />
-                  {row.entryPayoff.kind === "adjusted" && (
-                    <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
+                  {notice ? (
+                    <p className="text-muted-foreground text-[12px]">{notice}</p>
+                  ) : (
+                    row.entryPayoff.kind === "adjusted" && (
+                      <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
+                    )
                   )}
                 </Panel>
               )}
@@ -384,6 +359,15 @@ export function OperationDetail({ model, row }: { model: PortfolioReadModel; row
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function OperationPage(props: OperationPageProps) {
+  return (
+    <div className="flex flex-col gap-6 px-5 py-8">
+      <Header {...props} />
+      <Body model={props.model} row={props.row} />
     </div>
   );
 }

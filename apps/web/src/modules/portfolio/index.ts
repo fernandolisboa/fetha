@@ -84,7 +84,8 @@ export type {
 } from "./portfolio-service";
 export { countLiveOpenOperations } from "./portfolio-service";
 export type { RawFillInput } from "./fill-validation";
-export { PortfolioDashboard, type OperationDecisionSlot } from "./components/portfolio-dashboard";
+export { PortfolioDashboard } from "./components/portfolio-dashboard";
+export type { OperationDecisionSlot } from "./components/operation-actions";
 export {
   getMyHeldOperation,
   getMyOpenOperationExpiries,
@@ -119,20 +120,7 @@ export {
 export { RebalanceProposalsPanel } from "./rebalance/components/rebalance-proposals-panel";
 export { RebalanceHistory } from "./rebalance/components/rebalance-history";
 export { formFromTarget, type TargetForm } from "./rebalance/target-form";
-export { PortfolioSummary, signedMoney } from "./components/portfolio-summary";
+export { PortfolioSummary } from "./components/portfolio-summary";
 export { isEmptyPortfolio } from "./empty-portfolio";
-export {
-  corporateActionNotice,
-  fillRows,
-  PriceCell,
-  settlementLegs,
-} from "./components/portfolio-dashboard";
-export { OperationPayoff, UnchartedPayoffs } from "./components/open-operation-payoffs";
-export { FillsPanel } from "./components/fills-panel";
-export { UngroupButton } from "./components/operation-buttons";
-export { RollDialog } from "./roll/components/roll-dialog";
-export { operationLegViews, type OperationLegView } from "./operation-legs";
-export { operationResultCentavos } from "./realized-result";
-export { GreeksPanel } from "./builder/greeks-panel";
-export { operationNotes } from "./components/valuation-notes";
+export { OperationPage } from "./components/operation-page";
 export { portfolioHref, portfolioTabOf, type PortfolioTab } from "./tab-links";

@@ -3,14 +3,15 @@ import type { OperationPricing } from "@fetha/engine";
 
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
-import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { isMarketIndex, sessionDateToDisplayDate } from "@/modules/market-data";
+import { isMarketIndex } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
 import { PayoffChart } from "../builder/payoff-chart";
 import type { OperationRow } from "../portfolio-service";
 import { t } from "../strings";
+
+import { sessionLabel } from "./display";
 
 const labels = t.dashboard.openPayoffs;
 
@@ -138,16 +139,13 @@ export function OpenOperationPayoffsPanel({ operations }: { operations: readonly
           {charted.map(({ id, underlying, openedAt, pricing }) => (
             <article
               key={id}
-              aria-label={labels.cardLabel(
-                underlying,
-                formatDate(sessionDateToDisplayDate(openedAt)),
-              )}
+              aria-label={labels.cardLabel(underlying, sessionLabel(openedAt))}
               className="flex min-w-0 flex-col gap-3 rounded-[var(--radius)] border border-[var(--line)] p-3"
             >
               <header className="flex items-baseline justify-between gap-2">
                 <span className="font-mono uppercase">{underlying}</span>
                 <span className="text-muted-foreground font-mono text-[12px] tabular-nums">
-                  {labels.opened(formatDate(sessionDateToDisplayDate(openedAt)))}
+                  {labels.opened(sessionLabel(openedAt))}
                 </span>
               </header>
               <OperationPayoff

@@ -13,14 +13,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBRL } from "@/lib/format/brl";
-import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatQuantity } from "@/lib/format/quantity";
-import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
-import { paperSettlementCosts } from "../paper-costs";
 import { operationResultCentavos } from "../realized-result";
 import { t } from "../strings";
 
@@ -29,20 +26,16 @@ import { FillsPanel, type FillRow } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
 import { signedMoney } from "./portfolio-summary";
-import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
-import { RollDialog } from "../roll/components/roll-dialog";
-import { SettlementDialog, type SettlementLegView } from "./settlement-dialog";
+import { sessionLabel, signColor } from "./display";
+import {
+  isActionable,
+  OperationActions,
+  SettlementAction,
+  type OperationDecisionSlot,
+} from "./operation-actions";
+import { GroupExpiredButton, SettleAllButton } from "./operation-buttons";
 
 const labels = t.dashboard;
-
-function session(date: SessionDate): string {
-  return formatDate(sessionDateToDisplayDate(date));
-}
-
-function tone(value: number | null): string | undefined {
-  if (value === null || value === 0) return undefined;
-  return value > 0 ? "var(--up)" : "var(--down)";
-}
 
 export function corporateActionNotice(skipped: boolean | null | undefined): string | null {
   return skipped ? labels.operations.corporateActionNotNormalized : null;
@@ -70,7 +63,7 @@ export function PriceCell({
       <span>{formatDecimal(price)}</span>
       {stale && (
         <span className="text-[11px]" style={{ color: "var(--warning)" }}>
-          {session(stale.session)}
+          {sessionLabel(stale.session)}
         </span>
       )}
       {fairValue && (
@@ -106,7 +99,7 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
                 {row.holding.ticker}
                 {row.holding.expiry && (
                   <span className="text-muted-foreground ml-2 text-[11px] normal-case">
-                    {session(row.holding.expiry)}
+                    {sessionLabel(row.holding.expiry)}
                   </span>
                 )}
                 {notice && (
@@ -154,7 +147,7 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
               <TableCell
                 data-label={labels.positions.unrealizedPnl}
                 className="text-right font-mono tabular-nums"
-                style={{ color: tone(row.valuation?.unrealizedPnl ?? null) }}
+                style={{ color: signColor(row.valuation?.unrealizedPnl ?? null) }}
               >
                 {signedMoney(row.valuation?.unrealizedPnl ?? null)}
               </TableCell>
@@ -164,45 +157,6 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
       </TableBody>
     </Table>
   );
-}
-
-// #271: the dialog defaults its price from the engine's own rebased fill,
-// not the leg's strike. #282: an option leg shows the count it closes at
-// (`closingQuantities`), the same one the ledger stores and the confirm action checks; a kept
-// stock leg shows the engine's fill or its nominal quantity.
-export function settlementLegs(
-  pending: PortfolioReadModel["pendingSettlements"][number],
-  paper = false,
-): SettlementLegView[] {
-  const { proposal, closingQuantities } = pending;
-  if (!proposal || !closingQuantities) return [];
-  return proposal.legs.map((settlement) => {
-    const fill = settlement.fills[0];
-    const quantity =
-      closingQuantities[settlement.leg.ticker] ?? fill?.quantity ?? settlement.leg.quantity;
-    const strike = (pending.strikes[settlement.leg.ticker] as DecimalString | undefined) ?? null;
-    const deliveryPrice = fill?.price ?? strike;
-    return {
-      ticker: settlement.leg.ticker,
-      role: settlement.leg.role,
-      side: settlement.leg.side,
-      quantity,
-      price: fill?.price ?? null,
-      strike,
-      intrinsicValue: settlement.intrinsicValue,
-      proposed: settlement.outcome,
-      cashSettlementValue: settlement.cashSettlementValue,
-      defaultCostsCentavos:
-        paper && settlement.outcome !== "kept" && deliveryPrice
-          ? paperSettlementCosts(
-              settlement.outcome,
-              deliveryPrice,
-              quantity,
-              settlement.cashSettlementValue !== null,
-            )
-          : null,
-    };
-  });
 }
 
 function PendingSettlements({ model }: { model: PortfolioReadModel }) {
@@ -226,25 +180,10 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
               <span className="font-mono uppercase">{pending.operation.underlying}</span>{" "}
               <span className="text-muted-foreground text-[12px]">
                 {labels.settlements.expiredOn}{" "}
-                {pending.state.expiry && session(pending.state.expiry)}
+                {pending.state.expiry && sessionLabel(pending.state.expiry)}
               </span>
             </span>
-            {readOnly ? null : pending.proposal && pending.closingQuantities ? (
-              <SettlementDialog
-                portfolioId={portfolioId}
-                operationId={pending.operation.id}
-                underlying={pending.operation.underlying}
-                expiry={session(pending.proposal.expiry)}
-                underlyingClose={pending.proposal.underlyingClose}
-                legs={settlementLegs(pending, model.portfolio.kind === "paper")}
-              />
-            ) : (
-              <span className="text-[12px]" style={{ color: "var(--warning)" }}>
-                {pending.proposal
-                  ? labels.settlements.factorError
-                  : labels.settlements.proposalError}
-              </span>
-            )}
+            <SettlementAction model={model} pending={pending} />
           </li>
         ))}
         {model.expiredHoldings.map((expired) => (
@@ -259,7 +198,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
               </span>{" "}
               <span className="text-muted-foreground text-[12px]">
                 {labels.settlements.expiredOn}{" "}
-                {expired.holding.expiry && session(expired.holding.expiry)} ·{" "}
+                {expired.holding.expiry && sessionLabel(expired.holding.expiry)} ·{" "}
                 {labels.settlements.ungroupedHint}
               </span>
             </span>
@@ -272,10 +211,6 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
     </Panel>
   );
 }
-
-// Rendered by the page, which composes the decisions module into this
-// table: portfolio does not import decisions (it depends on portfolio).
-export type OperationDecisionSlot = (operationId: string) => ReactNode;
 
 function OperationsTable({
   model,
@@ -294,7 +229,6 @@ function OperationsTable({
   rollSessionDefault: SessionDate;
   paperSession?: SessionDate | null;
 }) {
-  const readOnly = model.portfolio.archivedAt !== null;
   const backdatedIds = new Set(
     model.fills.flatMap((fill) =>
       fill.source === "paper_backdated" && fill.operationId ? [fill.operationId] : [],
@@ -321,7 +255,7 @@ function OperationsTable({
         const { operation, state, pendingSettlement } = row;
         const result = operationResultCentavos(row);
         const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
-        const actionable = operation.status === "open" && !pendingSettlement;
+        const actionable = isActionable(row);
         // The actions take a line of their own: as a column they stacked one per line once
         // the chat panel narrowed the page.
         return (
@@ -366,10 +300,10 @@ function OperationsTable({
                 )}
               </TableCell>
               <TableCell data-label={labels.operations.opened} className="font-mono tabular-nums">
-                {session(operation.openedAt)}
+                {sessionLabel(operation.openedAt)}
               </TableCell>
               <TableCell data-label={labels.operations.expiry} className="font-mono tabular-nums">
-                {operation.expiry ? session(operation.expiry) : "—"}
+                {operation.expiry ? sessionLabel(operation.expiry) : "—"}
               </TableCell>
               <TableCell
                 data-label={labels.operations.legs}
@@ -390,7 +324,7 @@ function OperationsTable({
               <TableCell
                 data-label={labels.operations.unrealizedPnl}
                 className="text-right font-mono tabular-nums"
-                style={{ color: tone(result) }}
+                style={{ color: signColor(result) }}
               >
                 {signedMoney(result)}
               </TableCell>
@@ -399,22 +333,17 @@ function OperationsTable({
               <TableRow className="pt-0!">
                 <TableCell colSpan={6} data-stack="full" className="pb-2 text-right">
                   <span className="inline-flex flex-wrap items-start justify-end gap-2 @max-[36rem]/table:justify-start">
-                    {chatSlot?.(operation.id)}
-                    {analysisSlot?.(operation.id)}
-                    {decisionSlot?.(operation.id)}
-                    {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
-                      <RollDialog
-                        portfolioId={model.portfolio.id}
-                        operationId={operation.id}
-                        underlying={operation.underlying}
-                        today={today}
-                        defaultSession={rollSessionDefault}
-                        paperSession={paperSession}
-                      />
-                    )}
-                    {!readOnly && (
-                      <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
-                    )}
+                    <OperationActions
+                      model={model}
+                      row={row}
+                      today={today}
+                      rollSessionDefault={rollSessionDefault}
+                      paperSession={paperSession}
+                    >
+                      {chatSlot?.(operation.id)}
+                      {analysisSlot?.(operation.id)}
+                      {decisionSlot?.(operation.id)}
+                    </OperationActions>
                   </span>
                 </TableCell>
               </TableRow>
@@ -433,7 +362,7 @@ export function fillRows(
   const labelOf = operationLabels(model);
   return [...fills].reverse().map((fill) => ({
     id: fill.id,
-    date: session(fill.session),
+    date: sessionLabel(fill.session),
     side: fill.side,
     ticker: fill.ticker,
     quantity: fill.quantity,
@@ -448,7 +377,7 @@ function operationLabels(model: PortfolioReadModel): Map<string, string> {
   return new Map(
     model.operations.map(({ operation }) => [
       operation.id,
-      `${operation.underlying} · ${session(operation.openedAt)}`,
+      `${operation.underlying} · ${sessionLabel(operation.openedAt)}`,
     ]),
   );
 }
@@ -471,7 +400,6 @@ export function PortfolioDashboard({
   today: SessionDate;
   rollSessionDefault: SessionDate;
   paperSession?: SessionDate | null;
-  // Rendered between the pending settlements and the positions.
   agendaSlot?: ReactNode;
   // Operations saved but not executed; portfolio does not read decisions or plans.
   contemplatedSlot?: ReactNode;

@@ -37,5 +37,4 @@ export {
   PortfolioHeaderActions,
   type PortfolioActionsConfig,
 } from "./components/portfolio-actions-menu";
-export { SettlementDialog } from "./components/settlement-dialog";
 export { PortfolioTabs } from "./components/portfolio-tabs";
