@@ -4,14 +4,13 @@ export {
   copySharedStrategyAction,
   createStrategyAction,
   markSignalReadAction,
-  searchMyStrategiesAction,
   setStrategyActiveAction,
   setStrategyVisibilityAction,
   unarchiveStrategyAction,
   type MarkSignalReadResult,
-  type SearchMyStrategiesResult,
   type StrategyActionResult,
 } from "./actions";
+export { searchStrategiesForUser, type SearchStrategiesResult } from "./search";
 export { SignalRow } from "./components/signal-row";
 export { evaluateSignalsForSession, type EvaluateSignalsOutcome } from "./evaluate-signals";
 export { missingExitWarning } from "./exit-warning";
