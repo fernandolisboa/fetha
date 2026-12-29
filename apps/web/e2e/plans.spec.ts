@@ -35,6 +35,17 @@ async function refreshInBackground(page: Page): Promise<void> {
   await (await refreshed).finished();
 }
 
+async function answerRefreshAtLaterClose(page: Page, atLaterClose: (body: string) => string) {
+  await page.route(PLAN_URL, async (route) => {
+    if (!isRouterRefresh(route.request())) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({ response, body: atLaterClose(await response.text()) });
+  });
+}
+
 async function seedSuggestion(
   page: Page,
   request: APIRequestContext,
@@ -489,6 +500,7 @@ test("a suggestion over the risk limit says by how much and what to do next", as
   ).toBeVisible();
   await expect(page.getByText("R$ 2,00", { exact: true })).toBeVisible();
   await expect(page.getByText("Um lote arrisca", { exact: true })).toBeVisible();
+  await expect(page.getByText("Perda máxima por operação", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mudar o limite" })).toHaveAttribute(
     "href",
     "/configuracoes/risco",
@@ -546,4 +558,95 @@ test("a dragged strike stays where it was released while the plan is repriced", 
   release();
   await expect(page.getByText("Reprecificando...")).toHaveCount(0);
   await expect(handle).toHaveAttribute("aria-valuenow", chosen ?? "");
+});
+
+test("a save refused at a newer close says so and waits for the rebuild", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  const { later, atLaterClose } = await openSuggestionPlan(page, suggestionId);
+
+  await page.route(PLAN_URL, async (route) => {
+    if (!isServerAction(route)) {
+      await route.fallback();
+      return;
+    }
+    // A fingerprint the server cannot match, so it refuses and writes nothing.
+    const response = await route.fetch({
+      postData: (route.request().postData() ?? "").replace(
+        '"fingerprint":"',
+        '"fingerprint":"stale|',
+      ),
+    });
+    await route.fulfill({ response, body: atLaterClose(await response.text()) });
+  });
+  const save = page.getByRole("button", { name: "Salvar plano" });
+  await save.click();
+
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
+  await expect(save).toBeDisabled();
+});
+
+test("a background build refused at a newer close still announces it", async ({
+  page,
+  baseURL,
+  request,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  const { summary, text, later, atLaterClose } = await openSuggestionPlan(page, suggestionId);
+
+  const other = await context.newPage();
+  await skipTourWhenShown(other);
+  await declareTinyCapital(other);
+  await other.close();
+  await answerRefreshAtLaterClose(page, atLaterClose);
+  await refreshInBackground(page);
+
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
+  await expect(summary).toHaveText(text);
+});
+
+test("a newer close that lands in the middle of a drag leaves nothing of it behind", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  const { later, atLaterClose } = await openSuggestionPlan(page, suggestionId);
+  const handle = page.getByRole("slider", { name: "Compra de call, strike" });
+  const sold = page.getByRole("slider", { name: "Venda de call, strike" });
+  await handle.scrollIntoViewIfNeeded();
+  const before = await handle.getAttribute("aria-valuenow");
+  const from = await handle.boundingBox();
+  const to = await sold.boundingBox();
+  if (!from || !to) throw new Error("the strike handles have no box");
+  await answerRefreshAtLaterClose(page, atLaterClose);
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 8 });
+  const preview = page.getByText("Pré-visualização, ainda não é o valor oficial.");
+  await expect(preview).toBeVisible();
+  await refreshInBackground(page);
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
+  await page.mouse.up();
+
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByText("Nada mudou ainda.")).toBeVisible();
+  await expect(handle).toHaveAttribute("aria-disabled", "true");
+
+  await page.unroute(PLAN_URL);
+  await page.getByRole("button", { name: "Refazer o plano" }).click();
+  await expect(handle).not.toHaveAttribute("aria-disabled", "true");
+  await expect(handle).toHaveAttribute("aria-valuenow", before ?? "");
+  await expect(preview).toHaveCount(0);
+  await expect
+    .poll(async () => Math.abs(((await handle.boundingBox())?.x ?? 0) - from.x))
+    .toBeLessThan(1);
 });

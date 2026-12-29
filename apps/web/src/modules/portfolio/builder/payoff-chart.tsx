@@ -65,6 +65,8 @@ export interface PayoffStrikeHandle {
   // client-side preview that would otherwise never be cleared, since neither `onPreview` nor
   // `onCommit` fires again for it.
   onAbort?: () => void;
+  // Takes no new drag or arrow key; a drag already under way still ends normally.
+  disabled?: boolean;
 }
 
 const MARGIN = { top: 12, right: 28, bottom: 28 };
@@ -235,6 +237,7 @@ export function Chart({
   }
 
   function onHandlePointerDown(handle: PayoffStrikeHandle, event: ReactPointerEvent) {
+    if (handle.disabled) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current.set(handle.key, { pointerId: event.pointerId, snapped: null });
     setDragPixel((prev) => ({ ...prev, [handle.key]: xScale(handle.value) }));
@@ -277,6 +280,7 @@ export function Chart({
   }
 
   function onHandleKeyDown(handle: PayoffStrikeHandle, event: ReactKeyboardEvent) {
+    if (handle.disabled) return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
       handle.onStep(1);
@@ -477,19 +481,20 @@ export function Chart({
                   cy={innerHeight}
                   r={12}
                   fill="var(--accent)"
-                  fillOpacity={dragging ? 0.9 : 0.7}
+                  fillOpacity={dragging ? 0.9 : handle.disabled ? 0.3 : 0.7}
                   stroke="var(--surface)"
                   strokeWidth={2}
                   role="slider"
                   tabIndex={0}
                   aria-label={handle.ariaLabel}
+                  aria-disabled={handle.disabled || undefined}
                   aria-valuemin={handle.min}
                   aria-valuemax={handle.max}
                   aria-valuenow={handle.value}
                   aria-valuetext={handle.valueText}
                   className="transition-[cx] duration-[120ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
                   style={{
-                    cursor: "ew-resize",
+                    cursor: handle.disabled ? "default" : "ew-resize",
                     touchAction: "none",
                     transitionDuration: dragging ? "0ms" : undefined,
                   }}

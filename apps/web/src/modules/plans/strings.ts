@@ -108,6 +108,7 @@ const en = {
     save: "Save plan",
     saving: "Saving...",
     saved: "Plan saved.",
+    saveWaits: "Rebuild the plan in the notice at the top to save it.",
     savedEarlier:
       "An earlier version of this plan is already in your portfolio. Saving again creates another plan.",
     saveFailed: "Could not confirm the plan was saved. Check your portfolio before trying again.",
@@ -128,14 +129,14 @@ const en = {
     },
     backToSuggestion: "Back to the suggestion",
     refusal: {
-      limit: "Limit per operation",
+      limit: "Max loss per operation",
       oneLot: "One lot risks",
       changeLimit: "Change the limit",
       openBuilder: "Open in the builder",
     },
     change: {
       newClose: (latest: string, shown: string) =>
-        `There is already a close from ${latest}. This plan still uses the prices of ${shown}. Rebuilding uses the new prices and discards your adjustments.`,
+        `There is already a close from ${latest}. This plan still uses the prices of ${shown}. Rebuilding uses the new prices and discards your adjustments. Adjusting and saving wait for the rebuild.`,
       changed:
         "Fetha's plan for this operation changed since you opened the page, because of your risk limit or corrected data. Rebuilding shows the current one and discards your adjustments.",
       rebuild: "Rebuild the plan",
@@ -320,6 +321,7 @@ const ptBR = {
     save: "Salvar plano",
     saving: "Salvando...",
     saved: "Plano salvo.",
+    saveWaits: "Para salvar, refaça o plano no aviso do topo.",
     savedEarlier:
       "Uma versão anterior deste plano já está na carteira. Salvar de novo cria outro plano.",
     saveFailed:
@@ -342,14 +344,14 @@ const ptBR = {
     },
     backToSuggestion: "Voltar para a sugestão",
     refusal: {
-      limit: "Limite por operação",
+      limit: "Perda máxima por operação",
       oneLot: "Um lote arrisca",
       changeLimit: "Mudar o limite",
       openBuilder: "Abrir no montador",
     },
     change: {
       newClose: (latest: string, shown: string) =>
-        `Já há um fechamento de ${latest}. Este plano ainda usa os preços de ${shown}. Refazer usa os preços novos e descarta os seus ajustes.`,
+        `Já há um fechamento de ${latest}. Este plano ainda usa os preços de ${shown}. Refazer usa os preços novos e descarta os seus ajustes. Para ajustar ou salvar, refaça o plano.`,
       changed:
         "O plano do Fetha para esta operação mudou desde que você abriu a página, por causa do seu limite de risco ou de dados corrigidos. Refazer mostra o plano atual e descarta os seus ajustes.",
       rebuild: "Refazer o plano",

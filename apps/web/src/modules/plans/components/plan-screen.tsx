@@ -6,12 +6,10 @@ import { tickerSchema } from "@fetha/contracts";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { PageHeader } from "@/modules/shell/client";
 
-import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
+import type { BuildPlanActionInput, BuildPlanOutcome, PlanOk } from "../actions";
 import { t } from "../strings";
 import { PlanAdjuster } from "./plan-adjuster";
 import { PlanRefusal } from "./plan-refusal";
-
-type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
 
 function askedUnderlying(input: BuildPlanActionInput): string {
   const asked = tickerSchema.safeParse(input.kind === "view" ? input.underlying : undefined);
@@ -30,7 +28,7 @@ export function PlanScreen({
   outcome: BuildPlanOutcome;
   ChatButton?: OperationChatButton;
 }) {
-  const [opened, setOpened] = useState<Ok | null>(null);
+  const [opened, setOpened] = useState<PlanOk | null>(null);
   const plan = opened ?? (outcome.status === "ok" ? outcome : null);
   if (plan !== opened) setOpened(plan);
 

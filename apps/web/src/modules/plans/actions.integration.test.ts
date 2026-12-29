@@ -468,6 +468,7 @@ describe("buildPlanAction", () => {
     expect(outcome).toEqual({
       status: "error",
       error: "does_not_fit",
+      session: "2027-01-02",
       riskLimitCentavos: 200,
       oneLotMaxLossCentavos: 1_000,
     });
@@ -601,7 +602,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K36" }, { ticker: "PETR4K36" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("refuses inverted strikes with invalid_adjustment", async () => {
@@ -616,7 +621,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K40" }, { ticker: "PETR4K36" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("refuses a mixed-expiry edit with invalid_adjustment", async () => {
@@ -632,7 +641,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K36" }, { ticker: "PETR4K36FEB" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("refuses the wrong leg count with invalid_adjustment", async () => {
@@ -647,7 +660,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K36" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("refuses a leg whose listed right does not match the template's role, with invalid_adjustment", async () => {
@@ -662,7 +679,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4P36" }, { ticker: "PETR4K40" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("refuses lots above MAX_LOTS_SEARCHED with invalid_adjustment", async () => {
@@ -677,7 +698,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K36" }, { ticker: "PETR4K40" }],
       lots: 51,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 
   it("moves a long straddle's shared rank to a new strike end to end", async () => {
@@ -712,7 +737,11 @@ describe("adjustPlanAction", () => {
       legs: [{ ticker: "PETR4K36" }, { ticker: "PETR4K40" }],
       lots: 1,
     });
-    expect(edited).toEqual({ status: "error", error: "invalid_adjustment" });
+    expect(edited).toEqual({
+      status: "error",
+      error: "invalid_adjustment",
+      session: "2027-01-02",
+    });
   });
 });
 
@@ -804,7 +833,28 @@ describe("savePlanAction", () => {
       view: "up",
       fingerprint: "stale-fingerprint-from-a-different-screen",
     });
-    expect(saved).toEqual({ status: "error", error: "plan_changed" });
+    expect(saved).toEqual({ status: "error", error: "plan_changed", session: "2027-01-02" });
+  });
+
+  it("names the newer session when the close moved since the user reviewed the plan", async () => {
+    await ensureBullCallSpreadStructure();
+    const email = uniqueEmail("moved-close");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+
+    const built = await buildPlanAction({ kind: "view", underlying: "PETR4", view: "up" });
+    expect(built.status).toBe("ok");
+    if (built.status !== "ok") return;
+
+    candleSession = "2027-01-05";
+    const saved = await savePlanAction({
+      kind: "view",
+      underlying: "PETR4",
+      view: "up",
+      fingerprint: built.fingerprint,
+    });
+
+    expect(saved).toEqual({ status: "error", error: "plan_changed", session: "2027-01-05" });
   });
 
   it("isolates a saved plan from another user: no read, no overwrite", async () => {

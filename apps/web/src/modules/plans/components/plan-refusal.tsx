@@ -51,9 +51,15 @@ export function PlanRefusal({
               }
             />
           </div>
-          <p className="text-[13px] text-pretty">{t.screen.errors.does_not_fit}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link href="/configuracoes/risco" className={buttonVariants({ size: "sm" })}>
+            <Link
+              href="/configuracoes/risco"
+              // A view keeps the question form below, whose button is the primary one.
+              className={buttonVariants({
+                variant: input.kind === "view" ? "outline" : "default",
+                size: "sm",
+              })}
+            >
               {t.screen.refusal.changeLimit}
             </Link>
             <Link
