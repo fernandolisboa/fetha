@@ -8,6 +8,7 @@ import {
   filterToTradedSeries,
   latestCandle,
   tradingSessionForDate,
+  seriesFactsOf,
 } from "@/modules/market-data";
 
 import { getMyHeldOperation, HeldOperationNotFoundError } from "../held-operations";
@@ -62,22 +63,6 @@ async function resolvePricingSessionFor(
   return { date: trading.date, at: trading.close };
 }
 
-// The held leg's own right and strike, read from the view's raw (unfiltered) option series
-// rather than inferred from the structure (#382: roll leg by leg, never by inferred structure).
-// `asOf <= at` and "latest wins" mirrors market-data's `seriesFactsOf`.
-function heldLegFactsOf(
-  optionSeries: readonly OptionSeries[],
-  ticker: Ticker,
-  at: Instant,
-): Pick<OptionSeries, "right" | "strike"> | null {
-  return optionSeries
-    .filter((series) => series.ticker === ticker && series.asOf <= at)
-    .reduce<OptionSeries | null>(
-      (latest, candidate) => (!latest || candidate.asOf > latest.asOf ? candidate : latest),
-      null,
-    );
-}
-
 // Resolves everything a roll needs for one open operation (#382): the held option legs' own
 // series facts, the next monthly expiry's nearest-strike series for each of them
 // (`roll-plan.ts`), and the market view both pricing calls share. Recomputed from scratch on
@@ -109,9 +94,16 @@ export async function resolveRoll(operationId: string): Promise<RollResolveOutco
   }
 
   const rawView = await buildOperationMarketView(getDb(), held.underlying, session.at);
+  // Each held leg's own right and strike, read from the view's raw (unfiltered) option series
+  // rather than inferred from the structure (#382: roll leg by leg, never by inferred structure).
+  const heldSeries = seriesFactsOf(
+    optionLegs.map((leg) => ({ leg })),
+    rawView.optionSeries,
+    session.at,
+  );
   const legsFacts: HeldLegFacts[] = [];
   for (const leg of optionLegs) {
-    const facts = heldLegFactsOf(rawView.optionSeries, leg.ticker, session.at);
+    const facts = heldSeries.get(leg.ticker);
     if (!facts) {
       return { ok: false, reason: "no_data" };
     }

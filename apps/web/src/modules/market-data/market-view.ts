@@ -1,4 +1,3 @@
-import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   exerciseStyleSchema,
@@ -62,6 +61,7 @@ import {
   optionSeriesInWindow,
   type OptionSeriesEpochRow,
 } from "./repositories/option-repository";
+import { isEarlierOnExactTie } from "./series-facts";
 
 const CANDLE_WINDOW_SESSIONS = 30;
 const CALENDAR_WINDOW_SESSIONS = 30;
@@ -512,20 +512,6 @@ export async function previousTradingSession(
 export async function calendarUpTo(db: Database, at: Date): Promise<TradingSession[]> {
   const rows = await sessionsUpTo(db, at);
   return rows.map(toTradingSession);
-}
-
-type SeriesRow = { strike: string; expiry: string; right: string; ticker: string };
-
-// A true (ticker, asOf) duplicate must resolve to the same row regardless of query order.
-// Mirrors the engine's own tie-break (packages/engine/src/internal/resolve-series.ts,
-// `isEarlierOnExactTie`, ADR-0013's #21 addendum) so the collapsed chain the market view
-// exposes and the series `priceOperation` actually prices agree.
-function isEarlierOnExactTie(a: SeriesRow, b: SeriesRow): boolean {
-  const strikeCompare = new Decimal(a.strike).cmp(new Decimal(b.strike));
-  if (strikeCompare !== 0) return strikeCompare < 0;
-  if (a.expiry !== b.expiry) return a.expiry < b.expiry;
-  if (a.right !== b.right) return a.right < b.right;
-  return a.ticker < b.ticker;
 }
 
 export function latestSeriesRowByTicker(

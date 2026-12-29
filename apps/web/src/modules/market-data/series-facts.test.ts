@@ -88,8 +88,12 @@ describe("seriesFactsOf", () => {
     expect(seriesFactsOf(legs, [], at).size).toBe(0);
   });
 
-  it("names the strike at which the engine's payoff bends", async () => {
-    const market = view();
+  it.each([
+    ["on different instants", [later, lowered, listed], 41.19],
+    ["on the same instant", [series("42.00", lowered.asOf), lowered, listed], 41.19],
+    ["on the same instant, the lower row first", [lowered, series("42.00", lowered.asOf)], 41.19],
+  ])("names the strike at which the engine's payoff bends, rows %s", async (_, rows, expected) => {
+    const market = { ...view(), optionSeries: rows };
     const priced = await engine.priceOperation({
       view: market,
       at,
@@ -109,6 +113,6 @@ describe("seriesFactsOf", () => {
 
     const strike = seriesFactsOf(legs, market.optionSeries, at).get(ticker)?.strike;
     expect(Number(bend?.underlying)).toBe(Number(strike));
-    expect(Number(strike)).toBe(41.19);
+    expect(Number(strike)).toBe(expected);
   });
 });

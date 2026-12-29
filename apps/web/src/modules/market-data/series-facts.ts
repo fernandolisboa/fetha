@@ -13,38 +13,60 @@ export interface OptionSeriesFacts {
 
 type Series = MarketView["optionSeries"][number];
 
-// Mirrors by value the engine's `resolveSeries` (packages/engine/src/internal/resolve-series.ts,
-// outside its public interface): the latest row visible at `at`, and between two rows of the same
-// instant the lower strike, then the earlier expiry, then the right.
-function supersedes(row: Series, current: Series): boolean {
-  if (row.asOf !== current.asOf) return !isAtOrBefore(row.asOf, current.asOf);
-  const byStrike = new Decimal(row.strike).cmp(current.strike);
-  if (byStrike !== 0) return byStrike < 0;
-  if (row.expiry !== current.expiry) return row.expiry < current.expiry;
-  return row.right < current.right;
+interface TieKey {
+  strike: string;
+  expiry: string;
+  right: string;
+  ticker: string;
 }
 
-// The series behind each option leg's ticker as the view lists it at `at`, which is the strike in
-// force: B3 lowers strikes on each distribution.
+// Mirrors by value the engine's `isEarlierOnExactTie`
+// (packages/engine/src/internal/resolve-series.ts, outside its public interface; ADR-0013's #21
+// addendum): between two rows of one instant, the lower strike, then the earlier expiry, then the
+// right wins, so every reader of the chain names the series the engine prices.
+export function isEarlierOnExactTie(a: TieKey, b: TieKey): boolean {
+  const byStrike = new Decimal(a.strike).cmp(b.strike);
+  if (byStrike !== 0) return byStrike < 0;
+  if (a.expiry !== b.expiry) return a.expiry < b.expiry;
+  if (a.right !== b.right) return a.right < b.right;
+  return a.ticker < b.ticker;
+}
+
+// The row in force at `at` for each ticker: the latest one visible, which carries the current
+// strike (B3 lowers strikes on each distribution).
+export function latestSeriesByTicker(
+  optionSeries: readonly Series[],
+  at: Instant,
+): Map<Ticker, Series> {
+  const latest = new Map<Ticker, Series>();
+  for (const row of optionSeries) {
+    if (!isAtOrBefore(row.asOf, at)) continue;
+    const current = latest.get(row.ticker);
+    const supersedes =
+      !current ||
+      (row.asOf === current.asOf
+        ? isEarlierOnExactTie(row, current)
+        : !isAtOrBefore(row.asOf, current.asOf));
+    if (supersedes) latest.set(row.ticker, row);
+  }
+  return latest;
+}
+
 export function seriesFactsOf(
   legs: readonly { leg: { role: string; ticker: Ticker } }[],
   optionSeries: readonly Series[],
   at: Instant,
 ): Map<string, OptionSeriesFacts> {
+  const latest = latestSeriesByTicker(optionSeries, at);
   const facts = new Map<string, OptionSeriesFacts>();
   for (const { leg } of legs) {
-    if (leg.role === "stock" || facts.has(leg.ticker)) continue;
-    let latest: Series | null = null;
-    for (const row of optionSeries) {
-      if (row.ticker !== leg.ticker || !isAtOrBefore(row.asOf, at)) continue;
-      if (!latest || supersedes(row, latest)) latest = row;
-    }
-    if (latest) {
+    const row = leg.role === "stock" ? undefined : latest.get(leg.ticker);
+    if (row) {
       facts.set(leg.ticker, {
-        underlying: latest.underlying,
-        right: latest.right,
-        strike: latest.strike,
-        expiry: latest.expiry,
+        underlying: row.underlying,
+        right: row.right,
+        strike: row.strike,
+        expiry: row.expiry,
       });
     }
   }
