@@ -268,7 +268,8 @@ export function Chart({
   // pen) or a capture lost outside a normal pointerup must drop the drag without committing
   // whatever was last snapped — unlike `onHandlePointerUp`, never `handle.onCommit`.
   function onHandleDragAbort(handle: PayoffStrikeHandle) {
-    dragRef.current.delete(handle.key);
+    // A normal release also loses the capture, after it already ended the drag.
+    if (!dragRef.current.delete(handle.key)) return;
     setDragPixel((prev) =>
       Object.fromEntries(Object.entries(prev).filter(([key]) => key !== handle.key)),
     );
