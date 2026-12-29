@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 
 import { PORTFOLIO_NAME_MAX_LENGTH } from "../../portfolio-name";
+import { portfolioTargetHref } from "../../tab-links";
 import { createTargetFromRankingAction, type CreateTargetFromRankingResult } from "../actions";
 import { t } from "../strings";
 
@@ -114,7 +115,7 @@ export function CreateTargetFromRankingDialog({
               {labels.created}
             </p>
             <Link
-              href={`/carteira?carteira=${created}`}
+              href={portfolioTargetHref(created)}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               {labels.view}

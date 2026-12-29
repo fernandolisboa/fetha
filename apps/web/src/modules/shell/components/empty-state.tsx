@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -11,10 +12,12 @@ export function EmptyState({
   title,
   sentence,
   action,
+  children,
 }: {
   title: string;
   sentence: string;
   action?: EmptyStateAction;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
@@ -25,6 +28,7 @@ export function EmptyState({
           {action.label}
         </Link>
       ) : null}
+      {children}
     </div>
   );
 }

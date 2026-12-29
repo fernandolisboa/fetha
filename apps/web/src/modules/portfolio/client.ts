@@ -1,8 +1,5 @@
 export { OperationBuilderForm } from "./builder/operation-builder-form";
 export { RiskProfileForm } from "./components/risk-profile-form";
-export { ImportFillsDialog } from "./components/import-fills-dialog";
-export { ImportCashEntriesDialog } from "./components/import-cash-entries-dialog";
-export { RecordFillDialog, type PaperSessions } from "./components/record-fill-dialog";
 export {
   PaperMarker,
   PortfolioSwitcher,
@@ -34,3 +31,11 @@ export {
   CreateTargetFromRankingDialog,
   type RankingPortfolioOption,
 } from "./rebalance/components/create-target-from-ranking-dialog";
+export {
+  EmptyPortfolioActions,
+  PortfolioActionsProvider,
+  PortfolioHeaderActions,
+  type PortfolioActionsConfig,
+} from "./components/portfolio-actions-menu";
+export { SettlementDialog } from "./components/settlement-dialog";
+export { PortfolioTabs } from "./components/portfolio-tabs";

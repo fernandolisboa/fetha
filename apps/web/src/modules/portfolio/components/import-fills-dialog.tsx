@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { importFillsAction, type ImportFillsResult } from "../portfolio-actions";
 import { t } from "../strings";
 
+import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
+
 function describe(result: ImportFillsResult): { tone: "ok" | "error"; lines: string[] } {
   if (result.status === "ok") {
     const lines = [t.dashboard.importDialog.result(result.inserted, result.alreadyImported)];
@@ -46,9 +48,9 @@ function describe(result: ImportFillsResult): { tone: "ok" | "error"; lines: str
   };
 }
 
-export function ImportFillsDialog() {
+export function ImportFillsDialog(dialog: ControlledDialogProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { controlled, open, setOpen } = useDialogOpen(dialog);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<{ tone: "ok" | "error"; lines: string[] } | null>(null);
 
@@ -80,10 +82,12 @@ export function ImportFillsDialog() {
         if (!next) setOutcome(null);
       }}
     >
-      <DialogTrigger render={<Button type="button" />}>
-        {t.dashboard.importSpreadsheet}
-      </DialogTrigger>
-      <DialogContent>
+      {!controlled && (
+        <DialogTrigger render={<Button type="button" />}>
+          {t.dashboard.importSpreadsheet}
+        </DialogTrigger>
+      )}
+      <DialogContent finalFocus={dialog.finalFocus}>
         <DialogHeader>
           <DialogTitle>{t.dashboard.importDialog.title}</DialogTitle>
           <DialogDescription>{t.dashboard.importDialog.description}</DialogDescription>

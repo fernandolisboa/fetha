@@ -27,7 +27,7 @@ import { DistributionsPanel } from "./distributions-panel";
 import { FillsPanel, type FillRow } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
-import { PortfolioSummary, signedMoney } from "./portfolio-summary";
+import { signedMoney } from "./portfolio-summary";
 import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 import { RollDialog } from "../roll/components/roll-dialog";
 import { SettlementDialog, type SettlementLegView } from "./settlement-dialog";
@@ -52,22 +52,29 @@ function instrumentType(row: PositionRow): string {
   return row.series ? labels.positions[row.series.right] : labels.positions.option;
 }
 
-function PriceCell({ row }: { row: PositionRow }) {
-  const valuation = row.valuation;
-  if (!valuation?.price) {
+export function PriceCell({
+  price,
+  stale,
+  fairValue,
+}: {
+  price: DecimalString | null;
+  stale: { session: SessionDate } | null;
+  fairValue: DecimalString | null;
+}) {
+  if (!price) {
     return <span className="text-muted-foreground">{labels.positions.noPrice}</span>;
   }
   return (
     <span className="inline-flex flex-col items-end">
-      <span>{formatDecimal(valuation.price)}</span>
-      {valuation.stale && (
+      <span>{formatDecimal(price)}</span>
+      {stale && (
         <span className="text-[11px]" style={{ color: "var(--warning)" }}>
-          {session(valuation.stale.session)}
+          {session(stale.session)}
         </span>
       )}
-      {row.fairValue && (
+      {fairValue && (
         <span className="text-muted-foreground text-[11px]">
-          {labels.positions.fairValue} {formatDecimal(row.fairValue)}
+          {labels.positions.fairValue} {formatDecimal(fairValue)}
         </span>
       )}
     </span>
@@ -75,9 +82,6 @@ function PriceCell({ row }: { row: PositionRow }) {
 }
 
 function PositionsTable({ rows }: { rows: PositionRow[] }) {
-  if (rows.length === 0) {
-    return <p className="text-muted-foreground text-[13px]">{labels.positions.empty}</p>;
-  }
   return (
     <Table stacked>
       <TableHeader>
@@ -119,7 +123,6 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
               <TableCell
                 data-label={labels.positions.quantity}
                 className="text-right font-mono tabular-nums"
-                style={{ color: quantity > 0 ? "var(--up)" : "var(--down)" }}
               >
                 {formatDecimal(String(quantity) as DecimalString, 0)}
               </TableCell>
@@ -133,7 +136,11 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
                 data-label={labels.positions.price}
                 className="text-right font-mono tabular-nums"
               >
-                <PriceCell row={row} />
+                <PriceCell
+                  price={row.valuation?.price ?? null}
+                  stale={row.valuation?.stale ?? null}
+                  fairValue={row.fairValue}
+                />
               </TableCell>
               <TableCell
                 data-label={labels.positions.value}
@@ -286,9 +293,6 @@ function OperationsTable({
   rollSessionDefault: SessionDate;
   paperSession?: SessionDate | null;
 }) {
-  if (model.operations.length === 0) {
-    return <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>;
-  }
   const readOnly = model.portfolio.archivedAt !== null;
   const backdatedIds = new Set(
     model.fills.flatMap((fill) =>
@@ -321,7 +325,9 @@ function OperationsTable({
           <TableBody key={operation.id} className="border-line-soft border-b last:border-b-0">
             <TableRow className={actionable ? "border-b-0" : undefined}>
               <TableCell data-stack="title" className="font-mono uppercase">
-                {operation.underlying}
+                <Link href={`/carteira/operacoes/${operation.id}`} className={standaloneLink}>
+                  {operation.underlying}
+                </Link>
                 {backdatedIds.has(operation.id) && (
                   <span className="ml-2 align-middle">
                     <RetroactiveMarker />
@@ -414,30 +420,12 @@ function OperationsTable({
   );
 }
 
-export function PortfolioDashboard({
-  model,
-  decisionSlot,
-  analysisSlot,
-  chatSlot,
-  today,
-  rollSessionDefault,
-  paperSession = null,
-}: {
-  model: PortfolioReadModel;
-  decisionSlot?: OperationDecisionSlot;
-  analysisSlot?: OperationDecisionSlot;
-  chatSlot?: OperationDecisionSlot;
-  today: SessionDate;
-  rollSessionDefault: SessionDate;
-  paperSession?: SessionDate | null;
-}) {
-  const labelOf = new Map(
-    model.operations.map(({ operation }) => [
-      operation.id,
-      `${operation.underlying} · ${session(operation.openedAt)}`,
-    ]),
-  );
-  const fills: FillRow[] = [...model.fills].reverse().map((fill) => ({
+export function fillRows(
+  model: PortfolioReadModel,
+  fills: PortfolioReadModel["fills"] = model.fills,
+): FillRow[] {
+  const labelOf = operationLabels(model);
+  return [...fills].reverse().map((fill) => ({
     id: fill.id,
     date: session(fill.session),
     side: fill.side,
@@ -448,6 +436,41 @@ export function PortfolioDashboard({
     source: fill.source,
     operationLabel: fill.operationId ? (labelOf.get(fill.operationId) ?? fill.operationId) : null,
   }));
+}
+
+function operationLabels(model: PortfolioReadModel): Map<string, string> {
+  return new Map(
+    model.operations.map(({ operation }) => [
+      operation.id,
+      `${operation.underlying} · ${session(operation.openedAt)}`,
+    ]),
+  );
+}
+
+export function PortfolioDashboard({
+  model,
+  decisionSlot,
+  analysisSlot,
+  chatSlot,
+  today,
+  rollSessionDefault,
+  paperSession = null,
+  agendaSlot,
+  contemplatedSlot,
+}: {
+  model: PortfolioReadModel;
+  decisionSlot?: OperationDecisionSlot;
+  analysisSlot?: OperationDecisionSlot;
+  chatSlot?: OperationDecisionSlot;
+  today: SessionDate;
+  rollSessionDefault: SessionDate;
+  paperSession?: SessionDate | null;
+  // Rendered between the pending settlements and the positions.
+  agendaSlot?: ReactNode;
+  // Operations saved but not executed; portfolio does not read decisions or plans.
+  contemplatedSlot?: ReactNode;
+}) {
+  const labelOf = operationLabels(model);
   const openOperations = model.operations
     .filter(({ operation, pendingSettlement }) => operation.status === "open" && !pendingSettlement)
     .map(({ operation }) => ({
@@ -456,47 +479,53 @@ export function PortfolioDashboard({
     }));
 
   return (
-    <div key={model.portfolio.id} className="@container">
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="order-2 flex min-w-0 flex-col gap-[14px] @min-[64rem]:order-1">
-          <PendingSettlements model={model} />
-          <Panel title={labels.positions.title}>
-            <PositionsTable rows={model.positions} />
-            {model.unknownSeries.length > 0 && (
-              <p className="text-muted-foreground text-[12px]">
-                <span className="font-mono uppercase">
-                  {model.unknownSeries.map((holding) => holding.ticker).join(", ")}
-                </span>
-                : {labels.positions.unknownSeries}
-              </p>
-            )}
-          </Panel>
-          <Panel title={labels.operations.title}>
-            <OperationsTable
-              model={model}
-              decisionSlot={decisionSlot}
-              analysisSlot={analysisSlot}
-              chatSlot={chatSlot}
-              today={today}
-              rollSessionDefault={rollSessionDefault}
-              paperSession={paperSession}
-            />
-          </Panel>
-          <OpenOperationPayoffsPanel operations={model.operations} />
-          <Panel title={labels.fills.title}>
-            <FillsPanel
-              portfolioId={model.portfolio.id}
-              readOnly={model.portfolio.archivedAt !== null}
-              fills={fills}
-              openOperations={openOperations}
-            />
-          </Panel>
-          <Panel title={labels.distributions.title}>
-            <DistributionsPanel distributions={model.distributions} />
-          </Panel>
-        </div>
-        <PortfolioSummary model={model} />
-      </div>
+    <div key={model.portfolio.id} className="@container flex flex-col gap-[14px]">
+      <PendingSettlements model={model} />
+      {agendaSlot}
+      {(model.positions.length > 0 || model.unknownSeries.length > 0) && (
+        <Panel title={labels.positions.title}>
+          {model.positions.length > 0 && <PositionsTable rows={model.positions} />}
+          {model.unknownSeries.length > 0 && (
+            <p className="text-muted-foreground text-[12px]">
+              <span className="font-mono uppercase">
+                {model.unknownSeries.map((holding) => holding.ticker).join(", ")}
+              </span>
+              : {labels.positions.unknownSeries}
+            </p>
+          )}
+        </Panel>
+      )}
+      {model.operations.length > 0 && (
+        <Panel title={labels.operations.title}>
+          <OperationsTable
+            model={model}
+            decisionSlot={decisionSlot}
+            analysisSlot={analysisSlot}
+            chatSlot={chatSlot}
+            today={today}
+            rollSessionDefault={rollSessionDefault}
+            paperSession={paperSession}
+          />
+        </Panel>
+      )}
+      <OpenOperationPayoffsPanel operations={model.operations} />
+      {contemplatedSlot}
+      <Panel title={labels.fills.title}>
+        {model.operations.length === 0 && model.fills.length > 0 && (
+          <p className="text-muted-foreground text-[13px]">{labels.operations.empty}</p>
+        )}
+        <FillsPanel
+          portfolioId={model.portfolio.id}
+          readOnly={model.portfolio.archivedAt !== null}
+          fills={fillRows(model)}
+          openOperations={openOperations}
+        />
+      </Panel>
+      {model.distributions.length > 0 && (
+        <Panel title={labels.distributions.title}>
+          <DistributionsPanel distributions={model.distributions} />
+        </Panel>
+      )}
     </div>
   );
 }

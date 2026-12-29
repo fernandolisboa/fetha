@@ -13,9 +13,8 @@ import { valuationNotes } from "./valuation-notes";
 
 const labels = t.dashboard;
 
-// Stacked above the tables on a narrow screen, the stats sit side by side in a grid, where the
-// divider between consecutive blocks would cut across a row.
-const SUMMARY_STAT = "@max-[64rem]:border-t-0 @max-[64rem]:pt-0";
+// Side by side in a grid, where the divider between consecutive blocks would cut across a row.
+const SUMMARY_STAT = "border-t-0 pt-0";
 const SUMMARY_VALUE = "@max-[40rem]:text-[15px]";
 
 export function signedMoney(value: Centavos | null): string {
@@ -44,9 +43,9 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
   const equity = equityOf(model);
   const leftOut = valuation !== null && unmarkedCount(model) > 0;
   return (
-    <div className="order-1 flex flex-col gap-[14px] @min-[64rem]:order-2">
+    <div className="@container flex flex-col gap-[14px]" data-testid="portfolio-summary">
       <Panel>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 @min-[40rem]:grid-cols-3 @min-[64rem]:flex @min-[64rem]:flex-col">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 @min-[40rem]:grid-cols-3 @min-[64rem]:grid-cols-6">
           <StatBlock
             className={SUMMARY_STAT}
             valueClassName={SUMMARY_VALUE}

@@ -52,6 +52,20 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   The plan page runs, full width: risk notice, summary, a "Números" panel of five stat blocks in
   one row (two columns under 48rem), then the grid with chart, "Ajustar o plano" (which holds what
   changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
+  The Carteira has one accent action ("Registrar execução") and an outlined "Mais ações" menu, and
+  two tabs: "Posições e operações" and "Carteira-alvo" (`?aba=alvo`). The first runs full width,
+  one column: summary strip (net worth, cash, unrealized result, delta, theta, vega; two columns on
+  a phone) with the risk notice and valuation notes right under it, equity curve (paper), pending
+  settlements, roll agenda (only with items), positions, operations (ticker links to the operation),
+  payoffs of open operations (one card spans the panel, figures beside the chart), contemplated
+  operations, fills, distributions; a panel with nothing to show is left out. An empty portfolio
+  shows one empty state with its ways to start, and the header drops its accent button.
+  The operation page: a link back to the portfolio as overline, status chips (opened, expiry and
+  sessions left, closed), "Análise" as primary action, then legs, payoff, the operation's fills and
+  roll history on the left and result, greeks and notes on the right. A closed operation shows its
+  fills and realized result only.
+  The journal shows a scoring panel only once it has a score; with none, the timeline takes the
+  full width and one muted line says when scores appear.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
   `--font-mono` with tabular figures, buy/sell side colored by `--up`/`--down`; stat blocks
@@ -325,7 +339,8 @@ rows, the rest behind a Collapsible whose trigger turns into "Ver menos"; a line
 not read yet), ClosingChainPanel (asset page side column: month chips, then call price, strike and put
 price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
 trade), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
-declared limits), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
+declared limits), PositionsTable, PortfolioSummary (the Carteira's stat strip), PortfolioActions
+(the Carteira's header button and menu), JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),

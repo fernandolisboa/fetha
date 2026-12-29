@@ -1,4 +1,4 @@
-import type { Note, PortfolioValuation } from "@fetha/engine";
+import type { Note, OperationValuation, PortfolioValuation } from "@fetha/engine";
 
 import { t } from "../strings";
 
@@ -18,12 +18,12 @@ function unpricedTickers(valuation: PortfolioValuation): string[] {
   ];
 }
 
-function sentence(note: Note, valuation: PortfolioValuation): string {
+function sentence(note: Note, unpriced: () => string[]): string {
   switch (note.code) {
     case "no_risk_profile":
       return labels.noRiskProfile;
     case "no_market_price": {
-      const tickers = unpricedTickers(valuation);
+      const tickers = unpriced();
       return tickers.length > 0
         ? labels.noMarketPriceFor(tickerList.format(tickers))
         : labels.noMarketPrice;
@@ -34,5 +34,11 @@ function sentence(note: Note, valuation: PortfolioValuation): string {
 }
 
 export function valuationNotes(valuation: PortfolioValuation): string[] {
-  return [...new Set(valuation.notes.map((note) => sentence(note, valuation)))];
+  return [
+    ...new Set(valuation.notes.map((note) => sentence(note, () => unpricedTickers(valuation)))),
+  ];
+}
+
+export function operationNotes({ operation, pricing }: OperationValuation): string[] {
+  return [...new Set(pricing.notes.map((note) => sentence(note, () => [operation.underlying])))];
 }

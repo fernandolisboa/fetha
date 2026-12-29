@@ -140,9 +140,11 @@ const en = {
       "/carteira": {
         summary: "Your real positions, entered by you and marked to market at the latest close.",
         steps: [
-          "“Registrar execução” records a fill by hand; “Importar planilha da B3” reads the trading export from the B3 investor area.",
+          "“Registrar execução” records a fill by hand; “Importar planilha da B3”, under “Mais ações”, reads the trading export from the B3 investor area.",
           "Group fills into operations to follow each one's result.",
-          "“Nova operação” opens the builder: assemble a structure leg by leg and see payoff, greeks, break-evens and max loss.",
+          "“Nova operação”, also under “Mais ações”, opens the builder: assemble a structure leg by leg and see payoff, greeks, break-evens and max loss.",
+          "An operation's ticker opens its page, with each leg, the payoff, the result and its fills.",
+          "The “Carteira-alvo” tab holds the target allocation and the rebalance history.",
           "Expired series wait for your confirmation before anything is settled.",
         ],
       },
@@ -150,7 +152,7 @@ const en = {
         summary: "Every decision you recorded, scored when its horizon arrives.",
         steps: [
           "Each entry shows the decision, your rationale, the horizon and, once it passes, the score.",
-          "The track record panel shows how your decisions have aged.",
+          "The track record panels show how your decisions have aged; each appears once it has its first score.",
         ],
       },
       "/aprender": {
@@ -312,9 +314,11 @@ const ptBR = {
         summary:
           "Suas posições reais, lançadas por você e marcadas a mercado pelo último fechamento.",
         steps: [
-          "“Registrar execução” lança uma execução à mão; “Importar planilha da B3” lê o extrato de Negociação da Área do Investidor.",
+          "“Registrar execução” lança uma execução à mão; “Importar planilha da B3”, em “Mais ações”, lê o extrato de Negociação da Área do Investidor.",
           "Agrupe as execuções em operações para acompanhar o resultado de cada uma.",
-          "“Nova operação” abre o montador: monte a estrutura perna a perna e veja payoff, gregas, pontos de equilíbrio e perda máxima.",
+          "“Nova operação”, também em “Mais ações”, abre o montador: monte a estrutura perna a perna e veja payoff, gregas, pontos de equilíbrio e perda máxima.",
+          "O ticker de uma operação abre a página dela, com cada perna, o payoff, o resultado e as execuções.",
+          "Na aba “Carteira-alvo” ficam a alocação alvo e o histórico de rebalanceamentos.",
           "Séries vencidas esperam a sua confirmação antes de qualquer liquidação.",
         ],
       },
@@ -322,7 +326,7 @@ const ptBR = {
         summary: "Todas as decisões que você registrou, pontuadas quando chega o horizonte.",
         steps: [
           "Cada registro mostra a decisão, sua justificativa, o horizonte e, depois dele, a pontuação.",
-          "O painel de histórico de acertos mostra como suas decisões envelheceram.",
+          "Os painéis de acertos mostram como suas decisões envelheceram; cada um aparece quando tiver a primeira pontuação.",
         ],
       },
       "/aprender": {

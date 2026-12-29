@@ -1,0 +1,364 @@
+import Link from "next/link";
+import type { Centavos, SessionDate } from "@fetha/contracts";
+
+import { standaloneLink } from "@/components/text-link";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { getDb } from "@/db/client";
+import { formatDate } from "@/lib/format/date-time";
+import { formatDecimal } from "@/lib/format/decimal";
+import { formatPercent } from "@/lib/format/percent";
+import { formatQuantity } from "@/lib/format/quantity";
+import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
+import {
+  countSessionsClosedAfter,
+  sessionDateToDisplayDate,
+  tradingSessionForDate,
+} from "@/modules/market-data";
+import {
+  FillsPanel,
+  fillRows,
+  GreeksPanel,
+  OperationPayoff,
+  operationLegViews,
+  operationNotes,
+  portfolioHref,
+  PriceCell,
+  RollChainHistory,
+  RollDialog,
+  settlementLegs,
+  signedMoney,
+  t,
+  UnchartedPayoffs,
+  UngroupButton,
+  type OperationLegView,
+  type OperationRow,
+  type OperationSummary,
+  type PortfolioReadModel,
+} from "@/modules/portfolio";
+import { PaperMarker, RetroactiveMarker, SettlementDialog } from "@/modules/portfolio/client";
+import { PageHeader, Panel, t as shellStrings } from "@/modules/shell";
+
+import { bookingContext } from "../../../_components/booking-context";
+import { heldOperationSlots } from "../../../_components/held-operation-slots";
+
+const labels = t.operationPage;
+const columns = labels.columns;
+
+function session(date: SessionDate): string {
+  return formatDate(sessionDateToDisplayDate(date));
+}
+
+async function sessionsLeft(expiry: SessionDate): Promise<number | null> {
+  const expirySession = await tradingSessionForDate(getDb(), expiry);
+  if (!expirySession) return null;
+  return countSessionsClosedAfter(getDb(), todaySaoPauloDate(), new Date(expirySession.close));
+}
+
+async function Actions({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
+  const { operation, state, pendingSettlement } = row;
+  if (operation.status !== "open" || pendingSettlement) return null;
+  const [slots, booking] = await Promise.all([
+    heldOperationSlots(model, { operationId: operation.id, analysisVariant: "default" }),
+    bookingContext(model),
+  ]);
+  const readOnly = model.portfolio.archivedAt !== null;
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      {slots.analysis(operation.id)}
+      {slots.chat(operation.id)}
+      {slots.decision(operation.id)}
+      {!readOnly && state?.legs.some((leg) => leg.role !== "stock") && (
+        <RollDialog
+          portfolioId={model.portfolio.id}
+          operationId={operation.id}
+          underlying={operation.underlying}
+          today={booking.today}
+          defaultSession={booking.rollSessionDefault}
+          paperSession={booking.paperSession}
+        />
+      )}
+      {!readOnly && (
+        <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} leave />
+      )}
+    </div>
+  );
+}
+
+export async function OperationHeader({
+  summary,
+  model,
+  row,
+}: {
+  summary: OperationSummary;
+  model: PortfolioReadModel;
+  row: OperationRow;
+}) {
+  const { operation, heldExpiry, pendingSettlement } = row;
+  const open = operation.status === "open";
+  const left = open && heldExpiry && !pendingSettlement ? await sessionsLeft(heldExpiry) : null;
+  const paper = summary.portfolio.kind === "paper";
+
+  return (
+    <div className="flex flex-col gap-3">
+      <PageHeader
+        overline={
+          <Link href={portfolioHref(summary.portfolio)} className={standaloneLink}>
+            {paper ? summary.portfolio.name : shellStrings.destinations.portfolio}
+          </Link>
+        }
+        headline={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="font-mono uppercase">{operation.underlying}</span>
+            <span
+              className="text-muted-foreground text-[15px]"
+              style={pendingSettlement ? { color: "var(--warning)" } : undefined}
+            >
+              {pendingSettlement
+                ? t.dashboard.operations.pendingSettlement
+                : t.dashboard.operations.statuses[operation.status]}
+            </span>
+            {paper && <PaperMarker />}
+            {summary.backdated && <RetroactiveMarker />}
+          </span>
+        }
+        actions={<Actions model={model} row={row} />}
+      />
+      <ul className="flex flex-wrap gap-2" data-testid="operation-chips">
+        <li>
+          <Badge variant="outline">{labels.opened(session(operation.openedAt))}</Badge>
+        </li>
+        {operation.expiry && (
+          <li>
+            <Badge variant="outline">
+              {labels.expires(session(operation.expiry))}
+              {left !== null && ` · ${t.roll.agenda.sessionsToExpiry(left)}`}
+            </Badge>
+          </li>
+        )}
+        {operation.closedAt && (
+          <li>
+            <Badge variant="outline">{labels.closed(session(operation.closedAt))}</Badge>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function legType(leg: OperationLegView): string {
+  return t.dashboard.positions[leg.role];
+}
+
+function LegsTable({ legs }: { legs: OperationLegView[] }) {
+  return (
+    <Table stacked aria-label={labels.legs}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{columns.side}</TableHead>
+          <TableHead className="text-right">{columns.quantity}</TableHead>
+          <TableHead>{columns.instrument}</TableHead>
+          <TableHead>{columns.type}</TableHead>
+          <TableHead className="text-right">{columns.strike}</TableHead>
+          <TableHead>{columns.expiry}</TableHead>
+          <TableHead className="text-right">{columns.entryPrice}</TableHead>
+          <TableHead className="text-right">{columns.price}</TableHead>
+          <TableHead className="text-right">{columns.delta}</TableHead>
+          <TableHead className="text-right">{columns.impliedVolatility}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {legs.map((leg) => (
+          <TableRow key={leg.ticker}>
+            <TableCell
+              data-label={columns.side}
+              style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}
+            >
+              {leg.side === "buy" ? t.dashboard.fills.buy : t.dashboard.fills.sell}
+            </TableCell>
+            <TableCell data-label={columns.quantity} className="text-right font-mono tabular-nums">
+              {formatQuantity(leg.quantity)}
+            </TableCell>
+            <TableCell data-stack="title" className="font-mono uppercase">
+              {leg.ticker}
+            </TableCell>
+            <TableCell data-label={columns.type} className="text-muted-foreground text-[12px]">
+              {legType(leg)}
+            </TableCell>
+            <TableCell data-label={columns.strike} className="text-right font-mono tabular-nums">
+              {leg.strike === null ? "—" : formatDecimal(leg.strike)}
+            </TableCell>
+            <TableCell data-label={columns.expiry} className="font-mono tabular-nums">
+              {leg.expiry === null ? "—" : session(leg.expiry)}
+            </TableCell>
+            <TableCell
+              data-label={columns.entryPrice}
+              className="text-right font-mono tabular-nums"
+            >
+              {formatDecimal(leg.entryPrice)}
+            </TableCell>
+            <TableCell data-label={columns.price} className="text-right font-mono tabular-nums">
+              <PriceCell price={leg.price} stale={leg.stale} fairValue={leg.fairValue} />
+            </TableCell>
+            <TableCell data-label={columns.delta} className="text-right font-mono tabular-nums">
+              {leg.delta === null ? "—" : formatDecimal(leg.delta, 4)}
+            </TableCell>
+            <TableCell
+              data-label={columns.impliedVolatility}
+              className="text-right font-mono tabular-nums"
+            >
+              {leg.impliedVolatility === null ? "—" : formatPercent(leg.impliedVolatility)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function Payoff({ row }: { row: OperationRow }) {
+  const { entryPayoff, operation } = row;
+  return (
+    <Panel title={labels.payoff} subtitle={t.dashboard.openPayoffs.subtitle}>
+      <div className="@container" data-testid="operation-payoff">
+        {entryPayoff.kind === "priced" ? (
+          <OperationPayoff underlying={operation.underlying} pricing={entryPayoff.pricing} />
+        ) : (
+          <UnchartedPayoffs
+            tickers={[operation.underlying]}
+            reason={t.dashboard.openPayoffs[entryPayoff.kind]}
+          />
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
+  const pending = model.pendingSettlements.find(
+    (candidate) => candidate.operation.id === row.operation.id,
+  );
+  if (!pending) return null;
+  const { settlements } = t.dashboard;
+  const paper = model.portfolio.kind === "paper";
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-[13px]"
+      style={{ borderColor: "var(--warning)" }}
+    >
+      <p>
+        {settlements.title}: {settlements.expiredOn}{" "}
+        <span className="font-mono tabular-nums">
+          {pending.state.expiry && session(pending.state.expiry)}
+        </span>
+        . {settlements.subtitle}
+      </p>
+      {model.portfolio.archivedAt ? null : pending.proposal && pending.closingQuantities ? (
+        <SettlementDialog
+          portfolioId={model.portfolio.id}
+          operationId={row.operation.id}
+          underlying={row.operation.underlying}
+          expiry={session(pending.proposal.expiry)}
+          underlyingClose={pending.proposal.underlyingClose}
+          legs={settlementLegs(pending, paper)}
+        />
+      ) : (
+        <p style={{ color: "var(--warning)" }}>
+          {pending.proposal ? settlements.factorError : settlements.proposalError}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function tone(value: Centavos | null): string | undefined {
+  if (value === null || value === 0) return undefined;
+  return value > 0 ? "var(--up)" : "var(--down)";
+}
+
+function Result({ row }: { row: OperationRow }) {
+  const open = row.operation.status === "open";
+  const value = open ? (row.valuation?.unrealizedPnl ?? null) : row.realized;
+  return (
+    <Panel title={labels.result}>
+      <div className="flex flex-col gap-1" data-testid="operation-result">
+        <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">
+          {open ? labels.unrealized : labels.realized}
+        </p>
+        <p className="font-mono text-[18px] tabular-nums" style={{ color: tone(value) }}>
+          {signedMoney(value)}
+        </p>
+        {!open && value === null && (
+          <p className="text-muted-foreground text-[12px]">{labels.stillHeld}</p>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+export function OperationDetail({ model, row }: { model: PortfolioReadModel; row: OperationRow }) {
+  const { operation, state, valuation, pendingSettlement } = row;
+  const open = operation.status === "open";
+  const legs = open ? operationLegViews(row) : [];
+  const fills = fillRows(
+    model,
+    model.fills.filter((fill) => fill.operationId === operation.id),
+  );
+  const rolled =
+    operation.rolledFromOperationId !== null ||
+    model.operations.some((other) => other.operation.rolledFromOperationId === operation.id);
+  const notes = valuation ? operationNotes(valuation) : [];
+
+  return (
+    <div className="@container flex flex-col gap-[14px]">
+      <Settlement model={model} row={row} />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[14px] @min-[64rem]:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="flex min-w-0 flex-col gap-[14px]">
+          {legs.length > 0 && (
+            <Panel title={labels.legs}>
+              <LegsTable legs={legs} />
+              {row.entryPayoff.kind === "adjusted" && (
+                <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
+              )}
+            </Panel>
+          )}
+          {open && !pendingSettlement && state && <Payoff row={row} />}
+          <Panel title={t.dashboard.fills.title}>
+            <FillsPanel
+              portfolioId={model.portfolio.id}
+              fills={fills}
+              openOperations={[]}
+              readOnly
+              embedded
+            />
+          </Panel>
+          {rolled && <RollChainHistory operationId={operation.id} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-[14px]">
+          <Result row={row} />
+          {valuation && (
+            <Panel title={labels.greeks}>
+              <GreeksPanel greeks={valuation.pricing.greeks} />
+            </Panel>
+          )}
+          {notes.length > 0 && (
+            <ul className="flex flex-col gap-1">
+              {notes.map((note) => (
+                <li key={note} className="text-muted-foreground text-[12px]">
+                  {note}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

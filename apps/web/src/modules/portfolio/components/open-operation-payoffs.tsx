@@ -1,6 +1,7 @@
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 import type { OperationPricing } from "@fetha/engine";
 
+import { cn } from "@/lib/utils";
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
@@ -54,7 +55,7 @@ function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Uncharted({ tickers, reason }: { tickers: string[]; reason: string }) {
+export function UnchartedPayoffs({ tickers, reason }: { tickers: string[]; reason: string }) {
   if (tickers.length === 0) return null;
   return (
     <p className="text-muted-foreground mt-3 text-[12px]">
@@ -71,13 +72,69 @@ function moneyOrUnbounded(value: OperationPricing["maxGain"]): string {
   return value === "unbounded" ? labels.unbounded : formatBRL(value);
 }
 
+// The figures and chart of one operation at expiry, shared by the Carteira's cards and the
+// operation page. `wide` lets a card alone in its row put the figures beside the chart.
+export function OperationPayoff({
+  underlying,
+  pricing,
+  wide = false,
+}: {
+  underlying: string;
+  pricing: OperationPricing;
+  wide?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-3",
+        wide &&
+          "@min-[56rem]:grid @min-[56rem]:grid-cols-[12rem_minmax(0,1fr)] @min-[56rem]:items-start @min-[56rem]:gap-x-6",
+      )}
+    >
+      <dl
+        className={cn(
+          "grid grid-cols-2 gap-x-4 gap-y-2 @min-[24rem]:grid-cols-3",
+          wide && "@min-[56rem]:grid-cols-1",
+        )}
+      >
+        <Figure label={labels.maxGain} value={moneyOrUnbounded(pricing.maxGain)} />
+        <Figure label={labels.maxLoss} value={moneyOrUnbounded(pricing.maxLoss)} />
+        <Figure
+          label={labels.breakEvens}
+          value={
+            pricing.breakEvens.length > 0
+              ? pricing.breakEvens.map((value) => priceText(underlying, value)).join(" / ")
+              : "—"
+          }
+        />
+      </dl>
+      <PayoffChart
+        points={pricing.payoff}
+        spot={pricing.spot}
+        breakEvens={pricing.breakEvens}
+        maxGain={pricing.maxGain}
+        maxLoss={pricing.maxLoss}
+        spotLabel={labels.spot(priceText(underlying, pricing.spot))}
+        framed
+      />
+    </div>
+  );
+}
+
+// One card spans the panel, two share it, more wrap as the panel widens.
+function cardColumns(count: number): string {
+  if (count === 1) return "";
+  if (count === 2) return "@min-[56rem]:grid-cols-2";
+  return "@min-[56rem]:grid-cols-2 @min-[96rem]:grid-cols-3";
+}
+
 export function OpenOperationPayoffsPanel({ operations }: { operations: readonly OperationRow[] }) {
   const { charted, adjusted, unpriced } = openOperationPayoffs(operations);
   if (charted.length === 0 && adjusted.length === 0 && unpriced.length === 0) return null;
   return (
     <Panel title={labels.title} subtitle={labels.subtitle}>
       <div className="@container" data-testid="open-operation-payoffs">
-        <div className="grid grid-cols-1 gap-[14px] @min-[56rem]:grid-cols-2 @min-[96rem]:grid-cols-3">
+        <div className={cn("grid grid-cols-1 gap-[14px]", cardColumns(charted.length))}>
           {charted.map(({ id, underlying, openedAt, pricing }) => (
             <article
               key={id}
@@ -93,32 +150,16 @@ export function OpenOperationPayoffsPanel({ operations }: { operations: readonly
                   {labels.opened(formatDate(sessionDateToDisplayDate(openedAt)))}
                 </span>
               </header>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 @min-[24rem]:grid-cols-3">
-                <Figure label={labels.maxGain} value={moneyOrUnbounded(pricing.maxGain)} />
-                <Figure label={labels.maxLoss} value={moneyOrUnbounded(pricing.maxLoss)} />
-                <Figure
-                  label={labels.breakEvens}
-                  value={
-                    pricing.breakEvens.length > 0
-                      ? pricing.breakEvens.map((value) => priceText(underlying, value)).join(" / ")
-                      : "—"
-                  }
-                />
-              </dl>
-              <PayoffChart
-                points={pricing.payoff}
-                spot={pricing.spot}
-                breakEvens={pricing.breakEvens}
-                maxGain={pricing.maxGain}
-                maxLoss={pricing.maxLoss}
-                spotLabel={labels.spot(priceText(underlying, pricing.spot))}
-                framed
+              <OperationPayoff
+                underlying={underlying}
+                pricing={pricing}
+                wide={charted.length === 1}
               />
             </article>
           ))}
         </div>
-        <Uncharted tickers={adjusted} reason={labels.adjusted} />
-        <Uncharted tickers={unpriced} reason={labels.unpriced} />
+        <UnchartedPayoffs tickers={adjusted} reason={labels.adjusted} />
+        <UnchartedPayoffs tickers={unpriced} reason={labels.unpriced} />
       </div>
     </Panel>
   );
