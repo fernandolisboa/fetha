@@ -23,6 +23,13 @@ describe("riskProfileSchema", () => {
     ]);
   });
 
+  it.each(fractionLimits)("bounds how many decimals %s can carry", (limit) => {
+    const withFraction = (fraction: string) =>
+      riskProfileSchema.safeParse({ ...profile, limits: { ...profile.limits, [limit]: fraction } });
+    expect(withFraction("0.0234567891").success).toBe(true);
+    expect(withFraction("0.02345678912").success).toBe(false);
+  });
+
   it.each(riskLimits)("requires %s", (limit) => {
     const withoutLimit = Object.fromEntries(
       Object.entries(profile.limits).filter(([key]) => key !== limit),

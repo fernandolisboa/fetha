@@ -88,11 +88,7 @@ export function RiskProfileForm({ current }: { current: RiskProfile | null }) {
           if (result.status === "ok") {
             setSaved(true);
           } else {
-            setError(
-              result.error === "rate_limited"
-                ? t.riskProfileForm.errors.rateLimited
-                : t.riskProfileForm.errors.invalid,
-            );
+            setError(t.riskProfileForm.errors[result.error]);
           }
         })
         .catch(() => {

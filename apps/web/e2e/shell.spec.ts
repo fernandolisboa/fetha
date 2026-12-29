@@ -664,6 +664,13 @@ test("a capital typed with a decimal point is refused, and one typed with R$ is 
   await save.click();
   await expect(page.getByText("Perfil de risco salvo.")).toBeVisible();
   await expect(rail.getByText("R$ 50.000,00")).toBeVisible();
+
+  const tooMany = page.getByText("Você salvou muitas vezes seguidas.");
+  await expect(async () => {
+    await save.click();
+    await expect(tooMany).toBeVisible({ timeout: 250 });
+  }).toPass({ intervals: [0], timeout: 40_000 });
+  await expect(page.getByText("Perfil de risco salvo.")).toHaveCount(0);
 });
 
 test("PWA manifest and service worker are served", async ({ request, baseURL }) => {
