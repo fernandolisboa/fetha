@@ -44,6 +44,7 @@ const en = {
     },
     orders: {
       title: "Orders",
+      side: "Side",
       instrument: "Instrument",
       quantity: "Quantity",
       limitPrice: "Unit limit price",
@@ -195,6 +196,7 @@ const ptBR = {
     },
     orders: {
       title: "Ordens",
+      side: "Lado",
       instrument: "Instrumento",
       quantity: "Quantidade",
       limitPrice: "Preço limite por unidade",

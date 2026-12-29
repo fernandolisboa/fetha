@@ -7,18 +7,9 @@ import type { OperationPricing } from "@fetha/engine";
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { ErrorNotice } from "@/components/error-notice";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
-import { formatQuantity } from "@/lib/format/quantity";
 import { exitText } from "@/modules/recipes/client";
 import { PayoffChart, RiskNotice, type PayoffStrikeHandle } from "@/modules/portfolio/client";
 
@@ -51,7 +42,8 @@ import {
 } from "../rank-edit";
 import { t } from "../strings";
 import { optionLegsOf } from "../template-legs";
-import { InstrumentCell, legTotalCentavos, riskUsedText, StatBlock } from "./plan-parts";
+import { PlanOrdersTable } from "./plan-orders-table";
+import { riskUsedText, StatBlock } from "./plan-parts";
 import { SavePlanButton } from "./save-plan-button";
 
 type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
@@ -370,50 +362,7 @@ export function PlanAdjuster({
 
       <section className="flex flex-col gap-3">
         <h2 className="text-[13px] font-medium">{t.screen.orders.title}</h2>
-        <Table stacked>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t.screen.orders.instrument}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.quantity}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.limitPrice}</TableHead>
-              <TableHead className="text-right">{t.screen.orders.total}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {plan.legs.map(({ leg, limitPrice }, index) => (
-              <TableRow key={index}>
-                <TableCell
-                  data-stack="title"
-                  className="font-medium"
-                  style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}
-                >
-                  {leg.side === "buy" ? t.screen.orders.buy : t.screen.orders.sell}
-                </TableCell>
-                <TableCell data-label={t.screen.orders.instrument} data-stack="full">
-                  <InstrumentCell leg={leg} series={current.seriesByTicker[leg.ticker]} />
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.quantity}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatQuantity(leg.quantity)}
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.limitPrice}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatPriceBRL(limitPrice)}
-                </TableCell>
-                <TableCell
-                  data-label={t.screen.orders.total}
-                  className="text-right font-mono tabular-nums"
-                >
-                  {formatBRL(legTotalCentavos(limitPrice, leg.quantity))}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <PlanOrdersTable legs={plan.legs} seriesByTicker={current.seriesByTicker} />
       </section>
 
       <section className="flex flex-col gap-3">
