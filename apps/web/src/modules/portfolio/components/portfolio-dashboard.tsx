@@ -19,7 +19,7 @@ import { formatQuantity } from "@/lib/format/quantity";
 import { Panel } from "@/modules/shell";
 
 import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
-import { operationResultCentavos } from "../realized-result";
+import { isClosureUnproven, operationResultCentavos } from "../realized-result";
 import { t } from "../strings";
 
 import { DistributionsPanel } from "./distributions-panel";
@@ -40,6 +40,20 @@ const labels = t.dashboard;
 
 export function corporateActionNotice(skipped: boolean | null | undefined): string | null {
   return skipped ? labels.operations.corporateActionNotNormalized : null;
+}
+
+export function operationNotice(row: Parameters<typeof isClosureUnproven>[0]): string | null {
+  if (row.realized?.kind === "still_open") return labels.operations.closedButStillOpen;
+  return corporateActionNotice(
+    row.state?.corporateActionNormalizationSkipped === true ||
+      row.realized?.kind === "not_adjusted" ||
+      isClosureUnproven(row),
+  );
+}
+
+export function operationStatusLabel(row: Parameters<typeof isClosureUnproven>[0]): string {
+  const { statuses } = labels.operations;
+  return isClosureUnproven(row) ? statuses.notAdjusted : statuses[row.operation.status];
 }
 
 function instrumentType(row: PositionRow): string {
@@ -255,7 +269,7 @@ function OperationsTable({
       {model.operations.map((row) => {
         const { operation, state, pendingSettlement } = row;
         const result = operationResultCentavos(row);
-        const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
+        const notice = operationNotice(row);
         const actionable = isActionable(row);
         // The actions take a line of their own: as a column they stacked one per line once
         // the chat panel narrowed the page.
@@ -297,7 +311,7 @@ function OperationsTable({
                     {labels.operations.pendingSettlement}
                   </span>
                 ) : (
-                  labels.operations.statuses[operation.status]
+                  operationStatusLabel(row)
                 )}
               </TableCell>
               <TableCell data-label={labels.operations.opened} className="font-mono tabular-nums">

@@ -4,7 +4,7 @@ import type { CorporateActionFactor, Operation, OperationLeg } from "@fetha/engi
 import type { OptionSeriesFacts } from "@/modules/market-data";
 
 import { holdingKey, operationLegs, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForOperationBasis } from "./corporate-action-basis";
+import { netsToZeroOnEachBasis, normalizeFillsForOperationBasis } from "./corporate-action-basis";
 import type { OperationStatus } from "./schema";
 
 export type SeriesFacts = OptionSeriesFacts;
@@ -32,7 +32,7 @@ export type OperationPlan =
   { ok: true; state: OperationState } | { ok: false; reason: GroupRefusal };
 
 // ADR-0021 item 4: one underlying, one shared expiry (ADR-0014 Q43), every
-// option series known; open while any leg is non-zero.
+// option series known; closed only when no leg is left and the fills prove it (#529).
 export function planOperation(
   fills: readonly LedgerFill[],
   series: SeriesByHolding,
@@ -75,18 +75,16 @@ export function planOperation(
   // the operation's own `openedAt` basis before it is netted into legs, so a fill entered
   // post-split nets correctly against one entered pre-split; the engine's own forward rebase
   // (ADR-0014 Q51) then reproduces the real, current quantity from that nominal basis.
-  const normalized = normalizeFillsForOperationBasis(
-    fills,
-    openedAt,
-    corporateActionsByUnderlying.get(underlying) ?? [],
-  );
+  const factors = corporateActionsByUnderlying.get(underlying) ?? [];
+  const normalized = normalizeFillsForOperationBasis(fills, openedAt, factors);
   const legs =
     operationLegs(normalized.fills, (holding) =>
       holding.expiry
         ? (series.get(holdingKey(holding.ticker, holding.expiry))?.right ?? null)
         : null,
     ) ?? [];
-  const open = legs.length > 0;
+  const open =
+    legs.length > 0 || (normalized.skipped && !netsToZeroOnEachBasis(fills, openedAt, factors));
   return {
     ok: true,
     state: {

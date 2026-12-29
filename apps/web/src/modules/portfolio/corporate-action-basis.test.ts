@@ -5,6 +5,7 @@ import type { CorporateActionFactor } from "@fetha/engine";
 import type { LedgerFill } from "./bookkeeping";
 import {
   factorsVisibleAt,
+  netsToZeroOnEachBasis,
   normalizeFillsForHoldingsBasis,
   normalizeFillsForOperationBasis,
   splitFactorProduct,
@@ -344,5 +345,35 @@ describe("factorsVisibleAt (docs/adr/0092 'Point in time')", () => {
     );
     expect(visible.get("PETR4")).toEqual([early]);
     expect(visible.get("VALE3")).toEqual([]);
+  });
+});
+
+describe("netsToZeroOnEachBasis (#529)", () => {
+  const bonus = [split("2026-09-15", "0.90909091")];
+  const round = (bought: string, sold: string) => [
+    fill({ session: bought }),
+    fill({ side: "sell", session: sold }),
+  ];
+
+  it("is true for a round trip on one side of the ex-date", () => {
+    expect(netsToZeroOnEachBasis(round("2026-09-01", "2026-09-02"), "2026-09-01", bonus)).toBe(
+      true,
+    );
+    expect(netsToZeroOnEachBasis(round("2026-09-15", "2026-09-16"), "2026-09-01", bonus)).toBe(
+      true,
+    );
+  });
+
+  it("is false for equal quantities on two sides of the ex-date", () => {
+    expect(netsToZeroOnEachBasis(round("2026-09-01", "2026-09-15"), "2026-09-01", bonus)).toBe(
+      false,
+    );
+  });
+
+  it("never reads the factor, so a corrupt one cannot throw", () => {
+    const corrupt = [split("2026-09-15", "not-a-number")];
+    expect(netsToZeroOnEachBasis(round("2026-09-01", "2026-09-02"), "2026-09-01", corrupt)).toBe(
+      true,
+    );
   });
 });

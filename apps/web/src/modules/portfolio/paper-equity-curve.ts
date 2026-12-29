@@ -171,7 +171,7 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       const own = fills.filter((fill) => fill.operationId === record.id);
       if (own.length === 0) continue;
       const plan = planOperation(own, series, factors);
-      if (!plan.ok || plan.state.status !== "open") continue;
+      if (!plan.ok || plan.state.status !== "open" || plan.state.legs.length === 0) continue;
       const { state } = plan;
       const openOption = state.legs.some((leg) => leg.role !== "stock");
       if (openOption && state.expiry && isExpired(state.expiry)) continue;

@@ -83,6 +83,23 @@ function rebaseFillBackward<T extends LedgerFill>(fill: T, factor: Decimal): T |
   return rebasedFill(fill, new Decimal(fill.quantity).mul(factor), price.div(factor));
 }
 
+// Recorded quantities compare only between fills with the same ex-dates behind them, so this
+// proves a flat position without trusting any factor's value.
+export function netsToZeroOnEachBasis(
+  fills: readonly LedgerFill[],
+  openedAt: SessionDate,
+  factors: readonly CorporateActionFactor[],
+): boolean {
+  const net = new Map<string, number>();
+  for (const fill of fills) {
+    const epoch = factors.filter((f) => f.exDate > openedAt && f.exDate <= fill.session).length;
+    const key = `${holdingKey(fill.ticker, fill.expiry)}|${String(epoch)}`;
+    const signed = fill.side === "buy" ? fill.quantity : -fill.quantity;
+    net.set(key, (net.get(key) ?? 0) + signed);
+  }
+  return [...net.values()].every((quantity) => quantity === 0);
+}
+
 // #271: "each fill is recorded as the broker showed it on its own date." A fill dated after an
 // ex-date later than `openedAt` is already on the post-split basis; converting it back by the
 // inverse of the engine's own factor puts every fill of the group on one nominal basis before

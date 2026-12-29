@@ -31,8 +31,9 @@ export async function heldOperationSlots(
   const held = new Map(
     model.operations
       .filter(
-        ({ operation, pendingSettlement }) =>
+        ({ operation, state, pendingSettlement }) =>
           operation.status === "open" &&
+          state?.legs.length !== 0 &&
           !pendingSettlement &&
           (only === undefined || operation.id === only),
       )

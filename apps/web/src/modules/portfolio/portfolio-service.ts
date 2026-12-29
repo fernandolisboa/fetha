@@ -82,6 +82,7 @@ import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { legSeriesOf } from "./operation-legs";
+import { coveringShares, type CoveringShares } from "./covering-shares";
 import { realizedResultOf, type RealizedResult } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
@@ -117,6 +118,7 @@ export interface OperationRow {
   legSeries: Record<string, SeriesFacts>;
   // Null while the operation is open or has no fills.
   realized: RealizedResult | null;
+  coveringShares: CoveringShares;
 }
 
 export interface ExpiredHolding {
@@ -193,7 +195,8 @@ async function expiredBy(
 
 // The open operations `maxOpenOperations` counts, the same set the dashboard
 // marks: one whose expiry session has closed is pending settlement, not open
-// risk (ADR-0021 item 5). `excludeOperationId` leaves a held operation being
+// risk (ADR-0021 item 5). One left open with no legs counts on purpose: its
+// options may still be open (#529). `excludeOperationId` leaves a held operation being
 // re-priced out of its own count: `priceOperation` already adds the priced
 // operation on top of this count (packages/engine/src/internal/price-operation.ts),
 // so counting it twice would reach a false `maxOpenOperations` breach.
@@ -401,6 +404,7 @@ export async function loadPortfolio(
     }));
 
   const liveOperations: { record: OperationRecord; state: OperationState }[] = [];
+  const entryPayoffs = new Map<string, EntryPayoff>();
   const pendingSettlements: PendingSettlement[] = [];
   const stateById = new Map<string, OperationState | null>();
   for (const operation of operations) {
@@ -409,6 +413,12 @@ export async function loadPortfolio(
       operation.status === "open" ? stateOf(operationFills, series, corporateActions) : null;
     stateById.set(operation.id, state);
     if (!state) {
+      continue;
+    }
+    if (state.legs.length === 0) {
+      // Never sent to the engine. Only a corporate action leaves an open operation without legs,
+      // so the payoff must not say market data is missing.
+      entryPayoffs.set(operation.id, { kind: "adjusted" });
       continue;
     }
     const openOption = state.legs.some((leg) => leg.role !== "stock");
@@ -484,7 +494,6 @@ export async function loadPortfolio(
   let valuation: Result<PortfolioValuation> | null = null;
   let greeks: Greeks | null = null;
   const fairValues = new Map<string, LegValuation["fairValue"]>();
-  const entryPayoffs = new Map<string, EntryPayoff>();
   let seriesInView: MarketView["optionSeries"] = [];
   if (underlyings.length > 0) {
     const view = await buildPortfolioMarketView(db, underlyings, at);
@@ -558,6 +567,10 @@ export async function loadPortfolio(
     expiredHoldings,
     operations: operations.map((operation) => {
       const state = stateById.get(operation.id) ?? null;
+      const operationFills = fills.filter((fill) => fill.operationId === operation.id);
+      const factors = corporateActions.get(operation.underlying) ?? [];
+      const realized =
+        operation.status === "open" ? null : realizedResultOf(operationFills, operation, factors);
       const inForce = seriesFactsOf(
         (state?.legs ?? []).map((leg) => ({ leg })),
         seriesInView,
@@ -580,14 +593,19 @@ export async function loadPortfolio(
             return facts ? [[leg.ticker, facts]] : [];
           }),
         ),
-        realized:
-          operation.status === "open"
-            ? null
-            : realizedResultOf(
-                fills.filter((fill) => fill.operationId === operation.id),
-                operation.openedAt,
-                corporateActions.get(operation.underlying),
-              ),
+        realized,
+        coveringShares: coveringShares({
+          operation,
+          fills: operationFills,
+          // A closed row carries no state; only its cover needs the plan.
+          state:
+            operation.status === "closed"
+              ? stateOf(operationFills, series, corporateActions)
+              : state,
+          asOf,
+          factors,
+          expired,
+        }),
       };
     }),
     pendingSettlements,
