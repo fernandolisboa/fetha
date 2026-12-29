@@ -237,18 +237,32 @@ const metrics = {
 const session = "2026-10-09" as never;
 
 describe("cited facts of every fact builder", () => {
+  it("words a signal, with its readings and pricing", () => {
+    assertWorded(
+      signalFacts({
+        session,
+        kind: "entry",
+        ticker: "PETR4",
+        timeframe: "D1",
+        indicators: readings,
+        rule: null,
+        proposal: { legs: [], pricing },
+      }),
+    );
+  });
+
   it("words a signal, for every rule of every definition", () => {
     for (const [index, definition] of definitions.entries()) {
-      for (const rule of [...definition.exit, ...definition.adjustments, null]) {
+      for (const rule of [...definition.exit, ...definition.adjustments]) {
         assertWorded(
           signalFacts({
             session,
             kind: signalKinds[index % signalKinds.length] ?? "entry",
             ticker: "PETR4",
             timeframe: timeframes[index % timeframes.length] ?? "D1",
-            indicators: readings,
+            indicators: [],
             rule,
-            proposal: { legs: [], pricing },
+            proposal: null,
           }),
         );
       }
