@@ -26,7 +26,7 @@ async function waitOutRateLimit(page: Page, waitMs: number): Promise<void> {
   await page.waitForTimeout(waitMs);
 }
 
-async function throttleSignUp(): Promise<void> {
+export async function throttleSignUp(): Promise<void> {
   const now = Date.now();
   if (now - windowStartedAt >= RATE_LIMIT_WINDOW_MS) {
     signUpsInWindow = 0;
@@ -72,11 +72,8 @@ export interface SignUpFields {
 // The module-level throttle state above only holds across sign-ups within a
 // single worker process; Playwright restarts the worker after a failed test,
 // which loses it. This owns the whole /cadastro submission as the backstop:
-// on a rate-limited or a terms-not-accepted response, the Server Action
-// re-renders the form with empty text inputs and checkboxes that report
-// `isChecked() === true` even though nothing was submitted, so a retry
-// re-navigates to /cadastro and re-fills and re-checks everything rather
-// than trusting the DOM state or just re-clicking submit.
+// on a rate-limited or a refused response, a retry re-navigates to /cadastro
+// and fills everything again, since the restarted worker's page may be gone.
 const SIGN_UP_MAX_ATTEMPTS = 3;
 
 export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
@@ -90,10 +87,7 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
   });
   const createAccountButton = page.getByRole("button", { name: "Criar conta" });
   const rateLimitedAlert = page.getByText("Muitas tentativas seguidas", { exact: false });
-  const termsAlert = page.getByText(
-    "Você precisa aceitar os termos de uso e a política de privacidade.",
-    { exact: false },
-  );
+  const refusedAlert = page.getByText("Confira os campos destacados abaixo.");
 
   const fillForm = async (): Promise<void> => {
     await page.goto("/cadastro");
@@ -109,7 +103,7 @@ export async function signUp(page: Page, fields: SignUpFields): Promise<void> {
     await createAccountButton.click();
     await waitForUrlOrAlert(page, (url) => /\/verificar-email\?email=/.test(url.href), [
       rateLimitedAlert,
-      termsAlert,
+      refusedAlert,
     ]);
     if (!page.url().includes("/cadastro")) {
       break;
