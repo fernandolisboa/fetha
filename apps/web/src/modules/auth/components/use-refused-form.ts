@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { ActionState } from "../action-state";
 
@@ -6,6 +6,10 @@ import type { ActionState } from "../action-state";
 export function useRefusedForm(state: ActionState) {
   const formRef = useRef<HTMLFormElement>(null);
   const refused = state.status === "error" ? state : undefined;
+  const [seen, setSeen] = useState({ state, refusals: 0 });
+  if (seen.state !== state) {
+    setSeen({ state, refusals: seen.refusals + (refused ? 1 : 0) });
+  }
 
   useEffect(() => {
     if (state.status === "error" && state.fieldErrors) {
@@ -13,5 +17,10 @@ export function useRefusedForm(state: ActionState) {
     }
   }, [state]);
 
-  return { formRef, fieldErrors: refused?.fieldErrors ?? {}, values: refused?.values ?? {} };
+  return {
+    formRef,
+    refusals: seen.refusals,
+    fieldErrors: refused?.fieldErrors ?? {},
+    values: refused?.values ?? {},
+  };
 }

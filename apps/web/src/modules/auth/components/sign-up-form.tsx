@@ -15,7 +15,7 @@ import { t } from "../strings";
 
 export function SignUpForm() {
   const [state, formAction, isPending] = useActionState(signUpAction, initialActionState);
-  const { formRef, fieldErrors, values } = useRefusedForm(state);
+  const { formRef, refusals, fieldErrors, values } = useRefusedForm(state);
 
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
@@ -48,6 +48,7 @@ export function SignUpForm() {
         href="/termos"
         linkText={t.terms.title}
         error={fieldErrors.termsAccepted}
+        refusals={refusals}
       />
 
       <ConsentCheckbox
@@ -56,6 +57,7 @@ export function SignUpForm() {
         href="/privacidade"
         linkText={t.privacy.title}
         error={fieldErrors.privacyAccepted}
+        refusals={refusals}
       />
 
       <Button type="submit" disabled={isPending}>

@@ -14,7 +14,7 @@ import { t } from "../strings";
 
 export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
   const [state, formAction, isPending] = useActionState(acceptTermsAction, initialActionState);
-  const { formRef, fieldErrors, values } = useRefusedForm(state);
+  const { formRef, refusals, fieldErrors, values } = useRefusedForm(state);
   const labels = t.acceptTerms;
 
   return (
@@ -41,6 +41,7 @@ export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
         href="/termos"
         linkText={t.terms.title}
         error={fieldErrors.termsAccepted}
+        refusals={refusals}
       />
 
       <ConsentCheckbox
@@ -49,6 +50,7 @@ export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
         href="/privacidade"
         linkText={t.privacy.title}
         error={fieldErrors.privacyAccepted}
+        refusals={refusals}
       />
 
       <Button type="submit" disabled={isPending}>

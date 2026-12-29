@@ -14,12 +14,14 @@ export function ConsentCheckbox({
   href,
   linkText,
   error,
+  refusals,
 }: {
   name: string;
   label: string;
   href: string;
   linkText: string;
   error: string | undefined;
+  refusals: number;
 }) {
   const [checked, setChecked] = useState(false);
   const errorId = `${name}-error`;
@@ -27,9 +29,11 @@ export function ConsentCheckbox({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-start gap-2">
-        {/* React resets the form after an action and this checkbox keeps its own
-            state, so what is submitted is rendered from that same state. */}
+        {/* React resets the form after an action: what is submitted is rendered
+            from `checked`, and a remount per refusal keeps the reset from
+            unticking Base UI's own input under it. */}
         <Checkbox
+          key={refusals}
           id={name}
           checked={checked}
           onCheckedChange={(next) => {
