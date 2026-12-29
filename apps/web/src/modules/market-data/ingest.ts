@@ -23,6 +23,7 @@ import {
 import {
   deleteUnlistedTradingSessions,
   sessionByDate,
+  sessionBefore,
   sessionClosesFrom,
   sessionsFrom,
   upsertTradingSessions,
@@ -712,7 +713,10 @@ export async function ingest(db: Database, options: IngestOptions = {}): Promise
       if (from > session) {
         continue;
       }
-      const sessions = await sessionsFrom(db, from);
+      // Bacen publishes on bank days B3 stays closed (12-24, 12-31): such a point precedes every
+      // session after `from`, so coverage starts at the session before it (docs/adr/0017).
+      const previous = await sessionBefore(db, from);
+      const sessions = await sessionsFrom(db, previous?.date ?? from);
       try {
         const points = await fetchSgsSeries(series, from, session, sessions, fetchImpl);
         total += await upsertMacroPoints(db, points);
