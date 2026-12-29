@@ -1,14 +1,39 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
+import { isServerAction } from "./support";
 
 // Runs in CI (and by hand) whenever E2E_SECRET is set; see apps/web/e2e/README.md.
 const e2eSecret = process.env.E2E_SECRET;
 
 test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the learning flow.");
 
+// `page.route` does not see a request a service worker takes.
+test.use({ serviceWorkers: "block" });
+
 interface LessonQuizAnswers {
   answers: { questionId: string; correctOptionId: string; correctOptionText: string }[];
+}
+
+async function answerFirstLessonQuiz(page: Page): Promise<Locator[]> {
+  const answersLookup = await page.request.get(
+    "/api/e2e/lesson-quiz-answers?lesson=what-is-an-option",
+    { headers: { "x-e2e-secret": e2eSecret ?? "" } },
+  );
+  expect(answersLookup.ok()).toBe(true);
+  const { answers } = (await answersLookup.json()) as LessonQuizAnswers;
+
+  const fieldsets = page.locator("fieldset");
+  await expect(fieldsets).toHaveCount(answers.length);
+  const chosen = answers.map((answer, index) =>
+    fieldsets.nth(index).getByRole("radio", { name: answer.correctOptionText }),
+  );
+  for (const radio of chosen) {
+    await radio.click();
+  }
+  return chosen;
 }
 
 test("opens the first lesson, passes its quiz and sees the next lesson recommended", async ({
@@ -27,20 +52,7 @@ test("opens the first lesson, passes its quiz and sees the next lesson recommend
   await expect(page).toHaveURL(/\/aprender\/what-is-an-option$/);
   await expect(page.getByRole("heading", { level: 1, name: "O que é uma opção" })).toBeVisible();
 
-  const answersLookup = await page.request.get(
-    "/api/e2e/lesson-quiz-answers?lesson=what-is-an-option",
-    { headers: { "x-e2e-secret": e2eSecret ?? "" } },
-  );
-  expect(answersLookup.ok()).toBe(true);
-  const { answers } = (await answersLookup.json()) as LessonQuizAnswers;
-
-  const fieldsets = page.locator("fieldset");
-  await expect(fieldsets).toHaveCount(answers.length);
-  for (let index = 0; index < answers.length; index += 1) {
-    const answer = answers[index];
-    if (!answer) continue;
-    await fieldsets.nth(index).getByRole("radio", { name: answer.correctOptionText }).click();
-  }
+  await answerFirstLessonQuiz(page);
 
   await page.getByRole("button", { name: "Enviar respostas" }).click();
 
@@ -58,6 +70,30 @@ test("opens the first lesson, passes its quiz and sees the next lesson recommend
 
   const continueCardAfter = page.locator("section", { hasText: "Continuar" }).first();
   await expect(continueCardAfter).toContainText("Calls e puts");
+});
+
+test("a quiz that fails to send says so and keeps the answers", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/aprender/what-is-an-option");
+  const chosen = await answerFirstLessonQuiz(page);
+
+  const actions = "**/aprender/what-is-an-option*";
+  await page.route(actions, (route) => (isServerAction(route) ? route.abort() : route.fallback()));
+  const submit = page.getByRole("button", { name: "Enviar respostas" });
+  await submit.click();
+
+  await expect(page.getByText("Não foi possível enviar o quiz. Tente novamente.")).toBeVisible();
+  for (const radio of chosen) {
+    await expect(radio).toBeChecked();
+  }
+
+  await page.unroute(actions);
+  await submit.click();
+  await expect(page.getByText(/^\d+ de \d+ corretas$/)).toBeVisible();
 });
 
 test("opens the Estruturas tab and one structure's own lesson", async ({

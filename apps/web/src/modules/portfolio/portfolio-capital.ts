@@ -34,11 +34,13 @@ export function riskProfileFor(
 // for, so every figure derived from it stays an exact integer.
 export const MAX_STARTING_CASH_CENTAVOS = 100_000_000_000;
 
+export function parseDeclaredCapital(raw: string): Centavos | null {
+  const parsed = centavosSchema.positive().safeParse(parseCentavosInput(raw));
+  return parsed.success ? parsed.data : null;
+}
+
 // A paper portfolio's starting cash as the user typed it (pt-BR), for both ways one is created.
 export function parseStartingCash(raw: string): Centavos | null {
-  const parsed = centavosSchema.safeParse(parseCentavosInput(raw));
-  if (!parsed.success || parsed.data <= 0 || parsed.data > MAX_STARTING_CASH_CENTAVOS) {
-    return null;
-  }
-  return parsed.data;
+  const cash = parseDeclaredCapital(raw);
+  return cash !== null && cash <= MAX_STARTING_CASH_CENTAVOS ? cash : null;
 }

@@ -54,6 +54,10 @@ const saveInputSchema = z.strictObject({
   legs: z.array(contemplatedLegSchema).min(1).max(MAX_LEGS),
 });
 
+export type LoadChainActionResult =
+  { status: "ok"; chain: BuilderChain } | { status: "error"; error: "rate_limited" };
+
+const CHAIN_RATE_LIMIT = { windowSeconds: 10, max: 20 };
 const PRICE_RATE_LIMIT = { windowSeconds: 10, max: 30 };
 const SAVE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
@@ -86,16 +90,25 @@ async function pickerSpot(
   return comparable ? { value: candle.close, session: candle.session } : null;
 }
 
-export async function loadChainAction(underlying: string): Promise<BuilderChain> {
+export async function loadChainAction(underlying: string): Promise<LoadChainActionResult> {
   const parsed = tickerSchema.safeParse(underlying);
   if (!parsed.success) {
-    return EMPTY_CHAIN;
+    return { status: "ok", chain: EMPTY_CHAIN };
   }
   return withAuthenticatedAction(async () => {
-    await requireUser();
+    const user = await requireUser();
+    try {
+      await enforceAccountRateLimit(getDb(), user.email, "operations/chain", CHAIN_RATE_LIMIT);
+    } catch (error) {
+      if (error instanceof AccountRateLimitExceededError) {
+        return { status: "error", error: "rate_limited" };
+      }
+      throw error;
+    }
+
     const session = await currentSessionDate();
     if (!session) {
-      return EMPTY_CHAIN;
+      return { status: "ok", chain: EMPTY_CHAIN };
     }
     const db = getDb();
     const now = new Date();
@@ -104,10 +117,8 @@ export async function loadChainAction(underlying: string): Promise<BuilderChain>
       latestCandle(db, parsed.data),
       corporateActionFactorsForUnderlying(db, parsed.data),
     ]);
-    return {
-      series,
-      spot: candle ? await pickerSpot(candle, corporateActions, session, now) : null,
-    };
+    const spot = candle ? await pickerSpot(candle, corporateActions, session, now) : null;
+    return { status: "ok", chain: { series, spot } };
   });
 }
 

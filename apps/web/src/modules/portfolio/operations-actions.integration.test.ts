@@ -200,6 +200,8 @@ describe("saveOperationAction", () => {
   });
 });
 
+const EMPTY_RESULT = { status: "ok", chain: { series: [], spot: null } };
+
 describe("loadChainAction", () => {
   it("sends the underlying's last close along with its chain", async () => {
     const email = uniqueEmail("chain-spot");
@@ -207,8 +209,8 @@ describe("loadChainAction", () => {
     currentUser = await insertBareUser(email);
 
     expect(await loadChainAction("PETR4")).toEqual({
-      series: [],
-      spot: { value: "30.420000", session: "2026-09-09" },
+      status: "ok",
+      chain: { series: [], spot: { value: "30.420000", session: "2026-09-09" } },
     });
   });
 
@@ -217,7 +219,7 @@ describe("loadChainAction", () => {
     createdEmails.push(email);
     currentUser = await insertBareUser(email);
 
-    expect(await loadChainAction("ITUB4")).toEqual({ series: [], spot: null });
+    expect(await loadChainAction("ITUB4")).toEqual(EMPTY_RESULT);
   });
 
   it("withholds a close older than a corporate action, which is on the pre-event scale", async () => {
@@ -225,7 +227,7 @@ describe("loadChainAction", () => {
     createdEmails.push(email);
     currentUser = await insertBareUser(email);
 
-    expect(await loadChainAction("VALE3")).toEqual({ series: [], spot: null });
+    expect(await loadChainAction("VALE3")).toEqual(EMPTY_RESULT);
   });
 
   it("withholds a close that trails the calendar by more than the nightly ingestion lag", async () => {
@@ -233,10 +235,26 @@ describe("loadChainAction", () => {
     createdEmails.push(email);
     currentUser = await insertBareUser(email);
 
-    expect(await loadChainAction("BBAS3")).toEqual({ series: [], spot: null });
+    expect(await loadChainAction("BBAS3")).toEqual(EMPTY_RESULT);
   });
 
   it("returns an empty chain for a malformed ticker", async () => {
-    expect(await loadChainAction("not a ticker")).toEqual({ series: [], spot: null });
+    expect(await loadChainAction("not a ticker")).toEqual(EMPTY_RESULT);
+  });
+
+  it("refuses the 21st load in a row for one account, and not another account's", async () => {
+    const email = uniqueEmail("chain-limit");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+
+    for (let call = 0; call < 20; call += 1) {
+      expect((await loadChainAction("PETR4")).status).toBe("ok");
+    }
+    expect(await loadChainAction("PETR4")).toEqual({ status: "error", error: "rate_limited" });
+
+    const otherEmail = uniqueEmail("chain-limit-other");
+    createdEmails.push(otherEmail);
+    currentUser = await insertBareUser(otherEmail);
+    expect((await loadChainAction("PETR4")).status).toBe("ok");
   });
 });
