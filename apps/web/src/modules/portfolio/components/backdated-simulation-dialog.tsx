@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { parseQuantity } from "@/lib/format/quantity";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import {
   simulateBackdatedAction,
@@ -37,7 +37,7 @@ import type { FillSide } from "../schema";
 import { t } from "../strings";
 
 import { AssetPicker, type AssetSearch } from "./asset-picker";
-import { backdatedErrorText, priceSourceNote } from "./backdated-simulation";
+import { backdatedErrorText, priceSourceNote, typedBackdatedLegs } from "./backdated-simulation";
 import { RetroactiveMarker } from "./retroactive-marker";
 
 const labels = t.backdated;
@@ -94,7 +94,7 @@ function PricedLegs({ legs }: { legs: BackdatedLegResult[] }) {
 }
 
 function legSummary(leg: BackdatedLegInput): string {
-  return `${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`;
+  return `${leg.side === "buy" ? "+" : "−"}${formatQuantity(leg.quantity)} ${leg.ticker}`;
 }
 
 export function BackdatedSimulationDialog({
@@ -133,10 +133,17 @@ export function BackdatedSimulationDialog({
       const raw = data.get(name);
       return typeof raw === "string" ? raw : "";
     };
-    const legs =
-      source.kind === "legs"
-        ? source.legs
-        : [{ ticker, side, quantity: parseQuantity(value("quantity")) }];
+    let legs: BackdatedLegInput[];
+    if (source.kind === "legs") {
+      legs = source.legs;
+    } else {
+      const typed = typedBackdatedLegs(ticker, side, value("quantity"));
+      if (!typed) {
+        setError(labels.errors.invalid_quantity);
+        return;
+      }
+      legs = typed;
+    }
     const exit = value("exitSession");
     const input: SimulateBackdatedInput = {
       legs,

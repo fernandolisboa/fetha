@@ -497,7 +497,9 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
       await executeRebalanceProposalAction({
         proposalId: row.id,
         session: second,
-        fills: [{ ticker: market.first, side: "buy", quantity: 50, price: "30,10", costs: "1,00" }],
+        fills: [
+          { ticker: market.first, side: "buy", quantity: "50", price: "30,10", costs: "1,00" },
+        ],
       }),
     ).toEqual({ status: "ok", portfolioId: real.id });
     const written = await getDb().select().from(fills).where(eq(fills.portfolioId, real.id));
@@ -543,7 +545,7 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
       await executeRebalanceProposalAction({
         proposalId: row.id,
         session: second,
-        fills: [{ ticker: market.second, side: "sell", quantity: 1, price: "30,00", costs: "" }],
+        fills: [{ ticker: market.second, side: "sell", quantity: "1", price: "30,00", costs: "" }],
       }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect((await proposalRows(real.id))[0]?.status).toBe("open");
@@ -798,7 +800,7 @@ describe("tenant isolation (CLAUDE.md principle 5)", () => {
       await executeRebalanceProposalAction({
         proposalId: realProposal.id,
         session: second,
-        fills: [{ ticker: market.first, side: "buy", quantity: 1, price: "30,00", costs: "" }],
+        fills: [{ ticker: market.first, side: "buy", quantity: "1", price: "30,00", costs: "" }],
       }),
     ).toEqual({ status: "error", error: "not_found" });
     expect(await ignoreRebalanceProposalAction(paperProposal.id)).toEqual({

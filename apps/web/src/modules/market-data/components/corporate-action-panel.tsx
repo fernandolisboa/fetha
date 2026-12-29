@@ -18,6 +18,7 @@ import {
 import { ErrorNotice } from "@/components/error-notice";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { parsePtBrInteger } from "@/lib/format/parse-integer";
 
 import { recordCorporateActionFactorAction } from "../corporate-action-actions";
 import type { RecentCorporateActionFactor } from "../corporate-action-queries";
@@ -30,6 +31,7 @@ type Outcome =
   | { status: "ok"; factor: DecimalString; ratio: string }
   | { status: "forbidden" }
   | { status: "invalid_input" }
+  | { status: "invalid_quantity" }
   | { status: "not_a_trading_session" }
   | { status: "unknown_ticker" }
   | { status: "client_error" };
@@ -40,6 +42,8 @@ function errorMessage(status: Exclude<Outcome["status"], "ok">): string {
       return labels.forbidden;
     case "invalid_input":
       return labels.invalidInput;
+    case "invalid_quantity":
+      return labels.invalidQuantity;
     case "not_a_trading_session":
       return labels.notATradingSession;
     case "unknown_ticker":
@@ -59,8 +63,12 @@ export function CorporateActionPanel({ factors }: { factors: RecentCorporateActi
   const [result, setResult] = useState<Outcome | null>(null);
 
   function submit(): void {
-    const parsedBefore = Number(sharesBefore);
-    const parsedAfter = Number(sharesAfter);
+    const parsedBefore = parsePtBrInteger(sharesBefore);
+    const parsedAfter = parsePtBrInteger(sharesAfter);
+    if (parsedBefore === null || parsedAfter === null) {
+      setResult({ status: "invalid_quantity" });
+      return;
+    }
     const ratio = labels.ratio(parsedBefore, parsedAfter);
     setPending(true);
     setResult(null);
@@ -118,9 +126,7 @@ export function CorporateActionPanel({ factors }: { factors: RecentCorporateActi
           <Label htmlFor="corporate-action-shares-before">{labels.sharesBeforeLabel}</Label>
           <Input
             id="corporate-action-shares-before"
-            type="number"
-            min={1}
-            step={1}
+            inputMode="numeric"
             required
             value={sharesBefore}
             onChange={(event) => {
@@ -132,9 +138,7 @@ export function CorporateActionPanel({ factors }: { factors: RecentCorporateActi
           <Label htmlFor="corporate-action-shares-after">{labels.sharesAfterLabel}</Label>
           <Input
             id="corporate-action-shares-after"
-            type="number"
-            min={1}
-            step={1}
+            inputMode="numeric"
             required
             value={sharesAfter}
             onChange={(event) => {

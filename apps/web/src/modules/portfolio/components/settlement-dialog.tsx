@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { formatBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import { confirmSettlementAction } from "../portfolio-actions";
 import { t } from "../strings";
@@ -198,7 +199,7 @@ export function SettlementDialog({
                     <span style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}>
                       {leg.side === "buy" ? t.dashboard.fills.buy : t.dashboard.fills.sell}
                     </span>{" "}
-                    <span className="font-mono tabular-nums">{leg.quantity}</span>{" "}
+                    <span className="font-mono tabular-nums">{formatQuantity(leg.quantity)}</span>{" "}
                     <span className="font-mono uppercase">{leg.ticker}</span>
                   </span>
                   {leg.strike && (

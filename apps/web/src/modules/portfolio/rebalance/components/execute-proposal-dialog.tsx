@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import { executeRebalanceProposalAction } from "../actions";
 import { t } from "../strings";
@@ -30,7 +31,8 @@ export interface ExecuteTradeDraft {
   price: string;
 }
 
-interface FillDraft extends ExecuteTradeDraft {
+interface FillDraft extends Omit<ExecuteTradeDraft, "quantity"> {
+  quantity: string;
   costs: string;
 }
 
@@ -51,7 +53,7 @@ export function ExecuteProposalDialog({
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState(today);
   const [fills, setFills] = useState<FillDraft[]>(() =>
-    trades.map((trade) => ({ ...trade, costs: "" })),
+    trades.map((trade) => ({ ...trade, quantity: formatQuantity(trade.quantity), costs: "" })),
   );
 
   function update(index: number, patch: Partial<FillDraft>) {
@@ -143,13 +145,11 @@ export function ExecuteProposalDialog({
                   <Input
                     id={`rebalance-quantity-${fill.key}`}
                     required
-                    type="number"
-                    min={0}
-                    step={1}
+                    inputMode="numeric"
                     className="font-mono tabular-nums"
                     value={fill.quantity}
                     onChange={(event) => {
-                      update(index, { quantity: Number(event.target.value) });
+                      update(index, { quantity: event.target.value });
                     }}
                   />
                 </div>

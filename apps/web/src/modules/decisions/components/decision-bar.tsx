@@ -152,7 +152,7 @@ export function DecisionBar({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) reset();
+        if (!next) setError(null);
       }}
     >
       <DialogTrigger render={<Button type="button" variant="outline" size="sm" />}>
@@ -282,7 +282,7 @@ export function DecisionBar({
         </div>
 
         <DialogFooter>
-          <DialogClose render={<Button type="button" variant="outline" />}>
+          <DialogClose render={<Button type="button" variant="outline" />} onClick={reset}>
             {t.form.cancel}
           </DialogClose>
           <Button type="button" onClick={submit} disabled={!canSubmit || pending}>

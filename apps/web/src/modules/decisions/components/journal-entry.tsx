@@ -6,6 +6,7 @@ import { formatDateTime, formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 
+import { formatClaimLevel } from "../claim-level";
 import type { DecisionScoreRow } from "../decision-scores-repository";
 import type { DecisionListItem } from "../decisions-repository";
 import { t } from "../strings";
@@ -15,10 +16,16 @@ function claimSentence(decision: DecisionListItem): string {
     return t.journal.claimNone;
   }
   if (decision.claim.kind === "close_above") {
-    return t.journal.claimCloseAbove(decision.claim.instrument, decision.claim.level);
+    return t.journal.claimCloseAbove(
+      decision.claim.instrument,
+      formatClaimLevel(decision.claim.instrument, decision.claim.level),
+    );
   }
   if (decision.claim.kind === "close_below") {
-    return t.journal.claimCloseBelow(decision.claim.instrument, decision.claim.level);
+    return t.journal.claimCloseBelow(
+      decision.claim.instrument,
+      formatClaimLevel(decision.claim.instrument, decision.claim.level),
+    );
   }
   return t.journal.claimOperationPnlPositive;
 }

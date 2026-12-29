@@ -353,6 +353,26 @@ describe("the portfolio from fills to a confirmed settlement", () => {
     expect(await importFillsAction(empty)).toEqual({ status: "error", error: "rate_limited" });
   });
 
+  it("stores a quantity typed as 1.000 as one thousand shares", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("thousand");
+
+    expect(
+      await recordFillAction({
+        portfolioId: await realId(),
+        ticker: market.underlying,
+        side: "buy",
+        quantity: "1.000",
+        price: "30,00",
+        session: market.sessions[2] ?? "",
+        costs: "",
+      }),
+    ).toEqual({ status: "ok" });
+
+    const [fill] = await (await realLedger(getDb(), owner)).listFills();
+    expect(fill?.quantity).toBe(1000);
+  });
+
   it("records, groups, marks and settles a covered call", async () => {
     const market = await seedMarket();
     const owner = await signIn("flow");
@@ -363,7 +383,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         portfolioId: await realId(),
         ticker: "zzzz9",
         side: "buy",
-        quantity: 100,
+        quantity: "100",
         price: "10",
         session: tradeDay,
         costs: "",
@@ -374,7 +394,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         portfolioId: await realId(),
         ticker: market.underlying,
         side: "buy",
-        quantity: 100,
+        quantity: "100",
         price: "30,00",
         session: "1999-03-06",
         costs: "",
@@ -404,7 +424,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         portfolioId: await realId(),
         ticker: "IBOV11",
         side: "buy",
-        quantity: 1,
+        quantity: "1",
         price: "100000,00",
         session: tradeDay,
         costs: "",
@@ -420,7 +440,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         await recordFillAction({
           portfolioId: await realId(),
           ...input,
-          quantity: 100,
+          quantity: "100",
           session: tradeDay,
         }),
       ).toEqual({
@@ -714,7 +734,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         portfolioId: await realId(),
         ticker: optionTicker,
         side: "buy",
-        quantity: 1,
+        quantity: "1",
         price: "193,05",
         session: tradeDay,
         costs: "",
@@ -808,7 +828,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         portfolioId: await realId(),
         ticker,
         side: "buy",
-        quantity: 100,
+        quantity: "100",
         price: "30",
         session: tradeDay,
         costs: "",

@@ -21,6 +21,7 @@ import { formatBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import { buildRollProposalAction, recordRollAction, type RollActionError } from "../roll-actions";
 import type { RollOrder, RollProposal } from "../roll-proposal";
@@ -71,7 +72,7 @@ function errorLabel(error: RollActionError, ticker?: string): string {
   }
 }
 
-function OrdersList({
+export function OrdersList({
   title,
   orders,
   edits,
@@ -96,7 +97,7 @@ function OrdersList({
                 <span style={{ color: order.side === "buy" ? "var(--up)" : "var(--down)" }}>
                   {order.side === "buy" ? t.dashboard.fills.buy : t.dashboard.fills.sell}
                 </span>{" "}
-                <span className="font-mono tabular-nums">{order.quantity}</span>{" "}
+                <span className="font-mono tabular-nums">{formatQuantity(order.quantity)}</span>{" "}
                 <span className="font-mono uppercase">{order.ticker}</span>
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -122,7 +123,7 @@ function OrdersList({
               </div>
               {order.stale && (
                 <p className="text-[11px]" style={{ color: "var(--warning)" }}>
-                  {labels.stale(order.stale.session)}
+                  {labels.stale(formatSessionDate(order.stale.session))}
                 </p>
               )}
             </div>

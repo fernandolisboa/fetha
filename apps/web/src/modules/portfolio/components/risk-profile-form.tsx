@@ -88,7 +88,7 @@ export function RiskProfileForm({ current }: { current: RiskProfile | null }) {
         })
         .catch(() => {
           setPending(false);
-          setError(t.riskProfileForm.errors.invalid);
+          setError(t.riskProfileForm.errors.unavailable);
         });
     });
   }
