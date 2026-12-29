@@ -125,6 +125,9 @@ const en = {
   },
   trackRecord: {
     title: "Track record",
+    waitingForFirst:
+      "Your hit rate and calibration appear here once the first decision reaches its horizon.",
+    stillWaiting: (panels: string) => `Still waiting for a score: ${panels}.`,
     paperTitle: "Simulated portfolios",
     paperSubtitle: "Decisions on simulated operations, kept apart from the real record",
     hitRateLabel: "Hit rate",
@@ -452,6 +455,9 @@ const ptBR = {
   },
   trackRecord: {
     title: "Histórico de acertos",
+    waitingForFirst:
+      "Seus acertos e a calibração aparecem aqui quando a primeira decisão chegar ao horizonte.",
+    stillWaiting: (panels: string) => `Ainda sem pontuação: ${panels}.`,
     paperTitle: "Carteiras simuladas",
     paperSubtitle: "Decisões sobre operações simuladas, à parte do histórico real",
     hitRateLabel: "Taxa de acerto",
