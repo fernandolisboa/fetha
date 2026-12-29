@@ -146,9 +146,7 @@ export function ForexStudyAccountPanel({
           setOpen(next);
         }}
       >
-        <DialogTrigger
-          render={<Button type="button" variant="outline" className="w-fit max-md:min-h-11" />}
-        >
+        <DialogTrigger render={<Button type="button" variant="outline" className="w-fit" />}>
           {s.edit}
         </DialogTrigger>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
@@ -178,14 +176,13 @@ export function ForexStudyAccountPanel({
               <Button
                 type="button"
                 variant="outline"
-                className="max-md:min-h-11"
                 onClick={() => {
                   setOpen(false);
                 }}
               >
                 {dialog.cancel}
               </Button>
-              <Button type="submit" disabled={pending} className="max-md:min-h-11">
+              <Button type="submit" disabled={pending}>
                 {pending ? dialog.saving : dialog.save}
               </Button>
             </DialogFooter>

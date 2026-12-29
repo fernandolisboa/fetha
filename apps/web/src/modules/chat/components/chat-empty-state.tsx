@@ -47,7 +47,7 @@ export function ChatEmptyState({
           <li key={question}>
             <Button
               variant="outline"
-              className="h-auto min-h-8 w-full justify-start py-1.5 text-left text-[13px] font-normal whitespace-normal max-md:min-h-11"
+              className="h-auto min-h-8 w-full justify-start py-1.5 text-left text-[13px] font-normal whitespace-normal"
               onClick={() => {
                 onPick(question);
               }}

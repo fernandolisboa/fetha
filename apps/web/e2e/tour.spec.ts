@@ -19,13 +19,13 @@ test("the tour starts on first sign-in, stays dismissed, and replays from the gu
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "", { tour: "keep" });
 
   const card = page.locator("[data-tour-card]");
-  await expect(card.getByText("Boas-vindas à Fetha")).toBeVisible();
+  await expect(card.getByText("Boas-vindas ao Fetha")).toBeVisible();
   await expect(card.getByText("Passo 1 de 9", { exact: true })).toBeVisible();
 
   await card.getByRole("button", { name: "Próximo" }).click();
   await expect(card.getByText("Navegação")).toBeVisible();
   await card.getByRole("button", { name: "Voltar" }).click();
-  await expect(card.getByText("Boas-vindas à Fetha")).toBeVisible();
+  await expect(card.getByText("Boas-vindas ao Fetha")).toBeVisible();
 
   await Promise.all([
     tourDismissalSaved(page),
@@ -83,7 +83,7 @@ test("on a phone the navigation step points at the bottom tab bar", async ({
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "", { tour: "keep" });
 
   const card = page.locator("[data-tour-card]");
-  await expect(card.getByText("Boas-vindas à Fetha")).toBeVisible();
+  await expect(card.getByText("Boas-vindas ao Fetha")).toBeVisible();
   await card.getByRole("button", { name: "Próximo" }).click();
   await expect(card.getByRole("heading", { name: "Navegação" })).toBeVisible();
 

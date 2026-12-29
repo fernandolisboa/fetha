@@ -21,7 +21,7 @@ export function WatchlistTabs({ tab }: { tab: WatchlistTab }) {
         router.push(watchlistTabHref(isTab(value) ? value : "watchlist"));
       }}
     >
-      <div className="overflow-x-auto pb-1.5">
+      <div className="pb-1.5">
         <TabsList variant="line">
           <TabsTrigger value="watchlist">{t.tabs.watchlist}</TabsTrigger>
           <TabsTrigger value="radar">{t.tabs.radar}</TabsTrigger>

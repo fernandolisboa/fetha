@@ -4,16 +4,16 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Um backtest fácil de enganar é pior do que nenhum backtest: ele transforma uma ideia errada numa ideia confiante. Quatro jeitos diferentes de um backtest mentir, e o que o próprio motor da Fetha faz contra cada um.",
+      "text": "Um backtest fácil de enganar é pior do que nenhum backtest: ele transforma uma ideia errada numa ideia confiante. Quatro jeitos diferentes de um backtest mentir, e o que o próprio motor do Fetha faz contra cada um.",
       "type": "paragraph",
     },
     {
       "items": [
-        "Look-ahead: usar uma informação que uma decisão real, tomada naquele momento, ainda não teria. O motor da Fetha torna isso impossível por construção — um sinal calculado no fechamento do pregão D só pode ser executado no pregão D+1, e o avaliador de estratégia só recebe uma visão dos dados truncada em D, nunca uma espiada mais adiante.",
+        "Look-ahead: usar uma informação que uma decisão real, tomada naquele momento, ainda não teria. O motor do Fetha torna isso impossível por construção — um sinal calculado no fechamento do pregão D só pode ser executado no pregão D+1, e o avaliador de estratégia só recebe uma visão dos dados truncada em D, nunca uma espiada mais adiante.",
         "Custos: ações são executadas na abertura do pregão seguinte, opções no preço médio negociado do próprio pregão seguinte mais o slippage fixo do próprio preset de custo; uma série sem negócios naquele dia não gera execução, registrada como uma entrada perdida em vez de uma inventada. As próprias taxas da B3 e um imposto de renda simplificado são sempre cobrados; a corretagem por ordem depende do preset de custo escolhido — o preset padrão da B3 cobra zero de corretagem em ações, só uma corretagem fixa em opções.",
         "Os limites do próprio perfil de risco de um backtest começam em "Só avisar" (só avisa, nunca recusa uma operação por conta própria) até o proprietário mudar esse controle para aplicar.",
         "Walk-forward: dividir um teste em janelas consecutivas (21, 63, 126 ou 252 pregões) e ler as métricas de cada janela ao lado das do período inteiro, em vez de um único número agregado que pode esconder um teste que só funcionou num trecho específico dos dados. Uma operação pertence à janela em que foi aberta; isso não é um teste fora da amostra nem uma otimização, só uma leitura de estabilidade ao longo do tempo.",
-        "Viés de sobrevivência: uma base de dados que descarta, sem avisar, instrumentos que deixaram de ser negociados faz uma estratégia só-compra parecer melhor do que de fato foi. O próprio histórico de preços da Fetha mantém instrumentos deslistados na base, e toda base que ela usa documenta as próprias propriedades de sobrevivência, em vez de deixar a pergunta sem resposta.",
+        "Viés de sobrevivência: uma base de dados que descarta, sem avisar, instrumentos que deixaram de ser negociados faz uma estratégia só-compra parecer melhor do que de fato foi. O próprio histórico de preços do Fetha mantém instrumentos deslistados na base, e toda base que ela usa documenta as próprias propriedades de sobrevivência, em vez de deixar a pergunta sem resposta.",
       ],
       "type": "list",
     },
@@ -46,7 +46,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "É executado na hora em que o relatório é aberto",
         "Só pode ser executado no pregão seguinte ao do cálculo, D+1",
       ],
-      "prompt": "No motor da Fetha, um sinal calculado no fechamento do pregão D:",
+      "prompt": "No motor do Fetha, um sinal calculado no fechamento do pregão D:",
     },
     {
       "correctOptionId": "c",
@@ -56,7 +56,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Otimizam automaticamente os parâmetros da própria estratégia em cada janela",
         "Testam a estratégia em dados históricos de um ativo diferente",
       ],
-      "prompt": "As janelas de walk-forward num backtest da Fetha:",
+      "prompt": "As janelas de walk-forward num backtest do Fetha:",
     },
     {
       "correctOptionId": "a",
@@ -69,7 +69,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "O viés de sobrevivência numa base de backtest vem de:",
     },
   ],
-  "summary": "Look-ahead, custos, slippage, walk-forward e viés de sobrevivência — e como o backtester da Fetha é construído para tornar a versão desonesta de cada um deles impossível, não só desencorajada.",
+  "summary": "Look-ahead, custos, slippage, walk-forward e viés de sobrevivência — e como o backtester do Fetha é construído para tornar a versão desonesta de cada um deles impossível, não só desencorajada.",
   "title": "Higiene de backtest",
 }
 `;
@@ -103,7 +103,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
       "type": "paragraph",
     },
     {
@@ -187,7 +187,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
       "type": "paragraph",
     },
     {
@@ -271,7 +271,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrar a posição antes, se faltar mais tempo perto do vencimento.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrar a posição antes, se faltar mais tempo perto do vencimento.",
       "type": "paragraph",
     },
     {
@@ -318,7 +318,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Levar a trava inteira para um vencimento mais distante sem encerrá-la antes",
         "Remover todo o risco da operação",
       ],
-      "prompt": "O Rolar da Fetha, para essa estrutura, permite:",
+      "prompt": "O Rolar do Fetha, para essa estrutura, permite:",
     },
   ],
   "summary": "Uma aposta de alta mais barata e travada: vende uma call mais alta para pagar a que você compra.",
@@ -355,7 +355,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar a trava inteira para um vencimento mais distante sem encerrá-la antes.",
       "type": "paragraph",
     },
     {
@@ -514,7 +514,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita, então um encerramento manual confuso perto do vencimento não é a única saída.",
+      "text": "O Montar plano do Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita, então um encerramento manual confuso perto do vencimento não é a única saída.",
       "type": "paragraph",
     },
     {
@@ -741,7 +741,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "items": [
         "O ajuste de um split ou bonificação é mecânico: strike e ação escalam pela mesma proporção exata, então a condição de moneyness de uma série quase não muda — só até o ponto que o arredondamento do strike ao centavo permite. O ajuste de um dividendo só acompanha a queda esperada da ação na data-ex, que o mercado define e não precisa bater centavo a centavo, então uma série já bem perto do dinheiro pode, vez ou outra, terminar do outro lado. O que vale observar, nos dois casos, é o próprio número do strike no pregão seguinte.",
         "O código da série cotada nunca muda por conta própria em nenhum dos dois casos; só o strike (e, num split ou bonificação, a quantidade) se ajusta por baixo dele.",
-        "A Fetha lê o strike de uma série a partir dos próprios dados da B3, pontuais no tempo — nunca de um número digitado à mão. Uma proporção de split ou bonificação, por outro lado, é digitada pelo próprio proprietário a partir do comunicado público da empresa, já que a B3 ainda não publica uma fonte automática desses eventos: um evento perdido ou tardio é lido, por um indicador ou um backtest, como um salto de preço comum até ser digitado. O motor marca um strike que não consegue confirmar contra uma proporção conhecida como não confirmado, em vez de supor que está correto.",
+        "O Fetha lê o strike de uma série a partir dos próprios dados da B3, pontuais no tempo — nunca de um número digitado à mão. Uma proporção de split ou bonificação, por outro lado, é digitada pelo próprio proprietário a partir do comunicado público da empresa, já que a B3 ainda não publica uma fonte automática desses eventos: um evento perdido ou tardio é lido, por um indicador ou um backtest, como um salto de preço comum até ser digitado. O motor marca um strike que não consegue confirmar contra uma proporção conhecida como não confirmado, em vez de supor que está correto.",
       ],
       "type": "list",
     },
@@ -822,7 +822,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para a perna de call, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite rolar a call para outro strike ou vencimento, mantendo a posição na ação intocada.",
+      "text": "O Montar plano do Fetha define, para a perna de call, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite rolar a call para outro strike ou vencimento, mantendo a posição na ação intocada.",
       "type": "paragraph",
     },
     {
@@ -869,7 +869,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "A própria posição na ação",
         "Nada — lançamentos cobertos não podem ser rolados",
       ],
-      "prompt": "O Rolar da Fetha, num lançamento coberto, rola:",
+      "prompt": "O Rolar do Fetha, num lançamento coberto, rola:",
     },
   ],
   "summary": "Tenha a ação, venda uma call contra ela, receba um prêmio em troca de abrir mão dos ganhos acima do strike.",
@@ -885,7 +885,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Um delta de 0,5378, como o desta call comprada da lição, significa que o valor justo de uma única opção se move cerca de 0,5378 reais para cada real que a ação se move. O card de sugestão da própria Fetha conta o mesmo número de outro jeito, como um lote de 100 dessas opções se comportando como cerca de 54 ações compradas (delta ×100) — a "equivalência em ações" que o delta de um lote representa.",
+      "text": "Um delta de 0,5378, como o desta call comprada da lição, significa que o valor justo de uma única opção se move cerca de 0,5378 reais para cada real que a ação se move. O card de sugestão do próprio Fetha conta o mesmo número de outro jeito, como um lote de 100 dessas opções se comportando como cerca de 54 ações compradas (delta ×100) — a "equivalência em ações" que o delta de um lote representa.",
       "type": "paragraph",
     },
     {
@@ -1058,7 +1058,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "A tela de carteira da Fetha acompanha isso diretamente: a "Agenda de rolagem" de uma operação aberta oferece "Encerrar agora — risco de exercício" assim que qualquer perna vendida fica dentro do dinheiro, ou a até 1% do preço da ação em qualquer direção, com uma sessão ou menos faltando para o vencimento — cobrindo exatamente o risco de exercício e de pin que esta lição nomeou, junto com Rolar, Deixar virar pó e Acompanhar.",
+      "text": "A tela de carteira do Fetha acompanha isso diretamente: a "Agenda de rolagem" de uma operação aberta oferece "Encerrar agora — risco de exercício" assim que qualquer perna vendida fica dentro do dinheiro, ou a até 1% do preço da ação em qualquer direção, com uma sessão ou menos faltando para o vencimento — cobrindo exatamente o risco de exercício e de pin que esta lição nomeou, junto com Rolar, Deixar virar pó e Acompanhar.",
       "type": "paragraph",
     },
     {
@@ -1081,7 +1081,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "correctOptionId": "c",
       "explanation": "O próprio valor da call comprada ainda trava o ganho máximo da trava contra a posição vendida na ação atribuída; o risco real é a logística de liquidação e a necessidade de agir dentro de uma janela curta, não uma posição sem proteção.",
       "options": [
-        "A Fetha encerra as duas pernas automaticamente, na hora",
+        "O Fetha encerra as duas pernas automaticamente, na hora",
         "A call comprada protege, mas alguém precisa agir a tempo",
         "A operação inteira é desfeita e todo o prêmio devolvido",
       ],
@@ -1095,7 +1095,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Toda operação da tela, independente da distância do próprio strike",
         "Só operações que já venceram do lado perdedor",
       ],
-      "prompt": "A tela de carteira da Fetha oferece "Encerrar agora — risco de exercício" especificamente quando:",
+      "prompt": "A tela de carteira do Fetha oferece "Encerrar agora — risco de exercício" especificamente quando:",
     },
     {
       "correctOptionId": "b",
@@ -1330,11 +1330,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Um número de volatilidade implícita sozinho é difícil de julgar: 30% é alto para uma ação e baixo para outra. A Fetha lê o índice de volatilidade implícita de cada ativo contra o próprio histórico recente dele e rotula isso como baixa, normal ou alta — essa leitura é o IV rank.",
+      "text": "Um número de volatilidade implícita sozinho é difícil de julgar: 30% é alto para uma ação e baixo para outra. O Fetha lê o índice de volatilidade implícita de cada ativo contra o próprio histórico recente dele e rotula isso como baixa, normal ou alta — essa leitura é o IV rank.",
       "type": "paragraph",
     },
     {
-      "text": "O IV rank, na Fetha, é um percentil: diz qual fração das leituras recentes do próprio ativo ficou estritamente abaixo da volatilidade implícita de hoje — não uma escala de mínimo a máximo das leituras da janela, que é um cálculo diferente, mais comum em outros lugares, e que lê de outro jeito perto dos extremos.",
+      "text": "O IV rank, no Fetha, é um percentil: diz qual fração das leituras recentes do próprio ativo ficou estritamente abaixo da volatilidade implícita de hoje — não uma escala de mínimo a máximo das leituras da janela, que é um cálculo diferente, mais comum em outros lugares, e que lê de outro jeito perto dos extremos.",
       "tone": "info",
       "type": "callout",
     },
@@ -1360,13 +1360,13 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "O IV rank, na Fetha, é um percentil contra o próprio histórico recente do ativo, não uma escala mínimo-máximo e não um índice de mercado como o VIX.",
+      "explanation": "O IV rank, no Fetha, é um percentil contra o próprio histórico recente do ativo, não uma escala mínimo-máximo e não um índice de mercado como o VIX.",
       "options": [
         "Uma escala de mínimo a máximo das leituras da janela",
         "Um percentil das próprias leituras recentes de volatilidade implícita deste ativo",
         "O índice VIX",
       ],
-      "prompt": "O IV rank da Fetha é:",
+      "prompt": "O IV rank do Fetha é:",
     },
     {
       "correctOptionId": "b",
@@ -1386,10 +1386,10 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Um percentual bruto não pode ser calculado a partir da cadeia de opções",
         "O IV rank é sempre zero",
       ],
-      "prompt": "Por que a Fetha lê o IV rank em vez de um percentual bruto de volatilidade implícita?",
+      "prompt": "Por que o Fetha lê o IV rank em vez de um percentual bruto de volatilidade implícita?",
     },
   ],
-  "summary": "A volatilidade que o mercado está precificando numa opção, e como a Fetha lê isso como alta, normal ou baixa para este ativo.",
+  "summary": "A volatilidade que o mercado está precificando numa opção, e como o Fetha lê isso como alta, normal ou baixa para este ativo.",
   "title": "Volatilidade implícita e IV rank",
 }
 `;
@@ -1496,7 +1496,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as quatro pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar o condor inteiro para um vencimento mais distante sem encerrá-lo antes.",
+      "text": "O Montar plano do Fetha define, para as quatro pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita; o Rolar permite levar o condor inteiro para um vencimento mais distante sem encerrá-lo antes.",
       "type": "paragraph",
     },
     {
@@ -1647,7 +1647,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "Uma call comprada raramente é rolada do jeito que uma posição vendida é — não há obrigação para administrar. O Montar plano da Fetha ainda define alvo de lucro, stop e saída por dias até o vencimento a partir dos padrões da própria receita, então sair da posição é uma regra, não um palpite.",
+      "text": "Uma call comprada raramente é rolada do jeito que uma posição vendida é — não há obrigação para administrar. O Montar plano do Fetha ainda define alvo de lucro, stop e saída por dias até o vencimento a partir dos padrões da própria receita, então sair da posição é uma regra, não um palpite.",
       "type": "paragraph",
     },
     {
@@ -1730,7 +1730,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "Como na call comprada, não há obrigação de rolar uma put comprada. O Montar plano da Fetha ainda define o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, então a decisão de saída já está escrita antes mesmo de a posição abrir.",
+      "text": "Como na call comprada, não há obrigação de rolar uma put comprada. O Montar plano do Fetha ainda define o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, então a decisão de saída já está escrita antes mesmo de a posição abrir.",
       "type": "paragraph",
     },
     {
@@ -1814,7 +1814,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita — útil aqui, já que um IV crush pode transformar rápido um acerto de direção numa perda mesmo assim.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita — útil aqui, já que um IV crush pode transformar rápido um acerto de direção numa perda mesmo assim.",
       "type": "paragraph",
     },
     {
@@ -1898,7 +1898,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, igual ao do straddle.",
+      "text": "O Montar plano do Fetha define, para as duas pernas juntas, o alvo de lucro, o stop e a saída por dias até o vencimento da própria receita, igual ao do straddle.",
       "type": "paragraph",
     },
     {
@@ -2322,11 +2322,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O motor da Fetha faz exatamente essa soma sempre que precifica uma operação. As gregas da estrutura, mostradas uma vez, já são o líquido entre todas as pernas — nunca a leitura de uma perna isolada confundida com a da posição inteira.",
+      "text": "O motor do Fetha faz exatamente essa soma sempre que precifica uma operação. As gregas da estrutura, mostradas uma vez, já são o líquido entre todas as pernas — nunca a leitura de uma perna isolada confundida com a da posição inteira.",
       "type": "paragraph",
     },
     {
-      "text": "Delta e gama são, os dois, por ação, não em dinheiro. Somar qualquer um dos dois direto entre duas ações diferentes ignora que um real de movimento de uma ação não é um real de movimento da outra. Delta se converte em delta em reais (delta vezes o preço da ação vezes o multiplicador) ou num valor ponderado por beta contra um mesmo índice de referência; gama tem a própria conversão, que a Fetha não mostra.",
+      "text": "Delta e gama são, os dois, por ação, não em dinheiro. Somar qualquer um dos dois direto entre duas ações diferentes ignora que um real de movimento de uma ação não é um real de movimento da outra. Delta se converte em delta em reais (delta vezes o preço da ação vezes o multiplicador) ou num valor ponderado por beta contra um mesmo índice de referência; gama tem a própria conversão, que o Fetha não mostra.",
       "type": "paragraph",
     },
     {
@@ -2355,7 +2355,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Uma carteira real com várias operações abertas no mesmo ativo ao mesmo tempo soma do mesmo jeito, entre todas as pernas de todas essas operações juntas. Uma segunda estrutura que por acaso está comprada onde a primeira está vendida pode cancelar uma exposição que o trader nunca escolheu cancelar de forma explícita, para o bem ou para o mal — ler as gregas líquidas nesse nível, não só por operação, é o único jeito de notar isso. Entre ativos diferentes, delta e gama continuam por ação: delta exige a conversão nomeada acima, gama a própria, que a Fetha não mostra; theta e vega, já em dinheiro, seguem somando como estão.",
+      "text": "Uma carteira real com várias operações abertas no mesmo ativo ao mesmo tempo soma do mesmo jeito, entre todas as pernas de todas essas operações juntas. Uma segunda estrutura que por acaso está comprada onde a primeira está vendida pode cancelar uma exposição que o trader nunca escolheu cancelar de forma explícita, para o bem ou para o mal — ler as gregas líquidas nesse nível, não só por operação, é o único jeito de notar isso. Entre ativos diferentes, delta e gama continuam por ação: delta exige a conversão nomeada acima, gama a própria, que o Fetha não mostra; theta e vega, já em dinheiro, seguem somando como estão.",
       "tone": "info",
       "type": "callout",
     },
@@ -2393,7 +2393,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
     },
     {
       "correctOptionId": "c",
-      "explanation": "As gregas seguem somando entre todas as pernas de todas as operações abertas no mesmo ativo, então uma segunda estrutura pode cancelar, sem intenção, a exposição da primeira; entre ativos diferentes, delta precisa primeiro ser convertido para delta em reais ou ponderado por beta, gama tem a própria conversão que a Fetha não mostra, enquanto theta e vega, já em dinheiro, seguem somando como estão.",
+      "explanation": "As gregas seguem somando entre todas as pernas de todas as operações abertas no mesmo ativo, então uma segunda estrutura pode cancelar, sem intenção, a exposição da primeira; entre ativos diferentes, delta precisa primeiro ser convertido para delta em reais ou ponderado por beta, gama tem a própria conversão que o Fetha não mostra, enquanto theta e vega, já em dinheiro, seguem somando como estão.",
       "options": [
         "São lidas operação por operação, cada uma à parte",
         "Só valem para a operação aberta mais recentemente",
@@ -2427,16 +2427,16 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "O perfil de risco da Fetha (Configurações › Risco, "Capital declarado e limites") guarda exatamente isso: um capital declarado e um limite de "Perda máxima por operação", definido como um percentual desse capital. Toda operação que o simulador precifica, e toda sugestão que o radar traz, confere a própria perda máxima contra esse limite e aponta quando ele é rompido, em vez de ficar em silêncio sobre isso.",
+      "text": "O perfil de risco do Fetha (Configurações › Risco, "Capital declarado e limites") guarda exatamente isso: um capital declarado e um limite de "Perda máxima por operação", definido como um percentual desse capital. Toda operação que o simulador precifica, e toda sugestão que o radar traz, confere a própria perda máxima contra esse limite e aponta quando ele é rompido, em vez de ficar em silêncio sobre isso.",
       "type": "paragraph",
     },
     {
-      "caption": "O condor de ferro desta lição, ação a R$ 20,00: a perda máxima é R$ 0,32 por ação, R$ 32,00 por lote. Contra o perfil que a Fetha propõe antes de alguém declarar o próprio — R$ 50.000,00 de capital e um limite de 2% de perda máxima por operação —, o teto da perda de uma única operação é R$ 1.000,00, e é por essa perda por lote deste condor que esse teto se divide em 31 lotes, arredondados para baixo até um lote inteiro.",
+      "caption": "O condor de ferro desta lição, ação a R$ 20,00: a perda máxima é R$ 0,32 por ação, R$ 32,00 por lote. Contra o perfil que o Fetha propõe antes de alguém declarar o próprio — R$ 50.000,00 de capital e um limite de 2% de perda máxima por operação —, o teto da perda de uma única operação é R$ 1.000,00, e é por essa perda por lote deste condor que esse teto se divide em 31 lotes, arredondados para baixo até um lote inteiro.",
       "exampleId": "iron-condor",
       "type": "payoff-example",
     },
     {
-      "text": "Uma estrutura com perda máxima sem limite (uma call vendida a descoberto, por exemplo) não pode ser dimensionada assim enquanto não for travada — comprar uma opção num strike mais fora do dinheiro a transforma numa trava com um pior cenário conhecido, que é exatamente por que as receitas da Fetha nunca deixam uma perna a descoberto por conta própria.",
+      "text": "Uma estrutura com perda máxima sem limite (uma call vendida a descoberto, por exemplo) não pode ser dimensionada assim enquanto não for travada — comprar uma opção num strike mais fora do dinheiro a transforma numa trava com um pior cenário conhecido, que é exatamente por que as receitas do Fetha nunca deixam uma perna a descoberto por conta própria.",
       "tone": "info",
       "type": "callout",
     },
@@ -2460,7 +2460,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Configurações › Risco",
         "O diagrama de payoff de cada operação",
       ],
-      "prompt": "Na Fetha, o capital declarado e o limite de perda máxima por operação ficam em:",
+      "prompt": "No Fetha, o capital declarado e o limite de perda máxima por operação ficam em:",
     },
     {
       "correctOptionId": "a",
@@ -2518,7 +2518,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "callout",
     },
     {
-      "text": "O Montar plano da Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita.",
+      "text": "O Montar plano do Fetha define, para os quatro contratos de opção juntos, o stop e a saída por dias até o vencimento da própria receita.",
       "type": "paragraph",
     },
     {
@@ -2577,13 +2577,13 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Toda noite, depois do fechamento, o radar da Fetha lê cada ativo com opções líquidas contra as receitas prontas e traz à tona aquelas em que uma receita encontrou uma entrada. Cada uma vira um card de sugestão — nunca uma ordem, nunca uma promessa, só uma leitura que o radar encontrou naquela noite, para revisar com a própria receita.",
+      "text": "Toda noite, depois do fechamento, o radar do Fetha lê cada ativo com opções líquidas contra as receitas prontas e traz à tona aquelas em que uma receita encontrou uma entrada. Cada uma vira um card de sugestão — nunca uma ordem, nunca uma promessa, só uma leitura que o radar encontrou naquela noite, para revisar com a própria receita.",
       "type": "paragraph",
     },
     {
       "items": [
         "Um resumo em linguagem simples lidera o card: qual receita encontrou uma entrada, em qual ativo, e o formato da aposta (um crédito para uma visão de lateralização, um débito para uma direcional, por exemplo).",
-        "Os números "Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem nenhum julgamento de probabilidade embutido. Um quarto número, "Chance de lucro" — exibido só quando a Fetha consegue calculá-la —, é a própria probabilidade do modelo de preços de terminar em lucro no vencimento, descrita como "Pelo modelo de preços, no vencimento. Não é previsão.": um resultado de modelo lido junto dos outros três, não uma promessa sobre o que a ação de fato vai fazer.",
+        "Os números "Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem nenhum julgamento de probabilidade embutido. Um quarto número, "Chance de lucro" — exibido só quando o Fetha consegue calculá-la —, é a própria probabilidade do modelo de preços de terminar em lucro no vencimento, descrita como "Pelo modelo de preços, no vencimento. Não é previsão.": um resultado de modelo lido junto dos outros três, não uma promessa sobre o que a ação de fato vai fazer.",
         ""Por que agora" conta a leitura que fez a receita disparar naquela noite — a condição de indicador ou de volatilidade implícita que ela checou, não uma previsão.",
         ""Detalhes" abre as gregas do lote, cada uma contada como uma frase simples (direção, aceleração, tempo, volatilidade), além da calibração da própria receita quando ela já tem sugestões vencidas avaliadas — quantas das próprias sugestões passadas, já vencidas, de fato se confirmaram.",
       ],
@@ -2616,14 +2616,14 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Uma leitura que o radar encontrou naquela noite, nunca uma promessa",
         "Uma pista forte de que a receita tem boa chance de se confirmar",
       ],
-      "prompt": "Um card de sugestão da Fetha é melhor entendido como:",
+      "prompt": "Um card de sugestão do Fetha é melhor entendido como:",
     },
     {
       "correctOptionId": "c",
-      "explanation": ""Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem probabilidade embutida; "Chance de lucro", exibida só quando a Fetha consegue calculá-la, soma a probabilidade do próprio modelo de terminar em lucro no vencimento, descrita como resultado de modelo, não como previsão.",
+      "explanation": ""Arrisca", "Ganha até" e "Ganho ÷ risco" dão o pior cenário, o melhor cenário e a razão entre eles para um lote, sem probabilidade embutida; "Chance de lucro", exibida só quando o Fetha consegue calculá-la, soma a probabilidade do próprio modelo de terminar em lucro no vencimento, descrita como resultado de modelo, não como previsão.",
       "options": [
         "Uma pista forte de que a sugestão tem boa chance de dar certo",
-        "O tamanho de lote recomendado pela própria Fetha para aquela sugestão",
+        "O tamanho de lote recomendado pelo próprio Fetha para aquela sugestão",
         "A probabilidade do próprio modelo de lucro no vencimento, não uma previsão",
       ],
       "prompt": "No card, "Arrisca", "Ganha até" e "Ganho ÷ risco" são tamanhos de resultados; "Chance de lucro", o quarto número, é:",
@@ -2646,11 +2646,11 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Editar a definição da própria receita direto, ali mesmo no card",
         "Nada em especial — a sugestão só fica ali, do jeito que chegou",
       ],
-      "prompt": "Decidir seguir uma sugestão, na Fetha, passa por:",
+      "prompt": "Decidir seguir uma sugestão, no Fetha, passa por:",
     },
   ],
   "summary": "O que um card de sugestão de fato mostra, e o que fazer depois que ele fizer sentido.",
-  "title": "Lendo uma sugestão da Fetha",
+  "title": "Lendo uma sugestão do Fetha",
 }
 `;
 
@@ -2813,12 +2813,12 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "list",
     },
     {
-      "text": "O Rolar da Fetha, hoje, leva as pernas de opção de uma operação para o próximo vencimento mensal, escolhendo para cada perna o strike negociado mais próximo do que acabou de ser encerrado — não necessariamente o mesmo strike, e uma perna isolada não tem nenhuma garantia contra terminar num strike mais baixo ou mais alto. A falta de um vencimento mensal posterior, ou a falta de qualquer série negociada do tipo (call ou put) de uma perna naquele vencimento, impede a rolagem de chegar a um plano.",
+      "text": "O Rolar do Fetha, hoje, leva as pernas de opção de uma operação para o próximo vencimento mensal, escolhendo para cada perna o strike negociado mais próximo do que acabou de ser encerrado — não necessariamente o mesmo strike, e uma perna isolada não tem nenhuma garantia contra terminar num strike mais baixo ou mais alto. A falta de um vencimento mensal posterior, ou a falta de qualquer série negociada do tipo (call ou put) de uma perna naquele vencimento, impede a rolagem de chegar a um plano.",
       "tone": "info",
       "type": "callout",
     },
     {
-      "text": "De um plano que de fato se forma, a rolagem inteira só é recusada quando duas pernas terminariam no mesmo ticker ou quando a largura entre os strikes das pernas mudaria — qualquer um dos dois transformaria, em silêncio, a estrutura mantida em outra diferente. Separadamente, a rolagem ainda pode sair impossível de precificar contra os dados do dia. A Fetha nunca monta nem envia uma ordem (ela não tem conexão com corretora): o Rolar registra, como uma única rolagem, as execuções de encerramento e de abertura que o usuário já fez em outro lugar.",
+      "text": "De um plano que de fato se forma, a rolagem inteira só é recusada quando duas pernas terminariam no mesmo ticker ou quando a largura entre os strikes das pernas mudaria — qualquer um dos dois transformaria, em silêncio, a estrutura mantida em outra diferente. Separadamente, a rolagem ainda pode sair impossível de precificar contra os dados do dia. O Fetha nunca monta nem envia uma ordem (ele não tem conexão com corretora): o Rolar registra, como uma única rolagem, as execuções de encerramento e de abertura que o usuário já fez em outro lugar.",
       "tone": "info",
       "type": "callout",
     },
@@ -2864,7 +2864,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Uma rolagem para o próximo vencimento, no strike mais próximo, que ainda pode falhar ou ser recusada",
         "Algo que acontece automaticamente, sem o usuário escolher nada",
       ],
-      "prompt": "O Rolar da Fetha, hoje, é melhor descrito como:",
+      "prompt": "O Rolar do Fetha, hoje, é melhor descrito como:",
     },
     {
       "correctOptionId": "b",
@@ -2877,7 +2877,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "O Montar plano e o Rolar se relacionam assim:",
     },
   ],
-  "summary": "Encerrar uma posição e reabrir uma parecida mais adiante, em vez de simplesmente encerrar ou simplesmente deixar correr — e o que o Rolar da Fetha faz e não faz.",
+  "summary": "Encerrar uma posição e reabrir uma parecida mais adiante, em vez de simplesmente encerrar ou simplesmente deixar correr — e o que o Rolar do Fetha faz e não faz.",
   "title": "Rolagem de uma posição",
 }
 `;
@@ -3029,7 +3029,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
 {
   "blocks": [
     {
-      "text": "Uma decisão não registrada é uma decisão que a própria memória de um trader pode reescrever depois, geralmente a seu favor. O Diário da Fetha registra toda decisão de um usuário como exatamente um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o que se sabia naquele momento, para que exista um histórico independente de como o resultado é lembrado depois.",
+      "text": "Uma decisão não registrada é uma decisão que a própria memória de um trader pode reescrever depois, geralmente a seu favor. O Diário do Fetha registra toda decisão de um usuário como exatamente um de cinco tipos — Entrar, Não entrar, Manter, Ajustar, Sair — com o que se sabia naquele momento, para que exista um histórico independente de como o resultado é lembrado depois.",
       "type": "paragraph",
     },
     {
@@ -3037,7 +3037,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "paragraph",
     },
     {
-      "text": "Confirmar uma rolagem não registra nenhuma decisão própria, já que uma rolagem é a Fetha registrando preenchimentos que o usuário já executou em outro lugar, não uma decisão nova; e deixar uma operação vencer sem valor não é, por si só, um tipo de decisão.",
+      "text": "Confirmar uma rolagem não registra nenhuma decisão própria, já que uma rolagem é o Fetha registrando preenchimentos que o usuário já executou em outro lugar, não uma decisão nova; e deixar uma operação vencer sem valor não é, por si só, um tipo de decisão.",
       "type": "paragraph",
     },
     {
@@ -3076,7 +3076,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
         "Só as operações que terminaram com lucro",
         "Só análises de IA, não as próprias decisões do usuário",
       ],
-      "prompt": "O diário de decisões da Fetha registra:",
+      "prompt": "O diário de decisões do Fetha registra:",
     },
     {
       "correctOptionId": "b",
@@ -3109,7 +3109,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "prompt": "No histórico, as avaliações de decisões e de análises são:",
     },
   ],
-  "summary": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como a Fetha avalia cada uma contra o que de fato aconteceu.",
+  "summary": "Por que toda decisão — e toda análise de IA com uma previsão checável — fica registrada, e como o Fetha avalia cada uma contra o que de fato aconteceu.",
   "title": "O diário de decisões e a avaliação",
 }
 `;
@@ -3357,7 +3357,7 @@ exports[`the lesson catalog and its content files > pins every lesson's resolved
       "type": "payoff-example",
     },
     {
-      "text": "O prêmio acima é um preço inventado, de um mercado fictício criado para esta lição, nunca uma cotação real. Já o ponto de equilíbrio, a perda máxima e o gráfico não são inventados: o motor de cálculo da própria Fetha os calcula a partir desse prêmio.",
+      "text": "O prêmio acima é um preço inventado, de um mercado fictício criado para esta lição, nunca uma cotação real. Já o ponto de equilíbrio, a perda máxima e o gráfico não são inventados: o motor de cálculo do próprio Fetha os calcula a partir desse prêmio.",
       "tone": "info",
       "type": "callout",
     },

@@ -3,6 +3,8 @@
 import { startTransition, useState } from "react";
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
 import { Switch } from "@/components/ui/switch";
 import { Panel } from "@/modules/shell/client";
@@ -68,7 +70,6 @@ export function ForexStrategySwitches({
               checked={enabled.includes(strategy.id)}
               disabled={pending}
               aria-label={t.strategies.toggle(strategy.name)}
-              className="max-md:after:-inset-y-[13px]"
               onCheckedChange={(on) => {
                 toggle(strategy.id, on);
               }}
@@ -76,7 +77,7 @@ export function ForexStrategySwitches({
             <div className="flex min-w-0 flex-col">
               <Link
                 href={`/forex/estrategias/${strategy.id}`}
-                className="text-[13px] underline-offset-4 hover:underline max-md:py-1.5"
+                className={cn(standaloneLink, "text-[13px]")}
               >
                 {strategy.name}
               </Link>

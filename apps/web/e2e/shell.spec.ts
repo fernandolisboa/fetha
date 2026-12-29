@@ -29,7 +29,7 @@ test("shell renders after login with the seven destinations", async ({
   await expect(page.getByTestId("market-bar")).toBeVisible();
 });
 
-test("a saved forex key adds Forex on desktop and leaves the phone tab bar at seven", async ({
+test("a saved forex key adds Forex on desktop and leaves the phone tab bar without it", async ({
   page,
   baseURL,
   request,
@@ -50,37 +50,38 @@ test("a saved forex key adds Forex on desktop and leaves the phone tab bar at se
 
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(navigation).toHaveAttribute("data-tour", "tab-bar");
-  await expect(navigation.getByRole("link")).toHaveCount(7);
-  await expect(navigation.getByRole("link", { name: "Forex" })).toHaveCount(0);
+  await expect(navigation.getByRole("link")).toHaveCount(4);
+  await navigation.getByRole("button", { name: "Mais" }).click();
+  await expect(page.getByRole("menu").getByRole("menuitem")).toHaveCount(3);
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Forex" })).toHaveCount(0);
 });
 
-test("under 768px the rail becomes a bottom tab bar with the seven destinations", async ({
+test("under 768px the rail becomes a labelled tab bar with a More menu", async ({
   page,
   baseURL,
   request,
 }) => {
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 844 });
 
   const navigation = page.getByRole("navigation", { name: "Navegação principal" });
   await expect(navigation).toHaveCount(1);
   await expect(navigation).toHaveAttribute("data-tour", "tab-bar");
-  const names = [
-    "Watchlist",
-    "Sinais",
-    "Estratégias",
-    "Carteira",
-    "Diário",
-    "Aprender",
-    "Configurações",
+  const more = navigation.getByRole("button", { name: "Mais" });
+  const cells = [
+    ...["Watchlist", "Sinais", "Carteira", "Diário"].map((name) =>
+      navigation.getByRole("link", { name }),
+    ),
+    more,
   ];
-  for (const name of names) {
-    const link = navigation.getByRole("link", { name });
-    await expect(link).toBeVisible();
-    const box = await link.boundingBox();
+  for (const cell of cells) {
+    await expect(cell).toBeVisible();
+    const box = await cell.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await cell.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   const barBox = await navigation.boundingBox();
   expect((barBox?.y ?? 0) + (barBox?.height ?? 0)).toBeCloseTo(844, 0);
@@ -95,6 +96,18 @@ test("under 768px the rail becomes a bottom tab bar with the seven destinations"
     "aria-current",
     "page",
   );
+
+  await more.click();
+  const menu = page.getByRole("menu");
+  for (const name of ["Estratégias", "Aprender", "Configurações"]) {
+    // Polled: the menu opens with a zoom, which shrinks the box while it runs.
+    await expect
+      .poll(async () => (await menu.getByRole("menuitem", { name }).boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
+  }
+  await menu.getByRole("menuitem", { name: "Estratégias" }).click();
+  await expect(page).toHaveURL(/\/estrategias$/);
+  await expect(more).toHaveAttribute("aria-current", "true");
 
   await page.setViewportSize({ width: 1024, height: 844 });
   await expect(navigation).toHaveAttribute("data-tour", "rail");
@@ -146,9 +159,12 @@ test("an installed PWA on a notched phone keeps the shell clear of the notch and
     const accountBox = await page.getByRole("button", { name: "Menu da conta" }).boundingBox();
     expect((accountBox?.x ?? 0) + (accountBox?.width ?? Infinity)).toBeLessThanOrEqual(width - 47);
 
-    const links = navigation.getByRole("link");
-    const firstBox = await links.first().boundingBox();
-    const lastBox = await links.last().boundingBox();
+    const firstBox = await navigation.getByRole("link").first().boundingBox();
+    const last =
+      width < 768
+        ? navigation.getByRole("button", { name: "Mais" })
+        : navigation.getByRole("link").last();
+    const lastBox = await last.boundingBox();
     expect(firstBox?.x ?? 0).toBeGreaterThanOrEqual(47);
     expect((lastBox?.x ?? 0) + (lastBox?.width ?? Infinity)).toBeLessThanOrEqual(width - 47);
   }
@@ -511,7 +527,7 @@ test("account menu opens the Como usar guide, one section per destination", asyn
   await page.getByRole("button", { name: "Menu da conta" }).click();
   await page.getByRole("menu").getByRole("menuitem", { name: "Como usar" }).click();
   await expect(page).toHaveURL(/\/como-usar$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Como usar a Fetha" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Como usar o Fetha" })).toBeVisible();
 
   const main = page.getByRole("main");
   for (const name of [
@@ -557,7 +573,7 @@ test("rail and header stay put while a long page scrolls", async ({ page, baseUR
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto("/como-usar");
-  await expect(page.getByRole("heading", { level: 1, name: "Como usar a Fetha" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Como usar o Fetha" })).toBeVisible();
 
   await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight);

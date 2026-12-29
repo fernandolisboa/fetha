@@ -124,7 +124,7 @@ export function SuggestionDetails({
       defaultOpen={defaultOpen}
       className="group/details border-line-soft border-t pt-2.5"
     >
-      <CollapsibleTrigger className="text-primary flex items-center gap-1 text-[13px]">
+      <CollapsibleTrigger className="text-primary touch:min-h-11 flex min-h-8 items-center gap-1 text-[13px]">
         {t.suggestions.detailsTitle}
         <ChevronRight
           aria-hidden="true"

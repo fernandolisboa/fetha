@@ -90,7 +90,7 @@ async function signUp(label: string): Promise<CurrentUser> {
 function planRules(): PlanRules {
   return {
     recipeId: "covered-call",
-    summary: "A Fetha montou essa posição.",
+    summary: "O Fetha montou essa posição.",
     exitRules: [{ rule: { kind: "days_before_expiry", businessDays: 5 }, session: "1988-03-03" }],
     roll: { applies: false, session: null },
   };

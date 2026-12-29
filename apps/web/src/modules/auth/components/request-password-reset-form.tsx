@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
 
@@ -39,7 +41,7 @@ export function RequestPasswordResetForm() {
       </Button>
 
       <p className="text-muted-foreground text-sm">
-        <Link href="/entrar" className="text-foreground underline underline-offset-4">
+        <Link href="/entrar" className={cn(standaloneLink, "text-foreground underline")}>
           {t.shared.signInWithPasswordLink}
         </Link>
       </p>

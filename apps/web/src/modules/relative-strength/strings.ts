@@ -23,7 +23,9 @@ const en = {
     howTitle: "How it is calculated",
   },
   subtitle: (date: string) => `At the close of ${date}`,
+  noRankingTitle: "No ranking yet",
   noRanking: "The ranking appears after the next nightly update.",
+  notEnoughHistoryTitle: "Not enough history yet",
   notEnoughHistory: "Fetha does not yet hold 12 months of prices to compare the stocks.",
   moved: (subject: string, movement: Movement, percent: string, from: string, to: string) =>
     movement === "unchanged"
@@ -86,7 +88,9 @@ const ptBR = {
     howTitle: "Como se calcula",
   },
   subtitle: (date: string) => `Pelo fechamento de ${date}`,
+  noRankingTitle: "Ainda não há ranking",
   noRanking: "O ranking aparece depois da próxima atualização da noite.",
+  notEnoughHistoryTitle: "O histórico ainda é curto",
   notEnoughHistory: "O Fetha ainda não tem 12 meses de preços guardados para comparar as ações.",
   moved: (subject, movement, percent, from, to) =>
     movement === "unchanged"

@@ -30,7 +30,7 @@ export function StatusBar({
     >
       <Link
         href="/sinais"
-        className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1.5"
+        className="text-muted-foreground hover:text-foreground flex h-full shrink-0 items-center gap-1.5"
       >
         <Bell className="size-3.5" aria-hidden />
         {unreadSignalCount === 0 ? (

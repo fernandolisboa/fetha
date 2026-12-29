@@ -57,20 +57,49 @@ const en = {
   },
   emptyStates: {
     watchlist: {
-      sentence: "No instrument in your watchlist yet.",
+      title: "Your watchlist is empty",
+      sentence: "Add an asset to see its price, its chart reading and its signals.",
     },
     signals: {
-      sentence: "No signal in your inbox yet.",
+      title: "No signal yet",
+      sentence:
+        "Every night Fetha checks your strategies over your watchlist. Entries and exits show up here.",
+      action: "See strategies",
     },
     strategies: {
-      sentence: "No strategy in your catalog yet.",
-    },
-    portfolio: {
-      sentence: "No open position yet.",
+      title: "No strategy yet",
+      sentence: "Start from a ready-made recipe: Fetha sets it up and tests it on past data.",
+      action: "See ready-made recipes",
     },
     journal: {
-      sentence: "No decision recorded yet.",
+      title: "No decision yet",
+      sentence:
+        "Decisions you record on signals and operations show up here, scored when their horizon arrives.",
+      action: "Go to the portfolio",
     },
+    structures: {
+      title: "The catalog has not loaded yet",
+      sentence: "The operation structures show up here once the catalog is loaded.",
+    },
+  },
+  tableActions: "Actions",
+  tabBar: {
+    more: "More",
+  },
+  loading: "Loading…",
+  errorScreen: {
+    title: "Something went wrong",
+    sentence: "This page could not be shown. Try again in a moment.",
+    retry: "Try again",
+    home: "Go to the watchlist",
+    digest: (digest: string) => `Error code: ${digest}`,
+  },
+  notFoundScreen: {
+    documentTitle: "Page not found",
+    title: "Page not found",
+    sentence: "The address does not exist, or the item was removed or is not yours.",
+    home: "Go to the watchlist",
+    signIn: "Sign in",
   },
 };
 
@@ -132,20 +161,49 @@ const ptBR = {
   },
   emptyStates: {
     watchlist: {
-      sentence: "Você ainda não tem nenhum ativo na watchlist.",
+      title: "Sua watchlist está vazia",
+      sentence: "Adicione um ativo para ver o preço, a leitura do gráfico e os sinais dele.",
     },
     signals: {
-      sentence: "Nenhum sinal na sua caixa de entrada ainda.",
+      title: "Nenhum sinal ainda",
+      sentence:
+        "Toda noite o Fetha confere suas estratégias na sua watchlist. Entradas e saídas aparecem aqui.",
+      action: "Ver estratégias",
     },
     strategies: {
-      sentence: "Você ainda não tem nenhuma estratégia no catálogo.",
-    },
-    portfolio: {
-      sentence: "Nenhuma posição em aberto ainda.",
+      title: "Nenhuma estratégia ainda",
+      sentence: "Comece por uma receita pronta: o Fetha monta e testa com dados do passado.",
+      action: "Ver receitas prontas",
     },
     journal: {
-      sentence: "Nenhuma decisão registrada ainda.",
+      title: "Nenhuma decisão ainda",
+      sentence:
+        "As decisões que você registrar em sinais e operações aparecem aqui, com nota quando o prazo chegar.",
+      action: "Ir para a carteira",
     },
+    structures: {
+      title: "O catálogo ainda não foi carregado",
+      sentence: "As estruturas de operação aparecem aqui quando o catálogo for carregado.",
+    },
+  },
+  tableActions: "Ações",
+  tabBar: {
+    more: "Mais",
+  },
+  loading: "Carregando…",
+  errorScreen: {
+    title: "Algo deu errado",
+    sentence: "Não foi possível mostrar esta página. Tente de novo em instantes.",
+    retry: "Tentar de novo",
+    home: "Ir para a watchlist",
+    digest: (digest: string) => `Código do erro: ${digest}`,
+  },
+  notFoundScreen: {
+    documentTitle: "Página não encontrada",
+    title: "Página não encontrada",
+    sentence: "Este endereço não existe, o item foi removido ou não é seu.",
+    home: "Ir para a watchlist",
+    signIn: "Entrar",
   },
 } satisfies typeof en;
 

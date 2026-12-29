@@ -156,3 +156,6 @@ input, backtest instrument or option underlying. See docs/adr/0101.
 The dollar's PTAX is also compared with its own past through Bacen's real exchange rate index, and with what the CDI
 pays. Those two series live in `exchange_rate_context`, shared reference data like this one. The PTAX is still no strategy
 input, backtest instrument or option underlying. See docs/adr/0104.
+
+2026-12-29 (#511): pages under a `loading.tsx` stream, so their not-found screen answers 200; only an
+address that matches no route answers 404.

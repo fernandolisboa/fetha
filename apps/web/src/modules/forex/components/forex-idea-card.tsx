@@ -173,7 +173,7 @@ function ForexIdeaDetails({ model }: { model: ForexIdeaCardModel }) {
   if (details.indicators.length === 0 && details.notes.length === 0) return null;
   return (
     <Collapsible className="group/details border-line-soft border-t pt-2.5">
-      <CollapsibleTrigger className="text-primary flex items-center gap-1 text-[13px]">
+      <CollapsibleTrigger className="text-primary touch:min-h-11 flex min-h-8 items-center gap-1 text-[13px]">
         {c.details.title}
         <ChevronRight
           aria-hidden="true"

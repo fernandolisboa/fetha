@@ -175,7 +175,12 @@ test("choose when seen suggestions leave today's suggestions", async ({
   await page.goto("/");
   const setting = page.getByTestId("suggestion-archive-setting");
   await expect(setting).toContainText("As sugestões que você já viu continuam aqui.");
-  await setting.getByRole("link", { name: "Ajustar" }).click();
+  const adjust = setting.getByRole("link", { name: "Ajustar" });
+  await expect(adjust, "a link in a sentence is underlined").toHaveCSS(
+    "text-decoration-line",
+    "underline",
+  );
+  await adjust.click();
 
   await expect(page).toHaveURL(/\/configuracoes\/aparencia#sugestoes$/);
   const toggle = page.getByRole("switch", { name: "Arquivar as sugestões que eu já vi" });

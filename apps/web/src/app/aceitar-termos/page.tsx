@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { ExportDataLink } from "@/modules/account";
 import {
   AcceptTermsForm,
@@ -61,11 +63,11 @@ export default async function AcceptTermsPage() {
             <SignOutButton />
           </div>
           <p className="text-muted-foreground text-xs">
-            <Link href="/termos" className="underline underline-offset-4">
+            <Link href="/termos" className={cn(standaloneLink, "underline")}>
               {t.terms.title}
             </Link>
             {" · "}
-            <Link href="/privacidade" className="underline underline-offset-4">
+            <Link href="/privacidade" className={cn(standaloneLink, "underline")}>
               {t.privacy.title}
             </Link>
           </p>

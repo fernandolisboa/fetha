@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatCNPJ } from "@/lib/format/cnpj";
@@ -16,7 +18,7 @@ export function ExcludedCompanies({ groups, count }: { groups: ExclusionGroup[];
         className={buttonVariants({
           variant: "ghost",
           size: "sm",
-          className: "group/excluded -ml-2 self-start max-md:min-h-11",
+          className: "group/excluded -ml-2 self-start",
         })}
       >
         {t.excluded.title(count)}
@@ -50,7 +52,7 @@ export function ExcludedCompanies({ groups, count }: { groups: ExclusionGroup[];
                       {company.ticker && (
                         <Link
                           href={`/ativos/${company.ticker}`}
-                          className="font-mono uppercase underline-offset-4 hover:underline"
+                          className={cn(standaloneLink, "font-mono uppercase")}
                         >
                           {company.ticker}
                         </Link>

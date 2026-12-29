@@ -79,10 +79,7 @@ export default async function ForexPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {usable ? <ForexRefreshButton setupIncomplete={setupIncomplete} /> : null}
-              <Link
-                href="/configuracoes/forex"
-                className={buttonVariants({ variant: "outline", className: "max-md:min-h-11" })}
-              >
+              <Link href="/configuracoes/forex" className={buttonVariants({ variant: "outline" })}>
                 {t.screen.keysLink}
               </Link>
             </div>

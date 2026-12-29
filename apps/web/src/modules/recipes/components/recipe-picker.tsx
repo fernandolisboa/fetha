@@ -107,10 +107,7 @@ export function RecipePicker({
       ) : (
         <p className="text-muted-foreground text-sm">
           {t.picker.noRiskProfile}{" "}
-          <Link
-            href="/configuracoes/risco"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/risco" className="text-primary">
             {t.picker.noRiskProfileLink}
           </Link>
         </p>
@@ -164,12 +161,7 @@ export function RecipePicker({
           {failure.strategyId ? (
             <>
               {" "}
-              <Link
-                href={`/estrategias/${failure.strategyId}`}
-                className="underline-offset-4 hover:underline"
-              >
-                {t.errors.strategyLink}
-              </Link>
+              <Link href={`/estrategias/${failure.strategyId}`}>{t.errors.strategyLink}</Link>
             </>
           ) : null}
         </ErrorNotice>

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import { ErrorNotice } from "@/components/error-notice";
 import { Button } from "@/components/ui/button";
 
@@ -49,7 +51,7 @@ export function SignInForm({ returnPath }: { returnPath?: string }) {
       </Button>
 
       <p className="text-muted-foreground text-sm">
-        <Link href="/redefinir-senha" className="text-foreground underline underline-offset-4">
+        <Link href="/redefinir-senha" className={cn(standaloneLink, "text-foreground underline")}>
           {t.signIn.forgotPasswordLink}
         </Link>
       </p>
@@ -57,7 +59,7 @@ export function SignInForm({ returnPath }: { returnPath?: string }) {
       <p className="text-muted-foreground text-sm">
         <Link
           href={withReturnPath("/link-magico", returnPath)}
-          className="text-foreground underline underline-offset-4"
+          className={cn(standaloneLink, "text-foreground underline")}
         >
           {t.signIn.magicLinkLink}
         </Link>

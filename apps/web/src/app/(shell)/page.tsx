@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
+import { ScrollRegion } from "@/components/scroll-region";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPriceBRL } from "@/lib/format/brl";
@@ -96,7 +99,7 @@ async function WatchlistTable() {
   ]);
 
   if (items.length === 0) {
-    return <EmptyState sentence={shellStrings.emptyStates.watchlist.sentence} />;
+    return <EmptyState {...shellStrings.emptyStates.watchlist} />;
   }
 
   return (
@@ -104,12 +107,12 @@ async function WatchlistTable() {
       {!hasActiveStrategy && (
         <p className="text-muted-foreground text-[13px]" data-testid="no-active-strategy">
           {t.table.noStrategy}{" "}
-          <Link href="/estrategias" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/estrategias" className="text-primary">
             {t.table.strategiesLink}
           </Link>
         </p>
       )}
-      <div className="@container/table overflow-x-auto">
+      <ScrollRegion className="@container/table">
         <table className="w-full text-left text-sm" data-stacked="">
           <thead>
             <tr className="text-muted-foreground border-line-soft border-b text-[11px] uppercase">
@@ -124,7 +127,9 @@ async function WatchlistTable() {
               <th className="py-2 pr-4 text-right font-normal whitespace-nowrap">
                 {t.table.columns.session}
               </th>
-              <th className="py-2 font-normal" />
+              <th className="py-2 font-normal">
+                <span className="sr-only">{t.table.columns.actions}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -133,7 +138,7 @@ async function WatchlistTable() {
                 <td className="py-2 pr-4 whitespace-nowrap" data-stack="title">
                   <Link
                     href={`/ativos/${item.ticker}`}
-                    className="font-mono uppercase underline-offset-4 hover:underline"
+                    className={cn(standaloneLink, "font-mono uppercase")}
                   >
                     {item.ticker}
                   </Link>
@@ -169,7 +174,7 @@ async function WatchlistTable() {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </Panel>
   );
 }

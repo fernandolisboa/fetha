@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
+import { textAction } from "@/components/text-link";
 import type { OperationChatButton } from "@/components/operation-chat-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -47,10 +48,7 @@ function OutRow({ recipe, label, ticker }: { recipe: RecipeOut; label: string; t
                 : formatBRL(recipe.figures.maxGain),
             )}
           </span>
-          <Link
-            href={builderHref(ticker, recipe.recipeId)}
-            className="text-primary inline-flex items-center text-xs underline-offset-4 hover:underline max-md:min-h-11"
-          >
+          <Link href={builderHref(ticker, recipe.recipeId)} className={textAction}>
             {t.suggestions.actions.builder}
           </Link>
         </div>
@@ -77,7 +75,7 @@ function OutFold({
         className={buttonVariants({
           variant: "outline",
           size: "sm",
-          className: "group/out self-start max-md:min-h-11",
+          className: "group/out self-start",
         })}
       >
         {title}
@@ -136,10 +134,7 @@ function Operations({
       {operations.usingDefaultProfile && (
         <p className="text-muted-foreground text-xs text-pretty">
           {t.research.defaultProfile(formatBRL(DEFAULT_RISK_PROFILE.declaredCapital))}{" "}
-          <Link
-            href="/configuracoes/risco"
-            className="text-primary underline-offset-4 hover:underline"
-          >
+          <Link href="/configuracoes/risco" className="text-primary">
             {t.research.declareProfile}
           </Link>
         </p>
@@ -276,7 +271,6 @@ export function AssetOperationsPanel({
               <Button
                 type="button"
                 variant="outline"
-                className="max-md:min-h-11"
                 disabled={pending}
                 aria-busy={pending}
                 onClick={() => void find()}

@@ -45,6 +45,16 @@ describe("theme contrast (DESIGN.md's design gate)", () => {
     },
   );
 
+  // The unchecked border of checkboxes and radios, and the inactive tab text of the default list,
+  // which sits on --surface-2.
+  it.each(themes)("--muted stands out on every surface in %s", (theme) => {
+    const tokens = parseThemeTokens(css, theme);
+    for (const background of ["--bg", "--surface", "--surface-2"]) {
+      const ratio = contrastRatio(tokens["--muted"] ?? "", tokens[background] ?? "");
+      expect(ratio).toBeGreaterThanOrEqual(background === "--surface-2" ? 4.5 : 3);
+    }
+  });
+
   it.each(themes)("chart and semantic tokens meet 3:1 on --bg in %s", (theme) => {
     const tokens = parseThemeTokens(css, theme);
     for (const token of semanticTokens) {

@@ -81,3 +81,20 @@ test("an offline navigation shows the static offline page", async ({ page, conte
 
   await expect(page.getByRole("heading", { name: "Sem conexão" })).toBeVisible();
 });
+
+test("coming back online keeps what was typed", async ({ page, context }) => {
+  await page.goto("/entrar");
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  const email = page.getByLabel("E-mail").first();
+  await email.fill("rascunho@example.com");
+
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(1_000);
+
+  await expect(email).toHaveValue("rascunho@example.com");
+});

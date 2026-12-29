@@ -302,3 +302,5 @@ whose rules are secret or vague still stays out. It also stops saying forex stra
    December 2026 came out "no difference", PR #461), or a published study, linked. These
    figures are citations of a finished measurement, not prices, so decision 3's placeholder rule
    does not apply. A technique nobody measured says so.
+
+2026-12-29 (#511): on phones Aprender is inside the tab bar's "Mais" menu.

@@ -1,5 +1,7 @@
 import { ExternalLink } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+import { standaloneLink } from "@/components/text-link";
 import {
   Table,
   TableBody,
@@ -58,7 +60,7 @@ export function CompanyFilingsList({ view }: { view: CompanyFilingsView }) {
                 href={filing.documentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-primary inline-flex min-h-11 items-start gap-1 py-1 underline-offset-4 hover:underline sm:min-h-8"
+                className={cn(standaloneLink, "hover:text-primary items-start py-1")}
                 aria-label={labels.openDocument(headlineOf(filing))}
               >
                 <span className="line-clamp-2">{headlineOf(filing)}</span>

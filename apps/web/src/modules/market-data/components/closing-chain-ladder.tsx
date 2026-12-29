@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { DecimalString, SessionDate } from "@fetha/contracts";
 
+import { standaloneLink } from "@/components/text-link";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -50,7 +51,7 @@ function QuoteCell({
         prefetch={false}
         title={quote.ticker}
         aria-label={labels.openSeries(quote.ticker, right, formatDecimal(strike), price)}
-        className="hover:text-primary flex min-h-8 items-center justify-end px-2 underline-offset-4 hover:underline max-md:min-h-11"
+        className={cn(standaloneLink, "hover:text-primary flex justify-end px-2")}
       >
         {keepCurrencyTogether(price)}
       </Link>
@@ -82,7 +83,7 @@ export function ClosingChainLadder({
             variant="outline"
             size="sm"
             aria-pressed={expiry === current.expiry}
-            className="font-mono aria-pressed:border-(--accent) aria-pressed:text-(--accent) max-md:min-h-11"
+            className="font-mono aria-pressed:border-(--accent) aria-pressed:text-(--accent)"
             onClick={() => {
               setSelected(expiry);
             }}

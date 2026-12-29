@@ -30,6 +30,7 @@ const en = {
       lastClose: "Last close",
       trend: "30 sessions",
       session: "Session",
+      actions: "Actions",
     },
     sparklineLabel: (ticker: string, sessions: number) =>
       `${ticker} closes over the last ${String(sessions)} sessions`,
@@ -101,6 +102,7 @@ const ptBR = {
       lastClose: "Último fechamento",
       trend: "30 pregões",
       session: "Pregão",
+      actions: "Ações",
     },
     sparklineLabel: (ticker: string, sessions: number) =>
       `Fechamentos de ${ticker} nos últimos ${String(sessions)} pregões`,

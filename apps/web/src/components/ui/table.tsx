@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ScrollRegion } from "@/components/scroll-region";
 import { cn } from "@/lib/utils";
 
 function Table({
@@ -9,9 +10,9 @@ function Table({
   ...props
 }: React.ComponentProps<"table"> & { stacked?: boolean }) {
   return (
-    <div
+    <ScrollRegion
       data-slot="table-container"
-      className={cn("relative w-full overflow-x-auto", stacked && "@container/table")}
+      className={cn("relative w-full", stacked && "@container/table")}
     >
       <table
         data-slot="table"
@@ -19,7 +20,7 @@ function Table({
         className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
-    </div>
+    </ScrollRegion>
   );
 }
 
