@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getDb } from "@/db/client";
+import { isCrossSite } from "@/lib/cross-site";
 import { accountExportStream, exportFileName, t } from "@/modules/account";
 import { recordAccess } from "@/modules/audit";
 import {
@@ -13,13 +14,6 @@ import {
 export const maxDuration = 60;
 
 const EXPORT_RATE_LIMIT = { windowSeconds: 60, max: 3 };
-
-// A cookie-authenticated GET: a cross-site page could otherwise navigate a
-// signed-in user here and drop their whole export on disk (docs/adr/0027).
-function isCrossSite(request: Request): boolean {
-  const site = request.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin" && site !== "none";
-}
 
 export async function GET(request: Request): Promise<Response> {
   if (isCrossSite(request)) {
