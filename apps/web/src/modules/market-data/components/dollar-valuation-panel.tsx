@@ -1,10 +1,8 @@
-import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DecimalString } from "@fetha/contracts";
 import type { ExchangeRateValuation } from "@fetha/engine";
 
-import { buttonVariants } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Fold } from "@/components/fold";
 import { formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 
@@ -134,26 +132,15 @@ function Notice() {
 
 function How({ valuation }: { valuation: ExchangeRateValuation }) {
   return (
-    <Collapsible className="border-line-soft flex flex-col gap-2 border-t pt-2">
-      <CollapsibleTrigger
-        className={buttonVariants({
-          variant: "ghost",
-          size: "sm",
-          className: "group/how -ml-2 self-start max-md:min-h-11",
-        })}
-      >
-        {labels.how.title}
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 transition-transform group-data-[panel-open]/how:rotate-180 motion-reduce:transition-none"
-        />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="text-muted-foreground flex max-w-[72ch] flex-col gap-2 text-xs">
-        {valuationHowSentences(valuation).map((sentence) => (
-          <p key={sentence}>{sentence}</p>
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
+    <Fold
+      title={labels.how.title}
+      className="border-line-soft border-t pt-2"
+      contentClassName="text-muted-foreground flex max-w-[72ch] flex-col gap-2 text-xs"
+    >
+      {valuationHowSentences(valuation).map((sentence) => (
+        <p key={sentence}>{sentence}</p>
+      ))}
+    </Fold>
   );
 }
 

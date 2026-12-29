@@ -54,7 +54,7 @@ export function AssetStandingPanel({
         ) : (
           <p className="text-muted-foreground">{t.noRanking}</p>
         )}
-        <RecordSection group={standing?.kind === "ranked" ? standing.group : null} />
+        <RecordSection folded group={standing?.kind === "ranked" ? standing.group : null} />
         <Link href={rankingHref} className={`${linkClass} self-start text-xs`}>
           {t.seeRanking}
         </Link>

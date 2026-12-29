@@ -452,6 +452,7 @@ const en = {
     record: {
       title: "What this has shown",
       horizon: "Ahead",
+      caveat: "It shows what already happened, not what will happen.",
       narrow: "Narrow range",
       wide: "Wide range",
       period: {
@@ -1012,6 +1013,7 @@ const ptBR = {
     record: {
       title: "O que isso já mostrou",
       horizon: "Prazo",
+      caveat: "Mostra o que já aconteceu, não o que vai acontecer.",
       narrow: "Faixa estreita",
       wide: "Faixa larga",
       period: {

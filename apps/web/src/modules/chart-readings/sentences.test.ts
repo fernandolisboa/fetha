@@ -11,7 +11,7 @@ import {
 } from "@fetha/engine";
 
 import { ChartReadingsPanel } from "./components/chart-readings-panel";
-import { TrackRecordTable } from "./components/track-record-table";
+import { TrackRecordGrid, TrackRecordVerdictLine } from "./components/track-record-table";
 import { chartReadingFacts } from "./facts";
 import {
   chartReadingItems,
@@ -317,8 +317,14 @@ const outcomes: ChartOutcome[] = chartOutcomeThresholds.horizons.map((horizon) =
 
 describe("the track record", () => {
   it("never prints a percentage for a sample too small", () => {
+    const props = { outcomes, kind: "breakout_up", heading: false } as const;
     const html = renderToStaticMarkup(
-      createElement(TrackRecordTable, { outcomes, kind: "breakout_up", heading: false }),
+      createElement(
+        "div",
+        null,
+        createElement(TrackRecordVerdictLine, props),
+        createElement(TrackRecordGrid, props),
+      ),
     );
 
     expect(html).toContain("amostra insuficiente");
@@ -361,15 +367,14 @@ describe("a drawn row's record", () => {
 
     expect(html).toContain("Apareceu poucas vezes para medir.");
     expect(html).toContain("Ver o histórico");
-    expect(html).toContain("Esconder o histórico");
     expect(html).not.toContain("<table");
   });
 
-  it("shows the table of a reading that holds", () => {
+  it("folds the table of a reading that holds too", () => {
     const html = render(["breakout_up"]);
 
-    expect(html).toContain("<table");
-    expect(html).not.toContain("Ver o histórico");
+    expect(html).toContain("Ver o histórico");
+    expect(html).not.toContain("<table");
   });
 
   it("never breaks an amount from its currency on screen", () => {

@@ -66,6 +66,11 @@ function series(count: number, pair = "USDBRL") {
   });
 }
 
+vi.mock("@/components/fold", () => ({
+  Fold: ({ title, children }: { title: ReactNode; children: ReactNode }) =>
+    createElement("section", null, createElement("h3", null, title), children),
+}));
+
 describe("the chat button of an exchange-rate page", () => {
   beforeEach(() => {
     vi.clearAllMocks();

@@ -15,8 +15,8 @@ import { trackRecordOf, verdictOf } from "../track-record";
 const strings = t.record;
 const comparisons = chartReadingKinds.length * chartOutcomeThresholds.horizons.length;
 
-const head = "py-1 pr-2 align-bottom font-normal sm:pr-3";
-const cell = "py-1 pr-2 text-right font-mono whitespace-nowrap tabular-nums sm:pr-3";
+const head = "py-1 pr-2 align-bottom font-normal @md:pr-3";
+const cell = "py-1 pr-2 text-right font-mono whitespace-nowrap tabular-nums @md:pr-3";
 
 interface RecordProps {
   outcomes: readonly ChartOutcome[];
@@ -49,9 +49,9 @@ export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
     <div className="flex flex-col gap-1">
       {heading && <KindHeading kind={kind} />}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-[11px] sm:text-xs">
+        <table className="w-full text-left text-[11px] @md:text-xs">
           <thead>
-            <tr className="text-muted-foreground border-line-soft border-b text-[11px] sm:uppercase">
+            <tr className="text-muted-foreground border-line-soft border-b text-[11px] @md:uppercase">
               <th className={head}>{strings.columns.horizon}</th>
               <th className={cn(head, "text-right")}>{strings.columns.occurrences}</th>
               <th className={cn(head, "text-right")}>{strings.columns.rate}</th>
@@ -62,7 +62,7 @@ export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
           <tbody>
             {record.map((outcome) => (
               <tr key={outcome.horizon} className="border-line-soft border-b last:border-b-0">
-                <td className="py-1 pr-2 whitespace-nowrap sm:pr-3">
+                <td className="py-1 pr-2 whitespace-nowrap @md:pr-3">
                   {strings.horizon(outcome.horizon)}
                 </td>
                 <td className={cell}>{formatQuantity(outcome.occurrences)}</td>
@@ -84,15 +84,6 @@ export function TrackRecordGrid({ outcomes, kind, heading }: RecordProps) {
           </tbody>
         </table>
       </div>
-    </div>
-  );
-}
-
-export function TrackRecordTable(props: RecordProps) {
-  return (
-    <div className="flex flex-col gap-1">
-      <TrackRecordVerdictLine {...props} />
-      <TrackRecordGrid {...props} heading={false} />
     </div>
   );
 }
