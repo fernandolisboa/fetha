@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -373,7 +374,7 @@ vi.mock("@fetha/engine", async () => {
 });
 
 const { adjustPlanAction, buildPlanAction, savePlanAction } = await import("./actions");
-const { OperationsRepository } = await import("@/modules/portfolio");
+const { OperationsRepository, RiskProfileRepository } = await import("@/modules/portfolio");
 const { PlanRulesRepository } = await import("./plan-rules-repository");
 const { DecisionsRepository } = await import("@/modules/decisions");
 
@@ -443,6 +444,33 @@ describe("buildPlanAction", () => {
     expect(outcome.plan.structureId).toBe("bull-call-spread");
     expect(outcome.plan.lots).toBeGreaterThan(0);
     expect(typeof outcome.fingerprint).toBe("string");
+    expect(outcome.session).toBe("2027-01-02");
+    expect(outcome.lessonHref).toBe("/aprender/bull-call-spread");
+  });
+
+  it("states the limit and what one lot risks when not even one lot fits", async () => {
+    await ensureBullCallSpreadStructure();
+    const email = uniqueEmail("does-not-fit");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+    await new RiskProfileRepository(getDb(), currentUser).declare({
+      declaredCapital: centavosSchema.parse(10_000),
+      limits: {
+        maxLossPerOperation: decimalStringSchema.parse("0.02"),
+        maxExposurePerOperation: decimalStringSchema.parse("0.01"),
+        maxOpenOperations: 5,
+        maxPremiumBought: decimalStringSchema.parse("0.05"),
+      },
+    });
+
+    const outcome = await buildPlanAction({ kind: "view", underlying: "PETR4", view: "up" });
+
+    expect(outcome).toEqual({
+      status: "error",
+      error: "does_not_fit",
+      riskLimitCentavos: 200,
+      oneLotMaxLossCentavos: 1_000,
+    });
   });
 
   // A build made "during the next session" (real wall-clock time is long past the latest
@@ -508,6 +536,8 @@ describe("adjustPlanAction", () => {
 
     expect(edited.status).toBe("ok");
     if (edited.status !== "ok") return;
+    expect(edited.session).toBe("2027-01-02");
+    expect(edited.lessonHref).toBe("/aprender/bull-call-spread");
     expect(edited.plan.legs.map(({ leg }) => leg.ticker).sort()).toEqual(["PETR4K36", "PETR4K40"]);
     expect(edited.plan.lots).toBe(built.plan.lots);
   });

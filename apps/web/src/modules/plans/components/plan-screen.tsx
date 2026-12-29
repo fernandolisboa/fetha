@@ -1,41 +1,50 @@
+"use client";
+
+import { useState } from "react";
+import { tickerSchema } from "@fetha/contracts";
+
 import type { OperationChatButton } from "@/components/operation-chat-button";
-import { lessonHrefForStructure } from "@/modules/learning";
-import { StructureLessonLink } from "@/modules/learning/client";
-import { catalog } from "@/modules/strategies";
+import { PageHeader } from "@/modules/shell/client";
 
 import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
+import { t } from "../strings";
 import { PlanAdjuster } from "./plan-adjuster";
+import { PlanRefusal } from "./plan-refusal";
 
-// The plan screen (ticket #379): the summary, placed by `PlanAdjuster` under its risk notice,
-// then everything drag-to-adjust (ticket #380) made editable — numbers, payoff chart, orders,
-// rules and the save button — which starts from exactly this plan and lets the user move a
-// handle before saving.
+type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
+
+function askedUnderlying(input: BuildPlanActionInput): string {
+  const asked = tickerSchema.safeParse(input.kind === "view" ? input.underlying : undefined);
+  return asked.success ? asked.data : t.screen.newPlan;
+}
+
+// A background refresh (`ShellRefresher`) rebuilds `outcome` under a plan the user may be
+// editing, so this keeps the first plan built and hands later outcomes to `PlanAdjuster`, which
+// never replaces the plan on its own. The page keys it by `input`.
 export function PlanScreen({
-  outcome,
-  riskLimitCentavos,
   input,
+  outcome,
   ChatButton,
 }: {
-  outcome: Extract<BuildPlanOutcome, { status: "ok" }>;
-  riskLimitCentavos: number;
   input: BuildPlanActionInput;
+  outcome: BuildPlanOutcome;
   ChatButton?: OperationChatButton;
 }) {
-  const lessonHref = lessonHrefForStructure(outcome.plan.structureId);
-  const structureName =
-    catalog.find((entry) => entry.structure.id === outcome.plan.structureId)?.structure.name ??
-    outcome.plan.structureId;
+  const [opened, setOpened] = useState<Ok | null>(null);
+  const plan = opened ?? (outcome.status === "ok" ? outcome : null);
+  if (plan !== opened) setOpened(plan);
+
   return (
-    <PlanAdjuster
-      outcome={outcome}
-      riskLimitCentavos={riskLimitCentavos}
-      input={input}
-      ChatButton={ChatButton}
-    >
-      <div className="flex flex-col gap-2">
-        <p className="text-[15px] text-pretty">{outcome.plan.summary}</p>
-        <StructureLessonLink href={lessonHref} name={structureName} />
-      </div>
-    </PlanAdjuster>
+    <>
+      <PageHeader
+        overline={plan ? plan.plan.underlying : askedUnderlying(input)}
+        headline={t.screen.title}
+      />
+      {plan ? (
+        <PlanAdjuster opened={plan} latest={outcome} input={input} ChatButton={ChatButton} />
+      ) : (
+        outcome.status === "error" && <PlanRefusal input={input} outcome={outcome} />
+      )}
+    </>
   );
 }

@@ -151,6 +151,21 @@ describe("generatePlan", () => {
     expect(result).toEqual({ ok: false, reason: "does_not_fit", oneLotMaxLossCentavos: 10_000 });
   });
 
+  it("reports an unbounded one-lot loss as such, never as a money amount", async () => {
+    const unbounded: LotPricing = {
+      probe: okLotPricing(1).probe,
+      final: { ...okLotPricing(1).final, maxLoss: "unbounded" },
+    };
+    const result = await generatePlan(
+      baseInput({ pricingForLots: () => Promise.resolve(unbounded) }),
+    );
+    expect(result).toEqual({
+      ok: false,
+      reason: "does_not_fit",
+      oneLotMaxLossCentavos: "unbounded",
+    });
+  });
+
   it("reports unpriceable when the engine never prices even one lot", async () => {
     const result = await generatePlan(baseInput({ pricingForLots: () => Promise.resolve(null) }));
     expect(result).toEqual({ ok: false, reason: "unpriceable" });

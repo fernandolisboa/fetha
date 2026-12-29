@@ -121,11 +121,25 @@ const en = {
       does_not_fit: "Even one lot of this structure loses more than your risk limit allows.",
       stale_prices: "At least one leg's price is stale; Fetha will not build a plan on it.",
       no_market_price: "At least one leg has no market price today.",
-      plan_changed: "This plan changed since you opened it; review it again.",
+      plan_changed: "This plan changed since you opened it; see the notice at the top of the page.",
       rate_limited: "Too many plans built in a short time; try again shortly.",
       invalid_adjustment: "This edit no longer matches the structure; try a different strike.",
     },
     backToSuggestion: "Back to the suggestion",
+    refusal: {
+      limit: "Limit per operation",
+      oneLot: "One lot risks",
+      changeLimit: "Change the limit",
+      openBuilder: "Open in the builder",
+    },
+    change: {
+      newClose: (latest: string, shown: string) =>
+        `There is already a close from ${latest}. This plan still uses the prices of ${shown}. Rebuilding uses the new prices and discards your adjustments.`,
+      changed:
+        "Fetha's plan for this operation changed since you opened the page, because of your risk limit or corrected data. Rebuilding shows the current one and discards your adjustments.",
+      rebuild: "Rebuild the plan",
+      rebuildFailed: "Could not rebuild the plan; try again.",
+    },
   },
   adjust: {
     title: "Adjust the plan",
@@ -320,11 +334,25 @@ const ptBR = {
       stale_prices:
         "Pelo menos uma ponta está com preço desatualizado; o Fetha não monta o plano com ele.",
       no_market_price: "Pelo menos uma ponta não tem preço de mercado hoje.",
-      plan_changed: "Esse plano mudou desde que você abriu; revise de novo.",
+      plan_changed: "Esse plano mudou desde que você abriu; veja o aviso no topo da página.",
       rate_limited: "Muitos planos montados em pouco tempo; tente novamente em breve.",
       invalid_adjustment: "Esse ajuste não corresponde mais à estrutura; tente outro strike.",
     },
     backToSuggestion: "Voltar para a sugestão",
+    refusal: {
+      limit: "Limite por operação",
+      oneLot: "Um lote arrisca",
+      changeLimit: "Mudar o limite",
+      openBuilder: "Abrir no montador",
+    },
+    change: {
+      newClose: (latest: string, shown: string) =>
+        `Já há um fechamento de ${latest}. Este plano ainda usa os preços de ${shown}. Refazer usa os preços novos e descarta os seus ajustes.`,
+      changed:
+        "O plano do Fetha para esta operação mudou desde que você abriu a página, por causa do seu limite de risco ou de dados corrigidos. Refazer mostra o plano atual e descarta os seus ajustes.",
+      rebuild: "Refazer o plano",
+      rebuildFailed: "Não deu para refazer o plano; tente de novo.",
+    },
   },
   adjust: {
     title: "Ajustar o plano",

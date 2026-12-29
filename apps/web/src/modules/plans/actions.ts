@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  centavosSchema,
   confidenceSchema,
   tickerSchema,
+  type Centavos,
   type Confidence,
   type ContemplatedLeg,
   type DecimalString,
@@ -28,6 +30,7 @@ import {
   withAuthenticatedAction,
 } from "@/modules/auth";
 import { DEFAULT_COST_MODEL } from "@/modules/backtests";
+import { lessonHrefForStructure } from "@/modules/learning";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
   getMyAnalysisUsage,
@@ -129,8 +132,16 @@ export type BuildPlanOutcome =
       // by its position here (role, side, ratio, strike rank), never by role+side alone, which
       // collides for a butterfly's two same-role, same-side wings.
       structure: Structure;
+      session: SessionDate;
+      lessonHref: string | null;
     }
-  | { status: "error"; error: PlanActionError; oneLotMaxLossCentavos?: number };
+  | {
+      status: "error";
+      error: "does_not_fit";
+      riskLimitCentavos: Centavos;
+      oneLotMaxLossCentavos: Centavos | "unbounded";
+    }
+  | { status: "error"; error: Exclude<PlanActionError, "does_not_fit"> };
 
 interface ResolvedTarget {
   recipe: Recipe;
@@ -466,12 +477,15 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
         openOperationCount: built.openOperationCount,
       },
       structure: built.target.structure,
+      session: built.target.session.date,
+      lessonHref: lessonHrefForStructure(result.plan.structureId),
     };
   }
   if (result.reason === "does_not_fit") {
     return {
       status: "error",
       error: "does_not_fit",
+      riskLimitCentavos: centavosSchema.parse(built.riskLimitCentavos),
       oneLotMaxLossCentavos: result.oneLotMaxLossCentavos,
     };
   }
@@ -792,7 +806,7 @@ export async function savePlanAction(input: unknown): Promise<SavePlanResult> {
 
     if (!activeBuilt.result.ok) {
       const outcome = toOutcome(activeBuilt);
-      return outcome.status === "error" ? outcome : { status: "error", error: "unpriceable" };
+      return { status: "error", error: outcome.status === "error" ? outcome.error : "unpriceable" };
     }
     const { plan } = activeBuilt.result;
 

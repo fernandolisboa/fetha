@@ -23,12 +23,14 @@ export function SavePlanButton({
   fingerprint,
   adjustment,
   repricing,
+  onPlanChanged,
   children,
 }: {
   input: BuildPlanActionInput;
   fingerprint: string;
   adjustment?: AdjustmentFields;
   repricing: boolean;
+  onPlanChanged: () => void;
   children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
@@ -40,6 +42,7 @@ export function SavePlanButton({
     startTransition(async () => {
       try {
         const next = await savePlanAction({ ...input, fingerprint, adjustment });
+        if (next.status === "error" && next.error === "plan_changed") onPlanChanged();
         setHistory((current) =>
           next.status === "ok"
             ? recordSaved(current, fingerprint, next)
