@@ -1,4 +1,6 @@
-import { expect, test } from "./tour";
+import type { APIRequestContext, Page, Request } from "@playwright/test";
+
+import { expect, skipTourWhenShown, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
 import { isServerAction } from "./support";
@@ -12,6 +14,70 @@ test.skip(!e2eSecret, "E2E_SECRET is not set; skipping the plan flow.");
 
 // `page.route` does not see a request a service worker takes.
 test.use({ serviceWorkers: "block" });
+
+const PLAN_URL = /\/planos\/novo\?/;
+
+function isRouterRefresh(request: Request): boolean {
+  const headers = request.headers();
+  return (
+    request.method() === "GET" &&
+    headers.rsc === "1" &&
+    headers["next-router-prefetch"] === undefined &&
+    PLAN_URL.test(request.url())
+  );
+}
+
+// What a tab does when it comes back after five minutes (`ShellRefresher`).
+async function refreshInBackground(page: Page): Promise<void> {
+  const refreshed = page.waitForResponse((response) => isRouterRefresh(response.request()));
+  await page.clock.setSystemTime(Date.now() + 6 * 60_000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await (await refreshed).finished();
+}
+
+async function seedSuggestion(
+  page: Page,
+  request: APIRequestContext,
+  baseURL: string | undefined,
+): Promise<string> {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  const seeded = await page.request.post("/api/e2e/seed-radar", {
+    headers: { "x-e2e-secret": e2eSecret ?? "" },
+  });
+  expect(seeded.status()).toBe(201);
+  const { suggestionId } = (await seeded.json()) as { suggestionId: string | null };
+  expect(suggestionId, "the engine should price the seeded spread").toBeTruthy();
+  return suggestionId ?? "";
+}
+
+// A limit of R$ 2,00 per operation: not even one lot of the seeded spread fits it.
+async function declareTinyCapital(page: Page): Promise<void> {
+  await page.goto("/configuracoes/risco");
+  await page.getByLabel("Capital declarado").fill("100,00");
+  await page.getByLabel("Perda máxima por operação").fill("2");
+  await page.getByLabel("Exposição máxima por operação").fill("1");
+  await page.getByLabel("Máximo de operações abertas").fill("5");
+  await page.getByLabel("Prêmio máximo comprado em opções").fill("5");
+  await page.getByRole("button", { name: "Salvar perfil de risco" }).click();
+  await expect(page.getByText("Perfil de risco salvo.")).toBeVisible();
+}
+
+async function openSuggestionPlan(page: Page, suggestionId: string) {
+  await page.goto(`/planos/novo?sugestao=${suggestionId}`);
+  await expect(page.getByText("Nada mudou ainda.")).toBeVisible();
+  const summary = page.getByText(/Preços do fechamento de \d{2}\/\d{2}\/\d{4}\./);
+  const text = await summary.innerText();
+  const [, day = "", month = "", year = ""] = /(\d{2})\/(\d{2})\/(\d{4})\./.exec(text) ?? [];
+  const nextYear = String(Number(year) + 1);
+  const shown = `${day}/${month}/${year}`;
+  const later = `${day}/${month}/${nextYear}`;
+  // Same length, so the flight payload stays well formed.
+  const atLaterClose = (body: string) =>
+    body
+      .replaceAll(`"session":"${year}-${month}-${day}"`, `"session":"${nextYear}-${month}-${day}"`)
+      .replaceAll(shown, later);
+  return { summary, text, shown, later, atLaterClose };
+}
 
 test("build a plan from a suggestion, save it, and decide on it from the portfolio", async ({
   page,
@@ -319,4 +385,165 @@ test("save state follows the plan on screen, a bare plan page asks, and the layo
       ),
     )
     .toBeLessThanOrEqual(0);
+});
+
+test("a background rebuild that fails leaves the plan and its edits on screen", async ({
+  page,
+  baseURL,
+  request,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  await openSuggestionPlan(page, suggestionId);
+  await page.getByRole("button", { name: "Um lote a mais" }).click();
+  const edited = page.getByText(/^Lotes: \d+ → \d+$/);
+  await expect(edited).toBeVisible();
+  await expect(page.getByText("Reprecificando...")).toHaveCount(0);
+  const change = await edited.innerText();
+
+  const other = await context.newPage();
+  await skipTourWhenShown(other);
+  await declareTinyCapital(other);
+  await other.close();
+  await refreshInBackground(page);
+
+  // The header's new capital shows the refreshed tree was applied.
+  await expect(page.getByText("R$ 100,00")).toBeVisible();
+  await expect(page.getByText(change, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ordens" })).toBeVisible();
+});
+
+test("a newer close keeps the old plan and its date until the user rebuilds it", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  const { summary, text, later, atLaterClose } = await openSuggestionPlan(page, suggestionId);
+  await page.getByRole("button", { name: "Um lote a mais" }).click();
+  const edited = page.getByText(/^Lotes: \d+ → \d+$/);
+  await expect(edited).toBeVisible();
+  await expect(page.getByText("Reprecificando...")).toHaveCount(0);
+
+  await page.route(PLAN_URL, async (route) => {
+    if (!isRouterRefresh(route.request())) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({ response, body: atLaterClose(await response.text()) });
+  });
+  await refreshInBackground(page);
+
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
+  await expect(summary).toHaveText(text);
+  await expect(edited).toBeVisible();
+  await expect(page.getByRole("button", { name: "Um lote a mais" })).toBeDisabled();
+
+  await page.unroute(PLAN_URL);
+  await page.getByRole("button", { name: "Refazer o plano" }).click();
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toHaveCount(0);
+  await expect(page.getByText("Nada mudou ainda.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Um lote a mais" })).toBeEnabled();
+});
+
+test("an adjustment answered at a newer close is not applied", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  const { summary, text, later, atLaterClose } = await openSuggestionPlan(page, suggestionId);
+
+  await page.route(PLAN_URL, async (route) => {
+    if (!isServerAction(route)) {
+      await route.fallback();
+      return;
+    }
+    const response = await route.fetch();
+    await route.fulfill({ response, body: atLaterClose(await response.text()) });
+  });
+  await page.getByRole("button", { name: "Um lote a mais" }).click();
+
+  await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
+  await expect(page.getByText("Nada mudou ainda.")).toBeVisible();
+  await expect(summary).toHaveText(text);
+});
+
+test("a suggestion over the risk limit says by how much and what to do next", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  await declareTinyCapital(page);
+
+  await page.goto(`/planos/novo?sugestao=${suggestionId}`);
+
+  await expect(
+    page.getByRole("heading", { name: "Esse plano não cabe no seu limite de risco" }),
+  ).toBeVisible();
+  await expect(page.getByText("R$ 2,00", { exact: true })).toBeVisible();
+  await expect(page.getByText("Um lote arrisca", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mudar o limite" })).toHaveAttribute(
+    "href",
+    "/configuracoes/risco",
+  );
+  await expect(page.getByRole("link", { name: "Abrir no montador" })).toHaveAttribute(
+    "href",
+    `/carteira/nova-operacao?sugestao=${suggestionId}`,
+  );
+  await expect(page.getByRole("link", { name: "Voltar para a sugestão" })).toHaveAttribute(
+    "href",
+    `/sugestoes/${suggestionId}`,
+  );
+});
+
+test("a dragged strike stays where it was released while the plan is repriced", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const suggestionId = await seedSuggestion(page, request, baseURL);
+  await openSuggestionPlan(page, suggestionId);
+
+  const handle = page.getByRole("slider", { name: "Compra de call, strike" });
+  const sold = page.getByRole("slider", { name: "Venda de call, strike" });
+  await handle.scrollIntoViewIfNeeded();
+  const before = await handle.getAttribute("aria-valuenow");
+  const from = await handle.boundingBox();
+  const to = await sold.boundingBox();
+  if (!from || !to) throw new Error("the strike handles have no box");
+
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(PLAN_URL, async (route) => {
+    if (!isServerAction(route)) {
+      await route.fallback();
+      return;
+    }
+    await held;
+    await route.continue();
+  });
+
+  // Towards the sold strike: the nearest one the bought leg may take is the highest below it.
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 8 });
+  await page.mouse.up();
+
+  await expect(page.getByText("Reprecificando...")).toBeVisible();
+  await expect(handle).not.toHaveAttribute("aria-valuenow", before ?? "");
+  const chosen = await handle.getAttribute("aria-valuenow");
+
+  release();
+  await expect(page.getByText("Reprecificando...")).toHaveCount(0);
+  await expect(handle).toHaveAttribute("aria-valuenow", chosen ?? "");
 });
