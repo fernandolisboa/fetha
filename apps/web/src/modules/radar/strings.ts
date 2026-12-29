@@ -301,11 +301,6 @@ const en = {
     },
   },
   assetOperations: {
-    title: (ticker: string) => `Operations for ${ticker}`,
-    intro:
-      "Checks every ready-made recipe against this asset at the latest close. The engine does the math, without AI, and nothing is stored.",
-    button: "See possible operations",
-    again: "Check again",
     pending: "Searching…",
     noOptions: "Fetha knows of no listed options on this asset, so no recipe applies to it.",
     noData: "There is not enough data on this asset to check the recipes.",
@@ -685,11 +680,6 @@ const ptBR = {
     },
   },
   assetOperations: {
-    title: (ticker: string) => `Operações para ${ticker}`,
-    intro:
-      "Confere cada receita pronta neste ativo, no último fechamento, e monta um lote das que valem. O cálculo é do motor, sem IA, e nada fica guardado.",
-    button: "Ver operações possíveis",
-    again: "Conferir de novo",
     pending: "Buscando…",
     noOptions:
       "O Fetha não conhece opções listadas deste ativo, então nenhuma receita se aplica a ele.",

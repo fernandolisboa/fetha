@@ -8,7 +8,7 @@ export {
 } from "./actions";
 export { t } from "./strings";
 export { PlanScreen } from "./components/plan-screen";
-export { PlanPanel } from "./components/plan-panel";
+export { ExpectationPanel } from "./components/expectation-panel";
 export { PlanViewQuestion } from "./components/plan-view-question";
 export {
   executePlanAction,

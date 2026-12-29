@@ -38,9 +38,7 @@ import {
   subtitleSentence,
   t,
 } from "@/modules/market-data";
-import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
-import { AssetOperationsPanel } from "@/modules/radar/client";
-import { RecipePanel } from "@/modules/recipes";
+import { ExpectationPanel, PLAN_MIN_SESSIONS_AHEAD } from "@/modules/plans";
 import { AssetStandingPanel, loadRelativeStrength } from "@/modules/relative-strength";
 import { getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
@@ -214,9 +212,13 @@ export default async function InstrumentPage({
               </Panel>
             </div>
             {lastClose && !isIndex && (
-              <div id="operacoes" className="scroll-mt-16">
-                <AssetOperationsPanel
-                  key={ticker}
+              <div
+                id="expectativa"
+                data-tour="asset-expectation"
+                tabIndex={-1}
+                className="scroll-mt-16"
+              >
+                <ExpectationPanel
                   ticker={ticker}
                   hasOptions={
                     reading?.options.session ? reading.options.nextExpiries.length > 0 : null
@@ -274,11 +276,6 @@ export default async function InstrumentPage({
                 </Panel>
               </div>
             )}
-            {lastClose && !isIndex && (
-              <div id="plano" className="scroll-mt-16">
-                <PlanPanel ticker={ticker} />
-              </div>
-            )}
             <div data-tour="asset-next-steps">
               <Panel title={watchlistStrings.nextSteps.title}>
                 <AssetNextSteps
@@ -299,11 +296,6 @@ export default async function InstrumentPage({
               />
             )}
             {fundamentals && <CompanyFundamentalsPanel fundamentals={fundamentals} />}
-            {lastClose && !isIndex && (
-              <div id="receitas" className="scroll-mt-16">
-                <RecipePanel ticker={ticker} />
-              </div>
-            )}
             {!isIndex && filings && sentiment && (
               <>
                 <Panel

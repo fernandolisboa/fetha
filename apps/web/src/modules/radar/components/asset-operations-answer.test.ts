@@ -13,7 +13,7 @@ import type { OperationChatButton } from "@/components/operation-chat-button";
 
 import type { AssetOperation, AssetOperations } from "../asset-operations";
 import { AssetOperationCard } from "./asset-operation-card";
-import { AssetOperationsAnswer, AssetOperationsPanel } from "./asset-operations-panel";
+import { AssetOperationsAnswer } from "./asset-operations-answer";
 
 vi.mock("../asset-operations-actions", () => ({ findAssetOperationsAction: vi.fn() }));
 
@@ -87,27 +87,6 @@ function answer(value: AssetOperations): string {
     }),
   );
 }
-
-describe("AssetOperationsPanel", () => {
-  const closed = (hasOptions: boolean | null) =>
-    renderToStaticMarkup(createElement(AssetOperationsPanel, { ticker: "PETR4", hasOptions }));
-
-  it("opens closed, with one button and no result", () => {
-    const html = closed(true);
-
-    expect(html).toContain("Operações para PETR4");
-    expect(html).toContain("Ver operações possíveis");
-    expect(html).not.toContain("asset-operations-summary");
-    expect(closed(null)).toContain("Ver operações possíveis");
-  });
-
-  it("says there are no listed options and offers no button", () => {
-    const html = closed(false);
-
-    expect(html).toContain("não conhece opções listadas");
-    expect(html).not.toContain("<button");
-  });
-});
 
 describe("AssetOperationsAnswer", () => {
   it("sums up the close, names what holds and what was left out, and folds the rest", () => {

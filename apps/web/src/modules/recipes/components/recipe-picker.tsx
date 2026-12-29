@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useState } from "react";
-import { expectedMoves, type ExpectedMove, type Ticker } from "@fetha/contracts";
+import type { Ticker } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,29 +28,31 @@ export function RecipePicker({
   ticker,
   cards,
   riskOptions,
+  listKey,
 }: {
   ticker: Ticker;
+  // The recipes of the answer chosen above the picker; `listKey` names that answer.
   cards: RecipeCard[];
+  listKey: string;
   riskOptions: RiskOption[] | null;
 }) {
-  const [move, setMove] = useState<ExpectedMove | null>(null);
   const [risk, setRisk] = useState<RecipeRiskFraction>(DEFAULT_RECIPE_RISK_FRACTION);
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [failure, setFailure] = useState<StartRecipeResult | null>(null);
-
-  const visible = move ? cards.filter((card) => card.expectedMove === move) : [];
+  const [failed, setFailed] = useState<{ result: StartRecipeResult; listKey: string } | null>(null);
+  const failure = failed?.listKey === listKey ? failed.result : null;
 
   function start(recipeId: string): void {
-    setFailure(null);
+    setFailed(null);
     setPendingId(recipeId);
     startTransition(async () => {
       try {
         // A successful start redirects to the report, which surfaces here as
         // a thrown NEXT_REDIRECT; only the error path resolves.
-        setFailure(await startRecipeAction({ recipeId, ticker, riskFraction: risk }));
+        const result = await startRecipeAction({ recipeId, ticker, riskFraction: risk });
+        setFailed({ result, listKey });
       } catch (error) {
         if (isRedirect(error)) throw error;
-        setFailure({ status: "error", error: "invalid" });
+        setFailed({ result: { status: "error", error: "invalid" }, listKey });
       }
       setPendingId(null);
     });
@@ -58,30 +60,6 @@ export function RecipePicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-[13px] font-medium">
-          {t.picker.moveQuestion.replace("{ticker}", ticker)}
-        </legend>
-        <RadioGroup
-          value={move}
-          onValueChange={(value) => {
-            const next = expectedMoves.find((candidate) => candidate === value);
-            if (next) {
-              setMove(next);
-              setFailure(null);
-            }
-          }}
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2"
-        >
-          {expectedMoves.map((value) => (
-            <label key={value} className="flex items-center gap-2 text-sm">
-              <RadioGroupItem value={value} />
-              {t.picker.moves[value]}
-            </label>
-          ))}
-        </RadioGroup>
-      </fieldset>
-
       {riskOptions ? (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-[13px] font-medium">{t.picker.riskQuestion}</legend>
@@ -116,47 +94,43 @@ export function RecipePicker({
         </p>
       )}
 
-      {move === null ? (
-        <p className="text-muted-foreground text-sm">{t.picker.pickMove}</p>
-      ) : (
-        <section aria-label={t.picker.listTitle} className="flex flex-col gap-2">
-          <ul className="border-border divide-border flex flex-col divide-y border-y">
-            {visible.map((card) => (
-              <li
-                key={card.id}
-                className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <PayoffSketchSvg points={card.sketch} label={t.picker.sketchLabel} />
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-medium">{card.name}</h3>
-                      <Badge variant="outline">{t.picker.ivRegimes[card.ivRegime]}</Badge>
-                    </div>
-                    <p className="text-sm text-pretty">{card.summary}</p>
-                    <p className="text-muted-foreground text-xs">{card.maxLoss}</p>
-                    <StructureLessonLink href={card.lessonHref} name={card.name} />
+      <section aria-label={t.picker.listTitle} className="flex flex-col gap-2">
+        <ul className="border-border divide-border flex flex-col divide-y border-y">
+          {cards.map((card) => (
+            <li
+              key={card.id}
+              className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <PayoffSketchSvg points={card.sketch} label={t.picker.sketchLabel} />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-medium">{card.name}</h3>
+                    <Badge variant="outline">{t.picker.ivRegimes[card.ivRegime]}</Badge>
                   </div>
+                  <p className="text-sm text-pretty">{card.summary}</p>
+                  <p className="text-muted-foreground text-xs">{card.maxLoss}</p>
+                  <StructureLessonLink href={card.lessonHref} name={card.name} />
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={riskOptions === null || pendingId !== null}
-                  onClick={() => {
-                    start(card.id);
-                  }}
-                  aria-label={`${t.picker.start}: ${card.name}`}
-                >
-                  {pendingId === card.id ? t.picker.starting : t.picker.start}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <p className="text-muted-foreground text-xs text-pretty">
-            {t.picker.footnote.replace("{ticker}", ticker)}
-          </p>
-        </section>
-      )}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={riskOptions === null || pendingId !== null}
+                onClick={() => {
+                  start(card.id);
+                }}
+                aria-label={`${t.picker.start}: ${card.name}`}
+              >
+                {pendingId === card.id ? t.picker.starting : t.picker.start}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <p className="text-muted-foreground text-xs text-pretty">
+          {t.picker.footnote.replace("{ticker}", ticker)}
+        </p>
+      </section>
 
       {failure ? (
         <ErrorNotice>

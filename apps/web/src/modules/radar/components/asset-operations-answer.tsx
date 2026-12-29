@@ -1,22 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
 import type { OperationChatButton } from "@/components/operation-chat-button";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { DEFAULT_RISK_PROFILE } from "@/modules/portfolio/client";
-import { Panel } from "@/modules/shell/client";
 
 import type { AssetOperations, RecipeOut } from "../asset-operations";
-import {
-  findAssetOperationsAction,
-  type FindAssetOperationsActionResult,
-} from "../asset-operations-actions";
+import type { FindAssetOperationsActionResult } from "../asset-operations-actions";
 import { t } from "../strings";
 import { AssetOperationCard, builderHref, KindBadge } from "./asset-operation-card";
 
@@ -24,7 +19,6 @@ const GRID = "grid gap-3 @min-[56rem]:grid-cols-2 @min-[120rem]:grid-cols-3";
 const strings = t.assetOperations;
 
 type Answer = Exclude<FindAssetOperationsActionResult, { status: "error" }>;
-type ActionError = Extract<FindAssetOperationsActionResult, { status: "error" }>["error"];
 
 function OutRow({ recipe, label, ticker }: { recipe: RecipeOut; label: string; ticker: string }) {
   return (
@@ -235,71 +229,4 @@ export function AssetOperationsAnswer({
         </div>
       );
   }
-}
-
-export function AssetOperationsPanel({
-  ticker,
-  hasOptions,
-  ChatButton,
-}: {
-  ticker: string;
-  hasOptions: boolean | null;
-  ChatButton?: OperationChatButton;
-}) {
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [error, setError] = useState<ActionError | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function find() {
-    setPending(true);
-    setError(null);
-    try {
-      const outcome = await findAssetOperationsAction(ticker);
-      if (outcome.status === "error") setError(outcome.error);
-      else setAnswer(outcome);
-    } catch {
-      setError("unavailable");
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <div data-testid="asset-operations">
-      <Panel title={strings.title(ticker)}>
-        {hasOptions === false ? (
-          <p className="text-muted-foreground text-[13px] text-pretty">{strings.noOptions}</p>
-        ) : (
-          <>
-            <p className="text-muted-foreground text-xs text-pretty">{strings.intro}</p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="max-md:min-h-11"
-                disabled={pending}
-                aria-busy={pending}
-                onClick={() => void find()}
-              >
-                {pending ? strings.pending : answer ? strings.again : strings.button}
-              </Button>
-              <p aria-live="polite" className="sr-only">
-                {pending ? strings.pending : null}
-              </p>
-              <p
-                aria-live="polite"
-                className="text-[13px] text-pretty empty:hidden"
-                style={{ color: "var(--danger)" }}
-              >
-                {error ? strings.errors[error] : null}
-              </p>
-            </div>
-            {answer && (
-              <AssetOperationsAnswer ticker={ticker} answer={answer} ChatButton={ChatButton} />
-            )}
-          </>
-        )}
-      </Panel>
-    </div>
-  );
 }
