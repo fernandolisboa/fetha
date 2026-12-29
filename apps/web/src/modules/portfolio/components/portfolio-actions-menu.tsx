@@ -123,7 +123,7 @@ export function PortfolioActionsProvider({
 }
 
 export function PortfolioHeaderActions() {
-  const { kind, empty, record, backdated, openDialog, menuTriggerRef } = usePortfolioActions();
+  const { kind, tab, empty, record, backdated, openDialog, menuTriggerRef } = usePortfolioActions();
   const real = kind === "real";
   const imports = real && !empty;
   const simulate = backdated !== null && !(empty && !real);
@@ -137,6 +137,7 @@ export function PortfolioHeaderActions() {
       {record && !empty && (
         <Button
           type="button"
+          variant={tab === "target" ? "outline" : "default"}
           onClick={(event) => {
             openDialog("record", event.currentTarget);
           }}
