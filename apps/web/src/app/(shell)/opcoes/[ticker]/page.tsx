@@ -10,7 +10,7 @@ import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
   latestCandle,
@@ -41,7 +41,7 @@ export default async function OptionSeriesPage({
 }: {
   params: Promise<{ ticker: string }>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const { ticker: rawTicker } = await params;
   const parsedTicker = tickerSchema.safeParse(rawTicker.toUpperCase());
   if (!parsedTicker.success) {

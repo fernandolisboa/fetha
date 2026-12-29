@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   AUTO_RUN_PARAM,
   BacktestRunNotFoundError,
@@ -37,7 +37,7 @@ export default async function BacktestReportPage({
   params: Promise<{ id: string; runId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const { runId } = await params;
   const autoRun = (await searchParams)[AUTO_RUN_PARAM] === "1";
 

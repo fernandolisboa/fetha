@@ -1,4 +1,4 @@
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import {
   ForexDataPanel,
   ForexKeysPanel,
@@ -13,7 +13,7 @@ import { SettingsSection } from "../_components/settings-section";
 export const maxDuration = 300;
 
 export default async function ForexSettingsPage() {
-  await requireUser();
+  await requirePageUser();
   const settings = await getMyForexSettings();
 
   return (

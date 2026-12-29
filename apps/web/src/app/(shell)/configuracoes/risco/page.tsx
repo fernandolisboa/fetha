@@ -1,11 +1,11 @@
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { getCurrentRiskProfile, t as portfolioStrings } from "@/modules/portfolio";
 import { RiskProfileForm } from "@/modules/portfolio/client";
 
 import { SettingsSection } from "../_components/settings-section";
 
 export default async function RiskSettingsPage() {
-  await requireUser();
+  await requirePageUser();
   const riskProfile = await getCurrentRiskProfile();
 
   return (

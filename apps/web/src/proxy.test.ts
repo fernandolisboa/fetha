@@ -29,6 +29,27 @@ describe("proxy", () => {
     expect(response.headers.get("content-security-policy")).not.toContain("AAAA");
   });
 
+  it("forwards the requested path and query to the render", () => {
+    const response = proxy(new NextRequest("http://localhost/ativos/PETR4?forma=raw"));
+    expect(response.headers.get("x-middleware-request-x-fetha-path")).toBe(
+      "/ativos/PETR4?forma=raw",
+    );
+  });
+
+  it("replaces a path the client sent", () => {
+    const response = proxy(
+      new NextRequest("http://localhost/carteira", {
+        headers: { "x-fetha-path": "//evil.example" },
+      }),
+    );
+    expect(response.headers.get("x-middleware-request-x-fetha-path")).toBe("/carteira");
+  });
+
+  it("drops the router's cache-busting parameter", () => {
+    const response = proxy(new NextRequest("http://localhost/carteira?carteira=1&_rsc=abc"));
+    expect(response.headers.get("x-middleware-request-x-fetha-path")).toBe("/carteira?carteira=1");
+  });
+
   it("uses a new nonce for every request", () => {
     const first = proxy(new NextRequest("http://localhost/"));
     const second = proxy(new NextRequest("http://localhost/"));
