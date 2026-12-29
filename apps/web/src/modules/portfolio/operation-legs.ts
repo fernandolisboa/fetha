@@ -1,7 +1,27 @@
-import { decimalStringSchema, type DecimalString, type SessionDate } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  type DecimalString,
+  type SessionDate,
+  type Ticker,
+} from "@fetha/contracts";
 import type { LegRole, Side } from "@fetha/engine";
 
+import { holdingKey } from "./bookkeeping";
+import type { SeriesByHolding, SeriesFacts } from "./operation-plan";
 import type { OperationRow } from "./portfolio-service";
+
+// The series in force, whose strike the engine priced with. B3 reuses tickers across listing
+// cycles (ADR-0017), so a row in force for another expiry is another series.
+export function legSeriesOf(
+  ticker: Ticker,
+  expiry: SessionDate | null,
+  inForce: ReadonlyMap<string, SeriesFacts>,
+  series: SeriesByHolding,
+): SeriesFacts | undefined {
+  const current = inForce.get(ticker);
+  if (current && current.expiry === expiry) return current;
+  return expiry ? series.get(holdingKey(ticker, expiry)) : undefined;
+}
 
 export interface OperationLegView {
   ticker: string;

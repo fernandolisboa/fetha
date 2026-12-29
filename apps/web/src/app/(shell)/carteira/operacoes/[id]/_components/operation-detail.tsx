@@ -24,6 +24,7 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 import {
+  corporateActionNotice,
   FillsPanel,
   fillRows,
   GreeksPanel,
@@ -300,8 +301,14 @@ function Result({ row }: { row: OperationRow }) {
         <p className="font-mono text-[18px] tabular-nums" style={{ color: tone(value) }}>
           {signedMoney(value)}
         </p>
-        {!open && value === null && (
-          <p className="text-muted-foreground text-[12px]">{labels.stillHeld}</p>
+        {value !== null && !open && (
+          <p className="text-muted-foreground text-[12px]">{labels.realizedNote}</p>
+        )}
+        {!open && row.realized?.kind === "shares_remain" && (
+          <p className="text-muted-foreground text-[12px]">{labels.sharesDelivered}</p>
+        )}
+        {!open && row.realized?.kind === "not_adjusted" && (
+          <p className="text-muted-foreground text-[12px]">{corporateActionNotice(true)}</p>
         )}
       </div>
     </Panel>

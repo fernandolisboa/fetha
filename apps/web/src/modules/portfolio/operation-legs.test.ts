@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
-import { operationLegViews } from "./operation-legs";
+import { holdingKey } from "./bookkeeping";
+import { legSeriesOf, operationLegViews } from "./operation-legs";
+import type { SeriesByHolding, SeriesFacts } from "./operation-plan";
 import type { OperationRow } from "./portfolio-service";
 
 const series = { PETRJ300: { right: "call", strike: "30.00", expiry: "2026-10-16" } };
@@ -85,5 +88,23 @@ describe("operationLegViews", () => {
       strike: null,
       expiry: null,
     });
+  });
+});
+
+describe("legSeriesOf", () => {
+  const ticker = tickerSchema.parse("PETRJ300");
+  const expiry = sessionDateSchema.parse("2026-10-16");
+  const facts = (strike: string, on: string) =>
+    ({ strike, expiry: sessionDateSchema.parse(on) }) as unknown as SeriesFacts;
+  const own: SeriesByHolding = new Map([[holdingKey(ticker, expiry), facts("30.00", expiry)]]);
+
+  it("takes the strike in force of the operation's own cycle", () => {
+    const inForce = new Map([[ticker as string, facts("28.50", expiry)]]);
+    expect(legSeriesOf(ticker, expiry, inForce, own)?.strike).toBe("28.50");
+  });
+
+  it("keeps the operation's own series when the ticker was listed again for a later cycle", () => {
+    const inForce = new Map([[ticker as string, facts("41.00", "2027-10-15")]]);
+    expect(legSeriesOf(ticker, expiry, inForce, own)?.strike).toBe("30.00");
   });
 });

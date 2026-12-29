@@ -121,7 +121,12 @@ export { RebalanceHistory } from "./rebalance/components/rebalance-history";
 export { formFromTarget, type TargetForm } from "./rebalance/target-form";
 export { PortfolioSummary, signedMoney } from "./components/portfolio-summary";
 export { isEmptyPortfolio } from "./empty-portfolio";
-export { fillRows, PriceCell, settlementLegs } from "./components/portfolio-dashboard";
+export {
+  corporateActionNotice,
+  fillRows,
+  PriceCell,
+  settlementLegs,
+} from "./components/portfolio-dashboard";
 export { OperationPayoff, UnchartedPayoffs } from "./components/open-operation-payoffs";
 export { FillsPanel } from "./components/fills-panel";
 export { UngroupButton } from "./components/operation-buttons";

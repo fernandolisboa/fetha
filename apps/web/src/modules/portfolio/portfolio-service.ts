@@ -80,7 +80,8 @@ import {
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
-import { realizedResultCentavos } from "./realized-result";
+import { legSeriesOf } from "./operation-legs";
+import { realizedResultCentavos, type RealizedResult } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
 export interface PositionRow {
@@ -113,8 +114,8 @@ export interface OperationRow {
   pendingSettlement: boolean;
   // Strike, right and expiry of each open option leg, by ticker, from the series reference data.
   legSeries: Record<string, SeriesFacts>;
-  // Null while the operation is open, or while it still holds something (`realized-result.ts`).
-  realized: Centavos | null;
+  // Null while the operation is open or has no fills.
+  realized: RealizedResult | null;
 }
 
 export interface ExpiredHolding {
@@ -574,10 +575,7 @@ export async function loadPortfolio(
         ),
         legSeries: Object.fromEntries(
           (state?.legs ?? []).flatMap((leg) => {
-            // The strike in force, as the engine priced it; the current facts without a view.
-            const facts =
-              inForce.get(leg.ticker) ??
-              (state?.expiry ? series.get(holdingKey(leg.ticker, state.expiry)) : undefined);
+            const facts = legSeriesOf(leg.ticker, state?.expiry ?? null, inForce, series);
             return facts ? [[leg.ticker, facts]] : [];
           }),
         ),
