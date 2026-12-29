@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
@@ -8,15 +7,6 @@ import { t } from "../strings";
 import { AddToWatchlistButton } from "./add-to-watchlist-button";
 
 const strings = t.nextSteps;
-
-function Step({ title, children }: { title: ReactNode; children: ReactNode }) {
-  return (
-    <li className="border-line-soft flex flex-col gap-2 border-t pt-3 first:border-t-0 first:pt-0">
-      <h3 className="text-[13px] font-medium">{title}</h3>
-      {children}
-    </li>
-  );
-}
 
 export function AssetNextSteps({
   ticker,
@@ -36,42 +26,24 @@ export function AssetNextSteps({
       : strings.strategy.notWatched;
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-xs">{strings.subtitle}</p>
-      <ol className="flex flex-col gap-3">
-        <Step title={strings.follow.title}>
-          <p className="text-[13px]">
-            {onWatchlist ? strings.follow.onWatchlist : strings.follow.notOnWatchlist}
-          </p>
-          {!onWatchlist && <AddToWatchlistButton ticker={ticker} />}
-        </Step>
-        <Step title={strings.study.title}>
-          <p className="text-[13px]">{strings.study.body(ticker)}</p>
-          <Link
-            href={`/carteira/nova-operacao?ticker=${encodeURIComponent(ticker)}`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-fit")}
-          >
-            {strings.study.action}
-          </Link>
-        </Step>
-        {!isIndex && (
-          <Step title={strings.recipe.title}>
-            <p className="text-[13px]">{strings.recipe.body}</p>
-            <Link
-              href="#receitas"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-fit")}
-            >
-              {strings.recipe.action}
-            </Link>
-          </Step>
-        )}
-      </ol>
-      {!isIndex && (
+    <div className="flex flex-col gap-3">
+      <p className="text-[13px]">
+        {onWatchlist ? strings.follow.onWatchlist : strings.follow.notOnWatchlist}
+      </p>
+      {!onWatchlist && <AddToWatchlistButton ticker={ticker} />}
+      {isIndex ? (
+        <Link
+          href={`/carteira/nova-operacao?ticker=${encodeURIComponent(ticker)}`}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-fit")}
+        >
+          {strings.openBuilder}
+        </Link>
+      ) : (
         <div className="border-line-soft flex flex-col gap-2 border-t pt-3">
           <p className="text-muted-foreground text-[13px]">{strategySentence}</p>
           <Link
             href="/estrategias"
-            className="text-primary w-fit text-[13px] underline-offset-4 hover:underline"
+            className="text-primary inline-flex min-h-8 w-fit items-center text-[13px] underline-offset-4 hover:underline max-md:min-h-11"
           >
             {strings.strategy.action}
           </Link>
