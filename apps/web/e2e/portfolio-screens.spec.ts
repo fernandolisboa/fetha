@@ -22,7 +22,7 @@ async function sideways(page: Page): Promise<number> {
   );
 }
 
-async function openStockOperation(page: Page): Promise<void> {
+async function groupStockOperation(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Importar planilha da B3" }).click();
   const importDialog = page.getByRole("dialog");
   await importDialog.getByLabel("Planilha").setInputFiles(fixture);
@@ -33,6 +33,24 @@ async function openStockOperation(page: Page): Promise<void> {
 
   await page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }).check();
   await page.getByRole("button", { name: "Agrupar em nova operação" }).click();
+  await expect(page.getByRole("heading", { name: "Operações", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+// The order summary and the titled panels of a populated Carteira, in the order on screen.
+async function carteiraSections(page: Page): Promise<string[]> {
+  const wanted = ["portfolio-summary", "Posições", "Operações", "Execuções"];
+  const found = await page
+    .getByRole("main")
+    .locator('[data-testid="portfolio-summary"], h2, h3')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute("data-testid") ?? node.textContent.trim()),
+    );
+  return found.filter((name) => wanted.includes(name));
+}
+
+async function openStockOperation(page: Page): Promise<void> {
   const operations = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Operações", exact: true }) });
@@ -89,9 +107,15 @@ test("the target tab keeps the portfolio", async ({ page, baseURL, request }) =>
   await page.getByRole("tab", { name: "Carteira-alvo" }).click();
   await expect(page).toHaveURL(`/carteira?carteira=${id}&aba=alvo`);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Alvo de teste");
+  const target = page.getByRole("heading", { name: "Carteira-alvo", exact: true });
+  await expect(target).toBeVisible();
 
   await page.getByRole("tab", { name: "Posições e operações" }).click();
   await expect(page).toHaveURL(`/carteira?carteira=${id}`);
+  await expect(
+    page.getByRole("heading", { name: "Nenhuma operação nesta carteira simulada" }),
+  ).toBeVisible();
+  await expect(target).toHaveCount(0);
 });
 
 test("the operation page of an open operation, and ungrouping from it", async ({
@@ -102,6 +126,22 @@ test("the operation page of an open operation, and ungrouping from it", async ({
   test.setTimeout(90_000);
   await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
   await page.goto("/carteira");
+  await groupStockOperation(page);
+
+  expect(await carteiraSections(page)).toEqual([
+    "portfolio-summary",
+    "Posições",
+    "Operações",
+    "Execuções",
+  ]);
+  const headline = page.getByRole("main").getByRole("heading", { level: 1 });
+  await expect(
+    headline.locator("xpath=ancestor::div[.//button][1]").getByRole("button"),
+  ).toHaveText(["Registrar execução", "Mais ações"]);
+  await expect(page.getByRole("main").getByRole("heading", { name: "Carteira-alvo" })).toHaveCount(
+    0,
+  );
+
   await openStockOperation(page);
 
   const main = page.getByRole("main");
