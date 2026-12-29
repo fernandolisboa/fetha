@@ -56,7 +56,9 @@ export default async function SuggestionPage({ params }: { params: Promise<{ id:
         <div className="flex flex-col gap-[14px]">
           <Panel>
             <SuggestionList suggestions={[suggestion]} onPage />
-            <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.footnote}</p>
+            <p className="text-muted-foreground text-xs text-pretty">
+              {t.suggestions.basis} {t.suggestions.footnote}
+            </p>
           </Panel>
           <Panel>
             <RecipeTest

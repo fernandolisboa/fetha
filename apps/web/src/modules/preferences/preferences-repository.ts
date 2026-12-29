@@ -18,6 +18,8 @@ export interface Preferences {
   railCollapsed: boolean;
   tourDismissed: boolean;
   assetTourDismissed: boolean;
+  firstStepsDismissed: boolean;
+  assetOpened: boolean;
   suggestionArchive: SuggestionArchive;
   suggestionDensity: SuggestionDensity;
 }
@@ -28,6 +30,8 @@ const defaults: Preferences = {
   railCollapsed: false,
   tourDismissed: false,
   assetTourDismissed: false,
+  firstStepsDismissed: false,
+  assetOpened: false,
   suggestionArchive: { enabled: false, afterMinutes: DEFAULT_ARCHIVE_MINUTES },
   suggestionDensity: suggestionDensitySchema.parse(undefined),
 };
@@ -42,6 +46,8 @@ export class PreferencesRepository extends UserScopedRepository {
         railCollapsed: preferences.railCollapsed,
         tourDismissedAt: preferences.tourDismissedAt,
         assetTourDismissedAt: preferences.assetTourDismissedAt,
+        firstStepsDismissedAt: preferences.firstStepsDismissedAt,
+        assetOpenedAt: preferences.assetOpenedAt,
         suggestionArchiveEnabled: preferences.suggestionArchiveEnabled,
         suggestionArchiveAfterMinutes: preferences.suggestionArchiveAfterMinutes,
       })
@@ -65,6 +71,8 @@ export class PreferencesRepository extends UserScopedRepository {
       railCollapsed: row.railCollapsed,
       tourDismissed: row.tourDismissedAt !== null,
       assetTourDismissed: row.assetTourDismissedAt !== null,
+      firstStepsDismissed: row.firstStepsDismissedAt !== null,
+      assetOpened: row.assetOpenedAt !== null,
       suggestionArchive: storedSuggestionArchive(
         row.suggestionArchiveEnabled,
         row.suggestionArchiveAfterMinutes,
@@ -120,6 +128,32 @@ export class PreferencesRepository extends UserScopedRepository {
         target: preferences.userId,
         set: {
           assetTourDismissedAt: sql`coalesce(${preferences.assetTourDismissedAt}, now())`,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  async dismissFirstSteps(): Promise<void> {
+    await this.db
+      .insert(preferences)
+      .values({ userId: this.userId, firstStepsDismissedAt: new Date() })
+      .onConflictDoUpdate({
+        target: preferences.userId,
+        set: {
+          firstStepsDismissedAt: sql`coalesce(${preferences.firstStepsDismissedAt}, now())`,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  async recordAssetOpened(): Promise<void> {
+    await this.db
+      .insert(preferences)
+      .values({ userId: this.userId, assetOpenedAt: new Date() })
+      .onConflictDoUpdate({
+        target: preferences.userId,
+        set: {
+          assetOpenedAt: sql`coalesce(${preferences.assetOpenedAt}, now())`,
           updatedAt: new Date(),
         },
       });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export interface EmptyStateAction {
   label: string;
@@ -11,13 +12,20 @@ export function EmptyState({
   title,
   sentence,
   action,
+  compact = false,
 }: {
   title: string;
   sentence: string;
   action?: EmptyStateAction;
+  compact?: boolean;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
+    <div
+      className={cn(
+        "flex flex-1 flex-col items-center justify-center gap-3 text-center",
+        compact ? "py-6" : "py-16",
+      )}
+    >
       <h2 className="text-[15px] font-medium">{title}</h2>
       <p className="text-muted-foreground max-w-md text-sm text-pretty">{sentence}</p>
       {action ? (

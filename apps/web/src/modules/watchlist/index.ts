@@ -6,7 +6,12 @@ export {
 } from "./actions";
 export { AddInstrumentCombobox } from "./components/add-instrument-combobox";
 export { RemoveFromWatchlistButton } from "./components/remove-from-watchlist-button";
-export { getMyWatchlist, isOnMyWatchlist, type WatchlistRow } from "./queries";
+export {
+  getMyWatchlist,
+  getMyWatchlistTickers,
+  isOnMyWatchlist,
+  type WatchlistRow,
+} from "./queries";
 export { AssetNextSteps } from "./components/asset-next-steps";
 export { WatchlistSparkline } from "./components/watchlist-sparkline";
 export { AddToWatchlistButton } from "./components/add-to-watchlist-button";

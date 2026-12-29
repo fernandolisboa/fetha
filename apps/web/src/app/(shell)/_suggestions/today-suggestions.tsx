@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { standaloneLink } from "@/components/text-link";
+import { standaloneLink, textAction } from "@/components/text-link";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { getMyCurrentResearch } from "@/modules/decisions";
 import { ResearchPanel } from "@/modules/decisions/client";
@@ -14,7 +16,6 @@ import {
   t,
   type SuggestionView,
 } from "@/modules/radar";
-import { Panel } from "@/modules/shell";
 
 import { SuggestionList } from "./suggestion-list";
 
@@ -27,12 +28,11 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
   const [today, research] = await Promise.all([getMyTodaySuggestions(), getMyCurrentResearch()]);
   if (today.kind === "none") {
     return (
-      <Panel title={t.suggestions.title}>
+      <ResearchPanel stored={research} footer={<Disclaimer />}>
         <div data-testid="today-suggestions">
           <RadarStatusMessage status={today.status} />
         </div>
-        <ResearchPanel stored={research} />
-      </Panel>
+      </ResearchPanel>
     );
   }
 
@@ -42,9 +42,15 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
   const shown = limit === undefined ? suggestions : pickVariedSuggestions(suggestions, limit);
 
   return (
-    <Panel
-      title={t.suggestions.title}
-      subtitle={`${t.suggestions.subtitle(formatSessionDate(session))} ${t.suggestions.order}`}
+    <ResearchPanel
+      stored={research}
+      subtitle={t.suggestions.subtitle(formatSessionDate(session))}
+      footer={
+        <>
+          <Disclaimer />
+          <About archive={archive} />
+        </>
+      }
     >
       {overdueSessions > 0 && (
         <p className="text-warning text-xs text-pretty" data-testid="today-suggestions-overdue">
@@ -66,10 +72,31 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
         </Link>
       )}
       {archivedSeen.length > 0 && <ArchivedSeen suggestions={archivedSeen} />}
-      <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.footnote}</p>
-      <ArchiveSetting archive={archive} />
-      <ResearchPanel stored={research} />
-    </Panel>
+    </ResearchPanel>
+  );
+}
+
+function Disclaimer() {
+  return <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.footnote}</p>;
+}
+
+function About({ archive }: { archive: SuggestionArchive }) {
+  return (
+    <Collapsible className="flex flex-col gap-2">
+      <CollapsibleTrigger className={cn(textAction, "group/about self-start")}>
+        {t.suggestions.about}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 transition-transform group-data-[panel-open]/about:rotate-180"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-xs text-pretty">
+          {t.suggestions.basis} {t.suggestions.order}
+        </p>
+        <ArchiveSetting archive={archive} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

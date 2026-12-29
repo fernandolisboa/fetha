@@ -701,6 +701,10 @@ describe("recordDecisionAction on a suggestion (docs/adr/0067)", () => {
     const repositoryB = new DecisionsRepository(getDb(), userB);
     expect(await repositoryB.listMine()).toEqual([]);
     expect((await repositoryB.findForSuggestions([suggestionId])).size).toBe(0);
+    expect(await repositoryB.hasSuggestionOrResearchDecision()).toBe(false);
+    expect(await new DecisionsRepository(getDb(), userA).hasSuggestionOrResearchDecision()).toBe(
+      true,
+    );
 
     currentUser = userB;
     expect(await decide(suggestionId, "do_not_enter")).toMatchObject({ status: "ok" });

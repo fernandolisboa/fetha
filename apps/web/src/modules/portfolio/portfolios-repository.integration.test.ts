@@ -187,6 +187,18 @@ describe("PortfoliosRepository isolation", () => {
     });
   });
 
+  it("user B's operations do not count as user A having one", async () => {
+    const db = getDb();
+    const [a, b] = await Promise.all([insertUser("any-a"), insertUser("any-b")]);
+    const ledger = new PortfolioRepository(db, b, await paperPortfolio(db, b));
+    await ledger.insertFills([stockFill({ source: "paper" })]);
+    const fillIds = (await ledger.listFills()).map((fill) => fill.id);
+    expect(await ledger.group(null, fillIds, openPlan)).toMatchObject({ ok: true });
+
+    expect(await new PortfoliosRepository(db, a).hasAnyOperation()).toBe(false);
+    expect(await new PortfoliosRepository(db, b).hasAnyOperation()).toBe(true);
+  });
+
   it("user A's ledger repository cannot read or write through user B's portfolio", async () => {
     const db = getDb();
     const [a, b] = await Promise.all([insertUser("ledger-a"), insertUser("ledger-b")]);

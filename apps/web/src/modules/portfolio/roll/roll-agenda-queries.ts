@@ -46,13 +46,28 @@ export async function rollAgendaFor(
   portfolio: PortfolioRef,
   today: SessionDate = todaySaoPauloDate(),
 ): Promise<RollAgendaItem[]> {
+  return (await rollAgendaStateFor(db, user, portfolio, today)).items;
+}
+
+export interface RollAgendaState {
+  hasOpenOptions: boolean;
+  items: RollAgendaItem[];
+}
+
+export async function rollAgendaStateFor(
+  db: Database,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  today: SessionDate = todaySaoPauloDate(),
+): Promise<RollAgendaState> {
   const plans = await openOperationPlansFor(db, user, portfolio);
-  const candidates = plans.filter(
-    ({ pendingSettlement, heldExpiry, legs }) =>
-      !pendingSettlement && heldExpiry !== null && legs.some((leg) => leg.role !== "stock"),
+  const withOptions = plans.filter(({ legs }) => legs.some((leg) => leg.role !== "stock"));
+  const hasOpenOptions = withOptions.length > 0;
+  const candidates = withOptions.filter(
+    ({ pendingSettlement, heldExpiry }) => !pendingSettlement && heldExpiry !== null,
   );
   if (candidates.length === 0) {
-    return [];
+    return { hasOpenOptions, items: [] };
   }
 
   const inputs: RollAgendaInput[] = [];
@@ -113,17 +128,17 @@ export async function rollAgendaFor(
     });
   }
 
-  return buildRollAgenda(inputs);
+  return { hasOpenOptions, items: buildRollAgenda(inputs) };
 }
 
 // One portfolio's agenda: the real one by default (Início), or the one the Carteira shows.
 export const getMyRollAgenda = cache(
-  async (portfolioId?: string | null): Promise<RollAgendaItem[]> => {
+  async (portfolioId?: string | null): Promise<RollAgendaState> => {
     const user = await requireUser();
     const portfolios = new PortfoliosRepository(getDb(), user);
     const portfolio = portfolioId ? await portfolios.resolve(portfolioId) : await portfolios.real();
-    if (!portfolio) return [];
+    if (!portfolio) return { hasOpenOptions: false, items: [] };
     await recordAccess("portfolio_read");
-    return rollAgendaFor(getDb(), user, portfolio);
+    return rollAgendaStateFor(getDb(), user, portfolio);
   },
 );

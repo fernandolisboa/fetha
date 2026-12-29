@@ -15,7 +15,7 @@ import { getMyForexPlacement } from "@/modules/forex";
 import { TourProvider } from "@/modules/help";
 import { getMyDeclaredCapital } from "@/modules/portfolio";
 import { getPreferences } from "@/modules/preferences";
-import { AppShell } from "@/modules/shell";
+import { AppShell, ShellRefresher } from "@/modules/shell";
 import { getMyUnreadSignalCount, searchMyStrategiesAction } from "@/modules/strategies";
 import { searchInstrumentsAction } from "@/modules/watchlist";
 
@@ -54,6 +54,7 @@ export async function SignedInShell({
   return (
     <TourProvider autoStart={!preferences.tourDismissed}>
       <SessionRenewal />
+      <ShellRefresher renderedAt={new Date().getTime()} />
       <AppShell
         user={user}
         preferences={preferences}

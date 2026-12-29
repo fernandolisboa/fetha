@@ -20,6 +20,8 @@ export const preferences = pgTable(
     railCollapsed: boolean("rail_collapsed").notNull().default(false),
     tourDismissedAt: timestamp("tour_dismissed_at", { withTimezone: true }),
     assetTourDismissedAt: timestamp("asset_tour_dismissed_at", { withTimezone: true }),
+    firstStepsDismissedAt: timestamp("first_steps_dismissed_at", { withTimezone: true }),
+    assetOpenedAt: timestamp("asset_opened_at", { withTimezone: true }),
     suggestionArchiveEnabled: boolean("suggestion_archive_enabled").notNull().default(false),
     suggestionArchiveAfterMinutes: integer("suggestion_archive_after_minutes")
       .notNull()

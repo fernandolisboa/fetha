@@ -242,8 +242,9 @@ const en = {
     subtitle: (date: string) =>
       `From the radar at the close of ${date}, priced for one standard lot (100 per leg).`,
     order: "Ordered by how many option series traded at the close, never by a score.",
-    footnote:
-      "Fetha suggests from its recipes' rules, its models and past data. A suggestion can be wrong; the decision, and any order at your broker, is yours.",
+    about: "About the suggestions",
+    basis: "Fetha suggests from the recipes' rules, from models and from past data.",
+    footnote: "A suggestion can be wrong; the decision, and any order at your broker, is yours.",
     more: (count: number) => `See all ${String(count)} suggestions in the radar`,
     overdue: (count: number) =>
       count === 1
@@ -472,8 +473,9 @@ const ptBR = {
       `Do radar do fechamento de ${date}, com preço para um lote padrão (100 por perna).`,
     order:
       "Ordenadas pela quantidade de séries de opções negociadas no fechamento, nunca por nota.",
-    footnote:
-      "O Fetha sugere a partir das regras das receitas, dos modelos e de dados passados. Uma sugestão pode errar; a decisão, e qualquer ordem na corretora, é sua.",
+    about: "Sobre as sugestões",
+    basis: "O Fetha sugere a partir das regras das receitas, dos modelos e de dados passados.",
+    footnote: "Uma sugestão pode errar; a decisão, e qualquer ordem na corretora, é sua.",
     more: (count: number) => `Ver as ${String(count)} sugestões no radar`,
     overdue: (count: number) =>
       count === 1

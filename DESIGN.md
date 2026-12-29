@@ -52,6 +52,14 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   The plan page runs, full width: risk notice, summary, a "Números" panel of five stat blocks in
   one row (two columns under 48rem), then the grid with chart, "Ajustar o plano" (which holds what
   changed), "Ordens" and "Regras" in that order (one column under 60rem), then the save bar.
+  The home page (overline "Início", headline "Watchlist") stacks, 14px apart: header, "Primeiros
+  passos" (while shown), the roll agenda (only with an open option operation in the real
+  portfolio), the tabs ("Meus ativos", "Radar", "Fundamentos", "Força relativa") and the tab's
+  content. "Meus ativos" holds "Sugestões de hoje" and the assets (table, then the chart notices,
+  always below it); from 80rem of content they are two equal columns, below it they stack. The
+  block with something to show comes first, in the DOM too: suggestions when there is one,
+  otherwise the assets. "Radar" lists every suggestion above its own panel; the other two tabs
+  show no suggestions.
 - **Data**: tables with an 11px uppercase header row, hairline-ruled rows (height set by
   `--density`), numbers right-aligned in
   `--font-mono` with tabular figures, buy/sell side colored by `--up`/`--down`; stat blocks
@@ -325,7 +333,12 @@ rows, the rest behind a Collapsible whose trigger turns into "Ver menos"; a line
 not read yet), ClosingChainPanel (asset page side column: month chips, then call price, strike and put
 price around the last close, the nearest strike's row on `--accent-soft`, a dash where a side did not
 trade), BacktestReport (equity, drawdown, distribution, metrics table, walk-forward windows,
-declared limits), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
+declared limits), TodaySuggestionsPanel ("Obter sugestões" as an outlined button at the header's right, under the
+title on phones; its hint under the header; research results under the cards; one visible line
+saying a suggestion can be wrong and the decision is the user's, then a "Sobre as sugestões"
+disclosure), FirstSteps (ordered list of four, a tick and a screen-reader "feito" or "a fazer" on
+each, the first pending one boxed in `--accent` on `--surface-2`; four columns when there is room;
+"Dispensar" hides it for good, and so does finishing all four), PositionsTable, JournalEntry (decision, thesis, horizon, score, and under it the
 AI analyses that informed it; an analysis with no decision is its own entry: subject, thesis,
 outlook with its horizon date, likelihood, outlook score), ThemePicker and LayoutPicker (radio
 cards with a thumbnail of the shell in the option's own tokens or a wireframe of the layout),

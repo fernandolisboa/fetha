@@ -173,6 +173,8 @@ test("choose when seen suggestions leave today's suggestions", async ({
   expect(seeded.status()).toBe(201);
 
   await page.goto("/");
+  const about = page.getByRole("button", { name: "Sobre as sugestões" });
+  await about.click();
   const setting = page.getByTestId("suggestion-archive-setting");
   await expect(setting).toContainText("As sugestões que você já viu continuam aqui.");
   const adjust = setting.getByRole("link", { name: "Ajustar" });
@@ -211,6 +213,7 @@ test("choose when seen suggestions leave today's suggestions", async ({
 
   await page.goto("/");
   await expect(page.getByTestId("today-suggestions").getByRole("article").first()).toBeVisible();
+  await about.click();
   await expect(page.getByTestId("suggestion-archive-setting")).toContainText(
     "As sugestões que você já viu saem daqui 1 dia depois da primeira vez.",
   );

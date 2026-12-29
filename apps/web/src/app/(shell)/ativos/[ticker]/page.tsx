@@ -42,7 +42,7 @@ import { PLAN_MIN_SESSIONS_AHEAD, PlanPanel } from "@/modules/plans";
 import { AssetOperationsPanel } from "@/modules/radar/client";
 import { RecipePanel } from "@/modules/recipes";
 import { AssetStandingPanel, loadRelativeStrength } from "@/modules/relative-strength";
-import { getPreferences } from "@/modules/preferences";
+import { AssetOpenedRecorder, getPreferences } from "@/modules/preferences";
 import { SentimentPanel, sentimentForInstrument, t as sentimentStrings } from "@/modules/sentiment";
 import { InstrumentMarketBar, PageHeader, Panel } from "@/modules/shell";
 import { hasMyActiveDailyStrategy } from "@/modules/strategies";
@@ -136,6 +136,7 @@ export default async function InstrumentPage({
 
   return (
     <div className="flex flex-col gap-8 px-5 py-8">
+      {!preferences.assetOpened && <AssetOpenedRecorder />}
       <AssetTour autoStart={preferences.tourDismissed && !preferences.assetTourDismissed} />
       {lastClose && (
         <InstrumentMarketBar

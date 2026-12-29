@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { Ticker } from "@fetha/contracts";
 import type { AssetReading } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
@@ -53,6 +54,11 @@ export const getMyWatchlist = cache(async (): Promise<WatchlistRow[]> => {
     );
   }
   return rows;
+});
+
+export const getMyWatchlistTickers = cache(async (): Promise<Ticker[]> => {
+  const repository = await forCurrentUser(getDb(), WatchlistRepository);
+  return (await repository.list()).map((item) => item.ticker);
 });
 
 export const isOnMyWatchlist = cache(async (ticker: string): Promise<boolean> => {

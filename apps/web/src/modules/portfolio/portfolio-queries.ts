@@ -71,3 +71,9 @@ export const getMyOperationSummary = cache(
     };
   },
 );
+
+export const hasMyAnyOperation = cache(async (): Promise<boolean> => {
+  const repository = await forCurrentUser(getDb(), PortfoliosRepository);
+  await recordAccess("portfolio_read");
+  return repository.hasAnyOperation();
+});

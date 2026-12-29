@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { InstrumentSearchResult } from "@/modules/market-data/client";
 
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -29,7 +30,8 @@ type SearchOutcome =
   | { query: string; kind: "rate_limited" }
   | { query: string; kind: "failed" };
 
-export function AddInstrumentCombobox() {
+export function AddInstrumentCombobox({ inlineLabel }: { inlineLabel?: string } = {}) {
+  const inline = inlineLabel !== undefined;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -116,7 +118,7 @@ export function AddInstrumentCombobox() {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className={cn("flex flex-col gap-1", inline ? "items-start" : "items-end")}>
       {/* Above the trigger: the results panel stays open after a failed add
           and opens downward, so a notice below the button would sit under it. */}
       {addError && <ErrorNotice>{addError}</ErrorNotice>}
@@ -132,13 +134,19 @@ export function AddInstrumentCombobox() {
       >
         <PopoverTrigger
           render={
-            <Button type="button" variant="default" data-tour="add-instrument">
-              <Plus aria-hidden />
-              {t.add.trigger}
-            </Button>
+            inline ? (
+              <Button type="button" variant="link" className="px-0">
+                {inlineLabel}
+              </Button>
+            ) : (
+              <Button type="button" variant="default" data-tour="add-instrument">
+                <Plus aria-hidden />
+                {t.add.trigger}
+              </Button>
+            )
           }
         />
-        <PopoverContent className="w-64 p-0" align="end">
+        <PopoverContent className="w-64 p-0" align={inline ? "start" : "end"}>
           <Command shouldFilter={false}>
             <CommandInput placeholder={t.add.placeholder} value={query} onValueChange={setQuery} />
             <CommandStatus>{statusText}</CommandStatus>

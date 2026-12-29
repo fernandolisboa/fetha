@@ -568,6 +568,13 @@
       "when": 1798550719307,
       "tag": "0080_radar_reading_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798551463881,
+      "tag": "0081_first_steps",
+      "breakpoints": true
     }
   ]
 }

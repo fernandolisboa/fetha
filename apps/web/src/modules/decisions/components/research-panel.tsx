@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { analysisVerdicts, type AnalysisVerdictDecision } from "@fetha/contracts";
@@ -18,6 +18,7 @@ import {
   radarT,
   researchSummary,
 } from "@/modules/radar/client";
+import { Panel } from "@/modules/shell/client";
 
 import { allowedDecisionKinds } from "../allowed-kinds";
 import { obtainSuggestionsAction, type EngineResearchView } from "../research-actions";
@@ -341,7 +342,19 @@ function NoticeLine({ state }: { state: ResearchPanelState }) {
   }
 }
 
-export function ResearchPanel({ stored }: { stored: ResearchView | null }) {
+// The whole "Sugestões de hoje" panel, a client component because its header button and the
+// results under the cards share one state; the cards arrive rendered by the server.
+export function ResearchPanel({
+  stored,
+  subtitle,
+  footer,
+  children,
+}: {
+  stored: ResearchView | null;
+  subtitle?: string;
+  footer?: ReactNode;
+  children?: ReactNode;
+}) {
   const [state, setState] = useState<ResearchPanelState>(() => initialPanelState(stored));
   const [pending, setPending] = useState(false);
   const [seenStored, setSeenStored] = useState(stored);
@@ -364,53 +377,64 @@ export function ResearchPanel({ stored }: { stored: ResearchView | null }) {
 
   const summary = state.research ?? state.engine;
   return (
-    <div className="flex flex-col gap-3" data-testid="suggestion-research">
+    <Panel>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_18rem]">
+          <h2 className="text-[13px] font-medium">{radarT.suggestions.title}</h2>
+          {subtitle && <p className="text-muted-foreground text-xs text-pretty">{subtitle}</p>}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <p
+            aria-live="polite"
+            className="text-[13px] text-pretty empty:hidden"
+            style={{ color: "var(--danger)" }}
+          >
+            {state.error ? radarT.research.errors[state.error] : null}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-8 shrink text-left whitespace-normal"
+            disabled={pending}
+            aria-busy={pending}
+            onClick={() => void research()}
+          >
+            {pending
+              ? t.research.pending
+              : state.research
+                ? t.research.again
+                : radarT.research.button}
+          </Button>
+        </div>
+      </div>
       <p className="text-muted-foreground text-xs text-pretty">
         {t.research.hint(RESEARCH_WINDOW_SESSIONS)}
       </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          aria-busy={pending}
-          onClick={() => void research()}
-        >
-          {pending
-            ? t.research.pending
-            : state.research
-              ? t.research.again
-              : radarT.research.button}
-        </Button>
+      {children}
+      <div className="flex flex-col gap-3 empty:hidden" data-testid="suggestion-research">
         <p
           aria-live="polite"
-          className="text-[13px] text-pretty empty:hidden"
-          style={{ color: "var(--danger)" }}
+          className="text-muted-foreground text-[13px] text-pretty empty:hidden"
+          data-testid="research-notice"
         >
-          {state.error ? radarT.research.errors[state.error] : null}
+          <NoticeLine state={state} />
         </p>
+        <p
+          aria-live="polite"
+          className="text-muted-foreground text-xs text-pretty empty:hidden"
+          data-testid="research-summary"
+        >
+          {summary
+            ? `${summary.newestClose ? `${radarT.research.close(formatSessionDate(summary.newestClose))}. ` : ""}${researchSummary(summary)}`
+            : null}
+        </p>
+        {state.research ? (
+          <ResearchResult research={state.research} engine={state.engine} />
+        ) : state.engine ? (
+          <EngineResult engine={state.engine} />
+        ) : null}
       </div>
-      <p
-        aria-live="polite"
-        className="text-muted-foreground text-[13px] text-pretty empty:hidden"
-        data-testid="research-notice"
-      >
-        <NoticeLine state={state} />
-      </p>
-      <p
-        aria-live="polite"
-        className="text-muted-foreground text-xs text-pretty empty:hidden"
-        data-testid="research-summary"
-      >
-        {summary
-          ? `${summary.newestClose ? `${radarT.research.close(formatSessionDate(summary.newestClose))}. ` : ""}${researchSummary(summary)}`
-          : null}
-      </p>
-      {state.research ? (
-        <ResearchResult research={state.research} engine={state.engine} />
-      ) : state.engine ? (
-        <EngineResult engine={state.engine} />
-      ) : null}
-    </div>
+      {footer}
+    </Panel>
   );
 }

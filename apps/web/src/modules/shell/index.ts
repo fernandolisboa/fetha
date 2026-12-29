@@ -6,3 +6,4 @@ export { PageSkeleton } from "./components/page-skeleton";
 export { Panel } from "./components/panel";
 export { PageHeader } from "./components/page-header";
 export { shellStrings, t } from "./strings";
+export { ShellRefresher } from "./components/shell-refresher";

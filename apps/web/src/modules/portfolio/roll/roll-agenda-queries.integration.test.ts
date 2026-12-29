@@ -13,7 +13,7 @@ import { holdingKey } from "../bookkeeping";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
 import type { NewFill, PlanFromFills } from "../portfolio-repository";
 
-import { rollAgendaFor } from "./roll-agenda-queries";
+import { rollAgendaFor, rollAgendaStateFor } from "./roll-agenda-queries";
 
 function isWeekday(date: Date): boolean {
   const day = date.getUTCDay();
@@ -265,5 +265,12 @@ describe("rollAgendaFor isolation", () => {
     expect(itemsForB).toEqual([]);
     const itemsForA = await rollAgendaFor(db, a, await realPortfolio(db, a), TODAY);
     expect(itemsForA.length).toBeGreaterThan(0);
+
+    expect(
+      (await rollAgendaStateFor(db, b, await realPortfolio(db, b), TODAY)).hasOpenOptions,
+    ).toBe(false);
+    expect(
+      (await rollAgendaStateFor(db, a, await realPortfolio(db, a), TODAY)).hasOpenOptions,
+    ).toBe(true);
   });
 });

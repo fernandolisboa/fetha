@@ -70,3 +70,13 @@ exists for this one: it is short enough that re-reading the guide's own prose co
 
 2026-12-29 (#511): a destination with no cell of its own on the phone tab bar anchors its tour step on
 the "Mais" trigger (`[data-tab-more]`), since the menu is closed during the tour.
+
+## Addendum: the home page's first steps keep their state in preferences (2026-12-29, #514)
+
+The home page lists four first steps until they are all done or dismissed. Two nullable
+timestamps on `preferences` hold what cannot be derived: `first_steps_dismissed_at`
+("Dispensar") and `asset_opened_at`, written once by the asset page's first load, both with
+`dismissTour`'s `coalesce` shape. The migration fills `asset_opened_at` from
+`asset_tour_dismissed_at`, since whoever dismissed that tour has opened an asset page. The other
+three ticks are read from the data itself: a declared risk profile, a non-empty watchlist, and a
+decision on a suggestion or research idea or any operation in any portfolio.
