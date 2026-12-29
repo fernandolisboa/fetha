@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { getDb } from "@/db/client";
-import { getSession, hasPassword, readTermsGate } from "@/modules/auth";
+import { hasPassword, readTermsGate, requirePageUser, SessionRenewal } from "@/modules/auth";
 import {
   ibovespa,
   latestCandle,
@@ -20,10 +20,7 @@ import { getMyUnreadSignalCount, searchMyStrategiesAction } from "@/modules/stra
 import { searchInstrumentsAction } from "@/modules/watchlist";
 
 export default async function ShellLayout({ children }: { children: ReactNode }) {
-  const user = await getSession();
-  if (!user) {
-    redirect("/entrar");
-  }
+  const user = await requirePageUser();
   // Account deletion takes the password (docs/adr/0027), so no signed-in
   // screen is reachable before one is set (docs/adr/0028).
   if (!(await hasPassword(getDb(), user))) {
@@ -51,6 +48,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
 
   return (
     <TourProvider autoStart={!preferences.tourDismissed}>
+      <SessionRenewal />
       <AppShell
         user={user}
         preferences={preferences}

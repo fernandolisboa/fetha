@@ -37,6 +37,7 @@ export { RequestPasswordResetForm } from "./components/request-password-reset-fo
 export { ResendVerificationForm } from "./components/resend-verification-form";
 export { ResetPasswordForm } from "./components/reset-password-form";
 export { SignInForm } from "./components/sign-in-form";
+export { SessionRenewal } from "./components/session-renewal";
 export { SetPasswordForm } from "./components/set-password-form";
 export { SignOutButton } from "./components/sign-out-button";
 export { SignUpForm } from "./components/sign-up-form";
@@ -44,10 +45,12 @@ export type { CurrentUser } from "./session";
 export {
   forCurrentUser,
   getSession,
+  requirePageUser,
   requireUser,
   UnauthenticatedError,
   withAuthenticatedAction,
 } from "./session";
+export { parseReturnPath, RETURN_PATH_PARAM } from "./return-path";
 export { authStrings, t } from "./strings";
 export { TermsAcceptanceRepository, type TermsAcceptance } from "./terms-acceptance-repository";
 export { CURRENT_TERMS_VERSION } from "./terms";

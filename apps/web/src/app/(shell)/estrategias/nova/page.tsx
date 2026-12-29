@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { EmptyState, PageHeader, t as shellStrings } from "@/modules/shell";
 import { getStructures, t } from "@/modules/strategies";
 import { StrategyEditorForm } from "@/modules/strategies/client";
@@ -8,7 +8,7 @@ import { StrategyEditorForm } from "@/modules/strategies/client";
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.strategies}` };
 
 export default async function NewStrategyPage() {
-  await requireUser();
+  await requirePageUser();
   const structures = await getStructures();
 
   if (structures.length === 0) {

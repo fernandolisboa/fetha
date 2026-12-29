@@ -4,7 +4,7 @@ import { tickerSchema } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
 import { formatDate, formatSessionDate } from "@/lib/format/date-time";
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { getSuggestion, SuggestionNotFoundError, suggestionHeadline, t } from "@/modules/radar";
 import { RecipeRule, RecipeTest } from "@/modules/recipes";
@@ -15,7 +15,7 @@ import { SuggestionList } from "../../_suggestions/suggestion-list";
 export const metadata: Metadata = { title: `Fetha · ${shellStrings.destinations.watchlist}` };
 
 export default async function SuggestionPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requirePageUser();
   const { id } = await params;
   const suggestion = await getSuggestion(id).catch((error: unknown) => {
     if (error instanceof SuggestionNotFoundError) return null;

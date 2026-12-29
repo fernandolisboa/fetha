@@ -35,6 +35,7 @@ const authSpecs = [
   "magic-link.spec.ts",
   "password-reset.spec.ts",
   "registration.spec.ts",
+  "session.spec.ts",
   "shell.spec.ts",
 ];
 

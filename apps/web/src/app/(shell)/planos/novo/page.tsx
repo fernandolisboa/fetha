@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { tickerSchema } from "@fetha/contracts";
 
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
   buildPlanAction,
@@ -43,7 +43,7 @@ export default async function NewPlanPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requireUser();
+  await requirePageUser();
   const params = await searchParams;
   const input = inputFrom(params);
   const outcome = input ? await buildPlanAction(input) : null;

@@ -18,7 +18,7 @@ const { ChatPanelButton, exchangeRateSeries, latestExchangeRate } = vi.hoisted((
 type PanelProps = { title?: string; subtitle?: string; children: ReactNode };
 
 vi.mock("@/db/client", () => ({ getDb: () => ({}) }));
-vi.mock("@/modules/auth", () => ({ requireUser: () => Promise.resolve({}) }));
+vi.mock("@/modules/auth", () => ({ requirePageUser: () => Promise.resolve({}) }));
 vi.mock("@/modules/chat", () => ({ ChatPanelButton }));
 vi.mock("@/modules/market-data", async () => ({
   ...(await vi.importActual("@/modules/market-data/client")),

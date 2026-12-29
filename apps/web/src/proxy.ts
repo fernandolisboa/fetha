@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { documentPolicy, newNonce } from "@/lib/document-policy";
+import { REQUEST_PATH_HEADER, requestPathOf } from "@/lib/request-path";
 
 const POLICY_HEADER = "Content-Security-Policy";
 
@@ -12,6 +13,7 @@ export function proxy(request: NextRequest): NextResponse {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(POLICY_HEADER, policy);
+  requestHeaders.set(REQUEST_PATH_HEADER, requestPathOf(request.nextUrl));
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set(POLICY_HEADER, policy);

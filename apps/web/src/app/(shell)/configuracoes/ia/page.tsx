@@ -1,10 +1,10 @@
-import { requireUser } from "@/modules/auth";
+import { requirePageUser } from "@/modules/auth";
 import { AiModelSettingsPanel, getMyAiSettings, t as aiModelsStrings } from "@/modules/ai-models";
 
 import { SettingsSection } from "../_components/settings-section";
 
 export default async function AiSettingsPage() {
-  await requireUser();
+  await requirePageUser();
   const aiSettings = await getMyAiSettings();
 
   return (
