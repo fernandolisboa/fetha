@@ -15,6 +15,7 @@ import {
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
+import { parseQuantity } from "@/lib/format/quantity";
 
 import { t } from "../strings";
 import { SeriesPicker } from "./series-picker";
@@ -59,7 +60,7 @@ function QuantityInput({
       value={draft && draft.quantity === quantity ? draft.text : shown}
       onChange={(event) => {
         const text = event.target.value;
-        const parsed = quantitySchema.safeParse(Number(text));
+        const parsed = quantitySchema.safeParse(parseQuantity(text));
         setDraft({ text, quantity: parsed.success ? parsed.data : quantity });
         if (parsed.success) onChange(parsed.data);
       }}

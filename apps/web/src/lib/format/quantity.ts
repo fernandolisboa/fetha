@@ -8,3 +8,9 @@ const quantityFormatter = new Intl.NumberFormat("pt-BR", {
 export function formatQuantity(quantity: number): string {
   return quantityFormatter.format(quantity);
 }
+
+// "1.000" is a thousand in pt-BR, where `Number` would read one.
+export function parseQuantity(raw: string): number {
+  const digits = raw.replace(/\./g, "").trim();
+  return /^\d+$/.test(digits) ? Number.parseInt(digits, 10) : Number.NaN;
+}

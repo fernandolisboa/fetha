@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { parseQuantity } from "@/lib/format/quantity";
 
 import {
   simulateBackdatedAction,
@@ -57,11 +58,6 @@ export interface BackdatedLegInput {
 // legs are already chosen ("Simular a partir de", docs/adr/0092).
 export type BackdatedSource =
   { kind: "asset"; search: AssetSearch } | { kind: "legs"; legs: BackdatedLegInput[] };
-
-function parseQuantity(raw: string): number {
-  const digits = raw.replace(/\./g, "").trim();
-  return /^\d+$/.test(digits) ? Number.parseInt(digits, 10) : Number.NaN;
-}
 
 function LegPrice({ label, price }: { label: string; price: BackdatedLegPrice }) {
   return (

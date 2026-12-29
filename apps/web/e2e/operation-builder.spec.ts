@@ -174,8 +174,9 @@ test("survives a failed chain load, a superseded price and an untouched underlyi
   const quantity = page.getByLabel("Quantidade 1");
   await quantity.fill("");
   await expect(quantity).toHaveValue("");
-  await quantity.pressSequentially("200");
-  await expect(quantity).toHaveValue("200");
+  await quantity.pressSequentially("1.000");
+  await quantity.blur();
+  await expect(quantity).toHaveValue("1000");
 
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => {
