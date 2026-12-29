@@ -140,3 +140,48 @@ test("build a collar on PETR4, see the breach warning, and save it", async ({
   await recordAnyway.click();
   await expect(page.getByText("Operação salva.")).toBeVisible();
 });
+
+test("a quantity typed with a thousands dot is one thousand, and an invalid one says so", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  await page.goto("/carteira/nova-operacao");
+  await page.getByLabel("Estrutura").click();
+  await page.getByRole("option", { name: "Compra de ação" }).click();
+  const underlyingField = page.getByLabel("Ativo-objeto");
+  await underlyingField.fill("PETR4");
+  await underlyingField.blur();
+
+  const quantity = page.getByLabel("Quantidade 1");
+  await quantity.fill("");
+  await quantity.pressSequentially("1.00");
+  await quantity.blur();
+  await expect(quantity).toHaveValue("1.00");
+  await expect(quantity).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Precificar" }).click();
+  await expect(page.getByText("Prêmio líquido")).toHaveCount(0);
+
+  await quantity.pressSequentially("0");
+  await expect(quantity).toHaveValue("1.000");
+  await expect(quantity).toHaveAttribute("aria-invalid", "false");
+  await page.getByRole("button", { name: "Precificar" }).click();
+  await expect(page.getByText("Prêmio líquido")).toBeVisible();
+});
+
+test("the risk form says it could not save when the network fails", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/configuracoes/risco");
+  await page.getByLabel("Capital declarado").fill("10.000,00");
+  await page.route("**/configuracoes/risco", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "Salvar perfil de risco" }).click();
+  await expect(page.getByText("Não foi possível salvar agora. Tente de novo.")).toBeVisible();
+});

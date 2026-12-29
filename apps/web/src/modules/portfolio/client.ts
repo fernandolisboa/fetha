@@ -27,6 +27,7 @@ export {
 export { StatBlocks } from "./builder/stat-blocks";
 export { RiskNotice } from "./builder/risk-notice";
 export { DEFAULT_RISK_PROFILE } from "./default-risk-profile";
+export { t as portfolioT } from "./strings";
 export { riskLimitCentavos } from "./risk-limit";
 export { RebalanceTargetPanel } from "./rebalance/components/rebalance-target-panel";
 export {

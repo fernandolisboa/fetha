@@ -37,6 +37,7 @@ async function AskAboutOperation({ operation }: { operation: HeldOperation }) {
       subject={{ kind: "held_operation", ticker: operation.underlying, id: operation.id }}
       decision={
         <DecisionBar
+          key={operation.id}
           originKind="held_operation"
           targetId={operation.id}
           allowedKinds={allowedDecisionKinds({ kind: "held_operation" })}

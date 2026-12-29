@@ -33,6 +33,7 @@ import {
 import { loadChainAction, priceOperationAction, saveOperationAction } from "../operations-actions";
 import { t } from "../strings";
 import { GreeksPanel } from "./greeks-panel";
+import { isQuantityDraftInvalid, readyToPrice, withQuantityDraft } from "./leg-quantity";
 import { LegsTable } from "./legs-table";
 import { PayoffChart } from "./payoff-chart";
 import { RiskNotice } from "./risk-notice";
@@ -73,15 +74,6 @@ function withInitialLegs(legs: BuilderLeg[], initial: readonly ContemplatedLeg[]
       ? { ...builderLeg, leg }
       : builderLeg;
   });
-}
-
-function readyToPrice(legs: BuilderLeg[]): ContemplatedLeg[] | null {
-  const result: ContemplatedLeg[] = [];
-  for (const builderLeg of legs) {
-    if (!builderLeg.leg) return null;
-    result.push(builderLeg.leg);
-  }
-  return result;
 }
 
 function applyValuations(legs: BuilderLeg[], pricing: OperationPricing): BuilderLeg[] {
@@ -246,27 +238,25 @@ export function OperationBuilderForm({
           other !== null &&
           expiry !== undefined &&
           expiryOf(other.ticker) !== expiry;
-        return leftBehind ? { ...builderLeg, leg: null, valuation: null } : builderLeg;
+        return leftBehind
+          ? { ...builderLeg, leg: null, valuation: null, quantityDraft: undefined }
+          : builderLeg;
       }),
     );
     resetPricingState();
   }
 
-  function changeQuantity(index: number, quantity: number) {
-    setLegs((current) =>
-      current.map((builderLeg, position) =>
-        position === index && builderLeg.leg
-          ? { ...builderLeg, leg: { ...builderLeg.leg, quantity: quantitySchema.parse(quantity) } }
-          : builderLeg,
-      ),
-    );
+  function changeQuantity(index: number, raw: string) {
+    setLegs((current) => withQuantityDraft(current, index, raw));
     resetPricingState();
   }
 
   function price() {
     const readyLegs = readyToPrice(legs);
     if (!readyLegs || !tickerSchema.safeParse(underlying).success) {
-      setPriceError(t.builder.priceError);
+      setPriceError(
+        legs.some(isQuantityDraftInvalid) ? t.builder.invalidQuantity : t.builder.priceError,
+      );
       return;
     }
     setPriceError(null);

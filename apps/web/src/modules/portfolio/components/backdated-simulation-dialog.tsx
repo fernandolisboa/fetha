@@ -2,6 +2,7 @@
 
 import { startTransition, useState } from "react";
 import Link from "next/link";
+import { quantitySchema } from "@fetha/contracts";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -24,6 +25,8 @@ import {
 } from "@/components/ui/select";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { parsePtBrInteger } from "@/lib/format/parse-integer";
+import { formatQuantity } from "@/lib/format/quantity";
 
 import {
   simulateBackdatedAction,
@@ -57,11 +60,6 @@ export interface BackdatedLegInput {
 // legs are already chosen ("Simular a partir de", docs/adr/0092).
 export type BackdatedSource =
   { kind: "asset"; search: AssetSearch } | { kind: "legs"; legs: BackdatedLegInput[] };
-
-function parseQuantity(raw: string): number {
-  const digits = raw.replace(/\./g, "").trim();
-  return /^\d+$/.test(digits) ? Number.parseInt(digits, 10) : Number.NaN;
-}
 
 function LegPrice({ label, price }: { label: string; price: BackdatedLegPrice }) {
   return (
@@ -98,7 +96,7 @@ function PricedLegs({ legs }: { legs: BackdatedLegResult[] }) {
 }
 
 function legSummary(leg: BackdatedLegInput): string {
-  return `${leg.side === "buy" ? "+" : "−"}${String(leg.quantity)} ${leg.ticker}`;
+  return `${leg.side === "buy" ? "+" : "−"}${formatQuantity(leg.quantity)} ${leg.ticker}`;
 }
 
 export function BackdatedSimulationDialog({
@@ -137,10 +135,17 @@ export function BackdatedSimulationDialog({
       const raw = data.get(name);
       return typeof raw === "string" ? raw : "";
     };
-    const legs =
-      source.kind === "legs"
-        ? source.legs
-        : [{ ticker, side, quantity: parseQuantity(value("quantity")) }];
+    let legs: BackdatedLegInput[];
+    if (source.kind === "legs") {
+      legs = source.legs;
+    } else {
+      const quantity = parsePtBrInteger(value("quantity"));
+      if (quantity === null || !quantitySchema.safeParse(quantity).success) {
+        setError(labels.errors.invalid_quantity);
+        return;
+      }
+      legs = [{ ticker, side, quantity }];
+    }
     const exit = value("exitSession");
     const input: SimulateBackdatedInput = {
       legs,

@@ -91,8 +91,10 @@ export function RecordFillDialog({
         .then((result) => {
           if (result.status !== "ok") {
             setDefaults(null);
+            if (result.error === "invalid_quantity") setError(t.dashboard.errors.invalid_quantity);
             return;
           }
+          setError((current) => (current === t.dashboard.errors.invalid_quantity ? null : current));
           const lastClose = result.lastClose
             ? t.portfolios.lastClose(
                 formatDecimal(result.lastClose.price, 2),

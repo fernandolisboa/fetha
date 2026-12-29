@@ -60,6 +60,7 @@ const en = {
     ignore: "Ignore",
     ignoring: "Ignoring…",
     errors: {
+      invalid_quantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
       invalid_input: "Check the quantities, prices and date.",
       not_found: "This proposal is no longer open, or its portfolio is archived.",
       rate_limited: "Too many attempts. Wait a minute and try again.",
@@ -238,6 +239,7 @@ const ptBR = {
     ignore: "Ignorar",
     ignoring: "Ignorando…",
     errors: {
+      invalid_quantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
       invalid_input: "Confira as quantidades, os preços e a data.",
       not_found: "Esta proposta não está mais aberta, ou a carteira foi arquivada.",
       rate_limited: "Muitas tentativas. Aguarde um minuto e tente de novo.",

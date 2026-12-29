@@ -9,6 +9,7 @@ const en = {
     price: "Price",
     pricing: "Pricing…",
     priceError: "Could not price this operation with the current data.",
+    invalidQuantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
     save: "Save operation",
     saved: "Operation saved.",
     saveError: "Could not save this operation.",
@@ -145,7 +146,14 @@ const en = {
       theta: "Theta",
       vega: "Vega",
     },
-    valuationError: "Could not mark the portfolio with the current data.",
+    equityUnknown: "Equity could not be calculated. What is known is the cash.",
+    valuationNotes: {
+      noRiskProfile: "No risk profile declared, so no limit was checked.",
+      noMarketPrice: "Some positions have no market price; the figures may be incomplete.",
+      noMarketPriceFor: (tickers: string) =>
+        `No market price for ${tickers}; the figures may be incomplete.`,
+      other: "The portfolio was marked with a caveat; check the figures.",
+    },
     positions: {
       title: "Positions",
       empty: "Positions appear here once you record or import fills.",
@@ -232,6 +240,11 @@ const en = {
       addTo: "Add to operation",
       pickOperation: "Pick an open operation",
       delete: "Delete",
+      deleteTitle: "Delete this fill?",
+      deleteDescription: (side: string, quantity: string, ticker: string, date: string) =>
+        `${side} of ${quantity} ${ticker} on ${date}. This cannot be undone.`,
+      cancel: "Cancel",
+      confirmDelete: "Delete fill",
       selected: "selected",
       unassigned: "—",
     },
@@ -295,6 +308,7 @@ const en = {
       missing_columns: "The spreadsheet does not have the Negotiation export's columns.",
       invalid_row: (row: number) => `Row ${String(row)} could not be read; nothing was imported.`,
       invalid_input: "Check the values and try again.",
+      invalid_quantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
       unknown_instrument: "Instrument not found in the reference data.",
       not_found: "It is no longer available; refresh the page.",
       conflict: "The operation changed since the proposal; review it again.",
@@ -477,6 +491,7 @@ const en = {
     atFairValue: "no trade that day; priced at fair value",
     open: "Open the portfolio",
     errors: {
+      invalid_quantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
       invalid_input:
         "Check the asset, the quantity, the dates and, for a new portfolio, the name and starting cash.",
       not_found: "That simulated portfolio is no longer available.",
@@ -562,6 +577,7 @@ const en = {
     saved: "Risk profile saved.",
     errors: {
       invalid: "Check the values: capital must be positive and limits between 0 and 100%.",
+      unavailable: "Could not save now. Try again.",
     },
   },
 };
@@ -577,6 +593,7 @@ const ptBR = {
     price: "Precificar",
     pricing: "Precificando…",
     priceError: "Não foi possível precificar esta operação com os dados atuais.",
+    invalidQuantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
     save: "Salvar operação",
     saved: "Operação salva.",
     saveError: "Não foi possível salvar esta operação.",
@@ -714,7 +731,15 @@ const ptBR = {
       theta: "Theta",
       vega: "Vega",
     },
-    valuationError: "Não foi possível marcar a carteira com os dados atuais.",
+    equityUnknown: "Não foi possível calcular o patrimônio. O que se sabe é o Caixa.",
+    valuationNotes: {
+      noRiskProfile: "Sem perfil de risco declarado, nenhum limite foi conferido.",
+      noMarketPrice:
+        "Falta preço de mercado para parte da carteira; os valores podem estar incompletos.",
+      noMarketPriceFor: (tickers: string) =>
+        `Falta preço de mercado para ${tickers}; os valores podem estar incompletos.`,
+      other: "A carteira foi calculada com uma ressalva; confira os valores.",
+    },
     positions: {
       title: "Posições",
       empty: "As posições aparecem aqui depois que você registrar ou importar execuções.",
@@ -801,6 +826,11 @@ const ptBR = {
       addTo: "Adicionar à operação",
       pickOperation: "Escolha uma operação aberta",
       delete: "Excluir",
+      deleteTitle: "Excluir esta execução?",
+      deleteDescription: (side: string, quantity: string, ticker: string, date: string) =>
+        `${side} de ${quantity} ${ticker} em ${date}. Não dá para desfazer.`,
+      cancel: "Cancelar",
+      confirmDelete: "Excluir execução",
       selected: "selecionadas",
       unassigned: "—",
     },
@@ -866,6 +896,7 @@ const ptBR = {
       invalid_row: (row: number) =>
         `Não foi possível ler a linha ${String(row)}; nada foi importado.`,
       invalid_input: "Confira os valores e tente de novo.",
+      invalid_quantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
       unknown_instrument: "Ativo não encontrado nos dados de referência.",
       not_found: "Isto não está mais disponível; atualize a página.",
       conflict: "A operação mudou desde a proposta; revise de novo.",
@@ -1050,6 +1081,7 @@ const ptBR = {
     atFairValue: "sem negócio no dia; preço pelo valor justo",
     open: "Abrir a carteira",
     errors: {
+      invalid_quantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
       invalid_input:
         "Confira o ativo, a quantidade, as datas e, se a carteira for nova, o nome e o caixa inicial.",
       not_found: "Essa carteira simulada não está mais disponível.",
@@ -1138,6 +1170,7 @@ const ptBR = {
     saved: "Perfil de risco salvo.",
     errors: {
       invalid: "Confira os valores: o capital deve ser positivo e os limites entre 0 e 100%.",
+      unavailable: "Não foi possível salvar agora. Tente de novo.",
     },
   },
 } satisfies typeof en;

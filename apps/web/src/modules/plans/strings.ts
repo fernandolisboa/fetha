@@ -123,6 +123,7 @@ const en = {
     buy: "Buy",
     sell: "Sell",
     errors: {
+      invalid_quantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
       invalid_input: "Check the fields: at least one is invalid.",
       not_found: "This plan could not be found.",
       already_executed: "This plan was already executed.",
@@ -275,6 +276,7 @@ const ptBR = {
     buy: "Compra",
     sell: "Venda",
     errors: {
+      invalid_quantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
       invalid_input: "Confira os campos: pelo menos um está inválido.",
       not_found: "Esse plano não foi encontrado.",
       already_executed: "Esse plano já foi executado.",

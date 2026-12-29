@@ -14,6 +14,7 @@ import {
 
 import { getDb, type Database } from "@/db/client";
 import { nowInstant } from "@/lib/instant";
+import { integerInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { parseCentavosInput } from "@/lib/format/parse-money";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import {
@@ -228,6 +229,7 @@ export type ResolveProposalResult =
       status: "error";
       error:
         | "invalid_input"
+        | "invalid_quantity"
         | "not_found"
         | "rate_limited"
         | "no_session"
@@ -378,7 +380,7 @@ export async function applyRebalanceProposalAction(input: unknown): Promise<Reso
 const executeFillSchema = z.strictObject({
   ticker: tickerSchema,
   side: z.enum(["buy", "sell"]),
-  quantity: z.coerce.number().int().min(0).max(MAX_FILL_QUANTITY),
+  quantity: integerInputSchema.pipe(z.int().max(MAX_FILL_QUANTITY)),
   price: z.string().max(32),
   costs: z.string().max(32),
 });
@@ -395,7 +397,12 @@ export async function executeRebalanceProposalAction(
   input: unknown,
 ): Promise<ResolveProposalResult> {
   const parsed = executeInputSchema.safeParse(input);
-  if (!parsed.success) return { status: "error", error: "invalid_input" };
+  if (!parsed.success) {
+    return {
+      status: "error",
+      error: refusesQuantity(parsed.error) ? "invalid_quantity" : "invalid_input",
+    };
+  }
   const fills: ResolveFillInstrumentInput[] = [];
   for (const fill of parsed.data.fills) {
     if (fill.quantity === 0) continue;

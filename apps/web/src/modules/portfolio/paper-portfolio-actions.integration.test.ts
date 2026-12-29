@@ -120,7 +120,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         portfolioId: paper.id,
         ticker: market.underlying,
         side: "buy",
-        quantity: 100,
+        quantity: "100",
       }),
     ).toEqual({
       status: "ok",
@@ -136,7 +136,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         ...base,
         ticker: market.underlying,
         side: "buy",
-        quantity: 100,
+        quantity: "100",
         price: "",
       }),
     ).toEqual({ status: "ok" });
@@ -145,7 +145,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         ...base,
         ticker: market.call,
         side: "sell",
-        quantity: 100,
+        quantity: "100",
         price: "",
       }),
     ).toEqual({ status: "ok" });
@@ -154,7 +154,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         ...base,
         ticker: market.underlying,
         side: "buy",
-        quantity: 100,
+        quantity: "100",
         price: "31,00",
       }),
     ).toEqual({ status: "ok" });
@@ -211,7 +211,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
     const owner = await signUp("refusals");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
-    const fill = { side: "buy", quantity: 100, price: "", costs: "" };
+    const fill = { side: "buy", quantity: "100", price: "", costs: "" };
 
     expect(
       await recordFillAction({
@@ -226,7 +226,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         portfolioId: paper.id,
         ticker: "QQQQ3",
         side: "buy",
-        quantity: 100,
+        quantity: "100",
       }),
     ).toEqual({ status: "error", error: "unknown_instrument" });
     expect(
@@ -258,8 +258,8 @@ describe("Confirmar tudo (docs/adr/0085 'Settlement')", () => {
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner, "Travas", 5_000_000);
     const base = { portfolioId: paper.id, session: tradeDay, price: "", costs: "" };
-    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 100 });
-    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: 100 });
+    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "100" });
+    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: "100" });
     const ledger = new PortfolioRepository(getDb(), owner, paper);
     const fillIds = (await ledger.listFills()).map((fill) => fill.id);
     expect(
@@ -311,7 +311,7 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
     const owner = await signUp("look-ahead");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
-    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: 100 };
+    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: "100" };
 
     expect(await recordFillAction({ ...fill, session: today, price: "", costs: "" })).toEqual({
       status: "error",
@@ -364,7 +364,7 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
         portfolioId: paper.id,
         ticker: listedToday,
         side: "sell",
-        quantity: 100,
+        quantity: "100",
         session: today,
         price: "1,00",
         costs: "",
@@ -387,7 +387,7 @@ describe("no look-ahead once today's session has opened (docs/adr/0085 'Paper fi
     const owner = await signUp("today-only");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
-    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: 100 };
+    const fill = { portfolioId: paper.id, ticker: market.underlying, side: "buy", quantity: "100" };
 
     expect(
       await recordFillAction({ ...fill, session: closed, price: "30,00", costs: "0,90" }),
@@ -404,7 +404,7 @@ describe("reference prices (docs/adr/0085 'Paper fills')", () => {
     const owner = await signUp("slippage");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
-    const option = { portfolioId: paper.id, ticker: market.deepCall, quantity: 100 };
+    const option = { portfolioId: paper.id, ticker: market.deepCall, quantity: "100" };
 
     // R$ 12,00 slips 0,1% to R$ 12,012 bought (R$ 12,01) and R$ 11,988 sold (R$ 11,99); costs
     // at the slipped price: R$ 1.201,00 at 0,1340% = R$ 1,61, plus R$ 0,99.
@@ -457,7 +457,7 @@ describe("reference prices (docs/adr/0085 'Paper fills')", () => {
 });
 
 describe("input bounds", () => {
-  it("answers invalid_input for a quantity above 1.000.000 instead of throwing", async () => {
+  it("answers invalid_quantity for a quantity above 1.000.000 instead of throwing", async () => {
     const owner = await signUp("quantity");
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
@@ -465,19 +465,19 @@ describe("input bounds", () => {
     expect(
       await recordFillAction({
         ...fill,
-        quantity: 1_000_001,
+        quantity: "1.000.001",
         price: "30",
         session: "2026-09-15",
         costs: "",
       }),
-    ).toEqual({ status: "error", error: "invalid_input" });
-    expect(await paperFillDefaultsAction({ ...fill, quantity: 1_000_001 })).toEqual({
+    ).toEqual({ status: "error", error: "invalid_quantity" });
+    expect(await paperFillDefaultsAction({ ...fill, quantity: "1.000.001" })).toEqual({
       status: "error",
-      error: "invalid_input",
+      error: "invalid_quantity",
     });
     expect(await paperFillDefaultsAction({ ...fill, quantity: "1e400" })).toEqual({
       status: "error",
-      error: "invalid_input",
+      error: "invalid_quantity",
     });
   });
 });
@@ -520,7 +520,7 @@ describe("a paper roll (docs/adr/0085 'Paper fills')", () => {
       portfolioId: paper.id,
       ticker: market.call,
       side: "sell",
-      quantity: 100,
+      quantity: "100",
       session: tradeDay,
       price: "",
       costs: "",
@@ -565,8 +565,8 @@ describe("an archived paper portfolio is read-only (docs/adr/0085 'Rename, archi
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
     const base = { portfolioId: paper.id, session: tradeDay, price: "", costs: "" };
-    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 100 });
-    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: 100 });
+    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "100" });
+    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: "100" });
     const ledger = new PortfolioRepository(getDb(), owner, paper);
     const [first, second] = (await ledger.listFills()).map((fill) => fill.id);
     await groupFillsAction({ portfolioId: paper.id, fillIds: [first], operationId: null });
@@ -577,14 +577,14 @@ describe("an archived paper portfolio is read-only (docs/adr/0085 'Rename, archi
 
     const notFound = { status: "error", error: "not_found" };
     expect(
-      await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 1 }),
+      await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "1" }),
     ).toEqual(notFound);
     expect(
       await paperFillDefaultsAction({
         portfolioId: paper.id,
         ticker: market.underlying,
         side: "buy",
-        quantity: 1,
+        quantity: "1",
       }),
     ).toEqual(notFound);
     expect(await deleteFillAction({ portfolioId: paper.id, id: second })).toEqual(notFound);
@@ -639,8 +639,8 @@ describe("paper portfolio isolation", () => {
     currentUser = a;
     const aPaper = await paperPortfolio(getDb(), a, "Do A");
     const base = { portfolioId: aPaper.id, session: tradeDay, price: "", costs: "" };
-    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 100 });
-    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: 100 });
+    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "100" });
+    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: "100" });
     const aLedger = new PortfolioRepository(getDb(), a, aPaper);
     const aFillIds = (await aLedger.listFills()).map((fill) => fill.id);
     await groupFillsAction({ portfolioId: aPaper.id, fillIds: [aFillIds[0]], operationId: null });
@@ -653,14 +653,14 @@ describe("paper portfolio isolation", () => {
     expect(await getMyPortfolio(aPaper.id)).toBeNull();
     expect(await getMyPortfolio(aRealId)).toBeNull();
     expect(
-      await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: 1 }),
+      await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "1" }),
     ).toEqual(notFound);
     expect(
       await paperFillDefaultsAction({
         portfolioId: aPaper.id,
         ticker: market.underlying,
         side: "buy",
-        quantity: 1,
+        quantity: "1",
       }),
     ).toEqual(notFound);
     expect(

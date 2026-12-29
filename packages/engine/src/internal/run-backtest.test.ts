@@ -475,6 +475,32 @@ describe("runBacktest — limits", () => {
     expect(result.value.run.missedEntries[0]?.reason).toBe("limit_breach");
   });
 
+  it("fills a stock entry under enforce mode whatever maxPremiumBought is (#513)", () => {
+    const config = baseConfig({
+      period: { from: "2024-01-02", to: "2024-01-03" },
+      riskProfile: {
+        ...generousRiskProfile,
+        limits: { ...generousRiskProfile.limits, maxPremiumBought: decimalString("0.01") },
+      },
+      limits: "enforce",
+    });
+    const view: MarketView = {
+      ...emptyView,
+      calendar: fourSessionCalendar.slice(0, 2),
+      candles: [
+        candle("PETR4", "2024-01-02", "10.00", "10.00"),
+        candle("PETR4", "2024-01-03", "10.00", "10.00"),
+      ],
+    };
+    const result = runBacktest({ view, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete")
+      throw new Error("expected a complete run");
+    expect(result.value.run.fills).not.toEqual([]);
+    expect(result.value.run.missedEntries).toEqual([]);
+    expect(result.value.run.limitBreaches).toEqual([]);
+  });
+
   it("fills a breaching entry under warn mode and records the breach in limitBreaches", () => {
     const config = baseConfig({
       period: { from: "2024-01-02", to: "2024-01-03" },

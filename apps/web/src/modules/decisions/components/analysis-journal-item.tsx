@@ -1,10 +1,10 @@
 import { factAt, outlookOf, verdictOf, type AnalysisInputs } from "@fetha/contracts";
 
 import { Badge } from "@/components/ui/badge";
-import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDateTime, formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 
+import { formatClaimLevel } from "../claim-level";
 import type { JournalAnalysis } from "../analyses-repository";
 import type { AnalysisScoreRow } from "../analysis-scores-repository";
 import { t } from "../strings";
@@ -61,7 +61,7 @@ export function outlookSentence(
   return t.analysis.outlook(
     claim.instrument,
     claim.kind === "close_above" ? "above" : "below",
-    formatPriceBRL(claim.level),
+    formatClaimLevel(claim.instrument, claim.level),
     `${t.analysis.horizon[outlook.horizon]} (${formatSessionDate(analysis.claim.horizon)})`,
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { decimalStringSchema, quantitySchema } from "@fetha/contracts";
+import { decimalStringSchema } from "@fetha/contracts";
 
 import { Input } from "@/components/ui/input";
 import {
@@ -16,6 +16,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 
 import { t } from "../strings";
+import { isQuantityDraftInvalid } from "./leg-quantity";
 import { SeriesPicker } from "./series-picker";
 import type { BuilderLeg, ChainSeries } from "./types";
 
@@ -49,7 +50,7 @@ export function LegsTable({
   chain: ChainSeries[];
   spot: { value: string; session: string } | null;
   onChangeTicker: (index: number, ticker: string) => void;
-  onChangeQuantity: (index: number, quantity: number) => void;
+  onChangeQuantity: (index: number, raw: string) => void;
 }) {
   return (
     <Table stacked>
@@ -76,6 +77,8 @@ export function LegsTable({
             chain,
           );
           const selected = options.find((series) => series.ticker === leg?.ticker);
+          const quantityInvalid = isQuantityDraftInvalid(builderLeg);
+          const quantityErrorId = `leg-quantity-error-${String(index)}`;
 
           return (
             <TableRow key={index}>
@@ -124,14 +127,23 @@ export function LegsTable({
                   aria-label={`${t.builder.legsTable.quantity} ${String(index + 1)}`}
                   inputMode="numeric"
                   className="w-20 text-right font-mono tabular-nums"
-                  value={leg ? String(leg.quantity) : ""}
+                  aria-invalid={quantityInvalid}
+                  aria-describedby={quantityInvalid ? quantityErrorId : undefined}
+                  value={leg ? (builderLeg.quantityDraft ?? String(leg.quantity)) : ""}
                   onChange={(event) => {
-                    const parsed = quantitySchema.safeParse(Number(event.target.value));
-                    if (parsed.success) {
-                      onChangeQuantity(index, parsed.data);
-                    }
+                    onChangeQuantity(index, event.target.value);
                   }}
                 />
+                {quantityInvalid ? (
+                  <p
+                    id={quantityErrorId}
+                    role="alert"
+                    className="mt-1 ml-auto max-w-44 font-sans text-[11px] whitespace-normal"
+                    style={{ color: "var(--danger)" }}
+                  >
+                    {t.builder.invalidQuantity}
+                  </p>
+                ) : null}
               </TableCell>
               <TableCell
                 data-label={t.builder.legsTable.price}

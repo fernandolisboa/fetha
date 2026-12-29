@@ -433,7 +433,6 @@ export function computePayoffProfile(
 
 function applyRiskLimits(
   legs: readonly PricedLeg[],
-  netPremiumCentavos: Decimal,
   maxLoss: Centavos | "unbounded",
   riskProfile: RiskProfile | undefined,
   openOperationCount: number | undefined,
@@ -472,8 +471,11 @@ function applyRiskLimits(
         allowed: riskProfile.limits.maxExposurePerOperation,
       });
     }
-    if (netPremiumCentavos.isNegative()) {
-      const premiumRatio = netPremiumCentavos.neg().div(capital);
+    const optionPremiumCentavos = netPremiumCentavosOf(
+      legs.filter((leg) => leg.valuation.leg.role !== "stock"),
+    );
+    if (optionPremiumCentavos.isNegative()) {
+      const premiumRatio = optionPremiumCentavos.neg().div(capital);
       const allowedPremium = parseDecimal(riskProfile.limits.maxPremiumBought);
       if (premiumRatio.gt(allowedPremium)) {
         limitBreaches.push({
@@ -525,6 +527,19 @@ export function firstLegPastCentavosBound(
     if (!isSafeCentavosAmount(centavosBound)) return index;
   }
   return null;
+}
+
+function netPremiumCentavosOf(legs: readonly PricedLeg[]): Decimal {
+  return legs.reduce(
+    (acc, leg) =>
+      acc.add(
+        new Decimal(sign(leg.valuation.leg.side))
+          .neg()
+          .mul(leg.premiumPerUnit.mul(CENTAVOS_PER_REAL))
+          .mul(leg.valuation.leg.quantity),
+      ),
+    new Decimal(0),
+  );
 }
 
 type ValuedLegs = {
@@ -614,16 +629,7 @@ function valueLegs(
     };
   }
 
-  const netPremiumCentavos = priced.reduce(
-    (acc, leg) =>
-      acc.add(
-        new Decimal(sign(leg.valuation.leg.side))
-          .neg()
-          .mul(leg.premiumPerUnit.mul(CENTAVOS_PER_REAL))
-          .mul(leg.valuation.leg.quantity),
-      ),
-    new Decimal(0),
-  );
+  const netPremiumCentavos = netPremiumCentavosOf(priced);
 
   return { ok: true, value: { priced, notes, netPremiumCentavos, anyPremiumRescaled } };
 }
@@ -751,14 +757,7 @@ function priceConcreteLegs(
     { ...zeroGreeks },
   );
 
-  const limitBreaches = applyRiskLimits(
-    priced,
-    netPremiumCentavos,
-    maxLoss,
-    riskProfile,
-    openOperationCount,
-    notes,
-  );
+  const limitBreaches = applyRiskLimits(priced, maxLoss, riskProfile, openOperationCount, notes);
 
   return {
     ok: true,

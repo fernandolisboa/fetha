@@ -1,5 +1,4 @@
 import {
-  factAt,
   type AnalysisFacts,
   type AnalysisVerdictDecision,
   type ResearchAlert,
@@ -11,14 +10,11 @@ import type { DecisionKind } from "@fetha/engine";
 import { lessonHrefForStructure } from "@/modules/learning";
 import { recipeStructureById, type DropReason, type IdeaCard } from "@/modules/radar";
 
+import { citedFact, type CitedFact } from "./cited-facts";
 import type { DecisionListItem } from "./decisions-repository";
 import type { StoredResearch, StoredResearchIdea } from "./research-repository";
-import { t } from "./strings";
 
-export interface CitedFact {
-  label: string;
-  value: string | null;
-}
+export type { CitedFact };
 
 export interface ResearchIdeaView {
   id: string;
@@ -48,25 +44,8 @@ export interface ResearchView {
   unsent: IdeaCard[];
 }
 
-const INDEX = /^(0|[1-9]\d*)$/;
-
-export function citedFactLabel(path: string): string {
-  const segments = path.split(".");
-  const rest =
-    segments[0] === "ideas" && INDEX.test(segments[1] ?? "") ? segments.slice(2) : segments;
-  const labels: Record<string, string> = t.research.factLabels;
-  return rest
-    .map((segment) =>
-      INDEX.test(segment) ? `#${String(Number(segment) + 1)}` : (labels[segment] ?? segment),
-    )
-    .join(" · ");
-}
-
 function citedFacts(facts: AnalysisFacts, paths: readonly string[]): CitedFact[] {
-  return paths.map((path) => {
-    const value = factAt(facts, path);
-    return { label: citedFactLabel(path), value: typeof value === "string" ? value : null };
-  });
+  return paths.map((path) => citedFact(facts, path));
 }
 
 export function ideaCardOfStored(idea: StoredResearchIdea): IdeaCard {

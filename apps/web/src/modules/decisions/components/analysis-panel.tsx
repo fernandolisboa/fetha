@@ -9,6 +9,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/format/date-time";
 
+import { citedFact } from "../cited-facts";
 import { t } from "../strings";
 
 import { modelDisplayName } from "@/modules/ai-models/client";
@@ -132,10 +133,10 @@ export function AnalysisPanel({ analysis }: { analysis: AnalysisPanelData }) {
         <h3 className="text-muted-foreground text-[11px] uppercase">{labels.inputsCited}</h3>
         <ul className="flex flex-col gap-1">
           {[...new Set(analysis.output.inputsCited)].map((path) => {
-            const value = citedFactValue(analysis.inputs, path);
+            const { label, value } = citedFact(analysis.inputs.facts, path);
             return (
               <li key={path} className="flex items-baseline justify-between gap-3 text-[12px]">
-                <span className="text-muted-foreground font-mono">{path}</span>
+                <span className="text-muted-foreground">{label}</span>
                 {value !== null && <span className="font-mono tabular-nums">{value}</span>}
               </li>
             );

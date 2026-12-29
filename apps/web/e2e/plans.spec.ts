@@ -59,6 +59,16 @@ test("build a plan from a suggestion, save it, and decide on it from the portfol
   await expect(row).toBeVisible();
   await expect(row.getByText(/^Entrar · /)).toBeVisible();
 
+  await row.getByRole("button", { name: "Executei" }).click();
+  const execute = page.getByRole("dialog", { name: "Registrar as execuções" });
+  await execute.getByLabel("Quantidade").first().fill("1,5");
+  for (const price of await execute.getByLabel("Preço de execução").all()) {
+    await price.fill("1,00");
+  }
+  await execute.getByRole("button", { name: "Registrar execuções" }).click();
+  await expect(execute.getByRole("alert")).toContainText("Quantidade inválida");
+  await page.keyboard.press("Escape");
+
   await page.goto("/diario");
   // The summary carries a trailing price-close clause with a live session date, so this
   // asserts the stable prefix instead of an exact match.
