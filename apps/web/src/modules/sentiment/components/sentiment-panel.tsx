@@ -9,6 +9,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 
+import { providerNewsSentence, providerNewsState } from "../provider-news-state";
 import type { SentimentView } from "../queries";
 import { t } from "../strings";
 
@@ -119,11 +120,10 @@ function ProviderSection({ view }: { view: SentimentView }) {
   if (!view.provider.enabled && view.provider.articles.length === 0) {
     return null;
   }
+  const sentence = providerNewsSentence(providerNewsState(view.provider));
   return (
     <Section title={strings.title}>
-      {view.provider.articles.length === 0 ? (
-        <Note>{strings.none}</Note>
-      ) : (
+      {view.provider.articles.length > 0 && (
         <ul className="flex flex-col gap-2">
           {view.provider.articles.map((article) => {
             const word = sentimentWord(article.sentiment);
@@ -154,7 +154,8 @@ function ProviderSection({ view }: { view: SentimentView }) {
           })}
         </ul>
       )}
-      <Note>{strings.attribution}</Note>
+      {sentence && <Note>{sentence}</Note>}
+      {view.provider.articles.length > 0 && <Note>{strings.attribution}</Note>}
     </Section>
   );
 }

@@ -6,7 +6,12 @@ import { companiesOfTickers, filingsOfCompaniesSince } from "@/modules/market-da
 
 import { labelWindowStart } from "./label-filings";
 import { storedFilingLabels } from "./repositories/filing-label-repository";
-import { latestNewsArticles, type NewsArticle } from "./repositories/news-repository";
+import {
+  latestNewsArticles,
+  sentimentFetchState,
+  type NewsArticle,
+} from "./repositories/news-repository";
+import type { SentimentFetchStatus } from "./schema";
 import { toneCounts, type ToneCounts } from "./sentiment-summary";
 import { readSentimentSettings } from "./settings";
 
@@ -41,6 +46,9 @@ export interface SentimentView {
   provider: {
     enabled: boolean;
     articles: NewsArticle[];
+    // Null when the ticker was never asked about, and with `knownAt`, which shows only facts.
+    lastAttempt: { status: SentimentFetchStatus; at: Date } | null;
+    lastSuccessAt: Date | null;
   };
 }
 
@@ -59,11 +67,17 @@ export async function sentimentForInstrument(
   const settings = readSentimentSettings();
   const anchor = knownAt ?? now;
   const before = knownAt && todaySaoPauloDate(knownAt);
-  const [[company], articles] = await Promise.all([
+  const [[company], articles, fetched] = await Promise.all([
     companiesOfTickers(db, [ticker]),
     latestNewsArticles(db, ticker, LATEST_ARTICLES, knownAt),
+    knownAt ? null : sentimentFetchState(db, "marketaux", ticker),
   ]);
-  const provider = { enabled: settings.providerConfigured, articles };
+  const provider = {
+    enabled: settings.providerConfigured,
+    articles,
+    lastAttempt: fetched && { status: fetched.status, at: fetched.fetchedAt },
+    lastSuccessAt: fetched?.succeededAt ?? null,
+  };
   const filingsEnabled = settings.labelApiKey !== undefined;
   if (!company) {
     return {
