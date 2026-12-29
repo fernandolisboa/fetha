@@ -89,11 +89,12 @@ export {
 } from "./repositories/calendar-repository";
 export { filterToMonthlyExpiries, isB3MonthlyExpiry } from "./monthly-expiry";
 export { filterToTradedSeries, tradedTickersAt } from "./traded-series";
-export { searchOptionSeriesAction, type SearchOptionSeriesResult } from "./actions";
 export { OptionSeriesQuote, OptionSeriesSummary } from "./components/option-series-summary";
 export { optionSeriesSnapshot, type OptionSeriesSnapshot } from "./option-series-snapshot";
 export { isSeriesExpired } from "./series-expiry";
 export { CONTRACT_SIZE } from "./contract-size";
+export { searchOptionSeriesAction } from "./actions";
+export { searchOptionSeriesForUser, type SearchOptionSeriesResult } from "./option-series-search";
 export { OptionSeriesPricesTable } from "./components/option-series-prices-table";
 export { ClosingChainPanel, ClosingChainSkeleton } from "./components/closing-chain-panel";
 export { OptionSeriesHistoryCharts } from "./components/option-series-history-charts";

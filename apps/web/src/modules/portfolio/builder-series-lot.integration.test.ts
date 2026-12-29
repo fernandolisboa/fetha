@@ -1,8 +1,9 @@
-import { tickerSchema } from "@fetha/contracts";
+import { tickerSchema, type Ticker } from "@fetha/contracts";
 import { between, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getDb } from "@/db/client";
+import { ibovespa } from "@/modules/market-data";
 import { optionSeries, tradingSessions } from "@/modules/market-data/schema";
 
 import { builderSeriesLot } from "./builder-series-lot";
@@ -10,13 +11,13 @@ import { builderSeriesLot } from "./builder-series-lot";
 const EXPIRY = "2097-03-15";
 const NOW = new Date("2097-03-01T15:00:00.000Z");
 
-const underlyings: string[] = [];
+const tickers: string[] = [];
 
-async function seed(right: "call" | "put") {
+async function seed(right: "call" | "put", index?: Ticker) {
   const root = `Z${crypto.randomUUID().replace(/-/g, "").slice(0, 3).toUpperCase()}`;
-  const underlying = tickerSchema.parse(`${root}4`);
+  const underlying = index ?? tickerSchema.parse(`${root}4`);
   const ticker = tickerSchema.parse(`${root}C40`);
-  underlyings.push(underlying);
+  tickers.push(ticker);
   const db = getDb();
   await db
     .insert(tradingSessions)
@@ -41,8 +42,8 @@ async function seed(right: "call" | "put") {
 
 afterEach(async () => {
   const db = getDb();
-  for (const underlying of underlyings.splice(0)) {
-    await db.delete(optionSeries).where(eq(optionSeries.underlying, underlying));
+  for (const ticker of tickers.splice(0)) {
+    await db.delete(optionSeries).where(eq(optionSeries.ticker, ticker));
   }
   await db.delete(tradingSessions).where(between(tradingSessions.date, EXPIRY, EXPIRY));
 });
@@ -65,6 +66,14 @@ describe("builderSeriesLot", () => {
       structureId,
       legs: [{ role: right, side: "buy", ticker, quantity: 100 }],
     });
+  });
+
+  it("opens an index option with one contract", async () => {
+    const { ticker } = await seed("call", ibovespa.ticker);
+
+    const lot = await builderSeriesLot(getDb(), { serie: ticker, ticker: undefined }, NOW);
+
+    expect(lot?.legs[0]?.quantity).toBe(1);
   });
 
   it("takes the underlying from the series when none is given", async () => {

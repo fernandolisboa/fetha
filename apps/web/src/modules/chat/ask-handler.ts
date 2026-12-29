@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getDb } from "@/db/client";
 import { postgresErrorOf } from "@/db/pg-error";
+import { isCrossSite } from "@/lib/cross-site";
 import { resolveChatModelForCurrentUser } from "@/modules/ai-models";
 import {
   AccountRateLimitExceededError,
@@ -188,9 +189,7 @@ export async function handleChatQuestion(
   request: Request,
   keepWorking: (work: Promise<unknown>) => void,
 ): Promise<Response> {
-  // Same rule as the other cookie-authenticated routes (docs/adr/0027).
-  const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin" && site !== "none") return refusal("invalid", 403);
+  if (isCrossSite(request)) return refusal("invalid", 403);
 
   let user: CurrentUser;
   try {

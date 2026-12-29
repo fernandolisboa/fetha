@@ -112,9 +112,9 @@ const en = {
       subtitle: (session: string) =>
         `One option bought, at the close of ${session}. The engine prices it as a European option (Black-Scholes).`,
       subtitleNoPrice: "No traded price yet.",
-      priceOf: (session: string) => `close of ${session}`,
-      changeSince: (change: string, percent: string, session: string) =>
-        `${change} (${percent}) from the close of ${session}`,
+      priceOf: (session: string) => `Close of ${session}`,
+      priceOfSince: (session: string, since: string) =>
+        `Close of ${session}, compared with ${since}`,
       noPrice: "No trades recorded",
       behind: (session: string, underlying: string, underlyingSession: string) =>
         `This series last traded on ${session}: price and greeks are of that day. ${underlying} already has a close for ${underlyingSession}.`,
@@ -776,9 +776,9 @@ const ptBR = {
       subtitle: (session: string) =>
         `Uma opção comprada, no fechamento de ${session}. O motor calcula como opção europeia (Black-Scholes).`,
       subtitleNoPrice: "Ainda sem preço negociado.",
-      priceOf: (session: string) => `fechamento de ${session}`,
-      changeSince: (change: string, percent: string, session: string) =>
-        `${change} (${percent}) sobre o fechamento de ${session}`,
+      priceOf: (session: string) => `Fechamento de ${session}`,
+      priceOfSince: (session: string, since: string) =>
+        `Fechamento de ${session}, comparado ao de ${since}`,
       noPrice: "Sem negócios registrados",
       behind: (session: string, underlying: string, underlyingSession: string) =>
         `O último negócio desta série foi em ${session}: o preço e as gregas são desse dia. ${underlying} já tem fechamento de ${underlyingSession}.`,

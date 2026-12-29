@@ -14,7 +14,6 @@ import { Rail } from "./rail";
 import { StatusBar } from "./status-bar";
 import { TabBar } from "./tab-bar";
 import { TopNav } from "./top-nav";
-import type { SearchSources } from "../search";
 
 // Three layouts place the same parts (ADR-0069, ADR-0071): Workspace keeps
 // the left rail and the header's market bar; Studio puts the destinations in
@@ -26,7 +25,6 @@ export function AppShell({
   preferences,
   unreadSignalCount,
   declaredCapital,
-  search,
   forex,
   usdBrl,
   ibov,
@@ -36,7 +34,6 @@ export function AppShell({
   preferences: Preferences;
   unreadSignalCount: number;
   declaredCapital: Centavos | null;
-  search: SearchSources;
   forex: { entry: boolean; pairs: readonly string[] };
   usdBrl: UsdBrlMarketBarQuote | null;
   ibov: IbovMarketBarQuote | null;
@@ -57,7 +54,6 @@ export function AppShell({
         >
           <Header
             email={user.email}
-            search={search}
             forexPairs={forex.pairs}
             usdBrl={usdBrl}
             ibov={ibov}

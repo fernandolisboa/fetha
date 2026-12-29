@@ -51,6 +51,7 @@ export {
   withAuthenticatedAction,
 } from "./session";
 export { parseReturnPath, RETURN_PATH_PARAM } from "./return-path";
+export { answerSignedInRead } from "./signed-in-read";
 export { authStrings, t } from "./strings";
 export { TermsAcceptanceRepository, type TermsAcceptance } from "./terms-acceptance-repository";
 export { CURRENT_TERMS_VERSION } from "./terms";

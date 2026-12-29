@@ -1,84 +1,18 @@
-import { decimalStringSchema, sessionDateSchema } from "@fetha/contracts";
 import { z } from "zod";
 
-import { chatDraftSchema } from "./request-schema";
 import {
-  chatEfforts,
-  chatFailureReasons,
-  chatMarketSubjectKinds,
   chatRefusalCodes,
-  chatStoredSubjectKinds,
   chatToolNames,
   type AskChatBody,
   type ChatRefusalCode,
   type ChatStreamEvent,
 } from "./types";
-
-const dateSchema = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
-
-const assumedPriceSchema = z.object({
-  ticker: z.string(),
-  price: decimalStringSchema,
-  origin: z.enum(["typed", "estimated"]),
-  close: z.object({ price: decimalStringSchema, session: sessionDateSchema }).nullable(),
-});
-
-const subjectSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.enum(chatMarketSubjectKinds), ticker: z.string() }),
-  z.object({ kind: z.enum(chatStoredSubjectKinds), ticker: z.string(), id: z.string() }),
-  z.object({
-    kind: z.literal("draft_operation"),
-    ticker: z.string(),
-    draft: chatDraftSchema,
-  }),
-]);
-
-const exchangeSchema = z.object({
-  id: z.string(),
-  question: z.string(),
-  askedAt: dateSchema,
-  state: z.discriminatedUnion("status", [
-    z.object({ status: z.literal("pending") }),
-    z.object({
-      status: z.literal("answered"),
-      reply: z.string(),
-      model: z.string(),
-      effort: z.enum(chatEfforts),
-      reads: z.array(z.object({ tool: z.enum(chatToolNames), ticker: z.string() })),
-      sessions: z.array(z.object({ ticker: z.string(), session: sessionDateSchema })),
-      web: z.object({
-        queries: z.array(z.string()),
-        sources: z.array(
-          z.object({
-            id: z.string(),
-            url: z.string().startsWith("https://"),
-            site: z.string(),
-            title: z.string(),
-          }),
-        ),
-      }),
-      assumedPrices: z.array(assumedPriceSchema),
-      builder: z
-        .object({ href: z.string().startsWith("/carteira/"), structure: z.string() })
-        .nullable(),
-    }),
-    z.object({
-      status: z.literal("failed"),
-      reason: z.enum(chatFailureReasons),
-      queries: z.array(z.string()),
-    }),
-  ]),
-});
+import { costSchema, exchangeSchema, quotaSchema, summarySchema } from "./wire-schema";
 
 const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("accepted"),
-    conversation: z.object({
-      id: z.string(),
-      title: z.string(),
-      subject: subjectSchema,
-      lastAskedAt: dateSchema,
-    }),
+    conversation: summarySchema,
     exchangeId: z.string(),
   }),
   z.object({
@@ -89,8 +23,8 @@ const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("settled"),
     exchange: exchangeSchema,
-    cost: z.object({ estimatedUsd: z.string().nullable(), partial: z.boolean() }),
-    quota: z.object({ used: z.number(), cap: z.number() }),
+    cost: costSchema,
+    quota: quotaSchema,
   }),
 ]);
 

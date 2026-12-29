@@ -15,6 +15,7 @@ import {
   CommandStatus,
 } from "@/components/ui/command";
 import { deriveSearchMessage, deriveSearchStatusText } from "@/lib/search-status";
+import { fetchSignedIn } from "@/modules/auth/client";
 import { exchangeRateHref, marketDataT, matchExchangeRates } from "@/modules/market-data/client";
 
 import {
@@ -23,10 +24,10 @@ import {
   mergeSearchOutcomes,
   optionSeriesHref,
   optionSeriesSummary,
+  searchOutcomesSchema,
   strategyHref,
   type InstrumentSearchHit,
   type OptionSeriesSearchHit,
-  type SearchSources,
   type StrategySearchHit,
 } from "../search";
 import { t } from "../strings";
@@ -45,18 +46,13 @@ type SearchOutcome =
   | { query: string; kind: "rate_limited" }
   | { query: string; kind: "failed" };
 
-export function CommandSearch({
-  search,
-  forexPairs,
-}: {
-  search: SearchSources;
-  forexPairs: readonly string[];
-}) {
-  const {
-    instruments: searchInstruments,
-    optionSeries: searchOptionSeries,
-    strategies: searchStrategies,
-  } = search;
+async function fetchSearch(query: string, signal: AbortSignal) {
+  const response = await fetchSignedIn(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+  if (!response.ok) throw new Error(`search answered ${String(response.status)}`);
+  return searchOutcomesSchema.parse(await response.json());
+}
+
+export function CommandSearch({ forexPairs }: { forexPairs: readonly string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -68,18 +64,14 @@ export function CommandSearch({
     if (!open || trimmedQuery.length === 0) {
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      Promise.all([
-        searchInstruments({ query: trimmedQuery }),
-        searchOptionSeries({ query: trimmedQuery }),
-        searchStrategies({ query: trimmedQuery }),
-      ])
-        .then(([instruments, optionSeries, strategies]) => {
-          if (cancelled) {
+      fetchSearch(trimmedQuery, controller.signal)
+        .then((outcomes) => {
+          if (controller.signal.aborted) {
             return;
           }
-          const merged = mergeSearchOutcomes({ instruments, optionSeries, strategies });
+          const merged = mergeSearchOutcomes(outcomes);
           setOutcome(
             merged.kind === "rate_limited"
               ? { query: trimmedQuery, kind: "rate_limited" }
@@ -87,16 +79,16 @@ export function CommandSearch({
           );
         })
         .catch(() => {
-          if (!cancelled) {
+          if (!controller.signal.aborted) {
             setOutcome({ query: trimmedQuery, kind: "failed" });
           }
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [open, trimmedQuery, searchInstruments, searchOptionSeries, searchStrategies]);
+  }, [open, trimmedQuery]);
 
   const closeAndReset = useCallback(() => {
     setOpen(false);
@@ -134,7 +126,7 @@ export function CommandSearch({
     trimmedQuery.length > 0 && currentOutcome?.kind === "ok" ? currentOutcome.optionSeries : [];
   const strategyResults =
     trimmedQuery.length > 0 && currentOutcome?.kind === "ok" ? currentOutcome.strategies : [];
-  // Pure and local (#305), unlike the three above: no server action, no
+  // Pure and local (#305), unlike the three above: no request, no
   // debounce, no "in flight" state of its own, so it is never gated on
   // `pending`/`searchFailed`/`rateLimited` the way the async ones are.
   const exchangeRateResults = matchExchangeRates(trimmedQuery);

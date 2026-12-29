@@ -87,6 +87,7 @@ export default async function OptionSeriesPage({
         overline={labels.overline}
         headline={series.ticker}
         headlineClassName="font-mono uppercase"
+        detail={<OptionSeriesQuote snapshot={snapshot} underlying={series.underlying} />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {!snapshot.expired && (
@@ -110,30 +111,27 @@ export default async function OptionSeriesPage({
         }
       />
 
-      <div className="flex flex-col gap-3">
-        <OptionSeriesQuote snapshot={snapshot} underlying={series.underlying} />
-        <ul className="flex flex-wrap gap-2">
-          <li>
-            <Badge variant="secondary">{labels.right[series.right]}</Badge>
-          </li>
-          <li>
-            <Badge variant="secondary">{labels.style[series.style]}</Badge>
-          </li>
-          <li>
-            <Badge variant="secondary" className="font-mono tabular-nums">
-              {labels.strike(formatDecimal(series.strike))}
-            </Badge>
-          </li>
-          <li>
-            <Badge
-              variant={snapshot.expired ? "outline" : "secondary"}
-              className="font-mono tabular-nums"
-            >
-              {snapshot.expired ? labels.expired(expiry) : labels.expires(expiry)}
-            </Badge>
-          </li>
-        </ul>
-      </div>
+      <ul className="flex flex-wrap gap-2">
+        <li>
+          <Badge variant="secondary">{labels.right[series.right]}</Badge>
+        </li>
+        <li>
+          <Badge variant="secondary">{labels.style[series.style]}</Badge>
+        </li>
+        <li>
+          <Badge variant="secondary" className="font-mono tabular-nums">
+            {labels.strike(formatDecimal(series.strike))}
+          </Badge>
+        </li>
+        <li>
+          <Badge
+            variant={snapshot.expired ? "outline" : "secondary"}
+            className="font-mono tabular-nums"
+          >
+            {snapshot.expired ? labels.expired(expiry) : labels.expires(expiry)}
+          </Badge>
+        </li>
+      </ul>
 
       <Panel
         title={labels.summary.title}

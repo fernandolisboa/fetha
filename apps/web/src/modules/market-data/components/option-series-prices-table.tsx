@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { formatPriceBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
+import { cn } from "@/lib/utils";
 
 import { sessionDateToDisplayDate } from "../close-freshness";
 import type { OptionSeriesPrice } from "../repositories/option-repository";
@@ -30,7 +32,7 @@ export function OptionSeriesPricesTable({ prices }: { prices: OptionSeriesPrice[
   const shown = expanded ? prices : prices.slice(0, SHOWN_ROWS);
   return (
     <div className="flex flex-col gap-2">
-      <Table>
+      <Table className="max-md:[&_td]:px-1 max-md:[&_th]:px-1">
         <TableHeader>
           <TableRow>
             <TableHead>{labels.session}</TableHead>
@@ -64,13 +66,20 @@ export function OptionSeriesPricesTable({ prices }: { prices: OptionSeriesPrice[
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11 self-start md:min-h-8"
+          className="touch:min-h-11 -ml-2 min-h-8 self-start"
           aria-expanded={expanded}
           onClick={() => {
             setExpanded((open) => !open);
           }}
         >
           {expanded ? labels.showLess : labels.showMore(folded)}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 transition-transform motion-reduce:transition-none",
+              expanded && "rotate-180",
+            )}
+          />
         </Button>
       )}
     </div>

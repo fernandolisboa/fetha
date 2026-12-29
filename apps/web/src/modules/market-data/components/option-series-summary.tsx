@@ -38,27 +38,26 @@ export function OptionSeriesQuote({
       {price === null ? (
         <p className="text-muted-foreground text-[15px]">{labels.noPrice}</p>
       ) : (
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-mono text-[26px] tabular-nums">{formatPriceBRL(price.close)}</span>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <span className="md:studio:text-[18px] font-mono text-[22px] font-semibold tabular-nums">
+            {formatPriceBRL(price.close)}
+          </span>
           {change && (
             <span
               className={cn(
-                "font-mono text-[13px] tabular-nums",
+                "text-muted-foreground font-mono text-[13px] tabular-nums",
                 new Decimal(change.amount).gt(0) && "text-up",
                 new Decimal(change.amount).lt(0) && "text-down",
               )}
             >
-              {keepCurrencyTogether(
-                labels.changeSince(
-                  signedChange(change.amount, formatPriceBRL),
-                  signedChange(change.fraction, formatPercent),
-                  sessionText(change.since),
-                ),
-              )}
+              {signedChange(change.amount, formatPriceBRL)} (
+              {signedChange(change.fraction, formatPercent)})
             </span>
           )}
           <span className="text-muted-foreground text-xs">
-            {labels.priceOf(sessionText(price.session))}
+            {change
+              ? labels.priceOfSince(sessionText(price.session), sessionText(change.since))
+              : labels.priceOf(sessionText(price.session))}
           </span>
         </p>
       )}
@@ -81,6 +80,7 @@ function Tile({
   sentence,
   token,
   sub,
+  words = false,
   className,
   testId,
 }: {
@@ -89,6 +89,7 @@ function Tile({
   sentence: string;
   token?: `--greek-${"delta" | "gamma" | "theta" | "vega"}`;
   sub?: string;
+  words?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -99,12 +100,12 @@ function Tile({
     >
       <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
       <p
-        className="font-mono text-[18px] tabular-nums"
+        className={cn("text-[18px]", !words && "font-mono tabular-nums")}
         style={token ? { color: `var(${token})` } : undefined}
       >
         {value}
       </p>
-      {sub && <p className="text-muted-foreground font-mono text-xs tabular-nums">{sub}</p>}
+      {sub && <p className="text-muted-foreground text-xs">{sub}</p>}
       <p className="max-w-[72ch] text-[13px] text-pretty">{keepCurrencyTogether(sentence)}</p>
     </div>
   );
@@ -125,6 +126,7 @@ function ValuationTiles({
       <Tile
         label={labels.unavailableLabel}
         value={labels.unavailableValue}
+        words
         sentence={gapSentence(valuation.reason, underlying)}
         testId="option-series-gap"
       />
@@ -191,6 +193,7 @@ export function OptionSeriesSummary({
             <Tile
               label={labels.moneyness.label}
               value={moneyness ? labels.moneyness[moneyness.status] : labels.moneyness.unknown}
+              words
               sub={moneyness ? distanceText(moneyness.distance) : undefined}
               sentence={
                 moneyness && close

@@ -5,6 +5,7 @@ import type { Database } from "@/db/client";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import {
   CONTRACT_SIZE,
+  isMarketIndex,
   isSeriesExpired,
   optionSeriesDetail,
   tradingSessionForDate,
@@ -21,7 +22,8 @@ export interface BuilderSeriesLot {
   legs: ContemplatedLeg[];
 }
 
-// The builder's `?serie=`: one bought contract of that series. Null, so the builder opens plain,
+// The builder's `?serie=`: the smallest lot of that series, bought (an index option
+// trades by the contract, ADR-0063). Null, so the builder opens plain,
 // for a series that is unknown, expired or of an underlying other than `ticker`.
 export async function builderSeriesLot(
   db: Database,
@@ -43,7 +45,7 @@ export async function builderSeriesLot(
         role: series.right,
         side: "buy",
         ticker: series.ticker,
-        quantity: quantitySchema.parse(CONTRACT_SIZE),
+        quantity: quantitySchema.parse(isMarketIndex(series.underlying) ? 1 : CONTRACT_SIZE),
       },
     ],
   };
