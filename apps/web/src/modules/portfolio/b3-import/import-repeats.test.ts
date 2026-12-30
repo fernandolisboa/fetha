@@ -143,6 +143,38 @@ describe("findRepeats", () => {
     ]);
   });
 
+  it("still pairs the whole row a split displaced with another typed fill", () => {
+    const rows = [
+      row("k1", { quantity: 60, price: "30.50" }),
+      row("k2", { quantity: 40, price: "30.50" }),
+      row("k3", { quantity: 100, price: "30.55" }),
+    ];
+    const fills = [
+      typed("f1", { quantity: 100, price: "30.51" }),
+      typed("f2", { quantity: 100, price: "30.60" }),
+    ];
+    expect(findRepeats(rows, fills)).toEqual([
+      { id: "k1", fillIds: ["f1"], rowKeys: ["k1", "k2"] },
+      { id: "k3", fillIds: ["f2"], rowKeys: ["k3"] },
+    ]);
+  });
+
+  it("still pairs the typed fill a set of typed parts displaced with another row", () => {
+    const rows = [
+      row("k1", { quantity: 100, price: "30.51" }),
+      row("k2", { quantity: 100, price: "30.60" }),
+    ];
+    const fills = [
+      typed("f1", { quantity: 60, price: "30.50" }),
+      typed("f2", { quantity: 40, price: "30.50" }),
+      typed("f3", { quantity: 100, price: "30.55" }),
+    ];
+    expect(findRepeats(rows, fills)).toEqual([
+      { id: "k1", fillIds: ["f1", "f2"], rowKeys: ["k1"] },
+      { id: "k2", fillIds: ["f3"], rowKeys: ["k2"] },
+    ]);
+  });
+
   it("finds nothing when no set of rows adds up", () => {
     const rows = [row("a", { quantity: 60 }), row("b", { quantity: 30 })];
     expect(findRepeats(rows, [typed("f1", { quantity: 100 })])).toEqual([]);
@@ -216,6 +248,25 @@ describe("findRepeats properties", () => {
           expect(Math.min(inFile.length, inPortfolio.length)).toBe(1);
         }
       }),
+    );
+  });
+
+  it("never leaves out a row and a fill of the same trade and quantity", () => {
+    fc.assert(
+      fc.property(rowsArbitrary, fillsArbitrary, (rows, fills) => {
+        const repeats = findRepeats(rows, fills);
+        const rowKeys = new Set(repeats.flatMap((repeat) => repeat.rowKeys));
+        const fillIds = new Set(repeats.flatMap((repeat) => repeat.fillIds));
+        const identity = (entry: RepeatRow | RepeatTypedFill) =>
+          [entry.session, entry.ticker, entry.side, entry.quantity].join();
+        const rowsLeft = new Set(
+          rows.filter((entry) => !rowKeys.has(entry.importKey)).map(identity),
+        );
+        for (const fill of fills.filter((entry) => !fillIds.has(entry.id))) {
+          expect(rowsLeft).not.toContain(identity(fill));
+        }
+      }),
+      { numRuns: 1_000 },
     );
   });
 

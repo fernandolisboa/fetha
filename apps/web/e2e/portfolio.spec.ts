@@ -266,7 +266,7 @@ test("a trade typed by hand is asked about on import and counted once", async ({
   await record.getByRole("button", { name: "Registrar execução" }).click();
   await expect(record).not.toBeVisible();
 
-  await page.getByRole("button", { name: "Importar planilha da B3" }).click();
+  await chooseFromPortfolioMenu(page, "Importar planilha da B3");
   const importDialog = page.getByRole("dialog");
   await importDialog.getByLabel("Planilha").setInputFiles(fixture);
   await importDialog.getByRole("button", { name: "Importar" }).click();

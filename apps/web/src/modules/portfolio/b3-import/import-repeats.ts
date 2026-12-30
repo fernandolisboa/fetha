@@ -248,6 +248,16 @@ function matchGroup(group: Group, budget: Budget): Match[] {
     matches.push({ rows: [row], fills: [fill] });
   }
 
+  // A released row or fill may be the whole of another one still left.
+  for (const [row, fill] of pairEqualQuantities(
+    { rows: [...rows.unused], fills: [...fills.unused] },
+    budget,
+  )) {
+    take(rows, [row]);
+    take(fills, [fill]);
+    matches.push({ rows: [row], fills: [fill] });
+  }
+
   for (const match of matchSets(fills, rows, budget)) {
     matches.push({ rows: match.parts, fills: [match.whole] });
   }
