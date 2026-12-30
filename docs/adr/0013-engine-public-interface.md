@@ -675,11 +675,11 @@ export const settlementOutcomes = [
   "expired_worthless",
 ] as const satisfies readonly SettlementOutcome[];
 
-// `residualValue` (#271): a corporate-action factor that does not evenly divide `leg.quantity`
-// leaves a fractional effective unit that can never actually trade; its cash value (signed, a
+// `residualValue` (#271): a corporate-action factor that does not divide `leg.quantity` evenly,
+// beyond its own rounding (#505), leaves a fractional effective unit that can never actually trade; its cash value (signed, a
 // sale positive, a purchase negative) is folded in here instead of being silently rounded away,
 // the same residue a mark-to-market or backtest exit already cash-settles. Zero for a leg whose
-// factor divides evenly (including the common factor-of-1 case) and always zero for a `kept`
+// factor divides evenly within that rounding (including the common factor-of-1 case) and always zero for a `kept`
 // stock leg, which never settles.
 // `cashSettlementValue` (ADR-0063, #307 review): the signed cash flow (a long leg's gain
 // positive, a short leg's loss negative) an in-the-money leg on a cash-settled series (e.g. an
@@ -4986,12 +4986,15 @@ across the deploy restarts.
 A factor is stored with 8 decimals, so 100 shares under a 10% bonus (`0.90909091`) rebased to
 109.9999999 and floored to 109. Each stored factor is at most 5e-9 off, so a product of factors has
 a relative error of at most `r = sum(5e-9 / f_i)`. A rebased quantity `q'` whose nearest whole
-number `n != 0` satisfies `|q' - n| <= min(|q'| × r, 0.005)` is `n`. Anything else is unchanged: a
-real fraction (105 shares at 10% is 115.5) still floors and is cash-settled. 0.005 is half the
-smallest fraction a 1% bonus can leave, so a true fraction never snaps; a quantity so large that
-its rounding error passes it keeps the old behaviour. When a quantity snaps, the price factor of
-that leg or residual is `q / n` instead of `F`, so price × quantity is unchanged. Pure price
-rescales (stale marks, exit rules, strikes, indicators) stay on `F`, and exact factors give the
-same values as before. No method and no type is added or removed. The values of marks, settlement
-proposals, scores, roll proposals and backtests change, so the version moves from `"0.24.0"` to
-`"0.25.0"`.
+number `n != 0` satisfies `|q' - n| <= min(|q'| × r, 0.005)` is `n`; anything else is unchanged and
+still floors and is cash-settled. A snap therefore moves the count by at most
+`min(|q'| × r, 0.005)`, always to one some ratio inside the stored rounding gives. With one factor
+of a small denominator (100 or less) a true fraction never snaps. Compounded factors or
+long-decimal ratios can leave a fraction that small, which is then read as whole: 10,199 shares
+across two 1% bonuses are 10,403.9999 and read 10,404. The cap also refuses whole results once the
+error passes 0.005, from about 1e6 × F units: S1TX34 at 1:55 from 910 units held, SNEL11 at 1:15
+from 6,667. When a quantity snaps, a price on that leg or residual is `price × q / n`, multiplied
+before dividing, so price × quantity is exactly the recorded cost. Pure price rescales (stale
+marks, exit rules, strikes, indicators) stay on `F`, and exact factors give the same values as
+before. No method and no type is added or removed. The values of marks, settlement proposals,
+scores, roll proposals and backtests change, so the version moves from `"0.24.0"` to `"0.25.0"`.

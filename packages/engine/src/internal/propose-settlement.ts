@@ -365,8 +365,8 @@ export function proposeSettlement(
       // one's): a non-positive factor here would already have failed there first.
       /* v8 ignore next */
       if (!factorResult.ok) return err(factorResult.error);
-      const rebasedCashAmount = new Decimal(settled.value.cashSettlementValue).div(
-        rebaseQuantity(leg.quantity, factorResult).priceFactor,
+      const rebasedCashAmount = rebaseQuantity(leg.quantity, factorResult).amount(
+        settled.value.cashSettlementValue,
       );
       if (!isSafeCentavosAmount(rebasedCashAmount)) {
         return err(

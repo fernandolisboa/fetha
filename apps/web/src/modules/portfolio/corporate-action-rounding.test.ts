@@ -12,7 +12,11 @@ import {
 import { engine, type CorporateActionFactor, type MarketView } from "@fetha/engine";
 
 import { holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForHoldingsBasis, rebaseByFactor } from "./corporate-action-basis";
+import {
+  factorsVisibleAt,
+  normalizeFillsForHoldingsBasis,
+  rebaseByFactor,
+} from "./corporate-action-basis";
 import { coveringShares } from "./covering-shares";
 import { legsOnTodaysBasis } from "./operation-legs";
 import { planOperation, type OperationState } from "./operation-plan";
@@ -200,7 +204,57 @@ describe("legsOnTodaysBasis (#505)", () => {
     expect(legsOnTodaysBasis(state, factorsOf("0.5"), TODAY)).toEqual(state.legs);
   });
 
-  it("counts what the engine counts, for any stored factors and quantity", async () => {
+  it("shows the pre-event pair before the ex-date's open, as the engine does", async () => {
+    const before = instantSchema.parse("2026-10-01T12:00:00.000Z");
+    const factors = factorsOf("0.33333333", TODAY);
+    const state = stockState(100, "30.00");
+    const visible = factorsVisibleAt(new Map([[PETR4, factors]]), before).get(PETR4) ?? [];
+    const [leg] = legsOnTodaysBasis(state, visible, TODAY);
+    const session = (date: string) => ({
+      date: sessionDateSchema.parse(date),
+      open: instantSchema.parse(`${date}T13:00:00.000Z`),
+      close: instantSchema.parse(`${date}T21:00:00.000Z`),
+    });
+    const valued = await engine.markToMarket({
+      view: {
+        calendar: [session("2026-09-30"), session(TODAY)],
+        candles: [],
+        corporateActions: factors,
+        optionSeries: [],
+        optionPrices: [],
+        quotes: [
+          {
+            ticker: PETR4,
+            asOf: before,
+            last: decimalStringSchema.parse("30"),
+            bid: null,
+            ask: null,
+          },
+        ],
+        macro: [],
+        dividendYields: [],
+        impliedVolatilityIndex: [],
+      },
+      at: before,
+      positions: [],
+      operations: [
+        {
+          id: "op",
+          underlying: PETR4,
+          legs: state.legs,
+          expiry: null,
+          openedAt: OPENED,
+          strategyVersionId: null,
+          rolledFrom: null,
+        },
+      ],
+      cash: centavosSchema.parse(0),
+    });
+    expect(leg?.quantity).toBe(100);
+    expect(valued.ok && valued.value.operations[0]?.pricing.legs[0]?.leg.quantity).toBe(100);
+  });
+
+  it("counts and costs what the engine does, for any stored factors and quantity", async () => {
     const at = instantSchema.parse("2026-10-01T21:00:00.000Z");
     const view = (factors: CorporateActionFactor[]): MarketView => ({
       calendar: [
@@ -218,7 +272,7 @@ describe("legsOnTodaysBasis (#505)", () => {
         {
           ticker: PETR4,
           asOf: at,
-          last: decimalStringSchema.parse("10"),
+          last: decimalStringSchema.parse("1000"),
           bid: null,
           ask: null,
         },
@@ -233,7 +287,7 @@ describe("legsOnTodaysBasis (#505)", () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(ratio, { minLength: 1, maxLength: 2 }),
-        fc.integer({ min: 100, max: 100_000 }),
+        fc.integer({ min: 100, max: 10_000 }),
         async (ratios, quantity) => {
           const factors = ratios.flatMap((value, index) =>
             factorsOf(value, sessionDateSchema.parse(`2026-09-1${String(index)}`)),
@@ -262,7 +316,18 @@ describe("legsOnTodaysBasis (#505)", () => {
             cash: centavosSchema.parse(0),
           });
           if (!valued.ok) throw new Error(valued.error.code);
-          expect(leg?.quantity).toBe(valued.value.operations[0]?.pricing.legs[0]?.leg.quantity);
+          const [operation] = valued.value.operations;
+          expect(leg?.quantity).toBe(operation?.pricing.legs[0]?.leg.quantity);
+          // The recorded cost is 10 × quantity; the web's entry price gives the unfloored count
+          // the engine values at 1000, so a different price or snap moves the P&L.
+          const units = new Decimal(10).mul(quantity).div(leg?.entryPrice ?? "1");
+          const pnl = units.mul(1000).sub(new Decimal(10).mul(quantity)).mul(100);
+          const difference = pnl.sub(operation?.unrealizedPnl ?? 0).abs();
+          // The web rounds its entry price to 8 decimals; the P&L itself to the centavo.
+          const entryRounding = new Decimal("0.000000005").div(leg?.entryPrice ?? "1");
+          expect(difference.lte(units.mul(100_000).mul(entryRounding).mul("1.01").add(1))).toBe(
+            true,
+          );
         },
       ),
       { numRuns: 300 },

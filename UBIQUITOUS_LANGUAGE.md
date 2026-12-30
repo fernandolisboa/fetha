@@ -595,7 +595,7 @@ _Avoid_: order, trade alert, trigger
 
 **Held operation**:
 An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
-has not closed and that has a leg left, as the user sees it in `/carteira` and on its own page: its legs at average cost and the fills behind them. The one kind of operation a
+has not closed and that has a leg left, as the user sees it in `/carteira` and on its own page: its legs, with quantity and entry price on today's basis after splits and bonuses, and the fills behind them. The one kind of operation a
 hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held,
 and an open operation with no leg left is not held.
 _Avoid_: position (one instrument only), open trade

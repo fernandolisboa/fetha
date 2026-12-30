@@ -2855,6 +2855,45 @@ describe("runBacktest — roll adjustments executed (#383)", () => {
     expect(newCallLeg?.quantity).toBe(carriedStockLeg?.quantity);
   });
 
+  it("rolls onto the whole units a 10% bonus stored at 8 decimals gives (#505)", () => {
+    const { config, view, days } = coveredCallRollFixture();
+    const bonus: CorporateActionFactor = {
+      ticker: "PETR4",
+      exDate: days[3] as string,
+      asOf: `${days[3] as string}T13:00:00.000Z`,
+      factor: decimalString("0.90909091"),
+    };
+    const result = runBacktest({ view: { ...view, corporateActions: [bonus] }, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete") throw new Error("expected complete");
+    const reopened = result.value.run.operations.find(
+      (op) => op.status === "closed" && op.closeReason.kind === "period_end",
+    );
+    expect(reopened?.legs.map((leg) => leg.quantity)).toEqual([quantity(110), quantity(110)]);
+  });
+
+  it("carries a 3-for-1 split's cost onto the roll exactly (#505)", () => {
+    const { config, view, days } = coveredCallRollFixture();
+    const split: CorporateActionFactor = {
+      ticker: "PETR4",
+      exDate: days[3] as string,
+      asOf: `${days[3] as string}T13:00:00.000Z`,
+      factor: decimalString("0.33333333"),
+    };
+    const candles = days.map((day, index) => {
+      const price = index < 3 ? "30.00" : "10.00";
+      return candle("PETR4", day, price, price);
+    });
+    const result = runBacktest({ view: { ...view, candles, corporateActions: [split] }, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete") throw new Error("expected complete");
+    const reopened = result.value.run.operations.find(
+      (op) => op.status === "closed" && op.closeReason.kind === "period_end",
+    );
+    const stock = reopened?.legs.find((leg) => leg.role === "stock");
+    expect(stock?.entryPrice).toBe(decimalString("10.00"));
+  });
+
   // #383: every operation's own pnl, summed, must equal the run's own equity change
   // (initialCapital to the final equity point) whenever no tax is due — the carried stock leg's
   // own entry cost carries into the successor's own `entryCosts` so this identity holds. Extends

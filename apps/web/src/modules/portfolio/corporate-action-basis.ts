@@ -24,7 +24,8 @@ export type BasisFactorResult =
 
 // Stored factors carry 8 decimals, so each is up to half a unit of the 8th off (#505).
 const FACTOR_ROUNDING = new Decimal("0.000000005");
-// Half the smallest fraction a 1% bonus can leave, so a true fraction never snaps.
+// Half the smallest fraction one factor of denominator 100 or less can leave. Compounded factors
+// or long-decimal ratios can leave a smaller one, which is then read as whole.
 const MAX_SNAP = new Decimal("0.005");
 
 export function splitFactorProduct(
@@ -48,8 +49,9 @@ export function splitFactorProduct(
 
 // Forward is quantity ÷ factor and price × factor (ADR-0014 Q51); backward is its inverse,
 // by its own multiplication and division because `1 ÷ F` does not terminate for 3, 6, 7 or 9.
-// Within the factor's own rounding of a whole number the quantity is that number, and the price
-// then comes from the two counts so price × quantity is unchanged.
+// A result within the factors' rounding of a whole number is read as it: that moves the count by
+// at most min(q' × r, 0.005), always to one some ratio inside the stored rounding gives. The price
+// then comes from the two counts, multiplying before dividing, so the cost is unchanged.
 export function rebaseByFactor(
   quantity: Decimal.Value,
   factor: BasisFactor,
@@ -87,21 +89,6 @@ export interface NormalizeFillsResult<T extends LedgerFill> {
   skipped: boolean;
 }
 
-function rebasedFill<T extends LedgerFill>(
-  fill: T,
-  rebasedQuantity: Decimal,
-  rebasedPrice: Decimal,
-): T | null {
-  if (!rebasedQuantity.eq(rebasedQuantity.round())) return null;
-  const quantity = rebasedQuantity.toNumber();
-  if (!quantitySchema.safeParse(quantity).success) return null;
-  return {
-    ...fill,
-    quantity,
-    price: decimalStringSchema.parse(rebasedPrice.toFixed(NORMALIZED_PRICE_SCALE)),
-  };
-}
-
 // `null` when the rebased quantity is not a whole share count or falls outside `Quantity`'s
 // bounds (`packages/contracts`).
 function rebaseFill<T extends LedgerFill>(
@@ -111,7 +98,14 @@ function rebaseFill<T extends LedgerFill>(
 ): T | null {
   if (factor.value.eq(1)) return fill;
   const rebased = rebaseByFactor(fill.quantity, factor, direction);
-  return rebasedFill(fill, rebased.quantity, rebased.price(fill.price));
+  if (!rebased.quantity.isInteger()) return null;
+  const quantity = rebased.quantity.toNumber();
+  if (!quantitySchema.safeParse(quantity).success) return null;
+  return {
+    ...fill,
+    quantity,
+    price: decimalStringSchema.parse(rebased.price(fill.price).toFixed(NORMALIZED_PRICE_SCALE)),
+  };
 }
 
 // Recorded quantities compare only between fills with the same ex-dates behind them, so this

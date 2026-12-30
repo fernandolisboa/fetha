@@ -27,6 +27,7 @@ export function legSeriesOf(
 
 // `state.legs` stay on the opening's basis (ADR-0014 Q51); this is what the user holds today,
 // counted as the engine counts it. An option leg takes no event after its own expiry.
+// A stored factor is visible from its ex-date's open: before it, both show the pre-event pair.
 export function legsOnTodaysBasis(
   state: Pick<
     OperationState,

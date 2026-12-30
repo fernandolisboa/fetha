@@ -9,7 +9,8 @@ export type SplitFactorResult = ({ ok: true } & SplitFactor) | { ok: false; erro
 
 // Stored factors carry 8 decimals, so each is up to half a unit of the 8th off (#505).
 const FACTOR_ROUNDING = new Decimal("0.000000005");
-// Half the smallest fraction a 1% bonus can leave, so a true fraction never snaps.
+// Half the smallest fraction one factor of denominator 100 or less can leave. Compounded factors
+// or long-decimal ratios can leave a smaller one, which is then read as whole.
 const MAX_SNAP = new Decimal("0.005");
 
 // The product of every split/reverse-split factor between an operation's own entry and a later
@@ -50,20 +51,41 @@ export function splitFactorProduct(
   return { ok: true, value: acc, relativeError };
 }
 
-// Quantity divides by the factor. Within the factor's own rounding of a whole number it is that
-// number, and the price factor then comes from the two counts so price × quantity is unchanged.
-export function rebaseQuantity(
-  quantity: Decimal.Value,
-  splitFactor: SplitFactor,
-): { quantity: Decimal; priceFactor: Decimal } {
+export type RebasedQuantity = {
+  quantity: Decimal;
+  price: (recorded: Decimal.Value) => Decimal;
+  cost: (recorded: Decimal.Value) => Decimal;
+  gain: (recorded: Decimal.Value, current: Decimal.Value) => Decimal;
+  amount: (atRecordedQuantity: Decimal.Value) => Decimal;
+};
+
+// Quantity divides by the factor. A result within the factors' rounding of a whole number is read
+// as it: that moves the count by at most min(q' × r, 0.005), always to one some ratio inside the
+// stored rounding gives. The price then comes from the two counts, multiplying before dividing,
+// so price × quantity is exactly the recorded cost.
+export function rebaseQuantity(quantity: Decimal.Value, splitFactor: SplitFactor): RebasedQuantity {
   const nominal = new Decimal(quantity);
   const rebased = nominal.div(splitFactor.value);
   const whole = rebased.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
   const tolerance = Decimal.min(rebased.abs().mul(splitFactor.relativeError), MAX_SNAP);
   if (whole.isZero() || whole.eq(rebased) || whole.sub(rebased).abs().gt(tolerance)) {
-    return { quantity: rebased, priceFactor: splitFactor.value };
+    const price = (recorded: Decimal.Value) => new Decimal(recorded).mul(splitFactor.value);
+    return {
+      quantity: rebased,
+      price,
+      cost: (recorded) => price(recorded).mul(rebased),
+      gain: (recorded, current) => new Decimal(current).sub(price(recorded)).mul(rebased),
+      amount: (value) => new Decimal(value).div(splitFactor.value),
+    };
   }
-  return { quantity: whole, priceFactor: nominal.div(whole) };
+  const cost = (recorded: Decimal.Value) => new Decimal(recorded).mul(nominal);
+  return {
+    quantity: whole,
+    price: (recorded) => cost(recorded).div(whole),
+    cost,
+    gain: (recorded, current) => new Decimal(current).mul(whole).sub(cost(recorded)),
+    amount: (value) => new Decimal(value).mul(whole).div(nominal),
+  };
 }
 
 // A carried-forward price (`stale`, ADR-0014 Q42) sits on the scale of its own session, which a

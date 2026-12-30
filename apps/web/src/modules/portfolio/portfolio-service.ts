@@ -117,7 +117,6 @@ export interface OperationRow {
   state: OperationState | null;
   heldExpiry: SessionDate | null;
   valuation: OperationValuation | null;
-  // `state.legs` on today's basis (`legsOnTodaysBasis`), what the screens show.
   currentLegs: OperationLeg[];
   entryPayoff: EntryPayoff;
   pendingSettlement: boolean;

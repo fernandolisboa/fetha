@@ -757,17 +757,17 @@ describe("recordRollAction", () => {
     { label: "remedy-bonus-otm", close: "29.000000", proposed: "expired_worthless" },
     { label: "remedy-bonus-itm", close: "35.000000", proposed: "exercised" },
   ])(
-    "leaves a remainder after a bonus, settled as worthless with the underlying at $close",
+    "leaves a real fraction of a bonus as a remainder, settled as worthless with the underlying at $close",
     async ({ label, close, proposed }) => {
-      const at = await adjustedAfterProposal(label, "0.97087379");
-      await followTheRemedy(at, "103");
+      const at = await adjustedAfterProposal(label, "0.97560976");
+      await followTheRemedy(at, "102");
       const { market, owner, operationId, portfolioId } = at;
 
       const left = await sourceRow(owner, operationId);
       expect(left.row.operation.status).toBe("open");
       expect(left.row.realized).toBeNull();
       expect(left.row.state?.legs).toEqual([
-        expect.objectContaining({ ticker: market.currentTicker, side: "buy", quantity: 3 }),
+        expect.objectContaining({ ticker: market.currentTicker, side: "buy", quantity: 2 }),
       ]);
 
       await upsertDailyCandles(
@@ -804,7 +804,7 @@ describe("recordRollAction", () => {
               outcome: "expired_worthless",
               price: "30,00",
               costs: "",
-              quantity: 3,
+              quantity: 2,
               cashSettlementValue: null,
             },
           ],
@@ -813,10 +813,20 @@ describe("recordRollAction", () => {
 
       const { row } = await sourceRow(owner, operationId);
       expect(row.operation).toMatchObject({ status: "expired", closedAt: CURRENT_EXPIRY });
-      // Sold 100 at 2,00 and bought back 103 at 0,50: the cash that actually moved.
-      expect(row.realized).toEqual({ kind: "realized", value: 14_850 });
+      // Sold 100 at 2,00 and bought back 102 at 0,50: the cash that actually moved.
+      expect(row.realized).toEqual({ kind: "realized", value: 14_900 });
     },
   );
+
+  it("leaves no remainder after a clean 10% bonus stored at 8 decimals (#505)", async () => {
+    const at = await adjustedAfterProposal("remedy-clean-bonus", "0.90909091");
+    await followTheRemedy(at, "110");
+
+    const { row } = await sourceRow(at.owner, at.operationId);
+    expect(row.operation).toMatchObject({ status: "closed", closedAt: EXECUTION_SESSION });
+    // Sold 100 at 2,00 and bought back 110 at 0,50.
+    expect(row.realized).toEqual({ kind: "realized", value: 14_500 });
+  });
 
   it("proposes and records a covered call whose stock came before a bonus and call after it", async () => {
     const market = await seedMarket();

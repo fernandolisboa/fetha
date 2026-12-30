@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DecimalString } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
-import { splitFactorProduct } from "./corporate-action-basis";
+import { rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
 
 // Mirrored by value in packages/engine/src/internal/split-factor.test.ts, which runs the
 // engine's own `splitFactorProduct` against the identical cases (see that file's comment for
@@ -107,4 +107,35 @@ describe("splitFactorProduct against the shared fixture pinned with the engine's
       }
     });
   }
+});
+
+const SHARED_REBASE_FIXTURE_CASES = [
+  {
+    quantity: 100,
+    factor: "0.33333333",
+    recorded: "30",
+    units: "300.000000",
+    price: "10.00000000",
+  },
+  {
+    quantity: 105,
+    factor: "0.90909091",
+    recorded: "11",
+    units: "115.500000",
+    price: "10.00000001",
+  },
+];
+
+describe("rebaseByFactor against the shared snap cases pinned with the engine's copy", () => {
+  it.each(SHARED_REBASE_FIXTURE_CASES)("reads $quantity at $factor", (row) => {
+    const product = splitFactorProduct(
+      [factor("2024-01-05", row.factor)],
+      "2024-01-01",
+      "2024-01-10",
+    );
+    if (!product.ok) throw new Error("expected a positive factor");
+    const rebased = rebaseByFactor(row.quantity, product, "forward");
+    expect(rebased.quantity.toFixed(6)).toBe(row.units);
+    expect(rebased.price(row.recorded).toFixed(8)).toBe(row.price);
+  });
 });

@@ -28,6 +28,7 @@ import { DecisionsRepository } from "@/modules/decisions/decisions-repository";
 import { dueDecisionUserIds } from "@/modules/decisions/due-decision-users";
 import { scoreDueDecisions } from "@/modules/decisions/scoring-service";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
+import { upsertCorporateActionFactor } from "@/modules/market-data/repositories/corporate-action-repository";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
 import { upsertCashDistributions } from "@/modules/market-data/repositories/cash-distribution-repository";
 import {
@@ -35,6 +36,7 @@ import {
   cashDistributions,
   optionSeries,
   tradingSessions,
+  corporateActionFactors,
 } from "@/modules/market-data/schema";
 
 import { heldOperationForScoring } from "./held-operations";
@@ -119,6 +121,7 @@ afterEach(async () => {
   for (const underlying of underlyings.splice(0)) {
     await db.delete(candles).where(eq(candles.ticker, underlying));
     await db.delete(optionSeries).where(eq(optionSeries.underlying, underlying));
+    await db.delete(corporateActionFactors).where(eq(corporateActionFactors.ticker, underlying));
     await db.delete(cashDistributions).where(eq(cashDistributions.ticker, underlying));
   }
   await db.delete(tradingSessions).where(inArray(tradingSessions.date, SESSIONS));
@@ -426,6 +429,24 @@ describe("correcting a closed operation", () => {
     expect((await snapshot(owner, operationId)).realized).toEqual({
       kind: "realized",
       value: 100_000,
+    });
+  });
+
+  it("previews the quantity on today's basis after a split (#505)", async () => {
+    const owner = await signIn("preview-after-split");
+    const market = await seedMarket();
+    const { operationId } = await seedOperation(getDb(), owner, [stock(market, "buy", "30", S0)]);
+    await upsertCorporateActionFactor(getDb(), {
+      ticker: market.underlying,
+      exDate: S2,
+      asOf: new Date(`${S2}T13:00:00.000Z`),
+      factor: decimalStringSchema.parse("0.33333333"),
+    });
+    const buy = await fillIdOf(owner, operationId, { side: "buy", ticker: market.underlying });
+
+    expect(await preview(operationId, [{ fillId: buy, price: "31,00" }])).toMatchObject({
+      status: "ok",
+      preview: { after: { legs: [{ ticker: market.underlying, side: "buy", quantity: 300 }] } },
     });
   });
 

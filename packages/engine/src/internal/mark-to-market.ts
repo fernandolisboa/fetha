@@ -39,6 +39,7 @@ import {
   rescaleStalePrice,
   splitFactorProduct,
   visibleFactorsFor,
+  type RebasedQuantity,
 } from "./split-factor";
 import { validateViewIntegrity } from "./validate-view-integrity";
 import { latestVisible } from "./visible";
@@ -124,7 +125,7 @@ function priceExistingOperation(
   const rebasedLegs: {
     leg: (typeof operation.legs)[number];
     legIndex: number;
-    priceFactor: Decimal;
+    rebased: RebasedQuantity;
     rawEffectiveQuantity: Decimal;
     visibleFactors: CorporateActionFactor[];
     through: SessionDate;
@@ -145,7 +146,7 @@ function priceExistingOperation(
     rebasedLegs.push({
       leg,
       legIndex,
-      priceFactor: rebased.priceFactor,
+      rebased,
       rawEffectiveQuantity: rebased.quantity,
       visibleFactors,
       through,
@@ -228,15 +229,7 @@ function priceExistingOperation(
 
   let unrealizedPnl = new Decimal(0);
   let anyStaleMarkRescaled = false;
-  for (const {
-    leg,
-    legIndex,
-    priceFactor,
-    rawEffectiveQuantity,
-    visibleFactors,
-    through,
-  } of rebasedLegs) {
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(priceFactor);
+  for (const { leg, legIndex, rebased, visibleFactors, through } of rebasedLegs) {
     let mark: DecimalString | null;
     let staleSession: SessionDate | null = null;
     if (residueOnlyLegIndexes.has(legIndex)) {
@@ -267,21 +260,17 @@ function priceExistingOperation(
     // `Centavos`, never `null` (ADR-0013 #25 addendum). Issue #279: a carried-forward mark from
     // before an ex-date inside `(openedAt, through]` sits on the pre-factor scale, so it is
     // rescaled onto the post-factor scale `effectiveEntry` and `rawEffectiveQuantity` share.
-    let markOnEffectiveScale = effectiveEntry;
     if (mark !== null) {
       const rescaled = rescaleStalePrice(visibleFactors, parseDecimal(mark), staleSession, through);
       if (!rescaled.ok) return { ok: false, error: rescaled.error };
-      markOnEffectiveScale = rescaled.value.price;
       anyStaleMarkRescaled ||= rescaled.value.rescaled;
+      unrealizedPnl = unrealizedPnl.add(
+        rebased
+          .gain(leg.entryPrice, rescaled.value.price)
+          .mul(sign(leg.side))
+          .mul(CENTAVOS_PER_REAL),
+      );
     }
-
-    unrealizedPnl = unrealizedPnl.add(
-      markOnEffectiveScale
-        .sub(effectiveEntry)
-        .mul(sign(leg.side))
-        .mul(CENTAVOS_PER_REAL)
-        .mul(rawEffectiveQuantity),
-    );
   }
 
   if (!isSafeCentavosAmount(unrealizedPnl)) {

@@ -142,8 +142,9 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
   this replaces ("corporate actions are not applied to fills ... the user records the adjustment
   by hand") is stale now that factors are ingested (#50/ADR-0052) and the engine rebases an
   operation's legs by them (#69/ADR-0014 Q51).
-- A corporate-action factor that does not evenly divide a fill's own quantity (e.g. a bonus or
-  grouping that does not land on a whole share for that particular fill) is refused rather than
+- A corporate-action factor that leaves a real fraction of a share on a fill's own quantity (a
+  bonus or grouping that does not land on a whole share for that particular fill, beyond the stored
+  factor's rounding, #505) is refused rather than
   rounded: every fill of the affected operation or holding is kept exactly as recorded, flagged
   (`OperationState.corporateActionNormalizationSkipped`), and shows its pre-event quantity until
   the user reconciles it by hand. This is intentionally conservative; see "Amended by #271" below.
@@ -430,6 +431,17 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
 - Two identical typed fills and one row, or a repeat the user declines, are still two fills: the
   import never removes or edits a fill.
 
+### Addendum: a factor's rounding is not a fraction (2026-12-30, #505)
+
+The portfolio edge reads a rebased quantity by the engine's rule (ADR-0013, `0.25.0` addendum),
+in both directions: within the stored factors' rounding of a whole number it is that number, and
+the price is taken from the two counts so the cost is unchanged. Item 2's refusal now applies only
+to a real fraction. The operation list and the operation page show each leg's
+quantity and entry price on today's basis, floored, and the correction preview shows that quantity;
+a leg under one unit keeps the recorded pair, and an operation whose rebase was refused shows every
+leg as recorded, as its notice says. When a holding still cannot be adjusted, the Carteira says
+under the totals that equity counts it at the recorded quantity.
+
 ## Considered options
 
 - Storing positions as rows updated by each fill: two sources of truth that can drift, and a
@@ -438,13 +450,3 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
   is "the average price of the fills" (ADR-0013); costs stay visible in cash instead.
 - A spreadsheet library (SheetJS, exceljs, read-excel-file): SheetJS's npm build is unmaintained
   with known advisories, the others add a dependency tree for one worksheet of plain cells.
-
-### Addendum: a factor's rounding is not a fraction (2026-12-30, #505)
-
-The portfolio edge reads a rebased quantity by the engine's rule (ADR-0013, `0.25.0` addendum),
-in both directions: within the stored factors' rounding of a whole number it is that number, and
-the price is taken from the two counts so the cost is unchanged. Item 2's refusal now applies only
-to a real fraction. The operation list, the operation page and the correction preview show each
-leg's quantity and entry price on today's basis, floored; a leg under one unit keeps the recorded
-pair, and an operation whose rebase was refused shows every leg as recorded, as its notice says. When a holding still cannot be adjusted, the Carteira says under the totals that equity
-counts it at the recorded quantity.

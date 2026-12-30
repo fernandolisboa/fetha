@@ -234,10 +234,7 @@ function buildEntryPricedLegs(
     const effectiveLeg: OperationLeg = {
       ...leg,
       quantity: toQuantity(effectiveQuantity),
-      entryPrice: toDecimalString(
-        parseDecimal(leg.entryPrice).mul(rebased.priceFactor),
-        PRICE_SCALE,
-      ),
+      entryPrice: toDecimalString(rebased.price(leg.entryPrice), PRICE_SCALE),
     };
     if (leg.role === "stock") {
       legIndexes.push(legIndex);
@@ -440,8 +437,7 @@ function settlementPnl(
     const through = legSettlement.outcome === "kept" ? horizonSession.date : expiry;
     const factorResult = legSplitFactor(view, underlying, openedAt, through, horizonSession.close);
     if (!factorResult.ok) return factorResult;
-    const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(leg.quantity, factorResult);
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(priceFactor);
+    const rebased = rebaseQuantity(leg.quantity, factorResult);
 
     if (legSettlement.outcome === "kept") {
       const resolved = resolveLegMarketPrice(
@@ -476,9 +472,7 @@ function settlementPnl(
       );
       if (!rescaled.ok) return rescaled;
       const mark = rescaled.value;
-      pnl = pnl.add(
-        mark.sub(effectiveEntry).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL).mul(effectiveQuantity),
-      );
+      pnl = pnl.add(rebased.gain(leg.entryPrice, mark).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL));
       continue;
     }
 
@@ -488,11 +482,7 @@ function settlementPnl(
     // own to apply.
     const settleValue = parseDecimal(legSettlement.intrinsicValue);
     pnl = pnl.add(
-      settleValue
-        .sub(effectiveEntry)
-        .mul(sign(leg.side))
-        .mul(CENTAVOS_PER_REAL)
-        .mul(effectiveQuantity),
+      rebased.gain(leg.entryPrice, settleValue).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL),
     );
   }
   return { ok: true, value: pnl, notes };
@@ -556,13 +546,11 @@ function computeOperationPnl(
     );
     if (!factorResult.ok) return factorResult;
     const rebased = rebaseQuantity(fill.quantity, factorResult);
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
     pnl = pnl.add(
-      parseDecimal(fill.price)
-        .sub(effectiveEntry)
+      rebased
+        .gain(leg.entryPrice, parseDecimal(fill.price))
         .mul(sign(leg.side))
-        .mul(CENTAVOS_PER_REAL)
-        .mul(rebased.quantity),
+        .mul(CENTAVOS_PER_REAL),
     );
     pnl = pnl.sub(fill.costs);
   }
@@ -704,10 +692,8 @@ function markLegsToHorizon(
       notes,
     );
     if (!rescaled.ok) return rescaled;
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
-    const mark = rescaled.value;
     pnl = pnl.add(
-      mark.sub(effectiveEntry).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL).mul(rebased.quantity),
+      rebased.gain(leg.entryPrice, rescaled.value).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL),
     );
   }
   return { ok: true, value: pnl, notes };
@@ -849,11 +835,10 @@ function computeCounterfactual(
         if (!factorResult.ok) return factorResult;
         const rebased = rebaseQuantity(f.leg.quantity, factorResult);
         pnl = pnl.add(
-          parseDecimal(f.price)
-            .sub(parseDecimal(f.leg.entryPrice).mul(rebased.priceFactor))
+          rebased
+            .gain(f.leg.entryPrice, parseDecimal(f.price))
             .mul(sign(f.leg.side))
-            .mul(CENTAVOS_PER_REAL)
-            .mul(rebased.quantity),
+            .mul(CENTAVOS_PER_REAL),
         );
       }
       const total = pnlCentavos(pnl.sub(entryCosts).sub(exitCosts));

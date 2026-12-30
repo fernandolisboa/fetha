@@ -553,6 +553,37 @@ describe("markToMarket", () => {
     },
   );
 
+  it("rounds a half centavo on the exact cost across a 3-for-1 split (#505)", () => {
+    const view: MarketView = {
+      ...baseView,
+      quotes: [{ ticker: "PETR4", asOf: at, last: decimalString("10.01"), bid: null, ask: null }],
+      corporateActions: [
+        {
+          ticker: "PETR4",
+          exDate: "2024-01-02",
+          asOf: "2024-01-02T13:00:00.000Z",
+          factor: decimalString("0.33333333"),
+        },
+      ],
+    };
+    const op = stockOperation({
+      legs: [
+        {
+          role: "stock",
+          side: "buy",
+          ticker: "PETR4",
+          quantity: quantity(1),
+          entryPrice: decimalString("30.005"),
+        },
+      ],
+    });
+    const result = markToMarket(
+      { view, at, positions: [], operations: [op], cash: centavos(0) },
+      provenanceBase,
+    );
+    expect(result.ok && result.value.operations[0]?.unrealizedPnl).toBe(centavos(3));
+  });
+
   function preSplitCandle(close: string) {
     return {
       ticker: "PETR4",

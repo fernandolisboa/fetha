@@ -589,13 +589,10 @@ function legPnlCentavos(
   splitFactor: SplitFactor,
 ): Decimal {
   const sign = leg.side === "buy" ? 1 : -1;
-  const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(leg.quantity, splitFactor);
-  const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
-  return parseDecimal(exitPrice)
-    .sub(effectiveEntryPrice)
+  return rebaseQuantity(leg.quantity, splitFactor)
+    .gain(leg.entryPrice, parseDecimal(exitPrice))
     .mul(sign)
-    .mul(CENTAVOS_PER_REAL)
-    .mul(effectiveQuantity);
+    .mul(CENTAVOS_PER_REAL);
 }
 
 export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
@@ -1254,7 +1251,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       for (const [legIndex, leg] of op.legs.entries()) {
         if (leg.role !== "stock") continue;
         const rebased = rebaseQuantity(leg.quantity, splitFactor);
-        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
+        const effectiveEntryPrice = rebased.price(leg.entryPrice);
         const effectiveEntryPriceString = toDecimalStringAtLeastScale(
           effectiveEntryPrice,
           PRICE_SCALE,
@@ -1269,7 +1266,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         const rawEffectiveQuantity = rebased.quantity;
         const flooredQuantity = rawEffectiveQuantity.floor().toNumber();
         // `effectiveEntryPrice * rawEffectiveQuantity` always reduces to the entry's own,
-        // factor-independent `price * quantity` (the `splitFactor` multiplied in and divided
+        // factor-independent `price * quantity` (the price factor multiplied in and divided
         // back out cancels), so `isSafeGrossCentavos` here can only ever fail the same way an
         // ordinary entry's own already would, never because of this leg's own split; and a
         // `splitFactor` small enough to overflow `Number.isSafeInteger` on a realistic
@@ -1662,10 +1659,8 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         session.date,
         session.close,
       );
-      const { quantity: rawEffectiveResidual, priceFactor } = rebaseQuantity(
-        pending.residualQuantity,
-        residualFactor,
-      );
+      const rebased = rebaseQuantity(pending.residualQuantity, residualFactor);
+      const rawEffectiveResidual = rebased.quantity;
       // #271/#273: the same truncate-toward-zero-and-cash-settle-the-remainder core
       // `rebaseExerciseFillUnits` uses for an exercise/assignment fill, shared so a split factor
       // is never floored one way here and another way there.
@@ -1676,9 +1671,6 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       }));
       if (!truncated.ok) return { ok: false, error: truncated.error };
       const { units: effectiveUnits, residualValueCentavos, residualSign } = truncated.value;
-      const effectiveAvgCostCentavos = new Decimal(pending.residualAvgCostCentavos).mul(
-        priceFactor,
-      );
 
       let costs = toCentavos(0);
       if (effectiveUnits !== 0) {
@@ -1704,11 +1696,8 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         state.cash += residualSign * residualValueCentavos;
         if (residualSign > 0) state.currentMonthStockSales += residualValueCentavos;
       }
-      const residualPnl = parseDecimal(candle.open)
-        .sub(effectiveAvgCostCentavos.div(CENTAVOS_PER_REAL))
-        .mul(rawEffectiveResidual.isNeg() ? -1 : 1)
-        .mul(CENTAVOS_PER_REAL)
-        .mul(rawEffectiveResidual.abs())
+      const residualPnl = rebased
+        .gain(pending.residualAvgCostCentavos, parseDecimal(candle.open).mul(CENTAVOS_PER_REAL))
         .sub(costs)
         .add(pending.pnlSoFar)
         .round()
@@ -1796,21 +1785,15 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
             residualValue: toCentavos(0),
             cashSettlementValue: null,
           });
-          const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(
-            leg.quantity,
-            splitFactor,
-          );
-          const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
+          const rebased = rebaseQuantity(leg.quantity, splitFactor);
+          const effectiveQuantity = rebased.quantity;
+          const cost = rebased.cost(leg.entryPrice).mul(CENTAVOS_PER_REAL);
           if (leg.side === "buy") {
             buyQty = buyQty.add(effectiveQuantity);
-            buyCost = buyCost.add(
-              effectiveEntryPrice.mul(CENTAVOS_PER_REAL).mul(effectiveQuantity),
-            );
+            buyCost = buyCost.add(cost);
           } else {
             sellQty = sellQty.add(effectiveQuantity);
-            sellProceeds = sellProceeds.add(
-              effectiveEntryPrice.mul(CENTAVOS_PER_REAL).mul(effectiveQuantity),
-            );
+            sellProceeds = sellProceeds.add(cost);
           }
           continue;
         }
@@ -1835,15 +1818,11 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // leg is: the total premium this collapses to (`effectiveEntryPrice *
         // effectiveQuantity`) always equals `leg.entryPrice * leg.quantity`, the real cash this
         // leg's entry actually paid or received, regardless of `splitFactor`.
-        const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(
-          leg.quantity,
-          splitFactor,
-        );
-        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
+        const rebasedLeg = rebaseQuantity(leg.quantity, splitFactor);
+        const effectiveQuantity = rebasedLeg.quantity;
         const legPremiumPnl = new Decimal(leg.side === "buy" ? 1 : -1)
-          .mul(effectiveEntryPrice)
+          .mul(rebasedLeg.cost(leg.entryPrice))
           .mul(CENTAVOS_PER_REAL)
-          .mul(effectiveQuantity)
           .neg();
         optionsPnl = optionsPnl.add(legPremiumPnl);
 
@@ -1856,7 +1835,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // exercise/assignment fill's own quantity already is, below, so a factor that moved
         // between entry and expiry is reflected the same way on either settlement path.
         if (settled.value.cashSettlementValue !== null) {
-          const rebasedCashAmount = new Decimal(settled.value.cashSettlementValue).div(priceFactor);
+          const rebasedCashAmount = rebasedLeg.amount(settled.value.cashSettlementValue);
           if (!isSafeCentavosAmount(rebasedCashAmount)) return unsafeRebasedAmount(op.underlying);
           const rebasedCashSettlementValue = toCentavos(rebasedCashAmount.round().toNumber());
           const cashValue = new Decimal(rebasedCashSettlementValue);
@@ -2295,18 +2274,8 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         session.date,
         session.close,
       );
-      const { quantity: effectiveResidualQuantity, priceFactor } = rebaseQuantity(
-        pending.residualQuantity,
-        residualFactor,
-      );
-      const effectiveResidualAvgCostCentavos = new Decimal(pending.residualAvgCostCentavos).mul(
-        priceFactor,
-      );
-      const residualPnl = parseDecimal(markPrice)
-        .sub(effectiveResidualAvgCostCentavos.div(CENTAVOS_PER_REAL))
-        .mul(effectiveResidualQuantity.isNeg() ? -1 : 1)
-        .mul(CENTAVOS_PER_REAL)
-        .mul(effectiveResidualQuantity.abs())
+      const residualPnl = rebaseQuantity(pending.residualQuantity, residualFactor)
+        .gain(pending.residualAvgCostCentavos, parseDecimal(markPrice).mul(CENTAVOS_PER_REAL))
         .add(pending.pnlSoFar)
         .round()
         .toNumber();
