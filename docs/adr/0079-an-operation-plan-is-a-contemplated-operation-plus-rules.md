@@ -553,3 +553,22 @@ answer drives its three ways: today's operations, the plan and the backtest of a
 "Não sei" means two things, on purpose. A plan has to pick one structure, so it considers only the
 `sideways` and `big_move` recipes (`movesForView`). Today's operations and the history list the
 whole book (`cardsForAnswer`): there the user is browsing, and Fetha picks nothing.
+
+## Addendum (2026-12-29, #531): a plan on screen belongs to one session
+
+The plan page is built during render, and the shell re-renders it when a tab comes back
+(`router.refresh()`). The rebuilt plan never replaces or removes the one on screen, which the user
+may be editing:
+
+- Every later reply (the refreshed outcome, an adjustment, a save, a rebuild) is compared with
+  Fetha's own plan on screen (`plan-change.ts`). Refusals carry the pricing session once one was
+  resolved, so a later session shows the newer-close notice whether the server built a plan or
+  refused. At the same session, another plan shows the changed notice, and other refusals leave the
+  plan as it is (an adjustment or save still shows its error). A build that throws becomes an
+  `unavailable` outcome (`build-plan-for-page.ts`) instead of reaching the error boundary.
+- The session is part of `planFingerprint`: a newer close with identical numbers is refused with
+  `plan_changed` rather than saved under a date the user never saw.
+- An adjustment answered from another session is not applied, since the client's market view and
+  summary still belong to the old one. While a newer close is known, the edit controls, the strike
+  handles and saving are off.
+- Only the user's rebuild replaces the plan, and it discards the adjustments.

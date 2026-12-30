@@ -45,7 +45,7 @@ export interface GeneratedPlan {
 
 export type GeneratePlanResult =
   | { ok: true; plan: GeneratedPlan }
-  | { ok: false; reason: "does_not_fit"; oneLotMaxLossCentavos: number }
+  | { ok: false; reason: "does_not_fit"; oneLotMaxLossCentavos: Centavos | "unbounded" }
   | { ok: false; reason: "unpriceable" }
   | { ok: false; reason: "stale_prices" }
   | { ok: false; reason: "no_market_price" }
@@ -159,8 +159,9 @@ export async function generatePlan(input: GeneratePlanInput): Promise<GeneratePl
   }, input.riskLimitCentavos);
 
   if (!sized) return { ok: false, reason: "unpriceable" };
-  if (!sized.fits)
-    return { ok: false, reason: "does_not_fit", oneLotMaxLossCentavos: sized.maxLossCentavos };
+  if (!sized.fits) {
+    return { ok: false, reason: "does_not_fit", oneLotMaxLossCentavos: onePricing.final.maxLoss };
+  }
 
   const pricing = await input.pricingForLots(sized.lots);
   if (!pricing) return { ok: false, reason: "unpriceable" };

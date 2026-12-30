@@ -1,11 +1,7 @@
 export { planViewSchema, type PlanView } from "./view";
 export { PlanRulesDataExport } from "./data-export";
-export {
-  buildPlanAction,
-  type BuildPlanActionInput,
-  type BuildPlanOutcome,
-  type PlanActionError,
-} from "./actions";
+export { buildPlanForPage } from "./build-plan-for-page";
+export { type BuildPlanActionInput, type BuildPlanOutcome, type PlanActionError } from "./actions";
 export { t } from "./strings";
 export { PlanScreen } from "./components/plan-screen";
 export { ExpectationPanel } from "./components/expectation-panel";

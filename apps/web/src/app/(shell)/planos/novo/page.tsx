@@ -1,19 +1,16 @@
 import type { Metadata } from "next";
-import { tickerSchema } from "@fetha/contracts";
 
 import { requirePageUser } from "@/modules/auth";
 import { ChatPanelButton } from "@/modules/chat";
 import {
-  buildPlanAction,
+  buildPlanForPage,
   PlanScreen,
   PlanViewQuestion,
   planViewSchema,
   t,
   type BuildPlanActionInput,
-  type BuildPlanOutcome,
 } from "@/modules/plans";
 import { PageHeader, Panel } from "@/modules/shell";
-import { ErrorNotice } from "@/components/error-notice";
 
 export const metadata: Metadata = { title: `Fetha · ${t.screen.title}` };
 
@@ -32,12 +29,6 @@ function inputFrom(searchParams: SearchParams): BuildPlanActionInput | null {
   return null;
 }
 
-function overlineFor(input: BuildPlanActionInput | null, outcome: BuildPlanOutcome | null): string {
-  if (outcome?.status === "ok") return outcome.plan.underlying;
-  const asked = tickerSchema.safeParse(input?.kind === "view" ? input.underlying : undefined);
-  return asked.success ? asked.data : t.screen.newPlan;
-}
-
 export default async function NewPlanPage({
   searchParams,
 }: {
@@ -46,31 +37,25 @@ export default async function NewPlanPage({
   await requirePageUser();
   const params = await searchParams;
   const input = inputFrom(params);
-  const outcome = input ? await buildPlanAction(input) : null;
 
   return (
     <div className="flex flex-col gap-6 px-5 py-8">
-      <PageHeader overline={overlineFor(input, outcome)} headline={t.screen.title} />
-      {input && outcome?.status === "ok" ? (
+      {input ? (
         <PlanScreen
-          outcome={outcome}
-          riskLimitCentavos={outcome.riskLimitCentavos}
+          key={JSON.stringify(input)}
           input={input}
+          outcome={await buildPlanForPage(input)}
           ChatButton={ChatPanelButton}
         />
       ) : (
         <>
-          {outcome?.status === "error" && (
-            <ErrorNotice>{t.screen.errors[outcome.error]}</ErrorNotice>
-          )}
-          {input?.kind !== "suggestion" && (
-            <Panel className="max-w-[40rem]">
-              <PlanViewQuestion
-                initialTicker={typeof params.ticker === "string" ? params.ticker : ""}
-                initialView={input?.kind === "view" ? input.view : null}
-              />
-            </Panel>
-          )}
+          <PageHeader overline={t.screen.newPlan} headline={t.screen.title} />
+          <Panel className="max-w-[40rem]">
+            <PlanViewQuestion
+              initialTicker={typeof params.ticker === "string" ? params.ticker : ""}
+              initialView={null}
+            />
+          </Panel>
         </>
       )}
     </div>
