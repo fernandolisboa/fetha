@@ -15,7 +15,7 @@ describe("backdatedErrorText", () => {
     expect(backdatedErrorText("exit_after_expiry")).toBe(t.backdated.errors.exit_after_expiry);
     expect(backdatedErrorText("unpriced")).toBe(t.backdated.errors.unpriced);
     expect(backdatedErrorText("fractional_exit")).toBe(
-      "Um evento corporativo entre a entrada e a saída deixaria menos de uma unidade de uma perna para vender; ajuste a quantidade.",
+      "Um evento societário entre a entrada e a saída deixaria uma das pernas com menos de uma unidade para vender; ajuste a quantidade.",
     );
     expect(backdatedErrorText("mixed_expiries")).toBe(
       "Todas as opções precisam ter o mesmo vencimento.",

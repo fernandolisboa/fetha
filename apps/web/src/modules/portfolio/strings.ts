@@ -176,9 +176,9 @@ const en = {
     equityExcludes:
       "Equity does not include expired holdings still to be settled or series unknown to the reference data.",
     pendingFractions: (list: string) =>
-      `Equity does not include ${list}, left over from a split or bonus. B3 sells fractions at auction: once the money arrives, import the Movimentação export.`,
+      `Fractions left over from a split, reverse split or bonus are not in equity: ${list}. B3 sells them at auction: once the money arrives, import the Movimentação export.`,
     pendingFractionsPaper: (list: string) =>
-      `Equity does not include ${list}, left over from a split or bonus. In a simulated portfolio this amount does not enter cash.`,
+      `Fractions left over from a split, reverse split or bonus are not in equity: ${list}. In a simulated portfolio, the auction money does not enter cash.`,
     equityNotAdjusted: (tickers: string) =>
       `Equity counts ${tickers} at the recorded quantity: a split, reverse split or bonus could not be applied.`,
     valuationNotes: {
@@ -268,6 +268,8 @@ const en = {
         "A corporate action recorded after the close changed this operation's quantities: by the recorded fills, a position is still open.",
       corporateActionNotNormalized:
         "A split, reverse split or bonus affects this underlying but could not be applied; figures below are shown as recorded.",
+      corporateActionClosedByFills:
+        "By the recorded fills this operation is closed: a corporate action recorded later changed its quantities. Open “Correct fills” and confirm to close it.",
       corporateActionDissolved:
         "A corporate action left less than one unit of each leg of this operation, so there is nothing left to value.",
     },
@@ -640,7 +642,7 @@ const en = {
       mixed_underlyings: "Every leg must share the same underlying.",
       mixed_expiries: "Every option leg must share the same expiry.",
       fractional_exit:
-        "A corporate action between entry and exit leaves less than one unit of a leg to sell; adjust the quantity.",
+        "A corporate action between entry and exit would leave one of the legs with less than one unit to sell; adjust the quantity.",
       index_stock_leg: "A market index cannot be traded as a stock leg.",
       other: "Could not record this simulation with the current data.",
     },
@@ -966,9 +968,9 @@ const ptBR = {
     equityExcludes:
       "O patrimônio não inclui posições vencidas ainda não liquidadas nem séries fora dos dados de referência.",
     pendingFractions: (list: string) =>
-      `O patrimônio não inclui ${list}, que sobrou de desdobramento, grupamento ou bonificação. A B3 vende as frações em leilão: quando o dinheiro cair, importe o extrato de Movimentação.`,
+      `Frações que sobraram de desdobramento, grupamento ou bonificação não entram no patrimônio: ${list}. A B3 as vende em leilão: quando o dinheiro cair, importe o extrato de Movimentação.`,
     pendingFractionsPaper: (list: string) =>
-      `O patrimônio não inclui ${list}, que sobrou de desdobramento, grupamento ou bonificação. Numa carteira simulada esse valor não entra no caixa.`,
+      `Frações que sobraram de desdobramento, grupamento ou bonificação não entram no patrimônio: ${list}. Numa carteira simulada, o dinheiro do leilão não entra no caixa.`,
     equityNotAdjusted: (tickers: string) =>
       `O patrimônio conta ${tickers} pela quantidade registrada: um desdobramento, grupamento ou bonificação não pôde ser aplicado.`,
     valuationNotes: {
@@ -1059,6 +1061,8 @@ const ptBR = {
         "Um evento societário registrado depois do encerramento mudou as quantidades desta operação: pelas execuções registradas, ainda há posição aberta.",
       corporateActionNotNormalized:
         "Houve um desdobramento, grupamento ou bonificação neste ativo-objeto que não pôde ser aplicado; os valores abaixo aparecem como foram registrados.",
+      corporateActionClosedByFills:
+        "Pelas execuções registradas, esta operação já está encerrada: um evento societário registrado depois mudou as quantidades. Abra “Corrigir execuções” e confirme para encerrá-la.",
       corporateActionDissolved:
         "Um evento societário deixou menos de uma unidade em cada perna desta operação, então não há mais o que avaliar.",
     },
@@ -1442,7 +1446,7 @@ const ptBR = {
       mixed_underlyings: "Todas as pernas precisam ter o mesmo ativo-objeto.",
       mixed_expiries: "Todas as opções precisam ter o mesmo vencimento.",
       fractional_exit:
-        "Um evento corporativo entre a entrada e a saída deixaria menos de uma unidade de uma perna para vender; ajuste a quantidade.",
+        "Um evento societário entre a entrada e a saída deixaria uma das pernas com menos de uma unidade para vender; ajuste a quantidade.",
       index_stock_leg: "Um índice de mercado não pode ser negociado como perna de ação.",
       other: "Não foi possível registrar esta simulação com os dados atuais.",
     },

@@ -46,12 +46,21 @@ export function corporateActionNotice(skipped: boolean | null | undefined): stri
 export function operationNotice(row: Parameters<typeof isClosureUnproven>[0]): string | null {
   if (row.realized?.kind === "still_open") return labels.operations.closedButStillOpen;
   if (row.state?.legs.length === 0 && row.state.corporateActionNormalizationSkipped !== true) {
-    return isClosureUnproven(row) ? labels.operations.corporateActionDissolved : null;
+    if (!isClosureUnproven(row)) return null;
+    return row.state.status === "closed"
+      ? labels.operations.corporateActionClosedByFills
+      : labels.operations.corporateActionDissolved;
   }
   return corporateActionNotice(
     row.state?.corporateActionNormalizationSkipped === true ||
       row.realized?.kind === "not_adjusted" ||
       isClosureUnproven(row),
+  );
+}
+
+export function adjustedEntryShown(row: Parameters<typeof isClosureUnproven>[0]): boolean {
+  return (
+    operationNotice(row) === null && row.state !== null && row.state.basisAt !== row.state.openedAt
   );
 }
 
