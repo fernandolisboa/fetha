@@ -27,6 +27,7 @@ function row(
     pendingSettlement,
     legSeries: {},
     realized: null,
+    coveringShares: 0,
   };
 }
 

@@ -8,8 +8,9 @@ import {
   type DecimalString,
   type RebalanceTarget,
 } from "@fetha/contracts";
-import type { OperationLeg, ProposeRebalanceInput, RebalanceAsset } from "@fetha/engine";
+import type { ProposeRebalanceInput, RebalanceAsset } from "@fetha/engine";
 
+import type { CoveringShares } from "../covering-shares";
 import type { AssetClass } from "../schema";
 
 // docs/adr/0093 "Engine inputs": B3 trades company shares and units in round lots of 100 with a
@@ -26,33 +27,39 @@ interface HeldPosition {
   ticker: string;
   assetClass: AssetClass;
   quantity: number;
+  corporateActionNormalizationSkipped: boolean;
 }
 
-interface OpenOperationLegs {
-  legs: readonly Pick<OperationLeg, "role" | "side" | "ticker" | "quantity">[];
+interface OperationCover {
+  underlying: string;
+  coveringShares: CoveringShares;
 }
 
-// Shares a rebalance may trade: long stock positions, less the stock an open operation with an
-// option leg holds (a covered call's shares). Options and those operations are the satellite.
+// Shares a rebalance may trade: long stock positions, less the stock an operation's options hold
+// (a covered call's shares). Options and those operations are the satellite. Cover that cannot be
+// compared with the position locks the whole ticker.
 export function freeShares(
   positions: readonly HeldPosition[],
-  openOperations: readonly OpenOperationLegs[],
+  operations: readonly OperationCover[],
 ): Map<string, number> {
-  const locked = new Map<string, number>();
-  for (const operation of openOperations) {
-    if (!operation.legs.some((leg) => leg.role !== "stock")) continue;
-    for (const leg of operation.legs) {
-      if (leg.role !== "stock") continue;
-      const quantity: number = leg.quantity;
-      const signed = leg.side === "buy" ? quantity : -quantity;
-      locked.set(leg.ticker, (locked.get(leg.ticker) ?? 0) + signed);
-    }
-  }
   const free = new Map<string, number>();
   for (const position of positions) {
     if (position.assetClass !== "stock") continue;
-    const quantity = position.quantity - Math.max(0, locked.get(position.ticker) ?? 0);
-    if (quantity > 0) free.set(position.ticker, quantity);
+    let locked = 0;
+    let unknown = false;
+    for (const { underlying, coveringShares } of operations) {
+      if (underlying !== position.ticker) continue;
+      if (
+        coveringShares === "unknown" ||
+        (position.corporateActionNormalizationSkipped && coveringShares !== 0)
+      ) {
+        unknown = true;
+      } else {
+        locked += coveringShares;
+      }
+    }
+    const quantity = position.quantity - Math.max(0, locked);
+    if (!unknown && quantity > 0) free.set(position.ticker, quantity);
   }
   return free;
 }

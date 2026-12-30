@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import fc from "fast-check";
 import { Decimal } from "decimal.js";
 import type { DecimalString, Instant, SessionDate, Ticker } from "@fetha/contracts";
@@ -528,6 +528,25 @@ describe("an option position with no trade that session (docs/adr/0092 'The equi
     const unsplit = await curveOf([]);
     if (!unsplit.ok) throw new Error(`curve refused at ${unsplit.session}`);
     expect(unsplit.curve.points.map((point) => point.pnl)).toEqual([-50, -50, -50]);
+  });
+
+  it("marks no operation whose options net to zero across a bonus it cannot apply (#529)", async () => {
+    const bonus = factor("2025-03-12", "0.90909091", openOf("2025-03-12"));
+    const leg = { ticker: CALL, assetClass: "option" as const, expiry: CALL_EXPIRY };
+    const marked = vi.spyOn(engine, "markToMarket");
+    const result = await buildEquityCurve(
+      input({
+        view: optionView(SESSIONS.map((session) => callPrice(session, "3.00"))),
+        operations: [optionOperation],
+        series: callFacts,
+        corporateActions: new Map([[STOCK, [bonus]]]),
+        fills: [fill(leg), fill({ ...leg, side: "sell", session: SESSIONS[2] ?? "" })],
+      }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    const sent = marked.mock.calls.flatMap(([request]) => request.operations);
+    expect(sent.filter((open) => open.legs.length === 0)).toEqual([]);
+    marked.mockRestore();
   });
 
   it("refuses the session as unpriced when there is no fair value either", async () => {

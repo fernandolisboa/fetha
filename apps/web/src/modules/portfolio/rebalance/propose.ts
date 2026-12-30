@@ -63,14 +63,16 @@ export async function ledgerBalances(
 ): Promise<LedgerBalances> {
   const model = await loadPortfolio(db, user, portfolio, at);
   const free = freeShares(
-    model.positions.map(({ holding }) => ({
+    model.positions.map(({ holding, corporateActionNormalizationSkipped }) => ({
       ticker: holding.ticker,
       assetClass: holding.assetClass,
       quantity: holding.position.quantity,
+      corporateActionNormalizationSkipped,
     })),
-    model.operations.flatMap((row) =>
-      row.operation.status === "open" && row.state ? [{ legs: row.state.legs }] : [],
-    ),
+    model.operations.map((row) => ({
+      underlying: row.operation.underlying,
+      coveringShares: row.coveringShares,
+    })),
   );
   return { free, cash: model.cash };
 }

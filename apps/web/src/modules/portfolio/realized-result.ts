@@ -1,44 +1,51 @@
-import type { Centavos, SessionDate } from "@fetha/contracts";
+import type { Centavos } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
 import { cashCentavos, holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForOperationBasis, splitFactorProduct } from "./corporate-action-basis";
+import { netsToZeroOnEachBasis, normalizeFillsForOperationBasis } from "./corporate-action-basis";
+import type { OperationRecord } from "./portfolio-repository";
 import type { OperationRow } from "./portfolio-service";
 
 export type RealizedResult =
-  { kind: "realized"; value: Centavos } | { kind: "shares_remain" } | { kind: "not_adjusted" };
+  | { kind: "realized"; value: Centavos }
+  | { kind: "shares_remain" }
+  | { kind: "not_adjusted" }
+  | { kind: "still_open" };
 
 export function realizedResultOf(
   fills: readonly LedgerFill[],
-  openedAt: SessionDate,
+  { openedAt, status }: Pick<OperationRecord, "openedAt" | "status">,
   factors: readonly CorporateActionFactor[] = [],
 ): RealizedResult | null {
   if (fills.length === 0) return null;
   const { fills: normalized, skipped } = normalizeFillsForOperationBasis(fills, openedAt, factors);
-  // Option holdings are ignored: an operation no longer open has none left, whatever a refused
-  // rebase makes their counts look like.
-  const holdsStock = holdingsFromFills(normalized).some(
-    (holding) => holding.assetClass === "stock",
-  );
-  // A refused rebase leaves quantities as recorded, so stock netting to zero proves nothing when
-  // a corporate action separates its fills.
-  if (skipped && (holdsStock || !onOneBasis(fills, openedAt, factors))) {
-    return { kind: "not_adjusted" };
+  if (skipped) {
+    // A confirmed settlement closed the options, whatever a refused rebase makes their counts
+    // look like; a `closed` status was derived from the fills and proves nothing by itself.
+    const mustBeFlat =
+      status === "expired" ? fills.filter((fill) => fill.assetClass === "stock") : fills;
+    if (!netsToZeroOnEachBasis(mustBeFlat, openedAt, factors)) return { kind: "not_adjusted" };
+  } else {
+    const left = holdingsFromFills(normalized);
+    // A factor recorded after the close can leave a position the stored status does not know of.
+    if (status === "closed" && left.length > 0) return { kind: "still_open" };
+    if (left.some((holding) => holding.assetClass === "stock")) return { kind: "shares_remain" };
   }
-  if (holdsStock) return { kind: "shares_remain" };
   return { kind: "realized", value: cashCentavos(0, fills) };
 }
 
-function onOneBasis(
-  fills: readonly LedgerFill[],
-  openedAt: SessionDate,
-  factors: readonly CorporateActionFactor[],
-): boolean {
-  const [first, ...rest] = fills
-    .filter((fill) => fill.assetClass === "stock")
-    .map((fill) => splitFactorProduct(factors, openedAt, fill.session));
-  if (!first) return true;
-  return first.ok && rest.every((other) => other.ok && other.value.eq(first.value));
+export function isClosureUnproven({
+  operation,
+  state,
+  realized,
+}: Pick<OperationRow, "operation" | "state" | "realized">): boolean {
+  if (operation.status === "open") {
+    return state?.corporateActionNormalizationSkipped === true && state.legs.length === 0;
+  }
+  return (
+    operation.status === "closed" &&
+    (realized?.kind === "not_adjusted" || realized?.kind === "still_open")
+  );
 }
 
 export function operationResultCentavos({

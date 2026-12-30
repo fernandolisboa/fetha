@@ -10,7 +10,12 @@ import {
 import type { CorporateActionFactor } from "@fetha/engine";
 
 import type { LedgerFill } from "./bookkeeping";
-import { operationResultCentavos, realizedResultOf, type RealizedResult } from "./realized-result";
+import {
+  isClosureUnproven,
+  operationResultCentavos,
+  realizedResultOf,
+  type RealizedResult,
+} from "./realized-result";
 
 let seq = 0;
 
@@ -37,6 +42,8 @@ function fill(
 }
 
 const openedAt: SessionDate = "2026-09-01";
+const settled = { openedAt, status: "expired" } as const;
+const closed = { openedAt, status: "closed" } as const;
 
 const done = (value: number) => ({ kind: "realized", value });
 
@@ -69,7 +76,7 @@ describe("realizedResultOf", () => {
       fill("PETRJ300", "sell", 100, "3.00", { session: "2026-10-01" }),
       fill("PETRJ320", "buy", 100, "1.10", { session: "2026-10-01" }),
     ];
-    expect(realizedResultOf(fills, openedAt)).toEqual(done(7000));
+    expect(realizedResultOf(fills, settled)).toEqual(done(7000));
   });
 
   it("is the premium lost when the options expired worthless", () => {
@@ -77,7 +84,7 @@ describe("realizedResultOf", () => {
       fill("PETRJ300", "buy", 100, "2.00"),
       fill("PETRJ300", "sell", 100, "0", { session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, openedAt)).toEqual(done(-20000));
+    expect(realizedResultOf(fills, settled)).toEqual(done(-20000));
   });
 
   it("is unknown when an exercise left shares held", () => {
@@ -90,7 +97,7 @@ describe("realizedResultOf", () => {
         expiry: null,
       }),
     ];
-    expect(realizedResultOf(fills, openedAt)).toEqual({ kind: "shares_remain" });
+    expect(realizedResultOf(fills, settled)).toEqual({ kind: "shares_remain" });
   });
 
   it("takes every fill's costs off", () => {
@@ -98,7 +105,7 @@ describe("realizedResultOf", () => {
       fill("PETRJ300", "buy", 100, "2.00", { costsCentavos: 150 }),
       fill("PETRJ300", "sell", 100, "2.50", { session: "2026-10-01", costsCentavos: 175 }),
     ];
-    expect(realizedResultOf(fills, openedAt)).toEqual(done(4675));
+    expect(realizedResultOf(fills, settled)).toEqual(done(4675));
   });
 
   it("nets a position closed after a split on the operation's own basis", () => {
@@ -118,7 +125,7 @@ describe("realizedResultOf", () => {
         asOf: "2026-09-15T00:00:00.000Z",
       },
     ];
-    expect(realizedResultOf(fills, openedAt, factors as never)).toEqual(done(20000));
+    expect(realizedResultOf(fills, settled, factors as never)).toEqual(done(20000));
   });
 
   it.each([
@@ -127,8 +134,8 @@ describe("realizedResultOf", () => {
     ["a 3:1 split", "0.33333333", 100, 300],
     ["a reverse split of 10 with an odd lot", "10", 105, 10],
     ["a 2:1 split", "0.5", 100, 200],
-  ])("is the cash of options gone after %s", (_, factor, opened, settled) => {
-    const result = realizedResultOf(expiredAcross(opened, settled), openedAt, factorOf(factor));
+  ])("is the cash of options gone after %s", (_, factor, opened, gone) => {
+    const result = realizedResultOf(expiredAcross(opened, gone), settled, factorOf(factor));
     expect(result).toEqual(done(-200 * opened));
   });
 
@@ -137,7 +144,7 @@ describe("realizedResultOf", () => {
       ...expiredAcross(100, 110),
       fill("PETR4", "buy", 110, "27.00", { ...stock, session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, openedAt, factorOf("0.90909091"))).toEqual({
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
       kind: "not_adjusted",
     });
     expect(
@@ -146,7 +153,7 @@ describe("realizedResultOf", () => {
           ...expiredAcross(100, 100),
           fill("PETR4", "buy", 100, "30.00", { ...stock, session: "2026-10-16" }),
         ],
-        openedAt,
+        settled,
       ),
     ).toEqual({ kind: "shares_remain" });
   });
@@ -157,7 +164,7 @@ describe("realizedResultOf", () => {
       fill("PETRJ320", "sell", 100, "0.80"),
       fill("PETRJ320", "buy", 100, "0", { session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, openedAt)).toEqual({ kind: "shares_remain" });
+    expect(realizedResultOf(fills, settled)).toEqual({ kind: "shares_remain" });
   });
 
   it("says the quantities could not be adjusted for a covered call assigned across a bonus", () => {
@@ -167,7 +174,7 @@ describe("realizedResultOf", () => {
       fill("PETRJ320", "buy", 110, "0", { session: "2026-10-16" }),
       fill("PETR4", "sell", 110, "29.00", { ...stock, session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, openedAt, factorOf("0.90909091"))).toEqual({
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
       kind: "not_adjusted",
     });
   });
@@ -177,7 +184,7 @@ describe("realizedResultOf", () => {
       fill("PETR4", "buy", 100, "30.00", stock),
       fill("PETR4", "sell", 100, "27.27", { ...stock, session: "2026-10-01" }),
     ];
-    expect(realizedResultOf(fills, openedAt, factorOf("0.90909091"))).toEqual({
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
       kind: "not_adjusted",
     });
   });
@@ -188,7 +195,7 @@ describe("realizedResultOf", () => {
       fill("PETR4", "buy", 110, "27.00", { ...stock, session: "2026-10-16" }),
       fill("PETR4", "sell", 110, "29.00", { ...stock, session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, openedAt, factorOf("0.90909091"))).toEqual(done(2000));
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(2000));
   });
 
   it("is the cash of a stock round trip before the ex-date with options settled after it", () => {
@@ -197,11 +204,36 @@ describe("realizedResultOf", () => {
       fill("PETR4", "sell", 100, "31.00", { ...stock, session: "2026-09-02" }),
       ...expiredAcross(100, 110),
     ];
-    expect(realizedResultOf(fills, openedAt, factorOf("0.90909091"))).toEqual(done(-10000));
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(-10000));
+  });
+
+  it("is not adjusted for a closed operation whose options only net to zero across a bonus", () => {
+    const fills = expiredAcross(100, 100);
+    expect(realizedResultOf(fills, closed, factorOf("0.90909091"))).toEqual({
+      kind: "not_adjusted",
+    });
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(-20000));
+  });
+
+  it("says a closed operation is still open once a later split leaves a position", () => {
+    const options = [
+      fill("PETRJ300", "buy", 100, "2.00"),
+      fill("PETRJ300", "sell", 100, "3.00", { session: "2026-09-16" }),
+    ];
+    expect(realizedResultOf(options, closed, factorOf("0.5"))).toEqual({ kind: "still_open" });
+    expect(realizedResultOf(options, settled, factorOf("0.5"))).toEqual(done(10000));
+    const stockLeft = [
+      fill("PETR4", "buy", 100, "30.00", stock),
+      fill("PETR4", "sell", 100, "16.00", { ...stock, session: "2026-09-16" }),
+    ];
+    expect(realizedResultOf(stockLeft, closed, factorOf("0.5"))).toEqual({ kind: "still_open" });
+    expect(realizedResultOf(stockLeft, settled, factorOf("0.5"))).toEqual({
+      kind: "shares_remain",
+    });
   });
 
   it("is unknown without fills", () => {
-    expect(realizedResultOf([], openedAt)).toBeNull();
+    expect(realizedResultOf([], settled)).toBeNull();
   });
 });
 
@@ -225,5 +257,42 @@ describe("operationResultCentavos", () => {
 
   it("is unknown for a closed operation that still holds shares", () => {
     expect(operationResultCentavos(row("closed", { kind: "shares_remain" }))).toBeNull();
+  });
+});
+
+describe("isClosureUnproven (#529)", () => {
+  type Row = Parameters<typeof isClosureUnproven>[0];
+  const row = (
+    status: "open" | "closed" | "expired",
+    legs: number | null,
+    skipped: boolean,
+    realized: RealizedResult | null = null,
+  ) =>
+    ({
+      operation: { status },
+      state:
+        legs === null
+          ? null
+          : { legs: Array(legs).fill({}), corporateActionNormalizationSkipped: skipped },
+      realized,
+    }) as unknown as Row;
+
+  it("is true for an open operation with no legs and fills that could not be adjusted", () => {
+    expect(isClosureUnproven(row("open", 0, true))).toBe(true);
+  });
+
+  it("is true for a stored closed operation whose result is not adjusted", () => {
+    expect(isClosureUnproven(row("closed", null, false, { kind: "not_adjusted" }))).toBe(true);
+  });
+
+  it("is true for a stored closed operation that still holds a position", () => {
+    expect(isClosureUnproven(row("closed", null, false, { kind: "still_open" }))).toBe(true);
+  });
+
+  it("is false while legs are open, when nothing was skipped and once settled", () => {
+    expect(isClosureUnproven(row("open", 1, true))).toBe(false);
+    expect(isClosureUnproven(row("open", 0, false))).toBe(false);
+    expect(isClosureUnproven(row("closed", null, false, { kind: "shares_remain" }))).toBe(false);
+    expect(isClosureUnproven(row("expired", null, false, { kind: "not_adjusted" }))).toBe(false);
   });
 });

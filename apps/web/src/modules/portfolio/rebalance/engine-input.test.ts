@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  decimalStringSchema,
-  quantitySchema,
-  rebalanceTargetSchema,
-  tickerSchema,
-} from "@fetha/contracts";
+import { decimalStringSchema, rebalanceTargetSchema } from "@fetha/contracts";
 
 import { buildProposeRebalanceInput, centavoPrice, freeShares, roundLotOf } from "./engine-input";
 
@@ -23,26 +18,32 @@ const target = rebalanceTargetSchema.parse({
   },
 });
 
-const leg = (role: "stock" | "call", side: "buy" | "sell", ticker: string, quantity: number) => ({
-  role,
-  side,
-  ticker: tickerSchema.parse(ticker),
-  quantity: quantitySchema.parse(quantity),
+const held = (
+  ticker: string,
+  quantity: number,
+  extra: { assetClass?: "stock" | "option"; skipped?: boolean } = {},
+) => ({
+  ticker,
+  assetClass: extra.assetClass ?? ("stock" as const),
+  quantity,
+  corporateActionNormalizationSkipped: extra.skipped ?? false,
+});
+
+const covering = (underlying: string, coveringShares: number | "unknown") => ({
+  underlying,
+  coveringShares,
 });
 
 describe("freeShares", () => {
   it("leaves out the shares a covered call locks, and every option", () => {
     const free = freeShares(
       [
-        { ticker: "PETR4", assetClass: "stock", quantity: 300 },
-        { ticker: "ITUB4", assetClass: "stock", quantity: 200 },
-        { ticker: "PETRL400", assetClass: "option", quantity: -1 },
-        { ticker: "VALE3", assetClass: "stock", quantity: -100 },
+        held("PETR4", 300),
+        held("ITUB4", 200),
+        held("PETRL400", -1, { assetClass: "option" }),
+        held("VALE3", -100),
       ],
-      [
-        { legs: [leg("stock", "buy", "PETR4", 100), leg("call", "sell", "PETRL400", 100)] },
-        { legs: [leg("stock", "buy", "ITUB4", 200)] },
-      ],
+      [covering("PETR4", 100), covering("ITUB4", 0)],
     );
     expect([...free.entries()]).toEqual([
       ["PETR4", 200],
@@ -51,11 +52,21 @@ describe("freeShares", () => {
   });
 
   it("frees nothing when the locked stock covers the whole position", () => {
+    expect(freeShares([held("PETR4", 100)], [covering("PETR4", 100)]).size).toBe(0);
+  });
+
+  it("frees nothing of a ticker with an operation whose cover is unknown", () => {
     const free = freeShares(
-      [{ ticker: "PETR4", assetClass: "stock", quantity: 100 }],
-      [{ legs: [leg("stock", "buy", "PETR4", 100), leg("call", "sell", "PETRL400", 100)] }],
+      [held("PETR4", 1000), held("ITUB4", 200)],
+      [covering("PETR4", 0), covering("PETR4", "unknown")],
     );
-    expect(free.size).toBe(0);
+    expect([...free.entries()]).toEqual([["ITUB4", 200]]);
+  });
+
+  it("frees nothing of a covered ticker whose position was not normalized", () => {
+    const positions = [held("PETR4", 1000, { skipped: true })];
+    expect(freeShares(positions, [covering("PETR4", 110)]).size).toBe(0);
+    expect([...freeShares(positions, [covering("PETR4", 0)])]).toEqual([["PETR4", 1000]]);
   });
 });
 

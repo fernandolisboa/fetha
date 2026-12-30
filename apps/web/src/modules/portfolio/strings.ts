@@ -235,9 +235,16 @@ const en = {
       legs: "Open legs",
       unrealizedPnl: "Unrealized P&L",
       opened: "Opened",
-      statuses: { open: "open", closed: "closed", expired: "expired" },
+      statuses: {
+        open: "open",
+        closed: "closed",
+        expired: "expired",
+        notAdjusted: "not adjusted",
+      },
       pendingSettlement: "settlement pending",
       ungroup: "Ungroup",
+      closedButStillOpen:
+        "A corporate action recorded after the close changed this operation's quantities: by the recorded fills, a position is still open.",
       corporateActionNotNormalized:
         "A split or reverse split affects this underlying, but the fill quantities could not be rebased to whole shares; figures below are shown as recorded.",
     },
@@ -880,9 +887,16 @@ const ptBR = {
       legs: "Pernas abertas",
       unrealizedPnl: "Resultado",
       opened: "Aberta em",
-      statuses: { open: "aberta", closed: "encerrada", expired: "vencida" },
+      statuses: {
+        open: "aberta",
+        closed: "encerrada",
+        expired: "vencida",
+        notAdjusted: "não ajustada",
+      },
       pendingSettlement: "liquidação pendente",
       ungroup: "Desagrupar",
+      closedButStillOpen:
+        "Um evento societário registrado depois do encerramento mudou as quantidades desta operação: pelas execuções registradas, ainda há posição aberta.",
       corporateActionNotNormalized:
         "Houve um desdobramento ou grupamento neste ativo-objeto, mas as quantidades das execuções não puderam ser ajustadas para um número inteiro de ações; os valores abaixo aparecem como foram registrados.",
     },

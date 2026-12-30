@@ -25,7 +25,7 @@ import { GreeksPanel } from "../builder/greeks-panel";
 import { operationLegViews, type OperationLegView } from "../operation-legs";
 import type { OperationSummary } from "../portfolio-queries";
 import type { OperationRow, PortfolioReadModel } from "../portfolio-service";
-import { operationResultCentavos } from "../realized-result";
+import { isClosureUnproven, operationResultCentavos } from "../realized-result";
 import { RollChainHistory } from "../roll/components/roll-chain-history";
 import { t } from "../strings";
 import { portfolioHref } from "../tab-links";
@@ -39,7 +39,7 @@ import {
   SettlementAction,
   type OperationDecisionSlot,
 } from "./operation-actions";
-import { corporateActionNotice, fillRows, PriceCell } from "./portfolio-dashboard";
+import { fillRows, operationNotice, operationStatusLabel, PriceCell } from "./portfolio-dashboard";
 import { signedMoney } from "./portfolio-summary";
 import { PaperMarker } from "./portfolio-switcher";
 import { RetroactiveMarker } from "./retroactive-marker";
@@ -100,7 +100,7 @@ async function Header({
             >
               {pendingSettlement
                 ? t.dashboard.operations.pendingSettlement
-                : t.dashboard.operations.statuses[operation.status]}
+                : operationStatusLabel(row)}
             </span>
             {paper && <PaperMarker />}
             {summary.backdated && <RetroactiveMarker />}
@@ -137,7 +137,7 @@ async function Header({
             </Badge>
           </li>
         )}
-        {operation.closedAt && (
+        {operation.closedAt && !isClosureUnproven(row) && (
           <li>
             <Badge variant="outline">{labels.closed(formatSessionDate(operation.closedAt))}</Badge>
           </li>
@@ -263,6 +263,7 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
 function Result({ row }: { row: OperationRow }) {
   const open = row.operation.status === "open";
   const value = operationResultCentavos(row);
+  const notice = !open || isClosureUnproven(row) ? operationNotice(row) : null;
   return (
     <Panel title={labels.result}>
       <div className="flex flex-col gap-1" data-testid="operation-result">
@@ -278,9 +279,7 @@ function Result({ row }: { row: OperationRow }) {
         {!open && row.realized?.kind === "shares_remain" && (
           <p className="text-muted-foreground text-[12px]">{labels.sharesRemain}</p>
         )}
-        {!open && row.realized?.kind === "not_adjusted" && (
-          <p className="text-muted-foreground text-[12px]">{corporateActionNotice(true)}</p>
-        )}
+        {notice && <p className="text-muted-foreground text-[12px]">{notice}</p>}
       </div>
     </Panel>
   );
@@ -298,7 +297,7 @@ function Body({ model, row }: { model: PortfolioReadModel; row: OperationRow }) 
     operation.rolledFromOperationId !== null ||
     model.operations.some((other) => other.operation.rolledFromOperationId === operation.id);
   const notes = valuation ? operationNotes(valuation) : [];
-  const notice = corporateActionNotice(state?.corporateActionNormalizationSkipped);
+  const notice = operationNotice(row);
 
   return (
     <div className="@container flex flex-col gap-[14px]">
