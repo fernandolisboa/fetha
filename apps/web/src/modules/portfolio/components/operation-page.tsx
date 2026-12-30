@@ -367,7 +367,8 @@ function Body({ model, row }: { model: PortfolioReadModel; row: OperationRow }) 
                   {notice ? (
                     <p className="text-muted-foreground text-[12px]">{notice}</p>
                   ) : (
-                    row.entryPayoff.kind === "adjusted" && (
+                    state &&
+                    state.basisAt !== state.openedAt && (
                       <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
                     )
                   )}

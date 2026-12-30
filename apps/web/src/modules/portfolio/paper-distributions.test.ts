@@ -188,15 +188,34 @@ describe("creditPaperDistributions", () => {
               ticker: "PETR4",
               exDate: "2026-09-05",
               asOf: "2026-09-05T00:00:00.000",
-              // 100 shares ÷ 3 is not a whole share count: the forward rebase refuses the whole
-              // group, so the position at the com session is unknown on the split-adjusted basis.
-              factor: "3" as DecimalString,
+              factor: "0" as DecimalString,
             },
           ],
         ],
       ]),
     );
     expect(credits).toEqual([]);
+  });
+
+  it("credits the whole shares a bonus delivered on the holding, not on each purchase", () => {
+    const bonus = {
+      ticker: "PETR4",
+      exDate: "2026-09-05",
+      asOf: "2026-09-05T00:00:00.000",
+      factor: "0.97087379" as DecimalString,
+    };
+    const credits = creditPaperDistributions(
+      [
+        fill({ quantity: 20, session: "2026-09-01" }),
+        fill({ quantity: 30, session: "2026-09-02" }),
+      ],
+      [dividend({ lastComSession: "2026-09-10" })],
+      "2026-09-20",
+      new Map([["PETR4", [bonus]]]),
+    );
+    expect(credits).toEqual([
+      { ticker: "PETR4", kind: "dividend", creditedOn: "2026-09-20", amountCentavos: 2550 },
+    ]);
   });
 });
 

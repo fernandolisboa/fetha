@@ -35,6 +35,7 @@ function state(legs: OperationLeg[]): OperationState {
     underlying: "PETR4",
     expiry: EXPIRY,
     openedAt: "2026-09-01",
+    basisAt: "2026-09-01",
     status: "open",
     closedAt: null,
     legs,
@@ -96,7 +97,7 @@ describe("planOperation across a corporate action it cannot apply (#529)", () =>
   });
 
   it("stays open when the recorded quantities net to zero across the ex-date", () => {
-    const plan = planAcross("0.90909091", [
+    const plan = planAcross("0", [
       fill("PETRJ300", "buy", 100, "2026-09-01"),
       fill("PETRJ300", "sell", 100, "2026-10-01"),
     ]);
@@ -108,8 +109,8 @@ describe("planOperation across a corporate action it cannot apply (#529)", () =>
     });
   });
 
-  it("is closed when every leg is flat on each side of the ex-date", () => {
-    const plan = planAcross("0.90909091", [
+  it("is closed when every leg is flat on each side of the ex-date, whatever the factor", () => {
+    const plan = planAcross("0", [
       fill("PETRJ300", "buy", 100, "2026-09-01"),
       fill("PETRJ300", "sell", 100, "2026-09-02"),
       fill("PETRJ320", "buy", 100, "2026-09-16"),
@@ -118,7 +119,7 @@ describe("planOperation across a corporate action it cannot apply (#529)", () =>
     expect(plan.ok && plan.state).toMatchObject({
       status: "closed",
       closedAt: "2026-10-01",
-      corporateActionNormalizationSkipped: true,
+      corporateActionNormalizationSkipped: false,
     });
   });
 
@@ -131,5 +132,101 @@ describe("planOperation across a corporate action it cannot apply (#529)", () =>
       status: "closed",
       corporateActionNormalizationSkipped: false,
     });
+  });
+});
+
+describe("planOperation on today's basis (#564)", () => {
+  const underlying = tickerSchema.parse("PETR4");
+  const day = (date: string) => sessionDateSchema.parse(date);
+  const factor = (value: string, exDate = "2026-09-15") => ({
+    ticker: underlying,
+    exDate: day(exDate),
+    factor: decimalStringSchema.parse(value),
+    asOf: instantSchema.parse(`${exDate}T13:00:00.000Z`),
+  });
+  const actions = (...factors: ReturnType<typeof factor>[]) => new Map([[underlying, factors]]);
+  let seq = 0;
+  const stock = (side: "buy" | "sell", quantity: number, session: string): LedgerFill => ({
+    ticker: underlying,
+    assetClass: "stock",
+    side,
+    quantity,
+    price: decimalStringSchema.parse("30"),
+    session: day(session),
+    seq: (seq += 1),
+    expiry: null,
+    costsCentavos: 0,
+  });
+  const stateOf = (plan: ReturnType<typeof planOperation>) => {
+    if (!plan.ok) throw new Error(plan.reason);
+    return plan.state;
+  };
+
+  it("keeps the opening as the basis while no event has happened", () => {
+    const state = stateOf(
+      planOperation([stock("buy", 100, "2026-09-01")], new Map(), actions(factor("0.5"))),
+    );
+    expect(state).toMatchObject({ openedAt: "2026-09-01", basisAt: "2026-09-01" });
+    expect(state.legs[0]?.quantity).toBe(100);
+  });
+
+  it("rolls the legs through `asOf` and names the event the basis comes from", () => {
+    const state = stateOf(
+      planOperation(
+        [stock("buy", 100, "2026-09-01")],
+        new Map(),
+        actions(factor("0.33333333")),
+        day("2026-10-04"),
+      ),
+    );
+    expect(state).toMatchObject({
+      openedAt: "2026-09-01",
+      basisAt: "2026-09-15",
+      status: "open",
+    });
+    expect(state.legs).toEqual([
+      { role: "stock", side: "buy", ticker: "PETR4", quantity: 300, entryPrice: "10.000000" },
+    ]);
+  });
+
+  it("nets a partial sale after a split", () => {
+    const state = stateOf(
+      planOperation(
+        [stock("buy", 100, "2026-09-01"), stock("sell", 100, "2026-09-16")],
+        new Map(),
+        actions(factor("0.33333333")),
+      ),
+    );
+    expect(state).toMatchObject({ status: "open", corporateActionNormalizationSkipped: false });
+    expect(state.legs[0]?.quantity).toBe(200);
+  });
+
+  it("stays open with no legs when a later event dissolves what the fills left", () => {
+    const state = stateOf(
+      planOperation(
+        [stock("buy", 5, "2026-09-01")],
+        new Map(),
+        actions(factor("10")),
+        day("2026-10-01"),
+      ),
+    );
+    expect(state).toMatchObject({
+      status: "open",
+      closedAt: null,
+      legs: [],
+      basisAt: "2026-09-15",
+      corporateActionNormalizationSkipped: false,
+    });
+  });
+
+  it("is as recorded, on the opening's basis, when the event cannot be applied", () => {
+    const fills = [stock("buy", 100, "2026-09-01")];
+    const state = stateOf(planOperation(fills, new Map(), actions(factor("0")), day("2026-10-01")));
+    expect(state).toMatchObject({
+      basisAt: "2026-09-01",
+      status: "open",
+      corporateActionNormalizationSkipped: true,
+    });
+    expect(state.legs[0]?.quantity).toBe(100);
   });
 });

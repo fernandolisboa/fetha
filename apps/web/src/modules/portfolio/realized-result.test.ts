@@ -177,14 +177,23 @@ describe("realizedResultOf", () => {
     expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(27000));
   });
 
-  it("is not adjusted when a bonus separates stock fills that net to zero as recorded", () => {
+  it("counts the shares a bonus added when the recorded quantities net to zero", () => {
     const fills = [
       fill("PETR4", "buy", 100, "30.00", stock),
       fill("PETR4", "sell", 100, "27.27", { ...stock, session: "2026-10-01" }),
     ];
     expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
-      kind: "not_adjusted",
+      kind: "shares_remain",
     });
+    expect(realizedResultOf(fills, settled, factorOf("0"))).toEqual({ kind: "not_adjusted" });
+  });
+
+  it("is realized when the whole shares a bonus delivered were sold, the fraction aside", () => {
+    const fills = [
+      fill("PETR4", "buy", 50, "30.00", stock),
+      fill("PETR4", "sell", 51, "40.00", { ...stock, session: "2026-10-01" }),
+    ];
+    expect(realizedResultOf(fills, closed, factorOf("0.97087379"))).toEqual(done(54_000));
   });
 
   it("is the cash of a call exercised and its shares sold the same day after a bonus", () => {
@@ -205,12 +214,18 @@ describe("realizedResultOf", () => {
     expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(-10000));
   });
 
-  it("is not adjusted for a closed operation whose options only net to zero across a bonus", () => {
+  it("says a closed operation is still open when a bonus left options behind", () => {
     const fills = expiredAcross(100, 100);
     expect(realizedResultOf(fills, closed, factorOf("0.90909091"))).toEqual({
-      kind: "not_adjusted",
+      kind: "still_open",
     });
     expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(-20000));
+  });
+
+  it("is not adjusted for a closed operation flat only across an event it cannot apply", () => {
+    const fills = expiredAcross(100, 100);
+    expect(realizedResultOf(fills, closed, factorOf("0"))).toEqual({ kind: "not_adjusted" });
+    expect(realizedResultOf(fills, settled, factorOf("0"))).toEqual(done(-20000));
   });
 
   it("says a closed operation is still open once a later split leaves a position", () => {
@@ -279,6 +294,10 @@ describe("isClosureUnproven (#529)", () => {
     expect(isClosureUnproven(row("open", 0, true))).toBe(true);
   });
 
+  it("is true for an open operation whose legs all dissolved", () => {
+    expect(isClosureUnproven(row("open", 0, false))).toBe(true);
+  });
+
   it("is true for a stored closed operation whose result is not adjusted", () => {
     expect(isClosureUnproven(row("closed", null, false, { kind: "not_adjusted" }))).toBe(true);
   });
@@ -289,7 +308,7 @@ describe("isClosureUnproven (#529)", () => {
 
   it("is false while legs are open, when nothing was skipped and once settled", () => {
     expect(isClosureUnproven(row("open", 1, true))).toBe(false);
-    expect(isClosureUnproven(row("open", 0, false))).toBe(false);
+    expect(isClosureUnproven(row("open", 2, false))).toBe(false);
     expect(isClosureUnproven(row("closed", null, false, { kind: "shares_remain" }))).toBe(false);
     expect(isClosureUnproven(row("expired", null, false, { kind: "not_adjusted" }))).toBe(false);
   });

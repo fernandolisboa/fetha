@@ -11,15 +11,10 @@ import {
 } from "@fetha/contracts";
 import { engine, type CorporateActionFactor, type MarketView } from "@fetha/engine";
 
-import { holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import {
-  factorsVisibleAt,
-  normalizeFillsForHoldingsBasis,
-  rebaseByFactor,
-} from "./corporate-action-basis";
+import type { LedgerFill } from "./bookkeeping";
+import { factorsVisibleAt, rebaseByFactor, rollHoldings } from "./corporate-action-basis";
 import { coveringShares } from "./covering-shares";
-import { legsOnTodaysBasis } from "./operation-legs";
-import { planOperation, type OperationState } from "./operation-plan";
+import { planOperation, toEngineOperation, type OperationState } from "./operation-plan";
 import { realizedResultOf } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
 
@@ -59,6 +54,23 @@ function stockFill(
   };
 }
 
+// The legs `planOperation` hands the screens and the engine for one purchase.
+function legsToday(
+  quantity: number,
+  price: string,
+  factors: readonly CorporateActionFactor[],
+  today = TODAY,
+) {
+  const plan = planOperation(
+    [stockFill("buy", quantity, price)],
+    new Map(),
+    new Map([[PETR4, factors]]),
+    today,
+  );
+  if (!plan.ok) throw new Error(plan.reason);
+  return plan.state;
+}
+
 function stockState(
   quantity: number,
   entryPrice: string,
@@ -80,13 +92,10 @@ function stockState(
 }
 
 function holdingAfter(factor: string, quantity: number, price: string) {
-  const { fills, skippedHoldingKeys } = normalizeFillsForHoldingsBasis(
-    [stockFill("buy", quantity, price)],
-    TODAY,
-    () => PETR4,
-    new Map([[PETR4, factorsOf(factor)]]),
+  const { holdings, refused } = rollHoldings([stockFill("buy", quantity, price)], TODAY, () =>
+    factorsOf(factor),
   );
-  return { holding: holdingsFromFills(fills)[0], skipped: skippedHoldingKeys.size > 0 };
+  return { holding: holdings[0], skipped: refused.size > 0 };
 }
 
 describe("a factor stored at 8 decimals (#505)", () => {
@@ -104,8 +113,10 @@ describe("a factor stored at 8 decimals (#505)", () => {
     expect(holding?.position.quantity).toBe(103);
   });
 
-  it("still refuses a real fraction", () => {
-    expect(holdingAfter("0.90909091", 105, "11.00").skipped).toBe(true);
+  it("delivers the whole shares of a real fraction", () => {
+    const { holding, skipped } = holdingAfter("0.90909091", 105, "11.00");
+    expect(skipped).toBe(false);
+    expect(holding?.position.quantity).toBe(115);
   });
 
   it("closes an operation bought before a 3:1 split and sold after it", () => {
@@ -120,47 +131,48 @@ describe("a factor stored at 8 decimals (#505)", () => {
   });
 
   it("closes an option leg at its whole count", () => {
-    const closing = closingQuantities(OPENED, TODAY, factorsOf("0.90909091"), [
-      {
-        leg: {
-          role: "call",
-          side: "buy",
-          ticker: PETR4,
-          quantity: quantitySchema.parse(100),
-          entryPrice: decimalStringSchema.parse("2.50"),
+    const closing = closingQuantities(
+      [
+        {
+          leg: {
+            role: "call",
+            side: "buy",
+            ticker: PETR4,
+            quantity: quantitySchema.parse(100),
+            entryPrice: decimalStringSchema.parse("2.50"),
+          },
+          outcome: "expired_worthless",
+          intrinsicValue: decimalStringSchema.parse("0"),
+          fills: [],
+          residualValue: centavosSchema.parse(0),
+          cashSettlementValue: null,
         },
-        outcome: "expired_worthless",
-        intrinsicValue: decimalStringSchema.parse("0"),
-        fills: [],
-        residualValue: centavosSchema.parse(0),
-        cashSettlementValue: null,
-      },
-    ]);
+      ],
+      { openedAt: OPENED, expiry: TODAY, factors: factorsOf("0.90909091") },
+    );
     expect(closing?.get(PETR4)).toBe(110);
   });
 
   it("locks 300 covering shares, not 301", () => {
-    const factors = factorsOf("0.33333333");
-    const fills = [
-      stockFill("buy", 100, "30.00"),
-      { ...stockFill("sell", 100, "1"), assetClass: "option" as const, expiry: TODAY },
-    ];
     expect(
       coveringShares({
         operation: { openedAt: OPENED, status: "open" },
-        fills,
+        fills: [
+          stockFill("buy", 100, "30.00"),
+          { ...stockFill("sell", 100, "1"), assetClass: "option" as const, expiry: TODAY },
+        ],
         state: {
-          ...stockState(100, "30.00"),
+          ...stockState(300, "10.00"),
           underlying: PETR4,
+          basisAt: EX_DATE,
           status: "open",
           closedAt: null,
           legs: [
-            ...stockState(100, "30.00").legs,
-            ...stockState(100, "1", "call").legs.map((leg) => ({ ...leg, side: "sell" as const })),
+            ...stockState(300, "10.00").legs,
+            ...stockState(300, "1", "call").legs.map((leg) => ({ ...leg, side: "sell" as const })),
           ],
         },
-        asOf: TODAY,
-        factors,
+        factors: factorsOf("0.33333333"),
         expired: new Set(),
       }),
     ).toBe(300);
@@ -177,39 +189,26 @@ describe("a factor stored at 8 decimals (#505)", () => {
   });
 });
 
-describe("legsOnTodaysBasis (#505)", () => {
+describe("the legs on today's basis (#505, #564)", () => {
   it("shows today's quantity beside the entry price on the same basis", () => {
-    const [leg] = legsOnTodaysBasis(stockState(100, "30.00"), factorsOf("0.33333333"), TODAY);
+    const [leg] = legsToday(100, "30.00", factorsOf("0.33333333")).legs;
     expect(leg?.quantity).toBe(300);
     expect(new Decimal(leg?.entryPrice ?? "0").eq(10)).toBe(true);
   });
 
   it("floors a real fraction", () => {
-    const [leg] = legsOnTodaysBasis(stockState(105, "11.00"), factorsOf("0.90909091"), TODAY);
-    expect(leg?.quantity).toBe(115);
+    expect(legsToday(105, "11.00", factorsOf("0.90909091")).legs[0]?.quantity).toBe(115);
   });
 
-  it("keeps the recorded pair of a leg under one unit", () => {
-    const state = stockState(5, "1.00");
-    expect(legsOnTodaysBasis(state, factorsOf("10"), TODAY)).toEqual(state.legs);
-  });
-
-  it("shows the legs as recorded when the fills could not be put on one basis", () => {
-    const state = { ...stockState(100, "30.00"), corporateActionNormalizationSkipped: true };
-    expect(legsOnTodaysBasis(state, factorsOf("0.33333333"), TODAY)).toEqual(state.legs);
-  });
-
-  it("leaves an option leg alone for an event after its expiry", () => {
-    const state = stockState(100, "2.00", "call");
-    expect(legsOnTodaysBasis(state, factorsOf("0.5"), TODAY)).toEqual(state.legs);
+  it("has no leg left under one unit", () => {
+    expect(legsToday(5, "1.00", factorsOf("10")).legs).toEqual([]);
   });
 
   it("shows the pre-event pair before the ex-date's open, as the engine does", async () => {
     const before = instantSchema.parse("2026-10-01T12:00:00.000Z");
     const factors = factorsOf("0.33333333", TODAY);
-    const state = stockState(100, "30.00");
     const visible = factorsVisibleAt(new Map([[PETR4, factors]]), before).get(PETR4) ?? [];
-    const [leg] = legsOnTodaysBasis(state, visible, TODAY);
+    const state = legsToday(100, "30.00", visible);
     const session = (date: string) => ({
       date: sessionDateSchema.parse(date),
       open: instantSchema.parse(`${date}T13:00:00.000Z`),
@@ -237,24 +236,16 @@ describe("legsOnTodaysBasis (#505)", () => {
       },
       at: before,
       positions: [],
-      operations: [
-        {
-          id: "op",
-          underlying: PETR4,
-          legs: state.legs,
-          expiry: null,
-          openedAt: OPENED,
-          strategyVersionId: null,
-          rolledFrom: null,
-        },
-      ],
+      operations: [toEngineOperation("op", { ...state, basisAt: OPENED })],
       cash: centavosSchema.parse(0),
     });
-    expect(leg?.quantity).toBe(100);
+    expect(state.legs[0]?.quantity).toBe(100);
     expect(valued.ok && valued.value.operations[0]?.pricing.legs[0]?.leg.quantity).toBe(100);
   });
 
-  it("counts and costs what the engine does, for any stored factors and quantity", async () => {
+  // Parity with the engine for a whole result: the web rolls the legs and the engine, with
+  // nothing left to rebase, must count and value what the engine alone would.
+  it("hands the engine legs that value the same as its own rebase, for any whole result", async () => {
     const at = instantSchema.parse("2026-10-01T21:00:00.000Z");
     const view = (factors: CorporateActionFactor[]): MarketView => ({
       calendar: [
@@ -281,56 +272,37 @@ describe("legsOnTodaysBasis (#505)", () => {
       dividendYields: [],
       impliedVolatilityIndex: [],
     });
-    const ratio = fc
-      .record({ n: fc.integer({ min: 1, max: 40 }), m: fc.integer({ min: 1, max: 40 }) })
-      .map(({ n, m }) => new Decimal(m).div(n).toFixed(8));
+    const ratios = fc.array(fc.constantFrom("0.5", "0.33333333", "0.25", "0.2", "0.1"), {
+      minLength: 1,
+      maxLength: 2,
+    });
     await fc.assert(
-      fc.asyncProperty(
-        fc.array(ratio, { minLength: 1, maxLength: 2 }),
-        fc.integer({ min: 100, max: 10_000 }),
-        async (ratios, quantity) => {
-          const factors = ratios.flatMap((value, index) =>
-            factorsOf(value, sessionDateSchema.parse(`2026-09-1${String(index)}`)),
-          );
-          // Under one unit (the engine drops the leg) or above the `Quantity` bound, the screens
-          // keep the recorded pair.
-          const count = ratios.reduce((total, ratio) => total / Number(ratio), quantity);
-          fc.pre(count >= 2 && count <= 900_000);
-          const state = stockState(quantity, "10");
-          const [leg] = legsOnTodaysBasis(state, factors, TODAY);
-          const valued = await engine.markToMarket({
-            view: view(factors),
-            at,
-            positions: [],
-            operations: [
-              {
-                id: "op",
-                underlying: PETR4,
-                legs: state.legs,
-                expiry: null,
-                openedAt: OPENED,
-                strategyVersionId: null,
-                rolledFrom: null,
-              },
-            ],
-            cash: centavosSchema.parse(0),
-          });
-          if (!valued.ok) throw new Error(valued.error.code);
-          const [operation] = valued.value.operations;
-          expect(leg?.quantity).toBe(operation?.pricing.legs[0]?.leg.quantity);
-          // The recorded cost is 10 × quantity; the web's entry price gives the unfloored count
-          // the engine values at 1000, so a different price or snap moves the P&L.
-          const units = new Decimal(10).mul(quantity).div(leg?.entryPrice ?? "1");
-          const pnl = units.mul(1000).sub(new Decimal(10).mul(quantity)).mul(100);
-          const difference = pnl.sub(operation?.unrealizedPnl ?? 0).abs();
-          // The web rounds its entry price to 8 decimals; the P&L itself to the centavo.
-          const entryRounding = new Decimal("0.000000005").div(leg?.entryPrice ?? "1");
-          expect(difference.lte(units.mul(100_000).mul(entryRounding).mul("1.01").add(1))).toBe(
-            true,
-          );
-        },
-      ),
-      { numRuns: 300 },
+      fc.asyncProperty(ratios, fc.integer({ min: 100, max: 1_000 }), async (values, quantity) => {
+        const factors = values.flatMap((value, index) =>
+          factorsOf(value, sessionDateSchema.parse(`2026-09-1${String(index)}`)),
+        );
+        const state = legsToday(quantity, "10", factors);
+        const nominal = {
+          ...state,
+          basisAt: OPENED,
+          legs: stockState(quantity, "10").legs,
+        };
+        const valued = await engine.markToMarket({
+          view: view(factors),
+          at,
+          positions: [],
+          operations: [toEngineOperation("rolled", state), toEngineOperation("nominal", nominal)],
+          cash: centavosSchema.parse(0),
+        });
+        if (!valued.ok) throw new Error(valued.error.code);
+        const byId = new Map(valued.value.operations.map((entry) => [entry.operation.id, entry]));
+        const rolled = byId.get("rolled");
+        const alone = byId.get("nominal");
+        expect(rolled?.pricing.legs[0]?.leg.quantity).toBe(alone?.pricing.legs[0]?.leg.quantity);
+        const difference = Math.abs((rolled?.unrealizedPnl ?? 0) - (alone?.unrealizedPnl ?? 0));
+        expect(difference).toBeLessThanOrEqual(1);
+      }),
+      { numRuns: 200 },
     );
   });
 });

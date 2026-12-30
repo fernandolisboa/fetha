@@ -11,16 +11,16 @@ import {
 import { formatBRL } from "@/lib/format/brl";
 import { formatSessionMonth } from "@/lib/format/date-time";
 
-import type { PaperDistributionCredit } from "../paper-distributions";
+import type { PortfolioDistribution } from "../portfolio-service";
 import { t } from "../strings";
 
 const labels = t.dashboard.distributions;
 
 export interface DistributionsPanelProps {
-  distributions: readonly PaperDistributionCredit[];
+  distributions: readonly PortfolioDistribution[];
 }
 
-function chronological(a: PaperDistributionCredit, b: PaperDistributionCredit): number {
+function chronological(a: PortfolioDistribution, b: PortfolioDistribution): number {
   return b.creditedOn === a.creditedOn
     ? a.ticker.localeCompare(b.ticker)
     : b.creditedOn.localeCompare(a.creditedOn);

@@ -1,15 +1,13 @@
 import {
   decimalStringSchema,
-  quantitySchema,
   type DecimalString,
   type SessionDate,
   type Ticker,
 } from "@fetha/contracts";
-import type { CorporateActionFactor, LegRole, OperationLeg, Side } from "@fetha/engine";
+import type { LegRole, Side } from "@fetha/engine";
 
 import { holdingKey } from "./bookkeeping";
-import { rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
-import type { OperationState, SeriesByHolding, SeriesFacts } from "./operation-plan";
+import type { SeriesByHolding, SeriesFacts } from "./operation-plan";
 import type { OperationRow } from "./portfolio-service";
 
 // The series in force, whose strike the engine priced with. B3 reuses tickers across listing
@@ -23,35 +21,6 @@ export function legSeriesOf(
   const current = inForce.get(ticker);
   if (current && current.expiry === expiry) return current;
   return expiry ? series.get(holdingKey(ticker, expiry)) : undefined;
-}
-
-// `state.legs` stay on the opening's basis (ADR-0014 Q51); this is what the user holds today,
-// counted as the engine counts it. An option leg takes no event after its own expiry.
-// A stored factor is visible from its ex-date's open: before it, both show the pre-event pair.
-export function legsOnTodaysBasis(
-  state: Pick<
-    OperationState,
-    "legs" | "openedAt" | "expiry" | "corporateActionNormalizationSkipped"
-  >,
-  visibleFactors: readonly CorporateActionFactor[],
-  today: SessionDate,
-): OperationLeg[] {
-  // Fills from before and after the event are netted as recorded then, so no single basis fits.
-  if (state.corporateActionNormalizationSkipped) return state.legs;
-  return state.legs.map((leg) => {
-    const through =
-      leg.role !== "stock" && state.expiry && state.expiry < today ? state.expiry : today;
-    const factor = splitFactorProduct(visibleFactors, state.openedAt, through);
-    if (!factor.ok || factor.value.eq(1)) return leg;
-    const rebased = rebaseByFactor(leg.quantity, factor, "forward");
-    const quantity = quantitySchema.safeParse(rebased.quantity.floor().toNumber());
-    if (!quantity.success) return leg;
-    return {
-      ...leg,
-      quantity: quantity.data,
-      entryPrice: decimalStringSchema.parse(rebased.price(leg.entryPrice).toFixed(8)),
-    };
-  });
 }
 
 export interface OperationLegView {
@@ -70,7 +39,7 @@ export interface OperationLegView {
 }
 
 export function operationLegViews(row: OperationRow): OperationLegView[] {
-  return row.currentLegs.map((leg) => {
+  return (row.state?.legs ?? []).map((leg) => {
     const priced = row.valuation?.pricing.legs.find((entry) => entry.leg.ticker === leg.ticker);
     const series = row.legSeries[leg.ticker];
     // On an ex-date with no new series row yet the engine derives the strike itself and does not

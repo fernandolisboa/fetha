@@ -14,14 +14,26 @@ import {
 } from "./portfolio-dashboard";
 import { settlementLegs } from "./settlement-legs";
 
-function baseState(corporateActionNormalizationSkipped?: boolean): OperationState {
+const heldLeg = {
+  role: "stock",
+  side: "buy",
+  ticker: "PETR4",
+  quantity: 100 as never,
+  entryPrice: "30" as DecimalString,
+} as const;
+
+function baseState(
+  corporateActionNormalizationSkipped?: boolean,
+  legs: OperationState["legs"] = [],
+): OperationState {
   return {
     underlying: "PETR4",
     expiry: null,
     openedAt: "2026-01-02",
+    basisAt: "2026-01-02",
     status: "open",
     closedAt: null,
-    legs: [],
+    legs,
     corporateActionNormalizationSkipped,
   };
 }
@@ -52,8 +64,10 @@ describe("operationStatusLabel (#529)", () => {
         realized: { kind: "not_adjusted" },
       }),
     ).toBe(statuses.notAdjusted);
+    const holding = baseState(false, [heldLeg]);
+    expect(operationStatusLabel({ operation, state: holding, realized: null })).toBe(statuses.open);
     expect(operationStatusLabel({ operation, state: baseState(false), realized: null })).toBe(
-      statuses.open,
+      statuses.notAdjusted,
     );
   });
 });
@@ -76,8 +90,15 @@ describe("operationNotice (#529)", () => {
       operationNotice({ operation: operationRecord(), state: baseState(true), realized: null }),
     ).toBe(operations.corporateActionNotNormalized);
     expect(
-      operationNotice({ operation: operationRecord(), state: baseState(false), realized: null }),
+      operationNotice({
+        operation: operationRecord(),
+        state: baseState(false, [heldLeg]),
+        realized: null,
+      }),
     ).toBeNull();
+    expect(
+      operationNotice({ operation: operationRecord(), state: baseState(false), realized: null }),
+    ).toBe(operations.corporateActionDissolved);
   });
 });
 

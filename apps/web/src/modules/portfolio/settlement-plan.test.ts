@@ -23,6 +23,9 @@ function split(exDate: string, factor: string): CorporateActionFactor {
   };
 }
 
+// A plan the events could not be applied to leaves its legs on the opening's basis.
+const asRecorded = (factors: CorporateActionFactor[]) => ({ openedAt, expiry, factors });
+
 function exerciseFill(overrides: Partial<Fill> = {}): Fill {
   return {
     ticker: underlying,
@@ -69,7 +72,7 @@ function plan(
   choices: LegChoice[],
   actions: CorporateActionFactor[] = noActions,
 ) {
-  const closing = closingQuantities(openedAt, expiry, actions, proposal);
+  const closing = closingQuantities(proposal, asRecorded(actions));
   if (!closing) throw new Error("expected closing quantities");
   return planSettlement(underlying, expiry, closing, proposal, choices);
 }
@@ -395,47 +398,34 @@ describe("closingQuantities (#282)", () => {
     });
   }
 
-  it("rebases an expired-worthless leg onto the broker basis at expiry, the count the dialog shows", () => {
-    const closing = closingQuantities(
-      openedAt,
-      expiry,
-      [split("2026-09-15", "0.5")],
-      [worthless(100)],
-    );
-    expect(closing?.get("PETR4C28")).toBe(200);
+  it("closes a leg already on today's basis at its own count", () => {
+    expect(closingQuantities([worthless(100)])?.get("PETR4C28")).toBe(100);
   });
 
   it("uses the engine's own delivered quantity for an exercised leg", () => {
-    const closing = closingQuantities(openedAt, expiry, noActions, [
+    const closing = closingQuantities([
       exercisedLeg({ fills: [exerciseFill({ quantity: 2 as never })] }),
     ]);
     expect(closing?.get("PETR4C28")).toBe(2);
   });
 
+  it("rebases a leg left on the opening's basis, the count the dialog shows", () => {
+    const closing = closingQuantities([worthless(100)], asRecorded([split("2026-09-15", "0.5")]));
+    expect(closing?.get("PETR4C28")).toBe(200);
+  });
+
   it("refuses a non-positive factor instead of treating it as a dissolved leg", () => {
-    expect(
-      closingQuantities(openedAt, expiry, [split("2026-09-15", "0")], [worthless(100)]),
-    ).toBeNull();
+    expect(closingQuantities([worthless(100)], asRecorded([split("2026-09-15", "0")]))).toBeNull();
   });
 
   it("refuses a factor that pushes the count past a safe integer instead of failing at the database", () => {
     expect(
-      closingQuantities(
-        openedAt,
-        expiry,
-        [split("2026-09-15", "0.000000000000001")],
-        [worthless(100)],
-      ),
+      closingQuantities([worthless(100)], asRecorded([split("2026-09-15", "0.000000000000001")])),
     ).toBeNull();
   });
 
   it("ignores a factor ex-dated after expiry, like the engine's option window", () => {
-    const closing = closingQuantities(
-      openedAt,
-      expiry,
-      [split("2026-10-20", "0.5")],
-      [worthless(100)],
-    );
+    const closing = closingQuantities([worthless(100)], asRecorded([split("2026-10-20", "0.5")]));
     expect(closing?.get("PETR4C28")).toBe(100);
   });
 });
@@ -510,7 +500,7 @@ describe("acceptProposal (docs/adr/0085 'Settlement')", () => {
 
   it("produces choices planSettlement accepts as they are", () => {
     const proposal = [exercisedLeg()];
-    const closing = closingQuantities(openedAt, expiry, noActions, proposal);
+    const closing = closingQuantities(proposal);
     if (!closing) throw new Error("expected closing quantities");
     const { choices } = acceptProposal(proposalOf(proposal), closing, {});
     expect(planSettlement(underlying, expiry, closing, proposal, choices).ok).toBe(true);

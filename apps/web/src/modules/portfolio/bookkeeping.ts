@@ -45,43 +45,49 @@ export function holdingKey(ticker: string, expiry: string | null): string {
   return `${ticker}|${expiry ?? ""}`;
 }
 
+export interface RunningHolding {
+  first: LedgerFill;
+  quantity: number;
+  averageCost: Decimal;
+}
+
+export function openRunningHolding(first: LedgerFill): RunningHolding {
+  return { first, quantity: 0, averageCost: new Decimal(0) };
+}
+
 // ADR-0021 "Average cost": moving average of the fills that opened the net
 // position; a reducing fill keeps the average, a fill that crosses zero
 // opens the opposite position at its own price.
-export function holdingsFromFills(fills: readonly LedgerFill[]): Holding[] {
-  const running = new Map<string, { fill: LedgerFill; quantity: number; averageCost: Decimal }>();
-  for (const fill of [...fills].sort(chronological)) {
-    const key = holdingKey(fill.ticker, fill.expiry);
-    const state = running.get(key) ?? { fill, quantity: 0, averageCost: new Decimal(0) };
-    const delta = signedQuantity(fill);
-    const price = new Decimal(fill.price);
-    const next = state.quantity + delta;
-    if (state.quantity === 0 || Math.sign(state.quantity) === Math.sign(delta)) {
-      state.averageCost = state.averageCost
-        .times(Math.abs(state.quantity))
-        .plus(price.times(Math.abs(delta)))
-        .dividedBy(Math.abs(next));
-    } else if (next !== 0 && Math.sign(next) !== Math.sign(state.quantity)) {
-      state.averageCost = price;
-    }
-    state.quantity = next;
-    if (next === 0) {
-      state.averageCost = new Decimal(0);
-    }
-    running.set(key, state);
+export function applyFill(state: RunningHolding, fill: LedgerFill): void {
+  const delta = signedQuantity(fill);
+  const price = new Decimal(fill.price);
+  const next = state.quantity + delta;
+  if (state.quantity === 0 || Math.sign(state.quantity) === Math.sign(delta)) {
+    state.averageCost = state.averageCost
+      .times(Math.abs(state.quantity))
+      .plus(price.times(Math.abs(delta)))
+      .dividedBy(Math.abs(next));
+  } else if (next !== 0 && Math.sign(next) !== Math.sign(state.quantity)) {
+    state.averageCost = price;
   }
+  state.quantity = next;
+  if (next === 0) {
+    state.averageCost = new Decimal(0);
+  }
+}
 
+export function holdingsOf(running: Iterable<RunningHolding>): Holding[] {
   const holdings: Holding[] = [];
-  for (const { fill, quantity, averageCost } of running.values()) {
+  for (const { first, quantity, averageCost } of running) {
     if (quantity === 0) {
       continue;
     }
     holdings.push({
-      ticker: fill.ticker,
-      assetClass: fill.assetClass,
-      expiry: fill.expiry,
+      ticker: first.ticker,
+      assetClass: first.assetClass,
+      expiry: first.expiry,
       position: {
-        ticker: fill.ticker,
+        ticker: first.ticker,
         quantity: signedQuantitySchema.parse(quantity),
         averageCost: decimalStringSchema.parse(
           averageCost.toDecimalPlaces(AVERAGE_COST_SCALE).toFixed(AVERAGE_COST_SCALE),
@@ -92,6 +98,17 @@ export function holdingsFromFills(fills: readonly LedgerFill[]): Holding[] {
   return holdings.sort((a, b) =>
     holdingKey(a.ticker, a.expiry).localeCompare(holdingKey(b.ticker, b.expiry)),
   );
+}
+
+export function holdingsFromFills(fills: readonly LedgerFill[]): Holding[] {
+  const running = new Map<string, RunningHolding>();
+  for (const fill of [...fills].sort(chronological)) {
+    const key = holdingKey(fill.ticker, fill.expiry);
+    const state = running.get(key) ?? openRunningHolding(fill);
+    applyFill(state, fill);
+    running.set(key, state);
+  }
+  return holdingsOf(running.values());
 }
 
 // Half-up, the engine's own rounding of price × quantity to centavos.
@@ -120,12 +137,12 @@ export type RightOf = (holding: Holding) => OptionRight | null;
 // An operation's legs are its own fills' net holdings (ADR-0021 item 4).
 // Returns null when an option holding has no known right: an operation is
 // only built from series the reference data knows.
-export function operationLegs(
-  fills: readonly LedgerFill[],
+export function legsOfHoldings(
+  holdings: readonly Holding[],
   rightOf: RightOf,
 ): OperationLeg[] | null {
   const legs: OperationLeg[] = [];
-  for (const holding of holdingsFromFills(fills)) {
+  for (const holding of holdings) {
     const right = holding.assetClass === "stock" ? null : rightOf(holding);
     if (holding.assetClass === "option" && right === null) {
       return null;
@@ -140,4 +157,11 @@ export function operationLegs(
     });
   }
   return legs;
+}
+
+export function operationLegs(
+  fills: readonly LedgerFill[],
+  rightOf: RightOf,
+): OperationLeg[] | null {
+  return legsOfHoldings(holdingsFromFills(fills), rightOf);
 }

@@ -92,7 +92,8 @@ function planFacts(rules: PlanRules | undefined): AnalysisFacts | null {
   return rules ? { summary: summaryParts(rules.summary), ...rulesFacts(rules) } : null;
 }
 
-// Stored legs stay on the opening's scale (ADR-0014 Q51), and after a split the name says so.
+// A held leg is on today's basis unless an event could not be applied, and then the name says it
+// is still on the opening's.
 function heldLegFacts(held: HeldOperation, leg: OperationLeg, adjusted: boolean): AnalysisFacts {
   const price = priceText(held.underlying, leg.entryPrice);
   const quantity = String(leg.quantity);
@@ -204,7 +205,13 @@ export const readOperationTool = defineTool({
         prices: priceListFacts(underlying, reading.prices),
         pricing: withoutPriceSource(operationPricingFacts(reading)),
         probabilityOfProfit: probabilityFact(reading),
-        ...(await kindFacts(operation, resolved, held?.atEntry.kind === "adjusted")),
+        ...(await kindFacts(
+          operation,
+          resolved,
+          operation.kind === "held_operation" &&
+            held?.atEntry.kind === "adjusted" &&
+            operation.held.basisAt === operation.held.openedAt,
+        )),
         ...(held
           ? {
               resultSoFar: held.unrealizedPnl === null ? null : formatBRL(held.unrealizedPnl),

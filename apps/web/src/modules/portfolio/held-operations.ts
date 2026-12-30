@@ -11,6 +11,7 @@ import { requireUser } from "@/modules/auth";
 import { corporateActionFactorsForUnderlying, tradingSessionForDate } from "@/modules/market-data";
 
 import { holdingKey } from "./bookkeeping";
+import { factorsVisibleAt } from "./corporate-action-basis";
 import {
   heldExpiry,
   planOperation,
@@ -28,6 +29,8 @@ export interface HeldOperation {
   underlying: Ticker;
   expiry: SessionDate | null;
   openedAt: SessionDate;
+  // The basis `legs` are counted on: what the engine is given as the opening (`OperationState`).
+  basisAt: SessionDate;
   legs: OperationLeg[];
   fillIds: string[];
   // Which ledger the operation sits in: a paper operation's decisions are scored like any other
@@ -93,6 +96,9 @@ async function planMyOpenOperations(
     seriesByHolding(db, [...fillsById.values()].flat()),
     corporateActionsByUnderlying(db, underlyingById.values()),
   ]);
+  const at = nowInstant();
+  const visible = factorsVisibleAt(corporateActions, at);
+  const today = todaySaoPauloDate(new Date(at));
   const byId = new Map(
     openOperations.map((operation) => {
       const own = fillsById.get(operation.id) ?? [];
@@ -102,7 +108,7 @@ async function planMyOpenOperations(
           underlying: operation.underlying,
           fillIds: own.map((fill) => fill.id),
           backdated: own.some((fill) => fill.source === "paper_backdated"),
-          plan: planOperation(own, series, corporateActions),
+          plan: planOperation(own, series, visible, today),
         },
       ];
     }),
@@ -134,6 +140,7 @@ export const getMyHeldOperation = cache(async (id: string): Promise<HeldOperatio
     underlying: state.underlying,
     expiry,
     openedAt: state.openedAt,
+    basisAt: state.basisAt,
     legs: state.legs,
     fillIds: planned.fillIds,
     portfolioKind: portfolio.kind,

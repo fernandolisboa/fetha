@@ -105,7 +105,7 @@ describe("realizedOperation", () => {
     expect(realizedFills).toEqual([]);
   });
 
-  it("#271 review round 1 item 6: normalizes a pre-split and a post-split held fill onto one basis before netting", () => {
+  it("puts held fills from both sides of a split on the decision's own basis", () => {
     const preSplit = fill({
       session: "2026-09-01",
       quantity: 100,
@@ -125,19 +125,19 @@ describe("realizedOperation", () => {
         }),
       ),
     );
+    expect(operation.openedAt).toBe("2026-09-10");
     expect(operation.legs).toEqual([
-      { role: "stock", side: "buy", ticker: "PETR4", quantity: 150, entryPrice: "62.000000" },
+      { role: "stock", side: "buy", ticker: "PETR4", quantity: 300, entryPrice: "31.000000" },
     ]);
   });
 
-  it("#271 review round 1 item 6: refuses rather than guess on a non-integer rebase", () => {
-    const preSplit = fill({ session: "2026-09-01", quantity: 101, price: "62" as DecimalString });
-    const postSplit = fill({ session: "2026-09-08", quantity: 100, price: "31" as DecimalString });
+  it("refuses rather than guess when an event cannot be applied", () => {
+    const held = fill({ session: "2026-09-01" });
     const result = realizedOperation(
       input({
-        fills: [preSplit, postSplit],
-        heldFillIds: new Set([preSplit.id, postSplit.id]),
-        corporateActions: [split("2026-09-05", "0.6666666667")],
+        fills: [held],
+        heldFillIds: new Set([held.id]),
+        corporateActions: [split("2026-09-05", "0")],
       }),
     );
     expect(result).toEqual({ ok: false, reason: "corporate_action_normalization_skipped" });
@@ -289,10 +289,10 @@ describe("realizedOperation", () => {
       ),
     );
     expect(operation.legs).toEqual([
-      { role: "call", side: "sell", ticker: CALL, quantity: 100, entryPrice: "2.000000" },
+      { role: "call", side: "sell", ticker: CALL, quantity: 200, entryPrice: "1.000000" },
     ]);
     expect(realizedFills).toEqual([
-      expect.objectContaining({ ticker: CALL, side: "buy", quantity: 100, price: "0" }),
+      expect.objectContaining({ ticker: CALL, side: "buy", quantity: 200, price: "0" }),
     ]);
     expect(settlementPending).toBe(false);
   });
@@ -582,5 +582,67 @@ describe("realizedOperation", () => {
         },
       ),
     );
+  });
+});
+
+describe("realizedOperation across a bonus (#564)", () => {
+  const held = (quantity: number, session = "2026-09-01") => fill({ quantity, session: session });
+  const sold = (quantity: number, session: string, price = "40") =>
+    fill({
+      side: "sell",
+      quantity,
+      session: session,
+      price: price as DecimalString,
+    });
+  const across = (opened: OperationFill[], later: OperationFill[], factor: string) =>
+    realizedOperation(
+      input({
+        fills: [...opened, ...later],
+        heldFillIds: new Set(opened.map((entry) => entry.id)),
+        corporateActions: [split("2026-09-15", factor)],
+      }),
+    );
+
+  it("moves the basis to the ex-date when the decision's own leaves a sale fractional", () => {
+    const { operation, realizedFills } = expectOk(
+      across([held(50)], [sold(51, "2026-09-20")], "0.97087379"),
+    );
+    expect(operation.openedAt).toBe("2026-09-15");
+    expect(operation.legs).toEqual([
+      { role: "stock", side: "buy", ticker: "PETR4", quantity: 51, entryPrice: "29.126214" },
+    ]);
+    expect(realizedFills).toEqual([expect.objectContaining({ quantity: 51, price: "40" })]);
+  });
+
+  it("applies the bonus to what two purchases held together", () => {
+    const { operation, realizedFills } = expectOk(
+      across([held(45), held(55, "2026-09-02")], [sold(110, "2026-09-20")], "0.90909091"),
+    );
+    expect(operation.openedAt).toBe("2026-09-01");
+    expect(operation.legs).toEqual([
+      { role: "stock", side: "buy", ticker: "PETR4", quantity: 100, entryPrice: "30.000000" },
+    ]);
+    expect(realizedFills).toEqual([expect.objectContaining({ quantity: 100, price: "40" })]);
+  });
+
+  it("refuses when no basis makes the sales on both sides of the event whole", () => {
+    const result = across(
+      [held(50)],
+      [sold(20, "2026-09-12"), sold(30, "2026-09-20")],
+      "0.97087379",
+    );
+    expect(result).toEqual({ ok: false, reason: "corporate_action_normalization_skipped" });
+  });
+
+  it("rebases the price of a sale made before the basis it is counted on", () => {
+    const { operation, realizedFills } = expectOk(
+      across([held(100)], [sold(50, "2026-09-12", "44"), sold(1, "2026-09-20")], "0.5"),
+    );
+    expect(operation.openedAt).toBe("2026-09-15");
+    expect(operation.legs[0]).toMatchObject({ quantity: 200, entryPrice: "15.000000" });
+    expect(realizedFills.map(({ quantity, price }) => ({ quantity, price }))).toEqual([
+      { quantity: 100, price: "22.00000000" },
+      { quantity: 1, price: "40" },
+    ]);
   });
 });

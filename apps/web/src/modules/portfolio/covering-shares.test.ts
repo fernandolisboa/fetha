@@ -10,8 +10,8 @@ import {
 } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
-import { holdingKey, holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { holdingKey, type LedgerFill } from "./bookkeeping";
+import { rollHoldings } from "./corporate-action-basis";
 import { coveringShares } from "./covering-shares";
 import { planOperation, type OperationState, type SeriesByHolding } from "./operation-plan";
 import { freeShares } from "./rebalance/engine-input";
@@ -79,7 +79,6 @@ function cover(
     operation: { openedAt: sessionDateSchema.parse("2026-09-01"), status },
     fills,
     state,
-    asOf: AS_OF,
     factors,
     expired: new Set(expired),
   });
@@ -91,7 +90,7 @@ function coverOf(
   status: Status = "open",
   expired: readonly SessionDate[] = [],
 ) {
-  const plan = planOperation(fills, series, new Map([[PETR4, factors]]));
+  const plan = planOperation(fills, series, new Map([[PETR4, factors]]), AS_OF);
   return cover(fills, plan.ok ? plan.state : null, factors, status, expired);
 }
 
@@ -102,19 +101,16 @@ function freeOf(
   status: Status = "open",
 ): number {
   const factors = factorsOf(factor);
-  const { fills, skippedHoldingKeys } = normalizeFillsForHoldingsBasis(
+  const { holdings, refused } = rollHoldings(
     [...operationFills, ...unassigned],
     AS_OF,
-    () => PETR4,
-    new Map([[PETR4, factors]]),
+    () => factors,
   );
-  const positions = holdingsFromFills(fills).map((holding) => ({
+  const positions = holdings.map((holding) => ({
     ticker: holding.ticker,
     assetClass: holding.assetClass,
     quantity: holding.position.quantity,
-    corporateActionNormalizationSkipped: skippedHoldingKeys.has(
-      holdingKey(holding.ticker, holding.expiry),
-    ),
+    corporateActionNormalizationSkipped: refused.has(holdingKey(holding.ticker, holding.expiry)),
   }));
   const free = freeShares(positions, [
     { underlying: PETR4, coveringShares: coverOf(operationFills, factors, status) },
@@ -148,9 +144,17 @@ describe("coveringShares and freeShares (#529)", () => {
     );
   });
 
-  it("counts the covering shares on today's basis, rounded up", () => {
+  it("counts the covering shares on today's basis", () => {
     expect(coverOf(coveredCall(100), factorsOf("0.5"))).toBe(200);
     expect(coverOf(coveredCall(100), factorsOf("0.90909091"))).toBe(110);
+  });
+
+  it("locks nothing over a fraction left by a bonus", () => {
+    expect(coverOf(coveredCall(105), factorsOf("0.90909091"))).toBe(115);
+    expect(freeOf(coveredCall(105), "0.90909091")).toBe(0);
+    expect(freeOf(coveredCall(105), "0.90909091", [fill("stock", "buy", 40, "2026-09-16")])).toBe(
+      40,
+    );
   });
 
   it("is unknown when the series is unknown and the operation mixes stock and options", () => {
@@ -161,7 +165,8 @@ describe("coveringShares and freeShares (#529)", () => {
 
   it("is unknown when a skipped adjustment leaves the options unproven beside stock", () => {
     const fills = [...coveredCall(100), fill("call", "buy", 100, "2026-09-16")];
-    expect(coverOf(fills, factorsOf("0.90909091"))).toBe("unknown");
+    expect(coverOf(fills, factorsOf("0"))).toBe("unknown");
+    expect(coverOf(coveredCall(100), factorsOf("0"))).toBe("unknown");
   });
 
   it("is zero for a skipped adjustment when the options alone are flat, or there is no stock", () => {
@@ -171,15 +176,9 @@ describe("coveringShares and freeShares (#529)", () => {
       fill("call", "buy", 100, "2026-09-02"),
       fill("stock", "sell", 100, "2026-09-16"),
     ];
-    expect(coverOf(flatOptions, factorsOf("0.90909091"))).toBe(0);
+    expect(coverOf(flatOptions, factorsOf("0"))).toBe(0);
     const bare = [fill("call", "buy", 100), fill("call", "sell", 100, "2026-09-16")];
-    expect(coverOf(bare, factorsOf("0.90909091"))).toBe(0);
-  });
-
-  it("is unknown when the factor to today is refused", () => {
-    const fills = coveredCall(100);
-    const plan = planOperation(fills, series);
-    expect(cover(fills, plan.ok ? plan.state : null, factorsOf("0"))).toBe("unknown");
+    expect(coverOf(bare, factorsOf("0"))).toBe(0);
   });
 
   // Both legs are undone at the pre-split count after the ex-date, grouped as closed before the
@@ -193,7 +192,8 @@ describe("coveringShares and freeShares (#529)", () => {
   it("frees nothing of a covered call stored closed before its split was recorded", () => {
     expect(freeOf(lateFactorCall(), "0.5", [], "closed")).toBe(0);
     expect(coverOf(lateFactorCall(), factorsOf("0.5"), "closed")).toBe(100);
-    expect(coverOf(lateFactorCall(), factorsOf("0.90909091"), "closed")).toBe("unknown");
+    expect(coverOf(lateFactorCall(), factorsOf("0.90909091"), "closed")).toBe(10);
+    expect(coverOf(lateFactorCall(), factorsOf("0"), "closed")).toBe("unknown");
   });
 
   it("frees a normally closed covered call, with or without a later split", () => {

@@ -154,7 +154,7 @@ export async function readHeldOperationNow(input: {
     underlying: held.underlying,
     legs: held.legs,
     expiry: held.expiry,
-    openedAt: held.openedAt,
+    openedAt: held.basisAt,
     strategyVersionId: null,
     rolledFrom: null,
   };
@@ -184,6 +184,6 @@ export async function readHeldOperationNow(input: {
     status: "ok",
     reading: priced.reading,
     unrealizedPnl: valuation && !marksMissing ? valuation.unrealizedPnl : null,
-    atEntry: await entryPayoff(overlay.view, at, operation, today),
+    atEntry: await entryPayoff(overlay.view, at, operation, today, held.basisAt !== held.openedAt),
   };
 }

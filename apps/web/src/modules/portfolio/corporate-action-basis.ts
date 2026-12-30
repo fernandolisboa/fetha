@@ -2,16 +2,26 @@ import Decimal from "decimal.js";
 import {
   decimalStringSchema,
   quantitySchema,
+  type DecimalString,
   type Instant,
   type SessionDate,
+  type Ticker,
 } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
 import { isAtOrBefore } from "@/lib/instant";
 
-import { holdingKey, type LedgerFill } from "./bookkeeping";
-
-const NORMALIZED_PRICE_SCALE = 8;
+import {
+  applyFill,
+  chronological,
+  holdingKey,
+  holdingsFromFills,
+  holdingsOf,
+  openRunningHolding,
+  type Holding,
+  type LedgerFill,
+  type RunningHolding,
+} from "./bookkeeping";
 
 // Mirrors packages/engine/src/internal/split-factor.ts's `splitFactorProduct` and
 // `rebaseQuantity` by value: the engine's interface is frozen (ADR-0013) and does not export
@@ -80,34 +90,6 @@ export function hasExDateBetween(
   return factors.some(({ exDate }) => exDate > openedAt && exDate <= through);
 }
 
-export interface NormalizeFillsResult<T extends LedgerFill> {
-  fills: T[];
-  // True when at least one fill's rebase was refused: a non-positive factor, or a rebased
-  // quantity that is not a whole, in-bounds share count. Every fill of the group is then returned
-  // unchanged, never partially or silently rounded, and the caller surfaces this so the user
-  // knows the position may not reflect the corporate action.
-  skipped: boolean;
-}
-
-// `null` when the rebased quantity is not a whole share count or falls outside `Quantity`'s
-// bounds (`packages/contracts`).
-function rebaseFill<T extends LedgerFill>(
-  fill: T,
-  factor: BasisFactor,
-  direction: "forward" | "backward",
-): T | null {
-  if (factor.value.eq(1)) return fill;
-  const rebased = rebaseByFactor(fill.quantity, factor, direction);
-  if (!rebased.quantity.isInteger()) return null;
-  const quantity = rebased.quantity.toNumber();
-  if (!quantitySchema.safeParse(quantity).success) return null;
-  return {
-    ...fill,
-    quantity,
-    price: decimalStringSchema.parse(rebased.price(fill.price).toFixed(NORMALIZED_PRICE_SCALE)),
-  };
-}
-
 // Recorded quantities compare only between fills with the same ex-dates behind them, so this
 // proves a flat position without trusting any factor's value.
 export function netsToZeroOnEachBasis(
@@ -125,99 +107,137 @@ export function netsToZeroOnEachBasis(
   return [...net.values()].every((quantity) => quantity === 0);
 }
 
-// #271: "each fill is recorded as the broker showed it on its own date." A fill dated after an
-// ex-date later than `openedAt` is already on the post-split basis; converting it back by the
-// inverse of the engine's own factor puts every fill of the group on one nominal basis before
-// netting, so the engine's own forward rebase at mark time reproduces the real, current quantity.
-// A non-positive factor, or a rebase that does not land on a whole, in-bounds share count for any
-// one fill, refuses the whole group (every fill returned unchanged), never partially applied.
-export function normalizeFillsForOperationBasis<T extends LedgerFill>(
-  fills: readonly T[],
-  openedAt: SessionDate,
+export interface Fraction {
+  ticker: Ticker;
+  exDate: SessionDate;
+  fraction: DecimalString;
+}
+
+export interface RolledHoldings {
+  holdings: Holding[];
+  // The `holdingKey` of each (ticker, expiry) group with an event that cannot be applied: a
+  // non-positive factor, or a count outside `Quantity`. Such a group is netted as recorded.
+  refused: ReadonlySet<string>;
+  // What long stock holdings left behind, one per event: B3 auctions it and pays cash.
+  fractions: Fraction[];
+}
+
+const FRACTION_SCALE = 4;
+
+interface Rolled {
+  state: RunningHolding;
+  fractions: Fraction[];
+}
+
+function applyExDate(
+  { state, fractions }: Rolled,
+  exDate: SessionDate,
   factors: readonly CorporateActionFactor[],
-): NormalizeFillsResult<T> {
-  if (factors.length === 0) {
-    return { fills: [...fills], skipped: false };
+): boolean {
+  if (state.quantity === 0) return true;
+  const factor = splitFactorProduct(factors, state.first.session, exDate);
+  if (!factor.ok) return false;
+  const rebased = rebaseByFactor(state.quantity, factor, "forward");
+  // Whole shares are delivered; the rest leaves the holding (#564).
+  const whole = rebased.quantity.trunc();
+  if (!whole.isZero() && !quantitySchema.safeParse(whole.abs().toNumber()).success) return false;
+  const rest = rebased.quantity.abs().sub(whole.abs());
+  if (state.first.assetClass === "stock" && state.quantity > 0 && rest.gte(MAX_SNAP)) {
+    fractions.push({
+      ticker: state.first.ticker,
+      exDate,
+      fraction: decimalStringSchema.parse(rest.toDecimalPlaces(FRACTION_SCALE).toString()),
+    });
   }
+  state.quantity = whole.toNumber();
+  state.averageCost = whole.isZero() ? new Decimal(0) : rebased.price(state.averageCost);
+  return true;
+}
 
-  const normalized: T[] = [];
+// `null` when one of the holding's events cannot be applied.
+function rollHolding(
+  fills: readonly LedgerFill[],
+  through: SessionDate,
+  factors: readonly CorporateActionFactor[],
+): Rolled | null {
+  const [first] = fills;
+  if (!first) return null;
+  // An option takes no event after its own expiry (ADR-0014 Q51).
+  const cap = first.expiry && first.expiry < through ? first.expiry : through;
+  const events = factors.filter(({ exDate }) => exDate > first.session && exDate <= cap);
+  const exDates = [...new Set(events.map(({ exDate }) => exDate))].sort();
+  const rolled: Rolled = { state: openRunningHolding(first), fractions: [] };
+  let next = 0;
+  const applyThrough = (session: SessionDate): boolean => {
+    for (let exDate = exDates[next]; exDate && exDate <= session; exDate = exDates[next]) {
+      const onThatDate = events.filter((factor) => factor.exDate === exDate);
+      if (!applyExDate(rolled, exDate, onThatDate)) return false;
+      next += 1;
+    }
+    return true;
+  };
   for (const fill of fills) {
-    const factorResult = splitFactorProduct(factors, openedAt, fill.session);
-    if (!factorResult.ok) {
-      return { fills: [...fills], skipped: true };
-    }
-    const rebased = rebaseFill(fill, factorResult, "backward");
-    if (!rebased) {
-      return { fills: [...fills], skipped: true };
-    }
-    normalized.push(rebased);
+    if (!applyThrough(fill.session)) return null;
+    applyFill(rolled.state, fill);
   }
-  return { fills: normalized, skipped: false };
+  return applyThrough(cap) ? rolled : null;
 }
 
-export interface NormalizeFillsForwardResult<T extends LedgerFill> {
-  fills: T[];
-  // The `holdingKey` of every (ticker, expiry) group whose rebase was refused, unchanged and
-  // surfaced the same way `NormalizeFillsResult.skipped` is for an operation.
-  skippedHoldingKeys: ReadonlySet<string>;
-}
-
-// #271 review round 1 item 3: a bare holding (ADR-0021 item 5's `Position[]`) has no operation
-// for the engine to forward-rebase at mark time — `markToMarket` takes `Position.quantity` and
-// `averageCost` as given. Each fill is normalized forward, straight to `asOf`, rather than
-// backward to the group's own earliest session: quantity ÷ factor, price × factor, factor over
-// `(fill.session, asOf]` — the same per-fill rebase `normalizeFillsForOperationBasis` uses, the
-// opposite direction, and a shared target instead of a shared origin.
-export function normalizeFillsForHoldingsBasis<T extends LedgerFill>(
+// ADR-0021 (#564): a split or bonus applies to what is held at the end of the last "com" session,
+// not to each purchase, so the fills are netted up to each ex-date and the total is rebased.
+export function rollHoldings<T extends LedgerFill>(
   fills: readonly T[],
-  asOf: SessionDate,
-  underlyingOf: (fill: T) => string | null,
-  corporateActionsByUnderlying: ReadonlyMap<string, readonly CorporateActionFactor[]>,
-): NormalizeFillsForwardResult<T> {
+  through: SessionDate,
+  factorsOf: (fill: T) => readonly CorporateActionFactor[],
+): RolledHoldings {
   const groups = new Map<string, T[]>();
-  for (const fill of fills) {
+  for (const fill of [...fills].sort(chronological)) {
     const key = holdingKey(fill.ticker, fill.expiry);
     const group = groups.get(key);
-    if (group) {
-      group.push(fill);
-    } else {
-      groups.set(key, [fill]);
-    }
+    if (group) group.push(fill);
+    else groups.set(key, [fill]);
   }
-
-  const normalized: T[] = [];
-  const skippedHoldingKeys = new Set<string>();
+  const running: RunningHolding[] = [];
+  const asRecorded: LedgerFill[] = [];
+  const refused = new Set<string>();
+  const fractions: Fraction[] = [];
   for (const [key, group] of groups) {
     const [first] = group;
-    const underlying = first ? underlyingOf(first) : null;
-    const factors = underlying ? (corporateActionsByUnderlying.get(underlying) ?? []) : [];
-    if (factors.length === 0) {
-      normalized.push(...group);
-      continue;
-    }
-    // Review round 2 item 4: an option holding never rebases forward past its own expiry, the
-    // same cap the engine itself applies (ADR-0014 Q51 windows an option leg at `openedAt` through
-    // its own expiry, never beyond); a stock holding (no expiry) has no such cap.
-    const through = first?.expiry && first.expiry < asOf ? first.expiry : asOf;
-    const rebasedGroup: T[] = [];
-    let skipped = false;
-    for (const fill of group) {
-      const factorResult = splitFactorProduct(factors, fill.session, through);
-      const rebased = factorResult.ok ? rebaseFill(fill, factorResult, "forward") : null;
-      if (!rebased) {
-        skipped = true;
-        break;
-      }
-      rebasedGroup.push(rebased);
-    }
-    if (skipped) {
-      skippedHoldingKeys.add(key);
-      normalized.push(...group);
+    if (!first) continue;
+    const rolled = rollHolding(group, through, factorsOf(first));
+    if (rolled) {
+      running.push(rolled.state);
+      fractions.push(...rolled.fractions);
     } else {
-      normalized.push(...rebasedGroup);
+      refused.add(key);
+      asRecorded.push(...group);
     }
   }
-  return { fills: normalized, skippedHoldingKeys };
+  const holdings = [...holdingsOf(running), ...holdingsFromFills(asRecorded)].sort((a, b) =>
+    holdingKey(a.ticker, a.expiry).localeCompare(holdingKey(b.ticker, b.expiry)),
+  );
+  return { holdings, refused, fractions };
+}
+
+// Each auction credit pays the oldest fraction of its ticker that was already ex by then. The
+// amount is never estimated: an unpaid fraction is only named.
+export function unpaidFractions(
+  fractions: readonly Fraction[],
+  credits: readonly { ticker: string; kind: string; creditedOn: SessionDate }[],
+): Fraction[] {
+  const unpaid = [...fractions].sort(
+    (a, b) => a.exDate.localeCompare(b.exDate) || a.ticker.localeCompare(b.ticker),
+  );
+  const auctions = credits
+    .filter((credit) => credit.kind === "fraction")
+    .sort((a, b) => a.creditedOn.localeCompare(b.creditedOn));
+  for (const auction of auctions) {
+    const paid = unpaid.findIndex(
+      (owed) => owed.ticker === auction.ticker && owed.exDate <= auction.creditedOn,
+    );
+    if (paid !== -1) unpaid.splice(paid, 1);
+  }
+  return unpaid;
 }
 
 // docs/adr/0092 "Point in time": a past mark reads only the factors the market knew at that

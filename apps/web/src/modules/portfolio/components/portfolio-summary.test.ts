@@ -20,6 +20,7 @@ function model(overrides: Record<string, unknown> = {}): PortfolioReadModel {
     fills: [],
     positions: [],
     distributions: [],
+    pendingFractions: [],
     ...overrides,
   } as unknown as PortfolioReadModel;
 }
@@ -98,6 +99,28 @@ describe("PortfolioSummary holdings counted at the recorded quantity (#505)", ()
   it("says nothing when every holding is adjusted", () => {
     const html = markup({ valuation, positions: [position("PETR4", false)] });
     expect(html).not.toContain(t.dashboard.equityNotAdjusted("PETR4").slice(0, 12));
+  });
+});
+
+describe("PortfolioSummary fractions awaiting auction (#564)", () => {
+  const pendingFractions = [{ ticker: "ITUB4", exDate: "2025-12-26", fraction: "0.5" }];
+  const list = "0,5 ITUB4 (26/12/2025)";
+
+  it("names each fraction equity leaves out and how its cash comes in", () => {
+    const html = markup({ pendingFractions });
+    expect(html).toContain(t.dashboard.pendingFractions(list));
+  });
+
+  it("says a simulated portfolio never receives it", () => {
+    const html = markup({
+      pendingFractions,
+      portfolio: { id: "portfolio-2", kind: "paper", archivedAt: null },
+    });
+    expect(html).toContain(t.dashboard.pendingFractionsPaper(list));
+  });
+
+  it("says nothing with no fraction pending", () => {
+    expect(markup()).not.toContain("leilão");
   });
 });
 

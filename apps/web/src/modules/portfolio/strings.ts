@@ -175,6 +175,10 @@ const en = {
     equityUnknown: "Equity could not be calculated. What is known is the cash.",
     equityExcludes:
       "Equity does not include expired holdings still to be settled or series unknown to the reference data.",
+    pendingFractions: (list: string) =>
+      `Equity does not include ${list}, left over from a split or bonus. B3 sells fractions at auction: once the money arrives, import the Movimentação export.`,
+    pendingFractionsPaper: (list: string) =>
+      `Equity does not include ${list}, left over from a split or bonus. In a simulated portfolio this amount does not enter cash.`,
     equityNotAdjusted: (tickers: string) =>
       `Equity counts ${tickers} at the recorded quantity: a split, reverse split or bonus could not be applied.`,
     valuationNotes: {
@@ -263,7 +267,9 @@ const en = {
       closedButStillOpen:
         "A corporate action recorded after the close changed this operation's quantities: by the recorded fills, a position is still open.",
       corporateActionNotNormalized:
-        "A split, reverse split or bonus affects this underlying, but the fill quantities could not be rebased to whole shares; figures below are shown as recorded.",
+        "A split, reverse split or bonus affects this underlying but could not be applied; figures below are shown as recorded.",
+      corporateActionDissolved:
+        "A corporate action left less than one unit of each leg of this operation, so there is nothing left to value.",
     },
     fills: {
       title: "Fills",
@@ -311,6 +317,7 @@ const en = {
         dividend: "Dividend",
         jcp: "JCP",
         income: "FII income",
+        fraction: "Fraction auction",
       },
     },
     importDialog: {
@@ -368,13 +375,13 @@ const en = {
     importCashDialog: {
       title: "Import proventos",
       description:
-        "The Movimentação export (.xlsx) from B3's investor area: dividends, JCP and FII income credited to your account. Re-importing the same file adds nothing twice.",
+        "The Movimentação export (.xlsx) from B3's investor area: dividends, JCP, FII income and fraction auctions credited to your account. Re-importing the same file adds nothing twice.",
       file: "Spreadsheet",
       submit: "Import",
       result: (inserted: number, already: number) =>
         `${String(inserted)} entries imported, ${String(already)} already imported.`,
       skipped: (debit: number, unsupported: number) =>
-        `Skipped: ${String(debit)} debit rows, ${String(unsupported)} rows that are not dividends, JCP or FII income.`,
+        `Skipped: ${String(debit)} debit rows, ${String(unsupported)} rows that are not dividends, JCP, FII income or fraction auctions.`,
       errors: {
         no_file: "Pick a spreadsheet to import.",
         too_large: "The file is larger than 1 MB; export a shorter period.",
@@ -633,7 +640,7 @@ const en = {
       mixed_underlyings: "Every leg must share the same underlying.",
       mixed_expiries: "Every option leg must share the same expiry.",
       fractional_exit:
-        "A corporate action between entry and exit leaves a fraction of a share to sell; adjust the quantity.",
+        "A corporate action between entry and exit leaves less than one unit of a leg to sell; adjust the quantity.",
       index_stock_leg: "A market index cannot be traded as a stock leg.",
       other: "Could not record this simulation with the current data.",
     },
@@ -958,6 +965,10 @@ const ptBR = {
     equityUnknown: "Não foi possível calcular o patrimônio. O que se sabe é o Caixa.",
     equityExcludes:
       "O patrimônio não inclui posições vencidas ainda não liquidadas nem séries fora dos dados de referência.",
+    pendingFractions: (list: string) =>
+      `O patrimônio não inclui ${list}, que sobrou de desdobramento, grupamento ou bonificação. A B3 vende as frações em leilão: quando o dinheiro cair, importe o extrato de Movimentação.`,
+    pendingFractionsPaper: (list: string) =>
+      `O patrimônio não inclui ${list}, que sobrou de desdobramento, grupamento ou bonificação. Numa carteira simulada esse valor não entra no caixa.`,
     equityNotAdjusted: (tickers: string) =>
       `O patrimônio conta ${tickers} pela quantidade registrada: um desdobramento, grupamento ou bonificação não pôde ser aplicado.`,
     valuationNotes: {
@@ -1047,7 +1058,9 @@ const ptBR = {
       closedButStillOpen:
         "Um evento societário registrado depois do encerramento mudou as quantidades desta operação: pelas execuções registradas, ainda há posição aberta.",
       corporateActionNotNormalized:
-        "Houve um desdobramento, grupamento ou bonificação neste ativo-objeto, mas as quantidades das execuções não puderam ser ajustadas para um número inteiro de ações; os valores abaixo aparecem como foram registrados.",
+        "Houve um desdobramento, grupamento ou bonificação neste ativo-objeto que não pôde ser aplicado; os valores abaixo aparecem como foram registrados.",
+      corporateActionDissolved:
+        "Um evento societário deixou menos de uma unidade em cada perna desta operação, então não há mais o que avaliar.",
     },
     fills: {
       title: "Execuções",
@@ -1096,6 +1109,7 @@ const ptBR = {
         dividend: "Dividendo",
         jcp: "JCP",
         income: "Rendimento de FII",
+        fraction: "Leilão de fração",
       },
     },
     importDialog: {
@@ -1157,13 +1171,13 @@ const ptBR = {
     importCashDialog: {
       title: "Importar proventos",
       description:
-        "O extrato de Movimentação (.xlsx) da Área do Investidor da B3: dividendos, JCP e rendimentos de FII creditados na sua conta. Importar o mesmo arquivo de novo não duplica nada.",
+        "O extrato de Movimentação (.xlsx) da Área do Investidor da B3: dividendos, JCP, rendimentos de FII e leilões de fração creditados na sua conta. Importar o mesmo arquivo de novo não duplica nada.",
       file: "Planilha",
       submit: "Importar",
       result: (inserted: number, already: number) =>
         `${String(inserted)} lançamentos importados, ${String(already)} já estavam importados.`,
       skipped: (debit: number, unsupported: number) =>
-        `Ignoradas: ${String(debit)} linhas de débito e ${String(unsupported)} linhas que não são dividendo, JCP ou rendimento de FII.`,
+        `Ignoradas: ${String(debit)} linhas de débito e ${String(unsupported)} linhas que não são dividendo, JCP, rendimento de FII ou leilão de fração.`,
       errors: {
         no_file: "Escolha uma planilha para importar.",
         too_large: "O arquivo passa de 1 MB; exporte um período menor.",
@@ -1428,7 +1442,7 @@ const ptBR = {
       mixed_underlyings: "Todas as pernas precisam ter o mesmo ativo-objeto.",
       mixed_expiries: "Todas as opções precisam ter o mesmo vencimento.",
       fractional_exit:
-        "Um evento corporativo entre a entrada e a saída deixaria fração de ação para vender; ajuste a quantidade.",
+        "Um evento corporativo entre a entrada e a saída deixaria menos de uma unidade de uma perna para vender; ajuste a quantidade.",
       index_stock_leg: "Um índice de mercado não pode ser negociado como perna de ação.",
       other: "Não foi possível registrar esta simulação com os dados atuais.",
     },

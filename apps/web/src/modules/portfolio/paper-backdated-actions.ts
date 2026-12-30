@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  decimalStringSchema,
   optionRightSchema,
   quantitySchema,
   sessionDateSchema,
@@ -31,7 +32,7 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 
-import { factorsVisibleAt, rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
+import { factorsVisibleAt, rollHoldings } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import { paperBookingSession, paperEntryWindow } from "./paper-entry";
 import { paperFillAt } from "./paper-costs";
@@ -247,10 +248,9 @@ async function priceAtSession(
 
 const opposite = (side: FillSide): FillSide => (side === "buy" ? "sell" : "buy");
 
-// The exit closes what the entry became by `exit`: each leg's quantity ÷ the factors ex-dated in
-// (entry, exit] and visible at the exit's close, the engine's own rebase (ADR-0014 Q51) and the
-// one `normalizeFillsForHoldingsBasis` applies, option legs included. Null when a leg would not
-// land on a whole, in-bounds count.
+// The exit closes what the entry became by `exit`: each leg rolled from the entry across the
+// events visible at the exit's close, as the portfolio reads it (`rollHoldings`). Null when an
+// event cannot be applied or leaves nothing of a leg.
 async function exitLegs(
   db: Database,
   instruments: Instruments,
@@ -262,14 +262,21 @@ async function exitLegs(
       await corporateActionsByUnderlying(db, [instruments.underlying]),
       exit.close,
     ).get(instruments.underlying) ?? [];
-  const product = splitFactorProduct(factors, entry, exit.date);
-  if (!product.ok) return null;
   const legs: BackdatedLeg[] = [];
-  for (const leg of instruments.legs) {
-    const { quantity } = rebaseByFactor(leg.quantity, product, "forward");
-    const parsed = quantity.isInteger() ? quantitySchema.safeParse(quantity.toNumber()) : null;
-    if (!parsed?.success) return null;
-    legs.push({ ...leg, quantity: parsed.data });
+  for (const [seq, leg] of instruments.legs.entries()) {
+    const bought = {
+      ...leg,
+      side: "buy" as const,
+      price: decimalStringSchema.parse("0"),
+      session: entry,
+      seq,
+      expiry: leg.assetClass === "option" ? instruments.expiry : null,
+      costsCentavos: 0,
+    };
+    const { holdings, refused } = rollHoldings([bought], exit.date, () => factors);
+    const [holding] = holdings;
+    if (refused.size > 0 || !holding) return null;
+    legs.push({ ...leg, quantity: quantitySchema.parse(holding.position.quantity) });
   }
   return legs;
 }

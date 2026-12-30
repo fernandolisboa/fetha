@@ -26,6 +26,8 @@ export async function entryPayoff(
   at: Instant,
   operation: Operation,
   today: SessionDate,
+  // The legs were rolled across a split or bonus (`OperationState.basisAt`).
+  rolled: boolean,
 ): Promise<EntryPayoff> {
   if (adjustedSinceOpening(view, operation, today)) return { kind: "adjusted" };
   const priced = await engine.priceOperation({
@@ -39,5 +41,13 @@ export async function entryPayoff(
       price: leg.entryPrice,
     })),
   });
-  return priced.ok ? { kind: "priced", pricing: priced.value } : { kind: "unpriced" };
+  if (!priced.ok) return { kind: "unpriced" };
+  // Until B3 lists the re-struck series, the engine keeps the old strike and says so: against
+  // rolled entry prices that chart would be wrong.
+  const strikeOnOldBasis =
+    rolled &&
+    [priced.value, ...priced.value.legs].some(({ notes }) =>
+      notes.some((note) => note.code === "option_strike_unadjusted_across_corporate_action"),
+    );
+  return strikeOnOldBasis ? { kind: "adjusted" } : { kind: "priced", pricing: priced.value };
 }

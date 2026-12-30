@@ -65,29 +65,39 @@ function stockSide(role: "call" | "put", side: FillSide): FillSide {
   return side === "buy" ? longSide : opposite(longSide);
 }
 
+// Set when the plan could not apply an event and left the legs on the opening's basis.
+export interface LegsAsRecorded {
+  openedAt: SessionDate;
+  expiry: SessionDate;
+  factors: readonly CorporateActionFactor[];
+}
+
 // #282: the one count each option leg closes at, shared by `planSettlement` (the fill it writes),
 // the settlement dialog (the quantity it shows) and `confirmSettlementAction` (the quantity it
 // checks), so the user confirms exactly what the ledger stores. Every stored fill is read back
 // as "the broker showed it on its own date" (ADR-0021 item 1), so the closing fill is written on
-// the broker basis at expiry: the engine's own rebased fill when there is one, otherwise
-// `leg.quantity ÷ F` over `(openedAt, expiry]` (the window the engine caps an option leg at).
-// Only a leg the rebase dissolves below one effective unit falls back to the nominal count, since
-// no broker-basis count smaller than one share exists. A non-positive factor, or one that pushes
-// the count outside `Quantity`'s bounds, is corrupt data and refused rather than written.
+// the broker basis at expiry: the engine's own delivered fill when there is one, otherwise the
+// leg's count, which the plan already rolled to that basis. Legs left as recorded are rebased
+// here over `(openedAt, expiry]`, the window the engine caps an option leg at; only one dissolved
+// below one unit falls back to the recorded count. A non-positive factor, or a count outside
+// `Quantity`'s bounds, is corrupt data and refused rather than written.
 export function closingQuantities(
-  openedAt: SessionDate,
-  expiry: SessionDate,
-  corporateActions: readonly CorporateActionFactor[],
   proposal: readonly LegSettlement[],
+  asRecorded: LegsAsRecorded | null = null,
 ): ReadonlyMap<Ticker, number> | null {
-  const factor = splitFactorProduct(corporateActions, openedAt, expiry);
-  if (!factor.ok) return null;
+  const factor = asRecorded
+    ? splitFactorProduct(asRecorded.factors, asRecorded.openedAt, asRecorded.expiry)
+    : null;
+  if (factor && !factor.ok) return null;
   const quantities = new Map<Ticker, number>();
   for (const settlement of proposal) {
     if (settlement.leg.role === "stock") continue;
-    const delivered = settlement.fills[0]?.quantity;
-    const rebased = rebaseByFactor(settlement.leg.quantity, factor, "forward").quantity.floor();
-    const quantity = delivered ?? (rebased.gte(1) ? rebased.toNumber() : settlement.leg.quantity);
+    const delivered: number | undefined = settlement.fills[0]?.quantity;
+    let quantity: number = delivered ?? settlement.leg.quantity;
+    if (factor && delivered === undefined) {
+      const rebased = rebaseByFactor(settlement.leg.quantity, factor, "forward").quantity.floor();
+      if (rebased.gte(1)) quantity = rebased.toNumber();
+    }
     if (!quantitySchema.safeParse(quantity).success) return null;
     quantities.set(settlement.leg.ticker, quantity);
   }

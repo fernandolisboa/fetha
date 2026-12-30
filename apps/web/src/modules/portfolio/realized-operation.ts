@@ -16,10 +16,16 @@ import type {
   Side,
 } from "@fetha/engine";
 
-import { chronological, operationLegs, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForOperationBasis } from "./corporate-action-basis";
+import { chronological, legsOfHoldings, type LedgerFill, type RightOf } from "./bookkeeping";
+import {
+  hasExDateBetween,
+  rebaseByFactor,
+  rollHoldings,
+  splitFactorProduct,
+} from "./corporate-action-basis";
 
 const ENTRY_PRICE_SCALE = 6;
+const REBASED_PRICE_SCALE = 8;
 
 export interface OperationFill extends LedgerFill {
   id: string;
@@ -63,6 +69,78 @@ function legKey(ticker: string, side: Side): string {
   return `${ticker}|${side}`;
 }
 
+interface LaterFill {
+  fill: OperationFill;
+  at: Instant;
+}
+
+interface Basis {
+  session: SessionDate;
+  heldLegs: OperationLeg[];
+  later: LaterFill[];
+}
+
+// A fill counted on the basis at `basis`: back across the events between it and a later fill,
+// forward across those between an earlier fill and it. An option takes none after its expiry.
+function onBasis(
+  { fill, at }: LaterFill,
+  basis: SessionDate,
+  factors: readonly CorporateActionFactor[],
+): LaterFill | null {
+  const earlier = fill.session < basis;
+  const [from, to] = earlier ? [fill.session, basis] : [basis, fill.session];
+  const through = fill.expiry && fill.expiry < to ? fill.expiry : to;
+  if (!hasExDateBetween(factors, from, through)) return { fill, at };
+  const factor = splitFactorProduct(factors, from, through);
+  if (!factor.ok) return null;
+  const rebased = rebaseByFactor(fill.quantity, factor, earlier ? "forward" : "backward");
+  const quantity = quantitySchema.safeParse(rebased.quantity.toNumber());
+  if (!rebased.quantity.isInteger() || !quantity.success) return null;
+  return {
+    at,
+    fill: {
+      ...fill,
+      quantity: quantity.data,
+      price: decimalStringSchema.parse(rebased.price(fill.price).toFixed(REBASED_PRICE_SCALE)),
+    },
+  };
+}
+
+type BasisResult = { ok: true; basis: Basis } | { ok: false; reason: RealizedOperationRefusal };
+
+// ADR-0022 item 4 (#564): the legs and the realized quantities share one basis, the decision
+// date's, or the first later ex-date's on which every later fill is a whole count.
+function sharedBasis(
+  input: RealizedOperationInput,
+  held: readonly OperationFill[],
+  later: readonly LaterFill[],
+): BasisResult {
+  const rightOf: RightOf = (holding) =>
+    holding.assetClass === "option" ? input.rightOf(holding.ticker, holding.expiry) : null;
+  const hasOption = [...held, ...later.map(({ fill }) => fill)].some(
+    (fill) => fill.assetClass === "option",
+  );
+  const last =
+    hasOption && input.expiry && input.expiry < input.horizonDate
+      ? input.expiry
+      : input.horizonDate;
+  const exDates = input.corporateActions
+    .map(({ exDate }) => exDate)
+    .filter((exDate) => exDate > input.decisionDate && exDate <= last);
+  for (const session of [input.decisionDate, ...[...new Set(exDates)].sort()]) {
+    const rolled = rollHoldings(held, session, () => input.corporateActions);
+    if (rolled.refused.size > 0) break;
+    const heldLegs = legsOfHoldings(rolled.holdings, rightOf);
+    if (heldLegs === null) return { ok: false, reason: "unknown_series" };
+    if (heldLegs.length === 0) return { ok: false, reason: "no_position_at_decision" };
+    const counted = later.map((entry) => onBasis(entry, session, input.corporateActions));
+    if (counted.every((entry) => entry !== null)) {
+      return { ok: true, basis: { session, heldLegs, later: counted } };
+    }
+  }
+  return { ok: false, reason: "corporate_action_normalization_skipped" };
+}
+
 // ADR-0022 item 4: the position a held-operation decision was taken on, and
 // every fill of that operation between the decision and the horizon close.
 // A fill the user saw in the operation when deciding is part of the
@@ -74,25 +152,11 @@ function legKey(ticker: string, side: Side): string {
 // weighted average price, which leaves the P&L unchanged because the P&L
 // of a leg is linear in its fills.
 export function realizedOperation(input: RealizedOperationInput): RealizedOperationResult {
-  // #271 review round 1 item 6: route the held operation's own fills through the same
-  // "each fill is recorded as the broker showed it on its own date" normalization every other
-  // path that nets fills into legs already uses (ADR-0021), closing the gap that ADR named as a
-  // known follow-up. Refuse rather than guess, the same conservative choice ADR-0021 item 2 makes
-  // for every other caller.
-  const normalizedInput = normalizeFillsForOperationBasis(
-    input.fills,
-    input.openedAt,
-    input.corporateActions,
-  );
-  if (normalizedInput.skipped) {
-    return { ok: false, reason: "corporate_action_normalization_skipped" };
-  }
-  const normalizedFills = normalizedInput.fills;
   const recordedPriceById = new Map(input.fills.map((fill) => [fill.id, fill.price]));
 
   const held: OperationFill[] = [];
-  const later: { fill: OperationFill; at: Instant }[] = [];
-  for (const fill of [...normalizedFills].sort(chronological)) {
+  const after: LaterFill[] = [];
+  for (const fill of [...input.fills].sort(chronological)) {
     if (input.heldFillIds.has(fill.id) || fill.session < input.decisionDate) {
       held.push(fill);
       continue;
@@ -104,19 +168,13 @@ export function realizedOperation(input: RealizedOperationInput): RealizedOperat
     if (new Date(closesAt) <= new Date(input.decidedAt)) {
       held.push(fill);
     } else if (new Date(closesAt) <= new Date(input.horizonClose)) {
-      later.push({ fill, at: closesAt });
+      after.push({ fill, at: closesAt });
     }
   }
 
-  const heldLegs = operationLegs(held, (holding) =>
-    holding.assetClass === "option" ? input.rightOf(holding.ticker, holding.expiry) : null,
-  );
-  if (heldLegs === null) {
-    return { ok: false, reason: "unknown_series" };
-  }
-  if (heldLegs.length === 0) {
-    return { ok: false, reason: "no_position_at_decision" };
-  }
+  const shared = sharedBasis(input, held, after);
+  if (!shared.ok) return shared;
+  const { session: basis, heldLegs, later } = shared.basis;
 
   const legs = new Map<string, LegState>();
   const net = new Map<string, number>();
@@ -145,16 +203,15 @@ export function realizedOperation(input: RealizedOperationInput): RealizedOperat
         ? Math.min(Math.abs(position), fill.quantity)
         : 0;
     if (closing > 0) {
-      // The engine's own score (packages/engine/src/score.ts computeOperationPnl) computes
-      // fill.price − entryPrice×F against a nominal entryPrice and the live-session price exactly
-      // as the fill happened: rebasing this price back to the operation's nominal basis as well
-      // would double-count the factor and score a result F times too large (review round 2 item
-      // 2). Only the quantity is nominal here; the price stays the broker-recorded one.
+      // The engine's score computes fill.price − entryPrice×F, F over (openedAt, fill.session]:
+      // for a fill on or after the basis the recorded price is the one to give it, and rebasing
+      // it too would count the factor twice. A fill before the basis has no F to carry it
+      // there, so its price is rebased here.
       realizedFills.push({
         ticker: fill.ticker,
         side: fill.side,
         quantity: quantitySchema.parse(closing),
-        price: recordedPriceById.get(fill.id) ?? fill.price,
+        price: fill.session < basis ? fill.price : (recordedPriceById.get(fill.id) ?? fill.price),
         session: fill.session,
         at,
         costs: centavosSchema.parse(
@@ -214,7 +271,9 @@ export function realizedOperation(input: RealizedOperationInput): RealizedOperat
       underlying: input.underlying,
       legs: operationLegsOut,
       expiry: hasOptionLeg ? input.expiry : null,
-      openedAt: input.openedAt,
+      openedAt: hasExDateBetween(input.corporateActions, input.openedAt, basis)
+        ? basis
+        : input.openedAt,
       strategyVersionId: null,
       rolledFrom: null,
     },

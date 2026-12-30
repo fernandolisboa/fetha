@@ -3,8 +3,8 @@ import type { SessionDate } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 import type { CashDistributionKind, CashDistributionRecord } from "@/modules/market-data";
 
-import { holdingKey, holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { holdingKey, type LedgerFill } from "./bookkeeping";
+import { rollHoldings } from "./corporate-action-basis";
 
 export interface PaperDistributionCredit {
   ticker: string;
@@ -31,7 +31,7 @@ function netCentavos(kind: CashDistributionKind, grossAmount: number): number {
 
 // docs/adr/0091 "Paper portfolios: derived, never stored": for each distribution of a ticker a
 // paper portfolio holds, the position at the end of its last "com" session (fills on or before
-// that session, split-adjusted forward to it like every other holding, ADR-0052 /
+// that session, rolled to it like every other holding, ADR-0052 /
 // corporate-action-basis) times the amount, credited on `paymentDate` once that date is on or
 // before `today`. A fill dated after the "com" session never changes the credit (no look-ahead),
 // since it is excluded from the position before the position is even computed. A short or zero
@@ -60,19 +60,17 @@ export function creditPaperDistributions(
       continue;
     }
     const factors = corporateActionsByTicker.get(distribution.ticker) ?? [];
-    const { fills: rebased, skippedHoldingKeys } = normalizeFillsForHoldingsBasis(
+    const { holdings, refused } = rollHoldings(
       heldThrough,
       distribution.lastComSession,
-      () => distribution.ticker,
-      new Map([[distribution.ticker, factors]]),
+      () => factors,
     );
-    // A refused rebase (non-positive factor, or a fractional share) means the position at the com
-    // session is not known on the split-adjusted basis every other holding uses: crediting the
-    // unadjusted quantity would be wrong, so this distribution is skipped rather than guessed.
-    if (skippedHoldingKeys.has(holdingKey(distribution.ticker, null))) {
+    // An event that cannot be applied leaves the position at the com session unknown: crediting
+    // the unadjusted quantity would be a guess, so this distribution is skipped.
+    if (refused.has(holdingKey(distribution.ticker, null))) {
       continue;
     }
-    const [holding] = holdingsFromFills(rebased);
+    const [holding] = holdings;
     const quantity = holding?.position.quantity ?? 0;
     if (quantity <= 0) {
       continue;

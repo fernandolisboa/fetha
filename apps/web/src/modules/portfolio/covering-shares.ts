@@ -1,13 +1,8 @@
-import Decimal from "decimal.js";
 import type { SessionDate } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
 import type { LedgerFill } from "./bookkeeping";
-import {
-  netsToZeroOnEachBasis,
-  rebaseByFactor,
-  splitFactorProduct,
-} from "./corporate-action-basis";
+import { netsToZeroOnEachBasis } from "./corporate-action-basis";
 import type { OperationState } from "./operation-plan";
 import type { OperationRecord } from "./portfolio-repository";
 
@@ -17,7 +12,6 @@ export interface CoverInput {
   operation: Pick<OperationRecord, "openedAt" | "status">;
   fills: readonly LedgerFill[];
   state: OperationState | null;
-  asOf: SessionDate;
   factors: readonly CorporateActionFactor[];
   expired: ReadonlySet<SessionDate>;
 }
@@ -26,7 +20,6 @@ export function coveringShares({
   operation,
   fills,
   state,
-  asOf,
   factors,
   expired,
 }: CoverInput): CoveringShares {
@@ -45,13 +38,11 @@ export function coveringShares({
   }
   if (!state.legs.some((leg) => leg.role !== "stock")) return 0;
 
-  const factor = splitFactorProduct(factors, state.openedAt, asOf);
-  if (!factor.ok) return "unknown";
-  let nominal = new Decimal(0);
+  let shares = 0;
   for (const leg of state.legs) {
     if (leg.role !== "stock") continue;
-    nominal = leg.side === "buy" ? nominal.add(leg.quantity) : nominal.sub(leg.quantity);
+    const quantity: number = leg.quantity;
+    shares += leg.side === "buy" ? quantity : -quantity;
   }
-  // A covering share must never come out free.
-  return rebaseByFactor(nominal, factor, "forward").quantity.ceil().toNumber();
+  return shares;
 }
