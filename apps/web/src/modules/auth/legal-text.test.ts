@@ -62,6 +62,10 @@ const policyPhraseByTable: Record<string, { en: string; ptBR: string }> = {
   decision_scores: { en: "decision scores", ptBR: "pontuações de decisões" },
   decisions: { en: "your decisions with their theses", ptBR: "suas decisões, com as teses" },
   evaluations: { en: "strategy evaluations", ptBR: "avaliações de estratégias" },
+  fill_import_links: {
+    en: "a code computed from its data",
+    ptBR: "um código calculado a partir dos dados dela",
+  },
   fills: { en: "the fills you enter by hand", ptBR: "as execuções lançadas manualmente" },
   forex_backfill_state: {
     en: "the prices and trading conditions fetched",

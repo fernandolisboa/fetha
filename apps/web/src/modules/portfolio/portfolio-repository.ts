@@ -290,21 +290,6 @@ export class PortfolioRepository extends UserScopedRepository {
     }
   }
 
-  async deleteUnassignedFill(id: string): Promise<WriteResult> {
-    const deleted = await this.db
-      .delete(fills)
-      .where(
-        and(
-          eq(fills.id, id),
-          eq(fills.userId, this.userId),
-          eq(fills.portfolioId, this.portfolioId),
-          isNull(fills.operationId),
-        ),
-      )
-      .returning({ id: fills.id });
-    return deleted.length === 1 ? { ok: true } : { ok: false, reason: "not_found" };
-  }
-
   // Assigns unassigned fills to a new operation (operationId null) or to an
   // open one, re-planning the operation from its whole fill set under row
   // locks so a concurrent grouping cannot take the same fill twice.

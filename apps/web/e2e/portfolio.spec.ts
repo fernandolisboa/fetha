@@ -256,6 +256,66 @@ test("reopens a closed operation and corrects a price typed wrong", async ({
   await expect(result).toContainText(/R\$\s400,00/);
 });
 
+test("a trade typed by hand is asked about on import and counted once", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/carteira");
+
+  await page.getByRole("button", { name: "Registrar execução" }).click();
+  const record = page.getByRole("dialog");
+  await record.getByLabel("Ativo").fill("PETR4");
+  await record.getByLabel("Quantidade").fill("100");
+  await record.getByLabel("Preço").fill("30,50");
+  await record.getByLabel("Data").fill("2026-09-15");
+  await record.getByLabel("Custos (R$)").fill("4,90");
+  await record.getByRole("button", { name: "Registrar execução" }).click();
+  await expect(record).not.toBeVisible();
+
+  await chooseFromPortfolioMenu(page, "Importar planilha da B3");
+  const importDialog = page.getByRole("dialog");
+  await importDialog.getByLabel("Planilha").setInputFiles(fixture);
+  await importDialog.getByRole("button", { name: "Importar" }).click();
+
+  const heading = importDialog.getByRole("heading", {
+    name: "1 execução do arquivo parece já estar na carteira",
+  });
+  await expect(heading).toBeFocused();
+  await expect(importDialog).toContainText("custos de R$");
+  await expect(importDialog.getByRole("checkbox", { name: /^É a mesma execução/ })).toBeChecked();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sideways = await importDialog.evaluate(
+    (element) => element.scrollWidth - element.clientWidth,
+  );
+  expect(sideways).toBe(0);
+
+  await importDialog.getByRole("button", { name: "Importar", exact: true }).click();
+  await expect(importDialog.getByText(/5 execuções importadas, 0 já estavam/)).toBeVisible();
+  await expect(importDialog.getByText(/1 linha confirmada como execução/)).toBeVisible();
+
+  await expect(
+    importDialog.getByText("Ignoradas: 1 linha de exercício (confirme-a na liquidação pendente)"),
+  ).toBeVisible();
+  await expect(
+    importDialog.getByRole("button", { name: "Importar", exact: true }),
+  ).not.toBeVisible();
+  await importDialog.getByRole("button", { name: "Concluir" }).click();
+  await expect(importDialog).not.toBeVisible();
+
+  await chooseFromPortfolioMenu(page, "Importar planilha da B3");
+  await importDialog.getByLabel("Planilha").setInputFiles(fixture);
+  await importDialog.getByRole("button", { name: "Importar" }).click();
+  await expect(importDialog.getByText(/0 execuções importadas, 6 já estavam/)).toBeVisible();
+  await importDialog.getByRole("button", { name: "Concluir" }).click();
+
+  await expect(
+    page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }),
+  ).toHaveCount(1);
+});
+
 test("a pending operation takes a fill, and a settlement dialog open before it is refused", async ({
   page,
   context,

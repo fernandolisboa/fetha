@@ -283,6 +283,8 @@ describe("importFillsAction", () => {
       status: "ok",
       inserted: 6,
       alreadyImported: 0,
+      matched: 0,
+      deleted: [],
       skipped: { exercise: 1, unsupported_market: 1, index_stock_leg: 0 },
     });
     expect(await importFillsAction(form)).toMatchObject({
@@ -332,6 +334,8 @@ describe("importFillsAction", () => {
       status: "ok",
       inserted: 0,
       alreadyImported: 0,
+      matched: 0,
+      deleted: [],
       skipped: { exercise: 0, unsupported_market: 0, index_stock_leg: 1 },
     });
   });

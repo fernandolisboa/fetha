@@ -24,6 +24,7 @@ import {
 import {
   cashEntries,
   contemplatedOperations,
+  fillImportLinks,
   fills,
   operations,
   portfolios,
@@ -400,6 +401,14 @@ export async function seedUserFootprint(
     source: "manual",
     operationId: operation.id,
   });
+  const [typedFill] = await db
+    .select({ id: fills.id })
+    .from(fills)
+    .where(eq(fills.operationId, operation.id));
+  await db.insert(fillImportLinks).values([
+    { userId, importKey: `footprint-linked-${userId}`, fillId: typedFill?.id ?? null },
+    { userId, importKey: `footprint-deleted-${userId}`, fillId: null },
+  ]);
   await db.insert(cashEntries).values({
     userId,
     portfolioId: portfolio.id,

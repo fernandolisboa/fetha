@@ -12,6 +12,7 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
+import { FillDeletionRepository } from "./fill-deletion-repository";
 import { ledgerBasis } from "./operation-correction";
 import {
   heldTickersOfAnyUser,
@@ -201,10 +202,8 @@ describe("PortfolioRepository isolation", () => {
     expect((await repositoryB.listFills()).map((fill) => fill.id)).toEqual([bOwn.id]);
     expect(await repositoryB.listOperations()).toEqual([]);
 
-    expect(await repositoryB.deleteUnassignedFill(aLoose.id)).toEqual({
-      ok: false,
-      reason: "not_found",
-    });
+    const deletionB = new FillDeletionRepository(db, b, await realPortfolio(db, b));
+    expect(await deletionB.deleteUnassigned(aLoose.id)).toBe(false);
     expect(await repositoryB.group(null, [aLoose.id], openPlan)).toEqual({
       ok: false,
       reason: "fills_unavailable",
