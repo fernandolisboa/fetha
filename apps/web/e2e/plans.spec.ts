@@ -499,7 +499,7 @@ test("a suggestion over the risk limit says by how much and what to do next", as
     page.getByRole("heading", { name: "Esse plano não cabe no seu limite de risco" }),
   ).toBeVisible();
   await expect(page.getByText("R$ 2,00", { exact: true })).toBeVisible();
-  await expect(page.getByText("Um lote arrisca", { exact: true })).toBeVisible();
+  await expect(page.getByText("Perda máxima de um lote", { exact: true })).toBeVisible();
   await expect(page.getByText("Perda máxima por operação", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Mudar o limite" })).toHaveAttribute(
     "href",

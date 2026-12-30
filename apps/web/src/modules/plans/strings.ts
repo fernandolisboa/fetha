@@ -130,7 +130,7 @@ const en = {
     backToSuggestion: "Back to the suggestion",
     refusal: {
       limit: "Max loss per operation",
-      oneLot: "One lot risks",
+      oneLot: "Max loss of one lot",
       changeLimit: "Change the limit",
       openBuilder: "Open in the builder",
     },
@@ -345,7 +345,7 @@ const ptBR = {
     backToSuggestion: "Voltar para a sugestão",
     refusal: {
       limit: "Perda máxima por operação",
-      oneLot: "Um lote arrisca",
+      oneLot: "Perda máxima de um lote",
       changeLimit: "Mudar o limite",
       openBuilder: "Abrir no montador",
     },
