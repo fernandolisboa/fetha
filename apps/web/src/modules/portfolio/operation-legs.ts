@@ -28,10 +28,15 @@ export function legSeriesOf(
 // `state.legs` stay on the opening's basis (ADR-0014 Q51); this is what the user holds today,
 // counted as the engine counts it. An option leg takes no event after its own expiry.
 export function legsOnTodaysBasis(
-  state: Pick<OperationState, "legs" | "openedAt" | "expiry">,
+  state: Pick<
+    OperationState,
+    "legs" | "openedAt" | "expiry" | "corporateActionNormalizationSkipped"
+  >,
   visibleFactors: readonly CorporateActionFactor[],
   today: SessionDate,
 ): OperationLeg[] {
+  // Fills from before and after the event are netted as recorded then, so no single basis fits.
+  if (state.corporateActionNormalizationSkipped) return state.legs;
   return state.legs.map((leg) => {
     const through =
       leg.role !== "stock" && state.expiry && state.expiry < today ? state.expiry : today;

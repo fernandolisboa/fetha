@@ -15,8 +15,8 @@ const NORMALIZED_PRICE_SCALE = 8;
 
 // Mirrors packages/engine/src/internal/split-factor.ts's `splitFactorProduct` and
 // `rebaseQuantity` by value: the engine's interface is frozen (ADR-0013) and does not export
-// them, so the portfolio edge keeps its own copy rather than reaching into engine internals (CLAUDE.md "never depend on
-// engine internals from outside the package").
+// them, so the portfolio edge keeps its own copy rather than reaching into engine internals
+// (CLAUDE.md "never depend on engine internals from outside the package").
 export type BasisFactor = { value: Decimal; relativeError: Decimal };
 
 export type BasisFactorResult =

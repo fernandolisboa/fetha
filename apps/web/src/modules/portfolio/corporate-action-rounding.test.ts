@@ -190,6 +190,11 @@ describe("legsOnTodaysBasis (#505)", () => {
     expect(legsOnTodaysBasis(state, factorsOf("10"), TODAY)).toEqual(state.legs);
   });
 
+  it("shows the legs as recorded when the fills could not be put on one basis", () => {
+    const state = { ...stockState(100, "30.00"), corporateActionNormalizationSkipped: true };
+    expect(legsOnTodaysBasis(state, factorsOf("0.33333333"), TODAY)).toEqual(state.legs);
+  });
+
   it("leaves an option leg alone for an event after its expiry", () => {
     const state = stockState(100, "2.00", "call");
     expect(legsOnTodaysBasis(state, factorsOf("0.5"), TODAY)).toEqual(state.legs);

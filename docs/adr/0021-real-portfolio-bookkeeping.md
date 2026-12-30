@@ -446,5 +446,5 @@ in both directions: within the stored factors' rounding of a whole number it is 
 the price is taken from the two counts so the cost is unchanged. Item 2's refusal now applies only
 to a real fraction. The operation list, the operation page and the correction preview show each
 leg's quantity and entry price on today's basis, floored; a leg under one unit keeps the recorded
-pair. When a holding still cannot be adjusted, the Carteira says under the totals that equity
+pair, and an operation whose rebase was refused shows every leg as recorded, as its notice says. When a holding still cannot be adjusted, the Carteira says under the totals that equity
 counts it at the recorded quantity.

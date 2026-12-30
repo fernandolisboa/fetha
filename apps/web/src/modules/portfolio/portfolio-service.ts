@@ -13,10 +13,10 @@ import {
 import {
   engine,
   type CorporateActionFactor,
-  type OperationLeg,
   type Greeks,
   type LegValuation,
   type MarketView,
+  type OperationLeg,
   type OperationPricing,
   type OperationValuation,
   type PortfolioValuation,
@@ -50,7 +50,7 @@ import {
   type LedgerFill,
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
-import { normalizeFillsForHoldingsBasis, factorsVisibleAt } from "./corporate-action-basis";
+import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
 import { ledgerBasis } from "./operation-correction";
 import {
   creditPaperDistributions,
