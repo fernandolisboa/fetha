@@ -44,7 +44,7 @@ describe("createAnthropicFilingLabelClient retry on 400/404", () => {
       );
 
     const client = createAnthropicFilingLabelClient("sk-ant-fake", "claude-haiku-6");
-    const reply = await client.label({ pdf: PDF, inputs: INPUTS });
+    const reply = await client.label({ pdf: PDF, inputs: INPUTS, deadlineAt: Date.now() + 60_000 });
 
     expect(reply).toMatchObject({ kind: "parsed", model: "claude-haiku-5-5" });
     expect(create).toHaveBeenCalledTimes(2);
@@ -59,7 +59,7 @@ describe("createAnthropicFilingLabelClient retry on 400/404", () => {
       .mockRejectedValueOnce(badRequest());
 
     const client = createAnthropicFilingLabelClient("sk-ant-fake", "claude-haiku-6");
-    const reply = await client.label({ pdf: PDF, inputs: INPUTS });
+    const reply = await client.label({ pdf: PDF, inputs: INPUTS, deadlineAt: Date.now() + 60_000 });
 
     expect(reply).toEqual({ kind: "bad_request" });
     expect(create).toHaveBeenCalledTimes(2);
@@ -71,7 +71,7 @@ describe("createAnthropicFilingLabelClient retry on 400/404", () => {
       .mockRejectedValueOnce(badRequest());
 
     const client = createAnthropicFilingLabelClient("sk-ant-fake", "claude-haiku-5-5");
-    const reply = await client.label({ pdf: PDF, inputs: INPUTS });
+    const reply = await client.label({ pdf: PDF, inputs: INPUTS, deadlineAt: Date.now() + 60_000 });
 
     expect(reply).toEqual({ kind: "bad_request" });
     expect(create).toHaveBeenCalledTimes(1);

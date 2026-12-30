@@ -11,7 +11,7 @@ import { companyFilings, companyTickers } from "@/modules/market-data/schema";
 import { watchlistItems } from "@/modules/watchlist/schema";
 
 import type { FilingLabelClient, FilingLabelReply } from "./filing-label-model";
-import { labelFilings } from "./label-filings";
+import { labelFilings, MAX_LABEL_CALLS_PER_RUN } from "./label-filings";
 import type { NewsSentimentProvider, ProviderArticle } from "./news-sentiment-provider";
 import { refreshProviderArticles } from "./provider-articles-job";
 import { sentimentForInstrument } from "./queries";
@@ -468,23 +468,114 @@ describe("labelFilings", () => {
     expect(label.mock.calls[0]?.[0].inputs.subject).toBe("Do vigiado");
   });
 
-  it("defers every filing it cannot finish before the deadline", async () => {
+  async function twoFilings() {
     const fixture = await company();
     await filing(fixture, { deliveredOn: daysAgo(1) });
+    await filing(fixture, { deliveredOn: daysAgo(2) });
+    return {
+      fixture,
+      options: {
+        cnpjs: [fixture.cnpj],
+        watchedCnpjs: [fixture.cnpj],
+        fetchImpl: radFetch({ [fixture.cnpj]: "pdf" }),
+        now: new Date(),
+        sleep: noSleep,
+      },
+    };
+  }
+
+  it("keeps starting filings with 100 s left and hands the run's deadline to the model", async () => {
+    const { options } = await twoFilings();
+    const { client, label } = labelClient(goodReply);
+    const deadlineAt = Date.now() + 100_000;
+
+    const outcome = await labelFilings(getDb(), { ...options, client, deadlineAt });
+
+    expect(outcome).toMatchObject({ labelled: 2, deferred: 0 });
+    expect(label.mock.calls.map((call) => call[0].deadlineAt)).toEqual([deadlineAt, deadlineAt]);
+  });
+
+  it("starts no filing with less than the minimum left and defers them all", async () => {
+    const { options } = await twoFilings();
+    const { client } = labelClient(goodReply);
+
+    const outcome = await labelFilings(getDb(), {
+      ...options,
+      client,
+      deadlineAt: Date.now() + 29_000,
+    });
+
+    expect(outcome).toMatchObject({ labelled: 0, retryLater: 0, deferred: 2 });
+    expect(options.fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("counts the spacing before the next filing against the time left", async () => {
+    const { options } = await twoFilings();
+    const { client } = labelClient(goodReply);
+
+    const outcome = await labelFilings(getDb(), {
+      ...options,
+      client,
+      deadlineAt: Date.now() + 33_000,
+    });
+
+    expect(outcome).toMatchObject({ labelled: 1, deferred: 1 });
+  });
+
+  it("stops at the cap of calls a run however much time is left", async () => {
+    const { fixture, options } = await twoFilings();
+    for (let extra = 2; extra <= MAX_LABEL_CALLS_PER_RUN; extra += 1) {
+      await filing(fixture, { deliveredOn: daysAgo(3) });
+    }
     const { client, label } = labelClient(goodReply);
 
     const outcome = await labelFilings(getDb(), {
+      ...options,
       client,
-      cnpjs: [fixture.cnpj],
-      watchedCnpjs: [fixture.cnpj],
-      fetchImpl: radFetch({}),
-      now: new Date(),
-      deadlineAt: Date.now() + 1000,
-      sleep: noSleep,
+      deadlineAt: Date.now() + 60 * 60 * 1000,
     });
 
-    expect(outcome).toMatchObject({ deferred: 1, labelled: 0 });
-    expect(label).not.toHaveBeenCalled();
+    expect(label).toHaveBeenCalledTimes(MAX_LABEL_CALLS_PER_RUN);
+    expect(outcome).toMatchObject({ labelled: MAX_LABEL_CALLS_PER_RUN, deferred: 1 });
+  });
+
+  it.each(["pdf", "html"] as const)(
+    "defers, storing nothing, when a %s download uses the time up",
+    async (kind) => {
+      const { fixture, options } = await twoFilings();
+      const { client, label } = labelClient(goodReply);
+      const realNow = Date.now.bind(Date);
+      let elapsed = 0;
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => realNow() + elapsed);
+      const download = radFetch({ [fixture.cnpj]: kind });
+
+      const outcome = await labelFilings(getDb(), {
+        ...options,
+        client,
+        fetchImpl: (input, init) => {
+          elapsed += 90_000;
+          return download(input, init);
+        },
+        deadlineAt: Date.now() + 100_000,
+      });
+      clock.mockRestore();
+
+      expect(outcome).toMatchObject({ labelled: 0, retryLater: 0, deferred: 2 });
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(label).not.toHaveBeenCalled();
+      expect(await labelsOf(fixture.protocols)).toEqual([]);
+    },
+  );
+
+  it("stores nothing and defers the rest when the model call runs out of time", async () => {
+    const { fixture, options } = await twoFilings();
+    const { client, label } = labelClient(() => ({ kind: "out_of_time" }));
+
+    const outcome = await labelFilings(getDb(), { ...options, client, deadlineAt: deadline() });
+
+    expect(outcome).toMatchObject({ labelled: 0, retryLater: 0, deferred: 2 });
+    expect(label).toHaveBeenCalledTimes(1);
+    expect(await labelsOf(fixture.protocols)).toEqual([]);
   });
 
   it("never rewrites a final label", async () => {
