@@ -82,6 +82,7 @@ const en = {
       cashToday: "Cash today",
       riskUsed: "Share of your risk limit",
       unbounded: "Unbounded",
+      riskUsedUnbounded: "Above any limit",
     },
     orders: {
       title: "Orders",
@@ -130,7 +131,7 @@ const en = {
     backToSuggestion: "Back to the suggestion",
     refusal: {
       limit: "Max loss per operation",
-      oneLot: "One lot risks",
+      oneLot: "Max loss of one lot",
       changeLimit: "Change the limit",
       openBuilder: "Open in the builder",
     },
@@ -294,7 +295,8 @@ const ptBR = {
       breakEvens: "Ponto(s) de equilíbrio",
       cashToday: "Caixa hoje",
       riskUsed: "Parte do seu limite de risco",
-      unbounded: "Sem limite",
+      unbounded: "Ilimitado",
+      riskUsedUnbounded: "Acima de qualquer limite",
     },
     orders: {
       title: "Ordens",
@@ -345,7 +347,7 @@ const ptBR = {
     backToSuggestion: "Voltar para a sugestão",
     refusal: {
       limit: "Perda máxima por operação",
-      oneLot: "Um lote arrisca",
+      oneLot: "Perda máxima de um lote",
       changeLimit: "Mudar o limite",
       openBuilder: "Abrir no montador",
     },

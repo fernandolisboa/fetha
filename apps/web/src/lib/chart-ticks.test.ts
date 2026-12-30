@@ -1,6 +1,13 @@
+import { scaleLinear } from "@visx/scale";
 import { describe, expect, it } from "vitest";
 
-import { DATE_TICK_SPACING, evenlySpaced, ticksThatFit } from "./chart-ticks";
+import {
+  DATE_TICK_SPACING,
+  evenlySpaced,
+  percentTick,
+  percentTickDecimals,
+  ticksThatFit,
+} from "./chart-ticks";
 
 describe("ticksThatFit", () => {
   it("keeps the two end ticks on a phone-width axis", () => {
@@ -39,5 +46,34 @@ describe("evenlySpaced", () => {
 
   it("returns every value when there are fewer than asked for", () => {
     expect(evenlySpaced([1, 2, 3], 6)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("percentTick", () => {
+  it("labels a 1.6% drawdown in half points, each label distinct", () => {
+    const yScale = scaleLinear<number>({ domain: [0, 0.016], range: [0, 120], nice: true });
+    const ticks = yScale.ticks(3);
+    const labels = ticks.map((tick) => percentTick(-tick * 100, percentTickDecimals(ticks)));
+    expect(labels).toEqual(["0,0%", "−0,5%", "−1,0%", "−1,5%"]);
+  });
+
+  it.each([0.00005, 0.0001, 0.0002, 0.003, 0.02, 0.5])(
+    "prints distinct labels and no signed zero for a %s drawdown",
+    (maxDrawdown) => {
+      const yScale = scaleLinear<number>({
+        domain: [0, maxDrawdown],
+        range: [0, 120],
+        nice: true,
+      });
+      const ticks = yScale.ticks(3);
+      const labels = ticks.map((tick) => percentTick(-tick * 100, percentTickDecimals(ticks)));
+      expect(new Set(labels).size).toBe(labels.length);
+      expect(labels.some((label) => /^−0(,0+)?%$/.test(label))).toBe(false);
+    },
+  );
+
+  it("keeps whole percents for a deep drawdown", () => {
+    expect(percentTickDecimals([0, 0.1, 0.2])).toBe(0);
+    expect(percentTick(-10, 0)).toBe("−10%");
   });
 });

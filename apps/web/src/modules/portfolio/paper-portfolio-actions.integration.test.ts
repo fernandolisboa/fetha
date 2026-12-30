@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
+import { decimalStringSchema, quantitySchema } from "@fetha/contracts";
 
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -15,8 +16,15 @@ import {
 } from "@/db/test/paper-market";
 import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
 import { accessLog } from "@/modules/audit/schema";
-import { optionSeries } from "@/modules/market-data/schema";
+import {
+  candles,
+  optionDailyPrices,
+  optionSeries,
+  tradingSessions,
+} from "@/modules/market-data/schema";
 import { user } from "@/modules/auth/schema";
+
+import { paperFillCosts } from "./paper-costs";
 
 let currentUser: CurrentUser | null = null;
 
@@ -553,6 +561,93 @@ describe("a paper roll (docs/adr/0085 'Paper fills')", () => {
       error: "not_paper_session",
     });
     expect(await ledger.listFills()).toHaveLength(1);
+  });
+
+  it("charges the default cost model on blank costs, at each order's typed price", async () => {
+    const market = await seedMarket();
+    const tradeDay = market.sessions[2] ?? "";
+    const db = getDb();
+    // The next monthly expiry (third Friday) and a series on it that traded on the trade day; the
+    // candles after the trade day go so the roll is priced on that close.
+    const nextExpiry = "1988-04-15";
+    const nextCall = `${market.underlying.slice(0, 4)}D320`;
+    onTestFinished(async () => {
+      await db.delete(optionDailyPrices).where(eq(optionDailyPrices.ticker, nextCall));
+      await db.delete(optionSeries).where(eq(optionSeries.ticker, nextCall));
+      await db.delete(tradingSessions).where(eq(tradingSessions.date, nextExpiry));
+    });
+    await db
+      .delete(candles)
+      .where(and(eq(candles.ticker, market.underlying), gt(candles.session, tradeDay)));
+    await db
+      .insert(tradingSessions)
+      .values({
+        date: nextExpiry,
+        open: new Date(`${nextExpiry}T13:00:00.000Z`),
+        close: new Date(`${nextExpiry}T20:00:00.000Z`),
+      })
+      .onConflictDoNothing();
+    await db.insert(optionSeries).values({
+      isin: `ISIN-${nextCall}`,
+      ticker: nextCall,
+      underlying: market.underlying,
+      right: "call",
+      strike: "32.00000000",
+      expiry: nextExpiry,
+      style: "european",
+      asOf: new Date(`${market.sessions[0] ?? ""}T13:00:00.000Z`),
+    });
+    await db.insert(optionDailyPrices).values({
+      ticker: nextCall,
+      session: tradeDay,
+      asOf: new Date(`${tradeDay}T20:00:00.000Z`),
+      right: "call",
+      strike: "32.00000000",
+      expiry: nextExpiry,
+      average: "2.000000",
+      close: "2.000000",
+      trades: 10,
+      tradedQuantity: 1000,
+    });
+    afterCloseOf(tradeDay);
+    const owner = await signUp("roll-costs");
+    currentUser = owner;
+    const paper = await paperPortfolio(db, owner);
+    await recordFillAction({
+      portfolioId: paper.id,
+      ticker: market.call,
+      side: "sell",
+      quantity: "100",
+      session: tradeDay,
+      price: "",
+      costs: "",
+    });
+    const ledger = new PortfolioRepository(db, owner, paper);
+    const [fill] = await ledger.listFills();
+    if (!fill) throw new Error("fixture setup failed");
+    await groupFillsAction({ portfolioId: paper.id, fillIds: [fill.id], operationId: null });
+    const [operation] = await ledger.listOperations();
+    if (!operation) throw new Error("fixture setup failed");
+
+    const result = await recordRollAction({
+      portfolioId: paper.id,
+      operationId: operation.id,
+      session: tradeDay,
+      closingFills: [{ ticker: market.call, side: "buy", quantity: 100, price: "1,60", costs: "" }],
+      openingFills: [{ ticker: nextCall, side: "sell", quantity: 100, price: "2,10", costs: "" }],
+    });
+    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+
+    const added = (await ledger.listFills()).filter((candidate) => candidate.id !== fill.id);
+    const expected = (side: "buy" | "sell", price: string) =>
+      paperFillCosts("option", side, decimalStringSchema.parse(price), quantitySchema.parse(100));
+    expect(
+      Object.fromEntries(added.map((candidate) => [candidate.ticker, candidate.costsCentavos])),
+    ).toEqual({
+      [market.call]: expected("buy", "1.6"),
+      [nextCall]: expected("sell", "2.1"),
+    });
+    expect(added.every((candidate) => candidate.costsCentavos > 0)).toBe(true);
   });
 });
 

@@ -9,6 +9,7 @@ import { isMarketIndex } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
 import { PayoffChart } from "../builder/payoff-chart";
+import { maxLossFigure } from "../max-loss";
 import type { OperationRow } from "../portfolio-service";
 import { t } from "../strings";
 
@@ -46,11 +47,13 @@ export function openOperationPayoffs(operations: readonly OperationRow[]): OpenO
   };
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</dt>
-      <dd className="font-mono text-[13px] break-words tabular-nums">{value}</dd>
+      <dd className="font-mono text-[13px] break-words tabular-nums" style={{ color }}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -83,6 +86,7 @@ export function OperationPayoff({
   pricing: OperationPricing;
   wide?: boolean;
 }) {
+  const loss = maxLossFigure(pricing.maxLoss);
   return (
     <div
       className={cn(
@@ -98,7 +102,7 @@ export function OperationPayoff({
         )}
       >
         <Figure label={labels.maxGain} value={moneyOrUnbounded(pricing.maxGain)} />
-        <Figure label={labels.maxLoss} value={moneyOrUnbounded(pricing.maxLoss)} />
+        <Figure label={labels.maxLoss} value={loss.text} color={loss.color} />
         <Figure
           label={labels.breakEvens}
           value={

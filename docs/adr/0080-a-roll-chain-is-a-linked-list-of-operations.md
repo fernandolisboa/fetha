@@ -182,6 +182,12 @@ realized net. CSV export (`rollChainToCsv`) renders plain decimal numbers (`"5.0
 `"R$ 5,00"`) and ISO month keys, not the screen's own pt-BR formatting: a script or spreadsheet
 re-reading the file should never have to locale-parse it.
 
+**Blank costs on a roll (#530, 2026-12-30).** In the real portfolio a roll with a blank cost on any
+order is refused (`costs_required`) and nothing is written; "0,00" records an explicit zero. This is
+stricter than the other hand-entry forms (ADR-0021), where a blank cost is still stored as zero. In a
+paper portfolio a blank cost takes the default cost model's charge at the order's price (ADR-0085
+"Paper fills").
+
 ## Consequences
 
 - No new table, no new isolation surface beyond the one `operations` already has; the existing
