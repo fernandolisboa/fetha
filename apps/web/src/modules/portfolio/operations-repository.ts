@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import {
   centavosSchema,
   contemplatedLegSchema,
@@ -94,11 +94,25 @@ export class OperationsRepository extends UserScopedRepository {
     };
   }
 
+  async hide(id: string): Promise<boolean> {
+    const hidden = await this.db
+      .update(contemplatedOperations)
+      .set({ hiddenAt: sql`coalesce(${contemplatedOperations.hiddenAt}, now())` })
+      .where(and(eq(contemplatedOperations.id, id), eq(contemplatedOperations.userId, this.userId)))
+      .returning({ id: contemplatedOperations.id });
+    return hidden.length === 1;
+  }
+
   async listMine(): Promise<ContemplatedOperation[]> {
     const rows = await this.db
       .select()
       .from(contemplatedOperations)
-      .where(eq(contemplatedOperations.userId, this.userId))
+      .where(
+        and(
+          eq(contemplatedOperations.userId, this.userId),
+          isNull(contemplatedOperations.hiddenAt),
+        ),
+      )
       .orderBy(desc(contemplatedOperations.createdAt));
 
     return rows.map((row) => ({

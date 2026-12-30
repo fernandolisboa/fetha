@@ -564,6 +564,8 @@ A priced structure snapshot the builder saves before a decision is made: the str
 underlying, the legs the user picked, the engine's valuation at the moment of pricing (net
 premium, max loss, max gain, any limit breaches) and the session it was priced in. Distinct from
 an Operation: it carries no lifecycle and no fills, and saving one does not open a position.
+It is never deleted: the investor may take it out of the list (_hidden_, pt-BR: _Tirar da lista_),
+and the journal, a plan's rules and alerts, and scoring still find it.
 _Avoid_: operation, draft, simulation
 
 **Operation plan**:

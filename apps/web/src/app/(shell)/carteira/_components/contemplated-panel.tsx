@@ -30,7 +30,7 @@ import {
   t as plansT,
 } from "@/modules/plans";
 import { getMyOperations, MaxLossCell, t } from "@/modules/portfolio";
-import { SimulateDialog } from "@/modules/portfolio/client";
+import { HideContemplatedButton, SimulateDialog } from "@/modules/portfolio/client";
 import { Panel } from "@/modules/shell";
 
 import { LatestDecision } from "./latest-decision";
@@ -168,6 +168,7 @@ export async function ContemplatedPanel({
                       available={analysisAvailable}
                     />
                     {decision ? <LatestDecision decision={decision} /> : decisionBar}
+                    <HideContemplatedButton id={operation.id} underlying={operation.underlying} />
                   </span>
                 </TableCell>
               </TableRow>

@@ -38,6 +38,8 @@ export const contemplatedOperations = pgTable(
     maxGainCentavos: bigint("max_gain_centavos", { mode: "number" }),
     breachedLimits: jsonb("breached_limits").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    // Out of the list, never deleted: decisions reference the row and a plan's rules hang from it.
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
   },
   (table) => [
     index("contemplated_operations_user_id_created_at_idx").on(table.userId, table.createdAt),
