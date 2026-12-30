@@ -268,7 +268,7 @@ function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
             <TableRow key={bucket.likelihood}>
               <TableCell>{t.analysis.likelihood[bucket.likelihood]}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">
-                {formatPercent(analysisLikelihoodConfidence[bucket.likelihood])}
+                {formatPercentColumn(analysisLikelihoodConfidence[bucket.likelihood])}
               </TableCell>
               <TableCell className="text-right font-mono tabular-nums">{bucket.count}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">

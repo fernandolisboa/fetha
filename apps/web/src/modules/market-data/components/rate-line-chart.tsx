@@ -43,7 +43,9 @@ interface LiveChart {
   rates: ISeriesApi<"Line">;
   anchor: ISeriesApi<"Line"> | null;
   exchangeRate: boolean;
-  points: string[];
+  // The colors it was created with: another theme needs a new chart.
+  colors: string;
+  signatures: string[];
 }
 
 const OPENING_RATES = 250;
@@ -91,7 +93,12 @@ export function RateLineChart({
       return;
     }
 
-    const drawn = points.map((point) => `${point.date}|${point.rate}`);
+    const stroke = resolvedToken("--chart-stroke");
+    const line = resolvedToken("--line");
+    const lineSoft = resolvedToken("--line-soft");
+    const muted = resolvedToken("--muted");
+    const colors = [stroke, line, lineSoft, muted].join();
+    const signatures = points.map((point) => `${point.date}|${point.rate}`);
     const data = [
       ...points.map((point) => ({ time: toChartTime(point.date), value: Number(point.rate) })),
       ...ahead.map((date) => ({ time: toChartTime(date) })),
@@ -102,19 +109,15 @@ export function RateLineChart({
       live &&
       live.exchangeRate === exchangeRate &&
       (live.anchor === null) === (ahead.length === 0) &&
-      continuesSeries(live.points, drawn)
+      live.colors === colors &&
+      continuesSeries(live.signatures, signatures)
     ) {
       live.rates.setData(data);
       if (live.anchor) moveTimeAxisAnchor(live.anchor, ahead);
-      live.points = drawn;
+      live.signatures = signatures;
       return;
     }
     live?.chart.remove();
-
-    const stroke = resolvedToken("--chart-stroke");
-    const line = resolvedToken("--line");
-    const lineSoft = resolvedToken("--line-soft");
-    const muted = resolvedToken("--muted");
 
     const chart = createChart(container, {
       autoSize: true,
@@ -139,7 +142,7 @@ export function RateLineChart({
       chart.timeScale().setVisibleLogicalRange({ from, to: total - 1 + room });
     }
 
-    liveRef.current = { chart, rates: series, anchor, exchangeRate, points: drawn };
+    liveRef.current = { chart, rates: series, anchor, exchangeRate, colors, signatures };
   }, [points, exchangeRate, ahead]);
 
   useEffect(

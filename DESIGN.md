@@ -258,7 +258,7 @@ draw once on first paint (300ms); live values flash `--accent-soft` for 400ms on
 
 Follow the dataviz method. The asset chart draws the price as candles (default), bars, line or
 area, chosen in its toolbar and remembered in the browser for every asset; changing it keeps the
-zoom. It is 420px tall, 520px from 1024px up. Candles: `--up` and `--down` bodies with wicks in `--muted`; bars in `--up` and `--down`;
+zoom. A background refresh keeps the zoom and scroll of the price and exchange-rate charts while the data only gained newer sessions; a rewritten history or another theme opens the chart again. It is 420px tall, 520px from 1024px up. Candles: `--up` and `--down` bodies with wicks in `--muted`; bars in `--up` and `--down`;
 line and area draw the close as a 2px `--chart-stroke` line, the area filled flat with it at 12%
 opacity. The Ibovespa, one value a day, is always a line, with no toolbar. Volume
 bars in `--surface-2`; overlays (SMA, EMA) in `--greek-vega` and `--greek-gamma`; indicator panes

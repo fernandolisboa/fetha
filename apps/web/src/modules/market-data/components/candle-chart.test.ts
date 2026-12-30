@@ -130,6 +130,14 @@ describe("the candle chart when its data is read again", () => {
     expect(chart.series.filter((series) => series.options.priceScaleId === "")).toHaveLength(2);
   });
 
+  it("opens a new chart in another theme", () => {
+    draw({ candles: history() });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#111111" }));
+    const chart = draw({ candles: history() });
+
+    expect(chart.chart.remove).toHaveBeenCalledOnce();
+  });
+
   it("removes the chart on unmount, after an update too", () => {
     draw({ candles: history() });
     const chart = draw({ candles: history() });

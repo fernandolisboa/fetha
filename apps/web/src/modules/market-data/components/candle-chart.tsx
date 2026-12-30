@@ -40,10 +40,12 @@ interface LiveChart {
   chart: IChartApi;
   volume: ISeriesApi<"Histogram">;
   anchor: ISeriesApi<"Line"> | null;
-  points: string[];
+  // The colors it was created with: another theme needs a new chart.
+  colors: string;
+  signatures: string[];
 }
 
-const candlePoint = ({ session, open, high, low, close, tradedQuantity }: Candle) =>
+const candleSignature = ({ session, open, high, low, close, tradedQuantity }: Candle) =>
   [session, open, high, low, close, tradedQuantity].join("|");
 
 const NO_DRAWINGS: CandleDrawing[] = [];
@@ -73,8 +75,12 @@ export function CandleChart({
       return;
     }
 
-    const points = candles.map(candlePoint);
+    const signatures = candles.map(candleSignature);
+    const line = resolvedToken("--line");
+    const lineSoft = resolvedToken("--line-soft");
+    const muted = resolvedToken("--muted");
     const surface2 = resolvedToken("--surface-2");
+    const colors = [line, lineSoft, muted, surface2].join();
     const volume = [
       ...candles.map((candle) => ({
         time: toChartTime(candle.session),
@@ -88,19 +94,16 @@ export function CandleChart({
     if (
       live &&
       (live.anchor === null) === (ahead.length === 0) &&
-      continuesSeries(live.points, points)
+      live.colors === colors &&
+      continuesSeries(live.signatures, signatures)
     ) {
       live.volume.setData(volume);
       if (live.anchor) moveTimeAxisAnchor(live.anchor, ahead);
-      live.points = points;
+      live.signatures = signatures;
       return;
     }
     live?.chart.remove();
     priceSeriesRef.current = null;
-
-    const line = resolvedToken("--line");
-    const lineSoft = resolvedToken("--line-soft");
-    const muted = resolvedToken("--muted");
 
     const chart = createChart(container, {
       autoSize: true,
@@ -128,7 +131,7 @@ export function CandleChart({
       chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to + room });
     }
 
-    liveRef.current = { chart, volume: volumeSeries, anchor, points };
+    liveRef.current = { chart, volume: volumeSeries, anchor, colors, signatures };
   }, [candles, ahead]);
 
   useEffect(

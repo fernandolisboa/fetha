@@ -122,6 +122,14 @@ describe("the rate chart when its data is read again", () => {
     expect(chart.chart.remove).toHaveBeenCalledOnce();
   });
 
+  it("opens a new chart in another theme", () => {
+    draw({ points: history() });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "#111111" }));
+    const chart = draw({ points: history() });
+
+    expect(chart.chart.remove).toHaveBeenCalledOnce();
+  });
+
   it("removes the chart on unmount, after an update too", () => {
     draw({ points: history() });
     const chart = draw({ points: history() });
