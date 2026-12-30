@@ -2,7 +2,7 @@
 
 import { Decimal } from "decimal.js";
 import type { Ref } from "react";
-import type { Centavos, DecimalString } from "@fetha/contracts";
+import type { DecimalString } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,7 +21,7 @@ function exactPrice(price: DecimalString): string {
   return formatDecimal(price, Math.max(2, new Decimal(price).decimalPlaces()));
 }
 
-function TradeLine({
+function FillLine({
   side,
   quantity,
   ticker,
@@ -80,16 +80,16 @@ export function ImportRepeatsReview({
               <p className="text-muted-foreground text-[11px] uppercase">{labels.inPortfolio}</p>
               {repeat.fills.map((fill, position) => (
                 <p key={position}>
-                  <TradeLine {...fill} />{" "}
+                  <FillLine {...fill} />{" "}
                   <span className="font-mono tabular-nums">
-                    · {labels.tradeCosts(formatBRL(fill.costsCentavos as Centavos))}
+                    · {labels.fillCosts(formatBRL(fill.costsCentavos))}
                   </span>
                 </p>
               ))}
               <p className="text-muted-foreground text-[11px] uppercase">{labels.inFile}</p>
               <p className="font-mono tabular-nums">
                 {repeat.rows
-                  .map((row) => labels.tradeAt(formatQuantity(row.quantity), exactPrice(row.price)))
+                  .map((row) => labels.fillAt(formatQuantity(row.quantity), exactPrice(row.price)))
                   .join(" + ")}
               </p>
               {priceDiffers(repeat) && <p>{labels.priceDiffers}</p>}
@@ -97,14 +97,14 @@ export function ImportRepeatsReview({
                 <Checkbox
                   aria-label={
                     first &&
-                    labels.sameTradeOf(index + 1, first.ticker, formatSessionDate(first.date))
+                    labels.sameFillOf(index + 1, first.ticker, formatSessionDate(first.date))
                   }
                   checked={!different.has(repeat.id)}
                   onCheckedChange={(checked) => {
                     onSameChange(repeat.id, checked);
                   }}
                 />
-                {labels.sameTrade}
+                {labels.sameFill}
               </label>
             </li>
           );
@@ -141,7 +141,7 @@ export function DeletedRowsList({
                 }}
               />
               <span>
-                <TradeLine {...row} />
+                <FillLine {...row} />
               </span>
             </label>
           </li>

@@ -28,6 +28,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    stored: they are derived from fills on read, so a fill is the only fact and nothing can drift.
    _Amended by ADR-0085 "One ledger, named": both tables carry a `portfolio_id`, the user's one
    real portfolio or one of their paper ones, and `fills.source` adds `paper`._
+   _Amended by the addendum "(2026-12-30): the import and trades already there (#556)": a third
+   table, `fill_import_links`, holds the imported rows that have no fill of their own._
 3. **Bookkeeping lives at the portfolio edge.** The frozen engine interface (ADR-0013) takes
    positions, operation legs and cash as inputs, so deriving them is the caller's job:
    `modules/portfolio/bookkeeping.ts`, pure functions with property tests, no I/O. Everything
@@ -399,16 +401,20 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
   written on a typed fill, which keeps its source, price, costs and operation.
 - **Possible repeats are asked about before anything is written.** Candidates are the real
   portfolio's hand-typed fills no row already stands for, grouped or not; settlement and paper
-  fills never are. Within one session, ticker and side, equal quantities are paired, then a fill
-  is matched to a set of rows that adds up to it (the broker split it) and a row to a set of fills
-  (typed in parts). Price only decides which candidate comes first. The search has a fixed work
-  budget: past it, only whole groups that add up are still found.
+  fills never are. Within one session, ticker and side, rows and fills with the same quantity and
+  price are paired first. For what is left, the closest-priced pair of equal quantity gives way to a
+  set that adds up (rows the broker split a fill into, or fills typed in parts that one row
+  consolidates) only when the set's total amount, quantity times price, is closer to that of the
+  single entry; a tie goes to the pair. Sets are then looked for among what has no pair. The search
+  has a fixed work budget: past it, only whole groups that add up are still found.
 - **The answer is bound to what was shown.** The review carries a fingerprint of the repeats and
   the typed fills' values; if the portfolio changed, the import writes nothing and asks again. The
   import and the deletion of a fill lock the portfolio row, so they cannot cross.
 - **A deleted fill stays deleted.** Deleting a fill leaves its rows as known with no fill, unless
   another fill still stands for them. The import lists them and brings back only those the user
   checks.
+  So deleting one of two part-fills that one row stands for leaves the row known through the other,
+  and the import does not offer the missing quantity.
 - Two identical typed fills and one row, or a repeat the user declines, are still two fills: the
   import never removes or edits a fill.
 

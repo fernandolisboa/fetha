@@ -312,8 +312,8 @@ const en = {
         `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
       reviewTitle: (count: number) =>
         count === 1
-          ? "1 trade in the file looks like one already in the portfolio"
-          : `${String(count)} trades in the file look like ones already in the portfolio`,
+          ? "1 fill in the file looks like one already in the portfolio"
+          : `${String(count)} fills in the file look like ones already in the portfolio`,
       reviewDescription: (count: number): string =>
         count === 1
           ? "It was recorded by hand. Nothing has been imported yet."
@@ -321,13 +321,13 @@ const en = {
       reviewHelp:
         "Checked: the one already in the portfolio stays, with its costs and operation. Unchecked: both are kept.",
       reviewChanged: "The portfolio changed and the list was updated.",
-      sameTrade: "Same trade",
-      sameTradeOf: (position: number, ticker: string, date: string) =>
-        `Same trade, item ${String(position)}: ${ticker} on ${date}`,
+      sameFill: "Same fill",
+      sameFillOf: (position: number, ticker: string, date: string) =>
+        `Same fill, item ${String(position)}: ${ticker} on ${date}`,
       inPortfolio: "In the portfolio",
       inFile: "In the spreadsheet",
-      tradeAt: (quantity: string, price: string) => `${quantity} at ${price}`,
-      tradeCosts: (costs: string) => `costs ${costs}`,
+      fillAt: (quantity: string, price: string) => `${quantity} at ${price}`,
+      fillCosts: (costs: string) => `costs ${costs}`,
       priceDiffers: "The price is different.",
       back: "Back",
       matched: (count: number) =>
@@ -336,8 +336,8 @@ const en = {
           : `${String(count)} rows confirmed as fills already recorded by hand.`,
       deletedTitle: (count: number) =>
         count === 1
-          ? "1 fill you deleted was left out"
-          : `${String(count)} fills you deleted were left out`,
+          ? "1 row of a fill you deleted was left out"
+          : `${String(count)} rows of fills you deleted were left out`,
       restore: "Import the checked ones",
     },
     importCashDialog: {
@@ -1049,13 +1049,13 @@ const ptBR = {
       reviewHelp:
         "Marcada: fica a que já está na carteira, com os custos e a operação dela. Desmarcada: as duas ficam.",
       reviewChanged: "A carteira mudou e a lista foi atualizada.",
-      sameTrade: "É a mesma execução",
-      sameTradeOf: (position: number, ticker: string, date: string) =>
+      sameFill: "É a mesma execução",
+      sameFillOf: (position: number, ticker: string, date: string) =>
         `É a mesma execução, item ${String(position)}: ${ticker} em ${date}`,
       inPortfolio: "Na carteira",
       inFile: "Na planilha",
-      tradeAt: (quantity: string, price: string) => `${quantity} a ${price}`,
-      tradeCosts: (costs: string) => `custos de ${costs}`,
+      fillAt: (quantity: string, price: string) => `${quantity} a ${price}`,
+      fillCosts: (costs: string) => `custos de ${costs}`,
       priceDiffers: "O preço é diferente.",
       back: "Voltar",
       matched: (count: number) =>
@@ -1064,8 +1064,8 @@ const ptBR = {
           : `${String(count)} linhas confirmadas como execuções já registradas à mão.`,
       deletedTitle: (count: number) =>
         count === 1
-          ? "1 execução que você excluiu ficou de fora"
-          : `${String(count)} execuções que você excluiu ficaram de fora`,
+          ? "1 linha de execução que você excluiu ficou de fora"
+          : `${String(count)} linhas de execuções que você excluiu ficaram de fora`,
       restore: "Importar as marcadas",
     },
     importCashDialog: {

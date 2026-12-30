@@ -15,11 +15,13 @@ import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { parseCentavosInput } from "@/lib/format/parse-money";
+import { recordAccess } from "@/modules/audit";
 import { requireUser, withAuthenticatedAction } from "@/modules/auth";
 import { optionSeriesForFills, seriesKey, tradingSessionForDate } from "@/modules/market-data";
 
 import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./action-guards";
 import { holdingKey, type LedgerFill } from "./bookkeeping";
+import { FillDeletionRepository } from "./fill-deletion-repository";
 import { parseNegotiationRows, type SkipReason } from "./b3-import/parse-negotiation";
 import { readFirstSheet } from "./b3-import/read-xlsx";
 import {
@@ -218,6 +220,7 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
       return { status: "error" as const, error: "invalid_input" as const };
     }
     if (outcome.status === "review") {
+      await recordAccess("portfolio_read");
       return outcome;
     }
     const repository = new PortfolioRepository(getDb(), user, real);
@@ -430,13 +433,13 @@ export async function deleteFillAction(input: unknown): Promise<PortfolioActionR
     if (!portfolio) {
       return { status: "error" as const, error: "not_found" as const };
     }
-    const result = await new PortfolioRepository(getDb(), user, portfolio).deleteUnassignedFill(
+    const deleted = await new FillDeletionRepository(getDb(), user, portfolio).deleteUnassigned(
       parsed.data.id,
     );
     revalidatePortfolio();
-    return result.ok
+    return deleted
       ? { status: "ok" as const }
-      : { status: "error" as const, error: result.reason };
+      : { status: "error" as const, error: "not_found" as const };
   });
 }
 

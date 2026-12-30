@@ -3,8 +3,9 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "@/db/client";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
+import { lockPortfolio } from "./portfolio-lock";
 import type { PortfolioRef } from "./portfolios-repository";
-import { fillImportLinks, fills, portfolios } from "./schema";
+import { fillImportLinks, fills } from "./schema";
 
 export class FillDeletionRepository extends UserScopedRepository {
   constructor(
@@ -16,14 +17,10 @@ export class FillDeletionRepository extends UserScopedRepository {
   }
 
   // Every B3 row the deleted fill stood for stays known, so an import cannot bring the trade
-  // back unasked (ADR-0021). The portfolio row lock serialises this with imports.
+  // back unasked (ADR-0021).
   async deleteUnassigned(id: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
-      await tx
-        .select({ id: portfolios.id })
-        .from(portfolios)
-        .where(and(eq(portfolios.id, this.portfolio.id), eq(portfolios.userId, this.userId)))
-        .for("no key update");
+      await lockPortfolio(tx, this.userId, this.portfolio.id);
       const ownFill = and(
         eq(fills.id, id),
         eq(fills.userId, this.userId),

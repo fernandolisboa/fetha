@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 
 import { and, asc, eq, inArray, isNotNull, isNull, notExists } from "drizzle-orm";
 import {
+  centavosSchema,
   decimalStringSchema,
   sessionDateSchema,
   tickerSchema,
+  type Centavos,
   type DecimalString,
   type SessionDate,
   type Ticker,
@@ -14,9 +16,10 @@ import type { Database, Transaction } from "@/db/client";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import { findRepeats, type Repeat, type RepeatTypedFill } from "./b3-import/import-repeats";
+import { lockPortfolio } from "./portfolio-lock";
 import { PortfolioRepository, type NewFill } from "./portfolio-repository";
 import type { PortfolioRef } from "./portfolios-repository";
-import { fillImportLinks, fills, portfolios, type FillSide } from "./schema";
+import { fillImportLinks, fills, type FillSide } from "./schema";
 
 const CHUNK = 1000;
 
@@ -25,11 +28,8 @@ export interface ImportRow extends NewFill {
 }
 
 export interface ImportAnswers {
-  // Fingerprint of the repeats the user was shown.
   basis: string | null;
-  // Repeats the user said are not the same trade.
   different: readonly string[];
-  // Rows of deleted fills the user asked back.
   restore: readonly string[];
 }
 
@@ -39,7 +39,7 @@ export interface RepeatFill {
   ticker: Ticker;
   quantity: number;
   price: DecimalString;
-  costsCentavos: number;
+  costsCentavos: Centavos;
 }
 
 export interface ReviewRepeat {
@@ -62,7 +62,7 @@ export type ImportOutcome =
   | { status: "invalid" }
   | { status: "ok"; inserted: number; matched: number; deleted: DeletedRow[] };
 
-type TypedFill = RepeatTypedFill & { costsCentavos: number };
+type TypedFill = RepeatTypedFill & { costsCentavos: Centavos };
 
 function fingerprint(repeats: readonly Repeat[], typed: ReadonlyMap<string, TypedFill>): string {
   const content = [...repeats]
@@ -96,14 +96,10 @@ export class FillImportRepository extends UserScopedRepository {
   }
 
   // ADR-0021: writes nothing while there is a possible repeat the user has not answered about,
-  // as it stands now. The portfolio row lock serialises this with other imports and deletions.
+  // as it stands now.
   async import(rows: readonly ImportRow[], answers: ImportAnswers): Promise<ImportOutcome> {
     return this.db.transaction(async (tx) => {
-      await tx
-        .select({ id: portfolios.id })
-        .from(portfolios)
-        .where(and(eq(portfolios.id, this.portfolio.id), eq(portfolios.userId, this.userId)))
-        .for("no key update");
+      await lockPortfolio(tx, this.userId, this.portfolio.id);
 
       const { known, deletedKeys } = await this.knownKeys(tx);
       const restore = new Set(answers.restore);
@@ -201,7 +197,6 @@ export class FillImportRepository extends UserScopedRepository {
     return { known, deletedKeys };
   }
 
-  // Fills typed by hand that no row of an earlier import already stands for.
   private async typedCandidates(tx: Transaction): Promise<Map<string, TypedFill>> {
     const rows = await tx
       .select({
@@ -238,6 +233,7 @@ export class FillImportRepository extends UserScopedRepository {
           session: sessionDateSchema.parse(row.session),
           ticker: tickerSchema.parse(row.ticker),
           price: decimalStringSchema.parse(row.price),
+          costsCentavos: centavosSchema.parse(row.costsCentavos),
         },
       ]),
     );

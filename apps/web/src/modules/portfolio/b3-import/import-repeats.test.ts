@@ -99,6 +99,50 @@ describe("findRepeats", () => {
     ]);
   });
 
+  it("flags the split at the typed price over a whole row priced far from it", () => {
+    const rows = [
+      row("a", { quantity: 60, price: "30.50" }),
+      row("b", { quantity: 40, price: "30.50" }),
+      row("c", { quantity: 100, price: "35.00" }),
+    ];
+    expect(findRepeats(rows, [typed("f1", { quantity: 100, price: "30.50" })])).toEqual([
+      { id: "a", fillIds: ["f1"], rowKeys: ["a", "b"] },
+    ]);
+  });
+
+  it("keeps the whole row when its amount is closer than the set's", () => {
+    const rows = [
+      row("a", { quantity: 100, price: "30.52" }),
+      row("b", { quantity: 60, price: "28" }),
+      row("c", { quantity: 40, price: "29" }),
+    ];
+    expect(findRepeats(rows, [typed("f1", { quantity: 100, price: "30.50" })])).toEqual([
+      { id: "a", fillIds: ["f1"], rowKeys: ["a"] },
+    ]);
+  });
+
+  it("gives a tie to the whole row", () => {
+    const rows = [
+      row("a", { quantity: 60, price: "31" }),
+      row("b", { quantity: 40, price: "31" }),
+      row("c", { quantity: 100, price: "29" }),
+    ];
+    expect(findRepeats(rows, [typed("f1", { quantity: 100, price: "30" })])).toEqual([
+      { id: "c", fillIds: ["f1"], rowKeys: ["c"] },
+    ]);
+  });
+
+  it("flags fills typed in parts over a single fill priced far from the row", () => {
+    const fills = [
+      typed("f1", { quantity: 100, price: "35" }),
+      typed("f2", { quantity: 60, price: "30.50" }),
+      typed("f3", { quantity: 40, price: "30.50" }),
+    ];
+    expect(findRepeats([row("k", { quantity: 100, price: "30.50" })], fills)).toEqual([
+      { id: "k", fillIds: ["f2", "f3"], rowKeys: ["k"] },
+    ]);
+  });
+
   it("finds nothing when no set of rows adds up", () => {
     const rows = [row("a", { quantity: 60 }), row("b", { quantity: 30 })];
     expect(findRepeats(rows, [typed("f1", { quantity: 100 })])).toEqual([]);

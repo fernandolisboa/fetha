@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
+import type { Centavos, DecimalString, SessionDate, Ticker } from "@fetha/contracts";
 
 import type { DeletedRow, ReviewRepeat } from "../import-repository";
 
@@ -15,7 +15,14 @@ const trade = {
 
 const split: ReviewRepeat = {
   id: "a",
-  fills: [{ ...trade, quantity: 100, price: "30.500000" as DecimalString, costsCentavos: 490 }],
+  fills: [
+    {
+      ...trade,
+      quantity: 100,
+      price: "30.500000" as DecimalString,
+      costsCentavos: 490 as Centavos,
+    },
+  ],
   rows: [
     { quantity: 60, price: "30.5" as DecimalString },
     { quantity: 40, price: "30.52" as DecimalString },
@@ -90,7 +97,7 @@ describe("the deleted fills an import left out", () => {
 
   it("lists them unchecked, with nothing to import yet", () => {
     const markup = list([]);
-    expect(markup).toContain("1 execução que você excluiu ficou de fora");
+    expect(markup).toContain("1 linha de execução que você excluiu ficou de fora");
     expect(markup).toContain('aria-checked="false"');
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Importar as marcadas/);
   });

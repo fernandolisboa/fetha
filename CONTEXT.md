@@ -150,8 +150,9 @@ exposing module's interface, never through its tables.
 7. **Track the real portfolio.** Fills are entered by hand or imported from the B3 investor-area
    spreadsheet; they form positions; the user groups fills into operations; the engine marks
    everything to market and proposes exercise or expiry outcomes on expiry dates, which the user
-   confirms or corrects. Only fills and operations are stored; positions and cash are derived
-   from fills, and cash starts from the declared capital (ADR-0021). Beside the real portfolio,
+   confirms or corrects. Positions and cash are derived from fills, never stored, and cash starts
+   from the declared capital; an import asks about rows that look like fills recorded by hand, and
+   does not bring back a deleted fill unless asked (ADR-0021). Beside the real portfolio,
    the user keeps paper portfolios (carteiras simuladas, ADR-0085): the same ledger with its own
    starting cash, filled by hand at the reference close or by "Simular" from a plan or a
    suggestion, marked and settled the same way, and never mixed into the real positions, cash or

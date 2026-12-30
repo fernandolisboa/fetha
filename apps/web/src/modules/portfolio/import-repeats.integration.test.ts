@@ -3,12 +3,14 @@ import path from "node:path";
 
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { decimalStringSchema, sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
-import { getDb } from "@/db/client";
+import { getDb, type Database } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
+import type { UserScopedRepository } from "@/lib/user-scoped-repository";
+import { accessLog } from "@/modules/audit/schema";
 import type { CurrentUser } from "@/modules/auth";
 import { user } from "@/modules/auth/schema";
 
@@ -21,6 +23,15 @@ vi.mock("@/modules/auth", async () => {
   const actual = await vi.importActual<typeof import("@/modules/auth")>("@/modules/auth");
   return {
     ...actual,
+    forCurrentUser: <T extends UserScopedRepository>(
+      db: Database,
+      Repository: new (db: Database, user: CurrentUser) => T,
+    ): Promise<T> => {
+      if (!currentUser) {
+        return Promise.reject(new actual.UnauthenticatedError());
+      }
+      return Promise.resolve(new Repository(db, currentUser));
+    },
     requireUser: (): Promise<CurrentUser> => {
       if (!currentUser) {
         return Promise.reject(new actual.UnauthenticatedError());
@@ -31,6 +42,7 @@ vi.mock("@/modules/auth", async () => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 
 const { deleteFillAction, groupFillsAction, importFillsAction } =
   await import("./portfolio-actions");
@@ -161,6 +173,13 @@ async function petr4(owner: CurrentUser) {
 async function removeFill(owner: CurrentUser, id: string) {
   const portfolioId = (await realPortfolio(getDb(), owner)).id;
   return deleteFillAction({ portfolioId, id });
+}
+
+function portfolioReads(owner: CurrentUser) {
+  return getDb()
+    .select({ id: accessLog.id })
+    .from(accessLog)
+    .where(and(eq(accessLog.userId, owner.id), eq(accessLog.event, "portfolio_read")));
 }
 
 function links(owner: CurrentUser) {
@@ -325,6 +344,20 @@ describe("importing a trade already typed by hand", () => {
   });
 });
 
+describe("the access log of an import", () => {
+  it("records the review, which shows stored fills, and not the import itself", async () => {
+    const owner = await signIn("access-log");
+    await type(owner, purchase(100));
+    expect(await portfolioReads(owner)).toHaveLength(0);
+
+    const asked = await review(fixture());
+    expect(await portfolioReads(owner)).toHaveLength(1);
+
+    await imported(fixture(), { basis: asked.basis });
+    expect(await portfolioReads(owner)).toHaveLength(1);
+  });
+});
+
 describe("importing after deleting a fill", () => {
   it("leaves a deleted imported fill out, lists it and brings it back once when asked", async () => {
     const owner = await signIn("deleted");
@@ -425,6 +458,30 @@ describe("tenant isolation of the import", () => {
     });
     expect(await links(userB)).toEqual(beforeB);
     expect(await petr4(userB)).toHaveLength(2);
+  });
+
+  it("imports for user A every row user B already imported", async () => {
+    await signIn("first-importer");
+    expect(await imported(fixture())).toMatchObject({ inserted: 6 });
+
+    await signIn("second-importer");
+    expect(await imported(fixture())).toMatchObject({ inserted: 6, alreadyImported: 0 });
+  });
+
+  it("remembers user A's deleted row although user B holds a link for its key", async () => {
+    const userB = await signIn("holder");
+    await type(userB, purchase(100));
+    await imported(fixture(), { basis: (await review(fixture())).basis });
+    const [bLink] = await links(userB);
+
+    const userA = await signIn("deleter");
+    await imported(fixture());
+    const [aFill] = await petr4(userA);
+    expect(await removeFill(userA, aFill?.id ?? "")).toEqual({ status: "ok" });
+
+    const again = await imported(fixture());
+    expect(again).toMatchObject({ inserted: 0 });
+    expect(again.deleted.map((row) => row.importKey)).toEqual([bLink?.importKey]);
   });
 
   it("does not let user B's typed fill or keys affect user A's import", async () => {

@@ -78,6 +78,24 @@ function byQuantity(entries: readonly Entry[]): Map<number, Entry[]> {
   return buckets;
 }
 
+function pairSamePrice(group: Group): [Entry, Entry][] {
+  const key = (entry: Entry) => `${String(entry.quantity)}@${entry.price.toString()}`;
+  const fills = new Map<string, Entry[]>();
+  for (const fill of group.fills) {
+    const bucket = fills.get(key(fill));
+    if (bucket) bucket.push(fill);
+    else fills.set(key(fill), [fill]);
+  }
+  const taken = new Map<string, number>();
+  return group.rows.flatMap((row): [Entry, Entry][] => {
+    const index = taken.get(key(row)) ?? 0;
+    const fill = fills.get(key(row))?.[index];
+    if (!fill) return [];
+    taken.set(key(row), index + 1);
+    return [[row, fill]];
+  });
+}
+
 function pairEqualQuantities(group: Group, budget: Budget): [Entry, Entry][] {
   const pairs: [Entry, Entry][] = [];
   const fillsOf = byQuantity(group.fills);
@@ -139,54 +157,104 @@ function subsetWithSum(items: readonly Entry[], target: number, budget: Budget):
   return null;
 }
 
-function matchSets(
-  wholes: readonly Entry[],
-  parts: readonly Entry[],
-  budget: Budget,
-): { whole: Entry; parts: Entry[] }[] {
-  const unused = new Set(parts);
-  let total = parts.reduce((sum, part) => sum + part.quantity, 0);
-  const matches: { whole: Entry; parts: Entry[] }[] = [];
-  for (const whole of wholes) {
-    if (unused.size < 2 || whole.quantity > total) continue;
-    let found: Entry[] | null = null;
-    if (budget.left > 0) {
-      budget.left -= unused.size;
-      const smaller = [...unused].filter((part) => part.quantity < whole.quantity);
-      if (sortCost(smaller.length) <= budget.left) {
-        budget.left -= sortCost(smaller.length);
-        found = subsetWithSum(closestTo(whole.price, smaller), whole.quantity, budget);
-      }
+interface Pool {
+  unused: Set<Entry>;
+  total: number;
+}
+
+function poolOf(entries: readonly Entry[]): Pool {
+  const total = entries.reduce((sum, entry) => sum + entry.quantity, 0);
+  return { unused: new Set(entries), total };
+}
+
+function release(pool: Pool, entry: Entry): void {
+  pool.unused.add(entry);
+  pool.total += entry.quantity;
+}
+
+function take(pool: Pool, entries: readonly Entry[]): void {
+  for (const entry of entries) {
+    pool.unused.delete(entry);
+    pool.total -= entry.quantity;
+  }
+}
+
+// A set of two or more entries of the pool adding up to the whole's quantity.
+function findSet(whole: Entry, pool: Pool, budget: Budget): Entry[] | null {
+  if (pool.unused.size < 2 || whole.quantity > pool.total) return null;
+  let found: Entry[] | null = null;
+  if (budget.left > 0) {
+    budget.left -= pool.unused.size;
+    const smaller = [...pool.unused].filter((part) => part.quantity < whole.quantity);
+    if (sortCost(smaller.length) <= budget.left) {
+      budget.left -= sortCost(smaller.length);
+      found = subsetWithSum(closestTo(whole.price, smaller), whole.quantity, budget);
     }
-    if (!found && total === whole.quantity) found = [...unused];
+  }
+  if (!found && pool.total === whole.quantity) found = [...pool.unused];
+  return found && found.sort((a, b) => a.order - b.order);
+}
+
+function amountGap(whole: Entry, parts: readonly Entry[]): Decimal {
+  return parts
+    .reduce((sum, part) => sum.plus(part.price.times(part.quantity)), new Decimal(0))
+    .minus(whole.price.times(whole.quantity))
+    .abs();
+}
+
+function matchSets(wholes: Pool, parts: Pool, budget: Budget): { whole: Entry; parts: Entry[] }[] {
+  const matches: { whole: Entry; parts: Entry[] }[] = [];
+  for (const whole of wholes.unused) {
+    const found = findSet(whole, parts, budget);
     if (!found) continue;
-    for (const part of found) unused.delete(part);
-    total -= whole.quantity;
-    matches.push({ whole, parts: found.sort((a, b) => a.order - b.order) });
+    take(parts, found);
+    take(wholes, [whole]);
+    matches.push({ whole, parts: found });
   }
   return matches;
 }
 
 function matchGroup(group: Group, budget: Budget): Match[] {
-  const pairs = pairEqualQuantities(group, budget);
-  const paired = new Set(pairs.flat());
-  const rows = group.rows.filter((row) => !paired.has(row));
-  const fills = group.fills.filter((fill) => !paired.has(fill));
+  const exact = pairSamePrice(group);
+  const paired = new Set(exact.flat());
+  const rest = {
+    rows: group.rows.filter((row) => !paired.has(row)),
+    fills: group.fills.filter((fill) => !paired.has(fill)),
+  };
+  const closest = pairEqualQuantities(rest, budget);
+  const pairedByPrice = new Set(closest.flat());
+  const rows = poolOf(rest.rows.filter((row) => !pairedByPrice.has(row)));
+  const fills = poolOf(rest.fills.filter((fill) => !pairedByPrice.has(fill)));
 
-  const splitRows = matchSets(fills, rows, budget);
-  const usedRows = new Set(splitRows.flatMap((match) => match.parts));
-  const usedFills = new Set(splitRows.map((match) => match.whole));
-  const splitFills = matchSets(
-    rows.filter((row) => !usedRows.has(row)),
-    fills.filter((fill) => !usedFills.has(fill)),
-    budget,
-  );
+  const matches: Match[] = exact.map(([row, fill]) => ({ rows: [row], fills: [fill] }));
+  // A pair at another price gives way to a set whose amount is closer: a whole row or fill of the
+  // same quantity must not hide a split.
+  for (const [row, fill] of closest) {
+    const gap = amountGap(fill, [row]);
+    const rowSet = findSet(fill, rows, budget);
+    if (rowSet && amountGap(fill, rowSet).lt(gap)) {
+      take(rows, rowSet);
+      release(rows, row);
+      matches.push({ rows: rowSet, fills: [fill] });
+      continue;
+    }
+    const fillSet = findSet(row, fills, budget);
+    if (fillSet && amountGap(row, fillSet).lt(gap)) {
+      take(fills, fillSet);
+      release(fills, fill);
+      matches.push({ rows: [row], fills: fillSet });
+      continue;
+    }
+    matches.push({ rows: [row], fills: [fill] });
+  }
 
-  return [
-    ...pairs.map(([row, fill]) => ({ rows: [row], fills: [fill] })),
-    ...splitRows.map((match) => ({ rows: match.parts, fills: [match.whole] })),
-    ...splitFills.map((match) => ({ rows: [match.whole], fills: match.parts })),
-  ];
+  for (const match of matchSets(fills, rows, budget)) {
+    matches.push({ rows: match.parts, fills: [match.whole] });
+  }
+  for (const match of matchSets(rows, fills, budget)) {
+    matches.push({ rows: [match.whole], fills: match.parts });
+  }
+  return matches;
 }
 
 function toEntry(key: string, order: number, trade: Trade): Entry {
