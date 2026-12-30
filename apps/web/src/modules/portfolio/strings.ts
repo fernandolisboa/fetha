@@ -225,7 +225,7 @@ const en = {
       costsRequired: "The costs of one or more legs are missing. If there were none, type 0.",
       confirm: "Confirm settlement",
       missingFillHint:
-        "Is a fill missing? Before confirming, record it and add it to the operation in “Fills”.",
+        "Is a fill missing? Before confirming, record it and add it to the operation in “Fills”, on the Portfolio page.",
       outcomes: {
         exercised: "Exercised",
         assigned: "Assigned",
@@ -935,7 +935,7 @@ const ptBR = {
       costsRequired: "Faltam os custos de uma ou mais pernas. Se não houve, digite 0,00.",
       confirm: "Confirmar liquidação",
       missingFillHint:
-        "Falta alguma execução? Antes de confirmar, registre-a e adicione-a à operação em “Execuções”.",
+        "Falta alguma execução? Antes de confirmar, registre-a e adicione-a à operação em “Execuções”, na Carteira.",
       outcomes: {
         exercised: "Exercida",
         assigned: "Exercício sofrido",
