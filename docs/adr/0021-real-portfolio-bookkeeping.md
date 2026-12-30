@@ -58,6 +58,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    to zero, and becomes `expired` only through a confirmed settlement. An open operation can be
    ungrouped (its fills go back to unassigned); a closed or expired one cannot. Adjusted and
    rolled lifecycles stay out of v1.
+   **Amended by #544 (addendum below):** a closed or expired operation is still not ungrouped,
+   but its fills can be corrected.
    **Amended by #529 (addendum below):** `closed` needs the fills to prove it, not only no leg left.
    **Amended by #382 (ADR-0080):** a rolled lifecycle shipped after all: `operations` gained a
    nullable, self-referencing `rolled_from_operation_id`, and the Carteira's own "Rolar" action
@@ -337,6 +339,38 @@ that a corporate action recorded after the close changed its quantities, and has
 
 A roll whose closing fills are not proven flat is refused (`conflict`): the source operation is
 never closed on quantities that only net to zero across two bases.
+
+### Addendum: correcting a closed operation (#544)
+
+A fill typed wrong and noticed only after the operation closed could not be corrected, so the
+wrong number stayed in the realized result, the cash and the track record. A correction is one
+atomic step: the user edits fills in a dialog, the server says what will change, and on
+confirmation one transaction deletes the operation's settlement fills, applies the edits, plans
+the operation again from the fills left and writes its status, `openedAt`, `closedAt` and expiry.
+No half-reopened state is ever stored. Result and cash are derived, so they follow. It applies to
+operations of any status, the button reading "Reabrir" on a closed or expired one and "Corrigir
+execuções" on an open one: a correction can leave an operation open, and one with decisions cannot
+be ungrouped, so a second typo would otherwise be stuck. An archived portfolio offers neither.
+
+- **What can change.** A fill's price, quantity and costs, or the fill can be taken out of the
+  operation (it goes back to unassigned, keeping its row and import key). Session, ticker and side
+  cannot: take the fill out, record the right one and group it. A settlement fill is never edited:
+  it is undone. A `paper_backdated` fill may be taken out, never edited (ADR-0092).
+- **Status after.** The plan of the fills left says `open` or `closed`. A reopened expired
+  operation is therefore `open`, shows as pending settlement while an option leg is left, and the
+  user confirms the settlement again, starting from the engine's proposal and not from the earlier
+  edits. The previous values of an edited fill are not kept.
+- **Rolls (ADR-0080).** An operation another was rolled from must still come out `closed`
+  (`roll_source_open` otherwise) and keeps its stored `openedAt`, since a covered call's stock
+  fills left with the roll. The rolled-to operation is never touched.
+- **Concurrency.** The preview carries a fingerprint of the operation's status, closing session
+  and fills; a confirmation against anything else is refused (`conflict`). A correction that would
+  change nothing is refused (`no_changes`), and one that would take every fill out, `empty`.
+  Reopening an expired operation with no edit is a change: it undoes the settlement.
+- **Import.** A corrected `b3_import` fill keeps its source and import key, so importing the same
+  file again inserts nothing and never restores the old value.
+- **Scores.** `operations.fills_revised_at` marks when a correction last touched the fills
+  (ADR-0022, "A corrected score").
 
 ## Considered options
 

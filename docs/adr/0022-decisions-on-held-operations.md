@@ -85,6 +85,20 @@ below on 2026-09-25; they are pending the owner's review on the PR.
    them, they must include `decisions` of every origin with their `operation_id`, and
    `decision_scores`.
 
+## A corrected score (amends item 4, #544)
+
+A score is final for the fills it was computed from. Correcting an operation's fills (ADR-0021,
+"correcting a closed operation") sets `operations.fills_revised_at` on it and on every operation it
+was rolled from, and so do later changes to the fills of an operation already marked (grouping,
+settlement, roll). A held-operation score whose operation was revised at or after `scored_at` is
+_outdated_: the journal shows no figures of it, the track record leaves it out, and the nightly job
+scores the decision again, deleting the outdated row and inserting the new one in one transaction
+(rows are still never updated). `scored_at` is taken before the job reads the fills, so a
+correction made during a run leaves that score outdated. A fill in the decision's snapshot counts
+only while it belongs to the operation or to one rolled from it: one taken out no longer does.
+Decisions are not changed, and AI analysis scores are not affected: they are scored on their claim
+alone, with no operation and no fills (ADR-0058).
+
 ## Consequences
 
 - The engine's `score` settled every remaining leg once the operation's expiry had passed, so a

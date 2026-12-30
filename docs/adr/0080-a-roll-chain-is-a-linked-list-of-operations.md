@@ -188,6 +188,10 @@ stricter than the other hand-entry forms (ADR-0021), where a blank cost is still
 paper portfolio a blank cost takes the default cost model's charge at the order's price (ADR-0085
 "Paper fills").
 
+**Correcting a roll's source (#544, 2026-12-30).** The fills of an operation another was rolled
+from can be corrected only if it still comes out `closed` and it keeps its `openedAt`; the
+rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
+
 ## Consequences
 
 - No new table, no new isolation surface beyond the one `operations` already has; the existing
