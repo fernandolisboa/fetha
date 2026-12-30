@@ -66,6 +66,9 @@ no operator path rewrites decision data today.
    databases (production and `fetha-preview`) in `iad1`, all in the United States, and Resend's
    shared onboarding sender, also in the US. Verifying a Resend domain lets its region be chosen,
    and the text changes with that choice.
+   _Amended 2026-12-30 (#537): a unit test maps every table with a `user_id` (or `…_user_id`) column
+   to the phrase of the privacy policy that names what it holds, so a new table fails the build
+   until the policy covers it._
 
 ## Considered options
 

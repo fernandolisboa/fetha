@@ -15,7 +15,7 @@ export interface LegalDocument {
 const en: { terms: LegalDocument; privacy: LegalDocument } = {
   terms: {
     title: "Terms of use",
-    updated: "Version of 22/12/2026, revision 2",
+    updated: "Version of 30/12/2026",
     sections: [
       {
         heading: "What Fetha is",
@@ -41,7 +41,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
       {
         heading: "Market data",
         paragraphs: [
-          "Reference data comes from public sources (B3 files, the Central Bank's SGS series and the ANBIMA calendar) and may be late, incomplete or wrong. Fetha gives no guarantee about it.",
+          "Reference data comes from public sources (B3, the Central Bank's SGS series, the ANBIMA calendar, the CVM's filings and financial statements, and the Federal Reserve Bank of New York's overnight rate), and news comes from Marketaux. It may be late, incomplete or wrong. Fetha gives no guarantee about it.",
         ],
       },
       {
@@ -74,7 +74,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
   },
   privacy: {
     title: "Privacy policy",
-    updated: "Version of 22/12/2026, revision 2",
+    updated: "Version of 30/12/2026",
     sections: [
       {
         heading: "Who handles your data",
@@ -87,11 +87,17 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
         paragraphs: [
           "Registration: your name, your email and the password you create after confirming your email, stored only as a one-way hash, plus which version of these terms you accepted and when.",
           "Sessions: when you signed in, the IP address and the browser. Sign-in attempt limits: the IP address of each call to sign-in, sign-up and the other account actions.",
-          "What you enter: your watchlist, strategies and their versions, declared risk profile and capital, contemplated operations, fills entered by hand or imported from the B3 spreadsheet, operations, backtests, decisions with their theses, your theme and layout preferences, whether and after how long to archive suggestions you have already seen and, optionally, your own Anthropic API key, stored encrypted and used only, server-side, for the analyses you request and your chat with Fetha, to test that the key works and to list the Claude models available to it, never shown to you again in full; and, also optionally, your own Twelve Data key and OANDA token for the forex module, stored encrypted and used only, server-side, to fetch currency prices for you and to test that they work, never shown to you again in full.",
+          "What you enter: your watchlist, your strategies and their versions, your risk profile with the capital and the limits you declare, the operations you study, the operation plans you save with their exit and roll rules, your backtests and your decisions with their theses. What you type in the chat is described under Chat with Fetha.",
+          "Your portfolios: the fills you enter by hand or import from the B3 spreadsheet and the operations they form; the dividends, interest on equity and fund income you import from B3's Movimentação statement, with the asset, the date, the amount and the institution; the paper portfolios you create, with their name, starting cash and simulated fills; and the target portfolio you set for any of them, with its assets, weights and rebalancing rules.",
+          "Forex, if you use it: the pairs you follow, the strategies you turned on and the study account, with its currency, capital, risk per operation, leverage and costs. With them Fetha keeps the prices and trading conditions fetched with your key, how many calls were made to each provider and how many backtest summaries you asked for recently, so as to stay within the limits.",
+          "Your keys, all optional: your own Anthropic API key, used only for the analyses you request and your chat with Fetha, to test that it works and to list the Claude models available to it; and your own Twelve Data key and OANDA token, used only to fetch currency prices for you and to test that they work. They are stored encrypted, used only on the server and never shown to you again in full.",
+          "Preferences: your theme, layout and suggestion format, whether the side menu is collapsed, which tours and first steps you have dismissed, the Claude model you chose for each kind of analysis, and whether and after how long to archive suggestions you have already seen.",
+          "Lessons: for each lesson whose quiz you answered, your best score, when you first passed and when it was last updated. The answers you picked are not kept.",
           "Suggestions you have seen: while automatic archiving of seen suggestions is on, when each suggestion first showed on your screen, so that it can leave your Sugestões de hoje after the time you chose. Nothing is recorded while it is off, and turning it off erases what was recorded.",
           "Invitation: when sign-up is by invitation only, the invited email is recorded, and it is deleted when the account created with it is deleted. If that account is deleted because its email was never confirmed, the invitation stays open for a new registration.",
-          "What Fetha computes for you: signals, strategy evaluations, decision scores, the AI analyses you request and the researches you ask for in Sugestões de hoje, each saved with its ideas, the verdict Fetha gave each one and, once an idea reaches its expiry, how it turned out.",
-          "Access log: each opening of a portfolio or decisions page and each data export, with the date, the IP address and the browser.",
+          "What Fetha computes for you: signals and their re-evaluations, strategy evaluations, the alerts of your operation plans, rebalancing proposals and whether you applied them, decision scores, and your forex ideas, with how each one turned out and the backtest summaries behind them.",
+          "What the AI writes for you: the AI analyses you request, with how each one turned out, Fetha's opinions on your forex ideas and the researches you ask for in Sugestões de hoje, each saved with its ideas, the verdict Fetha gave each one and, once an idea reaches its expiry, how it turned out.",
+          "Access log: each opening of a page with your portfolio, your decisions or your forex ideas, each time you reopen a chat about an operation, each data export and, for whoever administers Fetha, each data collection started and each corporate action recorded by hand, with the date, the IP address and the browser.",
         ],
       },
       {
@@ -152,7 +158,7 @@ const en: { terms: LegalDocument; privacy: LegalDocument } = {
 const ptBR: typeof en = {
   terms: {
     title: "Termos de uso",
-    updated: "Versão de 22/12/2026, revisão 2",
+    updated: "Versão de 30/12/2026",
     sections: [
       {
         heading: "O que é o Fetha",
@@ -178,7 +184,7 @@ const ptBR: typeof en = {
       {
         heading: "Dados de mercado",
         paragraphs: [
-          "Os dados de referência vêm de fontes públicas (arquivos da B3, séries do SGS do Banco Central e calendário da ANBIMA) e podem chegar atrasados, incompletos ou com erros. O Fetha não dá garantia sobre eles.",
+          "Os dados de referência vêm de fontes públicas (B3, séries do SGS do Banco Central, calendário da ANBIMA, comunicados e demonstrações financeiras da CVM e a taxa de juros de um dia do Federal Reserve de Nova York), e as notícias vêm da Marketaux. Eles podem chegar atrasados, incompletos ou com erros. O Fetha não dá garantia sobre eles.",
         ],
       },
       {
@@ -211,7 +217,7 @@ const ptBR: typeof en = {
   },
   privacy: {
     title: "Política de privacidade",
-    updated: "Versão de 22/12/2026, revisão 2",
+    updated: "Versão de 30/12/2026",
     sections: [
       {
         heading: "Quem cuida dos seus dados",
@@ -224,11 +230,17 @@ const ptBR: typeof en = {
         paragraphs: [
           "Cadastro: seu nome, seu e-mail e a senha que você cria depois de confirmar o e-mail, guardada apenas como hash irreversível, além de qual versão destes termos você aceitou e quando.",
           "Sessões: quando você entrou, o endereço IP e o navegador. Limite de tentativas: o endereço IP de cada chamada de login, cadastro e demais ações da conta.",
-          "O que você informa: sua watchlist, suas estratégias e versões, o perfil de risco e o capital declarados, operações em estudo, execuções lançadas manualmente ou importadas da planilha da B3, operações, backtests, decisões com suas teses, suas preferências de tema e de layout, se e depois de quanto tempo arquivar as sugestões que você já viu e, se quiser, sua própria chave de API da Anthropic, guardada de forma criptografada e usada só, no servidor, nas análises que você pedir e nas suas conversas com o Fetha, para testar se a chave funciona e para listar os modelos Claude disponíveis a ela, nunca mostrada a você de novo por completo; e, também se quiser, sua própria chave da Twelve Data e seu token da OANDA para o módulo de forex, guardados de forma criptografada e usados só, no servidor, para buscar cotações de moedas para você e testar se funcionam, nunca mostrados a você de novo por completo.",
+          "O que você informa: sua watchlist, suas estratégias e versões, seu perfil de risco, com o capital e os limites que você declara, as operações em estudo, os planos de operação que você salva, com as regras de saída e de rolagem, seus backtests e suas decisões, com as teses. O que você digita na conversa está descrito em Conversa com o Fetha.",
+          "Suas carteiras: as execuções lançadas manualmente ou importadas da planilha da B3 e as operações que elas formam; os dividendos, JCP e rendimentos de fundos que você importa do extrato de Movimentação da B3, com o ativo, a data, o valor e a instituição; as carteiras simuladas que você cria, com nome, caixa inicial e execuções simuladas; e a carteira-alvo que você define para qualquer uma delas, com os ativos, os pesos e as regras de rebalanceamento.",
+          "Forex, se você usar: os pares que você acompanha, as estratégias que você ligou e a conta de estudo, com moeda, capital, risco por operação, alavancagem e custos. Junto com isso, o Fetha guarda as cotações e as condições de negociação buscadas com a sua chave, quantas chamadas foram feitas a cada provedor e quantos resumos de backtest você pediu há pouco, para respeitar os limites de uso.",
+          "Suas chaves, todas opcionais: sua própria chave de API da Anthropic, usada só nas análises que você pedir e nas suas conversas com o Fetha, para testar se ela funciona e para listar os modelos Claude disponíveis a ela; e sua própria chave da Twelve Data e seu token da OANDA, usados só para buscar cotações de moedas para você e para testar se funcionam. Elas ficam guardadas de forma criptografada, são usadas só no servidor e nunca voltam a ser mostradas por completo.",
+          "Preferências: seu tema, o layout e o formato das sugestões, se o menu lateral está recolhido, quais tours e primeiros passos você já dispensou, o modelo Claude que você escolheu para cada tipo de análise, e se e depois de quanto tempo arquivar as sugestões que você já viu.",
+          "Lições: para cada lição cujo quiz você respondeu, sua melhor nota, quando você passou pela primeira vez e a data da última atualização. As alternativas que você marcou não ficam guardadas.",
           "Sugestões que você já viu: enquanto o arquivamento automático das sugestões já vistas estiver ligado, quando cada sugestão apareceu na sua tela pela primeira vez, para que ela saia das suas Sugestões de hoje depois do tempo que você escolheu. Com ele desligado, nada é guardado, e desligar apaga o que já tinha sido guardado.",
           "Convite: quando o cadastro é só por convite, o e-mail convidado fica registrado e é apagado quando a conta criada com ele é excluída. Se essa conta for apagada por nunca ter confirmado o e-mail, o convite continua valendo para um novo cadastro.",
-          "O que o Fetha calcula para você: sinais, avaliações de estratégias, pontuações de decisões, as análises por IA que você pedir e as pesquisas que você pedir em Sugestões de hoje, cada uma guardada com as suas ideias, o veredito que o Fetha deu a cada uma e, quando a ideia chega ao vencimento, como ela se saiu.",
-          "Registro de acesso: cada abertura de uma tela da sua carteira ou das suas decisões e cada exportação de dados, com data, endereço IP e navegador.",
+          "O que o Fetha calcula para você: sinais e as reavaliações deles, avaliações de estratégias, os alertas dos seus planos de operação, as propostas de rebalanceamento e se você as aplicou, pontuações de decisões e as suas ideias de forex, com o resultado de cada uma e os resumos de backtest por trás delas.",
+          "O que a IA escreve para você: as análises por IA que você pedir, com o resultado de cada uma, as opiniões do Fetha sobre as suas ideias de forex e as pesquisas que você pedir em Sugestões de hoje, cada uma guardada com as suas ideias, o veredito que o Fetha deu a cada uma e, quando a ideia chega ao vencimento, como ela se saiu.",
+          "Registro de acesso: cada abertura de uma tela com a sua carteira, as suas decisões ou as suas ideias de forex, cada vez que você reabre uma conversa sobre uma operação, cada exportação de dados e, para quem administra o Fetha, cada coleta de dados disparada e cada evento corporativo registrado à mão, com data, endereço IP e navegador.",
         ],
       },
       {
@@ -302,6 +314,10 @@ interface TermsChangeSummary {
 // `CURRENT_TERMS_VERSION` moves to a version that changed the legal text
 // itself; this is not itself the legally binding text.
 const termsChangeSummaries: Record<string, TermsChangeSummary> = {
+  "2026-12-30.1": {
+    en: "This version changes nothing in how your data is used. The privacy policy now lists data Fetha already kept and did not name: the forex study account and ideas, the dividends and other income you import, paper and target portfolios, operation plans, lesson progress and a few screen preferences. It also says more precisely what the access log records. The terms of use now name every source of market data. If you had not accepted the previous version yet, this one also covers the optional web search in the chat.",
+    ptBR: "Esta versão não muda o que é feito com os seus dados. A política de privacidade passa a listar dados que o Fetha já guardava e não citava: a conta de estudo e as ideias de forex, os proventos que você importa, as carteiras simuladas e as carteiras-alvo, os planos de operação, o progresso nas lições e algumas preferências de tela. Ela também diz com mais precisão o que entra no registro de acesso. Os termos de uso passam a citar todas as fontes dos dados de mercado. Se você ainda não tinha aceitado a versão anterior, esta também trata da busca na web, opcional, na conversa com o Fetha.",
+  },
   "2026-12-22.3": {
     en: "This version covers the optional web search in the chat: when you turn it on, a short query written by the AI goes to Anthropic's search, billed to your own Anthropic API key. Fetha refuses a query with amounts, option series or the name or e-mail of your account; it can still name the assets and people the conversation is about. The queries and the pages found are kept with the conversation until you delete it or your account. If you had not accepted the previous version yet, it also covers the chat about an operation: Anthropic receives its legs, quantities, entry prices, dates, rules, result so far and roll history, and the prices of the moment you type.",
     ptBR: "Esta versão trata da busca na web, opcional, na conversa com o Fetha: quando você a liga, uma consulta curta escrita pela IA vai para a busca da Anthropic, cobrada na sua própria chave de API da Anthropic. O Fetha recusa consultas com valores, séries de opção ou o nome ou o e-mail da sua conta; a consulta ainda pode citar os ativos e as pessoas de que a conversa trata. As consultas e as páginas encontradas ficam guardadas com a conversa até você apagar a conversa ou a sua conta. Se você ainda não tinha aceitado a versão anterior, esta também trata da conversa sobre uma operação: a Anthropic recebe as pernas, as quantidades, os preços de entrada, as datas, as regras, o resultado até aqui e o histórico de rolagens, além dos preços de agora que você digitar.",
