@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { formatSessionDate } from "@/lib/format/date-time";
 
 import {
@@ -301,7 +301,7 @@ export function RebalanceTargetPanel({
               {labels.sum(
                 sum === null
                   ? "—"
-                  : formatPercent(
+                  : formatPercentColumn(
                       decimalStringSchema.parse(new Decimal(sum).dividedBy(WEIGHT_UNIT).toString()),
                     ),
               )}

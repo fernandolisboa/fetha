@@ -15,7 +15,7 @@ import {
 import { DATE_TICK_SPACING, percentTick, percentTickDecimals } from "@/lib/chart-ticks";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatPercentColumn } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
 import {
   Table,
@@ -225,7 +225,7 @@ export function TrackRecordPanel({
                     {bucket.count}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
-                    {formatPercent(ratio(bucket.heldCount, bucket.count))}
+                    {formatPercentColumn(ratio(bucket.heldCount, bucket.count))}
                   </TableCell>
                 </TableRow>
               ))}
@@ -282,11 +282,11 @@ function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
             <TableRow key={bucket.likelihood}>
               <TableCell>{t.analysis.likelihood[bucket.likelihood]}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">
-                {formatPercent(analysisLikelihoodConfidence[bucket.likelihood])}
+                {formatPercentColumn(analysisLikelihoodConfidence[bucket.likelihood])}
               </TableCell>
               <TableCell className="text-right font-mono tabular-nums">{bucket.count}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">
-                {formatPercent(ratio(bucket.heldCount, bucket.count))}
+                {formatPercentColumn(ratio(bucket.heldCount, bucket.count))}
               </TableCell>
             </TableRow>
           ))}

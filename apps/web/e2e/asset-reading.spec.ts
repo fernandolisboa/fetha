@@ -1,6 +1,7 @@
 import { closeTourOnceShown, expect, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
+import { refreshInBackground } from "./support";
 
 // PETR4 trades in every session owner.setup.ts ingests (see watchlist.spec.ts). How many
 // readings it has depends on how much history the preview holds, so this checks that every
@@ -213,4 +214,35 @@ test("open a recipe's operation in the builder", async ({ page, baseURL, request
   await expect(page.getByLabel("Instrumento 1")).toContainText("PETR");
   await expect(page.getByLabel("Instrumento 2")).toContainText("PETR");
   await expect(page.getByLabel("Quantidade 1")).toHaveValue("100");
+});
+
+test("a zoomed chart stays zoomed through a background refresh", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto(`/ativos/${TICKER}`);
+  await closeTourOnceShown(page);
+
+  const chart = page.locator('[data-tour="asset-chart"] .tv-lightweight-charts');
+  await expect(chart).toBeVisible();
+  // With the pointer away, so no crosshair is in the picture.
+  const picture = async () => {
+    await page.mouse.move(0, 0);
+    return chart.screenshot();
+  };
+  const opening = await picture();
+
+  await chart.hover();
+  await page.mouse.wheel(0, -600);
+  await expect.poll(async () => (await picture()).equals(opening)).toBe(false);
+  const zoomed = await picture();
+
+  await refreshInBackground(page, new RegExp(`/ativos/${TICKER}`));
+  // Nothing on the page marks when React has committed the refreshed tree.
+  await page.waitForTimeout(1_000);
+  expect((await picture()).equals(zoomed)).toBe(true);
 });

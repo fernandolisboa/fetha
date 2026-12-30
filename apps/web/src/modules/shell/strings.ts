@@ -2,7 +2,9 @@ const en = {
   wordmark: "Fetha",
   search: {
     placeholder: "Search instrument, option series or strategy",
+    description: "Type to search and choose with the arrow keys and Enter.",
     shortcut: "Ctrl K",
+    results: "Search results",
     searching: "Searching…",
     searchError: "Could not search. Try again.",
     rateLimited: "Too many searches in a row. Wait a few seconds and try again.",
@@ -124,7 +126,9 @@ const ptBR = {
   wordmark: "Fetha",
   search: {
     placeholder: "Buscar ativo, série ou estratégia",
+    description: "Digite para buscar e escolha com as setas e o Enter.",
     shortcut: "Ctrl K",
+    results: "Resultados da busca",
     searching: "Buscando…",
     searchError: "Não foi possível buscar. Tente novamente.",
     rateLimited: "Muitas buscas seguidas. Espere alguns segundos e tente de novo.",

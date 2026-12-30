@@ -122,8 +122,6 @@ function blankConversation(state: PanelState): PanelState {
     exchanges: [],
     cost: null,
     opening: null,
-    draft: "",
-    suggestion: null,
     webSearch: false,
     notice: null,
   };
@@ -179,9 +177,7 @@ function summaryOf({
 export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
   switch (event.type) {
     case "opened": {
-      const next = state.exchanges.some(isPending)
-        ? state
-        : { ...blankConversation(state), draft: state.draft, suggestion: state.suggestion };
+      const next = state.exchanges.some(isPending) ? state : blankConversation(state);
       return { ...next, load: "loading" };
     }
     case "screen_changed": {
@@ -250,9 +246,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
     case "question_suggested": {
       const elsewhere =
         subjectKey(state.subject) !== subjectKey(state.screen) && !state.exchanges.some(isPending);
-      const next = elsewhere
-        ? { ...blankConversation(state), draft: state.draft, suggestion: state.suggestion }
-        : state;
+      const next = elsewhere ? blankConversation(state) : state;
       const typed = next.draft === next.suggestion ? "" : next.draft;
       const draft = draftWith(typed, event.question);
       return { ...next, draft, suggestion: draft === event.question ? draft : null };

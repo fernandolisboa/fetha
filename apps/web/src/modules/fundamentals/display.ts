@@ -3,12 +3,17 @@ import type { Centavos, DecimalString, StatementForm } from "@fetha/contracts";
 import { formatCompactBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatPercentColumn } from "@/lib/format/percent";
 
 import { t } from "./strings";
 
 export function ratioText(value: DecimalString | null): string {
   return value === null ? t.missing : formatPercent(value);
+}
+
+// The screen's figures and table columns; `ratioText` is what the chat model reads.
+export function ratioColumnText(value: DecimalString | null): string {
+  return value === null ? t.missing : formatPercentColumn(value);
 }
 
 export function multipleText(value: DecimalString | null): string {

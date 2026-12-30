@@ -193,3 +193,9 @@ cross-site request (403) and an ended session (401, after which the client goes 
 way back), and are never cached. The search text is now part of the URL, so it
 appears in the host's request logs, which it did not as a Server Action argument. Rename and delete stay Server Actions, so they still queue behind a
 running action.
+
+## Amendment (2026-12-30, #534): what is typed belongs to the panel
+
+The text in the composer is not part of a conversation. Opening, starting or deleting a
+conversation keeps it; only sending it clears it. Before, opening a past conversation or pressing
+"Nova conversa" erased a question the user had not sent.

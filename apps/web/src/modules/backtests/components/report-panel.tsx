@@ -13,7 +13,11 @@ import type {
 import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatDate, formatDateTime } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
+import {
+  formatPercent,
+  formatPercentColumn,
+  formatSignedPercentColumn,
+} from "@/lib/format/percent";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
@@ -53,10 +57,10 @@ const riskLimitLabel: Record<RiskLimit, string> = {
 // breached".
 export function declaredLimitValues(limits: RiskProfile["limits"]): Record<RiskLimit, string> {
   return {
-    maxLossPerOperation: formatPercent(limits.maxLossPerOperation),
-    maxExposurePerOperation: formatPercent(limits.maxExposurePerOperation),
+    maxLossPerOperation: formatPercentColumn(limits.maxLossPerOperation),
+    maxExposurePerOperation: formatPercentColumn(limits.maxExposurePerOperation),
     maxOpenOperations: String(limits.maxOpenOperations),
-    maxPremiumBought: formatPercent(limits.maxPremiumBought),
+    maxPremiumBought: formatPercentColumn(limits.maxPremiumBought),
   };
 }
 
@@ -215,7 +219,7 @@ function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
       <div className="grid gap-x-6 gap-y-4 @min-[36rem]:grid-cols-2">
         <Stat
           label={labels.totalReturn}
-          value={formatSignedPercent(metrics.totalReturn)}
+          value={formatSignedPercentColumn(metrics.totalReturn)}
           help={totalReturnText(run)}
           notes={
             cdiValue === null ? undefined : (
@@ -234,7 +238,7 @@ function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
         />
         <Stat
           label={labels.winRate}
-          value={metrics.winRate ? formatPercent(metrics.winRate) : "—"}
+          value={metrics.winRate ? formatPercentColumn(metrics.winRate) : "—"}
           help={winRateText(run)}
         />
         <Stat
@@ -245,7 +249,7 @@ function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
         <Stat label={labels.operations} value={String(metrics.operations)} help={help.operations} />
         <Stat
           label={labels.cagr}
-          value={metrics.cagr ? formatSignedPercent(metrics.cagr) : "—"}
+          value={metrics.cagr ? formatSignedPercentColumn(metrics.cagr) : "—"}
           help={help.cagr}
           notes={<NotesFor run={run} codes={annualizedCodes} />}
         />
@@ -257,7 +261,7 @@ function Metrics({ run, cdi }: { run: BacktestRun; cdi: Centavos[] | null }) {
         />
         <Stat
           label={labels.exposure}
-          value={formatPercent(metrics.exposure)}
+          value={formatPercentColumn(metrics.exposure)}
           help={help.exposure}
         />
         <Stat

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
 
 import { formatForexPrice, formatPips } from "../format";
@@ -53,7 +53,7 @@ function PairRow({ row }: { row: ForexDeskPair }) {
         data-label={p.columns.change}
         className={cn(NUMBER, "text-right", quote?.change ? changeTone(quote.change) : "")}
       >
-        {quote?.change ? formatPercent(quote.change) : empty}
+        {quote?.change ? formatPercentColumn(quote.change) : empty}
       </TableCell>
       <TableCell data-label={p.columns.trend}>
         {reading?.trend.label ? p.trend[reading.trend.label] : row.hasBars ? p.noReading : empty}
