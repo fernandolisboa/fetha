@@ -73,6 +73,12 @@ below on 2026-09-25; they are pending the owner's review on the PR.
      fill in the decision's recorded `heldFillIds` (item 3's snapshot), whichever operation owns
      them now: a roll carries a covered call's stock leg forward by reassigning its `operationId`,
      and the score must not lose that leg's own fills the moment the roll moves them.
+   - _Basis (#564, ADR-0021)._ A split or bonus applies to the holding, so the legs and the
+     realized quantities are counted on one basis: the decision date's, or the first later
+     ex-date's on which every later fill is a whole count and the held count, with the earlier
+     fills converted to it, is what the fills really left there. The engine's `openedAt` moves to
+     that basis when an event falls before it. No such basis: the score is refused
+     (`corporate_action_normalization_skipped`).
 5. **Horizon default.** The expiry of the operation's live option legs, when the decision action
    would still accept it (not past and, when it is today, today's session still open; #259); a
    stock-only operation, including the stock left after every option leg closed, has none and
@@ -127,11 +133,10 @@ alone, with no operation and no fills (ADR-0058).
   price, not by its own recorded costs, and the held fills' recorded costs are not used either.
   A fill imported from the Negociação export has no recorded costs, so an exit realized
   through the import is scored with no exit cost.
-- Corporate actions are still not applied to fills (ADR-0021 limitation), so a split between the
-  opening and the horizon rebases the entry only as far as the engine's own factors allow. The
-  engine rebases every leg from the operation's opening, so a leg opened after the decision at
-  post-split prices would be rebased twice; the ticket that applies corporate actions must
-  rebase only the legs opened before the split.
+- A split or bonus is applied to the fills as above (#564). A position that leaves a fraction
+  scores differently by fraction x (price − entry) according to the basis the score lands on, each
+  operation floors its own fills, and across two events the engine applies the product of the
+  later factors at once, which can count more than a floor at each event left.
 
 ## Considered options
 

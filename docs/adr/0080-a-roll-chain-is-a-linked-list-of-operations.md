@@ -191,20 +191,23 @@ takes the default cost model's charge at the order's price (ADR-0085 "Paper fill
 from can be corrected only if it still comes out `closed` and it keeps its `openedAt`; the
 rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
 
-**A roll refused across a corporate action (#555, 2026-12-30).** The closing quantities are the
-operation's nominal legs, so after a corporate action the closing fills may not prove the position
-flat. The proposal asks what recording asks, planning the non-stock fills plus the closing legs
-(dated the later of the pricing session and the last fill's): if that is not `closed` it answers
+**A roll refused across a corporate action (#555, amended by #564, 2026-12-30).** The closing
+quantities are the operation's legs on today's basis (ADR-0021), so a roll across a split or bonus
+closes what is held and records like any other. They do not prove the position flat when an ex-date
+falls after the session the closing orders are dated, or when an event cannot be applied. The
+proposal asks what recording asks, planning the non-stock fills plus the closing legs (dated the
+later of the pricing session and the last fill's): if that is not `closed` it answers
 `corporate_action`, so orders that cannot close the operation are never shown. A date window would
 also refuse a covered call whose stock alone predates the event. Recording keeps its own check (the
-repository answers `not_flat`), named `corporate_action` when an ex-date falls after the opening and
-up to the execution session, which the user picks, and `conflict` otherwise. The user records the
-orders traded by hand, adds the closing ones to the operation and groups the opening ones into a new one; orders recorded that way
-are not linked into a roll chain. A fraction left by a split or bonus is not part of any leg (ADR-0021,
-#564), so it leaves nothing behind in the old operation.
+repository answers `not_flat`), named `corporate_action` when an ex-date falls after the execution
+session, which the user picks, and up to today, or when the operation's events cannot be applied,
+and `conflict` otherwise. The user then records the orders traded by hand, adds the closing ones to
+the operation and groups the opening ones into a new one; orders recorded that way are not linked
+into a roll chain. A fraction is not part of any leg, so it leaves nothing behind in the old
+operation.
 
-Known limits of the hand route: a roll traded before the ex-date and recorded after it is refused at
-the proposal too, though it would close; and a covered call's shares stay in the old operation
+Known limits: a roll traded before an ex-date and recorded after it cannot be recorded as a roll,
+since the proposal's quantities are today's; and a covered call's shares stay in the old operation
 unless the user takes them out with a correction.
 
 ## Consequences

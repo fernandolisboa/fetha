@@ -287,6 +287,11 @@ rebase caps at), with the nominal `leg.quantity` as a fallback only once that re
 dissolves the leg below one effective unit (#282 below replaces the `dissolvedTickers` list that
 first named those legs).
 
+_Amended by #564: both directions are now `rebaseByFactor`; a leg already carries today's count,
+so the closing rebase runs only for a plan the events could not be applied to; and a score's
+realized price is rebased when the sale is before the basis (addendum "the event applies to the
+holding")._
+
 Two notes, not code changes: a stale installed PWA sending `confirmSettlementAction` the
 pre-item-8 payload (no delivered `quantity` per choice) fails `settlementInputSchema`'s parse and
 gets back `invalid_input`, the same as any other malformed submission — never a silent settle
@@ -496,8 +501,9 @@ are delivered; the fraction leaves the holding, is auctioned weeks later and pai
   the net quantity, with the factor's-rounding rule of #505. The whole part is kept, toward zero
   (shorts too), at price x F; the rest leaves. Each ex-date floors on its own. An option takes no
   event after its expiry. The average cost is rounded only at the end. A holding under one unit is
-  gone. Only a non-positive factor or a count outside `Quantity` is refused, and then the holding
-  is netted as recorded, as before.
+  gone. Refused, and then netted as recorded, are a non-positive factor, a count outside
+  `Quantity`, and a count the stored factor cannot tell from whole: not within #505's snap, yet
+  nearer a whole number than `count x relative error` without its cap (50,000 at 0.16666667).
 - **Operations** carry legs on today's basis. `openedAt` keeps its meaning; `basisAt` is the last
   ex-date rolled in (or `openedAt`), and it is what the engine is given as the opening, so the
   engine only rebases what comes after. Whether fills closed an operation is decided at the last
@@ -509,7 +515,11 @@ are delivered; the fraction leaves the holding, is auctioned weeks later and pai
 - **Scoring.** The legs and the realized quantities share one basis: the decision date's, or the
   first later ex-date (up to the horizon, or the expiry when options are involved) on which every
   later fill is a whole count. A sale before that basis has its price rebased to it. When no basis
-  fits, the score is refused (`corporate_action_normalization_skipped`).
+  fits, the score is refused (`corporate_action_normalization_skipped`). A basis also has to
+  agree with the ledger: the held count plus the earlier fills converted to it must be what
+  rolling those fills leaves there.
+- **A stored open operation the fills now close** (a sale of 110 recorded before the factor
+  arrived) says so; confirming "Correct fills" with no edit closes it.
 - **Auction cash.** The export's "Leilão de Fração" credit is imported as a `fraction` cash entry
   (ADR-0091); "Fração em Ativos" stays skipped. Each long stock fraction of 0,005 share or more is
   named under the Carteira totals until a credit of its ticker, on or after the ex-date, pays it,
@@ -518,7 +528,8 @@ are delivered; the fraction leaves the holding, is auctioned weeks later and pai
   rolls its own fills, so operations' floors can add up to less than the portfolio's. The tax cost
   B3 attributes to a bonus is not modeled. Flooring an option's count follows the engine
   (ADR-0014 Q51); no B3 rule was found. A score with closings on both sides of an event that no
-  single basis makes whole is still refused.
+  single basis makes whole is still refused. A score of a position with a fraction differs by
+  fraction x (price − entry) according to its basis.
 
 ## Considered options
 

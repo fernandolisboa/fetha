@@ -162,6 +162,8 @@ calendar.
   #564 (ADR-0021): the exit sells the whole count each event delivers; `fractional_exit` is left
   for a leg under one unit or an event that cannot be applied._ Option legs
   with different expiries are refused as `mixed_expiries` before any pricing.
+- **Fractions on the curve.** The auction cash of a fraction is not simulated (ADR-0021, #564),
+  so a paper portfolio's curve loses fraction x price at each split or bonus that leaves one.
 - **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the option
   legs' single expiry; mixed expiries are refused first as `mixed_expiries`); `not_a_session` and
   `not_in_past` apply to `e` as to `s`.

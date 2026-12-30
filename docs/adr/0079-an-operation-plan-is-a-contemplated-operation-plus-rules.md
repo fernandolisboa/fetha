@@ -492,7 +492,8 @@ nightly job alerts the user when the plan's own rules fire against it. No order 
   than from today's mark pricing — pricing a short option's stop against its own drifting mark
   premium could put the stop multiple past 1 and never fire, or fire a profit target at the wrong
   fraction entirely. Target and stop are skipped (not fired, not cleared) when `entryPayoff.kind`
-  is not `"priced"` (a corporate action since opening, or a pricing failure) or when today's mark
+  is not `"priced"` (a split or bonus that could not be applied, or one the listed strike does
+  not follow yet, ADR-0021 #564; or a pricing failure) or when today's mark
   pricing itself carries a `no_market_price` note, since `unrealizedPnl` is derived from that same
   mark; a lone `iv_not_converged` note is not a skip condition — it fires when a leg has a market
   price but no greeks (a deep-ITM short priced below intrinsic, say), and the engine's own

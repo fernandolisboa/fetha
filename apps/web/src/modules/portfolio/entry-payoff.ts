@@ -3,9 +3,9 @@ import { engine, type MarketView, type Operation, type OperationPricing } from "
 
 import { hasExDateBetween } from "./corporate-action-basis";
 
-// A split or other factor on the underlying since the opening puts the entry prices on another
-// scale than today's strikes, and the engine only rebases them inside `markToMarket`; such an
-// operation gets no chart rather than a wrong one.
+// An ex-date after the opening the engine is given (`basisAt`) puts the entry prices on another
+// scale than today's strikes, which the engine only rebases inside `markToMarket`: an event that
+// could not be applied. Such an operation gets no chart rather than a wrong one.
 export function adjustedSinceOpening(
   view: Pick<MarketView, "corporateActions">,
   operation: Pick<Operation, "underlying" | "openedAt">,
