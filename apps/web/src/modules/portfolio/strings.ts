@@ -307,7 +307,7 @@ const en = {
       file: "Spreadsheet",
       submit: "Import",
       result: (inserted: number, already: number) =>
-        `${String(inserted)} fills imported, ${String(already)} already imported.`,
+        `${String(inserted)} ${inserted === 1 ? "fill" : "fills"} imported, ${String(already)} already imported.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
       reviewTitle: (count: number) =>
@@ -1035,7 +1035,7 @@ const ptBR = {
       file: "Planilha",
       submit: "Importar",
       result: (inserted: number, already: number) =>
-        `${String(inserted)} execuções importadas, ${String(already)} já estavam na carteira.`,
+        `${String(inserted)} ${inserted === 1 ? "execução importada" : "execuções importadas"}, ${String(already)} já ${already === 1 ? "estava" : "estavam"} na carteira.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Ignoradas: ${String(exercise)} linhas de exercício (confirme-as na liquidação pendente), ${String(unsupported)} de outros mercados e ${String(indexStockLeg)} de índices de mercado (um índice não tem ações para ter em carteira).`,
       reviewTitle: (count: number) =>
