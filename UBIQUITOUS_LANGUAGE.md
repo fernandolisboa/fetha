@@ -828,7 +828,8 @@ exposure per operation, max open operations, max option premium bought, all as f
 that capital. Max option premium bought is the net debit of the option legs, stock excluded.
 The suggestion research (ADR-0075) uses a default one (R$ 50.000,00 and the form's
 proposed limits) when the user has declared none: only for that computation, never saved, said on
-screen.
+screen. Its history is append-only: each declaration that changes the capital or a limit is a new
+record and the latest one is current; saving values equal to the current ones records nothing.
 _Avoid_: risk settings, limits (alone), appetite
 
 **Declared capital**:

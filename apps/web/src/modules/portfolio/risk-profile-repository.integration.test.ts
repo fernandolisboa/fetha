@@ -99,4 +99,42 @@ describe("RiskProfileRepository isolation", () => {
     expect(history[0]?.profile.declaredCapital).toBe(20_000_00);
     expect(history[1]?.profile.declaredCapital).toBe(10_000_00);
   });
+
+  it("adds no row for a profile equal to the current one, whatever its decimals are written as", async () => {
+    const db = getDb();
+    const email = uniqueEmail("unchanged");
+    createdEmails.push(email);
+    const testUser = await insertBareUser(email);
+    const repository = new RiskProfileRepository(db, testUser);
+    const first = profile(10_000_00);
+
+    await repository.declare(first);
+    await repository.declare(profile(10_000_00));
+    await repository.declare({
+      ...first,
+      limits: {
+        ...first.limits,
+        maxExposurePerOperation: "0.100000" as RiskProfile["limits"]["maxExposurePerOperation"],
+      },
+    });
+
+    expect(await repository.history()).toHaveLength(1);
+  });
+
+  it("keeps a return to an earlier profile as its own row", async () => {
+    const db = getDb();
+    const email = uniqueEmail("back-and-forth");
+    createdEmails.push(email);
+    const testUser = await insertBareUser(email);
+    const repository = new RiskProfileRepository(db, testUser);
+
+    await repository.declare(profile(10_000_00));
+    await repository.declare(profile(20_000_00));
+    await repository.declare(profile(10_000_00));
+
+    const history = await repository.history();
+    expect(history.map((entry) => entry.profile.declaredCapital)).toEqual([
+      10_000_00, 20_000_00, 10_000_00,
+    ]);
+  });
 });

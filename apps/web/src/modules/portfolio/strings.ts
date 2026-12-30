@@ -23,6 +23,7 @@ const en = {
       loading: (underlying: string) => `Loading ${underlying} series…`,
       error: (underlying: string) => `Could not load ${underlying} series.`,
       retry: "Try again",
+      rateLimited: "Too many series loads in a row. Wait a few seconds and try again.",
       empty: (underlying: string) => `No option series found for ${underlying}.`,
     },
     saveErrorNoMarketPrice:
@@ -642,6 +643,8 @@ const en = {
     saved: "Risk profile saved.",
     errors: {
       invalid: "Check the values: capital must be positive and limits between 0 and 100%.",
+      invalidCapital: "Invalid capital. Use a value such as 50.000,00.",
+      rate_limited: "Too many saves in a row. Wait a minute and try again.",
       unavailable: "Could not save now. Try again.",
     },
   },
@@ -670,6 +673,7 @@ const ptBR = {
       loading: (underlying: string) => `Carregando séries de ${underlying}…`,
       error: (underlying: string) => `Não foi possível carregar as séries de ${underlying}.`,
       retry: "Tentar de novo",
+      rateLimited: "Muitas consultas de séries seguidas. Espere alguns segundos e tente de novo.",
       empty: (underlying: string) => `Nenhuma série de opções encontrada para ${underlying}.`,
     },
     saveErrorNoMarketPrice:
@@ -1298,6 +1302,8 @@ const ptBR = {
     saved: "Perfil de risco salvo.",
     errors: {
       invalid: "Confira os valores: o capital deve ser positivo e os limites entre 0 e 100%.",
+      invalidCapital: "Capital inválido. Use um valor como 50.000,00.",
+      rate_limited: "Você salvou muitas vezes seguidas. Espere um minuto e tente de novo.",
       unavailable: "Não foi possível salvar agora. Tente de novo.",
     },
   },

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ErrorNotice } from "@/components/error-notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,8 @@ export function QuizForm({
         return;
       }
       setResult(response);
+    } catch {
+      setError(t.quiz.error);
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +106,7 @@ export function QuizForm({
         );
       })}
 
-      {error ? <p className="text-down text-[13px]">{error}</p> : null}
+      {error ? <ErrorNotice>{error}</ErrorNotice> : null}
 
       {!result ? (
         <Button

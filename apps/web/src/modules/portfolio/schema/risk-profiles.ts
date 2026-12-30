@@ -4,9 +4,9 @@ import type { RiskProfile } from "@fetha/contracts";
 import { user } from "../../auth/schema";
 
 // Append-only history (UBIQUITOUS_LANGUAGE.md "Risk profile", CLAUDE.md
-// principle 5): every edit in settings inserts a new row, the current
-// profile is the latest by `created_at` for the user, and no repository
-// method updates or deletes a row.
+// principle 5): every edit in settings that changes the profile inserts a new
+// row, the current profile is the latest by `created_at` for the user, and no
+// repository method updates or deletes a row.
 export const riskProfiles = pgTable(
   "risk_profiles",
   {

@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ErrorNotice } from "@/components/error-notice";
-import { formatBRL, parseBRLToCentavos } from "@/lib/format/brl";
+import { formatBRL } from "@/lib/format/brl";
 import { fractionToPercentInputValue, parsePercentToFraction } from "@/lib/format/percent";
 
 import { DEFAULT_RISK_PROFILE } from "../default-risk-profile";
+import { parseDeclaredCapital } from "../portfolio-capital";
 import { declareRiskProfileAction } from "../risk-profile-actions";
 import { t } from "../strings";
 
@@ -45,15 +46,20 @@ export function RiskProfileForm({ current }: { current: RiskProfile | null }) {
   const [pending, setPending] = useState(false);
 
   function submit() {
-    const capital = parseBRLToCentavos(declaredCapital);
+    setSaved(false);
+    const capital = parseDeclaredCapital(declaredCapital);
     const maxLoss = parsePercentToFraction(maxLossPerOperation);
     const maxExposure = parsePercentToFraction(maxExposurePerOperation);
     const maxOpenIsWellFormed = MAX_OPEN_OPERATIONS_PATTERN.test(maxOpenOperations.trim());
     const maxOpen = maxOpenIsWellFormed ? Number.parseInt(maxOpenOperations, 10) : NaN;
     const maxPremium = parsePercentToFraction(maxPremiumBought);
 
+    if (capital === null) {
+      setError(t.riskProfileForm.errors.invalidCapital);
+      return;
+    }
+
     if (
-      capital === null ||
       maxLoss === null ||
       maxExposure === null ||
       maxPremium === null ||
@@ -62,7 +68,6 @@ export function RiskProfileForm({ current }: { current: RiskProfile | null }) {
       maxOpen < 1
     ) {
       setError(t.riskProfileForm.errors.invalid);
-      setSaved(false);
       return;
     }
 
@@ -83,7 +88,7 @@ export function RiskProfileForm({ current }: { current: RiskProfile | null }) {
           if (result.status === "ok") {
             setSaved(true);
           } else {
-            setError(t.riskProfileForm.errors.invalid);
+            setError(t.riskProfileForm.errors[result.error]);
           }
         })
         .catch(() => {
