@@ -143,8 +143,14 @@ export type BuildPlanOutcome =
       riskLimitCentavos: Centavos;
       oneLotMaxLossCentavos: Centavos | "unbounded";
       session?: SessionDate;
+      underlying?: Ticker;
     }
-  | { status: "error"; error: Exclude<PlanActionError, "does_not_fit">; session?: SessionDate };
+  | {
+      status: "error";
+      error: Exclude<PlanActionError, "does_not_fit">;
+      session?: SessionDate;
+      underlying?: Ticker;
+    };
 
 export type PlanOk = Extract<BuildPlanOutcome, { status: "ok" }>;
 
@@ -166,7 +172,7 @@ interface ResolvedTarget {
 
 type ResolveOutcome =
   | { ok: true; target: ResolvedTarget }
-  | { ok: false; reason: "no_data" | "no_recipe"; session?: SessionDate };
+  | { ok: false; reason: "no_data" | "no_recipe"; session?: SessionDate; underlying?: Ticker };
 
 // The session every price in a plan comes from: the newest session this underlying actually has
 // an ingested candle for, not the newest closed session on
@@ -212,18 +218,18 @@ async function resolveFromView(underlyingInput: string, view: PlanView): Promise
   const underlying = parsed.data;
 
   const session = await resolvePricingSessionFor(underlying);
-  if (!session) return { ok: false, reason: "no_data" };
+  if (!session) return { ok: false, reason: "no_data", underlying };
   const { at } = session;
   const marketView = await buildOperationMarketView(getDb(), underlying, at);
   const reading = await engine.assetReading({ view: marketView, ticker: underlying, at });
-  if (!reading.ok) return { ok: false, reason: "no_data", session: session.date };
+  if (!reading.ok) return { ok: false, reason: "no_data", session: session.date, underlying };
   const { label, ivRank } = reading.value.impliedVolatility;
   const ivRegime = ivRegimeFromReading(label, ivRank);
 
   const recipe = recipeForView(view, ivRegime, recipes);
-  if (!recipe) return { ok: false, reason: "no_recipe", session: session.date };
+  if (!recipe) return { ok: false, reason: "no_recipe", session: session.date, underlying };
   const resolved = resolveStructure(recipe);
-  if (!resolved) return { ok: false, reason: "no_recipe", session: session.date };
+  if (!resolved) return { ok: false, reason: "no_recipe", session: session.date, underlying };
   return {
     ok: true,
     target: {
@@ -247,7 +253,7 @@ async function resolveFromSuggestion(suggestionId: string): Promise<ResolveOutco
     const suggestion = await getSuggestion(suggestionId);
     const underlying = tickerSchema.parse(suggestion.underlying);
     const session = await resolvePricingSessionFor(underlying);
-    if (!session) return { ok: false, reason: "no_data" };
+    if (!session) return { ok: false, reason: "no_data", underlying };
     return {
       ok: true,
       target: {
@@ -494,9 +500,15 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
       riskLimitCentavos: built.riskLimitCentavos,
       oneLotMaxLossCentavos: result.oneLotMaxLossCentavos,
       session: built.target.session.date,
+      underlying: built.target.underlying,
     };
   }
-  return { status: "error", error: result.reason, session: built.target.session.date };
+  return {
+    status: "error",
+    error: result.reason,
+    session: built.target.session.date,
+    underlying: built.target.underlying,
+  };
 }
 
 // `adjustPlanAction`'s own wire response: the same shape `toOutcome` builds, minus the market
@@ -597,7 +609,8 @@ export async function buildPlanAction(input: unknown): Promise<BuildPlanOutcome>
 
     const resolved = await resolveTarget(parsed.data);
     if (!resolved.ok) {
-      return { status: "error", error: resolved.reason, session: resolved.session };
+      const { reason, session, underlying } = resolved;
+      return { status: "error", error: reason, session, underlying };
     }
     const built = await buildPlan(resolved.target);
     return toOutcome(built);
@@ -731,7 +744,8 @@ export async function adjustPlanAction(input: unknown): Promise<AdjustPlanOutcom
 
     const resolved = await resolveTarget(parsed.data);
     if (!resolved.ok) {
-      return { status: "error", error: resolved.reason, session: resolved.session };
+      const { reason, session, underlying } = resolved;
+      return { status: "error", error: reason, session, underlying };
     }
     const built = await buildEdited(resolved.target, parsed.data.legs, parsed.data.lots);
     return toAdjustOutcome(built);

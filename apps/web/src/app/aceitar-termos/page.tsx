@@ -9,9 +9,11 @@ import {
   AcceptTermsForm,
   AuthShell,
   DeleteAccountDialog,
-  getSession,
   hasPassword,
+  parseReturnPath,
   readTermsGate,
+  requirePageUser,
+  RETURN_PATH_PARAM,
   SignOutButton,
   t,
 } from "@/modules/auth";
@@ -21,17 +23,19 @@ import { getDb } from "@/db/client";
 // for a first acceptance or a re-acceptance (docs/adr/0036).
 export const metadata: Metadata = { title: `Fetha · ${t.terms.title}` };
 
-export default async function AcceptTermsPage() {
-  const currentUser = await getSession();
-  if (!currentUser) {
-    redirect("/entrar");
-  }
+export default async function AcceptTermsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const returnPath = parseReturnPath((await searchParams)[RETURN_PATH_PARAM]);
+  const currentUser = await requirePageUser();
   if (!(await hasPassword(getDb(), currentUser))) {
     redirect("/definir-senha");
   }
   const gate = await readTermsGate(getDb(), currentUser);
   if (gate.state === "current") {
-    redirect("/");
+    redirect(returnPath ?? "/");
   }
 
   const isFirstAcceptance = gate.state === "unconfirmed";
@@ -50,7 +54,10 @@ export default async function AcceptTermsPage() {
           </div>
         ) : null}
 
-        <AcceptTermsForm showNameField={isFirstAcceptance} />
+        <AcceptTermsForm
+          showNameField={isFirstAcceptance}
+          {...(returnPath ? { returnPath } : {})}
+        />
 
         <div className="border-border flex flex-col gap-3 border-t pt-4">
           <div>

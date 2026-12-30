@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { parseReturnPath, signInHref, withReturnPath } from "./return-path";
+import { acceptTermsHref, parseReturnPath, signInHref, withReturnPath } from "./return-path";
 
 describe("parseReturnPath", () => {
   it.each([
@@ -74,5 +74,18 @@ describe("signInHref", () => {
 
   it("keeps the path on the other sign-in screen", () => {
     expect(withReturnPath("/link-magico", "/carteira")).toBe("/link-magico?voltar=%2Fcarteira");
+  });
+});
+
+describe("acceptTermsHref", () => {
+  it("carries an accepted path to the terms gate", () => {
+    expect(acceptTermsHref("/carteira?carteira=1")).toBe(
+      "/aceitar-termos?voltar=%2Fcarteira%3Fcarteira%3D1",
+    );
+  });
+
+  it("is the plain gate for a refused path", () => {
+    expect(acceptTermsHref("//evil.example")).toBe("/aceitar-termos");
+    expect(acceptTermsHref(null)).toBe("/aceitar-termos");
   });
 });

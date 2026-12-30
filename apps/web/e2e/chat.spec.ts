@@ -192,8 +192,11 @@ test("discard an answer with a figure that no data backs", async ({ page }) => {
 
   await expect(answer).toContainText("O Fetha descartou a resposta");
   await expect(page.getByText("987.654,32")).toHaveCount(0);
+  await panel.getByLabel("Sua pergunta").fill("E o suporte?");
   await answer.getByRole("button", { name: "Tentar de novo" }).click();
-  await expect(panel.getByLabel("Sua pergunta")).toHaveValue(`Quanto vale ${TICKER} sem fonte`);
+  await expect(panel.getByLabel("Sua pergunta")).toHaveValue(
+    `E o suporte?\nQuanto vale ${TICKER} sem fonte`,
+  );
 
   await panel.getByRole("button", { name: "Conversas anteriores" }).click();
   await page

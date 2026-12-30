@@ -328,7 +328,7 @@ export async function acceptTermsAction(
   switch (outcome.status) {
     case "ok":
     case "already_current":
-      redirect("/");
+      redirect(parseReturnPath(formData.get(RETURN_PATH_PARAM)) ?? "/");
     case "name_required":
       return refusedFields({ name: errors.nameRequired }, values);
     case "unauthenticated":

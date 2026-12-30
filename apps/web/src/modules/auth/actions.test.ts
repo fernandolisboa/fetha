@@ -244,6 +244,29 @@ describe("acceptTermsAction", () => {
     expect(state).not.toHaveProperty("fieldErrors.name");
   });
 
+  it.each(["ok", "already_current"])(
+    "goes back to the page the user was on when the outcome is %s",
+    async (status) => {
+      acceptTerms.mockResolvedValue({ status });
+
+      await expect(
+        acceptTermsAction(initialActionState, form({ ...consent, voltar: "/carteira?carteira=x" })),
+      ).rejects.toThrow("redirect /carteira?carteira=x");
+    },
+  );
+
+  it.each([
+    ["a protocol-relative URL", { voltar: "//evil.example" }],
+    ["an absolute URL", { voltar: "https://evil.example/x" }],
+    ["no path", {}],
+  ])("goes home after accepting with %s", async (_label, fields) => {
+    acceptTerms.mockResolvedValue({ status: "ok" });
+
+    await expect(
+      acceptTermsAction(initialActionState, form({ ...consent, ...fields })),
+    ).rejects.toThrow(/^redirect \/$/);
+  });
+
   it("marks the name the gate requires", async () => {
     acceptTerms.mockResolvedValue({ status: "name_required" });
 

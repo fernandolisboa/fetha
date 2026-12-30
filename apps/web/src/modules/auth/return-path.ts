@@ -37,3 +37,7 @@ export function withReturnPath(href: string, path: unknown): string {
 export function signInHref(path: unknown): string {
   return withReturnPath("/entrar", path);
 }
+
+export function acceptTermsHref(path: unknown): string {
+  return withReturnPath("/aceitar-termos", path);
+}

@@ -38,6 +38,13 @@ function render(handles?: PayoffStrikeHandle[]): string {
   );
 }
 
+function xLabels(html: string): { x: number; text: string }[] {
+  const axis = html.slice(html.indexOf("visx-axis-bottom"), html.indexOf("visx-axis-left"));
+  return [...axis.matchAll(/<text\b[^>]*?\sx="([\d.]+)"[^>]*>(?:<tspan[^>]*>)?([^<]+)</g)].map(
+    ([, x, text]) => ({ x: Number(x), text: text as string }),
+  );
+}
+
 describe("Chart", () => {
   it("keeps the sliders outside the image when it has handles", () => {
     const html = render([handle]);
@@ -87,5 +94,37 @@ describe("Chart", () => {
     );
 
     expect(Number(/<circle[^>]*cx="([\d.]+)"/.exec(html)?.[1])).toBeGreaterThan(20);
+  });
+
+  it.each([0.9, 14.5, 39, 112])("never lets two x labels touch around a spot of %s", (spot) => {
+    const at = (factor: number) => (spot * factor).toFixed(2);
+    for (let width = 240; width <= 1200; width += 8) {
+      const html = renderToStaticMarkup(
+        createElement(Chart, {
+          width,
+          points: [
+            point(at(0.8), -5000),
+            point(at(0.98), -5000),
+            point(at(1.03), 7000),
+            point(at(1.2), 7000),
+          ],
+          pointsNow: null,
+          spot,
+          breakEvens: [decimalStringSchema.parse(at(1))],
+          extremes: { maxGain: centavosSchema.parse(7000), maxLoss: centavosSchema.parse(5000) },
+          framed: true,
+        }),
+      );
+      const labels = xLabels(html);
+
+      expect(labels.length, `at width ${String(width)}`).toBeGreaterThanOrEqual(2);
+      labels.slice(1).forEach(({ x, text }, index) => {
+        const previous = labels[index] as { x: number; text: string };
+        const gap = x - previous.x - ((text.length + previous.text.length) * 7) / 2;
+        expect(gap, `${previous.text} ${text} at width ${String(width)}`).toBeGreaterThanOrEqual(
+          12,
+        );
+      });
+    }
   });
 });
