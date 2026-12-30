@@ -1,7 +1,7 @@
 "use client";
 
 import { Decimal } from "decimal.js";
-import { startTransition, useState } from "react";
+import { startTransition, useEffect, useRef, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import type { DecimalString, SessionDate, Ticker } from "@fetha/contracts";
 
@@ -296,11 +296,19 @@ function EditedFill({ before, after }: CorrectionPreview["editedFills"][number])
   );
 }
 
-export function CorrectionSummary({ preview }: { preview: CorrectionPreview }) {
+export function CorrectionSummary({
+  preview,
+  headingRef,
+}: {
+  preview: CorrectionPreview;
+  headingRef?: Ref<HTMLHeadingElement>;
+}) {
   const { before, after, editedFills, undoneSettlementFills, takenOutFills } = preview;
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-muted-foreground text-[11px] uppercase">{labels.changes}</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="text-muted-foreground text-[11px] uppercase">
+        {labels.changes}
+      </h3>
       <dl className="flex flex-col">
         <Change
           label={labels.status}
@@ -368,7 +376,19 @@ export function CorrectOperationDialog({
   const [preview, setPreview] = useState<CorrectionPreview | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const summaryHeading = useRef<HTMLHeadingElement>(null);
+  const fieldsStep = useRef<HTMLDivElement>(null);
+  const returning = useRef(false);
   const reopens = status !== "open";
+
+  useEffect(() => {
+    if (preview) {
+      summaryHeading.current?.focus();
+    } else if (returning.current) {
+      returning.current = false;
+      fieldsStep.current?.querySelector<HTMLElement>("input:enabled, [role=checkbox]")?.focus();
+    }
+  }, [preview]);
   const edits = sentEdits(fills, drafts);
 
   function send<T extends { status: "ok" } | { status: "error"; error: CorrectionError }>(
@@ -413,19 +433,21 @@ export function CorrectOperationDialog({
           <DialogDescription>{labels.description}</DialogDescription>
         </DialogHeader>
         {preview ? (
-          <CorrectionSummary preview={preview} />
+          <CorrectionSummary preview={preview} headingRef={summaryHeading} />
         ) : (
-          <CorrectionFillsList
-            fills={fills}
-            drafts={drafts}
-            onChange={(id, patch) => {
-              setError(null);
-              setDrafts((current) => {
-                const draft = current[id];
-                return draft ? { ...current, [id]: { ...draft, ...patch } } : current;
-              });
-            }}
-          />
+          <div ref={fieldsStep}>
+            <CorrectionFillsList
+              fills={fills}
+              drafts={drafts}
+              onChange={(id, patch) => {
+                setError(null);
+                setDrafts((current) => {
+                  const draft = current[id];
+                  return draft ? { ...current, [id]: { ...draft, ...patch } } : current;
+                });
+              }}
+            />
+          </div>
         )}
         {error && (
           <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
@@ -440,6 +462,7 @@ export function CorrectOperationDialog({
                 variant="outline"
                 disabled={pending}
                 onClick={() => {
+                  returning.current = true;
                   setPreview(null);
                   setError(null);
                 }}

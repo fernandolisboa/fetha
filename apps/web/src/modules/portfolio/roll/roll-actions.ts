@@ -49,6 +49,7 @@ export type RollActionError =
   | "strike_width_changed"
   | "unpriceable"
   | "conflict"
+  | "corporate_action"
   | "not_a_session"
   | "not_paper_session"
   | "costs_required"
@@ -343,9 +344,23 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     );
 
     if (!result.ok) {
+      if (result.reason === "not_found") {
+        return { status: "error" as const, error: "not_found" as const };
+      }
+      // The closing quantities are the nominal legs, which an ex-date since the opening makes
+      // unprovable as flat; without one, a correction landed in between.
+      const source = (await repository.listOperations()).find(
+        (operation) => operation.id === resolved.operationId,
+      );
+      const adjusted =
+        result.reason === "not_flat" &&
+        source !== undefined &&
+        (corporateActions.get(resolved.underlying) ?? []).some(
+          ({ exDate }) => exDate > source.openedAt && exDate <= parsed.data.session,
+        );
       return {
         status: "error" as const,
-        error: result.reason === "not_found" ? "not_found" : "conflict",
+        error: adjusted ? ("corporate_action" as const) : ("conflict" as const),
       };
     }
     revalidatePath("/carteira");

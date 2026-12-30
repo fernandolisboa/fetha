@@ -23,18 +23,19 @@ import { isClosureUnproven, operationResultCentavos } from "../realized-result";
 import { t } from "../strings";
 
 import { DistributionsPanel } from "./distributions-panel";
-import { FillsPanel, type FillRow } from "./fills-panel";
+import { FillsPanel, type FillRow, type OpenOperationOption } from "./fills-panel";
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
 import { signedMoney } from "./portfolio-summary";
 import { signColor } from "./display";
 import {
   isActionable,
+  isUngroupOnly,
   OperationActions,
   SettlementAction,
   type OperationDecisionSlot,
 } from "./operation-actions";
-import { GroupExpiredButton, SettleAllButton } from "./operation-buttons";
+import { GroupExpiredButton, SettleAllButton, UngroupButton } from "./operation-buttons";
 
 const labels = t.dashboard;
 
@@ -185,6 +186,9 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
   );
   return (
     <Panel title={labels.settlements.title} subtitle={labels.settlements.subtitle}>
+      {model.pendingSettlements.length > 0 && !readOnly && (
+        <p className="text-muted-foreground text-[12px]">{labels.settlements.missingFillHint}</p>
+      )}
       {model.portfolio.kind === "paper" && !readOnly && settleable.length > 1 && (
         <SettleAllButton portfolioId={portfolioId} />
       )}
@@ -271,11 +275,13 @@ function OperationsTable({
         const result = operationResultCentavos(row);
         const notice = operationNotice(row);
         const actionable = isActionable(row);
+        const ungroupOnly = isUngroupOnly(row) && model.portfolio.archivedAt === null;
+        const hasActions = actionable || ungroupOnly;
         // The actions take a line of their own: as a column they stacked one per line once
         // the chat panel narrowed the page.
         return (
           <TableBody key={operation.id} className="border-line-soft border-b last:border-b-0">
-            <TableRow className={actionable ? "border-b-0" : undefined}>
+            <TableRow className={hasActions ? "border-b-0" : undefined}>
               <TableCell data-stack="title" className="font-mono uppercase">
                 <Link
                   href={`/carteira/operacoes/${operation.id}`}
@@ -344,21 +350,25 @@ function OperationsTable({
                 {signedMoney(result)}
               </TableCell>
             </TableRow>
-            {actionable && (
+            {hasActions && (
               <TableRow className="pt-0!">
                 <TableCell colSpan={6} data-stack="full" className="pb-2 text-right">
                   <span className="inline-flex flex-wrap items-start justify-end gap-2 @max-[36rem]/table:justify-start">
-                    <OperationActions
-                      model={model}
-                      row={row}
-                      today={today}
-                      rollSessionDefault={rollSessionDefault}
-                      paperSession={paperSession}
-                    >
-                      {chatSlot?.(operation.id)}
-                      {analysisSlot?.(operation.id)}
-                      {decisionSlot?.(operation.id)}
-                    </OperationActions>
+                    {ungroupOnly ? (
+                      <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} />
+                    ) : (
+                      <OperationActions
+                        model={model}
+                        row={row}
+                        today={today}
+                        rollSessionDefault={rollSessionDefault}
+                        paperSession={paperSession}
+                      >
+                        {chatSlot?.(operation.id)}
+                        {analysisSlot?.(operation.id)}
+                        {decisionSlot?.(operation.id)}
+                      </OperationActions>
+                    )}
                   </span>
                 </TableCell>
               </TableRow>
@@ -397,6 +407,20 @@ function operationLabels(model: PortfolioReadModel): Map<string, string> {
   );
 }
 
+// Every operation that takes a fill: a pending settlement is still open (ADR-0021).
+export function openOperationOptions(model: PortfolioReadModel): OpenOperationOption[] {
+  const labelOf = operationLabels(model);
+  return model.operations
+    .filter(({ operation }) => operation.status === "open")
+    .map(({ operation, pendingSettlement }) => {
+      const label = labelOf.get(operation.id) ?? operation.id;
+      return {
+        id: operation.id,
+        label: pendingSettlement ? `${label} · ${labels.operations.pendingSettlement}` : label,
+      };
+    });
+}
+
 export function PortfolioDashboard({
   model,
   decisionSlot,
@@ -419,14 +443,6 @@ export function PortfolioDashboard({
   // Operations saved but not executed; portfolio does not read decisions or plans.
   contemplatedSlot?: ReactNode;
 }) {
-  const labelOf = operationLabels(model);
-  const openOperations = model.operations
-    .filter(({ operation, pendingSettlement }) => operation.status === "open" && !pendingSettlement)
-    .map(({ operation }) => ({
-      id: operation.id,
-      label: labelOf.get(operation.id) ?? operation.id,
-    }));
-
   return (
     <div key={model.portfolio.id} className="@container flex flex-col gap-[14px]">
       <PendingSettlements model={model} />
@@ -467,7 +483,7 @@ export function PortfolioDashboard({
           portfolioId={model.portfolio.id}
           readOnly={model.portfolio.archivedAt !== null}
           fills={fillRows(model)}
-          openOperations={openOperations}
+          openOperations={openOperationOptions(model)}
         />
       </Panel>
       {model.distributions.length > 0 && (

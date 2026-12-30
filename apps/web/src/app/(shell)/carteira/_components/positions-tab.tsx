@@ -1,4 +1,5 @@
 import {
+  curveRevision,
   isEmptyPortfolio,
   PortfolioDashboard,
   PortfolioSummary,
@@ -54,7 +55,11 @@ export async function PositionsTab({
       {paper && (
         <EquityCurvePanel
           portfolioId={model.portfolio.id}
-          revision={`${String(model.fills.length)}:${model.fills.at(-1)?.id ?? ""}`}
+          revision={curveRevision(
+            model.portfolio.startingCashCentavos,
+            model.operations.map((row) => row.operation),
+            model.fills,
+          )}
         />
       )}
       <PortfolioDashboard

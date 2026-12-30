@@ -165,8 +165,8 @@ const en = {
     stats: {
       equity: "Equity",
       cash: "Cash",
-      cashSub: "declared capital plus fills",
-      cashSubPaper: "starting cash plus fills",
+      cashSub: "declared capital plus fills and distributions",
+      cashSubPaper: "starting cash plus fills and distributions",
       unrealizedPnl: "Unrealized P&L",
       delta: "Delta",
       theta: "Theta",
@@ -224,6 +224,8 @@ const en = {
       paperCostsHint: "Blank costs follow the default cost model.",
       costsRequired: "The costs of one or more legs are missing. If there were none, type 0.",
       confirm: "Confirm settlement",
+      missingFillHint:
+        "Is a fill missing? Before confirming, record it and add it to the operation in “Fills”.",
       outcomes: {
         exercised: "Exercised",
         assigned: "Assigned",
@@ -284,7 +286,8 @@ const en = {
         `${side} of ${quantity} ${ticker} on ${date}. This cannot be undone.`,
       cancel: "Cancel",
       confirmDelete: "Delete fill",
-      selected: "selected",
+      selected: (count: number) => `${String(count)} selected`,
+      costsUnknown: "costs not informed",
       unassigned: "—",
     },
     distributions: {
@@ -354,6 +357,8 @@ const en = {
       not_found: "It is no longer available; refresh the page.",
       conflict: "The operation changed since the proposal; review it again.",
       has_decisions: "This operation has decisions in the journal, so it stays grouped.",
+      corporate_action:
+        "A split, reverse split or bonus changed the quantities, so the records do not prove the position is zeroed. Record the orders in “Record fill” with the quantities on the brokerage note, add the closing ones to this operation and group the opening ones into a new operation.",
       fills_unavailable: "One of these fills already belongs to an operation.",
       operation_unavailable: "That operation is no longer open.",
       unknown_series: "An option series is unknown to the reference data.",
@@ -666,6 +671,12 @@ const en = {
     title: "Contemplated operations",
     newOperation: "New operation",
     empty: "No contemplated operations yet.",
+    hide: "Remove from list",
+    hideTitle: (underlying: string) => `Remove ${underlying} from the list?`,
+    hideDescription:
+      "Decisions already in the journal stay, and an operation you have already executed is not affected.",
+    hideConfirm: "Remove",
+    hideCancel: "Cancel",
     columns: {
       underlying: "Underlying",
       date: "Date",
@@ -862,8 +873,8 @@ const ptBR = {
     stats: {
       equity: "Patrimônio",
       cash: "Caixa",
-      cashSub: "capital declarado mais execuções",
-      cashSubPaper: "caixa inicial mais execuções",
+      cashSub: "capital declarado mais execuções e proventos",
+      cashSubPaper: "caixa inicial mais execuções e proventos",
       unrealizedPnl: "Resultado não realizado",
       delta: "Delta",
       theta: "Theta",
@@ -923,6 +934,8 @@ const ptBR = {
       paperCostsHint: "Custos em branco seguem o modelo de custos padrão.",
       costsRequired: "Faltam os custos de uma ou mais pernas. Se não houve, digite 0,00.",
       confirm: "Confirmar liquidação",
+      missingFillHint:
+        "Falta alguma execução? Antes de confirmar, registre-a e adicione-a à operação em “Execuções”.",
       outcomes: {
         exercised: "Exercida",
         assigned: "Exercício sofrido",
@@ -983,7 +996,9 @@ const ptBR = {
         `${side} de ${quantity} ${ticker} em ${date}. Não dá para desfazer.`,
       cancel: "Cancelar",
       confirmDelete: "Excluir execução",
-      selected: "selecionadas",
+      selected: (count: number) =>
+        count === 1 ? "1 selecionada" : `${String(count)} selecionadas`,
+      costsUnknown: "custos não informados",
       unassigned: "—",
     },
     distributions: {
@@ -1054,6 +1069,8 @@ const ptBR = {
       unknown_instrument: "Ativo não encontrado nos dados de referência.",
       not_found: "Isto não está mais disponível; atualize a página.",
       conflict: "A operação mudou desde a proposta; revise de novo.",
+      corporate_action:
+        "Um desdobramento, grupamento ou bonificação mudou as quantidades, e os registros não comprovam que a posição foi zerada. Registre as ordens em “Registrar execução” com as quantidades da nota de corretagem, adicione as de fechamento a esta operação e agrupe as de abertura em uma nova operação.",
       has_decisions: "Esta operação tem decisões no diário, por isso continua agrupada.",
       fills_unavailable: "Uma dessas execuções já pertence a uma operação.",
       operation_unavailable: "Essa operação não está mais aberta.",
@@ -1370,6 +1387,12 @@ const ptBR = {
   },
   list: {
     title: "Operações contempladas",
+    hide: "Tirar da lista",
+    hideTitle: (underlying: string) => `Tirar ${underlying} da lista?`,
+    hideDescription:
+      "As decisões registradas no Diário continuam lá, e uma operação já executada não é afetada.",
+    hideConfirm: "Tirar",
+    hideCancel: "Cancelar",
     newOperation: "Nova operação",
     empty: "Nenhuma operação contemplada ainda.",
     columns: {

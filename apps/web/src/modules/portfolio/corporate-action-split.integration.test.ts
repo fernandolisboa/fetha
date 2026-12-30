@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { decimalStringSchema, instantSchema, tickerSchema, type Instant } from "@fetha/contracts";
-import { realLedger, realPortfolio } from "@/db/test/portfolio";
+import { realLedger, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -431,6 +431,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [{ ...choice, quantity: 100 }],
       }),
     ).toEqual({ status: "error", error: "conflict" });
@@ -438,6 +439,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [{ ...choice, quantity: 200 }],
       }),
     ).toEqual({ status: "ok" });
@@ -504,6 +506,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending?.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending?.operation.id ?? ""),
         choices: [
           {
             ticker: put,

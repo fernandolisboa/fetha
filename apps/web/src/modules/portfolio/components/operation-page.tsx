@@ -33,9 +33,11 @@ import { portfolioHref } from "../tab-links";
 import { CorrectOperationDialog } from "./correct-operation-dialog";
 import { signColor } from "./display";
 import { FillsPanel } from "./fills-panel";
+import { UngroupButton } from "./operation-buttons";
 import { OperationPayoff, UnchartedPayoffs } from "./open-operation-payoffs";
 import {
   isActionable,
+  isUngroupOnly,
   OperationActions,
   SettlementAction,
   type OperationDecisionSlot,
@@ -83,6 +85,7 @@ async function Header({
   const left = open && heldExpiry && !pendingSettlement ? await sessionsLeft(heldExpiry) : null;
   const paper = summary.portfolio.kind === "paper";
   const actionable = isActionable(row);
+  const ungroupOnly = isUngroupOnly(row);
   const fills = model.fills.filter((fill) => fill.operationId === operation.id);
   const readOnly = model.portfolio.archivedAt !== null;
 
@@ -126,6 +129,9 @@ async function Header({
                   {chatSlot?.(operation.id)}
                   {decisionSlot?.(operation.id)}
                 </OperationActions>
+              )}
+              {ungroupOnly && !readOnly && (
+                <UngroupButton portfolioId={model.portfolio.id} operationId={operation.id} leave />
               )}
               {fills.length > 0 && (
                 <CorrectOperationDialog
@@ -269,6 +275,7 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
           {pending.state.expiry && formatSessionDate(pending.state.expiry)}
         </span>
         . {settlements.subtitle}
+        {model.portfolio.archivedAt === null && ` ${settlements.missingFillHint}`}
       </p>
       <SettlementAction model={model} pending={pending} />
     </div>

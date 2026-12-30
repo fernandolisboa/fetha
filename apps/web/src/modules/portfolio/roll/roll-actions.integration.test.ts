@@ -1,3 +1,4 @@
+import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clockAfterCloseOf } from "@/db/test/backdated-market";
@@ -11,9 +12,11 @@ import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
+import { upsertCorporateActionFactor } from "@/modules/market-data/repositories/corporate-action-repository";
 import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
 import {
   candles,
+  corporateActionFactors,
   optionDailyPrices,
   optionSeries,
   tradingSessions,
@@ -229,6 +232,7 @@ afterEach(async () => {
     await db.delete(optionDailyPrices).where(like(optionDailyPrices.ticker, `${underlying}%`));
     await db.delete(optionSeries).where(eq(optionSeries.underlying, underlying));
     await db.delete(candles).where(eq(candles.ticker, underlying));
+    await db.delete(corporateActionFactors).where(eq(corporateActionFactors.ticker, underlying));
   }
 });
 
@@ -646,6 +650,46 @@ describe("recordRollAction", () => {
     const ledger = await realLedger(getDb(), owner);
     return { result, ledger, operationId };
   }
+
+  it.each([
+    { label: "record-bonus-unproven", factor: "1.030000" },
+    { label: "record-split-exact", factor: "2.000000" },
+  ])("says a corporate action refused the roll (factor $factor)", async ({ label, factor }) => {
+    const market = await seedMarket();
+    const owner = await signIn(label);
+    const operationId = await openShortCall(market);
+    const exDate = SESSIONS[1] ?? "";
+    await upsertCorporateActionFactor(getDb(), {
+      ticker: tickerSchema.parse(market.underlying),
+      exDate,
+      asOf: new Date(`${exDate}T13:00:00.000Z`),
+      factor: decimalStringSchema.parse(factor),
+    });
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
+    if (proposal.status !== "ok") throw new Error(`fixture setup failed: ${proposal.error}`);
+    const toInput = (order: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: order.ticker,
+      side: order.side,
+      quantity: order.quantity,
+      price: "1,00",
+      costs: "0,00",
+    });
+
+    const result = await recordRollAction({
+      portfolioId: await realId(),
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    });
+
+    expect(result).toEqual({ status: "error", error: "corporate_action" });
+    const ledger = await realLedger(getDb(), owner);
+    expect(await ledger.listFills()).toHaveLength(1);
+    expect(await ledger.listOperations()).toEqual([
+      expect.objectContaining({ id: operationId, status: "open" }),
+    ]);
+  });
 
   it("asks for a blank cost on the real portfolio and writes nothing", async () => {
     const { result, ledger, operationId } = await rollWithCosts("record-blank-costs", "  ");

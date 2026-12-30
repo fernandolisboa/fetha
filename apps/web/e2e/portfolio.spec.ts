@@ -1,5 +1,7 @@
 import path from "node:path";
 
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./tour";
 
 import { chooseFromPortfolioMenu, registerAndSignIn } from "./helpers";
@@ -240,10 +242,71 @@ test("reopens a closed operation and corrects a price typed wrong", async ({
   const dialog = page.getByRole("dialog", { name: "Reabrir operação" });
   await dialog.getByRole("textbox", { name: /^Preço PETR4 .* execução 1$/ }).fill("31,00");
   await dialog.getByRole("button", { name: "Conferir mudanças" }).click();
+  await expect(dialog.getByRole("heading", { name: "O que vai mudar" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Voltar" }).click();
+  await expect(
+    dialog.getByRole("textbox", { name: /^Quantidade PETR4 .* execução 1$/ }),
+  ).toBeFocused();
+  await dialog.getByRole("button", { name: "Conferir mudanças" }).click();
   await expect(dialog).toContainText("O que vai mudar");
   await expect(dialog).toContainText(/R\$\s400,00/);
   await dialog.getByRole("button", { name: "Reabrir e corrigir" }).click();
 
   await expect(dialog).toBeHidden();
   await expect(result).toContainText(/R\$\s400,00/);
+});
+
+test("a pending operation takes a fill, and a settlement dialog open before it is refused", async ({
+  page,
+  context,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  const lookup = await page.request.get("/api/e2e/expired-series", {
+    headers: { "x-e2e-secret": e2eSecret ?? "" },
+  });
+  expect(lookup.ok()).toBe(true);
+  const series = (await lookup.json()) as ExpiredSeries;
+  await page.goto("/carteira");
+
+  const record = async (on: Page, side: "Compra" | "Venda") => {
+    await on.getByRole("button", { name: "Registrar execução" }).click();
+    const form = on.getByRole("dialog");
+    await form.getByLabel("Ativo").fill(series.ticker);
+    await form.getByRole("combobox", { name: "Lado" }).click();
+    await on.getByRole("option", { name: side }).click();
+    await form.getByLabel("Quantidade").fill("100");
+    await form.getByLabel("Preço").fill(series.close.replace(".", ","));
+    await form.getByLabel("Data").fill(series.session);
+    await form.getByLabel("Custos (R$)").fill("0,00");
+    await form.getByRole("button", { name: "Registrar execução" }).click();
+    await expect(form).not.toBeVisible();
+  };
+  const select = new RegExp(`^Selecionar execução ${series.ticker}`);
+
+  await record(page, "Compra");
+  await page.getByRole("checkbox", { name: select }).check();
+  await page.getByRole("button", { name: "Agrupar em nova operação" }).click();
+  const pending = page.locator("section", { hasText: "Liquidação pendente" });
+  await pending.getByRole("button", { name: "Revisar liquidação" }).click();
+  const settlement = page.getByRole("dialog");
+  for (const costs of await settlement.getByLabel(/^Custos /).all()) {
+    await costs.fill("0,00");
+  }
+
+  const other = await context.newPage();
+  await other.goto("/carteira");
+  await record(other, "Venda");
+  await other.getByRole("checkbox", { name: select }).check();
+  await other.getByRole("combobox", { name: "Escolha uma operação aberta" }).click();
+  await other.getByRole("option", { name: /liquidação pendente$/ }).click();
+  await other.getByRole("button", { name: "Adicionar à operação" }).click();
+  await expect(other.locator("section", { hasText: "Liquidação pendente" })).toHaveCount(0);
+
+  await settlement.getByRole("button", { name: "Confirmar liquidação" }).click();
+  await expect(settlement.getByRole("alert")).toContainText("A operação mudou desde a proposta");
+  await page.keyboard.press("Escape");
+  await expect(pending).toHaveCount(0);
 });

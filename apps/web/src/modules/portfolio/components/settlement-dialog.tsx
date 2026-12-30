@@ -207,6 +207,10 @@ export function SettlementLegs({
   );
 }
 
+function optionLegsOf(legs: readonly SettlementLegView[]): SettlementLegView[] {
+  return legs.filter((leg) => leg.proposed !== "kept");
+}
+
 export function SettlementDialog({
   portfolioId,
   operationId,
@@ -214,6 +218,7 @@ export function SettlementDialog({
   expiry,
   underlyingClose,
   legs,
+  basis,
   paper,
 }: {
   portfolioId: string;
@@ -222,13 +227,13 @@ export function SettlementDialog({
   expiry: string;
   underlyingClose: DecimalString;
   legs: SettlementLegView[];
+  basis: string;
   paper: boolean;
 }) {
   const router = useRouter();
-  const optionLegs = legs.filter((leg) => leg.proposed !== "kept");
-  const initial = () =>
+  const initial = (from: readonly SettlementLegView[]) =>
     Object.fromEntries(
-      optionLegs.map((leg) => [
+      optionLegsOf(from).map((leg) => [
         leg.ticker,
         {
           outcome: leg.proposed as OptionOutcome,
@@ -238,7 +243,11 @@ export function SettlementDialog({
       ]),
     ) as Record<string, Choice>;
   const [open, setOpen] = useState(false);
-  const [choices, setChoices] = useState<Record<string, Choice>>(initial);
+  // Taken as the dialog opens: a background refresh must not pair a new basis with choices made
+  // on the old legs.
+  const [shown, setShown] = useState({ legs, basis, underlyingClose });
+  const [choices, setChoices] = useState<Record<string, Choice>>(() => initial(legs));
+  const [stale, setStale] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [costsMissing, setCostsMissing] = useState(false);
@@ -254,11 +263,13 @@ export function SettlementDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    setStale(false);
     startTransition(() => {
       confirmSettlementAction({
         portfolioId,
         operationId,
-        choices: optionLegs.map((leg) => ({
+        basis: shown.basis,
+        choices: optionLegsOf(shown.legs).map((leg) => ({
           ticker: leg.ticker,
           outcome: choices[leg.ticker]?.outcome ?? "expired_worthless",
           price: choices[leg.ticker]?.price ?? "",
@@ -281,6 +292,7 @@ export function SettlementDialog({
                 : t.dashboard.errors[result.error],
             );
             setCostsMissing(result.error === "costs_required");
+            setStale(result.error === "conflict" || result.error === "not_found");
           }
         })
         .catch(() => {
@@ -296,9 +308,13 @@ export function SettlementDialog({
       onOpenChange={(next) => {
         setOpen(next);
         if (next) {
-          setChoices(initial());
+          setShown({ legs, basis, underlyingClose });
+          setChoices(initial(legs));
           setError(null);
           setCostsMissing(false);
+          setStale(false);
+        } else if (stale) {
+          router.refresh();
         }
       }}
     >
@@ -313,11 +329,11 @@ export function SettlementDialog({
           </DialogTitle>
           <DialogDescription>
             {labels.underlyingClose}:{" "}
-            <span className="font-mono tabular-nums">{formatDecimal(underlyingClose)}</span>
+            <span className="font-mono tabular-nums">{formatDecimal(shown.underlyingClose)}</span>
           </DialogDescription>
         </DialogHeader>
         <SettlementLegs
-          legs={legs}
+          legs={shown.legs}
           choices={choices}
           paper={paper}
           costsMissing={costsMissing}

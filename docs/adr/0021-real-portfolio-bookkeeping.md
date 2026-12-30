@@ -385,6 +385,15 @@ saying so. A correction refuses it too, as `invalid_input`. "0" or "0,00" states
 worthless and a rebalance trade left out (quantity 0) take no cost. Paper fills follow the default
 cost model instead (ADR-0085), and the B3 import still books zero, since its file carries no costs.
 
+### Addendum (2026-12-30): a pending operation takes fills (#555)
+
+An operation pending settlement is still `open`: it takes a fill and can be ungrouped, which is how
+a fill missing from an expired operation (a wrong date, a closing trade imported late) gets in
+before anything is settled. The settlement dialog sends back the fingerprint (`basis`) of the
+operation it was built from, and a confirmation of an operation that changed since, or that is no
+longer `open`, is refused (`conflict`). `closedAt` is the later of the expiry and the last fill's
+session, since a stock fill made after the expiry can be in the operation.
+
 ## Considered options
 
 - Storing positions as rows updated by each fill: two sources of truth that can drift, and a

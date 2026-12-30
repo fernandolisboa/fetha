@@ -127,6 +127,7 @@ function pendingSettlement(
     operation: operationRecord(),
     state: baseState(),
     fillIds: [],
+    basis: "x",
     closingQuantities: {},
     strikes: { PETR4C28: "28.00" },
     proposal: {

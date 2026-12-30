@@ -133,7 +133,7 @@ export function FillsPanel({
       {selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground font-mono text-[12px] tabular-nums">
-            {selected.size} {labels.selected}
+            {labels.selected(selected.size)}
           </span>
           <Button
             type="button"
@@ -253,7 +253,15 @@ export function FillsPanel({
                   {formatDecimal(fill.price)}
                 </TableCell>
                 <TableCell data-label={labels.costs} className="text-right font-mono tabular-nums">
-                  {fill.costsCentavos === 0 ? "—" : formatBRL(fill.costsCentavos as Centavos)}
+                  {/* The B3 export carries no costs, so its stored zero means nobody said. */}
+                  {fill.source === "b3_import" && fill.costsCentavos === 0 ? (
+                    <>
+                      <span aria-hidden="true">—</span>
+                      <span className="sr-only">{labels.costsUnknown}</span>
+                    </>
+                  ) : (
+                    formatBRL(fill.costsCentavos as Centavos)
+                  )}
                 </TableCell>
                 <TableCell data-label={labels.source} className="text-muted-foreground text-[12px]">
                   {fill.source === "paper_backdated" ? (

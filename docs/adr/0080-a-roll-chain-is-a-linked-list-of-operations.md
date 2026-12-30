@@ -191,6 +191,11 @@ takes the default cost model's charge at the order's price (ADR-0085 "Paper fill
 from can be corrected only if it still comes out `closed` and it keeps its `openedAt`; the
 rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
 
+**A roll refused across a corporate action (#555, 2026-12-30).** The closing quantities are the
+operation's nominal legs, so with an ex-date after the opening and up to the execution session the
+closing fills are never proven flat. The repository answers `not_flat` and the action says
+`corporate_action`, with what to record by hand; without such an ex-date it stays `conflict`.
+
 ## Consequences
 
 - No new table, no new isolation surface beyond the one `operations` already has; the existing
