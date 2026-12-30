@@ -750,6 +750,31 @@ describe("a split or bonus applies to the holding (#564)", () => {
     expect((await load(other, market.sessions[6] ?? "")).pendingFractions).toEqual([]);
   });
 
+  it("leaves a user's fraction and cash alone when another imports the auction credit", async () => {
+    const market = await seedStockMarket();
+    const first = await signIn("auction-a");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    await recordSplit(market.underlying, market.sessions[3] ?? "", "0.97087379");
+    const before = await load(first, market.sessions[6] ?? "");
+
+    const second = await signIn("auction-b");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    const [year, month, day] = (market.sessions[5] ?? "").split("-");
+    const form = new FormData();
+    form.set(
+      "file",
+      sheetOfMovements(`${String(day)}/${String(month)}/${String(year)}`, market.underlying),
+    );
+    expect(await importCashEntriesAction(form)).toMatchObject({ status: "ok", inserted: 1 });
+    expect((await load(second, market.sessions[6] ?? "")).pendingFractions).toEqual([]);
+
+    const after = await load(first, market.sessions[6] ?? "");
+    expect(after.pendingFractions).toEqual(before.pendingFractions);
+    expect(after.pendingFractions).toHaveLength(1);
+    expect(after.cash).toBe(before.cash);
+    expect(after.distributions).toEqual([]);
+  });
+
   it("keeps an operation open with 200 after a 3:1 split and a sale of 100", async () => {
     const market = await seedStockMarket();
     const owner = await signIn("partial-sale");
@@ -784,7 +809,7 @@ describe("a split or bonus applies to the holding (#564)", () => {
           {
             ticker: market.call,
             outcome: "assigned",
-            price: pending?.strikes[market.call]?.replace(".", ",") ?? "",
+            price: "32,00",
             costs: "0,00",
             quantity: 110,
             cashSettlementValue: null,

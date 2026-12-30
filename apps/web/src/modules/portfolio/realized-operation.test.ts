@@ -634,6 +634,35 @@ describe("realizedOperation across a bonus (#564)", () => {
     expect(result).toEqual({ ok: false, reason: "corporate_action_normalization_skipped" });
   });
 
+  const twoEvents = (opened: OperationFill[], later: OperationFill[], first: string) =>
+    realizedOperation(
+      input({
+        fills: [...opened, ...later],
+        heldFillIds: new Set(opened.map((entry) => entry.id)),
+        corporateActions: [split("2026-09-15", first), split("2026-09-17", "0.5")],
+      }),
+    );
+
+  it("never counts a share a floor between two events took away", () => {
+    const result = twoEvents(
+      [held(2)],
+      [sold(1, "2026-09-12", "30"), sold(2, "2026-09-20", "10")],
+      "0.66666667",
+    );
+    expect(result).toEqual({ ok: false, reason: "corporate_action_normalization_skipped" });
+  });
+
+  it("does not say there was no position when only a later basis has none", () => {
+    const result = realizedOperation(
+      input({
+        fills: [held(5), sold(1, "2026-09-20")],
+        heldFillIds: new Set(),
+        corporateActions: [split("2026-09-15", "10"), split("2026-09-17", "0.33333333")],
+      }),
+    );
+    expect(result).toEqual({ ok: false, reason: "corporate_action_normalization_skipped" });
+  });
+
   it("rebases the price of a sale made before the basis it is counted on", () => {
     const { operation, realizedFills } = expectOk(
       across([held(100)], [sold(50, "2026-09-12", "44"), sold(1, "2026-09-20")], "0.5"),

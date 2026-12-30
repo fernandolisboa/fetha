@@ -68,6 +68,7 @@ import {
 import {
   acceptProposal,
   closingQuantities,
+  legsAsRecorded,
   planSettlement,
   type LegChoice,
   type ShownSettlementLeg,
@@ -675,13 +676,7 @@ async function settleOperation(
   }
   const closing = closingQuantities(
     proposal.legs,
-    plan.state.corporateActionNormalizationSkipped
-      ? {
-          openedAt: plan.state.openedAt,
-          expiry,
-          factors: visible.get(operation.underlying) ?? [],
-        }
-      : null,
+    legsAsRecorded(plan.state, expiry, visible.get(operation.underlying) ?? []),
   );
   if (!closing) {
     return { status: "error", error: "no_proposal" };

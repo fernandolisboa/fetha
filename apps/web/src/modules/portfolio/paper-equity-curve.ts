@@ -14,7 +14,12 @@ import { isAtOrBefore } from "@/lib/instant";
 import { cdiBenchmark, cdiRatesInto, type CashDistributionRecord } from "@/modules/market-data";
 
 import { cashCentavos, holdingKey, type Holding } from "./bookkeeping";
-import { factorsVisibleAt, rollHoldings } from "./corporate-action-basis";
+import {
+  factorsByFill,
+  factorsVisibleAt,
+  rollHoldings,
+  underlyingBySeries,
+} from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
 import { drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
@@ -138,10 +143,7 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   const { view, series } = input;
   const candles = candlesBySession(view);
   const viewAt = viewsAt(view);
-  const underlyingOf = (fill: Pick<FillRecord, "assetClass" | "ticker" | "expiry">) =>
-    fill.assetClass === "stock"
-      ? fill.ticker
-      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+  const underlyingOf = underlyingBySeries(series);
 
   const marks: SessionMark[] = [];
   for (const session of input.sessions) {
@@ -153,10 +155,11 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       (holding.expiry !== null &&
         series.has(holdingKey(holding.ticker, holding.expiry)) &&
         !isExpired(holding.expiry));
-    const { holdings: held } = rollHoldings(fills, session.date, (fill) => {
-      const underlying = underlyingOf(fill);
-      return underlying ? (factors.get(underlying) ?? []) : [];
-    });
+    const { holdings: held } = rollHoldings(
+      fills,
+      session.date,
+      factorsByFill(underlyingOf, factors),
+    );
     const holdings = held.filter(live);
     const pendingSettlement = held.some(
       (holding) =>

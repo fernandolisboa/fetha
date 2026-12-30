@@ -156,8 +156,28 @@ describe("ledgerBalances across a split (#529)", () => {
     });
   });
 
-  it("keeps an options-only operation across a bonus open, with no legs to settle", async () => {
-    const test = await setUp("1973-07-02", [{ exIndex: 2, factor: "0.90909091" }]);
+  it("keeps what a bonus added to an options-only operation open after the nominal sale", async () => {
+    const test = await setUp("1973-08-06", [{ exIndex: 2, factor: "0.90909091" }]);
+    await test.group([
+      { instrument: "call", side: "buy", session: 0 },
+      { instrument: "call", side: "sell", session: 3 },
+    ]);
+
+    const model = await loadPortfolio(test.db, test.owner, test.portfolio, test.at);
+
+    expect(model.operations[0]).toMatchObject({
+      state: {
+        status: "open",
+        legs: [expect.objectContaining({ quantity: 10 })],
+        corporateActionNormalizationSkipped: false,
+      },
+      entryPayoff: { kind: "adjusted" },
+      pendingSettlement: false,
+    });
+  });
+
+  it("keeps an options-only operation open with no legs to settle when its event is refused", async () => {
+    const test = await setUp("1973-07-02", [{ exIndex: 2, factor: "0" }]);
     await test.group([
       { instrument: "call", side: "buy", session: 0 },
       { instrument: "call", side: "sell", session: 3 },

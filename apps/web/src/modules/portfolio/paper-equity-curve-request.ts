@@ -20,8 +20,8 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 
-import { holdingKey, type LedgerFill } from "./bookkeeping";
-import { rollHoldings } from "./corporate-action-basis";
+import { holdingKey } from "./bookkeeping";
+import { factorsByFill, rollHoldings, underlyingBySeries } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import { buildEquityCurve, type EquityCurve, type EquityCurveResult } from "./paper-equity-curve";
 import { startingCashFor } from "./portfolio-capital";
@@ -69,10 +69,7 @@ export async function loadPaperEquityCurve(
   if (!first || !latestClosed || first > latestClosed.date) return { ok: true, curve: EMPTY_CURVE };
 
   const series = await seriesByHolding(db, fills);
-  const underlyingOf = (fill: LedgerFill): string | null =>
-    fill.assetClass === "stock"
-      ? fill.ticker
-      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+  const underlyingOf = underlyingBySeries(series);
   const underlyings = [
     ...new Set([
       ...operations.map((operation) => operation.underlying),
@@ -84,10 +81,8 @@ export async function loadPaperEquityCurve(
 
   const open =
     operations.some((operation) => operation.status === "open") ||
-    rollHoldings(fills, latestClosed.date, (fill) => {
-      const underlying = underlyingOf(fill);
-      return underlying ? (corporateActions.get(underlying) ?? []) : [];
-    }).holdings.length > 0;
+    rollHoldings(fills, latestClosed.date, factorsByFill(underlyingOf, corporateActions)).holdings
+      .length > 0;
   const lastFill = fills.reduce((last, fill) => (fill.session > last ? fill.session : last), first);
   const last = open || lastFill > latestClosed.date ? latestClosed.date : lastFill;
 

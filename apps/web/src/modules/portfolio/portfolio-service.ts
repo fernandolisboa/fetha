@@ -49,8 +49,10 @@ import {
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
 import {
+  factorsByFill,
   factorsVisibleAt,
   rollHoldings,
+  underlyingBySeries,
   unpaidFractions,
   type Fraction,
 } from "./corporate-action-basis";
@@ -93,7 +95,7 @@ import { RiskProfileRepository } from "./risk-profile-repository";
 import { legSeriesOf } from "./operation-legs";
 import { coveringShares, type CoveringShares } from "./covering-shares";
 import { realizedResultOf, type RealizedResult } from "./realized-result";
-import { closingQuantities } from "./settlement-plan";
+import { closingQuantities, legsAsRecorded } from "./settlement-plan";
 
 export interface PositionRow {
   holding: Holding;
@@ -368,10 +370,7 @@ export async function loadPortfolio(
   ]);
   const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
-  const underlyingOfFill = (fill: LedgerFill): string | null =>
-    fill.assetClass === "stock"
-      ? fill.ticker
-      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+  const underlyingOfFill = underlyingBySeries(series);
   const corporateActions = await corporateActionsByUnderlying(db, [
     ...operations.map((operation) => operation.underlying),
     ...fills.map(underlyingOfFill),
@@ -380,10 +379,7 @@ export async function loadPortfolio(
   // at mark time, so each (ticker, expiry) holding is rolled to today's basis here.
   const asOf = todaySaoPauloDate(new Date(at));
   const visibleNow = factorsVisibleAt(corporateActions, at);
-  const factorsOfFill = (fill: LedgerFill): readonly CorporateActionFactor[] => {
-    const underlying = underlyingOfFill(fill);
-    return underlying ? (visibleNow.get(underlying) ?? []) : [];
-  };
+  const factorsOfFill = factorsByFill(underlyingOfFill, visibleNow);
   const rolled = rollHoldings(fills, asOf, factorsOfFill);
   const expired = await expiredBy(
     db,
@@ -456,13 +452,7 @@ export async function loadPortfolio(
       const closing = proposal
         ? closingQuantities(
             proposal.legs,
-            state.corporateActionNormalizationSkipped
-              ? {
-                  openedAt: state.openedAt,
-                  expiry: state.expiry,
-                  factors: visibleNow.get(operation.underlying) ?? [],
-                }
-              : null,
+            legsAsRecorded(state, state.expiry, visibleNow.get(operation.underlying) ?? []),
           )
         : null;
       pendingSettlements.push({

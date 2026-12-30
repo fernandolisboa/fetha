@@ -42,7 +42,7 @@ let currentUser: CurrentUser | null = null;
 
 vi.mock("@/lib/instant", async () => {
   const actual = await vi.importActual<typeof import("@/lib/instant")>("@/lib/instant");
-  return { nowInstant: (date?: Date) => (date ? actual.nowInstant(date) : AT) };
+  return { ...actual, nowInstant: (date?: Date) => (date ? actual.nowInstant(date) : AT) };
 });
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock("@/modules/auth", async () => {

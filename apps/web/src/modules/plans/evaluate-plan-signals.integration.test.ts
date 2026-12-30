@@ -219,7 +219,7 @@ async function setupExecutedStockPlan(
       ticker: underlying,
       exDate: markSession,
       asOf: new Date(closeOf(markSession)),
-      factor: "2",
+      factor: "0.00001",
     });
   }
 
@@ -564,7 +564,7 @@ describe("evaluatePlanSignals", () => {
   });
 
   // The price-based skip branch, end to end (quant advisory, #381 round 3): a corporate action
-  // on the underlying after the operation opened makes `entryPayoff.kind` "adjusted", not
+  // that cannot be applied, ex-dated after the operation opened, makes `entryPayoff.kind` "adjusted", not
   // "priced" (`adjustedSinceOpening`), so there is no entry-priced base to measure a target
   // against at all — `target_hit` is neither fired nor cleared, while `expiry_near` (no price
   // needed) still fires, and a `target_hit` row written before the corporate action survives

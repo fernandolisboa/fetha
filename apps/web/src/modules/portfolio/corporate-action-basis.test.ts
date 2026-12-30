@@ -261,13 +261,26 @@ describe("rollHoldings (#564)", () => {
   });
 });
 
+describe("rollHoldings with a count the stored factor cannot tell from whole (#564)", () => {
+  it.each([
+    { quantity: 50_000, factor: "0.16666667" },
+    { quantity: 166_668, factor: "0.33333333" },
+  ])("refuses $quantity at $factor instead of flooring it", ({ quantity, factor }) => {
+    const recorded = [fill({ quantity })];
+    const result = roll(recorded, "2026-09-09", [split("2026-09-05", factor)]);
+    expect([...result.refused]).toEqual(["PETR4|"]);
+    expect(result.fractions).toEqual([]);
+    expect(result.holdings).toEqual(holdingsFromFills(recorded));
+  });
+});
+
 describe("unpaidFractions (#564)", () => {
   const fraction = (exDate: string, ticker = "ITUB4") => ({
     ticker: ticker as never,
     exDate: exDate,
     fraction: "0.5" as DecimalString,
   });
-  const credit = (creditedOn: string, ticker = "ITUB4", kind = "fraction") => ({
+  const credit = (creditedOn: string, ticker = "ITUB4", kind: "fraction" | "jcp" = "fraction") => ({
     ticker,
     kind,
     creditedOn,

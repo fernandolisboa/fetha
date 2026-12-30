@@ -16,7 +16,14 @@ import type {
   Side,
 } from "@fetha/engine";
 
-import { chronological, legsOfHoldings, type LedgerFill, type RightOf } from "./bookkeeping";
+import {
+  chronological,
+  holdingKey,
+  legsOfHoldings,
+  type Holding,
+  type LedgerFill,
+  type RightOf,
+} from "./bookkeeping";
 import {
   hasExDateBetween,
   rebaseByFactor,
@@ -108,6 +115,51 @@ function onBasis(
 
 type BasisResult = { ok: true; basis: Basis } | { ok: false; reason: RealizedOperationRefusal };
 
+function netByHolding(
+  entries: readonly { ticker: Ticker; expiry: SessionDate | null; signed: number }[],
+): Map<string, number> {
+  const net = new Map<string, number>();
+  for (const { ticker, expiry, signed } of entries) {
+    const key = holdingKey(ticker, expiry);
+    net.set(key, (net.get(key) ?? 0) + signed);
+  }
+  return net;
+}
+
+// Converting fill by fill skips the floor at each event, so a basis holds only if the held count
+// with the earlier fills converted to it is what the whole ledger really left there.
+function countsWhatWasLeft(
+  held: readonly OperationFill[],
+  heldAtBasis: readonly Holding[],
+  later: readonly LaterFill[],
+  counted: readonly LaterFill[],
+  basis: SessionDate,
+  factors: readonly CorporateActionFactor[],
+): boolean {
+  const before = later.filter(({ fill }) => fill.session < basis).map(({ fill }) => fill);
+  const left = rollHoldings([...held, ...before], basis, () => factors);
+  if (left.refused.size > 0) return false;
+  const signed = ({ ticker, expiry, side, quantity }: OperationFill) => ({
+    ticker,
+    expiry,
+    signed: side === "buy" ? quantity : -quantity,
+  });
+  const positions = (holdings: readonly Holding[]) =>
+    holdings.map(({ ticker, expiry, position }) => ({
+      ticker,
+      expiry,
+      signed: position.quantity,
+    }));
+  const expected = netByHolding([
+    ...positions(heldAtBasis),
+    ...counted.filter(({ fill }) => fill.session < basis).map(({ fill }) => signed(fill)),
+  ]);
+  const actual = netByHolding(positions(left.holdings));
+  return [...new Set([...expected.keys(), ...actual.keys()])].every(
+    (key) => (expected.get(key) ?? 0) === (actual.get(key) ?? 0),
+  );
+}
+
 // ADR-0022 item 4 (#564): the legs and the realized quantities share one basis, the decision
 // date's, or the first later ex-date's on which every later fill is a whole count.
 function sharedBasis(
@@ -132,9 +184,15 @@ function sharedBasis(
     if (rolled.refused.size > 0) break;
     const heldLegs = legsOfHoldings(rolled.holdings, rightOf);
     if (heldLegs === null) return { ok: false, reason: "unknown_series" };
-    if (heldLegs.length === 0) return { ok: false, reason: "no_position_at_decision" };
+    if (heldLegs.length === 0) {
+      if (session === input.decisionDate) return { ok: false, reason: "no_position_at_decision" };
+      continue;
+    }
     const counted = later.map((entry) => onBasis(entry, session, input.corporateActions));
-    if (counted.every((entry) => entry !== null)) {
+    if (
+      counted.every((entry) => entry !== null) &&
+      countsWhatWasLeft(held, rolled.holdings, later, counted, session, input.corporateActions)
+    ) {
       return { ok: true, basis: { session, heldLegs, later: counted } };
     }
   }

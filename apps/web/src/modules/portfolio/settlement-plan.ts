@@ -15,6 +15,7 @@ import type {
 } from "@fetha/engine";
 
 import { rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
+import type { OperationState } from "./operation-plan";
 import type { AssetClass, FillSide } from "./schema";
 
 export interface LegChoice {
@@ -70,6 +71,16 @@ export interface LegsAsRecorded {
   openedAt: SessionDate;
   expiry: SessionDate;
   factors: readonly CorporateActionFactor[];
+}
+
+export function legsAsRecorded(
+  state: Pick<OperationState, "openedAt" | "corporateActionNormalizationSkipped">,
+  expiry: SessionDate,
+  factors: readonly CorporateActionFactor[],
+): LegsAsRecorded | null {
+  return state.corporateActionNormalizationSkipped
+    ? { openedAt: state.openedAt, expiry, factors }
+    : null;
 }
 
 // #282: the one count each option leg closes at, shared by `planSettlement` (the fill it writes),

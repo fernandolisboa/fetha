@@ -266,7 +266,6 @@ async function exitLegs(
   for (const [seq, leg] of instruments.legs.entries()) {
     const bought = {
       ...leg,
-      side: "buy" as const,
       price: decimalStringSchema.parse("0"),
       session: entry,
       seq,
@@ -276,7 +275,7 @@ async function exitLegs(
     const { holdings, refused } = rollHoldings([bought], exit.date, () => factors);
     const [holding] = holdings;
     if (refused.size > 0 || !holding) return null;
-    legs.push({ ...leg, quantity: quantitySchema.parse(holding.position.quantity) });
+    legs.push({ ...leg, quantity: quantitySchema.parse(Math.abs(holding.position.quantity)) });
   }
   return legs;
 }

@@ -22,6 +22,7 @@ import {
   type LedgerFill,
   type RunningHolding,
 } from "./bookkeeping";
+import type { CashEntryKind } from "./schema";
 
 // Mirrors packages/engine/src/internal/split-factor.ts's `splitFactorProduct` and
 // `rebaseQuantity` by value: the engine's interface is frozen (ADR-0013) and does not export
@@ -124,6 +125,14 @@ export interface RolledHoldings {
 
 const FRACTION_SCALE = 4;
 
+// A count left unsnapped that the stored factor's rounding could still make whole, at a size past
+// MAX_SNAP: flooring it could lose a real share, so the event is refused.
+function mayBeWhole(quantity: Decimal, { relativeError }: BasisFactor): boolean {
+  if (quantity.isInteger()) return false;
+  const distance = quantity.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).sub(quantity).abs();
+  return distance.lte(quantity.abs().mul(relativeError));
+}
+
 interface Rolled {
   state: RunningHolding;
   fractions: Fraction[];
@@ -138,6 +147,7 @@ function applyExDate(
   const factor = splitFactorProduct(factors, state.first.session, exDate);
   if (!factor.ok) return false;
   const rebased = rebaseByFactor(state.quantity, factor, "forward");
+  if (mayBeWhole(rebased.quantity, factor)) return false;
   // Whole shares are delivered; the rest leaves the holding (#564).
   const whole = rebased.quantity.trunc();
   if (!whole.isZero() && !quantitySchema.safeParse(whole.abs().toNumber()).success) return false;
@@ -219,11 +229,32 @@ export function rollHoldings<T extends LedgerFill>(
   return { holdings, refused, fractions };
 }
 
+type Traded = Pick<LedgerFill, "assetClass" | "ticker" | "expiry">;
+
+export function underlyingBySeries(
+  series: ReadonlyMap<string, { underlying: Ticker }>,
+): (fill: Traded) => Ticker | null {
+  return (fill) =>
+    fill.assetClass === "stock"
+      ? fill.ticker
+      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+}
+
+export function factorsByFill(
+  underlyingOf: (fill: Traded) => Ticker | null,
+  factors: ReadonlyMap<string, readonly CorporateActionFactor[]>,
+): (fill: Traded) => readonly CorporateActionFactor[] {
+  return (fill) => {
+    const underlying = underlyingOf(fill);
+    return underlying ? (factors.get(underlying) ?? []) : [];
+  };
+}
+
 // Each auction credit pays the oldest fraction of its ticker that was already ex by then. The
 // amount is never estimated: an unpaid fraction is only named.
 export function unpaidFractions(
   fractions: readonly Fraction[],
-  credits: readonly { ticker: string; kind: string; creditedOn: SessionDate }[],
+  credits: readonly { ticker: Ticker; kind: CashEntryKind; creditedOn: SessionDate }[],
 ): Fraction[] {
   const unpaid = [...fractions].sort(
     (a, b) => a.exDate.localeCompare(b.exDate) || a.ticker.localeCompare(b.ticker),
