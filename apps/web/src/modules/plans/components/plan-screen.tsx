@@ -35,7 +35,12 @@ export function PlanScreen({
   return (
     <>
       <PageHeader
-        overline={plan ? plan.plan.underlying : askedUnderlying(input)}
+        overline={
+          plan
+            ? plan.plan.underlying
+            : ((outcome.status === "error" ? outcome.underlying : undefined) ??
+              askedUnderlying(input))
+        }
         headline={t.screen.title}
       />
       {plan ? (

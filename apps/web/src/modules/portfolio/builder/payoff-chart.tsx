@@ -15,7 +15,7 @@ import { AxisBottom, AxisLeft } from "@visx/axis";
 import { centavosSchema, type DecimalString } from "@fetha/contracts";
 import type { OperationPricing, PayoffPoint } from "@fetha/engine";
 
-import { ticksThatFit } from "@/lib/chart-ticks";
+import { ticksThatFit, ticksWithRoom } from "@/lib/chart-ticks";
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 
@@ -181,7 +181,13 @@ export function Chart({
     domain: [xMin, xMax],
     range: [0, innerWidth],
   });
-  const xTicks = ticksThatFit(innerWidth, X_TICK_SPACING, 10);
+  const xTicks = ticksWithRoom(
+    xScale,
+    ticksThatFit(innerWidth, X_TICK_SPACING, 10),
+    formatAxisPrice,
+    TICK_CHAR_WIDTH,
+    TICK_GAP,
+  );
 
   const breakEvenXs = breakEvens.map((breakEven) => xScale(Number(breakEven)));
   const breakEvenWidths = breakEvens.map(
@@ -430,7 +436,7 @@ export function Chart({
             stroke="var(--line-soft)"
             tickStroke="var(--line-soft)"
             tickFormat={(value) => formatAxisPrice(Number(value))}
-            numTicks={xTicks}
+            tickValues={xTicks}
             tickLabelProps={() => ({ ...labelText, textAnchor: "middle" })}
           />
           <AxisLeft

@@ -199,3 +199,10 @@ running action.
 The text in the composer is not part of a conversation. Opening, starting or deleting a
 conversation keeps it; only sending it clears it. Before, opening a past conversation or pressing
 "Nova conversa" erased a question the user had not sent.
+
+## Amendment (2026-12-30, #557): retrying keeps what is typed
+
+"Tentar de novo" on a failed answer adds the failed question to what is typed instead of replacing
+it. Unlike a suggested question, it is added even past the length limit, so the composer says the
+text is too long and the click is never silent. A suggestion the user has not edited is not typed
+text, so a retry replaces it.

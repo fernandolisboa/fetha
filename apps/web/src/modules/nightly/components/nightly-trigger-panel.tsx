@@ -134,6 +134,14 @@ function ResultBody({ result }: { result: PanelResult }) {
   }
 }
 
+export function RunningHint({ pending }: { pending: boolean }) {
+  return (
+    <p role="status" className="text-muted-foreground text-xs empty:hidden">
+      {pending ? t.panel.runningHint : ""}
+    </p>
+  );
+}
+
 export function NightlyTriggerPanel() {
   const [session, setSession] = useState("");
   const [pending, setPending] = useState(false);
@@ -169,10 +177,11 @@ export function NightlyTriggerPanel() {
         />
       </div>
 
-      <div>
+      <div className="flex flex-col items-start gap-1.5">
         <Button onClick={submit} disabled={pending}>
           {pending ? t.panel.running : t.panel.submit}
         </Button>
+        <RunningHint pending={pending} />
       </div>
 
       {result ? (

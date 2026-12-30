@@ -38,3 +38,28 @@ export function percentTickDecimals(ticks: number[]): number {
   if (stepPercent >= 1) return 0;
   return Math.min(4, Math.ceil(-Math.log10(stepPercent)));
 }
+
+// d3 treats a tick count as a hint and may return more, so fewer are asked for until neighbouring
+// labels, centred on their ticks, keep `gap` pixels between them.
+export function ticksWithRoom(
+  scale: { (value: number): number | undefined; ticks(count: number): number[] },
+  count: number,
+  label: (value: number) => string,
+  charWidth: number,
+  gap: number,
+): number[] {
+  const halfWidth = (tick: number) => (label(tick).length * charWidth) / 2;
+  const hasRoom = (ticks: number[]) =>
+    ticks.every((tick, index) => {
+      const previous = ticks[index - 1];
+      if (previous === undefined) return true;
+      return (
+        Number(scale(tick)) - Number(scale(previous)) - halfWidth(tick) - halfWidth(previous) >= gap
+      );
+    });
+  for (let wanted = count; wanted > 1; wanted -= 1) {
+    const ticks = scale.ticks(wanted);
+    if (hasRoom(ticks)) return ticks;
+  }
+  return scale.ticks(1);
+}

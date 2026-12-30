@@ -7,6 +7,7 @@ import {
   percentTick,
   percentTickDecimals,
   ticksThatFit,
+  ticksWithRoom,
 } from "./chart-ticks";
 
 describe("ticksThatFit", () => {
@@ -75,5 +76,31 @@ describe("percentTick", () => {
   it("keeps whole percents for a deep drawdown", () => {
     expect(percentTickDecimals([0, 0.1, 0.2])).toBe(0);
     expect(percentTick(-10, 0)).toBe("−10%");
+  });
+});
+
+describe("ticksWithRoom", () => {
+  const label = (value: number) => value.toFixed(1);
+  const scaled = (domain: [number, number], length: number) =>
+    scaleLinear<number>({ domain, range: [0, length] });
+
+  it("asks for fewer ticks when the scale returns more than wanted and they would touch", () => {
+    const scale = scaled([14.1, 14.9], 190);
+    expect(scale.ticks(4).length).toBeGreaterThan(3);
+
+    const ticks = ticksWithRoom(scale, 4, label, 7, 12);
+
+    expect(ticks.length).toBeGreaterThanOrEqual(2);
+    ticks.slice(1).forEach((tick, index) => {
+      const previous = ticks[index] as number;
+      const widths = (label(previous).length + label(tick).length) * 7;
+      expect(scale(tick) - scale(previous) - widths / 2).toBeGreaterThanOrEqual(12);
+    });
+  });
+
+  it("keeps the wanted ticks when they already have room", () => {
+    const scale = scaled([0, 100], 800);
+
+    expect(ticksWithRoom(scale, 5, label, 7, 12)).toEqual(scale.ticks(5));
   });
 });

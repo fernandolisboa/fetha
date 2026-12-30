@@ -32,6 +32,11 @@ vi.mock("@/modules/auth", async () => {
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
+vi.mock("@/modules/radar", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/radar")>("@/modules/radar");
+  return { ...actual, getSuggestion: () => Promise.resolve({ underlying: "PETR4" }) };
+});
+
 // `getCurrentRiskProfile` logs an access-log row from the request's own headers
 // (`modules/audit`), unavailable outside a real Next.js request; every other assertion here is
 // about the plan's own writes, not the access log, the same scope `operations-actions.integration.test.ts`
@@ -74,6 +79,7 @@ let candleSession = "2027-01-02";
 // a two-session calendar puts "2027-01-15" only one session ahead of the anchor, well under the
 // plan's own 20-session minimum, without disturbing every other test's own 25-session distance.
 let calendarOverride: typeof CALENDAR | null = null;
+let candleMissing = false;
 
 vi.mock("@/modules/market-data", async () => {
   const actual =
@@ -231,16 +237,20 @@ vi.mock("@/modules/market-data", async () => {
         impliedVolatilityIndex: [],
       }),
     latestCandle: () =>
-      Promise.resolve({
-        ticker: "PETR4",
-        session: candleSession,
-        asOf: `${candleSession}T20:00:00.000Z`,
-        open: "35.000000",
-        high: "36.500000",
-        low: "34.500000",
-        close: "36.000000",
-        tradedQuantity: "1000000",
-      }),
+      Promise.resolve(
+        candleMissing
+          ? null
+          : {
+              ticker: "PETR4",
+              session: candleSession,
+              asOf: `${candleSession}T20:00:00.000Z`,
+              open: "35.000000",
+              high: "36.500000",
+              low: "34.500000",
+              close: "36.000000",
+              tradedQuantity: "1000000",
+            },
+      ),
     tradingSessionForDate: (_db: unknown, date: string) =>
       Promise.resolve({
         date,
@@ -424,6 +434,7 @@ afterEach(async () => {
   priceOperationCalls.splice(0);
   candleSession = "2027-01-02";
   calendarOverride = null;
+  candleMissing = false;
   const db = getDb();
   for (const email of createdEmails.splice(0)) {
     await deleteTestUser(db, email);
@@ -468,6 +479,7 @@ describe("buildPlanAction", () => {
     expect(outcome).toEqual({
       status: "error",
       error: "does_not_fit",
+      underlying: "PETR4",
       session: "2027-01-02",
       riskLimitCentavos: 200,
       oneLotMaxLossCentavos: 1_000,
@@ -513,6 +525,19 @@ describe("buildPlanAction", () => {
     for (const at of priceOperationCalls) {
       expect(at).toBe("2027-01-10T20:00:00.000Z");
     }
+  });
+});
+
+describe("a refused suggestion", () => {
+  it("names the suggestion's asset", async () => {
+    const email = uniqueEmail("refused-suggestion");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+    candleMissing = true;
+
+    const outcome = await buildPlanAction({ kind: "suggestion", suggestionId: "sug-1" });
+
+    expect(outcome).toEqual({ status: "error", error: "no_data", underlying: "PETR4" });
   });
 });
 
@@ -605,6 +630,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -624,6 +650,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -644,6 +671,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -663,6 +691,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -682,6 +711,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -701,6 +731,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });
@@ -740,6 +771,7 @@ describe("adjustPlanAction", () => {
     expect(edited).toEqual({
       status: "error",
       error: "invalid_adjustment",
+      underlying: "PETR4",
       session: "2027-01-02",
     });
   });

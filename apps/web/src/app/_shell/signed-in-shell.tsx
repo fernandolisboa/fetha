@@ -1,8 +1,16 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { getDb } from "@/db/client";
-import { hasPassword, readTermsGate, SessionRenewal, type CurrentUser } from "@/modules/auth";
+import { REQUEST_PATH_HEADER } from "@/lib/request-path";
+import {
+  acceptTermsHref,
+  hasPassword,
+  readTermsGate,
+  SessionRenewal,
+  type CurrentUser,
+} from "@/modules/auth";
 import {
   ibovespa,
   latestCandle,
@@ -37,7 +45,7 @@ export async function SignedInShell({
   // interrupted mid-session.
   const termsGate = await readTermsGate(getDb(), user);
   if (termsGate.state !== "current") {
-    redirect("/aceitar-termos");
+    redirect(acceptTermsHref((await headers()).get(REQUEST_PATH_HEADER)));
   }
 
   const [preferences, unreadSignalCount, declaredCapital, usdBrl, ibov, forex] = await Promise.all([

@@ -145,3 +145,12 @@ $me AND terms_version IS DISTINCT FROM CURRENT RETURNING id` (`IS DISTINCT FROM`
   every affected user's `terms_version` already carries, not merely revert `terms.ts`.
 - `CURRENT_TERMS_VERSION` is unchanged by this ticket: the legal text itself (`legal-text.ts`) did
   not change, only the mechanism that asks users to re-accept it next time it does.
+
+## Amendment (2026-12-30, #557): the gate returns to the page the user was on
+
+The shell layout sends a stale or unconfirmed session to `/aceitar-termos?voltar=<path>`, taking
+the path from the same request header as the sign-in redirect. The page and `acceptTermsAction`
+read `voltar` through `parseReturnPath`, so only paths of the app itself are followed; accepting,
+or opening the page when the gate is already `"current"`, redirects there and falls back to `/`.
+This replaces the redirect to `/` in item 4. A request without a session now goes to sign-in with
+the gate's own path, so signing in comes back to it.

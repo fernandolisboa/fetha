@@ -51,11 +51,13 @@ test("registration, email verification, login and logout", async ({ page, baseUR
 
   // Nothing above accepted the terms; the page is still on the gate.
   await expect(page).toHaveURL(/\/aceitar-termos/);
+  await page.goto("/diario");
+  await expect(page).toHaveURL(/\/aceitar-termos\?voltar=%2Fdiario$/);
   await page.getByLabel("Nome").fill(name);
   await page.getByRole("checkbox", { name: /Aceito os termos de uso/ }).check();
   await page.getByRole("checkbox", { name: /Aceito a política de privacidade/ }).check();
   await page.getByRole("button", { name: "Aceitar e continuar" }).click();
-  await expect(page).toHaveURL(baseURL ?? "/");
+  await expect(page).toHaveURL(/\/diario$/);
 
   await page.getByRole("button", { name: "Menu da conta" }).click();
   await page.getByRole("button", { name: "Sair" }).click();

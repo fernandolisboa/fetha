@@ -272,6 +272,37 @@ describe("asking a question", () => {
     expect(run([...open, { type: "retry", question: "Como está?" }]).draft).toBe("Como está?");
   });
 
+  it("joins a retried question to what is already typed, without repeating it", () => {
+    const retry: PanelEvent = { type: "retry", question: "Como está?" };
+    const typing = (value: string) => run([...open, { type: "draft_changed", value }, retry]).draft;
+
+    expect(typing("Antes disso")).toBe("Antes disso\nComo está?");
+    expect(typing("  \n ")).toBe("Como está?");
+    expect(typing("Como está? Explique.")).toBe("Como está? Explique.");
+  });
+
+  it("replaces a suggestion nobody edited on retry", () => {
+    const state = run([
+      ...open,
+      { type: "question_suggested", question: "E o suporte?" },
+      { type: "retry", question: "Como está?" },
+    ]);
+
+    expect(state.draft).toBe("Como está?");
+    expect(state.suggestion).toBeNull();
+  });
+
+  it("joins a retried question even past the limit, so the composer can say it is too long", () => {
+    const long = "a".repeat(MAX_QUESTION_CHARS - 5);
+    const state = run([
+      ...open,
+      { type: "draft_changed", value: long },
+      { type: "retry", question: "Como está?" },
+    ]);
+
+    expect(state.draft).toBe(`${long}\nComo está?`);
+  });
+
   it("merges a refetched conversation only when it is the one on screen", () => {
     const refetched = conversation("new", [answered]);
     const shown = run([...open, ...ask, accepted, { type: "refetched", conversation: refetched }]);
