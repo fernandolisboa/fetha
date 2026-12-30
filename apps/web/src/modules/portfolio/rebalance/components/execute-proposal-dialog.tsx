@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { parsePtBrInteger } from "@/lib/format/parse-integer";
 import { formatQuantity } from "@/lib/format/quantity";
 
 import { executeRebalanceProposalAction } from "../actions";
@@ -51,6 +52,7 @@ export function ExecuteProposalDialog({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [costsMissing, setCostsMissing] = useState(false);
   const [session, setSession] = useState(today);
   const [fills, setFills] = useState<FillDraft[]>(() =>
     trades.map((trade) => ({ ...trade, quantity: formatQuantity(trade.quantity), costs: "" })),
@@ -65,6 +67,7 @@ export function ExecuteProposalDialog({
   function submit() {
     setPending(true);
     setError(null);
+    setCostsMissing(false);
     startTransition(() => {
       executeRebalanceProposalAction({
         proposalId,
@@ -88,6 +91,7 @@ export function ExecuteProposalDialog({
                 ? labels.errors.invalid_input
                 : labels.errors[result.error],
             );
+            setCostsMissing(result.error === "costs_required");
           }
         })
         .catch(() => {
@@ -102,7 +106,10 @@ export function ExecuteProposalDialog({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) setError(null);
+        if (!next) {
+          setError(null);
+          setCostsMissing(false);
+        }
       }}
     >
       <DialogTrigger render={<Button type="button" size="sm" />}>{labels.executed}</DialogTrigger>
@@ -170,8 +177,15 @@ export function ExecuteProposalDialog({
                   <Label htmlFor={`rebalance-costs-${fill.key}`}>{labels.costs}</Label>
                   <Input
                     id={`rebalance-costs-${fill.key}`}
+                    required={parsePtBrInteger(fill.quantity) !== 0}
                     inputMode="decimal"
-                    placeholder="0,00"
+                    aria-invalid={
+                      (costsMissing &&
+                        parsePtBrInteger(fill.quantity) !== 0 &&
+                        !fill.costs.trim()) ||
+                      undefined
+                    }
+                    aria-describedby="rebalance-costs-hint"
                     className="font-mono tabular-nums"
                     value={fill.costs}
                     onChange={(event) => {
@@ -182,6 +196,9 @@ export function ExecuteProposalDialog({
               </div>
             ))}
           </div>
+          <p id="rebalance-costs-hint" className="text-muted-foreground text-[12px]">
+            {labels.costsHint}
+          </p>
           {error && (
             <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
               {error}

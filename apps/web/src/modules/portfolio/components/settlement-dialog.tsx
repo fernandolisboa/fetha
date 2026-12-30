@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -81,6 +82,131 @@ function outcomeItems(
   return items;
 }
 
+export function SettlementLegs({
+  legs,
+  choices,
+  paper,
+  costsMissing,
+  onChange,
+}: {
+  legs: SettlementLegView[];
+  choices: Record<string, Choice>;
+  paper: boolean;
+  costsMissing: boolean;
+  onChange: (ticker: string, patch: Partial<Choice>) => void;
+}) {
+  const takesCosts = Object.values(choices).some(
+    (choice) => choice.outcome !== "expired_worthless",
+  );
+  return (
+    <>
+      <div className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
+        {legs.map((leg) => {
+          const choice = choices[leg.ticker];
+          const allowed: OptionOutcome = leg.side === "buy" ? "exercised" : "assigned";
+          return (
+            <div key={leg.ticker} className="flex flex-col gap-2 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+                <span>
+                  <span style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}>
+                    {leg.side === "buy" ? t.dashboard.fills.buy : t.dashboard.fills.sell}
+                  </span>{" "}
+                  <span className="font-mono tabular-nums">{formatQuantity(leg.quantity)}</span>{" "}
+                  <span className="font-mono uppercase">{leg.ticker}</span>
+                </span>
+                {leg.strike && (
+                  <span className="text-muted-foreground font-mono text-[12px] tabular-nums">
+                    {labels.strike} {formatDecimal(leg.strike)} · {labels.intrinsic}{" "}
+                    {formatDecimal(leg.intrinsicValue ?? ("0" as DecimalString))}
+                    {leg.cashSettlementValue !== null && (
+                      <>
+                        {" "}
+                        · {labels.cashSettlement} {formatSignedBRL(leg.cashSettlementValue)}
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
+              {!choice ? (
+                <p className="text-muted-foreground text-[12px]">{labels.outcomes.kept}</p>
+              ) : (
+                <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_120px_120px]">
+                  <Select
+                    items={outcomeItems(leg, allowed)}
+                    value={choice.outcome}
+                    onValueChange={(next) => {
+                      if (next === allowed || next === "expired_worthless") {
+                        onChange(leg.ticker, { outcome: next, costs: defaultCosts(leg, next) });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={`${labels.outcome} ${leg.ticker}`}
+                      className="col-span-2 w-full sm:col-span-1"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {outcomeItems(leg, allowed).map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {choice.outcome !== "expired_worthless" && (
+                    <>
+                      {leg.cashSettlementValue === null ? (
+                        <div className="flex flex-col gap-1">
+                          <Label htmlFor={`settlement-${leg.ticker}-price`}>{labels.price}</Label>
+                          <Input
+                            id={`settlement-${leg.ticker}-price`}
+                            aria-label={`${labels.stockPrice} ${leg.ticker}`}
+                            value={choice.price}
+                            inputMode="decimal"
+                            className="font-mono tabular-nums"
+                            onChange={(event) => {
+                              onChange(leg.ticker, { price: event.target.value });
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        // A cash-settled leg's closing price is the engine's own cash flow
+                        // (ADR-0062, shown above), not a stock fill price: no input to collect.
+                        <span />
+                      )}
+                      <div className="flex flex-col gap-1">
+                        <Label htmlFor={`settlement-${leg.ticker}-costs`}>{labels.costs}</Label>
+                        <Input
+                          id={`settlement-${leg.ticker}-costs`}
+                          aria-label={`${labels.costs} ${leg.ticker}`}
+                          aria-invalid={(costsMissing && !choice.costs.trim()) || undefined}
+                          aria-describedby="settlement-costs-hint"
+                          value={choice.costs}
+                          inputMode="decimal"
+                          className="font-mono tabular-nums"
+                          onChange={(event) => {
+                            onChange(leg.ticker, { costs: event.target.value });
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {takesCosts && (
+        <p id="settlement-costs-hint" className="text-muted-foreground text-[12px]">
+          {paper ? labels.paperCostsHint : labels.costsHint}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function SettlementDialog({
   portfolioId,
   operationId,
@@ -88,6 +214,7 @@ export function SettlementDialog({
   expiry,
   underlyingClose,
   legs,
+  paper,
 }: {
   portfolioId: string;
   operationId: string;
@@ -95,6 +222,7 @@ export function SettlementDialog({
   expiry: string;
   underlyingClose: DecimalString;
   legs: SettlementLegView[];
+  paper: boolean;
 }) {
   const router = useRouter();
   const optionLegs = legs.filter((leg) => leg.proposed !== "kept");
@@ -113,6 +241,7 @@ export function SettlementDialog({
   const [choices, setChoices] = useState<Record<string, Choice>>(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [costsMissing, setCostsMissing] = useState(false);
 
   function update(ticker: string, patch: Partial<Choice>) {
     setChoices((current) => {
@@ -124,6 +253,7 @@ export function SettlementDialog({
   function confirm() {
     setPending(true);
     setError(null);
+    setCostsMissing(false);
     startTransition(() => {
       confirmSettlementAction({
         portfolioId,
@@ -145,7 +275,12 @@ export function SettlementDialog({
             setOpen(false);
             router.refresh();
           } else {
-            setError(t.dashboard.errors[result.error]);
+            setError(
+              result.error === "costs_required"
+                ? labels.costsRequired
+                : t.dashboard.errors[result.error],
+            );
+            setCostsMissing(result.error === "costs_required");
           }
         })
         .catch(() => {
@@ -163,6 +298,7 @@ export function SettlementDialog({
         if (next) {
           setChoices(initial());
           setError(null);
+          setCostsMissing(false);
         }
       }}
     >
@@ -180,95 +316,13 @@ export function SettlementDialog({
             <span className="font-mono tabular-nums">{formatDecimal(underlyingClose)}</span>
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
-          {legs.map((leg) => {
-            const choice = choices[leg.ticker];
-            const allowed: OptionOutcome = leg.side === "buy" ? "exercised" : "assigned";
-            return (
-              <div key={leg.ticker} className="flex flex-col gap-2 py-3">
-                <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                  <span>
-                    <span style={{ color: leg.side === "buy" ? "var(--up)" : "var(--down)" }}>
-                      {leg.side === "buy" ? t.dashboard.fills.buy : t.dashboard.fills.sell}
-                    </span>{" "}
-                    <span className="font-mono tabular-nums">{formatQuantity(leg.quantity)}</span>{" "}
-                    <span className="font-mono uppercase">{leg.ticker}</span>
-                  </span>
-                  {leg.strike && (
-                    <span className="text-muted-foreground font-mono text-[12px] tabular-nums">
-                      {labels.strike} {formatDecimal(leg.strike)} · {labels.intrinsic}{" "}
-                      {formatDecimal(leg.intrinsicValue ?? ("0" as DecimalString))}
-                      {leg.cashSettlementValue !== null && (
-                        <>
-                          {" "}
-                          · {labels.cashSettlement} {formatSignedBRL(leg.cashSettlementValue)}
-                        </>
-                      )}
-                    </span>
-                  )}
-                </div>
-                {!choice ? (
-                  <p className="text-muted-foreground text-[12px]">{labels.outcomes.kept}</p>
-                ) : (
-                  <div className="grid grid-cols-[minmax(0,1fr)_120px_120px] items-end gap-2">
-                    <Select
-                      items={outcomeItems(leg, allowed)}
-                      value={choice.outcome}
-                      onValueChange={(next) => {
-                        if (next === allowed || next === "expired_worthless") {
-                          update(leg.ticker, { outcome: next, costs: defaultCosts(leg, next) });
-                        }
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-label={`${labels.outcome} ${leg.ticker}`}
-                        className="w-full"
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {outcomeItems(leg, allowed).map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {choice.outcome !== "expired_worthless" && (
-                      <>
-                        {leg.cashSettlementValue === null ? (
-                          <Input
-                            aria-label={`${labels.stockPrice} ${leg.ticker}`}
-                            value={choice.price}
-                            inputMode="decimal"
-                            className="font-mono tabular-nums"
-                            onChange={(event) => {
-                              update(leg.ticker, { price: event.target.value });
-                            }}
-                          />
-                        ) : (
-                          // A cash-settled leg's closing price is the engine's own cash flow
-                          // (ADR-0062, shown above), not a stock fill price: no input to collect.
-                          <span />
-                        )}
-                        <Input
-                          aria-label={`${labels.costs} ${leg.ticker}`}
-                          value={choice.costs}
-                          placeholder="0,00"
-                          inputMode="decimal"
-                          className="font-mono tabular-nums"
-                          onChange={(event) => {
-                            update(leg.ticker, { costs: event.target.value });
-                          }}
-                        />
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <SettlementLegs
+          legs={legs}
+          choices={choices}
+          paper={paper}
+          costsMissing={costsMissing}
+          onChange={update}
+        />
         {error && (
           <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
             {error}

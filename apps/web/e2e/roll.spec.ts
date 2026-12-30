@@ -57,6 +57,7 @@ test("roll an open option operation to the next monthly series", async ({
   await recordDialog.getByLabel("Quantidade").fill("1");
   await recordDialog.getByLabel("Preço").fill(pair.close.replace(".", ","));
   await recordDialog.getByLabel("Data").fill(pair.session);
+  await recordDialog.getByLabel("Custos (R$)").fill("0,00");
   await recordDialog.getByRole("button", { name: "Registrar execução" }).click();
   await expect(recordDialog).not.toBeVisible();
 

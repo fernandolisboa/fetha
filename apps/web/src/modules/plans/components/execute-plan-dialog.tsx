@@ -41,6 +41,7 @@ export function ExecutePlanDialog({
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [costsMissing, setCostsMissing] = useState(false);
   const [today, setToday] = useState("");
   const [session, setSession] = useState("");
   const [fills, setFills] = useState<FillDraft[]>([]);
@@ -49,6 +50,7 @@ export function ExecutePlanDialog({
   function openDialog() {
     setOpen(true);
     setError(null);
+    setCostsMissing(false);
     setLoading(true);
     startTransition(() => {
       planExecutionPrefillAction(contemplatedOperationId)
@@ -84,6 +86,7 @@ export function ExecutePlanDialog({
   function submit() {
     setPending(true);
     setError(null);
+    setCostsMissing(false);
     startTransition(() => {
       executePlanAction({
         contemplatedOperationId,
@@ -104,6 +107,7 @@ export function ExecutePlanDialog({
             setError(
               isKnownError(result.error) ? labels.errors[result.error] : labels.errors.unavailable,
             );
+            setCostsMissing(result.error === "costs_required");
           }
         })
         .catch(() => {
@@ -201,8 +205,10 @@ export function ExecutePlanDialog({
                     <Label htmlFor={`execute-costs-${String(index)}`}>{labels.costs}</Label>
                     <Input
                       id={`execute-costs-${String(index)}`}
+                      required
                       inputMode="decimal"
-                      placeholder="0,00"
+                      aria-invalid={(costsMissing && !fill.costs.trim()) || undefined}
+                      aria-describedby="execute-costs-hint"
                       className="font-mono tabular-nums"
                       value={fill.costs}
                       onChange={(event) => {
@@ -218,6 +224,9 @@ export function ExecutePlanDialog({
                 </div>
               ))}
             </div>
+            <p id="execute-costs-hint" className="text-muted-foreground text-[12px]">
+              {labels.costsHint}
+            </p>
             {error && (
               <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
                 {error}

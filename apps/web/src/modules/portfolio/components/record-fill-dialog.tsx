@@ -80,6 +80,7 @@ export function RecordFillDialog({
   const [defaults, setDefaults] = useState<PaperDefaults | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [costsMissing, setCostsMissing] = useState(false);
   const labels = t.dashboard.recordDialog;
   const paper = paperSessions !== null;
   const priceRequired = !paper || paperSessions.today !== null;
@@ -132,6 +133,7 @@ export function RecordFillDialog({
     const data = new FormData(form);
     setPending(true);
     setError(null);
+    setCostsMissing(false);
     startTransition(() => {
       recordFillAction({
         portfolioId,
@@ -148,7 +150,12 @@ export function RecordFillDialog({
             setOpen(false);
             router.refresh();
           } else {
-            setError(t.dashboard.errors[result.error]);
+            setError(
+              result.error === "costs_required"
+                ? labels.costsRequired
+                : t.dashboard.errors[result.error],
+            );
+            setCostsMissing(result.error === "costs_required");
             // Today's session opened after the page rendered: refetch the window so the dialog
             // shows the session the fill can book on now.
             if (result.error === "not_paper_session") router.refresh();
@@ -169,6 +176,7 @@ export function RecordFillDialog({
         if (!next) {
           setError(null);
           setDefaults(null);
+          setCostsMissing(false);
         }
       }}
     >
@@ -278,13 +286,28 @@ export function RecordFillDialog({
                 id="fill-costs"
                 name="costs"
                 inputMode="decimal"
-                placeholder={defaults?.costs ?? "0,00"}
+                required={!paper}
+                aria-invalid={costsMissing || undefined}
+                aria-describedby={paper ? "fill-paper-hint" : "fill-costs-hint"}
+                placeholder={paper ? (defaults?.costs ?? undefined) : undefined}
+                onChange={() => {
+                  setCostsMissing(false);
+                }}
                 className="font-mono tabular-nums"
               />
             </div>
           </div>
+          {!paper && (
+            <p id="fill-costs-hint" className="text-muted-foreground text-[12px]">
+              {labels.costsHint}
+            </p>
+          )}
           {paper && (
-            <p className="text-muted-foreground text-[12px]" aria-live="polite">
+            <p
+              id="fill-paper-hint"
+              className="text-muted-foreground text-[12px]"
+              aria-live="polite"
+            >
               {defaults?.hint ??
                 (priceRequired ? t.portfolios.priceRequiredHint : t.portfolios.paperFillHint)}
             </p>
