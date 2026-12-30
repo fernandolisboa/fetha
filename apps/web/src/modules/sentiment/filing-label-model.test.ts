@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { replyFromMessage } from "./filing-label-model";
+import { createAnthropicFilingLabelClient, replyFromMessage } from "./filing-label-model";
 
 function message(stopReason: Anthropic.Message["stop_reason"], text: string): Anthropic.Message {
   return {
@@ -48,5 +48,68 @@ describe("replyFromMessage", () => {
       usage,
     });
     expect(replyFromMessage(message("tool_use", ""))).toMatchObject({ kind: "incomplete" });
+  });
+});
+
+describe("createAnthropicFilingLabelClient at the run's deadline", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const request = {
+    pdf: new Uint8Array([1, 2, 3]),
+    inputs: {
+      companyName: "Empresa X",
+      category: "material_fact",
+      kind: null,
+      subject: "Dividendos",
+      deliveredOn: "2026-10-17",
+    },
+  } as const;
+
+  function aborted(signal: AbortSignal | null | undefined, fail: (error: Error) => void) {
+    signal?.addEventListener("abort", () => {
+      fail(new DOMException("aborted", "AbortError"));
+    });
+  }
+
+  const neverAnswers: typeof fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      aborted(init?.signal, reject);
+    });
+  const stallsAfterHeaders: typeof fetch = (_url, init) =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            aborted(init?.signal, (error) => {
+              controller.error(error);
+            });
+          },
+        }),
+        { headers: { "content-type": "application/json" } },
+      ),
+    );
+  // Ignores the signal, so the 400 arrives after the deadline and asks for the pinned retry.
+  const refusesLate: typeof fetch = () =>
+    new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(new Response("{}", { status: 400 }));
+      }, 100);
+    });
+
+  it.each([
+    ["a request that never answers", neverAnswers],
+    ["a body that stalls after the headers", stallsAfterHeaders],
+    ["a refusal that lands too late to retry", refusesLate],
+  ])("ends out_of_time on %s, after one request", async (_case, impl) => {
+    const fetchImpl = vi.fn(impl);
+    vi.stubGlobal("fetch", fetchImpl);
+    const client = createAnthropicFilingLabelClient("sk-ant-fake", "claude-haiku-6");
+
+    const reply = await client.label({ ...request, deadlineAt: Date.now() + 50 });
+
+    expect(reply).toEqual({ kind: "out_of_time" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

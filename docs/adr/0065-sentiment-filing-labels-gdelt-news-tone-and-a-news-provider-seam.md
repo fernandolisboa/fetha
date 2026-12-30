@@ -92,13 +92,14 @@ the owner's alone, and it disappears once the radar universe covers the whole ma
   - `pending`: counts failed downloads. A failed download waits 20 h before the next attempt, so
     one bad day at RAD costs one attempt rather than all three crons' worth.
   - Labelled, rejected and unreadable are final and are never rewritten. A paid call is never
-    repeated, and a prompt change re-labels nothing on its own.
+    repeated (except one cut at the deadline, see the #548 addendum), and a prompt change
+    re-labels nothing on its own.
   - Each row stores the model, the prompt version and the token counts of its call.
 - **Failure modes.**
   - An API error (outage, refused key) stops the step and leaves the remaining filings for the
     next run untouched.
   - Downloads are spaced 6 s apart. A filing is only started if a download plus a model call
-    (100 s) fits before the run's deadline.
+    (100 s) fits before the run's deadline (superseded, see the #548 addendum).
   - At most 60 model calls a run, whatever the watchlists hold. A backlog drains over the
     following runs.
   - Nothing claims a filing before its call, so if the owner's manual run overlaps a cron run,
@@ -339,3 +340,22 @@ tells four cases apart: never asked, asked and nothing found, articles with thei
 and a failed last attempt with what the shown articles date from. A rate limited request still
 records no fetch, and `reason` stays off the screen. Research (`knownAt`) and the chat tool read
 the same facts as before.
+
+## Addendum (2026-12-30, #548): labels run until near the deadline
+
+**Evidence.** A filing was only started with 160 s left, the worst case of one download and two
+model calls. Production runs of 127 to 212 s labelled 2 to 14 filings with 261 still waiting.
+Across 575 consecutive filings, without the 6 s spacing, a filing took a median of 3.7 s, p90
+17 s, p95 23 s, p99 41 s and at most 66 s.
+
+**Decision.** A filing is started when the spacing plus 30 s are left, and no request outlives the
+run's deadline: the download's timeout is the smaller of 30 s and the time left, and each model
+call, its pinned retry included, is aborted at the deadline. After the download, a filing with
+less than 15 s left gets no model call, since a cut call may still be billed. A filing the
+deadline stops is deferred with nothing stored: no label and no download attempt, which would
+cost 20 h and one of three tries over our own deadline. The 60-call cap, the spacing and the
+order stay.
+
+**Consequences.** While a backlog lasts, labels can use the time the older `iv_index` sessions get
+after sentiment (ADR-0054); those keep their own start budget inside `ingest()`. A model call cut
+at the deadline may be paid for and repeated on the next run.
