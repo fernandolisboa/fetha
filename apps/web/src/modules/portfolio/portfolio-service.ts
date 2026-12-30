@@ -83,6 +83,8 @@ import {
 } from "./portfolio-repository";
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
+import { RecordedRepeats, type RepeatRefusal } from "./recorded-repeats";
+import { NO_ANSWERS, type RepeatAnswers } from "./repeat-answers";
 import { RiskProfileRepository } from "./risk-profile-repository";
 import { legSeriesOf, legsOnTodaysBasis } from "./operation-legs";
 import { coveringShares, type CoveringShares } from "./covering-shares";
@@ -647,7 +649,7 @@ export type RecordFillsAsOperationResult =
     };
 
 export type RecordTypedFillsResult =
-  RecordFillsAsOperationResult | { ok: false; reason: "costs_required" };
+  RecordFillsAsOperationResult | { ok: false; reason: "costs_required" } | RepeatRefusal;
 
 // Portfolio's one entry point for turning a user's own raw leg input — ticker, side, quantity,
 // and each price/costs still as the pt-BR string the user typed — into one new operation (review
@@ -665,6 +667,7 @@ export async function recordFillsAsOperation(
   portfolio: PortfolioRef,
   session: SessionDate,
   rawFills: readonly RawFillInput[],
+  answers: RepeatAnswers = NO_ANSWERS,
 ): Promise<RecordTypedFillsResult> {
   const parsed: ResolveFillInstrumentInput[] = [];
   for (const rawFill of rawFills) {
@@ -674,7 +677,14 @@ export async function recordFillsAsOperation(
     if (!amounts) return { ok: false, reason: "invalid_input" };
     parsed.push({ ...rawFill, ...amounts });
   }
-  return recordParsedFillsAsOperation(db, tx, user, portfolio, session, parsed);
+  const validated = await validatedNewFills(db, portfolio, session, parsed);
+  if (!validated.ok) return validated;
+  const repeats = new RecordedRepeats(db, user, portfolio);
+  const checked = await repeats.check(tx, validated.fills, answers, "operation");
+  if (!checked.ok) return checked;
+  const grouped = await groupNewFillsAsOperation(db, tx, user, portfolio, checked.fills);
+  if (grouped.ok) await repeats.replace(tx, checked.replacement);
+  return grouped;
 }
 
 // `recordFillsAsOperation` past the parsing of the user's own strings: "Simular" (docs/adr/0085)
@@ -787,7 +797,25 @@ async function validatedNewFills(
 }
 
 export type RecordStandaloneFillsResult =
-  { ok: true; ids: string[] } | Extract<ValidatedNewFills, { ok: false }>;
+  { ok: true; ids: string[] } | Extract<ValidatedNewFills, { ok: false }> | RepeatRefusal;
+
+// Every hand-recorded write outside an operation: the imported fills that look like the same
+// trades are asked about first (ADR-0021).
+export async function insertRecordedFills(
+  db: Database,
+  tx: Transaction,
+  user: ScopedUser,
+  portfolio: PortfolioRef,
+  newFills: readonly NewFill[],
+  answers: RepeatAnswers = NO_ANSWERS,
+): Promise<{ ok: true; ids: string[] } | RepeatRefusal> {
+  const repeats = new RecordedRepeats(db, user, portfolio);
+  const checked = await repeats.check(tx, newFills, answers, "standalone");
+  if (!checked.ok) return checked;
+  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(checked.fills, tx);
+  await repeats.replace(tx, checked.replacement);
+  return { ok: true, ids };
+}
 
 // Fills that form no operation (docs/adr/0093: a rebalance spans several underlyings), validated
 // exactly as `recordParsedFillsAsOperation` validates its own, inside the caller's transaction.
@@ -798,12 +826,9 @@ export async function recordStandaloneFills(
   portfolio: PortfolioRef,
   session: SessionDate,
   inputs: readonly ResolveFillInstrumentInput[],
+  answers: RepeatAnswers = NO_ANSWERS,
 ): Promise<RecordStandaloneFillsResult> {
   const validated = await validatedNewFills(db, portfolio, session, inputs);
   if (!validated.ok) return validated;
-  const { ids } = await new PortfolioRepository(db, user, portfolio).insertFills(
-    validated.fills,
-    tx,
-  );
-  return { ok: true, ids };
+  return insertRecordedFills(db, tx, user, portfolio, validated.fills, answers);
 }

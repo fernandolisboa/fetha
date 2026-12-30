@@ -1,7 +1,8 @@
-import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
+import { decimalStringSchema, sessionDateSchema, tickerSchema } from "@fetha/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clockAfterCloseOf } from "@/db/test/backdated-market";
+import { importedFill } from "@/db/test/imported-fill";
 import { realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
@@ -898,9 +899,98 @@ describe("recordRollAction", () => {
     { label: "record-typed-costs", costs: "1,23", centavos: 123 },
   ])("records a cost of $costs as typed", async ({ label, costs, centavos }) => {
     const { result, ledger } = await rollWithCosts(label, costs);
-    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+    if (result.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(result)}`);
 
     const added = (await ledger.listFills()).filter((fill) => fill.session === EXECUTION_SESSION);
     expect(added.map((fill) => fill.costsCentavos)).toEqual([centavos, centavos]);
+  });
+});
+
+describe("recording a roll whose closing order was already imported (#561)", () => {
+  async function withImportedClose(label: string) {
+    const market = await seedMarket();
+    const owner = await signIn(label);
+    const operationId = await openShortCall(market);
+    const repository = await realLedger(getDb(), owner);
+    const { ids } = await repository.insertFills([
+      importedFill({
+        ticker: market.currentTicker,
+        side: "buy",
+        quantity: 100,
+        price: "1",
+        session: EXECUTION_SESSION,
+        expiry: CURRENT_EXPIRY,
+      }),
+    ]);
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
+    if (proposal.status !== "ok") throw new Error("fixture setup failed");
+    const toInput = (order: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: order.ticker,
+      side: order.side,
+      quantity: order.quantity,
+      price: "1,00",
+      costs: "1,00",
+    });
+    const input = {
+      portfolioId: await realId(),
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    };
+    return { market, repository, operationId, storedId: ids[0] ?? "", input };
+  }
+
+  it("writes nothing until answered, then keeps one closing trade and links the roll", async () => {
+    const { market, repository, operationId, input } = await withImportedClose("roll-repeat");
+    const before = await repository.listFills();
+
+    const first = await recordRollAction(input);
+    expect.soft(first.status).toBe("review");
+    const closingOf = async () =>
+      (await repository.listFills()).filter(
+        (fill) => fill.ticker === market.currentTicker && fill.side === "buy",
+      );
+    expect(await closingOf()).toHaveLength(1);
+    if (first.status !== "review") return;
+    expect(await repository.listFills()).toEqual(before);
+    expect((await repository.listOperations()).map((o) => o.status)).toEqual(["open"]);
+
+    const confirmed = await recordRollAction({
+      ...input,
+      repeats: { basis: first.basis, different: [] },
+    });
+    expect(confirmed.status).toBe("ok");
+    if (confirmed.status !== "ok") return;
+    expect(await closingOf()).toMatchObject([
+      { source: "manual", costsCentavos: 100, operationId },
+    ]);
+    const created = (await repository.listOperations()).find(
+      (candidate) => candidate.id === confirmed.newOperationId,
+    );
+    expect(created).toMatchObject({ rolledFromOperationId: operationId });
+  });
+
+  it("refuses to take an imported closing fill out of another operation", async () => {
+    const { market, repository, storedId, input } = await withImportedClose("roll-grouped");
+    await repository.group(null, [storedId], () => ({
+      ok: true,
+      state: {
+        underlying: tickerSchema.parse(market.underlying),
+        expiry: sessionDateSchema.parse(CURRENT_EXPIRY),
+        openedAt: sessionDateSchema.parse(EXECUTION_SESSION),
+        status: "open",
+        closedAt: null,
+      },
+    }));
+    const before = await repository.listFills();
+
+    const first = await recordRollAction(input);
+    if (first.status !== "review") throw new Error(`expected a review, got ${first.status}`);
+    expect(
+      await recordRollAction({ ...input, repeats: { basis: first.basis, different: [] } }),
+    ).toEqual({ status: "error", error: "repeat_in_operation" });
+    expect(await repository.listFills()).toEqual(before);
+    expect((await repository.listOperations()).map((o) => o.status)).toEqual(["open", "open"]);
   });
 });

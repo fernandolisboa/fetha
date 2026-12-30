@@ -15,7 +15,10 @@ import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-reposit
 import type { LedgerFill } from "./bookkeeping";
 import { ledgerBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
 import type { GroupRefusal } from "./operation-plan";
+import { lockPortfolio } from "./portfolio-lock";
 import type { PortfolioRef } from "./portfolios-repository";
+import { RecordedRepeats, type RepeatRefusal } from "./recorded-repeats";
+import { NO_ANSWERS, type RepeatAnswers } from "./repeat-answers";
 import {
   fills,
   operations,
@@ -44,6 +47,7 @@ export interface OperationRecord {
 }
 
 export interface NewFill {
+  id?: string;
   ticker: Ticker;
   assetClass: AssetClass;
   side: FillSide;
@@ -96,7 +100,8 @@ export type WriteResult = { ok: true } | { ok: false; reason: "not_found" | "con
 // source operation is zeroed.
 export type RollResult =
   | { ok: true; newOperationId: string }
-  | { ok: false; reason: "not_found" | "conflict" | "not_flat" | GroupRefusal };
+  | { ok: false; reason: "not_found" | "conflict" | "not_flat" | GroupRefusal }
+  | RepeatRefusal;
 
 // A journal decision references the operation (ADR-0022 item 2): the
 // database refuses the delete, so the append-only journal never points at an
@@ -175,8 +180,8 @@ export interface CorrectionLedger {
 // returning `{ ok: false }` from a Drizzle transaction callback still commits whatever the
 // callback already wrote.
 class RollRefusal extends Error {
-  constructor(public readonly reason: Exclude<RollResult, { ok: true }>["reason"]) {
-    super(`roll refused: ${reason}`);
+  constructor(public readonly refusal: Exclude<RollResult, { ok: true }>) {
+    super(`roll refused: ${refusal.reason}`);
   }
 }
 
@@ -641,12 +646,16 @@ export class PortfolioRepository extends UserScopedRepository {
     openingFills: readonly NewFill[],
     rolledAt: SessionDate,
     plan: PlanFromFills,
+    answers: RepeatAnswers = NO_ANSWERS,
   ): Promise<RollResult> {
     if (openingFills.length === 0) {
       return { ok: false, reason: "empty" };
     }
     try {
       const newOperationId = await this.db.transaction(async (tx) => {
+        if (this.portfolio.kind === "real") {
+          await lockPortfolio(tx, this.userId, this.portfolioId);
+        }
         const [existing] = await tx
           .select({ id: operations.id })
           .from(operations)
@@ -660,7 +669,7 @@ export class PortfolioRepository extends UserScopedRepository {
           )
           .for("update");
         if (!existing) {
-          throw new RollRefusal("not_found");
+          throw new RollRefusal({ ok: false, reason: "not_found" });
         }
         const current = await tx
           .select(FILL_COLUMNS)
@@ -675,18 +684,31 @@ export class PortfolioRepository extends UserScopedRepository {
           .for("update");
         const expected = new Set(expectedFillIds);
         if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
-          throw new RollRefusal("conflict");
+          throw new RollRefusal({ ok: false, reason: "conflict" });
         }
+
+        const repeats = new RecordedRepeats(this.db, this.currentUser, this.portfolio);
+        const checked = await repeats.check(
+          tx,
+          [...closingFills, ...openingFills],
+          answers,
+          "operation",
+        );
+        if (!checked.ok) {
+          throw new RollRefusal(checked);
+        }
+        const closing = checked.fills.slice(0, closingFills.length);
+        const opening = checked.fills.slice(closingFills.length);
 
         const stockFills = current.filter((row) => row.assetClass === "stock");
         const nonStockFills = current.filter((row) => row.assetClass !== "stock");
 
         const insertedClosing =
-          closingFills.length > 0
+          closing.length > 0
             ? await tx
                 .insert(fills)
                 .values(
-                  closingFills.map((fill) => ({
+                  closing.map((fill) => ({
                     ...fill,
                     userId: this.userId,
                     portfolioId: this.portfolioId,
@@ -697,16 +719,16 @@ export class PortfolioRepository extends UserScopedRepository {
             : [];
         const closedPlan = plan([...nonStockFills, ...insertedClosing].map(toFillRecord));
         if (!closedPlan.ok) {
-          throw new RollRefusal(closedPlan.reason);
+          throw new RollRefusal({ ok: false, reason: closedPlan.reason });
         }
         if (closedPlan.state.status !== "closed") {
-          throw new RollRefusal("not_flat");
+          throw new RollRefusal({ ok: false, reason: "not_flat" });
         }
 
         const insertedOpening = await tx
           .insert(fills)
           .values(
-            openingFills.map((fill) => ({
+            opening.map((fill) => ({
               ...fill,
               userId: this.userId,
               portfolioId: this.portfolioId,
@@ -715,10 +737,10 @@ export class PortfolioRepository extends UserScopedRepository {
           .returning(FILL_COLUMNS);
         const openedPlan = plan([...stockFills, ...insertedOpening].map(toFillRecord));
         if (!openedPlan.ok) {
-          throw new RollRefusal(openedPlan.reason);
+          throw new RollRefusal({ ok: false, reason: openedPlan.reason });
         }
         if (openedPlan.state.status !== "open") {
-          throw new RollRefusal("conflict");
+          throw new RollRefusal({ ok: false, reason: "conflict" });
         }
 
         await tx
@@ -758,13 +780,14 @@ export class PortfolioRepository extends UserScopedRepository {
               eq(fills.portfolioId, this.portfolioId),
             ),
           );
+        await repeats.replace(tx, checked.replacement);
         await this.markFillsRevised(tx, operationId, "if_revised");
         return created.id;
       });
       return { ok: true, newOperationId };
     } catch (error) {
       if (error instanceof RollRefusal) {
-        return { ok: false, reason: error.reason };
+        return error.refusal;
       }
       throw error;
     }

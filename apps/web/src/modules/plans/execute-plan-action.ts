@@ -24,9 +24,12 @@ import {
   OperationsRepository,
   priceOperationNow,
   realPortfolioFor,
+  recordedReview,
   recordFillsAsOperation,
+  repeatAnswersSchema,
   type ContemplatedOperation,
   type RawFillInput,
+  type RecordReviewResult,
   type RecordTypedFillsResult,
 } from "@/modules/portfolio";
 
@@ -125,10 +128,12 @@ const executeInputSchema = z.strictObject({
   contemplatedOperationId: idSchema,
   session: sessionDateSchema,
   fills: z.array(executeFillInputSchema).min(1).max(MAX_LEGS),
+  repeats: repeatAnswersSchema.optional(),
 });
 
 export type ExecutePlanResult =
   | { status: "ok"; operationId: string }
+  | RecordReviewResult
   | {
       status: "error";
       error:
@@ -136,7 +141,7 @@ export type ExecutePlanResult =
         | "already_executed"
         | "rate_limited"
         | "invalid_quantity"
-        | Exclude<RecordTypedFillsResult, { ok: true }>["reason"];
+        | Exclude<Exclude<RecordTypedFillsResult, { ok: true }>["reason"], "review">;
     };
 
 const EXECUTE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
@@ -145,9 +150,12 @@ const EXECUTE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 // grouping or a losing double-submit's failed link both abort the transaction outright — Drizzle
 // only rolls back on a thrown error, not on a returned value, so a `return` here would have left
 // the fills (and, on the link race, a second operation) committed on every refusal path.
+type Refusal =
+  Exclude<RecordTypedFillsResult, { ok: true }> | { ok: false; reason: "already_executed" };
+
 class ExecutePlanRefusedError extends Error {
-  constructor(public readonly reason: Exclude<ExecutePlanResult, { status: "ok" }>["error"]) {
-    super(`execute plan refused: ${reason}`);
+  constructor(public readonly refusal: Refusal) {
+    super(`execute plan refused: ${refusal.reason}`);
   }
 }
 
@@ -224,9 +232,10 @@ export async function executePlanAction(input: unknown): Promise<ExecutePlanResu
           await realPortfolioFor(db, user, tx),
           session,
           rawFills,
+          parsed.data.repeats,
         );
         if (!recorded.ok) {
-          throw new ExecutePlanRefusedError(recorded.reason);
+          throw new ExecutePlanRefusedError(recorded);
         }
         const linked = await planRulesRepo.linkOperation(
           contemplatedOperationId,
@@ -234,15 +243,15 @@ export async function executePlanAction(input: unknown): Promise<ExecutePlanResu
           tx,
         );
         if (!linked.ok) {
-          throw new ExecutePlanRefusedError("already_executed");
+          throw new ExecutePlanRefusedError({ ok: false, reason: "already_executed" });
         }
         return recorded.operationId;
       });
     } catch (error) {
-      if (error instanceof ExecutePlanRefusedError) {
-        return { status: "error", error: error.reason };
-      }
-      throw error;
+      if (!(error instanceof ExecutePlanRefusedError)) throw error;
+      const { refusal } = error;
+      if (refusal.reason !== "review") return { status: "error", error: refusal.reason };
+      return recordedReview(refusal.review);
     }
 
     revalidatePath("/carteira");

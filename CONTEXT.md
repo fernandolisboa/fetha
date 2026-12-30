@@ -152,7 +152,8 @@ exposing module's interface, never through its tables.
    everything to market and proposes exercise or expiry outcomes on expiry dates, which the user
    confirms or corrects. Positions and cash are derived from fills, never stored, and cash starts
    from the declared capital; an import asks about rows that look like fills recorded by hand, and
-   does not bring back a deleted fill unless asked (ADR-0021). Beside the real portfolio,
+   recording by hand asks about imported fills that look like the same trade; an import does not
+   bring back a deleted fill unless asked (ADR-0021). Beside the real portfolio,
    the user keeps paper portfolios (carteiras simuladas, ADR-0085): the same ledger with its own
    starting cash, filled by hand at the reference close or by "Simular" from a plan or a
    suggestion, marked and settled the same way, and never mixed into the real positions, cash or

@@ -39,6 +39,9 @@ import { portfolioNameSchema } from "../paper-simulation";
 import { parsePriceInput } from "../parse-price";
 import { parseStartingCash } from "../portfolio-capital";
 import { recordStandaloneFills, type RecordStandaloneFillsResult } from "../portfolio-service";
+import type { RepeatRefusal } from "../recorded-repeats";
+import { repeatAnswersSchema, type RepeatAnswers } from "../repeat-answers";
+import { recordedReview, type RecordReviewResult } from "../review-result";
 import { isBlankAmount, type ResolveFillInstrumentInput } from "../fill-validation";
 import { PortfoliosRepository, type PortfolioRef } from "../portfolios-repository";
 import { equalWeightTarget } from "./equal-weights";
@@ -215,7 +218,7 @@ export async function previewRebalanceAction(input: unknown): Promise<PreviewReb
   });
 }
 
-type FillRefusal = Exclude<RecordStandaloneFillsResult, { ok: true }>["reason"];
+type FillRefusal = Exclude<Exclude<RecordStandaloneFillsResult, { ok: true }>["reason"], "review">;
 
 export interface ApplyPriceRequest {
   ticker: string;
@@ -224,6 +227,7 @@ export interface ApplyPriceRequest {
 
 export type ResolveProposalResult =
   | { status: "ok"; portfolioId: string }
+  | RecordReviewResult
   | { status: "error"; error: "prices_required"; tickers: ApplyPriceRequest[] }
   | {
       status: "error";
@@ -239,9 +243,11 @@ export type ResolveProposalResult =
         | FillRefusal;
     };
 
+type Refusal = { ok: false; reason: "not_found" | "stale" | FillRefusal } | RepeatRefusal;
+
 class ResolveRefusedError extends Error {
-  constructor(public readonly reason: "not_found" | "stale" | FillRefusal) {
-    super(`rebalance proposal refused: ${reason}`);
+  constructor(public readonly refusal: Refusal) {
+    super(`rebalance proposal refused: ${refusal.reason}`);
   }
 }
 
@@ -251,7 +257,12 @@ async function resolveWithFills(
   proposalId: string,
   resolution:
     { status: "applied"; proposed: StoredRebalanceProposal["trades"] } | { status: "executed" },
-  write: { portfolio: PortfolioRef; session: SessionDate; fills: ResolveFillInstrumentInput[] },
+  write: {
+    portfolio: PortfolioRef;
+    session: SessionDate;
+    fills: ResolveFillInstrumentInput[];
+    answers?: RepeatAnswers;
+  },
 ): Promise<ResolveProposalResult> {
   const proposals = new RebalanceProposalsRepository(db, user);
   try {
@@ -259,7 +270,7 @@ async function resolveWithFills(
       if (resolution.status === "applied") {
         const balances = await ledgerBalances(db, user, write.portfolio, nowInstant());
         if (outrunsLedger({ trades: resolution.proposed, ...balances })) {
-          throw new ResolveRefusedError("stale");
+          throw new ResolveRefusedError({ ok: false, reason: "stale" });
         }
       }
       const recorded = await recordStandaloneFills(
@@ -269,15 +280,20 @@ async function resolveWithFills(
         write.portfolio,
         write.session,
         write.fills,
+        write.answers,
       );
-      if (!recorded.ok) throw new ResolveRefusedError(recorded.reason);
+      if (!recorded.ok) {
+        throw new ResolveRefusedError(recorded);
+      }
       if (!(await proposals.resolve(proposalId, resolution.status, tx))) {
-        throw new ResolveRefusedError("not_found");
+        throw new ResolveRefusedError({ ok: false, reason: "not_found" });
       }
     });
   } catch (error) {
-    if (error instanceof ResolveRefusedError) return { status: "error", error: error.reason };
-    throw error;
+    if (!(error instanceof ResolveRefusedError)) throw error;
+    const { refusal } = error;
+    if (refusal.reason !== "review") return { status: "error", error: refusal.reason };
+    return recordedReview(refusal.review);
   }
   revalidatePath("/sinais");
   revalidatePath("/carteira");
@@ -390,6 +406,7 @@ const executeInputSchema = z.strictObject({
   proposalId: idSchema,
   session: sessionDateSchema,
   fills: z.array(executeFillSchema).min(1).max(MAX_TRADES),
+  repeats: repeatAnswersSchema.optional(),
 });
 
 // "Executei" (docs/adr/0093, the plan pattern of ADR-0079 #381): the fills the user actually got,
@@ -450,6 +467,7 @@ export async function executeRebalanceProposalAction(
         portfolio,
         session: parsed.data.session,
         fills,
+        answers: parsed.data.repeats,
       },
     );
   });

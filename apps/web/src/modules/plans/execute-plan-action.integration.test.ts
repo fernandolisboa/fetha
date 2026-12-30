@@ -1,10 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CurrentUser } from "@/modules/auth";
-import { decimalStringSchema, type ContemplatedLeg, type PlanRules } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  sessionDateSchema,
+  tickerSchema,
+  type ContemplatedLeg,
+  type PlanRules,
+} from "@fetha/contracts";
 
-import { getDb } from "@/db/client";
+import { getDb, type Database } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
+import { importedFill } from "@/db/test/imported-fill";
+import { realLedger } from "@/db/test/portfolio";
+import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
@@ -21,6 +30,13 @@ vi.mock("@/modules/auth", async () => {
   const actual = await vi.importActual<typeof import("@/modules/auth")>("@/modules/auth");
   return {
     ...actual,
+    forCurrentUser: <T extends UserScopedRepository>(
+      db: Database,
+      Repository: new (db: Database, user: CurrentUser) => T,
+    ): Promise<T> => {
+      if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
+      return Promise.resolve(new Repository(db, currentUser));
+    },
     requireUser: (): Promise<CurrentUser> => {
       if (!currentUser) return Promise.reject(new actual.UnauthenticatedError());
       return Promise.resolve(currentUser);
@@ -29,6 +45,7 @@ vi.mock("@/modules/auth", async () => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 
 vi.mock("@/modules/market-data", async () => {
   const actual =
@@ -545,5 +562,89 @@ describe("executePlanAction", () => {
       .from(operationPlanRules)
       .where(eq(operationPlanRules.contemplatedOperationId, planId));
     expect(rulesRow?.operationId).toBeNull();
+  });
+});
+
+describe("executing a plan whose trade was already imported (#561)", () => {
+  const input = (planId: string) => ({
+    contemplatedOperationId: planId,
+    session: "2024-01-02",
+    fills: [{ ticker: "PETR4", quantity: "100", price: "30,10", costs: "4,90" }],
+  });
+
+  async function withImportedTrade(label: string) {
+    await ensureStockStructure();
+    const email = uniqueEmail(label);
+    createdEmails.push(email);
+    const owner = await insertBareUser(email);
+    currentUser = owner;
+    const planId = await insertPlan(owner.id);
+    const repository = await realLedger(getDb(), owner);
+    const { ids } = await repository.insertFills([
+      importedFill({
+        ticker: "PETR4",
+        side: "buy",
+        quantity: 100,
+        price: "30",
+        session: "2024-01-02",
+      }),
+    ]);
+    const linked = async () => {
+      const [row] = await getDb()
+        .select()
+        .from(operationPlanRules)
+        .where(eq(operationPlanRules.contemplatedOperationId, planId));
+      return row?.operationId;
+    };
+    return { owner, planId, repository, storedId: ids[0] ?? "", linked };
+  }
+
+  it("writes nothing until answered, then links the plan to the one trade", async () => {
+    const { planId, repository, linked } = await withImportedTrade("repeat");
+
+    const first = await executePlanAction(input(planId));
+    expect.soft(first.status).toBe("review");
+    expect(await repository.listFills()).toHaveLength(1);
+    if (first.status !== "review") return;
+    expect(await linked()).toBeNull();
+    expect(await repository.listOperations()).toEqual([]);
+
+    const confirmed = await executePlanAction({
+      ...input(planId),
+      repeats: { basis: first.basis, different: [] },
+    });
+    expect(confirmed.status).toBe("ok");
+    if (confirmed.status !== "ok") return;
+    expect(await repository.listFills()).toMatchObject([
+      { source: "manual", costsCentavos: 490, operationId: confirmed.operationId },
+    ]);
+    expect(await linked()).toBe(confirmed.operationId);
+  });
+
+  it("refuses to take an imported fill out of another operation", async () => {
+    const { planId, repository, storedId, linked } = await withImportedTrade("repeat-grouped");
+    await repository.group(null, [storedId], () => ({
+      ok: true,
+      state: {
+        underlying: tickerSchema.parse("PETR4"),
+        expiry: null,
+        openedAt: sessionDateSchema.parse("2024-01-02"),
+        status: "open",
+        closedAt: null,
+      },
+    }));
+    const before = await repository.listFills();
+
+    const first = await executePlanAction(input(planId));
+    if (first.status !== "review") throw new Error(`expected a review, got ${first.status}`);
+    expect(
+      await executePlanAction({
+        ...input(planId),
+        repeats: { basis: first.basis, different: [] },
+      }),
+    ).toEqual({ status: "error", error: "repeat_in_operation" });
+    expect(await repository.listFills()).toEqual(before);
+    expect(await linked()).toBeNull();
+    expect(await repository.listOperations()).toHaveLength(1);
   });
 });
