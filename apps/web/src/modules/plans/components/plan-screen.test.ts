@@ -1,56 +1,36 @@
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("./plan-adjuster", () => ({
-  PlanAdjuster: ({ children }: { children: ReactNode }) => children,
-}));
+vi.mock("./plan-adjuster", () => ({ PlanAdjuster: () => "adjuster" }));
+vi.mock("./plan-refusal", () => ({ PlanRefusal: () => "refusal" }));
 
 import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
 import { PlanScreen } from "./plan-screen";
 
-function outcome(structureId: string): Extract<BuildPlanOutcome, { status: "ok" }> {
-  return {
-    status: "ok",
-    plan: { structureId, summary: "Resumo do plano." } as unknown as Extract<
-      BuildPlanOutcome,
-      { status: "ok" }
-    >["plan"],
-    recipeId: "test-recipe",
-    seriesByTicker: {},
-    fingerprint: "fp",
-    riskLimitCentavos: 10000,
-    chain: [],
-    expiryOptions: [],
-    preview: {} as unknown as Extract<BuildPlanOutcome, { status: "ok" }>["preview"],
-    structure: { id: structureId } as unknown as Extract<
-      BuildPlanOutcome,
-      { status: "ok" }
-    >["structure"],
-  };
-}
+const input: BuildPlanActionInput = { kind: "view", underlying: "PETR4", view: "up" };
 
-function render(structureId: string): string {
-  return renderToStaticMarkup(
-    createElement(PlanScreen, {
-      outcome: outcome(structureId),
-      riskLimitCentavos: 10000,
-      input: {} as unknown as BuildPlanActionInput,
-    }),
-  );
+function render(screenInput: BuildPlanActionInput, outcome: BuildPlanOutcome): string {
+  return renderToStaticMarkup(createElement(PlanScreen, { input: screenInput, outcome }));
 }
 
 describe("PlanScreen", () => {
-  it("links to the matching lesson", () => {
-    const html = render("bull-call-spread");
+  it("heads a built plan with its underlying", () => {
+    const html = render({ kind: "suggestion", suggestionId: "sug-1" }, {
+      status: "ok",
+      plan: { underlying: "VALE3" },
+    } as unknown as BuildPlanOutcome);
 
-    expect(html).toContain('href="/aprender/bull-call-spread"');
-    expect(html).toContain("Aprender:");
+    expect(html).toContain("VALE3");
+    expect(html).toContain("Plano de operação");
+    expect(html).toContain("adjuster");
   });
 
-  it("leaves out the lesson link for a structure with no lesson", () => {
-    const html = render("unknown-structure");
+  it("shows the refusal, headed by the asked underlying, when no plan was built", () => {
+    const html = render(input, { status: "error", error: "no_data" });
 
-    expect(html).not.toContain("/aprender/");
+    expect(html).toContain("PETR4");
+    expect(html).toContain("refusal");
+    expect(html).not.toContain("adjuster");
   });
 });

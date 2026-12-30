@@ -33,13 +33,19 @@ function plan(overrides: Partial<GeneratedPlan> = {}): GeneratedPlan {
   };
 }
 
+const SESSION = "2026-12-28";
+
 describe("planFingerprint", () => {
+  it("changes with the session, even when every number is the same", () => {
+    expect(planFingerprint(plan(), SESSION)).not.toBe(planFingerprint(plan(), "2026-12-29"));
+  });
+
   it("is stable for the same structure, lot count and legs", () => {
-    expect(planFingerprint(plan())).toBe(planFingerprint(plan()));
+    expect(planFingerprint(plan(), SESSION)).toBe(planFingerprint(plan(), SESSION));
   });
 
   it("changes when the lot count differs", () => {
-    expect(planFingerprint(plan())).not.toBe(planFingerprint(plan({ lots: 2 })));
+    expect(planFingerprint(plan(), SESSION)).not.toBe(planFingerprint(plan({ lots: 2 }), SESSION));
   });
 
   it("changes when a leg's ticker differs", () => {
@@ -55,24 +61,24 @@ describe("planFingerprint", () => {
         },
       ],
     });
-    expect(planFingerprint(plan())).not.toBe(planFingerprint(other));
+    expect(planFingerprint(plan(), SESSION)).not.toBe(planFingerprint(other, SESSION));
   });
 
   it("changes when the net premium differs (round 2 review: a price move must trigger plan_changed)", () => {
-    expect(planFingerprint(plan())).not.toBe(
-      planFingerprint(plan({ netPremiumCentavos: -215 as never })),
+    expect(planFingerprint(plan(), SESSION)).not.toBe(
+      planFingerprint(plan({ netPremiumCentavos: -215 as never }), SESSION),
     );
   });
 
   it("changes when the max loss differs", () => {
-    expect(planFingerprint(plan())).not.toBe(
-      planFingerprint(plan({ maxLossCentavos: 30_500 as never })),
+    expect(planFingerprint(plan(), SESSION)).not.toBe(
+      planFingerprint(plan({ maxLossCentavos: 30_500 as never }), SESSION),
     );
   });
 
   it("handles an unbounded max loss without throwing", () => {
-    expect(planFingerprint(plan({ maxLossCentavos: "unbounded" }))).not.toBe(
-      planFingerprint(plan()),
+    expect(planFingerprint(plan({ maxLossCentavos: "unbounded" }), SESSION)).not.toBe(
+      planFingerprint(plan(), SESSION),
     );
   });
 
@@ -89,6 +95,6 @@ describe("planFingerprint", () => {
         },
       ],
     });
-    expect(planFingerprint(plan())).toBe(planFingerprint(other));
+    expect(planFingerprint(plan(), SESSION)).toBe(planFingerprint(other, SESSION));
   });
 });
