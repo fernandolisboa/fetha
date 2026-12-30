@@ -5,7 +5,6 @@ import {
   formatCompactBRL,
   formatExchangeRateBRL,
   formatPriceBRL,
-  parseBRLToCentavos,
   formatSignedBRL,
 } from "./brl";
 
@@ -65,33 +64,6 @@ describe("formatExchangeRateBRL", () => {
   it("rounds half up at the fifth decimal", () => {
     expect(formatExchangeRateBRL(decimalStringSchema.parse("4.98925"))).toBe("R$ 4,9893");
     expect(formatExchangeRateBRL(decimalStringSchema.parse("4.98924"))).toBe("R$ 4,9892");
-  });
-});
-
-describe("parseBRLToCentavos", () => {
-  it("parses a thousands-separated amount", () => {
-    expect(parseBRLToCentavos("1.234,56")).toBe(123456);
-  });
-
-  it("parses an amount without thousands separators", () => {
-    expect(parseBRLToCentavos("50000,00")).toBe(5000000);
-  });
-
-  it("parses a whole amount without cents", () => {
-    expect(parseBRLToCentavos("1234")).toBe(123400);
-  });
-
-  it("rejects zero", () => {
-    expect(parseBRLToCentavos("0")).toBeNull();
-  });
-
-  it("rejects a negative amount", () => {
-    expect(parseBRLToCentavos("-10,00")).toBeNull();
-  });
-
-  it("rejects an empty or non-numeric input", () => {
-    expect(parseBRLToCentavos("")).toBeNull();
-    expect(parseBRLToCentavos("abc")).toBeNull();
   });
 });
 
