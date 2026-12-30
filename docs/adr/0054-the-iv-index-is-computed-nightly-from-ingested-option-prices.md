@@ -532,3 +532,9 @@ traffic stays within a normal backfill night".
 
 **Unchanged.** The 40% and 60% budgets inside `ingest()`, so no other step loses time; eligibility;
 `ok`; and what the radar reads, which is `ingest()`'s own `iv_index` outcome.
+
+## Addendum (2026-12-30, #548): filing labels may use the leftover time first
+
+Filing labels now run until near the job's deadline (ADR-0065), so while their backlog lasts the
+older `iv_index` sessions may get little or no time after sentiment. The 40% and 60% budgets inside
+`ingest()` are unchanged.

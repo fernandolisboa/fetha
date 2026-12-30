@@ -17,10 +17,15 @@ export type FilingLabelReply =
   // The API refused the request itself (a document it cannot read): retrying
   // the same bytes cannot succeed.
   | { kind: "bad_request" }
-  | { kind: "api_error" };
+  | { kind: "api_error" }
+  | { kind: "out_of_time" };
 
 export interface FilingLabelClient {
-  label(request: { pdf: Uint8Array; inputs: FilingLabelInputs }): Promise<FilingLabelReply>;
+  label(request: {
+    pdf: Uint8Array;
+    inputs: FilingLabelInputs;
+    deadlineAt: number;
+  }): Promise<FilingLabelReply>;
 }
 
 const MAX_OUTPUT_TOKENS = 2000;
@@ -83,6 +88,7 @@ export function createAnthropicFilingLabelClient(
     model: string,
     pdf: Uint8Array,
     inputs: FilingLabelInputs,
+    signal: AbortSignal,
   ): Promise<FilingLabelReply> {
     const message = await anthropic.messages.create(
       {
@@ -110,13 +116,15 @@ export function createAnthropicFilingLabelClient(
           format: { type: outputFormat.type, schema: outputFormat.schema },
         },
       },
-      { timeout: REQUEST_TIMEOUT_MS, maxRetries: 0 },
+      // The SDK's `timeout` stops at the response headers; the signal also covers the body.
+      { timeout: REQUEST_TIMEOUT_MS, maxRetries: 0, signal },
     );
     return replyFromMessage(message);
   }
 
   return {
-    async label({ pdf, inputs }): Promise<FilingLabelReply> {
+    async label({ pdf, inputs, deadlineAt }): Promise<FilingLabelReply> {
+      const signal = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
       try {
         // Same one retry on the family's retry model as the analysis
         // client (docs/adr/0068): a bad PDF still ends `bad_request` after
@@ -124,10 +132,14 @@ export function createAnthropicFilingLabelClient(
         return await withPinnedFallback(
           filingLabelFamily,
           model,
-          (m) => attempt(m, pdf, inputs),
+          (m) => attempt(m, pdf, inputs, signal),
           onRejected,
         );
       } catch (error) {
+        // Before the error class: an abort while the body is read is a plain DOMException.
+        if (signal.aborted) {
+          return { kind: "out_of_time" };
+        }
         return errorReplyFrom(error);
       }
     },

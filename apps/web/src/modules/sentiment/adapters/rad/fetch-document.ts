@@ -57,13 +57,15 @@ async function readBounded(body: ReadableStream<Uint8Array>): Promise<Uint8Array
 export async function fetchFilingDocument(
   url: string,
   fetchImpl: typeof fetch,
+  deadlineAt: number,
 ): Promise<FilingDocument> {
   if (!isRadDocumentUrl(url)) {
     return { kind: "not_pdf" };
   }
+  const timeoutMs = Math.min(TIMEOUT_MS, Math.max(1, deadlineAt - Date.now()));
   let response: Response;
   try {
-    response = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS), redirect: "error" });
+    response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
   } catch {
     return { kind: "unavailable" };
   }

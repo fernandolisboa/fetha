@@ -24,10 +24,11 @@ const MAX_DOWNLOAD_ATTEMPTS = 3;
 // one bad day at RAD costs one attempt, not all three.
 const RETRY_AFTER_MS = 20 * 60 * 60 * 1000;
 const DOWNLOAD_SPACING_MS = 6_000;
-// A download (30s timeout) plus a model call (60s timeout) plus, on a bad
-// resolution, one pinned-fallback retry (another 60s, #322 review A4), with
-// margin: a filing is only started when it can finish before the deadline.
-const ITEM_BUDGET_MS = 160_000;
+// A filing is not started to be cut: every request ends at the deadline, so
+// this only has to cover a usual filing, not the slowest (docs/adr/0065).
+const MIN_FILING_MS = 30_000;
+// A model call cut short may still be billed, so it is not begun without room.
+const MIN_MODEL_CALL_MS = 15_000;
 // Bounds a run's model calls whatever the watchlists hold; a backlog drains
 // over the following runs (docs/adr/0065).
 export const MAX_LABEL_CALLS_PER_RUN = 60;
@@ -70,7 +71,9 @@ function callOf(reply: Extract<FilingLabelReply, { usage: unknown }>): LabelCall
 }
 
 type ReplyResult =
-  { kind: "final"; label: FinalFilingLabel; call: LabelCall | null } | { kind: "api_error" };
+  | { kind: "final"; label: FinalFilingLabel; call: LabelCall | null }
+  | { kind: "api_error" }
+  | { kind: "out_of_time" };
 
 export function resultOfReply(reply: FilingLabelReply): ReplyResult {
   switch (reply.kind) {
@@ -100,6 +103,8 @@ export function resultOfReply(reply: FilingLabelReply): ReplyResult {
       return { kind: "final", label: { outcome: "rejected", reason: "bad_request" }, call: null };
     case "api_error":
       return { kind: "api_error" };
+    case "out_of_time":
+      return { kind: "out_of_time" };
   }
 }
 
@@ -132,14 +137,22 @@ export async function labelFilings(
     .sort((a, b) => Number(watched.has(b.cnpj)) - Number(watched.has(a.cnpj)));
 
   for (const [index, filing] of todo.entries()) {
-    if (index >= MAX_LABEL_CALLS_PER_RUN || Date.now() + ITEM_BUDGET_MS > options.deadlineAt) {
+    const spacing = index > 0 ? DOWNLOAD_SPACING_MS : 0;
+    if (
+      index >= MAX_LABEL_CALLS_PER_RUN ||
+      Date.now() + spacing + MIN_FILING_MS > options.deadlineAt
+    ) {
       outcome.deferred = todo.length - index;
       break;
     }
-    if (index > 0) {
-      await options.sleep(DOWNLOAD_SPACING_MS);
+    if (spacing > 0) {
+      await options.sleep(spacing);
     }
-    const step = await labelOne(db, client, filing, options.fetchImpl);
+    const step = await labelOne(db, client, filing, options);
+    if (step === "out_of_time") {
+      outcome.deferred = todo.length - index;
+      break;
+    }
     if (step === "api_error") {
       // The API itself is down or the key is refused: every other filing
       // would fail the same way, so they wait for the next run untouched.
@@ -155,10 +168,17 @@ async function labelOne(
   db: Database,
   client: FilingLabelClient,
   filing: CompanyFilingOfCompany,
-  fetchImpl: typeof fetch,
-): Promise<"labelled" | "rejected" | "unreadable" | "retryLater" | "api_error"> {
+  { fetchImpl, deadlineAt }: Pick<LabelFilingsOptions, "fetchImpl" | "deadlineAt">,
+): Promise<"labelled" | "rejected" | "unreadable" | "retryLater" | "api_error" | "out_of_time"> {
   const key = { protocol: filing.protocol, version: filing.version };
-  const document = await fetchFilingDocument(filing.documentUrl, fetchImpl);
+  const document = await fetchFilingDocument(filing.documentUrl, fetchImpl, deadlineAt);
+  // Our deadline is not RAD failing, so it costs the filing no attempt.
+  if (
+    (document.kind === "pdf" || document.kind === "unavailable") &&
+    deadlineAt - Date.now() < MIN_MODEL_CALL_MS
+  ) {
+    return "out_of_time";
+  }
   switch (document.kind) {
     case "unavailable": {
       const attempts = await recordPendingAttempt(db, key);
@@ -186,9 +206,11 @@ async function labelOne(
     await recordFinalFilingLabel(db, key, { outcome: "unreadable", reason: "bad_request" }, null);
     return "unreadable";
   }
-  const result = resultOfReply(await client.label({ pdf: document.bytes, inputs: inputs.data }));
-  if (result.kind === "api_error") {
-    return "api_error";
+  const result = resultOfReply(
+    await client.label({ pdf: document.bytes, inputs: inputs.data, deadlineAt }),
+  );
+  if (result.kind !== "final") {
+    return result.kind;
   }
   await recordFinalFilingLabel(db, key, result.label, result.call);
   return result.label.outcome;

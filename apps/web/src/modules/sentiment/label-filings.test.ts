@@ -62,7 +62,8 @@ describe("resultOfReply", () => {
     });
   });
 
-  it("leaves an API outage for the next run", () => {
+  it("leaves an API outage or a cut call for the next run", () => {
     expect(resultOfReply({ kind: "api_error" })).toEqual({ kind: "api_error" });
+    expect(resultOfReply({ kind: "out_of_time" })).toEqual({ kind: "out_of_time" });
   });
 });
