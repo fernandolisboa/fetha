@@ -818,6 +818,46 @@ describe("recordRollAction", () => {
     },
   );
 
+  it("proposes and records a covered call whose stock came before a bonus and call after it", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("covered-after-bonus");
+    const portfolioId = await realId();
+    const order = { portfolioId, quantity: "100", costs: "0,00" };
+    for (const fill of [
+      { ticker: market.underlying, side: "buy", price: "30,00", session: OPENED_SESSION },
+      { ticker: market.currentTicker, side: "sell", price: "2,00", session: ANCHOR_SESSION },
+    ] as const) {
+      expect(await recordFillAction({ ...order, ...fill })).toEqual({ status: "ok" });
+    }
+    const ledger = await realLedger(getDb(), owner);
+    const fillIds = (await ledger.listFills()).map((fill) => fill.id);
+    expect(await groupFillsAction({ portfolioId, fillIds, operationId: null })).toEqual({
+      status: "ok",
+    });
+    const [source] = await ledger.listOperations();
+    const operationId = source?.id ?? "";
+    await recordFactor(market, "0.97087379");
+
+    const proposal = await buildRollProposalAction({ portfolioId, operationId });
+    if (proposal.status !== "ok") throw new Error(`expected a proposal, got ${proposal.error}`);
+    const toInput = (entry: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: entry.ticker,
+      side: entry.side,
+      quantity: entry.quantity,
+      price: "1,00",
+      costs: "0,00",
+    });
+    const result = await recordRollAction({
+      portfolioId,
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    });
+
+    expect(result).toMatchObject({ status: "ok" });
+  });
+
   it.each([
     { label: "propose-bonus", factor: "0.97087379" },
     { label: "propose-split", factor: "0.500000" },

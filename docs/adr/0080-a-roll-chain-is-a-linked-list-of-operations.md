@@ -192,11 +192,13 @@ from can be corrected only if it still comes out `closed` and it keeps its `open
 rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
 
 **A roll refused across a corporate action (#555, 2026-12-30).** The closing quantities are the
-operation's nominal legs, so with an ex-date after the opening the closing fills are not proven
-flat. The proposal is refused (`corporate_action`) when an ex-date falls after the opening and up
-to the pricing session, so orders on pre-event quantities are never shown; recording keeps its own
-check up to the execution session, which the user picks (the repository answers `not_flat`).
-Without such an ex-date it stays `conflict`. The user records the orders traded by hand, adds the
+operation's nominal legs, so after a corporate action the closing fills may not prove the position
+flat. The proposal asks what recording asks, planning the non-stock fills plus the closing legs
+(dated the later of the pricing session and the last fill's): if that is not `closed` it answers
+`corporate_action`, so orders that cannot close the operation are never shown. A date window would
+also refuse a covered call whose stock alone predates the event. Recording keeps its own check (the
+repository answers `not_flat`), named `corporate_action` when an ex-date falls after the opening and
+up to the execution session, which the user picks, and `conflict` otherwise. The user records the orders traded by hand, adds the
 closing ones to the operation and groups the opening ones into a new one; orders recorded that way
 are not linked into a roll chain. With an inexact factor (a bonus) the traded quantity does not
 convert back to a whole share, so a remainder is left in the old operation, which is settled as

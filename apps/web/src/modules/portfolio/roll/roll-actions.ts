@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  decimalStringSchema,
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
@@ -122,6 +123,48 @@ function toBuildError(
 
 const buildInputSchema = z.strictObject({ portfolioId: idSchema, operationId: idSchema });
 
+function lastSessionOf(fills: readonly { session: SessionDate }[]): SessionDate | null {
+  return fills.reduce<SessionDate | null>(
+    (latest, fill) => (!latest || fill.session > latest ? fill.session : latest),
+    null,
+  );
+}
+
+// `PortfolioRepository.roll`'s own closing question, asked before the orders are shown: after a
+// corporate action the nominal legs may not be the quantities traded today.
+async function closingLegsProveFlat(
+  repository: PortfolioRepository,
+  resolved: Extract<RollResolveOutcome, { ok: true }>,
+): Promise<boolean> {
+  const operationFills = (await repository.listFills()).filter(
+    (fill) => fill.operationId === resolved.operationId,
+  );
+  const lastFillSession = lastSessionOf(operationFills);
+  const session =
+    lastFillSession && lastFillSession > resolved.sessionDate
+      ? lastFillSession
+      : resolved.sessionDate;
+  // Only quantity, side and session decide whether the plan closes.
+  const closing = resolved.legs.map(({ closingLeg }, index) => ({
+    ticker: closingLeg.ticker,
+    assetClass: "option" as const,
+    side: closingLeg.side,
+    quantity: closingLeg.quantity,
+    price: decimalStringSchema.parse("0"),
+    session,
+    seq: index,
+    expiry: resolved.expiry,
+    costsCentavos: 0,
+  }));
+  const [series, corporateActions] = await Promise.all([
+    seriesByHolding(getDb(), operationFills),
+    corporateActionsByUnderlying(getDb(), [resolved.underlying]),
+  ]);
+  const nonStockFills = operationFills.filter((fill) => fill.assetClass !== "stock");
+  const plan = planOperation([...nonStockFills, ...closing], series, corporateActions);
+  return plan.ok && plan.state.status === "closed";
+}
+
 // Builds the roll proposal for one open operation (#382): leg by leg, each closing with its side
 // reversed and reopening at the next monthly expiry's nearest strike (ADR-0080), priced
 // by the engine only. Recomputed from scratch on every call.
@@ -144,15 +187,8 @@ export async function buildRollProposalAction(input: unknown): Promise<BuildRoll
     if (!resolved.ok) {
       return toBuildError(resolved);
     }
-    // The orders would be on the quantities from before the event.
-    const factors = await corporateActionsByUnderlying(getDb(), [resolved.underlying]);
-    if (
-      hasExDateBetween(
-        factors.get(resolved.underlying) ?? [],
-        resolved.openedAt,
-        resolved.sessionDate,
-      )
-    ) {
+    const repository = new PortfolioRepository(getDb(), user, portfolio);
+    if (!(await closingLegsProveFlat(repository, resolved))) {
       return { status: "error" as const, error: "corporate_action" as const };
     }
     return priceProposal(resolved);
@@ -315,10 +351,7 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     // The execution session can never be earlier than the source operation's own last fill
     // (#382): closing it before it was last touched would store `closedAt < openedAt` on the new
     // operation, or close the source before a fill that opened it further.
-    const lastFillSession = operationFills.reduce<SessionDate | null>(
-      (latest, fill) => (!latest || fill.session > latest ? fill.session : latest),
-      null,
-    );
+    const lastFillSession = lastSessionOf(operationFills);
     if (lastFillSession && parsed.data.session < lastFillSession) {
       return { status: "error" as const, error: "invalid" as const };
     }
