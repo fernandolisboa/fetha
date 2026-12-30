@@ -4,6 +4,7 @@ import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatDecimal } from "@/lib/format/decimal";
 import { cn } from "@/lib/utils";
 
+import { maxLossFigure } from "../max-loss";
 import { t } from "../strings";
 
 export function StatBlock({
@@ -55,10 +56,15 @@ export function StatBlocks({
   maxGain: Centavos | "unbounded";
   breakEvens: DecimalString[];
 }) {
+  const loss = maxLossFigure(maxLoss);
   return (
     <div className="flex flex-col gap-3">
       <StatBlock label={t.builder.statBlocks.netPremium} value={formatSignedBRL(netPremium)} />
-      <StatBlock label={t.builder.statBlocks.maxLoss} value={moneyOrUnbounded(maxLoss)} />
+      <StatBlock
+        label={t.builder.statBlocks.maxLoss}
+        value={loss.text}
+        {...(loss.color ? { valueColor: loss.color } : {})}
+      />
       <StatBlock label={t.builder.statBlocks.maxGain} value={moneyOrUnbounded(maxGain)} />
       <StatBlock
         label={t.builder.statBlocks.breakEvens}

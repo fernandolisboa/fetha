@@ -8,11 +8,21 @@ import { t } from "../strings";
 // Shared, presentation-only pieces of the plan screen (ticket #379) and the drag-to-adjust
 // screen built on top of it (ticket #380): kept apart from both so neither imports the other
 // just to reach a `<StatBlock>`.
-export function StatBlock({ label, value }: { label: string; value: string }) {
+export function StatBlock({
+  label,
+  value,
+  valueColor,
+}: {
+  label: string;
+  value: string;
+  valueColor?: string;
+}) {
   return (
     <div className="flex flex-col gap-1">
       <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{label}</p>
-      <p className="font-mono text-[18px] tabular-nums">{value}</p>
+      <p className="font-mono text-[18px] tabular-nums" style={{ color: valueColor }}>
+        {value}
+      </p>
     </div>
   );
 }
@@ -39,9 +49,15 @@ export function InstrumentCell({
   );
 }
 
-export function riskUsedText(maxLoss: number | "unbounded", riskLimitCentavos: number): string {
-  if (maxLoss === "unbounded" || riskLimitCentavos <= 0) return "—";
-  return `${((maxLoss / riskLimitCentavos) * 100).toFixed(0)}%`;
+export function riskUsedText(
+  maxLoss: number | "unbounded",
+  riskLimitCentavos: number,
+): { text: string; color?: string } {
+  if (maxLoss === "unbounded") {
+    return { text: t.screen.numbers.unbounded, color: "var(--danger)" };
+  }
+  if (riskLimitCentavos <= 0) return { text: "—" };
+  return { text: `${((maxLoss / riskLimitCentavos) * 100).toFixed(0)}%` };
 }
 
 // One real-money total per leg: a `decimal.js` multiplication of the limit price (a

@@ -109,7 +109,15 @@ test("roll an open option operation to the next monthly series", async ({
     rollDialog.locator("span.font-mono.uppercase", { hasText: pair.nextTicker }),
   ).toBeVisible();
 
-  await rollDialog.getByRole("button", { name: "Registrar rolagem" }).click();
+  const confirm = rollDialog.getByRole("button", { name: "Registrar rolagem" });
+  await confirm.click();
+  await expect(rollDialog.getByRole("alert")).toHaveText(
+    "Faltam os custos de uma ou mais ordens. Se não houve, digite 0,00.",
+  );
+  for (const ticker of [pair.ticker, pair.nextTicker]) {
+    await rollDialog.getByLabel(`Custos (R$) ${ticker}`).fill("0,00");
+  }
+  await confirm.click();
   await expect(rollDialog).not.toBeVisible();
 
   // The closed leg leaves "Pernas abertas" empty once rolled away, so the closed row is found by

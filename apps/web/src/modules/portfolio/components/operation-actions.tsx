@@ -50,6 +50,7 @@ export function OperationActions({
           underlying={operation.underlying}
           today={today}
           defaultSession={rollSessionDefault}
+          paper={model.portfolio.kind === "paper"}
           paperSession={paperSession}
         />
       )}

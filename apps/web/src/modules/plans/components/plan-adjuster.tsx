@@ -12,6 +12,7 @@ import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { exitText } from "@/modules/recipes/client";
 import {
+  maxLossFigure,
   PayoffChart,
   payoffChartTitle,
   RiskNotice,
@@ -252,6 +253,8 @@ export function PlanAdjuster({
   }
 
   const plan = current.plan;
+  const loss = maxLossFigure(plan.maxLossCentavos);
+  const riskUsed = riskUsedText(plan.maxLossCentavos, riskLimitCentavos);
 
   // One strike bound per rank (not per leg): a handle or a ← → button may never cross, or land
   // on, the current strike of the rank immediately below or above this one.
@@ -344,11 +347,8 @@ export function PlanAdjuster({
         <div className="grid grid-cols-2 gap-4 @min-[48rem]:grid-cols-5">
           <StatBlock
             label={t.screen.numbers.maxLoss}
-            value={
-              plan.maxLossCentavos === "unbounded"
-                ? t.screen.numbers.unbounded
-                : formatBRL(plan.maxLossCentavos)
-            }
+            value={loss.text}
+            {...(loss.color ? { valueColor: loss.color } : {})}
           />
           <StatBlock
             label={t.screen.numbers.maxGain}
@@ -373,7 +373,8 @@ export function PlanAdjuster({
           <div className="col-span-2 @min-[48rem]:col-span-1">
             <StatBlock
               label={t.screen.numbers.riskUsed}
-              value={riskUsedText(plan.maxLossCentavos, riskLimitCentavos)}
+              value={riskUsed.text}
+              {...(riskUsed.color ? { valueColor: riskUsed.color } : {})}
             />
           </div>
         </div>

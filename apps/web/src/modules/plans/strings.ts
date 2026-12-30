@@ -278,7 +278,7 @@ const ptBR = {
       breakEvens: "Ponto(s) de equilíbrio",
       cashToday: "Caixa hoje",
       riskUsed: "Parte do seu limite de risco",
-      unbounded: "Sem limite",
+      unbounded: "Ilimitado",
     },
     orders: {
       title: "Ordens",
