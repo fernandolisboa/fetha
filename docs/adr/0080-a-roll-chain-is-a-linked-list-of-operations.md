@@ -183,10 +183,9 @@ realized net. CSV export (`rollChainToCsv`) renders plain decimal numbers (`"5.0
 re-reading the file should never have to locale-parse it.
 
 **Blank costs on a roll (#530, 2026-12-30).** In the real portfolio a roll with a blank cost on any
-order is refused (`costs_required`) and nothing is written; "0,00" records an explicit zero. This is
-stricter than the other hand-entry forms (ADR-0021), where a blank cost is still stored as zero. In a
-paper portfolio a blank cost takes the default cost model's charge at the order's price (ADR-0085
-"Paper fills").
+order is refused (`costs_required`) and nothing is written; "0,00" records an explicit zero. Every
+other hand-entry form follows the same rule since #552 (ADR-0021). In a paper portfolio a blank cost
+takes the default cost model's charge at the order's price (ADR-0085 "Paper fills").
 
 **Correcting a roll's source (#544, 2026-12-30).** The fills of an operation another was rolled
 from can be corrected only if it still comes out `closed` and it keeps its `openedAt`; the
