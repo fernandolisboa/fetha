@@ -55,10 +55,14 @@ export const requireUser = cache(async (): Promise<CurrentUser> => {
   return user;
 });
 
+async function redirectToSignIn(): Promise<never> {
+  redirect(signInHref((await headers()).get(REQUEST_PATH_HEADER)));
+}
+
 export const requirePageUser = cache(async (): Promise<CurrentUser> => {
   const user = await getSession();
   if (!user) {
-    redirect(signInHref((await headers()).get(REQUEST_PATH_HEADER)));
+    return redirectToSignIn();
   }
   return user;
 });
@@ -83,7 +87,7 @@ export async function withAuthenticatedAction<T>(run: () => Promise<T>): Promise
     return await run();
   } catch (error) {
     if (error instanceof UnauthenticatedError) {
-      redirect("/entrar");
+      await redirectToSignIn();
     }
     throw error;
   }

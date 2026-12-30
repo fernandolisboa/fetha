@@ -36,6 +36,21 @@ test("see today's suggestion, open its recipe and record a decision on it", asyn
     "home-suggestions",
   );
   await expect(card.getByRole("table")).toContainText("100");
+
+  // With an empty watchlist the panel has the row to itself (#534).
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const width = async (testId: string) =>
+    (await page.getByTestId(testId).boundingBox())?.width ?? 0;
+  await expect(async () => {
+    const row = await page
+      .getByTestId("home-suggestions")
+      .evaluate((element) => element.parentElement?.getBoundingClientRect().width ?? Infinity);
+    expect(await width("home-suggestions")).toBe(row);
+    expect(await width("home-assets")).toBe(row);
+  }).toPass();
+  if (before) await page.setViewportSize(before);
+
   await card.getByRole("button", { name: "Detalhes" }).click();
   await expect(card.getByText(/^A tese: /)).toBeVisible();
 

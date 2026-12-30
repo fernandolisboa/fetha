@@ -109,14 +109,47 @@ describe("opening the panel", () => {
     expect(state.draft).toBe("Meio escrita");
   });
 
-  it("clears the draft on an explicit new conversation", () => {
+  it.each<[string, PanelEvent[]]>([
+    ["starting a new conversation", [{ type: "new_conversation" }]],
+    ["opening a past conversation", [{ type: "conversation_opening", id: "vale" }]],
+    [
+      "a past conversation once opened",
+      [
+        { type: "conversation_opening", id: "vale" },
+        { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+      ],
+    ],
+    [
+      "a past conversation failing to open",
+      [
+        { type: "conversation_opening", id: "vale" },
+        { type: "conversation_open_failed", id: "vale", code: "open_failed" },
+      ],
+    ],
+    [
+      "deleting the open conversation",
+      [
+        { type: "conversation_opening", id: "vale" },
+        { type: "conversation_opened", conversation: conversation("vale", [answered]) },
+        { type: "deleted", id: "vale" },
+      ],
+    ],
+  ])("keeps what was typed when %s", (_, events) => {
+    const state = run([...open, { type: "draft_changed", value: "Meio escrita" }, ...events]);
+
+    expect(state.draft).toBe("Meio escrita");
+  });
+
+  it("still replaces an untouched suggestion after another conversation is opened", () => {
     const state = run([
       ...open,
-      { type: "draft_changed", value: "Meio escrita" },
-      { type: "new_conversation" },
+      { type: "question_suggested", question: "E o suporte?" },
+      { type: "conversation_opening", id: "petr" },
+      { type: "conversation_opened", conversation: conversation("petr", [answered]) },
+      { type: "question_suggested", question: "E o rompimento?" },
     ]);
 
-    expect(state.draft).toBe("");
+    expect(state.draft).toBe("E o rompimento?");
   });
 
   it("keeps the conversation whose question is still in flight when reopened", () => {

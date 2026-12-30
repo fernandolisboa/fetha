@@ -6,7 +6,7 @@ import type {
 
 import { formatDateTime, formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 
 import type { ForexSummaryEntry, ForexSummaryStatus } from "./queries";
 import { formatForexMoney } from "./format";
@@ -61,11 +61,11 @@ function metricsFigures(
   | "costs"
 > {
   return {
-    totalReturn: formatPercent(metrics.totalReturn),
-    cagr: metrics.cagr === null ? null : formatPercent(metrics.cagr),
-    maxDrawdown: formatPercent(metrics.maxDrawdown),
+    totalReturn: formatPercentColumn(metrics.totalReturn),
+    cagr: metrics.cagr === null ? null : formatPercentColumn(metrics.cagr),
+    maxDrawdown: formatPercentColumn(metrics.maxDrawdown),
     sharpe: metrics.sharpe === null ? null : formatDecimal(metrics.sharpe, 2),
-    winRate: metrics.winRate === null ? null : formatPercent(metrics.winRate),
+    winRate: metrics.winRate === null ? null : formatPercentColumn(metrics.winRate),
     operations: metrics.operations,
     stopOuts: metrics.stopOuts,
     costs: {
@@ -100,8 +100,8 @@ export function forexSummaryFigures(summary: ForexBacktestSummary): ForexSummary
     basisLine: s.basisLine,
     windows: summary.walkForward.map((window) => ({
       period: periodLabel(window.from, window.to),
-      totalReturn: formatPercent(window.metrics.totalReturn),
-      maxDrawdown: formatPercent(window.metrics.maxDrawdown),
+      totalReturn: formatPercentColumn(window.metrics.totalReturn),
+      maxDrawdown: formatPercentColumn(window.metrics.maxDrawdown),
       operations: window.metrics.operations,
     })),
     notes: forexSummaryNoteLines(summary.notes),

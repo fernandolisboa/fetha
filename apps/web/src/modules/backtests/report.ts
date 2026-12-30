@@ -3,7 +3,7 @@ import type { DecimalString } from "@fetha/contracts";
 import type { BacktestRun, SimulatedOperation } from "@fetha/engine";
 
 import { formatPriceBRL, keepCurrencyTogether } from "@/lib/format/brl";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 
 import { t } from "./strings";
 
@@ -17,7 +17,7 @@ export function markedAtPeriodEnd(operation: SimulatedOperation): boolean {
 
 // The engine stores a drawdown as a magnitude; on screen it is the loss it is.
 export function formatDrawdown(magnitude: DecimalString): string {
-  return formatPercent(new Decimal(magnitude).neg().toFixed() as DecimalString);
+  return formatPercentColumn(new Decimal(magnitude).neg().toFixed() as DecimalString);
 }
 
 function settled(run: BacktestRun): SimulatedOperation[] {

@@ -7,7 +7,7 @@ import { ScrollRegion } from "@/components/scroll-region";
 import { formatBRL } from "@/lib/format/brl";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
+import { formatPercentColumn, formatSignedPercentColumn } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
@@ -30,7 +30,7 @@ function displayDate(session: string): string {
 }
 
 function percentOrDash(value: BacktestMetrics["cagr"]): string {
-  return value ? formatPercent(value) : "—";
+  return value ? formatPercentColumn(value) : "—";
 }
 
 function decimalOrDash(value: BacktestMetrics["sharpe"]): string {
@@ -38,13 +38,16 @@ function decimalOrDash(value: BacktestMetrics["sharpe"]): string {
 }
 
 const metricRows: { label: string; render: (m: BacktestMetrics) => ReactNode }[] = [
-  { label: t.report.metrics.totalReturn, render: (m) => formatSignedPercent(m.totalReturn) },
-  { label: t.report.metrics.cagr, render: (m) => (m.cagr ? formatSignedPercent(m.cagr) : "—") },
+  { label: t.report.metrics.totalReturn, render: (m) => formatSignedPercentColumn(m.totalReturn) },
+  {
+    label: t.report.metrics.cagr,
+    render: (m) => (m.cagr ? formatSignedPercentColumn(m.cagr) : "—"),
+  },
   { label: t.report.metrics.maxDrawdown, render: (m) => formatDrawdown(m.maxDrawdown) },
   { label: t.report.metrics.sharpe, render: (m) => decimalOrDash(m.sharpe) },
   { label: t.report.metrics.winRate, render: (m) => percentOrDash(m.winRate) },
   { label: t.report.metrics.profitFactor, render: (m) => decimalOrDash(m.profitFactor) },
-  { label: t.report.metrics.exposure, render: (m) => formatPercent(m.exposure) },
+  { label: t.report.metrics.exposure, render: (m) => formatPercentColumn(m.exposure) },
   { label: t.report.metrics.operations, render: (m) => String(m.operations) },
   { label: t.report.metrics.sessions, render: (m) => String(m.sessions) },
   { label: t.report.metrics.fees, render: (m) => formatBRL(m.fees) },
@@ -204,7 +207,7 @@ export function ComparisonView({ runs }: { runs: ComparedRun[] }) {
                         : "text-muted-foreground",
                     )}
                   >
-                    {cell ? formatSignedPercent(cell.metrics.totalReturn) : "—"}
+                    {cell ? formatSignedPercentColumn(cell.metrics.totalReturn) : "—"}
                   </td>
                 ))}
               </tr>

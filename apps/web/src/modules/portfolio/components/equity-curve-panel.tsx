@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorNotice } from "@/components/error-notice";
 import { formatBRL, formatSignedBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
 
 import { StatBlock } from "../builder/stat-blocks";
@@ -167,11 +167,11 @@ function CurveBody({ state }: { state: Extract<CurveState, { kind: "ok" }> }) {
             </p>
             {summary.pnlReturn && (
               <p className="text-muted-foreground font-mono text-[12px] tabular-nums">
-                {formatPercent(summary.pnlReturn)}
+                {formatPercentColumn(summary.pnlReturn)}
               </p>
             )}
           </div>
-          <StatBlock label={labels.maxDrawdown} value={formatPercent(summary.maxDrawdown)} />
+          <StatBlock label={labels.maxDrawdown} value={formatPercentColumn(summary.maxDrawdown)} />
         </div>
         {missing.length > 0 && (
           <ul className="flex flex-col gap-1 text-[12px]">

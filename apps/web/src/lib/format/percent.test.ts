@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatPercent,
+  formatPercentColumn,
+  formatSignedPercentColumn,
   formatSignedPercent,
   fractionToPercentInputValue,
   parsePercentToFraction,
@@ -91,5 +93,21 @@ describe("parsePercentToFraction", () => {
 
   it("rejects a non-numeric input", () => {
     expect(parsePercentToFraction("abc")).toBeNull();
+  });
+});
+
+describe("percentages stacked in a column", () => {
+  it.each([
+    ["0.022", "2,20%", "+2,20%"],
+    ["0.0218", "2,18%", "+2,18%"],
+    ["1", "100,00%", "+100,00%"],
+    ["-0.022", "−2,20%", "−2,20%"],
+    ["0", "0,00%", "0,00%"],
+    ["-0.0000001", "0,00%", "0,00%"],
+  ])("always shows two decimals for %s", (fraction, plain, signed) => {
+    const value = decimalStringSchema.parse(fraction);
+
+    expect(formatPercentColumn(value)).toBe(plain);
+    expect(formatSignedPercentColumn(value)).toBe(signed);
   });
 });

@@ -192,11 +192,12 @@ export function CommandSearch({ forexPairs }: { forexPairs: readonly string[] })
           }
         }}
         title={t.search.placeholder}
+        description={t.search.description}
         shouldFilter={false}
       >
         <CommandInput placeholder={t.search.placeholder} value={query} onValueChange={setQuery} />
         <CommandStatus>{statusText}</CommandStatus>
-        <CommandList>
+        <CommandList label={t.search.results}>
           {trimmedQuery.length > 0 &&
             (pending ? (
               <CommandLoading label={message}>{message}</CommandLoading>

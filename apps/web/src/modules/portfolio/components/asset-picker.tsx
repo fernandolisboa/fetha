@@ -151,12 +151,12 @@ export function AssetPicker({
         <ChevronDownIcon aria-hidden className="text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent className="w-(--anchor-width) min-w-64 p-0" align="start">
-        <Command shouldFilter={false}>
+        <Command label={labels.assetSearch} shouldFilter={false}>
           <CommandInput placeholder={labels.assetSearch} value={query} onValueChange={setQuery} />
           <CommandStatus>
             {deriveSearchStatusText(message, { trimmedQueryLength: trimmed.length, hasResults })}
           </CommandStatus>
-          <CommandList>
+          <CommandList label={labels.assetSearch}>
             {trimmed.length > 0 &&
               !hasResults &&
               (pending ? (

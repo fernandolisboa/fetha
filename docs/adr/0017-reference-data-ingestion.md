@@ -490,7 +490,7 @@ and filled the next night; the only cost was a red 500 that hides real failures.
   session's CDI the next morning, so a value a session late means a real problem (a retired
   series, a bad range) and must turn the cron red instead of hiding behind "pending".
 - A pending session is not in `okSessions`; a merged outcome with any pending session carries
-  `pending: true`. `pending` has no `error`, so `IngestOutcome.ok` stays true and the cron answers 200. The owner's manual trigger shows the source as "ainda não publicada".
+  `pending: true`. `pending` has no `error`, so `IngestOutcome.ok` stays true and the cron answers 200. The owner's manual trigger shows the source as "pendente; a próxima execução continua" (reworded by #534, since proventos can be pending with part of the issuers fetched).
 - Option 2 (treat the 404 as an empty result) was rejected: it records the session as succeeded
   without its point.
 
