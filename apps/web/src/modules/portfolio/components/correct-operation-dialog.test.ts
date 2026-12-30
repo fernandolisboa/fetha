@@ -38,6 +38,7 @@ const summaryFill = {
   ticker: "PETRC32" as Ticker,
   quantity: 100,
   price: "0.000000" as DecimalString,
+  costsCentavos: 0,
   session: "2031-03-21" as SessionDate,
 };
 
@@ -55,6 +56,7 @@ const preview: CorrectionPreview = {
     legs: [{ ticker: "PETR4", side: "buy", quantity: 40 }],
   },
   cashChangeCentavos: -1_000 as Centavos,
+  editedFills: [],
   undoneSettlementFills: [],
   takenOutFills: [],
   rollSource: false,
@@ -113,6 +115,17 @@ describe("CorrectionSummary", () => {
     expect(html).not.toContain("liquidação será desfeita");
     expect(html).not.toContain("rolagem");
     expect(html).not.toContain("importada");
+  });
+
+  it("shows the old and the new value of each corrected field, and only those", () => {
+    const html = summary({
+      editedFills: [
+        { before: summaryFill, after: { ...summaryFill, price: "31.125" as DecimalString } },
+      ],
+    }).replace(/<[^>]+>/g, "");
+    expect(html).toContain("Preço 0,00 → 31,125");
+    expect(html).not.toContain("Custos");
+    expect(html).not.toContain("Quantidade");
   });
 
   it("adds only the notes that apply", () => {

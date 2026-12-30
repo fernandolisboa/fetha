@@ -400,6 +400,7 @@ describe("correcting a closed operation", () => {
         before: { status: "closed", result: { kind: "realized", value: 50_000 } },
         after: { status: "closed", result: { kind: "realized", value: 40_000 } },
         cashChangeCentavos: -10_000,
+        editedFills: [{ before: { price: "30.000000" }, after: { price: "31" } }],
       },
     });
     expect(await snapshot(owner, operationId)).toEqual(before);

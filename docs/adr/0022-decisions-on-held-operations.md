@@ -97,7 +97,8 @@ scores the decision again, deleting the outdated row and inserting the new one i
 dates the score, and `fills_revised_at`; the insert locks the operation and writes nothing if that
 value has changed, so a correction made during a run leaves the decision due. A fill in the
 decision's snapshot counts wherever it sits (ADR-0080), except one a correction took out
-(`fills.taken_out_at`) and that is not in the operation or one rolled from it.
+(`fills.taken_out_at`) and that is not in the operation or one rolled from it. Known limit: the mark
+is not cleared when the fill is grouped back, so ungrouping that operation later leaves the fill out.
 Decisions are not changed, and AI analysis scores are not affected: they are scored on their claim
 alone, with no operation and no fills (ADR-0058).
 

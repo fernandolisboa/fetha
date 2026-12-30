@@ -612,13 +612,12 @@ export class PortfolioRepository extends UserScopedRepository {
 
   // A roll moves a covered call's stock fills to the later operation, so a decision on an
   // earlier one reads them there: the mark goes up the whole `rolledFrom` chain. It is the
-  // database's clock, read after the operation's row lock, the same clock a score is stamped by.
+  // database's clock, read after each operation's own row lock, the same clock a score is stamped by.
   private async markFillsRevised(
     tx: Transaction,
     operationId: string,
     when: "always" | "if_revised",
   ): Promise<void> {
-    let revisedAt: string | null = null;
     let id: string | null = operationId;
     let mustAlreadyBeRevised = when === "if_revised";
     while (id) {
@@ -636,14 +635,10 @@ export class PortfolioRepository extends UserScopedRepository {
         .where(own)
         .for("update");
       if (!row || (mustAlreadyBeRevised && !row.revisedAt)) return;
-      const [written]: { revisedAt: string }[] = await tx
+      await tx
         .update(operations)
-        .set({
-          fillsRevisedAt: revisedAt ? sql`${revisedAt}::timestamptz` : sql`clock_timestamp()`,
-        })
-        .where(own)
-        .returning({ revisedAt: sql<string>`${operations.fillsRevisedAt}::text` });
-      revisedAt = written?.revisedAt ?? null;
+        .set({ fillsRevisedAt: sql`clock_timestamp()` })
+        .where(own);
       id = row.rolledFrom;
       mustAlreadyBeRevised = false;
     }

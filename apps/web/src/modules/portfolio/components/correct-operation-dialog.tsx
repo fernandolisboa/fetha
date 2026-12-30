@@ -68,8 +68,8 @@ export function initialDraft({ quantity, price, costsCentavos }: CorrectableFill
   return {
     quantity: formatQuantity(quantity),
     // Every stored decimal is shown, so a field left alone never changes the price.
-    price: formatDecimal(price, Math.max(2, new Decimal(price).decimalPlaces())),
-    costs: formatDecimal(new Decimal(costsCentavos).dividedBy(100).toFixed(2) as DecimalString),
+    price: exactPrice(price),
+    costs: costsText(costsCentavos),
     remove: false,
   };
 }
@@ -248,8 +248,46 @@ function Note({ children, fills }: { children: string; fills?: readonly Correcti
   );
 }
 
+function exactPrice(price: DecimalString): string {
+  return formatDecimal(price, Math.max(2, new Decimal(price).decimalPlaces()));
+}
+
+function costsText(costsCentavos: number): string {
+  return formatDecimal(new Decimal(costsCentavos).dividedBy(100).toFixed(2) as DecimalString);
+}
+
+function EditedFill({ before, after }: CorrectionPreview["editedFills"][number]) {
+  const changes = [
+    [fillLabels.quantity, formatQuantity(before.quantity), formatQuantity(after.quantity)],
+    [fillLabels.price, exactPrice(before.price), exactPrice(after.price)],
+    [
+      t.dashboard.recordDialog.costs,
+      costsText(before.costsCentavos),
+      costsText(after.costsCentavos),
+    ],
+  ].filter(([, old, corrected]) => old !== corrected);
+  return (
+    <li>
+      <span style={{ color: before.side === "buy" ? "var(--up)" : "var(--down)" }}>
+        {before.side === "buy" ? fillLabels.buy : fillLabels.sell}
+      </span>{" "}
+      <span className="font-mono uppercase">{before.ticker}</span>{" "}
+      <span className="font-mono tabular-nums">{formatSessionDate(before.session)}</span>
+      {changes.map(([label, old, corrected]) => (
+        <span key={label}>
+          {" · "}
+          {label}{" "}
+          <span className="font-mono whitespace-nowrap tabular-nums">
+            {old} → {corrected}
+          </span>
+        </span>
+      ))}
+    </li>
+  );
+}
+
 export function CorrectionSummary({ preview }: { preview: CorrectionPreview }) {
-  const { before, after, undoneSettlementFills, takenOutFills } = preview;
+  const { before, after, editedFills, undoneSettlementFills, takenOutFills } = preview;
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-muted-foreground text-[11px] uppercase">{labels.changes}</h3>
@@ -266,6 +304,13 @@ export function CorrectionSummary({ preview }: { preview: CorrectionPreview }) {
         />
         <Change label={labels.cash} after={formatSignedBRL(preview.cashChangeCentavos)} />
       </dl>
+      {editedFills.length > 0 && (
+        <ul className="flex flex-col gap-1 text-[12px]" aria-label={labels.edited}>
+          {editedFills.map((edit) => (
+            <EditedFill key={edit.before.id} {...edit} />
+          ))}
+        </ul>
+      )}
       {after.status === "open" && after.legs.length > 0 && (
         <p className="text-[12px]">
           {labels.positionLeft}{" "}

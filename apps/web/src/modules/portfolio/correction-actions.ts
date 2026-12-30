@@ -64,6 +64,7 @@ export interface CorrectionFill {
   ticker: Ticker;
   quantity: number;
   price: DecimalString;
+  costsCentavos: number;
   session: SessionDate;
 }
 
@@ -81,6 +82,7 @@ export interface CorrectionPreview {
     legs: { ticker: Ticker; side: FillSide; quantity: number }[];
   };
   cashChangeCentavos: Centavos;
+  editedFills: { before: CorrectionFill; after: CorrectionFill }[];
   undoneSettlementFills: CorrectionFill[];
   takenOutFills: CorrectionFill[];
   rollSource: boolean;
@@ -155,8 +157,16 @@ async function correctionContext(
   };
 }
 
-function summaryOf({ id, side, ticker, quantity, price, session }: FillRecord): CorrectionFill {
-  return { id, side, ticker, quantity, price, session };
+function summaryOf({
+  id,
+  side,
+  ticker,
+  quantity,
+  price,
+  costsCentavos,
+  session,
+}: FillRecord): CorrectionFill {
+  return { id, side, ticker, quantity, price, costsCentavos, session };
 }
 
 async function cashOf(
@@ -236,6 +246,10 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
         },
         cashChangeCentavos: ((await cashOf(portfolio, after, corporateActions)) -
           (await cashOf(portfolio, ledger, corporateActions))) as Centavos,
+        editedFills: fills.flatMap((fill) => {
+          const edited = corrected.get(fill.id);
+          return edited ? [{ before: summaryOf(fill), after: summaryOf(edited) }] : [];
+        }),
         undoneSettlementFills: fills.filter((fill) => undone.has(fill.id)).map(summaryOf),
         takenOutFills: fills.filter((fill) => removed.has(fill.id)).map(summaryOf),
         rollSource: isRollSource,
