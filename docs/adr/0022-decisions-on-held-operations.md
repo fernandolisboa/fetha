@@ -93,9 +93,11 @@ was rolled from, and so do later changes to the fills of an operation already ma
 settlement, roll). A held-operation score whose operation was revised at or after `scored_at` is
 _outdated_: the journal shows no figures of it, the track record leaves it out, and the nightly job
 scores the decision again, deleting the outdated row and inserting the new one in one transaction
-(rows are still never updated). `scored_at` is taken before the job reads the fills, so a
-correction made during a run leaves that score outdated. A fill in the decision's snapshot counts
-only while it belongs to the operation or to one rolled from it: one taken out no longer does.
+(rows are still never updated). Before reading the fills the job reads the database's clock, which
+dates the score, and `fills_revised_at`; the insert locks the operation and writes nothing if that
+value has changed, so a correction made during a run leaves the decision due. A fill in the
+decision's snapshot counts wherever it sits (ADR-0080), except one a correction took out
+(`fills.taken_out_at`) and that is not in the operation or one rolled from it.
 Decisions are not changed, and AI analysis scores are not affected: they are scored on their claim
 alone, with no operation and no fills (ADR-0058).
 

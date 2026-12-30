@@ -94,6 +94,11 @@ export function sentEdits(
   });
 }
 
+export function confirmLabel(status: OperationStatus, edits: number): string {
+  if (status === "open") return labels.confirmCorrect;
+  return edits > 0 ? labels.confirmReopenAndCorrect : labels.confirmReopen;
+}
+
 function errorLabel(error: CorrectionError): string {
   switch (error) {
     case "conflict":
@@ -226,7 +231,7 @@ function Change({ label, before, after }: { label: string; before?: string; afte
     <div className="flex flex-wrap items-baseline justify-between gap-2 py-1">
       <dt className="text-muted-foreground text-[12px]">{label}</dt>
       <dd className="font-mono text-[13px] tabular-nums">
-        {before === undefined ? after : `${before} → ${after}`}
+        {before === undefined || before === after ? after : `${before} → ${after}`}
       </dd>
     </div>
   );
@@ -251,7 +256,7 @@ export function CorrectionSummary({ preview }: { preview: CorrectionPreview }) {
       <dl className="flex flex-col">
         <Change
           label={labels.status}
-          before={statusName(before.status)}
+          before={statusName(before.status, before.pendingSettlement)}
           after={statusName(after.status, after.pendingSettlement)}
         />
         <Change
@@ -291,11 +296,14 @@ export function CorrectOperationDialog({
   portfolioId,
   operationId,
   status,
+  readOnly,
   fills,
 }: {
   portfolioId: string;
   operationId: string;
   status: OperationStatus;
+  // An archived portfolio takes no correction.
+  readOnly: boolean;
   fills: readonly CorrectableFill[];
 }) {
   const router = useRouter();
@@ -327,11 +335,7 @@ export function CorrectOperationDialog({
     });
   }
 
-  const confirmLabel = !reopens
-    ? labels.confirmCorrect
-    : edits.length > 0
-      ? labels.confirmReopenAndCorrect
-      : labels.confirmReopen;
+  if (readOnly) return null;
 
   return (
     <Dialog
@@ -405,7 +409,7 @@ export function CorrectOperationDialog({
                   );
                 }}
               >
-                {confirmLabel}
+                {confirmLabel(status, edits.length)}
               </Button>
             </>
           ) : (

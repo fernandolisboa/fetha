@@ -10,8 +10,16 @@ vi.mock("../correction-actions", () => ({
   correctOperationAction: vi.fn(),
 }));
 
-const { CorrectionFillsList, CorrectionSummary, initialDraft, sentEdits } =
-  await import("./correct-operation-dialog");
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+const {
+  confirmLabel,
+  CorrectionFillsList,
+  CorrectionSummary,
+  CorrectOperationDialog,
+  initialDraft,
+  sentEdits,
+} = await import("./correct-operation-dialog");
 
 const fill = {
   id: "a",
@@ -35,7 +43,11 @@ const summaryFill = {
 
 const preview: CorrectionPreview = {
   basis: "x",
-  before: { status: "closed", result: { kind: "realized", value: 50_000 as Centavos } },
+  before: {
+    status: "closed",
+    pendingSettlement: false,
+    result: { kind: "realized", value: 50_000 as Centavos },
+  },
   after: {
     status: "open",
     pendingSettlement: false,
@@ -96,7 +108,7 @@ describe("CorrectionSummary", () => {
     expect(html).toContain("encerrada → aberta");
     expect(html).toContain("+ R$ 500,00 → —");
     expect(html).toContain("−R$ 10,00");
-    expect(html).toContain("Posição que fica em aberto:");
+    expect(html).toContain("Fica em aberto:");
     expect(html).toContain("nota");
     expect(html).not.toContain("liquidação será desfeita");
     expect(html).not.toContain("rolagem");
@@ -112,7 +124,44 @@ describe("CorrectionSummary", () => {
     });
     expect(html).toContain("A liquidação será desfeita");
     expect(html).toContain("voltam para a lista");
-    expect(html).toContain("fechada por uma rolagem");
+    expect(html).toContain("encerrada por uma rolagem");
     expect(html).toContain("execução importada");
+  });
+
+  it("names a pending settlement before, and shows an unchanged value once", () => {
+    const html = summary({
+      before: { status: "open", pendingSettlement: true, result: null },
+      after: { ...preview.after, pendingSettlement: true },
+    });
+    expect(html).toContain(">liquidação pendente<");
+    expect(html).not.toContain("→");
+  });
+});
+
+describe("the correction's trigger", () => {
+  const trigger = (status: "open" | "closed", readOnly: boolean) =>
+    renderToStaticMarkup(
+      createElement(CorrectOperationDialog, {
+        portfolioId: "p",
+        operationId: "o",
+        status,
+        readOnly,
+        fills: [fill],
+      }),
+    );
+
+  it("reads by the operation's status", () => {
+    expect(trigger("closed", false)).toContain(">Reabrir<");
+    expect(trigger("open", false)).toContain(">Corrigir execuções<");
+  });
+
+  it("is absent in an archived portfolio", () => {
+    expect(trigger("closed", true)).toBe("");
+  });
+
+  it("confirms with the action's own words", () => {
+    expect(confirmLabel("closed", 1)).toBe("Reabrir e corrigir");
+    expect(confirmLabel("expired", 0)).toBe("Reabrir");
+    expect(confirmLabel("open", 1)).toBe("Corrigir");
   });
 });

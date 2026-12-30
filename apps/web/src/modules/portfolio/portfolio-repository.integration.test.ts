@@ -12,6 +12,7 @@ import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 
+import { ledgerBasis } from "./operation-correction";
 import {
   heldTickersOfAnyUser,
   type FillRecord,
@@ -169,11 +170,14 @@ describe("PortfolioRepository", () => {
     const grouped = await repository.group(null, [only.id], openPlan);
     if (!grouped.ok) throw new Error(grouped.reason);
 
-    expect(await repository.settle(grouped.operationId, [], [], closedAt)).toEqual({
+    const open = { status: "open", closedAt: null } as const;
+    const grown = ledgerBasis(open, []);
+    expect(await repository.settle(grouped.operationId, grown, [], closedAt)).toEqual({
       ok: false,
       reason: "conflict",
     });
-    expect(await repository.settle(grouped.operationId, [only.id], [], closedAt)).toEqual({
+    const current = ledgerBasis(open, await repository.listFills());
+    expect(await repository.settle(grouped.operationId, current, [], closedAt)).toEqual({
       ok: true,
     });
     expect((await repository.listOperations())[0]?.status).toBe("expired");
@@ -213,7 +217,14 @@ describe("PortfolioRepository isolation", () => {
       ok: false,
       reason: "not_found",
     });
-    expect(await repositoryB.settle(grouped.operationId, [aGrouped.id], [], closedAt)).toEqual({
+    expect(
+      await repositoryB.settle(
+        grouped.operationId,
+        ledgerBasis({ status: "open", closedAt: null }, [aGrouped]),
+        [],
+        closedAt,
+      ),
+    ).toEqual({
       ok: false,
       reason: "not_found",
     });

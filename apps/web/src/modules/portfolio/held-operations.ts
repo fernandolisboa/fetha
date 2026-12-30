@@ -230,7 +230,7 @@ export interface HeldOperationScoringRequest {
   horizonClose: Instant;
 }
 
-function rolledFrom(id: string, operations: readonly OperationRecord[]): Set<string> {
+function rollDescendants(id: string, operations: readonly OperationRecord[]): Set<string> {
   const chain = new Set([id]);
   let last = id;
   for (;;) {
@@ -254,9 +254,10 @@ export async function heldOperationForScoring(
     return { ok: false, reason: "operation_not_found" };
   }
   const repository = new PortfolioRepository(db, user, portfolio);
-  const [operations, fills] = await Promise.all([
+  const [operations, fills, takenOut] = await Promise.all([
     repository.listOperations(),
     repository.listFills(),
+    repository.listTakenOutFillIds(),
   ]);
   const operation = operations.find((candidate) => candidate.id === request.operationId);
   if (!operation) {
@@ -265,14 +266,15 @@ export async function heldOperationForScoring(
   // Not only `fill.operationId === operation.id` (#382): a covered call's stock leg carries
   // forward onto a new operation's own id when the position is rolled, so a decision recorded
   // before the roll would otherwise score it as a naked short call, missing the stock leg
-  // entirely. The decision's own `heldFillIds` count while they sit in this operation or in one
-  // rolled from it; one the user took out in a correction no longer does.
+  // entirely. The decision's own `heldFillIds` count wherever they sit, except one a correction
+  // took out and left outside this operation and those rolled from it (#544).
   const heldFillIdSet = new Set(request.heldFillIds);
-  const chain = rolledFrom(operation.id, operations);
+  const chain = rollDescendants(operation.id, operations);
   const operationFills = fills.filter(
     (fill) =>
       fill.operationId === operation.id ||
-      (heldFillIdSet.has(fill.id) && fill.operationId !== null && chain.has(fill.operationId)),
+      (heldFillIdSet.has(fill.id) &&
+        (!takenOut.has(fill.id) || (fill.operationId !== null && chain.has(fill.operationId)))),
   );
   const [series, corporateActions] = await Promise.all([
     seriesByHolding(db, operationFills),

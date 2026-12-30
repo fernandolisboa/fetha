@@ -26,8 +26,7 @@ export type Correction =
   | {
       ok: true;
       state: OperationState;
-      // What stays in the operation, with the edits applied.
-      fills: FillRecord[];
+      remainingFills: FillRecord[];
       edited: FillRecord[];
       undoneIds: string[];
       removedIds: string[];
@@ -116,11 +115,11 @@ export function planCorrection({
   if (changesNothing) {
     return { ok: false, reason: "no_changes" };
   }
-  return { ok: true, state, fills: remaining, edited, undoneIds, removedIds };
+  return { ok: true, state, remainingFills: remaining, edited, undoneIds, removedIds };
 }
 
-// What the preview was computed from: a confirmation against anything else is refused.
-export function correctionBasis(
+// What a preview or a proposal was computed from: a confirmation against anything else is refused.
+export function ledgerBasis(
   operation: Pick<OperationRecord, "status" | "closedAt">,
   fills: readonly FillRecord[],
 ): string {

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   decimalStringSchema,
   sessionDateSchema,
@@ -13,7 +13,7 @@ import { postgresErrorOf } from "@/db/pg-error";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
-import { correctionBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
+import { ledgerBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
 import type { GroupRefusal } from "./operation-plan";
 import type { PortfolioRef } from "./portfolios-repository";
 import {
@@ -202,6 +202,20 @@ export class PortfolioRepository extends UserScopedRepository {
       .where(and(eq(fills.userId, this.userId), eq(fills.portfolioId, this.portfolioId)))
       .orderBy(asc(fills.session), asc(fills.seq));
     return rows.map(toFillRecord);
+  }
+
+  async listTakenOutFillIds(): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: fills.id })
+      .from(fills)
+      .where(
+        and(
+          eq(fills.userId, this.userId),
+          eq(fills.portfolioId, this.portfolioId),
+          isNotNull(fills.takenOutAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
   }
 
   async listOperations(): Promise<OperationRecord[]> {
@@ -455,18 +469,18 @@ export class PortfolioRepository extends UserScopedRepository {
     });
   }
 
-  // Confirms a settlement (ADR-0021 item 6). `expectedFillIds` is the fill
-  // set the proposal was computed from: if the operation changed since, the
+  // Confirms a settlement (ADR-0021 item 6). `basis` is the ledger
+  // the proposal was computed from: if the operation changed since, the
   // write is refused rather than settling legs the user never saw.
   async settle(
     operationId: string,
-    expectedFillIds: readonly string[],
+    basis: string,
     settlementFills: readonly Omit<NewFill, "source" | "importKey">[],
     closedAt: SessionDate,
   ): Promise<WriteResult> {
     return this.db.transaction(async (tx) => {
       const [existing] = await tx
-        .select({ id: operations.id })
+        .select({ status: operations.status, closedAt: operations.closedAt })
         .from(operations)
         .where(
           and(
@@ -481,7 +495,7 @@ export class PortfolioRepository extends UserScopedRepository {
         return { ok: false, reason: "not_found" };
       }
       const current = await tx
-        .select({ id: fills.id })
+        .select(FILL_COLUMNS)
         .from(fills)
         .where(
           and(
@@ -489,9 +503,9 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(fills.userId, this.userId),
             eq(fills.portfolioId, this.portfolioId),
           ),
-        );
-      const expected = new Set(expectedFillIds);
-      if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
+        )
+        .for("update");
+      if (ledgerBasis(existing, current.map(toFillRecord)) !== basis) {
         return { ok: false, reason: "conflict" };
       }
       if (settlementFills.length > 0) {
@@ -553,7 +567,7 @@ export class PortfolioRepository extends UserScopedRepository {
           .orderBy(asc(fills.session), asc(fills.seq))
           .for("update")
       ).map(toFillRecord);
-      if (correctionBasis(operation, current) !== basis) {
+      if (ledgerBasis(operation, current) !== basis) {
         return { ok: false, reason: "conflict" };
       }
       const rolledTo = await tx
@@ -583,7 +597,7 @@ export class PortfolioRepository extends UserScopedRepository {
       if (planned.removedIds.length > 0) {
         await tx
           .update(fills)
-          .set({ operationId: null })
+          .set({ operationId: null, takenOutAt: sql`clock_timestamp()` })
           .where(and(ofItsFills, inArray(fills.id, planned.removedIds)));
       }
       const { underlying, expiry, openedAt, status, closedAt } = planned.state;
@@ -597,13 +611,14 @@ export class PortfolioRepository extends UserScopedRepository {
   }
 
   // A roll moves a covered call's stock fills to the later operation, so a decision on an
-  // earlier one reads them there: the mark goes up the whole `rolledFrom` chain.
+  // earlier one reads them there: the mark goes up the whole `rolledFrom` chain. It is the
+  // database's clock, read after the operation's row lock, the same clock a score is stamped by.
   private async markFillsRevised(
     tx: Transaction,
     operationId: string,
     when: "always" | "if_revised",
   ): Promise<void> {
-    const revisedAt = new Date();
+    let revisedAt: string | null = null;
     let id: string | null = operationId;
     let mustAlreadyBeRevised = when === "if_revised";
     while (id) {
@@ -621,7 +636,14 @@ export class PortfolioRepository extends UserScopedRepository {
         .where(own)
         .for("update");
       if (!row || (mustAlreadyBeRevised && !row.revisedAt)) return;
-      await tx.update(operations).set({ fillsRevisedAt: revisedAt }).where(own);
+      const [written]: { revisedAt: string }[] = await tx
+        .update(operations)
+        .set({
+          fillsRevisedAt: revisedAt ? sql`${revisedAt}::timestamptz` : sql`clock_timestamp()`,
+        })
+        .where(own)
+        .returning({ revisedAt: sql<string>`${operations.fillsRevisedAt}::text` });
+      revisedAt = written?.revisedAt ?? null;
       id = row.rolledFrom;
       mustAlreadyBeRevised = false;
     }

@@ -16,8 +16,17 @@ import type { DecisionKind, Score } from "@fetha/engine";
 
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
+import { operations } from "../portfolio/schema";
+
 import { scoreIsOutdated } from "./outdated-score";
 import { decisions, decisionScores } from "./schema";
+
+// Read before the fills are, on the database's clock and at its full precision (text):
+// `scoredAt` is what the score is dated, `fillsRevisedAt` what the operation said then.
+export interface ScoringStamp {
+  scoredAt: string;
+  fillsRevisedAt: string | null;
+}
 
 // A scored row and an unscorable one are mutually exclusive (`score`/
 // `unscorableReason`, schema.ts's own check constraint):
@@ -36,16 +45,14 @@ export type NewDecisionScore =
       brier: DecimalString | null;
       counterfactualPnlCentavos: Centavos | null;
       engineVersion: string;
-      // Taken before the job read the fills, so a correction made during the run leaves the
-      // score outdated.
-      scoredAt: Date;
+      stamp: ScoringStamp;
     }
   | {
       decisionId: string;
       score?: undefined;
       unscorableReason: string;
       engineVersion: string;
-      scoredAt: Date;
+      stamp: ScoringStamp;
     };
 
 export interface DecisionScoreRow {
@@ -126,10 +133,45 @@ export class DecisionScoresRepository extends UserScopedRepository {
   // the write outright if `input.decisionId` belongs to a different user
   // than `this.userId` — the isolation guarantee this method's own
   // `userId: this.userId` alone could not make.
+  async scoringStamp(decisionId: string): Promise<ScoringStamp> {
+    const [row] = await this.db
+      .select({
+        scoredAt: sql<string>`clock_timestamp()::text`,
+        fillsRevisedAt: sql<string | null>`${operations.fillsRevisedAt}::text`,
+      })
+      .from(decisions)
+      .leftJoin(
+        operations,
+        and(eq(operations.id, decisions.operationId), eq(operations.userId, this.userId)),
+      )
+      .where(and(eq(decisions.id, decisionId), eq(decisions.userId, this.userId)));
+    if (!row) {
+      throw new Error("decision not found for its scoring stamp");
+    }
+    return row;
+  }
+
   // A score is never updated: an outdated one is deleted and a new one inserted in the same
   // transaction.
   async insertIfAbsent(input: NewDecisionScore): Promise<{ inserted: boolean }> {
     const rows = await this.db.transaction(async (tx) => {
+      // The lock makes a correction wait; one that already committed shows here, and nothing
+      // is written, so the decision stays due.
+      const [operation] = await tx
+        .select({ fillsRevisedAt: sql<string | null>`${operations.fillsRevisedAt}::text` })
+        .from(operations)
+        .innerJoin(decisions, eq(decisions.operationId, operations.id))
+        .where(
+          and(
+            eq(decisions.id, input.decisionId),
+            eq(decisions.userId, this.userId),
+            eq(operations.userId, this.userId),
+          ),
+        )
+        .for("share", { of: operations });
+      if (operation && operation.fillsRevisedAt !== input.stamp.fillsRevisedAt) {
+        return [];
+      }
       await tx
         .delete(decisionScores)
         .where(
@@ -154,7 +196,7 @@ export class DecisionScoresRepository extends UserScopedRepository {
           brier: input.score ? input.brier : null,
           counterfactualPnlCentavos: input.score ? input.counterfactualPnlCentavos : null,
           engineVersion: input.engineVersion,
-          scoredAt: input.scoredAt,
+          scoredAt: sql`${input.stamp.scoredAt}::timestamptz`,
         })
         .onConflictDoNothing({ target: decisionScores.decisionId })
         .returning({ id: decisionScores.id });

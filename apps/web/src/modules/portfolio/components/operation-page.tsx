@@ -84,7 +84,7 @@ async function Header({
   const paper = summary.portfolio.kind === "paper";
   const actionable = isActionable(row);
   const fills = model.fills.filter((fill) => fill.operationId === operation.id);
-  const correctable = model.portfolio.archivedAt === null && fills.length > 0;
+  const readOnly = model.portfolio.archivedAt !== null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -111,7 +111,7 @@ async function Header({
           </span>
         }
         actions={
-          (actionable || correctable) && (
+          (actionable || !readOnly) && (
             <div className="flex flex-wrap items-start gap-2">
               {actionable && (
                 <OperationActions
@@ -127,11 +127,12 @@ async function Header({
                   {decisionSlot?.(operation.id)}
                 </OperationActions>
               )}
-              {correctable && (
+              {fills.length > 0 && (
                 <CorrectOperationDialog
                   portfolioId={model.portfolio.id}
                   operationId={operation.id}
                   status={operation.status}
+                  readOnly={readOnly}
                   fills={fills}
                 />
               )}

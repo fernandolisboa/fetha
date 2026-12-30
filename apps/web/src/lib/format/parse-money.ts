@@ -6,7 +6,7 @@ import { parsePtBrDecimal } from "./parse-decimal";
 export function parseCentavosInput(raw: string): Centavos | null {
   const amount = raw.trim().replace(/^R\$\s?/, "");
   const decimal = parsePtBrDecimal(amount, 2)?.times(100);
-  if (!decimal?.isInteger()) {
+  if (!decimal?.isInteger() || decimal.greaterThan(Number.MAX_SAFE_INTEGER)) {
     return null;
   }
   return decimal.toNumber() as Centavos;

@@ -38,6 +38,7 @@ import {
 } from "@/modules/market-data/schema";
 
 import { heldOperationForScoring } from "./held-operations";
+import { ledgerBasis } from "./operation-correction";
 import { planOperation } from "./operation-plan";
 import { PortfolioRepository, type PlanFromFills } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
@@ -64,6 +65,13 @@ vi.mock("@/modules/auth", async () => {
 });
 
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+
+const { recordAccess } = vi.hoisted(() => ({ recordAccess: vi.fn(() => Promise.resolve()) }));
+
+vi.mock("@/modules/audit", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/audit")>("@/modules/audit");
+  return { ...actual, recordAccess };
+});
 
 const { correctOperationAction, previewCorrectionAction } = await import("./correction-actions");
 const { confirmSettlementAction, importFillsAction } = await import("./portfolio-actions");
@@ -300,7 +308,8 @@ async function seedRoll(owner: CurrentUser, market: Market) {
     leg(market.call, "buy", "0.5"),
     leg(market.otherCall, "sell", "1"),
   ]);
-  const decide = () => recordHeldDecision(owner, market, operationId, fillIds);
+  const decide = (horizon?: SessionDate) =>
+    recordHeldDecision(owner, market, operationId, fillIds, horizon);
   return {
     sourceId: operationId,
     decide,
@@ -658,7 +667,7 @@ describe("scores of a corrected operation", () => {
     expect((await scores.trackRecordStats()).scoredCount).toBe(1);
   });
 
-  it("leaves a score outdated when the fills are corrected while it is being computed", async () => {
+  it("writes no score when the fills are corrected between the read and the insert", async () => {
     const owner = await signIn("score-race");
     const market = await seedMarket();
     const { operationId, fillIds } = await seedOperation(getDb(), owner, [
@@ -680,7 +689,66 @@ describe("scores of a corrected operation", () => {
       },
     );
 
+    expect(await scoreOf(owner, decision.id)).toBeUndefined();
+    const due = await new DecisionScoresRepository(getDb(), owner).dueForUser(LAST);
+    expect(due.map((row) => row.id)).toEqual([decision.id]);
+  });
+
+  it("outdates the score of a corrected and rescored operation again when it is rolled", async () => {
+    const owner = await signIn("score-roll");
+    const market = await seedMarket();
+    const { sourceId, decide, roll } = await seedRoll(owner, market);
+    const decision = await decide(S3);
+    const sold = await fillIdOf(owner, sourceId, { side: "sell", ticker: market.call });
+    await correct(sourceId, [{ fillId: sold, price: "2" }]);
+    await score();
+    expect(await scoreOf(owner, decision.id)).toMatchObject({ outdated: false });
+
+    await roll();
+
     expect(await scoreOf(owner, decision.id)).toMatchObject({ outdated: true });
+  });
+
+  async function rolledHeldPosition(label: string) {
+    const owner = await signIn(label);
+    const market = await seedMarket();
+    const { sourceId, roll } = await seedRoll(owner, market);
+    const heldFillIds = (await (await ledger(owner)).listFills())
+      .filter((fill) => fill.operationId === sourceId)
+      .map((fill) => fill.id);
+    const childId = await roll();
+    const carried = await fillIdOf(owner, childId, { side: "buy", ticker: market.underlying });
+    const legs = async () => {
+      const read = await heldOperationForScoring(getDb(), owner, {
+        operationId: sourceId,
+        heldFillIds,
+        decidedAt: `${S1}T15:00:00.000Z` as never,
+        horizonClose: `${LAST}T20:00:00.000Z` as never,
+      });
+      if (!read.ok) throw new Error(`test setup: ${read.reason}`);
+      return read.operation.legs.map((leg) => leg.role).sort();
+    };
+    return { owner, market, childId, carried, legs };
+  }
+
+  it("keeps the carried stock leg after the later operation is ungrouped", async () => {
+    const { owner, childId, legs } = await rolledHeldPosition("held-ungroup");
+
+    expect(await (await ledger(owner)).ungroup(childId)).toEqual({ ok: true });
+
+    expect(await legs()).toEqual(["call", "stock"]);
+  });
+
+  it("leaves out a stock fill a correction took out of the later operation, until it is grouped back", async () => {
+    const { owner, childId, carried, legs } = await rolledHeldPosition("held-take-out");
+
+    expect(await correct(childId, [{ fillId: carried, remove: true }])).toEqual({ status: "ok" });
+    expect(await legs()).toEqual(["call"]);
+
+    const series = await seriesByHolding(getDb(), await (await ledger(owner)).listFills());
+    const grouped = await (await ledger(owner)).group(childId, [carried], planFor(series));
+    expect(grouped).toMatchObject({ ok: true });
+    expect(await legs()).toEqual(["call", "stock"]);
   });
 
   it("outdates again when a fill is grouped into the corrected operation", async () => {
@@ -777,6 +845,66 @@ describe("scores of a corrected operation", () => {
     await correct(operationId, [{ fillId: fillIds[1], remove: true }]);
 
     expect(await read()).toMatchObject({ operation: { legs: [{ quantity: 100 }] } });
+  });
+});
+
+describe("confirming a settlement", () => {
+  it("refuses fills corrected since the proposal was read, writing nothing", async () => {
+    const owner = await signIn("settle-stale");
+    const market = await seedMarket();
+    const { operationId, fillIds } = await seedOperation(getDb(), owner, [
+      stock(market, "buy", "30", S0),
+    ]);
+    const repository = await ledger(owner);
+    const read = (await repository.listFills()).filter((fill) => fill.operationId === operationId);
+    const basis = ledgerBasis({ status: "open", closedAt: null }, read);
+    await correct(operationId, [{ fillId: fillIds[0], quantity: "60" }]);
+    const before = await snapshot(owner, operationId);
+
+    expect(await repository.settle(operationId, basis, [], EXPIRY)).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+    expect(await snapshot(owner, operationId)).toEqual(before);
+  });
+});
+
+describe("previewing a correction", () => {
+  it("says the operation was pending settlement before", async () => {
+    const owner = await signIn("pending-before");
+    const market = await seedMarket();
+    const { operationId } = await seedOperation(getDb(), owner, [
+      {
+        ticker: market.call,
+        side: "sell",
+        quantity: 100,
+        price: "1.5",
+        session: S1,
+        expiry: EXPIRY,
+      },
+    ]);
+    const sold = await fillIdOf(owner, operationId, { side: "sell", ticker: market.call });
+
+    expect(await preview(operationId, [{ fillId: sold, price: "2" }])).toMatchObject({
+      status: "ok",
+      preview: {
+        before: { status: "open", pendingSettlement: true },
+        after: { status: "open", pendingSettlement: true },
+      },
+    });
+  });
+
+  it("records the portfolio read once the operation is found, and not otherwise", async () => {
+    const owner = await signIn("access");
+    const market = await seedMarket();
+    const { operationId } = await seedOperation(getDb(), owner, [stock(market, "buy", "30", S0)]);
+    recordAccess.mockClear();
+
+    await preview("no-such-operation", []);
+    expect(recordAccess).not.toHaveBeenCalled();
+
+    await preview(operationId, []);
+    expect(recordAccess).toHaveBeenCalledExactlyOnceWith("portfolio_read");
   });
 });
 

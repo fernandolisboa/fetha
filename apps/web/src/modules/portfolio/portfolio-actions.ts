@@ -25,6 +25,7 @@ import { readFirstSheet } from "./b3-import/read-xlsx";
 import { entrySourceFor, parseFillAmounts, resolveFillInstrument } from "./fill-validation";
 import { idSchema } from "./id-schema";
 import { removeIndexStockLegs } from "./import-index-refusal";
+import { ledgerBasis } from "./operation-correction";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
 import { paperFillCosts, paperSettlementCosts } from "./paper-costs";
 import { parsePriceInput } from "./parse-price";
@@ -598,7 +599,7 @@ async function settleOperation(
   }
   const result = await repository.settle(
     operation.id,
-    operationFills.map((fill) => fill.id),
+    ledgerBasis(operation, operationFills),
     settlement.fills,
     expiry,
   );

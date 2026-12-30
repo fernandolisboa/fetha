@@ -363,13 +363,17 @@ be ungrouped, so a second typo would otherwise be stuck. An archived portfolio o
 - **Rolls (ADR-0080).** An operation another was rolled from must still come out `closed`
   (`roll_source_open` otherwise) and keeps its stored `openedAt`, since a covered call's stock
   fills left with the roll. The rolled-to operation is never touched.
-- **Concurrency.** The preview carries a fingerprint of the operation's status, closing session
-  and fills; a confirmation against anything else is refused (`conflict`). A correction that would
+- **Concurrency.** A preview, like a settlement proposal (item 6), carries a fingerprint of the
+  operation's status, closing session and fills; the write locks those rows and refuses anything
+  else (`conflict`), since the same fill ids can hold corrected values. A correction that would
   change nothing is refused (`no_changes`), and one that would take every fill out, `empty`.
   Reopening an expired operation with no edit is a change: it undoes the settlement.
+- **Taken-out fills.** `fills.taken_out_at` records that a correction took a fill out. A decision
+  on the operation then stops counting it, unless it is grouped back into that operation or one
+  rolled from it. A fill that left by ungrouping still counts (#382).
 - **Import.** A corrected `b3_import` fill keeps its source and import key, so importing the same
   file again inserts nothing and never restores the old value.
-- **Scores.** `operations.fills_revised_at` marks when a correction last touched the fills
+- **Scores.** `operations.fills_revised_at` marks when the corrected fills last changed
   (ADR-0022, "A corrected score").
 
 ## Considered options

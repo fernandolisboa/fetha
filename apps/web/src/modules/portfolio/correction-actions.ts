@@ -8,18 +8,19 @@ import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { parseCentavosInput } from "@/lib/format/parse-money";
+import { recordAccess } from "@/modules/audit";
 import { requireUser, withAuthenticatedAction } from "@/modules/auth";
 
 import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./action-guards";
 import { cashCentavos } from "./bookkeeping";
 import { idSchema } from "./id-schema";
 import {
-  correctionBasis,
+  ledgerBasis,
   planCorrection,
   type CorrectionRefusal,
   type FillEdit,
 } from "./operation-correction";
-import { heldExpiry } from "./operation-plan";
+import { heldExpiry, planOperation, type OperationState } from "./operation-plan";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import { parsePriceInput } from "./parse-price";
 import { PortfolioRepository, type FillRecord } from "./portfolio-repository";
@@ -68,7 +69,11 @@ export interface CorrectionFill {
 
 export interface CorrectionPreview {
   basis: string;
-  before: { status: OperationStatus; result: RealizedResult | null };
+  before: {
+    status: OperationStatus;
+    pendingSettlement: boolean;
+    result: RealizedResult | null;
+  };
   after: {
     status: "open" | "closed";
     pendingSettlement: boolean;
@@ -170,6 +175,13 @@ async function cashOf(
   );
 }
 
+async function isPendingSettlement(state: OperationState): Promise<boolean> {
+  const expiry = heldExpiry(state);
+  return (
+    state.status === "open" && expiry !== null && (await hasExpired(getDb(), expiry, nowInstant()))
+  );
+}
+
 export async function previewCorrectionAction(input: unknown): Promise<PreviewCorrectionResult> {
   const parsed = parse(previewInputSchema, input);
   if (!parsed.ok) {
@@ -186,7 +198,8 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
     if (!context) {
       return { status: "error" as const, error: "not_found" as const };
     }
-    const { operation, fills, ledger, corporateActions, isRollSource } = context;
+    await recordAccess("portfolio_read");
+    const { operation, fills, ledger, series, corporateActions, isRollSource } = context;
     const correction = planCorrection({ ...context, edits: parsed.edits });
     if (!correction.ok) {
       return { status: "error" as const, error: correction.reason };
@@ -203,20 +216,22 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
     const after = ledger
       .filter((fill) => !undone.has(fill.id))
       .map((fill) => corrected.get(fill.id) ?? fill);
-    const expiry = heldExpiry(state);
+    const current = planOperation(fills, series, corporateActions);
     const removed = new Set(correction.removedIds);
     return {
       status: "ok" as const,
       preview: {
-        basis: correctionBasis(operation, fills),
-        before: { status: operation.status, result: resultOf(fills, operation) },
+        basis: ledgerBasis(operation, fills),
+        before: {
+          status: operation.status,
+          pendingSettlement:
+            operation.status === "open" && current.ok && (await isPendingSettlement(current.state)),
+          result: resultOf(fills, operation),
+        },
         after: {
           status: state.status,
-          pendingSettlement:
-            state.status === "open" &&
-            expiry !== null &&
-            (await hasExpired(getDb(), expiry, nowInstant())),
-          result: resultOf(correction.fills, state),
+          pendingSettlement: await isPendingSettlement(state),
+          result: resultOf(correction.remainingFills, state),
           legs: state.legs.map(({ ticker, side, quantity }) => ({ ticker, side, quantity })),
         },
         cashChangeCentavos: ((await cashOf(portfolio, after, corporateActions)) -

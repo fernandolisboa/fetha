@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DecimalString, Ticker } from "@fetha/contracts";
 
 import { holdingKey } from "./bookkeeping";
-import { correctionBasis, planCorrection, type CorrectionInput } from "./operation-correction";
+import { ledgerBasis, planCorrection, type CorrectionInput } from "./operation-correction";
 import type { SeriesByHolding } from "./operation-plan";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
@@ -197,11 +197,11 @@ describe("planCorrection", () => {
   });
 });
 
-describe("correctionBasis", () => {
-  const basis = correctionBasis(closed, [buy, sell]);
+describe("ledgerBasis", () => {
+  const basis = ledgerBasis(closed, [buy, sell]);
 
   it("does not depend on the order the fills were read in", () => {
-    expect(correctionBasis(closed, [sell, buy])).toBe(basis);
+    expect(ledgerBasis(closed, [sell, buy])).toBe(basis);
   });
 
   it.each([
@@ -211,11 +211,11 @@ describe("correctionBasis", () => {
     ["session", { session: "2031-03-04" }],
     ["fill id", { id: "another" }],
   ])("changes with a fill's %s", (_, change) => {
-    expect(correctionBasis(closed, [{ ...buy, ...change }, sell])).not.toBe(basis);
+    expect(ledgerBasis(closed, [{ ...buy, ...change }, sell])).not.toBe(basis);
   });
 
   it("changes with the operation's status and closing session", () => {
-    expect(correctionBasis({ ...closed, status: "expired" }, [buy, sell])).not.toBe(basis);
-    expect(correctionBasis({ ...closed, closedAt: "2031-03-06" }, [buy, sell])).not.toBe(basis);
+    expect(ledgerBasis({ ...closed, status: "expired" }, [buy, sell])).not.toBe(basis);
+    expect(ledgerBasis({ ...closed, closedAt: "2031-03-06" }, [buy, sell])).not.toBe(basis);
   });
 });

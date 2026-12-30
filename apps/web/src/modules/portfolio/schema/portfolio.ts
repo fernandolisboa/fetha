@@ -122,6 +122,9 @@ export const fills = pgTable(
     expiry: date("expiry", { mode: "string" }),
     importKey: text("import_key"),
     operationId: text("operation_id"),
+    // Set when a correction takes the fill out of its operation: a decision on that operation
+    // then no longer counts it, unless it is grouped back.
+    takenOutAt: timestamp("taken_out_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

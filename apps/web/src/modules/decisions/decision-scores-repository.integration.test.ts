@@ -148,7 +148,7 @@ function newScore(
     brier: null,
     counterfactualPnlCentavos: null,
     engineVersion: "test-1",
-    scoredAt: new Date(),
+    stamp: { scoredAt: new Date().toISOString(), fillsRevisedAt: null },
     ...overrides,
   };
 }
@@ -354,7 +354,7 @@ describe("DecisionScoresRepository", () => {
       decisionId: decision.id,
       unscorableReason: "insufficient_data",
       engineVersion: "test-1",
-      scoredAt: new Date(),
+      stamp: { scoredAt: new Date().toISOString(), fillsRevisedAt: null },
     });
 
     expect(result.inserted).toBe(true);
