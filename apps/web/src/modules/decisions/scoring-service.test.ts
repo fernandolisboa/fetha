@@ -11,9 +11,12 @@ vi.mock("./score-input", () => ({ buildScoreInput }));
 
 const dueForUser = vi.fn();
 const insertIfAbsent = vi.fn();
+const scoringStamp = vi.fn(() =>
+  Promise.resolve({ scoredAt: "2031-06-15 21:00:00+00", fillsRevisedAt: null }),
+);
 vi.mock("./decision-scores-repository", () => ({
   DecisionScoresRepository: vi.fn().mockImplementation(function () {
-    return { dueForUser, insertIfAbsent };
+    return { dueForUser, insertIfAbsent, scoringStamp };
   }),
 }));
 

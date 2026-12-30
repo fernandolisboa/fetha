@@ -48,4 +48,9 @@ describe("parseCentavosInput", () => {
   it("rejects non-numeric input", () => {
     expect(parseCentavosInput("abc")).toBeNull();
   });
+
+  it("refuses more centavos than an integer holds exactly", () => {
+    expect(parseCentavosInput("90.071.992.547.409,91")).toBe(Number.MAX_SAFE_INTEGER);
+    expect(parseCentavosInput("90.071.992.547.409,92")).toBeNull();
+  });
 });

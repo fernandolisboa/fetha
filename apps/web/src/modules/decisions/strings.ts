@@ -48,6 +48,7 @@ const en = {
     title: "Journal",
     score: {
       pending: "not yet scored",
+      outdated: "Fills corrected after this score; it is recalculated on the next nightly run.",
       pnlLabel: "P&L",
       normalizedPnlLabel: "Normalized P&L",
       thesisHeld: "Thesis confirmed",
@@ -377,6 +378,7 @@ const ptBR = {
     title: "Diário",
     score: {
       pending: "sem pontuação ainda",
+      outdated: "Execuções corrigidas depois da nota; ela será recalculada na próxima coleta.",
       pnlLabel: "Resultado",
       normalizedPnlLabel: "Resultado normalizado",
       thesisHeld: "Tese confirmada",

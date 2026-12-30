@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   decimalStringSchema,
   sessionDateSchema,
@@ -13,6 +13,7 @@ import { postgresErrorOf } from "@/db/pg-error";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
+import { ledgerBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
 import type { GroupRefusal } from "./operation-plan";
 import type { PortfolioRef } from "./portfolios-repository";
 import {
@@ -160,6 +161,15 @@ function toOperationRecord(row: typeof operations.$inferSelect): OperationRecord
   };
 }
 
+export type CorrectionResult =
+  { ok: true } | { ok: false; reason: "not_found" | "conflict" | CorrectionRefusal };
+
+export interface CorrectionLedger {
+  operation: OperationRecord;
+  fills: FillRecord[];
+  isRollSource: boolean;
+}
+
 // Thrown inside `roll`'s transaction on every post-write refusal, so Postgres rolls every write
 // of that attempt back instead of committing a half-executed roll (#382):
 // returning `{ ok: false }` from a Drizzle transaction callback still commits whatever the
@@ -192,6 +202,20 @@ export class PortfolioRepository extends UserScopedRepository {
       .where(and(eq(fills.userId, this.userId), eq(fills.portfolioId, this.portfolioId)))
       .orderBy(asc(fills.session), asc(fills.seq));
     return rows.map(toFillRecord);
+  }
+
+  async listTakenOutFillIds(): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: fills.id })
+      .from(fills)
+      .where(
+        and(
+          eq(fills.userId, this.userId),
+          eq(fills.portfolioId, this.portfolioId),
+          isNotNull(fills.takenOutAt),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
   }
 
   async listOperations(): Promise<OperationRecord[]> {
@@ -383,6 +407,9 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(fills.portfolioId, this.portfolioId),
           ),
         );
+      if (operationId) {
+        await this.markFillsRevised(tx, operationId, "if_revised");
+      }
       return { ok: true, operationId: targetId };
     };
     if (outerTx) {
@@ -442,18 +469,18 @@ export class PortfolioRepository extends UserScopedRepository {
     });
   }
 
-  // Confirms a settlement (ADR-0021 item 6). `expectedFillIds` is the fill
-  // set the proposal was computed from: if the operation changed since, the
+  // Confirms a settlement (ADR-0021 item 6). `basis` is the ledger
+  // the proposal was computed from: if the operation changed since, the
   // write is refused rather than settling legs the user never saw.
   async settle(
     operationId: string,
-    expectedFillIds: readonly string[],
+    basis: string,
     settlementFills: readonly Omit<NewFill, "source" | "importKey">[],
     closedAt: SessionDate,
   ): Promise<WriteResult> {
     return this.db.transaction(async (tx) => {
       const [existing] = await tx
-        .select({ id: operations.id })
+        .select({ status: operations.status, closedAt: operations.closedAt })
         .from(operations)
         .where(
           and(
@@ -468,7 +495,7 @@ export class PortfolioRepository extends UserScopedRepository {
         return { ok: false, reason: "not_found" };
       }
       const current = await tx
-        .select({ id: fills.id })
+        .select(FILL_COLUMNS)
         .from(fills)
         .where(
           and(
@@ -476,9 +503,9 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(fills.userId, this.userId),
             eq(fills.portfolioId, this.portfolioId),
           ),
-        );
-      const expected = new Set(expectedFillIds);
-      if (current.length !== expected.size || current.some((row) => !expected.has(row.id))) {
+        )
+        .for("update");
+      if (ledgerBasis(existing, current.map(toFillRecord)) !== basis) {
         return { ok: false, reason: "conflict" };
       }
       if (settlementFills.length > 0) {
@@ -503,8 +530,118 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(operations.portfolioId, this.portfolioId),
           ),
         );
+      await this.markFillsRevised(tx, operationId, "if_revised");
       return { ok: true };
     });
+  }
+
+  // Corrects an operation's fills in one transaction (ADR-0021 "correcting a closed
+  // operation"): the settlement is undone, the edits applied and the operation planned again,
+  // under row locks and only if nothing changed since the preview `basis` was taken from.
+  async correct(
+    operationId: string,
+    basis: string,
+    plan: (ledger: CorrectionLedger) => Correction,
+  ): Promise<CorrectionResult> {
+    const ofOperation = and(
+      eq(operations.id, operationId),
+      eq(operations.userId, this.userId),
+      eq(operations.portfolioId, this.portfolioId),
+    );
+    const ofItsFills = and(
+      eq(fills.operationId, operationId),
+      eq(fills.userId, this.userId),
+      eq(fills.portfolioId, this.portfolioId),
+    );
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(operations).where(ofOperation).for("update");
+      if (!row) {
+        return { ok: false, reason: "not_found" };
+      }
+      const operation = toOperationRecord(row);
+      const current = (
+        await tx
+          .select(FILL_COLUMNS)
+          .from(fills)
+          .where(ofItsFills)
+          .orderBy(asc(fills.session), asc(fills.seq))
+          .for("update")
+      ).map(toFillRecord);
+      if (ledgerBasis(operation, current) !== basis) {
+        return { ok: false, reason: "conflict" };
+      }
+      const rolledTo = await tx
+        .select({ id: operations.id })
+        .from(operations)
+        .where(
+          and(
+            eq(operations.rolledFromOperationId, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
+      const planned = plan({ operation, fills: current, isRollSource: rolledTo.length > 0 });
+      if (!planned.ok) {
+        return planned;
+      }
+
+      if (planned.undoneIds.length > 0) {
+        await tx.delete(fills).where(and(ofItsFills, inArray(fills.id, planned.undoneIds)));
+      }
+      for (const { id, price, quantity, costsCentavos } of planned.edited) {
+        await tx
+          .update(fills)
+          .set({ price, quantity, costsCentavos })
+          .where(and(ofItsFills, eq(fills.id, id)));
+      }
+      if (planned.removedIds.length > 0) {
+        await tx
+          .update(fills)
+          .set({ operationId: null, takenOutAt: sql`clock_timestamp()` })
+          .where(and(ofItsFills, inArray(fills.id, planned.removedIds)));
+      }
+      const { underlying, expiry, openedAt, status, closedAt } = planned.state;
+      await tx
+        .update(operations)
+        .set({ underlying, expiry, openedAt, status, closedAt })
+        .where(ofOperation);
+      await this.markFillsRevised(tx, operationId, "always");
+      return { ok: true };
+    });
+  }
+
+  // A roll moves a covered call's stock fills to the later operation, so a decision on an
+  // earlier one reads them there: the mark goes up the whole `rolledFrom` chain. It is the
+  // database's clock, read after each operation's own row lock, the same clock a score is stamped by.
+  private async markFillsRevised(
+    tx: Transaction,
+    operationId: string,
+    when: "always" | "if_revised",
+  ): Promise<void> {
+    let id: string | null = operationId;
+    let mustAlreadyBeRevised = when === "if_revised";
+    while (id) {
+      const own = and(
+        eq(operations.id, id),
+        eq(operations.userId, this.userId),
+        eq(operations.portfolioId, this.portfolioId),
+      );
+      const [row]: { rolledFrom: string | null; revisedAt: Date | null }[] = await tx
+        .select({
+          rolledFrom: operations.rolledFromOperationId,
+          revisedAt: operations.fillsRevisedAt,
+        })
+        .from(operations)
+        .where(own)
+        .for("update");
+      if (!row || (mustAlreadyBeRevised && !row.revisedAt)) return;
+      await tx
+        .update(operations)
+        .set({ fillsRevisedAt: sql`clock_timestamp()` })
+        .where(own);
+      id = row.rolledFrom;
+      mustAlreadyBeRevised = false;
+    }
   }
 
   // Records a roll (#382): closes the source operation with `closingFills`, then groups
@@ -636,6 +773,7 @@ export class PortfolioRepository extends UserScopedRepository {
               eq(fills.portfolioId, this.portfolioId),
             ),
           );
+        await this.markFillsRevised(tx, operationId, "if_revised");
         return created.id;
       });
       return { ok: true, newOperationId };
