@@ -589,6 +589,41 @@ const en = {
     },
   },
   retroactive: "Backdated",
+  correction: {
+    reopen: "Reopen",
+    correct: "Correct fills",
+    reopenTitle: "Reopen operation",
+    correctTitle: "Correct fills",
+    description: "Change what was recorded wrong. Nothing is saved until you confirm.",
+    fillLabel: (field: string, ticker: string, date: string, position: number) =>
+      `${field} ${ticker} ${date}, fill ${String(position)}`,
+    takeOut: "Take out of the operation",
+    willBeUndone: "will be undone",
+    check: "Check changes",
+    changes: "What will change",
+    status: "Status",
+    result: "Realized result",
+    cash: "Cash change",
+    settlementUndone: "The settlement is undone and must be confirmed again.",
+    takenOut: "Fills taken out go back to the list, without an operation.",
+    rollSource: "This operation was closed by a roll: the next operation does not change.",
+    importedEdited:
+      "You changed an imported fill. Importing the same file again does not bring the old value back.",
+    scores:
+      "If decisions on this operation already have a score, it is recalculated on the next nightly run.",
+    positionLeft: "Position left open:",
+    back: "Back",
+    confirmReopenAndCorrect: "Reopen and correct",
+    confirmReopen: "Reopen",
+    confirmCorrect: "Correct",
+    errors: {
+      conflict: "The operation changed; check again.",
+      no_changes: "Nothing would change: edit a fill first.",
+      roll_source_open:
+        "With these quantities the operation closed by the roll would hold a position again. Make buys and sells cancel out.",
+      empty: "The operation has to keep at least one fill.",
+    },
+  },
   operationPage: {
     opened: (date: string) => `opened on ${date}`,
     expires: (date: string) => `expires on ${date}`,
@@ -1252,6 +1287,41 @@ const ptBR = {
     },
   },
   retroactive: "Retroativa",
+  correction: {
+    reopen: "Reabrir",
+    correct: "Corrigir execuções",
+    reopenTitle: "Reabrir operação",
+    correctTitle: "Corrigir execuções",
+    description: "Altere o que foi registrado errado. Nada é salvo antes de você confirmar.",
+    fillLabel: (field: string, ticker: string, date: string, position: number) =>
+      `${field} ${ticker} ${date}, execução ${String(position)}`,
+    takeOut: "Tirar da operação",
+    willBeUndone: "será desfeita",
+    check: "Conferir mudanças",
+    changes: "O que vai mudar",
+    status: "Situação",
+    result: "Resultado realizado",
+    cash: "Variação no caixa",
+    settlementUndone: "A liquidação será desfeita e precisa ser confirmada de novo.",
+    takenOut: "As execuções retiradas voltam para a lista, sem operação.",
+    rollSource: "Esta operação foi fechada por uma rolagem: a operação seguinte não muda.",
+    importedEdited:
+      "Você alterou uma execução importada. Importar o mesmo arquivo de novo não traz o valor antigo de volta.",
+    scores:
+      "Se alguma decisão sobre esta operação já tiver nota, ela será recalculada na próxima coleta.",
+    positionLeft: "Posição que fica em aberto:",
+    back: "Voltar",
+    confirmReopenAndCorrect: "Reabrir e corrigir",
+    confirmReopen: "Reabrir",
+    confirmCorrect: "Corrigir",
+    errors: {
+      conflict: "A operação mudou; confira de novo.",
+      no_changes: "Nada mudaria: altere alguma execução antes.",
+      roll_source_open:
+        "Com essas quantidades, a operação fechada pela rolagem voltaria a ter posição. Faça compras e vendas se anularem.",
+      empty: "A operação precisa ficar com pelo menos uma execução.",
+    },
+  },
   operationPage: {
     opened: (date: string) => `aberta em ${date}`,
     expires: (date: string) => `vence em ${date}`,

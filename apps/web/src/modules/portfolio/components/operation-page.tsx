@@ -30,6 +30,7 @@ import { RollChainHistory } from "../roll/components/roll-chain-history";
 import { t } from "../strings";
 import { portfolioHref } from "../tab-links";
 
+import { CorrectOperationDialog } from "./correct-operation-dialog";
 import { signColor } from "./display";
 import { FillsPanel } from "./fills-panel";
 import { OperationPayoff, UnchartedPayoffs } from "./open-operation-payoffs";
@@ -81,6 +82,9 @@ async function Header({
   const open = operation.status === "open";
   const left = open && heldExpiry && !pendingSettlement ? await sessionsLeft(heldExpiry) : null;
   const paper = summary.portfolio.kind === "paper";
+  const actionable = isActionable(row);
+  const fills = model.fills.filter((fill) => fill.operationId === operation.id);
+  const correctable = model.portfolio.archivedAt === null && fills.length > 0;
 
   return (
     <div className="flex flex-col gap-3">
@@ -107,20 +111,30 @@ async function Header({
           </span>
         }
         actions={
-          isActionable(row) && (
+          (actionable || correctable) && (
             <div className="flex flex-wrap items-start gap-2">
-              <OperationActions
-                model={model}
-                row={row}
-                today={today}
-                rollSessionDefault={rollSessionDefault}
-                paperSession={paperSession}
-                leave
-              >
-                {analysisSlot?.(operation.id)}
-                {chatSlot?.(operation.id)}
-                {decisionSlot?.(operation.id)}
-              </OperationActions>
+              {actionable && (
+                <OperationActions
+                  model={model}
+                  row={row}
+                  today={today}
+                  rollSessionDefault={rollSessionDefault}
+                  paperSession={paperSession}
+                  leave
+                >
+                  {analysisSlot?.(operation.id)}
+                  {chatSlot?.(operation.id)}
+                  {decisionSlot?.(operation.id)}
+                </OperationActions>
+              )}
+              {correctable && (
+                <CorrectOperationDialog
+                  portfolioId={model.portfolio.id}
+                  operationId={operation.id}
+                  status={operation.status}
+                  fills={fills}
+                />
+              )}
             </div>
           )
         }
