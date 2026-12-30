@@ -59,6 +59,13 @@ describe("Chart", () => {
     expect(insideImage).toBe(false);
   });
 
+  it("marks a locked handle as disabled and keeps it on the axis", () => {
+    const html = render([{ ...handle, disabled: true }]);
+
+    expect(html).toMatch(/role="slider"[^>]*aria-disabled="true"/);
+    expect(render([handle])).not.toContain("aria-disabled");
+  });
+
   it("stays a single image without handles", () => {
     const html = render();
 
