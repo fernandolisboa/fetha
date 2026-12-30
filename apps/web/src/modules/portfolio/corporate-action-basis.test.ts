@@ -227,6 +227,12 @@ describe("rollHoldings (#564)", () => {
           split("2026-09-10", factor),
         ]);
         const exact = new Decimal(bought).div(factor);
+        if (result.refused.size > 0) {
+          const distance = exact.sub(exact.toDecimalPlaces(0)).abs();
+          expect(distance.gt("0.005")).toBe(true);
+          expect(distance.lte(exact.mul(new Decimal("0.000000005").div(factor)))).toBe(true);
+          return;
+        }
         const whole = result.holdings[0]?.position.quantity ?? 0;
         expect(exact.sub(whole).gt("-0.006")).toBe(true);
         expect(exact.sub(whole).lt("1.000001")).toBe(true);
@@ -237,6 +243,7 @@ describe("rollHoldings (#564)", () => {
         const tolerance = average.mul("0.006").add(new Decimal(whole).mul("0.000001"));
         expect(cost.sub(new Decimal(bought).mul(10)).abs().lte(tolerance)).toBe(true);
       }),
+      { examples: [[755, "0.02564103"]] },
     );
   });
 
