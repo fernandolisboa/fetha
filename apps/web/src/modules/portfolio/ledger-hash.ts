@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { FillRecord } from "./portfolio-repository";
 
-export function fillRow(fill: FillRecord) {
+export function hashedFillFields(fill: FillRecord) {
   return [fill.id, fill.quantity, fill.price, fill.costsCentavos, fill.session] as const;
 }
 

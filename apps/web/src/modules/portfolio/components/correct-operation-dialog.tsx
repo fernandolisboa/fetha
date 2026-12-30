@@ -306,7 +306,11 @@ export function CorrectionSummary({
   const { before, after, editedFills, undoneSettlementFills, takenOutFills } = preview;
   return (
     <div className="flex flex-col gap-3">
-      <h3 ref={headingRef} tabIndex={-1} className="text-muted-foreground text-[11px] uppercase">
+      <h3
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-muted-foreground focus-visible:ring-ring/50 -mx-1 w-fit rounded-sm px-1 text-[11px] uppercase outline-none focus-visible:ring-3"
+      >
         {labels.changes}
       </h3>
       <dl className="flex flex-col">

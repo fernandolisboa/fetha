@@ -269,14 +269,24 @@ function Settlement({ model, row }: { model: PortfolioReadModel; row: OperationR
       className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-[13px]"
       style={{ borderColor: "var(--warning)" }}
     >
-      <p>
-        {settlements.title}: {settlements.expiredOn}{" "}
-        <span className="font-mono tabular-nums">
-          {pending.state.expiry && formatSessionDate(pending.state.expiry)}
-        </span>
-        . {settlements.subtitle}
-        {model.portfolio.archivedAt === null && ` ${settlements.missingFillHint}`}
-      </p>
+      <div className="flex flex-col gap-1">
+        <p>
+          {settlements.title}: {settlements.expiredOn}{" "}
+          <span className="font-mono tabular-nums">
+            {pending.state.expiry && formatSessionDate(pending.state.expiry)}
+          </span>
+          . {settlements.subtitle}
+        </p>
+        {model.portfolio.archivedAt === null && (
+          <p className="text-muted-foreground text-[12px]">
+            {settlements.missingFillHint.before}
+            <Link href={portfolioHref(model.portfolio)} className="text-primary underline">
+              {settlements.missingFillHint.link}
+            </Link>
+            {settlements.missingFillHint.after}
+          </p>
+        )}
+      </div>
       <SettlementAction model={model} pending={pending} />
     </div>
   );

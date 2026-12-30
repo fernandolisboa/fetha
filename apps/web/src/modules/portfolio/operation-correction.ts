@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import type { DecimalString } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
-import { fillRow, ledgerHash } from "./ledger-hash";
+import { hashedFillFields, ledgerHash } from "./ledger-hash";
 import {
   planOperation,
   type GroupRefusal,
@@ -122,5 +122,5 @@ export function ledgerBasis(
   operation: Pick<OperationRecord, "status" | "closedAt">,
   fills: readonly FillRecord[],
 ): string {
-  return ledgerHash([operation.status, operation.closedAt], fills.map(fillRow));
+  return ledgerHash([operation.status, operation.closedAt], fills.map(hashedFillFields));
 }

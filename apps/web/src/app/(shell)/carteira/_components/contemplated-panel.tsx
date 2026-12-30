@@ -35,6 +35,8 @@ import { Panel } from "@/modules/shell";
 
 import { LatestDecision } from "./latest-decision";
 
+const HEADING_ID = "contemplated-operations";
+
 // Operations saved but not executed.
 export async function ContemplatedPanel({
   paperPortfolios,
@@ -62,7 +64,7 @@ export async function ContemplatedPanel({
   ]);
 
   return (
-    <Panel title={t.list.title}>
+    <Panel title={t.list.title} titleId={HEADING_ID}>
       <Table stacked>
         <TableHeader>
           <TableRow>
@@ -168,7 +170,11 @@ export async function ContemplatedPanel({
                       available={analysisAvailable}
                     />
                     {decision ? <LatestDecision decision={decision} /> : decisionBar}
-                    <HideContemplatedButton id={operation.id} underlying={operation.underlying} />
+                    <HideContemplatedButton
+                      id={operation.id}
+                      underlying={operation.underlying}
+                      headingId={HEADING_ID}
+                    />
                   </span>
                 </TableCell>
               </TableRow>

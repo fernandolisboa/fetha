@@ -53,14 +53,7 @@ export async function PositionsTab({
     <>
       <PortfolioSummary model={model} />
       {paper && (
-        <EquityCurvePanel
-          portfolioId={model.portfolio.id}
-          revision={curveRevision(
-            model.portfolio.startingCashCentavos,
-            model.operations.map((row) => row.operation),
-            model.fills,
-          )}
-        />
+        <EquityCurvePanel portfolioId={model.portfolio.id} revision={curveRevision(model)} />
       )}
       <PortfolioDashboard
         model={model}

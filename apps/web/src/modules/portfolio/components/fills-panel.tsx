@@ -256,7 +256,9 @@ export function FillsPanel({
                   {/* The B3 export carries no costs, so its stored zero means nobody said. */}
                   {fill.source === "b3_import" && fill.costsCentavos === 0 ? (
                     <>
-                      <span aria-hidden="true">—</span>
+                      <span aria-hidden="true" title={labels.costsUnknown}>
+                        —
+                      </span>
                       <span className="sr-only">{labels.costsUnknown}</span>
                     </>
                   ) : (

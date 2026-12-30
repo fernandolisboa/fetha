@@ -18,7 +18,7 @@ import { formatDecimal } from "@/lib/format/decimal";
 import { formatQuantity } from "@/lib/format/quantity";
 import { Panel } from "@/modules/shell";
 
-import type { PortfolioReadModel, PositionRow } from "../portfolio-service";
+import type { ExpiredHolding, PortfolioReadModel, PositionRow } from "../portfolio-service";
 import { isClosureUnproven, operationResultCentavos } from "../realized-result";
 import { t } from "../strings";
 
@@ -175,6 +175,23 @@ function PositionsTable({ rows }: { rows: PositionRow[] }) {
   );
 }
 
+function ungroupedHint(model: PortfolioReadModel, holding: ExpiredHolding["holding"]): string {
+  const owner = model.operations.find(
+    ({ operation }) =>
+      operation.status === "open" &&
+      model.fills.some(
+        (fill) =>
+          fill.operationId === operation.id &&
+          fill.ticker === holding.ticker &&
+          fill.expiry === holding.expiry,
+      ),
+  );
+  // An archived portfolio takes no fill into an operation.
+  return owner && model.portfolio.archivedAt === null
+    ? labels.settlements.ungroupedMayBelong(owner.operation.underlying)
+    : labels.settlements.ungroupedHint;
+}
+
 function PendingSettlements({ model }: { model: PortfolioReadModel }) {
   if (model.pendingSettlements.length === 0 && model.expiredHoldings.length === 0) {
     return null;
@@ -187,7 +204,11 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
   return (
     <Panel title={labels.settlements.title} subtitle={labels.settlements.subtitle}>
       {model.pendingSettlements.length > 0 && !readOnly && (
-        <p className="text-muted-foreground text-[12px]">{labels.settlements.missingFillHint}</p>
+        <p className="text-muted-foreground text-[12px]">
+          {labels.settlements.missingFillHint.before}
+          {labels.settlements.missingFillHint.link}
+          {labels.settlements.missingFillHint.after}
+        </p>
       )}
       {model.portfolio.kind === "paper" && !readOnly && settleable.length > 1 && (
         <SettleAllButton portfolioId={portfolioId} />
@@ -218,7 +239,7 @@ function PendingSettlements({ model }: { model: PortfolioReadModel }) {
               <span className="text-muted-foreground text-[12px]">
                 {labels.settlements.expiredOn}{" "}
                 {expired.holding.expiry && formatSessionDate(expired.holding.expiry)} ·{" "}
-                {labels.settlements.ungroupedHint}
+                {ungroupedHint(model, expired.holding)}
               </span>
             </span>
             {!readOnly && (

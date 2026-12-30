@@ -57,8 +57,8 @@ principle 1).
 
 **Recording a roll is one atomic transaction**, the same shape `settle` already has:
 `PortfolioRepository.roll` inserts the closing fills against the source operation and re-plans it
-from its whole fill set — refusing, as a conflict, if that replan does not actually come out
-closed, since a proposal priced before a user edited the close is no longer the operation it is
+from its whole fill set — refusing, as a conflict (`not_flat` since #555, see the addendum below),
+if that replan does not actually come out closed, since a proposal priced before a user edited the close is no longer the operation it is
 closing — then it closes the source operation (`status: "closed"`), inserts the opening fills as
 a brand new operation, and groups them with `rolled_from_operation_id` set to the source. It
 throws a typed `RollRefusal` on every post-write refusal instead of returning `{ ok: false }`
@@ -192,9 +192,16 @@ from can be corrected only if it still comes out `closed` and it keeps its `open
 rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
 
 **A roll refused across a corporate action (#555, 2026-12-30).** The closing quantities are the
-operation's nominal legs, so with an ex-date after the opening and up to the execution session the
-closing fills are never proven flat. The repository answers `not_flat` and the action says
-`corporate_action`, with what to record by hand; without such an ex-date it stays `conflict`.
+operation's nominal legs, so with an ex-date after the opening the closing fills are not proven
+flat. The proposal is refused (`corporate_action`) when an ex-date falls after the opening and up
+to the pricing session, so orders on pre-event quantities are never shown; recording keeps its own
+check up to the execution session, which the user picks (the repository answers `not_flat`).
+Without such an ex-date it stays `conflict`. The user records the orders traded by hand, adds the
+closing ones to the operation and groups the opening ones into a new one; orders recorded that way
+are not linked into a roll chain. With an inexact factor (a bonus) the traded quantity does not
+convert back to a whole share, so a remainder is left in the old operation, which is settled as
+expired worthless at expiry. That settlement writes no cash, so the realized result is what was
+actually paid and received.
 
 ## Consequences
 

@@ -289,7 +289,9 @@ export function SettlementDialog({
             setError(
               result.error === "costs_required"
                 ? labels.costsRequired
-                : t.dashboard.errors[result.error],
+                : result.error === "conflict"
+                  ? labels.stale
+                  : t.dashboard.errors[result.error],
             );
             setCostsMissing(result.error === "costs_required");
             setStale(result.error === "conflict" || result.error === "not_found");
@@ -345,7 +347,7 @@ export function SettlementDialog({
           </p>
         )}
         <DialogFooter>
-          <Button type="button" disabled={pending} onClick={confirm}>
+          <Button type="button" disabled={pending || stale} onClick={confirm}>
             {labels.confirm}
           </Button>
         </DialogFooter>

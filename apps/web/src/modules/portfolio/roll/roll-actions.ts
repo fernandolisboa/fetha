@@ -24,6 +24,7 @@ import { tradingSessionForDate } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { holdingKey } from "../bookkeeping";
+import { hasExDateBetween } from "../corporate-action-basis";
 import { idSchema } from "../id-schema";
 import { paperFillCosts } from "../paper-costs";
 import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
@@ -142,6 +143,17 @@ export async function buildRollProposalAction(input: unknown): Promise<BuildRoll
     const resolved = await resolveRoll(parsed.data.operationId);
     if (!resolved.ok) {
       return toBuildError(resolved);
+    }
+    // The orders would be on the quantities from before the event.
+    const factors = await corporateActionsByUnderlying(getDb(), [resolved.underlying]);
+    if (
+      hasExDateBetween(
+        factors.get(resolved.underlying) ?? [],
+        resolved.openedAt,
+        resolved.sessionDate,
+      )
+    ) {
+      return { status: "error" as const, error: "corporate_action" as const };
     }
     return priceProposal(resolved);
   });
@@ -349,14 +361,12 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       }
       // The closing quantities are the nominal legs, which an ex-date since the opening makes
       // unprovable as flat; without one, a correction landed in between.
-      const source = (await repository.listOperations()).find(
-        (operation) => operation.id === resolved.operationId,
-      );
       const adjusted =
         result.reason === "not_flat" &&
-        source !== undefined &&
-        (corporateActions.get(resolved.underlying) ?? []).some(
-          ({ exDate }) => exDate > source.openedAt && exDate <= parsed.data.session,
+        hasExDateBetween(
+          corporateActions.get(resolved.underlying) ?? [],
+          resolved.openedAt,
+          parsed.data.session,
         );
       return {
         status: "error" as const,

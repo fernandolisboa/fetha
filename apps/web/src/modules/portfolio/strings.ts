@@ -207,6 +207,8 @@ const en = {
       expiredOn: "expired on",
       group: "Create operation",
       ungroupedHint: "Held outside any operation; create one to settle it.",
+      ungroupedMayBelong: (underlying: string) =>
+        `Held outside any operation. If it is the fill missing from the ${underlying} operation, add it in “Fills”.`,
       proposalError: "No settlement proposal: the expiry session's data is missing.",
       factorError:
         "No settlement proposal: a corporate-action factor on the underlying yields an invalid quantity.",
@@ -224,8 +226,14 @@ const en = {
       paperCostsHint: "Blank costs follow the default cost model.",
       costsRequired: "The costs of one or more legs are missing. If there were none, type 0.",
       confirm: "Confirm settlement",
-      missingFillHint:
-        "Is a fill missing? Before confirming, record it and add it to the operation in “Fills”, on the Portfolio page.",
+      missingFillHint: {
+        before:
+          "Is a fill missing? Record it and, before confirming, use “Add to operation” in “Fills”, on the ",
+        link: "Portfolio",
+        after: " page.",
+      },
+      stale:
+        "The operation changed since the proposal. Close this window to see how it stands now.",
       outcomes: {
         exercised: "Exercised",
         assigned: "Assigned",
@@ -358,7 +366,7 @@ const en = {
       conflict: "The operation changed since the proposal; review it again.",
       has_decisions: "This operation has decisions in the journal, so it stays grouped.",
       corporate_action:
-        "A split, reverse split or bonus changed the quantities, so the records do not prove the position is zeroed. Record the orders in “Record fill” with the quantities on the brokerage note, add the closing ones to this operation and group the opening ones into a new operation.",
+        "A split, reverse split or bonus changed this operation's quantities, and the roll cannot close it. Record the orders in “Record fill”, with the quantities you traded. Then add the closing ones to this operation and group the opening ones into a new one. If a position is still left in this one, which is common with bonuses, confirm the remainder as “Expired worthless” at expiry.",
       fills_unavailable: "One of these fills already belongs to an operation.",
       operation_unavailable: "That operation is no longer open.",
       unknown_series: "An option series is unknown to the reference data.",
@@ -672,6 +680,7 @@ const en = {
     newOperation: "New operation",
     empty: "No contemplated operations yet.",
     hide: "Remove from list",
+    hideNamed: (underlying: string) => `Remove from list: ${underlying}`,
     hideTitle: (underlying: string) => `Remove ${underlying} from the list?`,
     hideDescription:
       "Decisions already in the journal stay, and an operation you have already executed is not affected.",
@@ -916,6 +925,8 @@ const ptBR = {
       expiredOn: "venceu em",
       group: "Criar operação",
       ungroupedHint: "Fora de qualquer operação; crie uma para liquidar.",
+      ungroupedMayBelong: (underlying: string) =>
+        `Fora de qualquer operação. Se for a execução que falta na operação de ${underlying}, adicione-a em “Execuções”.`,
       proposalError: "Sem proposta de liquidação: faltam os dados do pregão de vencimento.",
       factorError:
         "Sem proposta de liquidação: o fator de um evento societário no ativo-objeto gera uma quantidade inválida.",
@@ -934,8 +945,13 @@ const ptBR = {
       paperCostsHint: "Custos em branco seguem o modelo de custos padrão.",
       costsRequired: "Faltam os custos de uma ou mais pernas. Se não houve, digite 0,00.",
       confirm: "Confirmar liquidação",
-      missingFillHint:
-        "Falta alguma execução? Antes de confirmar, registre-a e adicione-a à operação em “Execuções”, na Carteira.",
+      missingFillHint: {
+        before:
+          "Falta alguma execução? Registre-a e, antes de confirmar, use “Adicionar à operação” em “Execuções”, na ",
+        link: "Carteira",
+        after: ".",
+      },
+      stale: "A operação mudou desde a proposta. Feche esta janela para ver como ela ficou.",
       outcomes: {
         exercised: "Exercida",
         assigned: "Exercício sofrido",
@@ -1070,7 +1086,7 @@ const ptBR = {
       not_found: "Isto não está mais disponível; atualize a página.",
       conflict: "A operação mudou desde a proposta; revise de novo.",
       corporate_action:
-        "Um desdobramento, grupamento ou bonificação mudou as quantidades, e os registros não comprovam que a posição foi zerada. Registre as ordens em “Registrar execução” com as quantidades da nota de corretagem, adicione as de fechamento a esta operação e agrupe as de abertura em uma nova operação.",
+        "Um desdobramento, grupamento ou bonificação mudou as quantidades desta operação, e a rolagem não consegue fechá-la. Registre as ordens em “Registrar execução”, com as quantidades que você negociou. Depois adicione as de fechamento a esta operação e agrupe as de abertura em uma nova. Se ainda sobrar posição nesta, o que é comum em bonificações, confirme a sobra como “Venceu sem valor” no vencimento.",
       has_decisions: "Esta operação tem decisões no diário, por isso continua agrupada.",
       fills_unavailable: "Uma dessas execuções já pertence a uma operação.",
       operation_unavailable: "Essa operação não está mais aberta.",
@@ -1388,6 +1404,7 @@ const ptBR = {
   list: {
     title: "Operações contempladas",
     hide: "Tirar da lista",
+    hideNamed: (underlying: string) => `Tirar da lista: ${underlying}`,
     hideTitle: (underlying: string) => `Tirar ${underlying} da lista?`,
     hideDescription:
       "As decisões registradas no Diário continuam lá, e uma operação já executada não é afetada.",

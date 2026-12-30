@@ -306,7 +306,10 @@ test("a pending operation takes a fill, and a settlement dialog open before it i
   await expect(other.locator("section", { hasText: "Liquidação pendente" })).toHaveCount(0);
 
   await settlement.getByRole("button", { name: "Confirmar liquidação" }).click();
-  await expect(settlement.getByRole("alert")).toContainText("A operação mudou desde a proposta");
+  await expect(settlement.getByRole("alert")).toHaveText(
+    "A operação mudou desde a proposta. Feche esta janela para ver como ela ficou.",
+  );
+  await expect(settlement.getByRole("button", { name: "Confirmar liquidação" })).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(pending).toHaveCount(0);
 });

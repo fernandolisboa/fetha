@@ -38,7 +38,9 @@ function costsCell(source: "manual" | "b3_import", costsCentavos: number): strin
 describe("the costs of a fill (#555)", () => {
   it("shows a dash named for a screen reader only when the import left them out", () => {
     const cell = costsCell("b3_import", 0);
-    expect(cell).toContain('<span aria-hidden="true">—</span>');
+    expect(cell).toContain(
+      `<span aria-hidden="true" title="${t.dashboard.fills.costsUnknown}">—</span>`,
+    );
     expect(cell).toContain(`<span class="sr-only">${t.dashboard.fills.costsUnknown}</span>`);
   });
 

@@ -118,8 +118,48 @@ describe("the actions of a pending row (#555)", () => {
 
   it("says where to add a missing fill before confirming, unless archived", () => {
     const operations = [row("PEND", "open", true)];
-    const hint = t.dashboard.settlements.missingFillHint.replaceAll('"', "&quot;");
+    const { before, link, after } = t.dashboard.settlements.missingFillHint;
+    const hint = `${before}${link}${after}`;
     expect(render(model(operations, null, true))).toContain(hint);
     expect(render(model(operations, new Date(), true))).not.toContain(hint);
+  });
+});
+
+describe("an expired holding outside any operation (#555)", () => {
+  const holding = {
+    ticker: "PETRJ300",
+    expiry: "2026-10-16",
+    position: { quantity: -100 },
+  };
+  const loose = (archivedAt: Date | null, operationTicker: string) =>
+    ({
+      ...model([row("PETR", "open", true)], archivedAt),
+      expiredHoldings: [{ holding, fillIds: ["f"] }],
+      fills: [
+        {
+          id: "g",
+          operationId: "PETR",
+          ticker: operationTicker,
+          expiry: "2026-10-16",
+          side: "buy",
+          quantity: 100,
+          price: "1.000000",
+          session: "2026-09-01",
+          costsCentavos: 0,
+          source: "manual",
+        },
+      ],
+    }) as unknown as PortfolioReadModel;
+  const mayBelong = t.dashboard.settlements.ungroupedMayBelong("PETR4");
+
+  it("says it may be the fill missing from the operation that holds the same series", () => {
+    const html = render(loose(null, "PETRJ300"));
+    expect(html).toContain(mayBelong);
+    expect(html).toContain(t.dashboard.settlements.group);
+  });
+
+  it("keeps the plain hint for another series or an archived portfolio", () => {
+    expect(render(loose(null, "PETRJ320"))).toContain(t.dashboard.settlements.ungroupedHint);
+    expect(render(loose(new Date(), "PETRJ300"))).not.toContain(mayBelong);
   });
 });

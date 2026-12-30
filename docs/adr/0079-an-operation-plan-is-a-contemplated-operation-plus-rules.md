@@ -573,3 +573,9 @@ may be editing:
   summary still belong to the old one. While a newer close is known, the edit controls, the strike
   handles and saving are off.
 - Only the user's rebuild replaces the plan, and it discards the adjustments.
+
+## Addendum (2026-12-30, #555): taking a contemplated operation out of the list
+
+The user may hide a contemplated operation (`hidden_at`); the row is never deleted short of
+account deletion. It only leaves the Carteira's list: its plan rules, alerts, scoring and the data
+export still see it.
