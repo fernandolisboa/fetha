@@ -126,7 +126,7 @@ function FillLine({ side, ticker, session, quantity, price }: CorrectionFill) {
       <span className="font-mono tabular-nums">{formatQuantity(quantity)}</span>{" "}
       <span className="font-mono uppercase">{ticker}</span>{" "}
       <span className="font-mono tabular-nums">
-        {formatDecimal(price)} · {formatSessionDate(session)}
+        × {formatDecimal(price)} · {formatSessionDate(session)}
       </span>
     </span>
   );
@@ -142,7 +142,7 @@ export function CorrectionFillsList({
   onChange: (id: string, patch: Partial<FillDraft>) => void;
 }) {
   return (
-    <ul className="flex flex-col divide-y" style={{ borderColor: "var(--line-soft)" }}>
+    <ul className="divide-line-soft flex flex-col divide-y">
       {fills.map((fill, index) => {
         const draft = drafts[fill.id] ?? initialDraft(fill);
         const date = formatSessionDate(fill.session);
@@ -226,11 +226,21 @@ function resultFigure(result: CorrectionPreview["before"]["result"]): string {
   return result?.kind === "realized" ? formatSignedBRL(result.value) : "—";
 }
 
-function Change({ label, before, after }: { label: string; before?: string; after: string }) {
+function Change({
+  label,
+  before,
+  after,
+  words,
+}: {
+  label: string;
+  before?: string;
+  after: string;
+  words?: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 py-1">
       <dt className="text-muted-foreground text-[12px]">{label}</dt>
-      <dd className="font-mono text-[13px] tabular-nums">
+      <dd className={words ? "text-[13px]" : "font-mono text-[13px] tabular-nums"}>
         {before === undefined || before === after ? after : `${before} → ${after}`}
       </dd>
     </div>
@@ -294,6 +304,7 @@ export function CorrectionSummary({ preview }: { preview: CorrectionPreview }) {
       <dl className="flex flex-col">
         <Change
           label={labels.status}
+          words
           before={statusName(before.status, before.pendingSettlement)}
           after={statusName(after.status, after.pendingSettlement)}
         />
