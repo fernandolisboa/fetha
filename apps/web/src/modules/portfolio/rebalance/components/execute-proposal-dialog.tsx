@@ -18,6 +18,9 @@ import { Label } from "@/components/ui/label";
 import { parsePtBrInteger } from "@/lib/format/parse-integer";
 import { formatQuantity } from "@/lib/format/quantity";
 
+import { RecordRepeats, RepeatsBackButton } from "../../components/record-repeats";
+import { useRepeatsReview } from "../../components/use-repeats-review";
+
 import { executeRebalanceProposalAction } from "../actions";
 import { t } from "../strings";
 
@@ -57,6 +60,7 @@ export function ExecuteProposalDialog({
   const [fills, setFills] = useState<FillDraft[]>(() =>
     trades.map((trade) => ({ ...trade, quantity: formatQuantity(trade.quantity), costs: "" })),
   );
+  const { state: repeats, titleRef, headingRef } = useRepeatsReview();
 
   function update(index: number, patch: Partial<FillDraft>) {
     setFills((previous) =>
@@ -68,6 +72,7 @@ export function ExecuteProposalDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    const receive = repeats.receiver();
     startTransition(() => {
       executeRebalanceProposalAction({
         proposalId,
@@ -79,10 +84,14 @@ export function ExecuteProposalDialog({
           price,
           costs,
         })),
+        repeats: repeats.answers,
       })
         .then((result) => {
           setPending(false);
-          if (result.status === "ok") {
+          if (result.status === "review") {
+            receive(result);
+          } else if (result.status === "ok") {
+            repeats.reset();
             setOpen(false);
             router.refresh();
           } else {
@@ -109,23 +118,28 @@ export function ExecuteProposalDialog({
         if (!next) {
           setError(null);
           setCostsMissing(false);
+          repeats.reset();
         }
       }}
     >
       <DialogTrigger render={<Button type="button" size="sm" />}>{labels.executed}</DialogTrigger>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[85vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{labels.executeTitle}</DialogTitle>
-          <DialogDescription>{labels.executeDescription}</DialogDescription>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
+            {labels.executeTitle}
+          </DialogTitle>
+          <DialogDescription className={repeats.review ? "sr-only" : undefined}>
+            {labels.executeDescription}
+          </DialogDescription>
         </DialogHeader>
         <form
-          className="flex flex-col gap-4"
+          className="flex min-w-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
           }}
         >
-          <div className="flex flex-col gap-1">
+          <div className={repeats.review ? "hidden" : "flex flex-col gap-1"}>
             <Label htmlFor="rebalance-execute-session">{labels.date}</Label>
             <Input
               id="rebalance-execute-session"
@@ -138,7 +152,7 @@ export function ExecuteProposalDialog({
               }}
             />
           </div>
-          <div className="flex flex-col gap-3">
+          <div className={repeats.review ? "hidden" : "flex flex-col gap-3"}>
             {fills.map((fill, index) => (
               <div key={fill.key} className="grid grid-cols-6 items-end gap-2">
                 <div className="col-span-6 flex items-center justify-between text-[12px]">
@@ -196,15 +210,19 @@ export function ExecuteProposalDialog({
               </div>
             ))}
           </div>
-          <p id="rebalance-costs-hint" className="text-muted-foreground text-[12px]">
-            {labels.costsHint}
-          </p>
+          {!repeats.review && (
+            <p id="rebalance-costs-hint" className="text-muted-foreground text-[12px]">
+              {labels.costsHint}
+            </p>
+          )}
+          <RecordRepeats state={repeats} mode="standalone" headingRef={headingRef} />
           {error && (
             <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
               {error}
             </p>
           )}
           <DialogFooter>
+            <RepeatsBackButton state={repeats} disabled={pending} />
             <Button type="submit" disabled={pending}>
               {pending ? labels.executing : labels.confirmExecute}
             </Button>

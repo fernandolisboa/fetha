@@ -99,6 +99,7 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
      same file, so two genuine identical trades on one day stay two fills and re-importing the
      same or an overlapping export inserts nothing twice. The key is unique per user.
      _Amended by the addendum "(2026-12-30): the import and trades already there (#556)"._
+     _Amended by the addendum "(2026-12-30): recording by hand after the import (#561)"._
    - _Costs._ The export has no fees, so imported fills carry zero costs; fees arrive with the
      brokerage-note import later (PRODUCT.md). Manual entry takes costs.
    - _Reading._ A minimal OOXML reader over `fflate` (already a dependency), no new package: only
@@ -428,6 +429,36 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
   and the import does not offer the missing quantity.
 - Two identical typed fills and one row, or a repeat the user declines, are still two fills: the
   import never removes or edits a fill.
+
+### Addendum (2026-12-30): recording by hand after the import (#561)
+
+#556 compares only when the import runs. Importing first and then recording the same trade, by
+hand, with "Executei" on a plan or a rebalance, or in a roll, counted it twice.
+
+- **Every hand write to the real portfolio looks at the imported fills first**, with #556's own
+  matching: the portfolio's fills created by the import, of the sessions and tickers being
+  recorded, the ungrouped ones first. While there is a possible repeat the user has not answered
+  about, as it stands now, nothing is written. Paper portfolios are not looked at. An answer to
+  repeats that are all gone writes nothing either, unlike the import: a recorded fill has no key,
+  so a second send of a "same trade" answer would record it twice. That covers "the same trade"
+  only: a "two trades" answer leaves the imported fill, so its second send finds the same repeat
+  and records again.
+- **"The same trade" keeps the typed fill and removes the imported one**, its rows linked to the
+  typed fill. That is the state typing first and importing after leaves, so the order does not
+  matter; and one shape serves the splits, where one typed fill stands for two rows or two for one.
+- **An imported fill already in an operation is never moved or removed.** A write that forms no
+  operation (one fill by hand, a rebalance) leaves it there and does not record the typed one, so
+  its costs are then added by correcting the operation (#544). A write that needs the fill in its
+  own operation (a plan, a roll) is refused until the user takes it out or says they are two.
+- Two trades the user declares are two are both recorded, and nothing remembers the answer: a
+  third, identical one is asked about again.
+- **Each typed fill is offered one candidate**, the closest in price, grouped or not; being
+  ungrouped only wins a tie. A candidate the user rejects is not followed by a second question
+  about another one.
+- **Settlements are not checked.** Their fills have source `settlement`, and the import skips the
+  export's exercise rows, so no imported fill stands for them.
+- **These writes lock the portfolio row first**, the roll included, like the import and the
+  deletion of a fill, so they cannot cross.
 
 ## Considered options
 

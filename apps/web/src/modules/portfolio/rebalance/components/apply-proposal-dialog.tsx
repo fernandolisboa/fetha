@@ -58,6 +58,11 @@ export function ApplyProposalDialog({ proposalId }: { proposalId: string }) {
             router.refresh();
             return;
           }
+          // A paper portfolio is never asked about imported fills.
+          if (result.status === "review") {
+            setError(labels.errors.unavailable);
+            return;
+          }
           if (result.error === "prices_required") setRequests(result.tickers);
           setError(errorText(result));
         })

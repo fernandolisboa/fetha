@@ -196,6 +196,8 @@ const en = {
       costs_required: "The costs of one or more fills are missing. If there were none, type 0.",
       rate_limited: "Too many fills recorded in a short time; try again shortly.",
       fills_unavailable: "At least one fill could not be grouped; try again.",
+      repeat_in_operation:
+        "One of these fills is already in another operation. Take it out of there first, or uncheck it if they are two.",
       operation_unavailable: "The target operation is no longer open.",
       empty: "No fills to group.",
       unknown_series: "At least one series is unknown to the reference data.",
@@ -414,6 +416,8 @@ const ptBR = {
       costs_required: "Faltam os custos de uma ou mais execuções. Se não houve, digite 0,00.",
       rate_limited: "Muitas execuções registradas em pouco tempo; tente novamente em breve.",
       fills_unavailable: "Pelo menos uma execução não pôde ser agrupada; tente de novo.",
+      repeat_in_operation:
+        "Uma destas execuções já está em outra operação. Tire-a de lá primeiro ou desmarque, se forem duas.",
       operation_unavailable: "A operação de destino não está mais aberta.",
       empty: "Nenhuma execução para agrupar.",
       unknown_series: "Pelo menos uma série é desconhecida para os dados de referência.",

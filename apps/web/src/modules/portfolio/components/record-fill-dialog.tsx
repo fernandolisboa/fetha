@@ -28,12 +28,15 @@ import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
 import { formatBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
+import { cn } from "@/lib/utils";
 
 import { paperFillDefaultsAction, recordFillAction } from "../portfolio-actions";
 import { t } from "../strings";
 
 import { errorAfterDefaults } from "./record-fill-error";
+import { RecordRepeats, RepeatsBackButton } from "./record-repeats";
 import { useDialogOpen, type ControlledDialogProps } from "./use-dialog-open";
+import { useRepeatsReview } from "./use-repeats-review";
 
 type Side = "buy" | "sell";
 
@@ -81,6 +84,7 @@ export function RecordFillDialog({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [costsMissing, setCostsMissing] = useState(false);
+  const { state: repeats, titleRef, headingRef } = useRepeatsReview();
   const labels = t.dashboard.recordDialog;
   const paper = paperSessions !== null;
   const priceRequired = !paper || paperSessions.today !== null;
@@ -134,6 +138,7 @@ export function RecordFillDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    const receive = repeats.receiver();
     startTransition(() => {
       recordFillAction({
         portfolioId,
@@ -143,10 +148,14 @@ export function RecordFillDialog({
         price: field(data, "price"),
         session: paper ? paperSession : field(data, "session"),
         costs: field(data, "costs"),
+        repeats: repeats.answers,
       })
         .then((result) => {
           setPending(false);
-          if (result.status === "ok") {
+          if (result.status === "review") {
+            receive(result);
+          } else if (result.status === "ok") {
+            repeats.reset();
             setOpen(false);
             router.refresh();
           } else {
@@ -177,25 +186,34 @@ export function RecordFillDialog({
           setError(null);
           setDefaults(null);
           setCostsMissing(false);
+          repeats.reset();
         }
       }}
     >
       {!controlled && (
         <DialogTrigger render={<Button type="button" />}>{t.dashboard.recordFill}</DialogTrigger>
       )}
-      <DialogContent finalFocus={dialog.finalFocus}>
+      <DialogContent
+        finalFocus={dialog.finalFocus}
+        className={cn(
+          "max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto",
+          repeats.review && "sm:max-w-lg",
+        )}
+      >
         <DialogHeader>
-          <DialogTitle>{labels.title}</DialogTitle>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
+            {labels.title}
+          </DialogTitle>
         </DialogHeader>
         <form
           id="record-fill-form"
-          className="flex flex-col gap-4"
+          className="flex min-w-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
             submit(event.currentTarget);
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className={repeats.review ? "hidden" : "grid grid-cols-2 gap-3"}>
             <div className="flex flex-col gap-1">
               <Label htmlFor="fill-ticker">{labels.instrument}</Label>
               <Input
@@ -297,7 +315,7 @@ export function RecordFillDialog({
               />
             </div>
           </div>
-          {!paper && (
+          {!paper && !repeats.review && (
             <p id="fill-costs-hint" className="text-muted-foreground text-[12px]">
               {labels.costsHint}
             </p>
@@ -312,12 +330,14 @@ export function RecordFillDialog({
                 (priceRequired ? t.portfolios.priceRequiredHint : t.portfolios.paperFillHint)}
             </p>
           )}
+          <RecordRepeats state={repeats} mode="standalone" headingRef={headingRef} />
           {error && (
             <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
               {error}
             </p>
           )}
           <DialogFooter>
+            <RepeatsBackButton state={repeats} disabled={pending} />
             <Button type="submit" disabled={pending}>
               {labels.submit}
             </Button>

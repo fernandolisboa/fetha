@@ -382,6 +382,27 @@ const en = {
         rate_limited: "Too many changes in a short time. Try again in a moment.",
       },
     },
+    recordRepeats: {
+      title: (count: number) =>
+        count === 1
+          ? "1 fill seems to have come in the B3 spreadsheet already"
+          : `${String(count)} fills seem to have come in the B3 spreadsheet already`,
+      description: "Nothing has been recorded yet.",
+      helpOperation:
+        "Leave it checked if it is the same one: only one is kept, with the price, costs and operation you are recording. Uncheck if they are two: both are kept.",
+      helpTyped:
+        "Leave it checked if it is the same one: only one is kept, with the price and costs you typed. Uncheck if they are two: both are kept.",
+      helpGrouped:
+        "Leave it checked if it is the same one. Uncheck if they are two: both are kept.",
+      stored: "In the portfolio, from B3",
+      incoming: "What you are recording",
+      noteLead: "It is already in the",
+      noteOperation: (underlying: string, date: string) => `${underlying} operation of ${date}`,
+      noteStays:
+        " and stays there, unchanged: what you typed here will not be recorded. To add the costs, correct the operation.",
+      noteTakeOut: ". To use it here, take it out of there first. If they are two, uncheck.",
+      gone: "The portfolio changed and there is no similar fill anymore. Nothing was recorded: check and send again.",
+    },
     recordDialog: {
       title: "Record fill",
       instrument: "Instrument",
@@ -409,6 +430,8 @@ const en = {
       corporate_action:
         "A split, reverse split or bonus changed this operation's quantities, and the roll cannot close it. Record the orders in “Record fill”, with the quantities you traded. Then add the closing ones to this operation and group the opening ones into a new one. If a position is still left in this one, which is common with bonuses, confirm the remainder as “Expired worthless” at expiry.",
       fills_unavailable: "One of these fills already belongs to an operation.",
+      repeat_in_operation:
+        "One of these fills is already in another operation. Take it out of there first, or uncheck it if they are two.",
       operation_unavailable: "That operation is no longer open.",
       unknown_series: "An option series is unknown to the reference data.",
       mixed_underlyings: "The selected fills span more than one underlying.",
@@ -1147,6 +1170,26 @@ const ptBR = {
         rate_limited: "Muitas alterações em pouco tempo. Tente de novo em um instante.",
       },
     },
+    recordRepeats: {
+      title: (count: number) =>
+        count === 1
+          ? "1 execução parece já ter vindo da planilha da B3"
+          : `${String(count)} execuções parecem já ter vindo da planilha da B3`,
+      description: "Nada foi registrado ainda.",
+      helpOperation:
+        "Deixe marcado se for a mesma: fica só uma, com o preço, os custos e a operação que você está registrando. Desmarque se forem duas: as duas ficam.",
+      helpTyped:
+        "Deixe marcado se for a mesma: fica só uma, com o preço e os custos que você digitou. Desmarque se forem duas: as duas ficam.",
+      helpGrouped: "Deixe marcado se for a mesma. Desmarque se forem duas: as duas ficam.",
+      stored: "Na carteira, vinda da B3",
+      incoming: "Que você está registrando",
+      noteLead: "Já está na",
+      noteOperation: (underlying: string, date: string) => `operação ${underlying} de ${date}`,
+      noteStays:
+        " e continua lá, sem alteração: o que você digitou aqui não será registrado. Para incluir os custos, corrija a operação.",
+      noteTakeOut: ". Para usá-la aqui, tire-a de lá primeiro. Se forem duas, desmarque.",
+      gone: "A carteira mudou e não há mais execução parecida. Nada foi registrado: confira e envie de novo.",
+    },
     recordDialog: {
       title: "Registrar execução",
       instrument: "Ativo",
@@ -1175,6 +1218,8 @@ const ptBR = {
         "Um desdobramento, grupamento ou bonificação mudou as quantidades desta operação, e a rolagem não consegue fechá-la. Registre as ordens em “Registrar execução”, com as quantidades que você negociou. Depois adicione as de fechamento a esta operação e agrupe as de abertura em uma nova. Se ainda sobrar posição nesta, o que é comum em bonificações, confirme a sobra como “Venceu sem valor” no vencimento.",
       has_decisions: "Esta operação tem decisões no diário, por isso continua agrupada.",
       fills_unavailable: "Uma dessas execuções já pertence a uma operação.",
+      repeat_in_operation:
+        "Uma destas execuções já está em outra operação. Tire-a de lá primeiro ou desmarque, se forem duas.",
       operation_unavailable: "Essa operação não está mais aberta.",
       unknown_series: "Uma série de opção não está nos dados de referência.",
       mixed_underlyings: "As execuções selecionadas têm mais de um ativo-objeto.",

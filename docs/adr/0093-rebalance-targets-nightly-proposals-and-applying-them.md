@@ -176,6 +176,8 @@ refuses one already resolved (`not_found`), and resolves it with a conditional u
   costs actually obtained and the session; a quantity of 0 leaves a trade out. The fills are real
   manual fills, validated like any manual fill: a recorded trade with a blank cost is refused
   (ADR-0021, #552).
+  _Amended by ADR-0021 "recording by hand after the import" (#561): a trade the B3 import already
+  brought is asked about before anything is written._
 - **Ignorar**: resolves the proposal as `ignored`; nothing is written to the ledger.
 - **Not a journaled decision (v1).** Unlike a recorded decision (CLAUDE.md principle 4, the
   decision journal), resolving a rebalance proposal writes no `decisions` row. The proposal is the

@@ -23,7 +23,8 @@ import {
   seedPaperMarket,
   type PaperMarket,
 } from "@/db/test/paper-market";
-import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
+import { importedFill } from "@/db/test/imported-fill";
+import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
 import { user } from "@/modules/auth/schema";
 import { accessLog } from "@/modules/audit/schema";
 
@@ -591,6 +592,90 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
       }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect((await proposalRows(real.id))[0]?.status).toBe("open");
+  });
+});
+
+describe("Executei on a trade already imported (#561)", () => {
+  async function withImportedTrade(label: string) {
+    const market = await seedTwoTickers();
+    const owner = await signUp(label);
+    currentUser = owner;
+    const real = await realPortfolio(getDb(), owner);
+    const [, second] = market.sessions;
+    if (!second) throw new Error("test setup: sessions missing");
+    await new RebalanceProposalsRepository(getDb(), owner).record(real, {
+      session: second,
+      trigger: "calendar",
+      proposal: await buyProposal(market.first),
+    });
+    const [row] = await proposalRows(real.id);
+    if (!row) throw new Error("test setup: no proposal");
+    afterCloseOf(second);
+    const repository = await realLedger(getDb(), owner);
+    const { ids } = await repository.insertFills([
+      importedFill({
+        ticker: market.first,
+        side: "buy",
+        quantity: 50,
+        price: "30",
+        session: second,
+      }),
+    ]);
+    const input = {
+      proposalId: row.id,
+      session: second,
+      fills: [{ ticker: market.first, side: "buy", quantity: "50", price: "30,10", costs: "1,00" }],
+    };
+    const status = async () => (await proposalRows(real.id))[0]?.status;
+    return { market, real, second, repository, storedId: ids[0] ?? "", input, status };
+  }
+
+  it("writes nothing until answered, then keeps one trade and resolves the proposal", async () => {
+    const { real, repository, input, status } = await withImportedTrade("execute-repeat");
+
+    const first = await executeRebalanceProposalAction(input);
+    expect.soft(first.status).toBe("review");
+    expect(await repository.listFills()).toHaveLength(1);
+    if (first.status !== "review") return;
+    expect(await status()).toBe("open");
+
+    expect(
+      await executeRebalanceProposalAction({
+        ...input,
+        repeats: { basis: first.basis, different: [] },
+      }),
+    ).toEqual({ status: "ok", portfolioId: real.id });
+    expect(await repository.listFills()).toMatchObject([{ source: "manual", costsCentavos: 100 }]);
+    expect(await status()).toBe("executed");
+  });
+
+  it("leaves a grouped imported fill alone and still resolves the proposal", async () => {
+    const { market, second, repository, storedId, input, status } =
+      await withImportedTrade("execute-grouped");
+    await repository.group(null, [storedId], () => ({
+      ok: true,
+      state: {
+        underlying: market.first,
+        expiry: null,
+        openedAt: second,
+        status: "open",
+        closedAt: null,
+      },
+    }));
+    const before = await repository.listFills();
+
+    const first = await executeRebalanceProposalAction(input);
+    if (first.status !== "review") throw new Error(`expected a review, got ${first.status}`);
+    expect(
+      (
+        await executeRebalanceProposalAction({
+          ...input,
+          repeats: { basis: first.basis, different: [] },
+        })
+      ).status,
+    ).toBe("ok");
+    expect(await repository.listFills()).toEqual(before);
+    expect(await status()).toBe("executed");
   });
 });
 

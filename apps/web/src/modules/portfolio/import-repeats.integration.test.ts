@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { decimalStringSchema, sessionDateSchema, tickerSchema } from "@fetha/contracts";
 
 import { getDb, type Database } from "@/db/client";
+import { sheetOfPurchases } from "@/db/test/b3-sheet";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -82,40 +82,6 @@ function fixture(): File {
     [readFileSync(path.join(import.meta.dirname, "b3-import", "fixtures", "negociacao.xlsx"))],
     "negociacao.xlsx",
   );
-}
-
-// Stock purchases of PETR4 on 15/09/2026, as B3's "Negociação" sheet lists them.
-function sheetOfPurchases(...purchases: readonly [quantity: number, price: number][]): File {
-  const header = [
-    "Data do Negocio",
-    "Tipo de Movimentacao",
-    "Mercado",
-    "Instituicao",
-    "Codigo de Negociacao",
-    "Quantidade",
-    "Preco",
-  ];
-  const textCell = (value: string) => `<c t="inlineStr"><is><t>${value}</t></is></c>`;
-  const rows = [
-    header.map(textCell).join(""),
-    ...purchases.map(
-      ([quantity, price]) =>
-        ["15/09/2026", "Compra", "Mercado a Vista", "XP", "PETR4"].map(textCell).join("") +
-        `<c><v>${String(quantity)}</v></c><c><v>${String(price)}</v></c>`,
-    ),
-  ];
-  const bytes = zipSync({
-    "xl/workbook.xml": strToU8(
-      '<workbook><sheets><sheet name="a" r:id="rId1"/></sheets></workbook>',
-    ),
-    "xl/_rels/workbook.xml.rels": strToU8(
-      '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
-    ),
-    "xl/worksheets/sheet1.xml": strToU8(
-      `<worksheet><sheetData>${rows.map((row) => `<row>${row}</row>`).join("")}</sheetData></worksheet>`,
-    ),
-  });
-  return new File([new Uint8Array(bytes)], "negociacao.xlsx");
 }
 
 function purchase(quantity: number, overrides: Partial<NewFill> = {}): NewFill {
@@ -195,8 +161,8 @@ describe("importing a trade already typed by hand", () => {
     expect(asked.changed).toBe(false);
     expect(asked.repeats).toMatchObject([
       {
-        fills: [{ quantity: 100, price: "30.500000", costsCentavos: 490, date: "2026-09-15" }],
-        rows: [{ quantity: 100, price: "30.5" }],
+        stored: [{ quantity: 100, price: "30.500000", costsCentavos: 490, date: "2026-09-15" }],
+        incoming: [{ quantity: 100, price: "30.5" }],
       },
     ]);
     expect(await petr4(owner)).toHaveLength(1);
@@ -237,10 +203,10 @@ describe("importing a trade already typed by hand", () => {
   it("flags one typed fill the broker split into rows", async () => {
     const owner = await signIn("split-rows");
     await type(owner, purchase(100));
-    const file = sheetOfPurchases([60, 30.5], [40, 30.52]);
+    const file = sheetOfPurchases("PETR4", [60, 30.5], [40, 30.52]);
 
     const asked = await review(file);
-    expect(asked.repeats[0]?.rows).toHaveLength(2);
+    expect(asked.repeats[0]?.incoming).toHaveLength(2);
     expect(await imported(file, { basis: asked.basis })).toMatchObject({
       inserted: 0,
       matched: 2,
@@ -252,10 +218,10 @@ describe("importing a trade already typed by hand", () => {
   it("flags fills typed in parts that B3 consolidated into one row", async () => {
     const owner = await signIn("split-fills");
     await type(owner, purchase(60), purchase(40));
-    const file = sheetOfPurchases([100, 30.5]);
+    const file = sheetOfPurchases("PETR4", [100, 30.5]);
 
     const asked = await review(file);
-    expect(asked.repeats[0]?.fills).toHaveLength(2);
+    expect(asked.repeats[0]?.stored).toHaveLength(2);
     expect(await imported(file, { basis: asked.basis })).toMatchObject({
       inserted: 0,
       matched: 1,
@@ -382,7 +348,7 @@ describe("importing after deleting a fill", () => {
   it("leaves the rows of a deleted linked typed fill as deleted", async () => {
     const owner = await signIn("deleted-linked");
     const [typedId = ""] = await type(owner, purchase(100));
-    const file = sheetOfPurchases([60, 30.5], [40, 30.52]);
+    const file = sheetOfPurchases("PETR4", [60, 30.5], [40, 30.52]);
     await imported(file, { basis: (await review(file)).basis });
 
     expect(await removeFill(owner, typedId)).toEqual({ status: "ok" });
@@ -412,7 +378,7 @@ describe("importing after deleting a fill", () => {
   it("keeps a row linked while another typed fill still stands for it", async () => {
     const owner = await signIn("partly-deleted");
     const [first = ""] = await type(owner, purchase(60), purchase(40));
-    const file = sheetOfPurchases([100, 30.5]);
+    const file = sheetOfPurchases("PETR4", [100, 30.5]);
     await imported(file, { basis: (await review(file)).basis });
 
     await removeFill(owner, first);
@@ -487,7 +453,7 @@ describe("tenant isolation of the import", () => {
   it("does not let user B's typed fill or keys affect user A's import", async () => {
     const userB = await signIn("other");
     const [typedB = ""] = await type(userB, purchase(100));
-    const file = sheetOfPurchases([100, 30.5]);
+    const file = sheetOfPurchases("PETR4", [100, 30.5]);
     await imported(file, { basis: (await review(file)).basis });
     await removeFill(userB, typedB);
 
