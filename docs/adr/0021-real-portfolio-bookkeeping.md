@@ -378,10 +378,10 @@ be ungrouped, so a second typo would otherwise be stuck. An archived portfolio o
 
 ### Addendum (2026-12-30): a blank cost is not zero (#552)
 
-In the real portfolio, every path where the user enters a fill by hand (this form, a settlement
-confirmation, "Executei" on a plan or on a rebalance proposal, a roll, a correction) refuses a
-blank cost with `costs_required` and writes nothing: booking it as zero would inflate the result
-without saying so. "0" or "0,00" states that there was none. A settlement leg that expires
+In the real portfolio, every path where the user enters a fill by hand (the record-fill form, a
+settlement confirmation, "Executei" on a plan or on a rebalance proposal, a roll) refuses a blank
+cost with `costs_required` and writes nothing: booking it as zero would inflate the result without
+saying so. A correction refuses it too, as `invalid_input`. "0" or "0,00" states that there was none. A settlement leg that expires
 worthless and a rebalance trade left out (quantity 0) take no cost. Paper fills follow the default
 cost model instead (ADR-0085), and the B3 import still books zero, since its file carries no costs.
 
