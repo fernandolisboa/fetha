@@ -212,7 +212,7 @@ contracts`); a factor that does not evenly divide a particular fill's quantity (
    rebased backward to its `openedAt`, would therefore leave the holding on a stale, pre-split
    basis forever — fabricating a loss (a concrete case makes this precise: 100 @ 30
    pre-split plus 100 @ 15 post-split under a 2-for-1 split must read 300 shares at an average of
-   15, the real position today, not 150 @ 30). `normalizeFillsForHoldingsBasis` instead rebases
+   15, the real position today, not 150 @ 30). The portfolio edge instead rebased
    each `(ticker, expiry)` group's fills forward, straight to the mark date: quantity ÷ factor,
    price × factor, factor over `(fill.session, asOf]` — the per-fill formula is identical to an
    operation's own backward rebase, only the direction and the shared point (a target instead of
@@ -247,7 +247,7 @@ internal/propose-settlement.ts`), used by both `proposeSettlement` and `runBackt
    does not know its operation's underlying until `planOperation` itself resolves it.
 7. **Scoring a held operation is normalized too.** `realized-operation.ts`'s `realizedOperation`
    now takes `corporateActions` and routes every fill — held and later — through
-   `normalizeFillsForOperationBasis` before netting, the same seam every other path uses; a
+   the operation-basis conversion before netting, the same seam every other path used; a
    rebase it refuses is a new `RealizedOperationRefusal`, `corporate_action_normalization_skipped`,
    never a silently wrong score. Closes the gap this ADR previously disclosed as a known
    follow-up.
