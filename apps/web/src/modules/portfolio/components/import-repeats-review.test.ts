@@ -49,14 +49,12 @@ describe("the import's review step", () => {
     );
   });
 
-  it("shows what the portfolio holds and what the spreadsheet brings, split rows joined", () => {
-    const markup = review([split]);
-    expect(markup).toContain("Compra");
-    expect(markup).toContain("PETR4");
-    expect(markup).toContain("15/09/2026");
-    expect(markup).toContain("custos de R$ 4,90");
-    expect(markup).toContain("60 a 30,50 + 40 a 30,52");
-    expect(markup).toContain("O preço é diferente.");
+  it("shows what the portfolio holds and what the spreadsheet brings, one line per split row", () => {
+    const text = review([split]).replace(/<[^>]+>/g, "");
+    expect(text).toContain("Compra 100 PETR4 a 30,5015/09/2026 · custos de R$ 4,90");
+    expect(text).toContain("Compra 60 PETR4 a 30,5015/09/2026");
+    expect(text).toContain("Compra 40 PETR4 a 30,5215/09/2026");
+    expect(text).toContain("O preço é diferente.");
   });
 
   it("says nothing about the price when it is the same", () => {

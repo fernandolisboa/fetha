@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -173,7 +174,9 @@ export function ImportFillsDialog(dialog: ControlledDialogProps) {
           <DialogTitle ref={title} tabIndex={-1}>
             {t.dashboard.importDialog.title}
           </DialogTitle>
-          <DialogDescription>{t.dashboard.importDialog.description}</DialogDescription>
+          <DialogDescription className={review ? "sr-only" : undefined}>
+            {t.dashboard.importDialog.description}
+          </DialogDescription>
         </DialogHeader>
         <form
           ref={form}
@@ -235,9 +238,17 @@ export function ImportFillsDialog(dialog: ControlledDialogProps) {
                 {t.dashboard.importDialog.back}
               </Button>
             )}
-            <Button type="submit" disabled={pending}>
-              {t.dashboard.importDialog.submit}
-            </Button>
+            {/* Keyed: a reused node would turn into a submit button while the click that closes
+                the dialog is still being handled, and submit the form. */}
+            {outcome?.tone === "ok" ? (
+              <DialogClose key="done" render={<Button type="button" />}>
+                {t.dashboard.importDialog.done}
+              </DialogClose>
+            ) : (
+              <Button key="submit" type="submit" disabled={pending}>
+                {t.dashboard.importDialog.submit}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

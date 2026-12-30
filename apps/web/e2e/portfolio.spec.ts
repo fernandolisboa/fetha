@@ -288,9 +288,20 @@ test("a trade typed by hand is asked about on import and counted once", async ({
   await expect(importDialog.getByText(/5 execuções importadas, 0 já estavam/)).toBeVisible();
   await expect(importDialog.getByText(/1 linha confirmada como execução/)).toBeVisible();
 
-  await importDialog.getByRole("button", { name: "Importar", exact: true }).click();
+  await expect(
+    importDialog.getByText("Ignoradas: 1 linha de exercício (confirme-a na liquidação pendente)"),
+  ).toBeVisible();
+  await expect(
+    importDialog.getByRole("button", { name: "Importar", exact: true }),
+  ).not.toBeVisible();
+  await importDialog.getByRole("button", { name: "Concluir" }).click();
+  await expect(importDialog).not.toBeVisible();
+
+  await chooseFromPortfolioMenu(page, "Importar planilha da B3");
+  await importDialog.getByLabel("Planilha").setInputFiles(fixture);
+  await importDialog.getByRole("button", { name: "Importar" }).click();
   await expect(importDialog.getByText(/0 execuções importadas, 6 já estavam/)).toBeVisible();
-  await page.keyboard.press("Escape");
+  await importDialog.getByRole("button", { name: "Concluir" }).click();
 
   await expect(
     page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }),

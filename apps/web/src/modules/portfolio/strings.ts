@@ -303,13 +303,24 @@ const en = {
     importDialog: {
       title: "Import B3 spreadsheet",
       description:
-        "The Negotiation export (.xlsx) from B3's investor area. Rows already imported are skipped, and you are asked about one that looks like a fill recorded by hand.",
+        "The Negotiation export (.xlsx) from B3's investor area. What was already imported does not come in again, and Fetha asks first when a row looks like a fill you recorded by hand.",
       file: "Spreadsheet",
       submit: "Import",
       result: (inserted: number, already: number) =>
         `${String(inserted)} ${inserted === 1 ? "fill" : "fills"} imported, ${String(already)} already imported.`,
-      skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
-        `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
+      skipped: (exercise: number, unsupported: number, indexStockLeg: number) => {
+        const parts = [
+          exercise === 1
+            ? "1 exercise row (confirm it as a settlement)"
+            : exercise > 1 && `${String(exercise)} exercise rows (confirm them as settlements)`,
+          unsupported === 1
+            ? "1 row from another market"
+            : unsupported > 1 && `${String(unsupported)} rows from other markets`,
+          indexStockLeg > 0 &&
+            `${String(indexStockLeg)} market-index ${indexStockLeg === 1 ? "row" : "rows"} (a market index has no shares to hold)`,
+        ].filter(Boolean);
+        return `Skipped: ${parts.join(", ")}.`;
+      },
       reviewTitle: (count: number) =>
         count === 1
           ? "1 fill in the file looks like one already in the portfolio"
@@ -319,16 +330,17 @@ const en = {
           ? "It was recorded by hand. Nothing has been imported yet."
           : "They were recorded by hand. Nothing has been imported yet.",
       reviewHelp:
-        "Checked: the one already in the portfolio stays, with its costs and operation. Unchecked: both are kept.",
+        "Leave it checked if it is the same one: only the one already in the portfolio stays, with its costs and operation. Uncheck it if they are two: both stay.",
       reviewChanged: "The portfolio changed and the list was updated.",
       sameFill: "Same fill",
       sameFillOf: (position: number, ticker: string, date: string) =>
         `Same fill, item ${String(position)}: ${ticker} on ${date}`,
       inPortfolio: "In the portfolio",
       inFile: "In the spreadsheet",
-      fillAt: (quantity: string, price: string) => `${quantity} at ${price}`,
-      fillCosts: (costs: string) => `costs ${costs}`,
+      at: "at",
+      costs: "costs",
       priceDiffers: "The price is different.",
+      done: "Done",
       back: "Back",
       matched: (count: number) =>
         count === 1
@@ -1031,13 +1043,28 @@ const ptBR = {
     importDialog: {
       title: "Importar planilha da B3",
       description:
-        "O extrato de Negociação (.xlsx) da Área do Investidor da B3. Linhas já importadas são puladas; quando uma parece uma execução registrada à mão, o Fetha pergunta antes.",
+        "O extrato de Negociação (.xlsx) da Área do Investidor da B3. O que já foi importado não entra de novo, e o Fetha pergunta antes quando uma linha parece uma execução que você registrou à mão.",
       file: "Planilha",
       submit: "Importar",
       result: (inserted: number, already: number) =>
         `${String(inserted)} ${inserted === 1 ? "execução importada" : "execuções importadas"}, ${String(already)} já ${already === 1 ? "estava" : "estavam"} na carteira.`,
-      skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
-        `Ignoradas: ${String(exercise)} linhas de exercício (confirme-as na liquidação pendente), ${String(unsupported)} de outros mercados e ${String(indexStockLeg)} de índices de mercado (um índice não tem ações para ter em carteira).`,
+      skipped: (exercise: number, unsupported: number, indexStockLeg: number) => {
+        const parts = [
+          exercise === 1
+            ? "1 linha de exercício (confirme-a na liquidação pendente)"
+            : exercise > 1 &&
+              `${String(exercise)} linhas de exercício (confirme-as na liquidação pendente)`,
+          unsupported === 1
+            ? "1 linha de outro mercado"
+            : unsupported > 1 && `${String(unsupported)} linhas de outros mercados`,
+          indexStockLeg > 0 &&
+            `${String(indexStockLeg)} ${indexStockLeg === 1 ? "linha" : "linhas"} de índice de mercado (um índice não tem ações para ter em carteira)`,
+        ].filter((part) => part !== false);
+        const last = parts.pop() ?? "";
+        const list = parts.length > 0 ? `${parts.join(", ")} e ${last}` : last;
+        const total = exercise + unsupported + indexStockLeg;
+        return `${total === 1 ? "Ignorada" : "Ignoradas"}: ${list}.`;
+      },
       reviewTitle: (count: number) =>
         count === 1
           ? "1 execução do arquivo parece já estar na carteira"
@@ -1047,16 +1074,17 @@ const ptBR = {
           ? "Ela foi registrada à mão. Nada foi importado ainda."
           : "Elas foram registradas à mão. Nada foi importado ainda.",
       reviewHelp:
-        "Marcada: fica a que já está na carteira, com os custos e a operação dela. Desmarcada: as duas ficam.",
+        "Deixe marcado se for a mesma: fica só a que já está na carteira, com os custos e a operação dela. Desmarque se forem duas: as duas ficam.",
       reviewChanged: "A carteira mudou e a lista foi atualizada.",
       sameFill: "É a mesma execução",
       sameFillOf: (position: number, ticker: string, date: string) =>
         `É a mesma execução, item ${String(position)}: ${ticker} em ${date}`,
       inPortfolio: "Na carteira",
       inFile: "Na planilha",
-      fillAt: (quantity: string, price: string) => `${quantity} a ${price}`,
-      fillCosts: (costs: string) => `custos de ${costs}`,
+      at: "a",
+      costs: "custos de",
       priceDiffers: "O preço é diferente.",
+      done: "Concluir",
       back: "Voltar",
       matched: (count: number) =>
         count === 1

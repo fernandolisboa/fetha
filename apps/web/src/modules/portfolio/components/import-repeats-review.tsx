@@ -1,7 +1,7 @@
 "use client";
 
 import { Decimal } from "decimal.js";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { DecimalString } from "@fetha/contracts";
 
 import { Button } from "@/components/ui/button";
@@ -21,24 +21,36 @@ function exactPrice(price: DecimalString): string {
   return formatDecimal(price, Math.max(2, new Decimal(price).decimalPlaces()));
 }
 
-function FillLine({
+function TradeLine({
   side,
   quantity,
   ticker,
   price,
-  date,
-}: Pick<RepeatFill, "side" | "quantity" | "ticker" | "price" | "date">) {
+}: Pick<RepeatFill, "side" | "quantity" | "ticker" | "price">) {
   return (
     <>
       <span style={{ color: side === "buy" ? "var(--up)" : "var(--down)" }}>
         {side === "buy" ? fillLabels.buy : fillLabels.sell}
       </span>{" "}
       <span className="font-mono tabular-nums">{formatQuantity(quantity)}</span>{" "}
-      <span className="font-mono uppercase">{ticker}</span>{" "}
-      <span className="font-mono tabular-nums">
-        × {exactPrice(price)} · {formatSessionDate(date)}
-      </span>
+      <span className="font-mono uppercase">{ticker}</span> {labels.at}{" "}
+      <span className="font-mono tabular-nums">{exactPrice(price)}</span>
     </>
+  );
+}
+
+function TradeDate({ date }: Pick<RepeatFill, "date">) {
+  return (
+    <span className="font-mono whitespace-nowrap tabular-nums">{formatSessionDate(date)}</span>
+  );
+}
+
+function Side({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <p className="text-muted-foreground text-[11px] tracking-[0.06em] uppercase">{title}</p>
+      {children}
+    </div>
   );
 }
 
@@ -76,24 +88,41 @@ export function ImportRepeatsReview({
         {repeats.map((repeat, index) => {
           const [first] = repeat.fills;
           return (
-            <li key={repeat.id} className="flex flex-col gap-1 py-3 text-[12px]">
-              <p className="text-muted-foreground text-[11px] uppercase">{labels.inPortfolio}</p>
-              {repeat.fills.map((fill, position) => (
-                <p key={position}>
-                  <FillLine {...fill} />{" "}
-                  <span className="font-mono tabular-nums">
-                    · {labels.fillCosts(formatBRL(fill.costsCentavos))}
-                  </span>
-                </p>
-              ))}
-              <p className="text-muted-foreground text-[11px] uppercase">{labels.inFile}</p>
-              <p className="font-mono tabular-nums">
-                {repeat.rows
-                  .map((row) => labels.fillAt(formatQuantity(row.quantity), exactPrice(row.price)))
-                  .join(" + ")}
-              </p>
-              {priceDiffers(repeat) && <p>{labels.priceDiffers}</p>}
-              <label className="flex items-center gap-2 pt-1">
+            <li key={repeat.id} className="flex flex-col gap-3 py-3 text-[12px]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                <Side title={labels.inPortfolio}>
+                  {repeat.fills.map((fill, position) => (
+                    <div key={position}>
+                      <p>
+                        <TradeLine {...fill} />
+                      </p>
+                      <p className="text-muted-foreground">
+                        <TradeDate date={fill.date} /> · {labels.costs}{" "}
+                        <span className="font-mono whitespace-nowrap tabular-nums">
+                          {formatBRL(fill.costsCentavos)}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </Side>
+                <Side title={labels.inFile}>
+                  {first &&
+                    repeat.rows.map((row, position) => (
+                      <div key={position}>
+                        <p>
+                          <TradeLine {...first} quantity={row.quantity} price={row.price} />
+                        </p>
+                        <p className="text-muted-foreground">
+                          <TradeDate date={first.date} />
+                        </p>
+                      </div>
+                    ))}
+                  {priceDiffers(repeat) && (
+                    <p style={{ color: "var(--warning)" }}>{labels.priceDiffers}</p>
+                  )}
+                </Side>
+              </div>
+              <label className="flex items-center gap-2">
                 <Checkbox
                   aria-label={
                     first &&
@@ -141,7 +170,7 @@ export function DeletedRowsList({
                 }}
               />
               <span>
-                <FillLine {...row} />
+                <TradeLine {...row} /> · <TradeDate date={row.date} />
               </span>
             </label>
           </li>
