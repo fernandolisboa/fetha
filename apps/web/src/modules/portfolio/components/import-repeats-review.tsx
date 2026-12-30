@@ -58,26 +58,46 @@ function priceDiffers({ fills, rows }: ReviewRepeat): boolean {
   return rows.some((row) => fills.some((fill) => !new Decimal(row.price).equals(fill.price)));
 }
 
-export function ImportRepeatsReview({
+export interface RepeatsReviewLabels {
+  title: (count: number) => string;
+  description: (count: number) => string;
+  help: string;
+  storedSide: string;
+  incomingSide: string;
+}
+
+const importLabels: RepeatsReviewLabels = {
+  title: labels.reviewTitle,
+  description: labels.reviewDescription,
+  help: labels.reviewHelp,
+  storedSide: labels.inPortfolio,
+  incomingSide: labels.inFile,
+};
+
+export function ImportRepeatsReview<R extends ReviewRepeat>({
   repeats,
   different,
   changed,
   headingRef,
   onSameChange,
+  labels: texts = importLabels,
+  note,
 }: {
-  repeats: readonly ReviewRepeat[];
+  repeats: readonly R[];
   different: ReadonlySet<string>;
   changed: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   onSameChange: (id: string, same: boolean) => void;
+  labels?: RepeatsReviewLabels;
+  note?: (repeat: R) => ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <h3 ref={headingRef} tabIndex={-1} className="text-[13px] font-medium">
-        {labels.reviewTitle(repeats.length)}
+        {texts.title(repeats.length)}
       </h3>
       <p className="text-muted-foreground text-[12px]">
-        {labels.reviewDescription(repeats.length)} {labels.reviewHelp}
+        {texts.description(repeats.length)} {texts.help}
       </p>
       {changed && (
         <p role="status" className="text-[12px]" style={{ color: "var(--warning)" }}>
@@ -90,7 +110,7 @@ export function ImportRepeatsReview({
           return (
             <li key={repeat.id} className="flex flex-col gap-3 py-3 text-[12px]">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                <Side title={labels.inPortfolio}>
+                <Side title={texts.storedSide}>
                   {repeat.fills.map((fill, position) => (
                     <div key={position}>
                       <p>
@@ -105,7 +125,7 @@ export function ImportRepeatsReview({
                     </div>
                   ))}
                 </Side>
-                <Side title={labels.inFile}>
+                <Side title={texts.incomingSide}>
                   {first &&
                     repeat.rows.map((row, position) => (
                       <div key={position}>
@@ -135,6 +155,7 @@ export function ImportRepeatsReview({
                 />
                 {labels.sameFill}
               </label>
+              {note?.(repeat)}
             </li>
           );
         })}

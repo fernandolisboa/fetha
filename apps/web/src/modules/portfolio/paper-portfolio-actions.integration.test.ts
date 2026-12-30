@@ -680,7 +680,7 @@ describe("a paper roll (docs/adr/0085 'Paper fills')", () => {
       closingFills: [{ ticker: market.call, side: "buy", quantity: 100, price: "1,60", costs: "" }],
       openingFills: [{ ticker: nextCall, side: "sell", quantity: 100, price: "2,10", costs: "" }],
     });
-    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+    if (result.status !== "ok") throw new Error(`expected ok, got ${JSON.stringify(result)}`);
 
     const added = (await ledger.listFills()).filter((candidate) => candidate.id !== fill.id);
     const expected = (side: "buy" | "sell", price: string) =>

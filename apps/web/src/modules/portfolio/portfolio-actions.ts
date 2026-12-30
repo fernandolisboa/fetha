@@ -53,10 +53,13 @@ import {
 } from "./paper-entry";
 import { PortfolioRepository } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
+import type { RecordReview } from "./recorded-repeats";
+import { importKeySchema, NO_ANSWERS, repeatAnswersSchema } from "./repeat-answers";
 import { portfolioHref } from "./tab-links";
 import {
   corporateActionsByUnderlying,
   hasExpired,
+  insertRecordedFills,
   loadPortfolio,
   proposeSettlementFor,
   seriesByHolding,
@@ -77,8 +80,6 @@ function underlyingOfFill(fill: LedgerFill, series: SeriesByHolding): string | n
 
 // ADR-0021 item 7: a year of B3 trades is a few dozen kilobytes.
 const MAX_IMPORT_BYTES = 1024 * 1024;
-
-const importKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
 
 // A sheet holds at most 20,000 rows, so no answer list is longer.
 const importKeyListSchema = z
@@ -142,8 +143,11 @@ export type PortfolioActionResult =
         | "unpriced"
         | "not_paper_session"
         | "price_required"
-        | "costs_required";
+        | "costs_required"
+        | "repeat_in_operation";
     };
+
+export type RecordFillResult = PortfolioActionResult | ({ status: "review" } & RecordReview);
 
 async function optionExpiries(
   fills: readonly { ticker: string; session: SessionDate; assetClass: string }[],
@@ -251,12 +255,13 @@ const recordFillInputSchema = z.strictObject({
   price: z.string(),
   session: sessionDateSchema,
   costs: z.string(),
+  repeats: repeatAnswersSchema.optional(),
 });
 
 // A fill entered by hand (ADR-0021 item 8). In a paper portfolio (docs/adr/0085 "Paper fills")
 // the session is the latest closed one or today; a blank price defaults to the reference close
 // only while no newer session has opened, and blank costs to the cost model's at the fill's price.
-export async function recordFillAction(input: unknown): Promise<PortfolioActionResult> {
+export async function recordFillAction(input: unknown): Promise<RecordFillResult> {
   const parsed = recordFillInputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -349,7 +354,23 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
     if (!resolved.ok) {
       return { status: "error" as const, error: resolved.reason };
     }
-    await new PortfolioRepository(db, user, portfolio).insertFills([resolved.fill]);
+    const recorded = await db.transaction((tx) =>
+      insertRecordedFills(
+        db,
+        tx,
+        user,
+        portfolio,
+        [resolved.fill],
+        parsed.data.repeats ?? NO_ANSWERS,
+      ),
+    );
+    if (!recorded.ok) {
+      if (recorded.reason !== "review") {
+        return { status: "error" as const, error: recorded.reason };
+      }
+      await recordAccess("portfolio_read");
+      return { status: "review" as const, ...recorded.review };
+    }
     revalidatePortfolio();
     return { status: "ok" as const };
   });

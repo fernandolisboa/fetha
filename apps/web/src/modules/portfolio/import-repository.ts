@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 import { and, asc, eq, inArray, isNotNull, isNull, notExists } from "drizzle-orm";
 import {
   centavosSchema,
@@ -19,6 +17,7 @@ import { findRepeats, type Repeat, type RepeatTypedFill } from "./b3-import/impo
 import { lockPortfolio } from "./portfolio-lock";
 import { PortfolioRepository, type NewFill } from "./portfolio-repository";
 import type { PortfolioRef } from "./portfolios-repository";
+import { namesUnknownRepeat, repeatsDigest } from "./repeat-answers";
 import { fillImportLinks, fills, type FillSide } from "./schema";
 
 const CHUNK = 1000;
@@ -65,25 +64,22 @@ export type ImportOutcome =
 type TypedFill = RepeatTypedFill & { costsCentavos: Centavos };
 
 function fingerprint(repeats: readonly Repeat[], typed: ReadonlyMap<string, TypedFill>): string {
-  const content = [...repeats]
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map((repeat) => [
-      repeat.id,
-      repeat.rowKeys,
-      repeat.fillIds.map((id) => {
-        const fill = typed.get(id);
-        return [
-          id,
-          fill?.session,
-          fill?.side,
-          fill?.ticker,
-          fill?.quantity,
-          fill?.price,
-          fill?.costsCentavos,
-        ];
-      }),
-    ]);
-  return createHash("sha256").update(JSON.stringify(content)).digest("hex");
+  return repeatsDigest(
+    repeats,
+    (importKey) => importKey,
+    (id) => {
+      const fill = typed.get(id);
+      return [
+        id,
+        fill?.session,
+        fill?.side,
+        fill?.ticker,
+        fill?.quantity,
+        fill?.price,
+        fill?.costsCentavos,
+      ];
+    },
+  );
 }
 
 export class FillImportRepository extends UserScopedRepository {
@@ -120,10 +116,9 @@ export class FillImportRepository extends UserScopedRepository {
         };
       }
       const different = new Set(answers.different);
-      const ids = new Set(repeats.map((repeat) => repeat.id));
       // A stale review whose repeats are all gone has nothing left to answer about.
       const stale = answers.basis !== null && repeats.length === 0;
-      if (!stale && [...different].some((id) => !ids.has(id))) {
+      if (!stale && namesUnknownRepeat(answers.different, repeats)) {
         return { status: "invalid" };
       }
 

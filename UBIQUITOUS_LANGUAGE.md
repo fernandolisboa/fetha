@@ -754,7 +754,8 @@ _Avoid_: auto-exercise, expiry processing, liquidação (in code)
 Loading a user's executed trades from the "Negociação" spreadsheet exported by B3's investor
 area, which produces fills for any broker. Re-importing the same rows adds nothing, nor does a row
 whose fill the user deleted, unless asked back; a row that looks like a fill recorded by hand is
-asked about before anything is written. Exercise rows are skipped, since confirmed settlements are
+asked about before anything is written, and so is a fill recorded by hand that looks like an
+imported one. Exercise rows are skipped, since confirmed settlements are
 the one source of exercise fills (ADR-0021).
 Brokerage notes are a later import source.
 _Avoid_: sync, broker integration (there is none)

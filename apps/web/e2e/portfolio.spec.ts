@@ -316,6 +316,52 @@ test("a trade typed by hand is asked about on import and counted once", async ({
   ).toHaveCount(1);
 });
 
+test("a trade already imported is asked about when typed by hand and counted once", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  await page.goto("/carteira");
+
+  await page.getByRole("button", { name: "Importar planilha da B3" }).click();
+  const importDialog = page.getByRole("dialog");
+  await importDialog.getByLabel("Planilha").setInputFiles(fixture);
+  await importDialog.getByRole("button", { name: "Importar" }).click();
+  await importDialog.getByRole("button", { name: "Concluir" }).click();
+  await expect(importDialog).not.toBeVisible();
+
+  await page.getByRole("button", { name: "Registrar execução" }).click();
+  const record = page.getByRole("dialog");
+  await record.getByLabel("Ativo").fill("PETR4");
+  await record.getByLabel("Quantidade").fill("100");
+  await record.getByLabel("Preço").fill("30,50");
+  await record.getByLabel("Data").fill("2026-09-15");
+  await record.getByLabel("Custos (R$)").fill("4,90");
+  await record.getByRole("button", { name: "Registrar execução" }).click();
+
+  const heading = record.getByRole("heading", {
+    name: "1 execução parece já ter vindo da planilha da B3",
+  });
+  await expect(heading).toBeFocused();
+  await expect(record.getByLabel("Ativo")).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sideways = await record.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(sideways).toBe(0);
+
+  await record.getByRole("button", { name: "Voltar" }).click();
+  await expect(record.getByLabel("Ativo")).toHaveValue("PETR4");
+  await record.getByRole("button", { name: "Registrar execução" }).click();
+  await expect(heading).toBeFocused();
+  await record.getByRole("button", { name: "Registrar execução" }).click();
+  await expect(record).not.toBeVisible();
+
+  await expect(
+    page.getByRole("checkbox", { name: "Selecionar execução PETR4 15/09/2026" }),
+  ).toHaveCount(1);
+});
+
 test("a pending operation takes a fill, and a settlement dialog open before it is refused", async ({
   page,
   context,

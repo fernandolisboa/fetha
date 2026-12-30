@@ -22,6 +22,10 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
 import { formatQuantity } from "@/lib/format/quantity";
+import { cn } from "@/lib/utils";
+
+import { RecordRepeats, RepeatsBackButton } from "../../components/record-repeats";
+import { useRepeatsReview } from "../../components/use-repeats-review";
 
 import { buildRollProposalAction, recordRollAction, type RollActionError } from "../roll-actions";
 import type { RollOrder, RollProposal } from "../roll-proposal";
@@ -70,6 +74,7 @@ function errorLabel(error: RollActionError, ticker?: string): string {
     case "not_paper_session":
     case "rate_limited":
     case "costs_required":
+    case "repeat_in_operation":
       return errors[error];
   }
 }
@@ -193,6 +198,7 @@ export function RollDialog({
   const session = paperSession ?? chosenSession;
   const [error, setError] = useState<string | null>(null);
   const [costsMissing, setCostsMissing] = useState(false);
+  const { state: repeats, titleRef, headingRef } = useRepeatsReview();
 
   function updateOrder(key: string, patch: Partial<OrderEdit>) {
     setEdits((current) => ({
@@ -206,6 +212,7 @@ export function RollDialog({
     setError(null);
     setCostsMissing(false);
     setProposal(null);
+    repeats.reset();
     startTransition(() => {
       buildRollProposalAction({ portfolioId, operationId })
         .then((result) => {
@@ -243,10 +250,14 @@ export function RollDialog({
         session,
         closingFills: proposal.orders.filter((order) => order.action === "close").map(toInput),
         openingFills: proposal.orders.filter((order) => order.action === "open").map(toInput),
+        repeats: repeats.answers,
       })
         .then((result) => {
           setPending(false);
-          if (result.status === "ok") {
+          if (result.status === "review") {
+            repeats.receive(result);
+          } else if (result.status === "ok") {
+            repeats.reset();
             setOpen(false);
             router.refresh();
           } else {
@@ -275,12 +286,14 @@ export function RollDialog({
       <DialogTrigger render={<Button type="button" size="sm" variant="outline" />}>
         {t.roll.action}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle ref={titleRef} tabIndex={-1}>
             {labels.title} <span className="font-mono uppercase">{underlying}</span>
           </DialogTitle>
-          <DialogDescription>{labels.subtitle(underlying)}</DialogDescription>
+          <DialogDescription className={repeats.review ? "sr-only" : undefined}>
+            {labels.subtitle(underlying)}
+          </DialogDescription>
         </DialogHeader>
 
         {loading && <p className="text-muted-foreground text-[13px]">{labels.building}</p>}
@@ -290,8 +303,10 @@ export function RollDialog({
           </p>
         )}
 
+        <RecordRepeats state={repeats} mode="operation" headingRef={headingRef} />
+
         {proposal && (
-          <div className="flex flex-col gap-4">
+          <div className={cn("flex flex-col gap-4", repeats.review && "hidden")}>
             <div className="flex flex-col gap-1">
               <Label htmlFor="roll-session">{labels.session}</Label>
               {paperSession ? (
@@ -358,6 +373,7 @@ export function RollDialog({
 
         {proposal && (
           <DialogFooter>
+            <RepeatsBackButton state={repeats} disabled={pending} />
             <Button type="button" disabled={pending} onClick={confirm}>
               {labels.confirm}
             </Button>

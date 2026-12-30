@@ -21,6 +21,7 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
+import { recordAccess } from "@/modules/audit";
 import { tradingSessionForDate } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
@@ -33,6 +34,8 @@ import { parsePriceInput } from "../parse-price";
 import { entrySourceFor, isBlankAmount, type EntrySource } from "../fill-validation";
 import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
 import { PortfoliosRepository } from "../portfolios-repository";
+import type { RecordReview } from "../recorded-repeats";
+import { NO_ANSWERS, repeatAnswersSchema } from "../repeat-answers";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
 import { corporateActionsByUnderlying, seriesByHolding } from "../portfolio-service";
 
@@ -55,6 +58,7 @@ export type RollActionError =
   | "not_a_session"
   | "not_paper_session"
   | "costs_required"
+  | "repeat_in_operation"
   | "rate_limited";
 
 export type BuildRollProposalResult =
@@ -209,10 +213,13 @@ const recordRollInputSchema = z.strictObject({
   session: sessionDateSchema,
   closingFills: z.array(rollFillInputSchema).max(8),
   openingFills: z.array(rollFillInputSchema).max(8),
+  repeats: repeatAnswersSchema.optional(),
 });
 
 export type RecordRollResult =
-  { status: "ok"; newOperationId: string } | { status: "error"; error: RollActionError };
+  | { status: "ok"; newOperationId: string }
+  | ({ status: "review" } & RecordReview)
+  | { status: "error"; error: RollActionError };
 
 function orderKey(order: { ticker: Ticker; side: Side; quantity: number }): string {
   return `${order.ticker}:${order.side}:${String(order.quantity)}`;
@@ -386,9 +393,20 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       opening.fills,
       parsed.data.session,
       plan,
+      parsed.data.repeats ?? NO_ANSWERS,
     );
 
     if (!result.ok) {
+      if (result.reason === "review") {
+        await recordAccess("portfolio_read");
+        return { status: "review" as const, ...result.review };
+      }
+      if (result.reason === "repeat_in_operation") {
+        return { status: "error" as const, error: result.reason };
+      }
+      if (result.reason === "invalid_input") {
+        return { status: "error" as const, error: "invalid" as const };
+      }
       if (result.reason === "not_found") {
         return { status: "error" as const, error: "not_found" as const };
       }

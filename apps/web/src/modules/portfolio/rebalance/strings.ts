@@ -72,6 +72,8 @@ const en = {
       unknown_instrument: "One of the tickers is not in the reference data.",
       index_stock_leg: "An index cannot be traded as a share.",
       fills_unavailable: "Record at least one trade.",
+      repeat_in_operation:
+        "One of these fills is already in another operation. Take it out of there first, or uncheck it if they are two.",
       stale:
         "The portfolio changed since this proposal: it now sells shares it no longer has or buys more than the cash covers. Ignore it and use “Calculate now” on the Portfolio's “Target portfolio” tab.",
       unavailable: "Could not complete this now. Try again.",
@@ -253,6 +255,8 @@ const ptBR = {
       unknown_instrument: "Um dos ativos não está nos dados de referência.",
       index_stock_leg: "Um índice não pode ser negociado como ação.",
       fills_unavailable: "Registre pelo menos uma negociação.",
+      repeat_in_operation:
+        "Uma destas execuções já está em outra operação. Tire-a de lá primeiro ou desmarque, se forem duas.",
       stale:
         "A carteira mudou desde esta proposta: ela venderia ações que você não tem mais ou compraria além do caixa. Ignore-a e use “Calcular agora” na aba “Carteira-alvo” da Carteira.",
       unavailable: "Não foi possível concluir agora. Tente de novo.",
