@@ -1334,8 +1334,9 @@ terms/privacy acceptance or `REGISTRATION_MODE` (ADR-0018). pt-BR: "link mágico
 _Avoid_: passwordless login, one-time login link
 
 **Access log**:
-The per-user record of each read or export of that user's portfolio and decision data: when,
-which event, from which IP address and device. Kept 180 days and shown under Configurações
+The per-user record of each read or export of that user's portfolio, decision and forex-idea data,
+and of the owner's manual data collections and corporate actions: when, which event, from which IP
+address and device. Kept 180 days and shown under Configurações
 (ADR-0027). pt-BR: "registro de acesso".
 _Avoid_: audit trail (in copy), activity feed, history
 
