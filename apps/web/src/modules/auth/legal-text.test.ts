@@ -26,9 +26,15 @@ function fullText(language: keyof typeof legalText): string {
 // Where the privacy policy names what each user-scoped table holds. A new table with a `user_id`
 // fails the test below until the policy names it, or the entry says which text already does.
 const policyPhraseByTable: Record<string, { en: string; ptBR: string }> = {
-  access_log: { en: "Access log: each opening", ptBR: "Registro de acesso: cada abertura" },
+  access_log: {
+    en: "Access log: each time Fetha reads",
+    ptBR: "Registro de acesso: cada vez que o Fetha lê",
+  },
   account: { en: "the password you create", ptBR: "a senha que você cria" },
-  ai_settings: { en: "your own Anthropic API key", ptBR: "chave de API da Anthropic" },
+  ai_settings: {
+    en: "Your keys, all optional: your own Anthropic API key",
+    ptBR: "Suas chaves, todas opcionais: sua própria chave de API da Anthropic",
+  },
   analysis_requests: {
     en: "the AI analyses you request",
     ptBR: "as análises por IA que você pedir",
@@ -77,7 +83,10 @@ const policyPhraseByTable: Record<string, { en: string; ptBR: string }> = {
     en: "Fetha's opinions on your forex ideas",
     ptBR: "as opiniões do Fetha sobre as suas ideias de forex",
   },
-  forex_ideas: { en: "and your forex ideas", ptBR: "e as suas ideias de forex" },
+  forex_ideas: {
+    en: "and your forex ideas",
+    ptBR: "pontuações de decisões e as suas ideias de forex",
+  },
   forex_instrument_specs: {
     en: "the prices and trading conditions fetched",
     ptBR: "as cotações e as condições de negociação",
@@ -120,10 +129,10 @@ const policyPhraseByTable: Record<string, { en: string; ptBR: string }> = {
   risk_profiles: { en: "your risk profile", ptBR: "seu perfil de risco" },
   session: { en: "Sessions: when you signed in", ptBR: "Sessões: quando você entrou" },
   signal_reevaluations: {
-    en: "signals and their re-evaluations",
-    ptBR: "sinais e as reavaliações deles",
+    en: "signals, their re-evaluations",
+    ptBR: "sinais, as reavaliações deles",
   },
-  signals: { en: "signals and their re-evaluations", ptBR: "sinais e as reavaliações deles" },
+  signals: { en: "signals, their re-evaluations", ptBR: "sinais, as reavaliações deles" },
   strategies: { en: "your strategies and their versions", ptBR: "suas estratégias e versões" },
   suggestion_researches: { en: "the researches you ask for", ptBR: "as pesquisas que você pedir" },
   suggestion_sightings: { en: "Suggestions you have seen", ptBR: "Sugestões que você já viu" },
@@ -217,12 +226,16 @@ describe("legal text", () => {
     expect(ptBR).toContain("Uma sugestão ou uma análise pode estar errada");
     expect(ptBR).toContain("não envia nem automatiza ordens");
     expect(ptBR).toContain("toda ordem que você enviar à sua corretora");
-    expect(ptBR).not.toMatch(/não é recomendação|recomendação de investimento|[Rr]esolução CVM/);
+    expect(ptBR).not.toMatch(
+      /não é recomendação|recomendação de investimento|valores mobiliários|(normas da|[Rr]esolução) CVM/,
+    );
 
     const en = fullText("en");
     expect(en).toContain("Fetha suggests operations");
     expect(en).toContain("does not place or automate orders");
-    expect(en).not.toMatch(/not a recommendation|investment advice|CVM Resolution/);
+    expect(en).not.toMatch(
+      /not a recommendation|investment advice|securities analysis|CVM (rules|regulations|Resolution)/,
+    );
   });
 
   it("gives a private email as the data-request contact", () => {
