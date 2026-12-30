@@ -1,4 +1,5 @@
 import {
+  curveRevision,
   isEmptyPortfolio,
   PortfolioDashboard,
   PortfolioSummary,
@@ -52,10 +53,7 @@ export async function PositionsTab({
     <>
       <PortfolioSummary model={model} />
       {paper && (
-        <EquityCurvePanel
-          portfolioId={model.portfolio.id}
-          revision={`${String(model.fills.length)}:${model.fills.at(-1)?.id ?? ""}`}
-        />
+        <EquityCurvePanel portfolioId={model.portfolio.id} revision={curveRevision(model)} />
       )}
       <PortfolioDashboard
         model={model}

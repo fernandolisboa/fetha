@@ -65,6 +65,7 @@ function errorLabel(error: RollActionError, ticker?: string): string {
     case "strike_width_changed":
     case "unpriceable":
     case "conflict":
+    case "corporate_action":
     case "not_a_session":
     case "not_paper_session":
     case "rate_limited":
@@ -355,11 +356,13 @@ export function RollDialog({
           </div>
         )}
 
-        <DialogFooter>
-          <Button type="button" disabled={!proposal || pending} onClick={confirm}>
-            {labels.confirm}
-          </Button>
-        </DialogFooter>
+        {proposal && (
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={confirm}>
+              {labels.confirm}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

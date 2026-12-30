@@ -26,6 +26,7 @@ import { getStructures } from "@/modules/strategies";
 
 import type { BuilderChain } from "./builder/types";
 import { priceOperationLegs } from "./engine-client";
+import { idSchema } from "./id-schema";
 import { OperationsRepository } from "./operations-repository";
 import { priceOperationNow } from "./price-now";
 import { countLiveOpenOperations } from "./portfolio-service";
@@ -60,6 +61,7 @@ export type LoadChainActionResult =
 const CHAIN_RATE_LIMIT = { windowSeconds: 10, max: 20 };
 const PRICE_RATE_LIMIT = { windowSeconds: 10, max: 30 };
 const SAVE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
+const HIDE_RATE_LIMIT = { windowSeconds: 60, max: 60 };
 
 async function currentRiskProfile() {
   const repository = await forCurrentUser(getDb(), RiskProfileRepository);
@@ -247,5 +249,36 @@ export async function saveOperationAction(input: {
 
     revalidatePath("/carteira");
     return { status: "ok", operationId: saved.id, pricing };
+  });
+}
+
+export type HideOperationActionResult =
+  { status: "ok" } | { status: "error"; error: "invalid" | "not_found" | "rate_limited" };
+
+const hideInputSchema = z.strictObject({ id: idSchema });
+
+export async function hideOperationAction(input: unknown): Promise<HideOperationActionResult> {
+  const parsed = hideInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", error: "invalid" };
+  }
+
+  return withAuthenticatedAction(async () => {
+    const user = await requireUser();
+    try {
+      await enforceAccountRateLimit(getDb(), user.email, "operations/hide", HIDE_RATE_LIMIT);
+    } catch (error) {
+      if (error instanceof AccountRateLimitExceededError) {
+        return { status: "error", error: "rate_limited" };
+      }
+      throw error;
+    }
+
+    const repository = await forCurrentUser(getDb(), OperationsRepository);
+    if (!(await repository.hide(parsed.data.id))) {
+      return { status: "error", error: "not_found" };
+    }
+    revalidatePath("/carteira");
+    return { status: "ok" };
   });
 }

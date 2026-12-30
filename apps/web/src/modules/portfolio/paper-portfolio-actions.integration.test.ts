@@ -14,7 +14,7 @@ import {
   seedPaperMarket,
   type PaperMarket,
 } from "@/db/test/paper-market";
-import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
+import { paperPortfolio, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import { accessLog } from "@/modules/audit/schema";
 import {
   candles,
@@ -333,6 +333,7 @@ describe("settling one paper operation (docs/adr/0085 'Settlement')", () => {
       await confirmSettlementAction({
         portfolioId: paper.id,
         operationId: operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, operation.id),
         choices: [
           {
             ticker: market.call,
@@ -740,6 +741,7 @@ describe("an archived paper portfolio is read-only (docs/adr/0085 'Rename, archi
       await confirmSettlementAction({
         portfolioId: paper.id,
         operationId: operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, operation.id),
         choices: [],
       }),
     ).toEqual(notFound);
@@ -816,6 +818,7 @@ describe("paper portfolio isolation", () => {
       await confirmSettlementAction({
         portfolioId: aPaper.id,
         operationId: aOperation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, aOperation.id),
         choices: [],
       }),
     ).toEqual(notFound);

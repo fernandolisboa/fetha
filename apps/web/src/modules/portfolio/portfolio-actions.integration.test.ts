@@ -4,7 +4,7 @@ import path from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { realLedger, realPortfolio } from "@/db/test/portfolio";
+import { realLedger, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -427,6 +427,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       confirmSettlementAction({
         portfolioId: await realId(),
         operationId: operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, operation.id),
         choices: [
           {
             ticker: market.call,
@@ -625,6 +626,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [
           {
             ticker: market.call,
@@ -641,6 +643,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [
           {
             ticker: market.call,
@@ -657,6 +660,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [
           {
             ticker: market.call,
@@ -668,7 +672,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
           },
         ],
       }),
-    ).toEqual({ status: "error", error: "not_found" });
+    ).toEqual({ status: "error", error: "conflict" });
 
     const settled = await loadPortfolio(
       getDb(),
@@ -707,6 +711,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: worthless.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, worthless.operation.id),
         choices: [
           {
             ticker: market.otherCall,
@@ -854,6 +859,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [
           {
             ticker: optionTicker,
@@ -870,6 +876,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       await confirmSettlementAction({
         portfolioId: await realId(),
         operationId: pending.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending.operation.id),
         choices: [
           {
             ticker: optionTicker,

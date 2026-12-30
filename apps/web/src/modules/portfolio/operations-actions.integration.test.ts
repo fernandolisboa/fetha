@@ -5,7 +5,7 @@ import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import type { ContemplatedLeg } from "@fetha/contracts";
 import type { OperationPricing, Result } from "@fetha/engine";
 
-import { quantitySchema, tickerSchema } from "@fetha/contracts";
+import { centavosSchema, quantitySchema, tickerSchema } from "@fetha/contracts";
 import { getDb } from "@/db/client";
 import { user } from "@/modules/auth/schema";
 import { structures } from "@/modules/strategies/schema";
@@ -119,7 +119,8 @@ vi.mock("./engine-client", () => ({
     Promise.resolve({ ok: true, value: unpriceableFairValueOnly() }),
 }));
 
-const { loadChainAction, saveOperationAction } = await import("./operations-actions");
+const { hideOperationAction, loadChainAction, saveOperationAction } =
+  await import("./operations-actions");
 const { OperationsRepository } = await import("./operations-repository");
 
 function uniqueEmail(label: string): string {
@@ -256,5 +257,56 @@ describe("loadChainAction", () => {
     createdEmails.push(otherEmail);
     currentUser = await insertBareUser(otherEmail);
     expect((await loadChainAction("PETR4")).status).toBe("ok");
+  });
+});
+
+describe("hideOperationAction (#555)", () => {
+  async function saved() {
+    await ensureStockStructure();
+    const email = uniqueEmail("hide");
+    createdEmails.push(email);
+    const owner = await insertBareUser(email);
+    const repository = new OperationsRepository(getDb(), owner);
+    const { id } = await repository.save({
+      structureId: "stock",
+      underlying: "PETR4",
+      legs: [
+        {
+          role: "stock",
+          side: "buy",
+          ticker: tickerSchema.parse("PETR4"),
+          quantity: quantitySchema.parse(100),
+        },
+      ],
+      session: "2026-09-10",
+      netPremiumCentavos: centavosSchema.parse(300_000),
+      maxLossCentavos: null,
+      maxGainCentavos: null,
+      breachedLimits: [],
+    });
+    return { owner, repository, id };
+  }
+
+  it("takes the owner's operation out of the list", async () => {
+    const { owner, repository, id } = await saved();
+    currentUser = owner;
+
+    expect(await hideOperationAction({ id })).toEqual({ status: "ok" });
+    expect(await repository.listMine()).toEqual([]);
+  });
+
+  it("answers not found to another user and leaves the list alone", async () => {
+    const { repository, id } = await saved();
+    const email = uniqueEmail("hide-intruder");
+    createdEmails.push(email);
+    currentUser = await insertBareUser(email);
+
+    expect(await hideOperationAction({ id })).toEqual({ status: "error", error: "not_found" });
+    expect(await repository.listMine()).toHaveLength(1);
+  });
+
+  it("refuses a malformed input and a missing session", async () => {
+    expect(await hideOperationAction({ id: "" })).toEqual({ status: "error", error: "invalid" });
+    await expect(hideOperationAction({ id: "x" })).rejects.toThrow();
   });
 });

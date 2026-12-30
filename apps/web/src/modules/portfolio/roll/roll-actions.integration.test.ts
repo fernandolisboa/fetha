@@ -1,3 +1,4 @@
+import { decimalStringSchema, tickerSchema } from "@fetha/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clockAfterCloseOf } from "@/db/test/backdated-market";
@@ -7,13 +8,16 @@ import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 
 import { getDb } from "@/db/client";
+import { nowInstant } from "@/lib/instant";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { user } from "@/modules/auth/schema";
 import { cotahistStockRowSchema } from "@/modules/market-data/adapters/cotahist/schema";
 import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-repository";
+import { upsertCorporateActionFactor } from "@/modules/market-data/repositories/corporate-action-repository";
 import { ensureMonthlyPartition } from "@/modules/market-data/repositories/partitions";
 import {
   candles,
+  corporateActionFactors,
   optionDailyPrices,
   optionSeries,
   tradingSessions,
@@ -52,7 +56,9 @@ vi.mock("@/modules/audit", async () => {
 });
 
 const { buildRollProposalAction, recordRollAction } = await import("./roll-actions");
-const { recordFillAction, groupFillsAction } = await import("../portfolio-actions");
+const { recordFillAction, groupFillsAction, confirmSettlementAction } =
+  await import("../portfolio-actions");
+const { loadPortfolio } = await import("../portfolio-service");
 
 function businessDays(startIso: string, count: number): string[] {
   const days: string[] = [];
@@ -229,8 +235,19 @@ afterEach(async () => {
     await db.delete(optionDailyPrices).where(like(optionDailyPrices.ticker, `${underlying}%`));
     await db.delete(optionSeries).where(eq(optionSeries.underlying, underlying));
     await db.delete(candles).where(eq(candles.ticker, underlying));
+    await db.delete(corporateActionFactors).where(eq(corporateActionFactors.ticker, underlying));
   }
 });
+
+async function recordFactor(market: Market, factor: string): Promise<void> {
+  const exDate = SESSIONS[1] ?? "";
+  await upsertCorporateActionFactor(getDb(), {
+    ticker: tickerSchema.parse(market.underlying),
+    exDate,
+    asOf: new Date(`${exDate}T13:00:00.000Z`),
+    factor: decimalStringSchema.parse(factor),
+  });
+}
 
 async function signIn(label: string): Promise<CurrentUser> {
   const email = `fetha-roll-actions-${label}-${crypto.randomUUID()}@example.com`;
@@ -646,6 +663,215 @@ describe("recordRollAction", () => {
     const ledger = await realLedger(getDb(), owner);
     return { result, ledger, operationId };
   }
+
+  async function adjustedAfterProposal(label: string, factor: string) {
+    const market = await seedMarket();
+    const owner = await signIn(label);
+    const operationId = await openShortCall(market);
+    const portfolioId = await realId();
+    const proposal = await buildRollProposalAction({ portfolioId, operationId });
+    if (proposal.status !== "ok") throw new Error(`fixture setup failed: ${proposal.error}`);
+    await recordFactor(market, factor);
+    const toInput = (order: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: order.ticker,
+      side: order.side,
+      quantity: order.quantity,
+      price: "1,00",
+      costs: "0,00",
+    });
+    const result = await recordRollAction({
+      portfolioId,
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    });
+    const ledger = await realLedger(getDb(), owner);
+    return { market, owner, operationId, portfolioId, ledger, result };
+  }
+
+  async function sourceRow(owner: CurrentUser, operationId: string) {
+    const db = getDb();
+    const portfolio = await realPortfolio(db, owner);
+    const model = await loadPortfolio(db, owner, portfolio, nowInstant());
+    const row = model.operations.find((entry) => entry.operation.id === operationId);
+    if (!row) throw new Error("fixture setup failed");
+    const pending = model.pendingSettlements.find((entry) => entry.operation.id === operationId);
+    return { row, pending };
+  }
+
+  // The refusal's own message: record what was traded, add the closing order, group the opening one.
+  async function followTheRemedy(
+    at: Awaited<ReturnType<typeof adjustedAfterProposal>>,
+    quantity: string,
+  ) {
+    const { market, portfolioId, operationId, ledger } = at;
+    for (const [ticker, side, price] of [
+      [market.currentTicker, "buy", "0,50"],
+      [market.nextTicker, "sell", "1,00"],
+    ] as const) {
+      const order = { portfolioId, ticker, side, quantity, price, costs: "0,00" };
+      expect(await recordFillAction({ ...order, session: EXECUTION_SESSION })).toEqual({
+        status: "ok",
+      });
+    }
+    const loose = (await ledger.listFills()).filter((fill) => fill.operationId === null);
+    const idsOf = (ticker: string) =>
+      loose.filter((fill) => fill.ticker === ticker).map((fill) => fill.id);
+    expect(
+      await groupFillsAction({ portfolioId, fillIds: idsOf(market.currentTicker), operationId }),
+    ).toEqual({ status: "ok" });
+    expect(
+      await groupFillsAction({
+        portfolioId,
+        fillIds: idsOf(market.nextTicker),
+        operationId: null,
+      }),
+    ).toEqual({ status: "ok" });
+  }
+
+  it.each([
+    { label: "record-bonus-unproven", factor: "0.97087379" },
+    { label: "record-split-exact", factor: "0.500000" },
+  ])("says a corporate action refused the roll (factor $factor)", async ({ label, factor }) => {
+    const { result, ledger, operationId } = await adjustedAfterProposal(label, factor);
+
+    expect(result).toEqual({ status: "error", error: "corporate_action" });
+    expect(await ledger.listFills()).toHaveLength(1);
+    expect(await ledger.listOperations()).toEqual([
+      expect.objectContaining({ id: operationId, status: "open" }),
+    ]);
+  });
+
+  it("closes the operation by the remedy after an exact 2:1 split", async () => {
+    const at = await adjustedAfterProposal("remedy-split", "0.500000");
+    await followTheRemedy(at, "200");
+
+    const { row } = await sourceRow(at.owner, at.operationId);
+    expect(row.operation).toMatchObject({ status: "closed", closedAt: EXECUTION_SESSION });
+    // Sold 100 at 2,00 and bought back 200 at 0,50.
+    expect(row.realized).toEqual({ kind: "realized", value: 10_000 });
+  });
+
+  it.each([
+    { label: "remedy-bonus-otm", close: "29.000000", proposed: "expired_worthless" },
+    { label: "remedy-bonus-itm", close: "35.000000", proposed: "exercised" },
+  ])(
+    "leaves a remainder after a bonus, settled as worthless with the underlying at $close",
+    async ({ label, close, proposed }) => {
+      const at = await adjustedAfterProposal(label, "0.97087379");
+      await followTheRemedy(at, "103");
+      const { market, owner, operationId, portfolioId } = at;
+
+      const left = await sourceRow(owner, operationId);
+      expect(left.row.operation.status).toBe("open");
+      expect(left.row.realized).toBeNull();
+      expect(left.row.state?.legs).toEqual([
+        expect.objectContaining({ ticker: market.currentTicker, side: "buy", quantity: 3 }),
+      ]);
+
+      await upsertDailyCandles(
+        getDb(),
+        CURRENT_EXPIRY,
+        new Date(`${CURRENT_EXPIRY}T20:00:00.000Z`),
+        [
+          cotahistStockRowSchema.parse({
+            kind: "stock",
+            session: CURRENT_EXPIRY,
+            ticker: market.underlying,
+            open: close,
+            high: close,
+            low: close,
+            average: close,
+            close,
+            trades: 100,
+            tradedQuantity: 10000,
+          }),
+        ],
+      );
+      clockAfterCloseOf(CURRENT_EXPIRY);
+      const { pending } = await sourceRow(owner, operationId);
+      expect(pending?.proposal?.legs.map((leg) => leg.outcome)).toEqual([proposed]);
+
+      expect(
+        await confirmSettlementAction({
+          portfolioId,
+          operationId,
+          basis: pending?.basis,
+          choices: [
+            {
+              ticker: market.currentTicker,
+              outcome: "expired_worthless",
+              price: "30,00",
+              costs: "",
+              quantity: 3,
+              cashSettlementValue: null,
+            },
+          ],
+        }),
+      ).toEqual({ status: "ok" });
+
+      const { row } = await sourceRow(owner, operationId);
+      expect(row.operation).toMatchObject({ status: "expired", closedAt: CURRENT_EXPIRY });
+      // Sold 100 at 2,00 and bought back 103 at 0,50: the cash that actually moved.
+      expect(row.realized).toEqual({ kind: "realized", value: 14_850 });
+    },
+  );
+
+  it("proposes and records a covered call whose stock came before a bonus and call after it", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("covered-after-bonus");
+    const portfolioId = await realId();
+    const order = { portfolioId, quantity: "100", costs: "0,00" };
+    for (const fill of [
+      { ticker: market.underlying, side: "buy", price: "30,00", session: OPENED_SESSION },
+      { ticker: market.currentTicker, side: "sell", price: "2,00", session: ANCHOR_SESSION },
+    ] as const) {
+      expect(await recordFillAction({ ...order, ...fill })).toEqual({ status: "ok" });
+    }
+    const ledger = await realLedger(getDb(), owner);
+    const fillIds = (await ledger.listFills()).map((fill) => fill.id);
+    expect(await groupFillsAction({ portfolioId, fillIds, operationId: null })).toEqual({
+      status: "ok",
+    });
+    const [source] = await ledger.listOperations();
+    const operationId = source?.id ?? "";
+    await recordFactor(market, "0.97087379");
+
+    const proposal = await buildRollProposalAction({ portfolioId, operationId });
+    if (proposal.status !== "ok") throw new Error(`expected a proposal, got ${proposal.error}`);
+    const toInput = (entry: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: entry.ticker,
+      side: entry.side,
+      quantity: entry.quantity,
+      price: "1,00",
+      costs: "0,00",
+    });
+    const result = await recordRollAction({
+      portfolioId,
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    });
+
+    expect(result).toMatchObject({ status: "ok" });
+  });
+
+  it.each([
+    { label: "propose-bonus", factor: "0.97087379" },
+    { label: "propose-split", factor: "0.500000" },
+  ])("is refused at the proposal too (factor $factor)", async ({ label, factor }) => {
+    const market = await seedMarket();
+    await signIn(label);
+    const operationId = await openShortCall(market);
+    await recordFactor(market, factor);
+
+    expect(await buildRollProposalAction({ portfolioId: await realId(), operationId })).toEqual({
+      status: "error",
+      error: "corporate_action",
+    });
+  });
 
   it("asks for a blank cost on the real portfolio and writes nothing", async () => {
     const { result, ledger, operationId } = await rollWithCosts("record-blank-costs", "  ");

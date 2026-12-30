@@ -39,3 +39,4 @@ export {
   type PortfolioActionsConfig,
 } from "./components/portfolio-actions-menu";
 export { PortfolioTabs } from "./components/portfolio-tabs";
+export { HideContemplatedButton } from "./components/hide-contemplated-button";
