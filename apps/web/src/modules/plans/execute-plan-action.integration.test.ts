@@ -220,7 +220,7 @@ describe("planExecutionPrefillAction", () => {
     const first = await executePlanAction({
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" }],
     });
     expect(first.status).toBe("ok");
 
@@ -255,13 +255,43 @@ describe("planExecutionPrefillAction", () => {
     const result = await executePlanAction({
       contemplatedOperationId: planId,
       session: prefill.today,
-      fills: [{ ticker: "PETR4", quantity: String(leg.quantity), price: leg.price, costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: String(leg.quantity), price: leg.price, costs: "0,00" }],
     });
     expect(result.status).toBe("ok");
   });
 });
 
 describe("executePlanAction", () => {
+  it("asks for a blank cost and writes nothing, leaving the plan to execute with 0", async () => {
+    await ensureStockStructure();
+    const email = uniqueEmail("blank-costs");
+    createdEmails.push(email);
+    const owner = await insertBareUser(email);
+    currentUser = owner;
+    const planId = await insertPlan(owner.id);
+    const execute = (costs: string) =>
+      executePlanAction({
+        contemplatedOperationId: planId,
+        session: "2024-01-02",
+        fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs }],
+      });
+
+    expect(await execute("  ")).toEqual({ status: "error", error: "costs_required" });
+    expect(await getDb().select().from(fills).where(eq(fills.userId, owner.id))).toEqual([]);
+    expect(await getDb().select().from(operations).where(eq(operations.userId, owner.id))).toEqual(
+      [],
+    );
+    const [rulesRow] = await getDb()
+      .select()
+      .from(operationPlanRules)
+      .where(eq(operationPlanRules.contemplatedOperationId, planId));
+    expect(rulesRow?.operationId).toBeNull();
+
+    expect((await execute("0")).status).toBe("ok");
+    const [fill] = await getDb().select().from(fills).where(eq(fills.userId, owner.id));
+    expect(fill?.costsCentavos).toBe(0);
+  });
+
   it("records the fills, groups them into one operation and links the plan, in one transaction", async () => {
     await ensureStockStructure();
     const email = uniqueEmail("ok");
@@ -273,7 +303,7 @@ describe("executePlanAction", () => {
     const result = await executePlanAction({
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" }],
     });
     expect(result.status).toBe("ok");
     if (result.status !== "ok") return;
@@ -339,8 +369,8 @@ describe("executePlanAction", () => {
       contemplatedOperationId: contemplated.id,
       session: "2024-01-02",
       fills: [
-        { ticker: "PETR4", quantity: "100", price: "30,00", costs: "" },
-        { ticker: "VALE3", quantity: "50", price: "60,00", costs: "" },
+        { ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" },
+        { ticker: "VALE3", quantity: "50", price: "60,00", costs: "0,00" },
       ],
     });
     expect(result).toEqual({ status: "error", error: "mixed_underlyings" });
@@ -375,7 +405,7 @@ describe("executePlanAction", () => {
     const input = {
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" }],
     };
     const [first, second] = await Promise.all([executePlanAction(input), executePlanAction(input)]);
     const results = [first, second];
@@ -402,7 +432,7 @@ describe("executePlanAction", () => {
     const input = {
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" }],
     };
     const first = await executePlanAction(input);
     expect(first.status).toBe("ok");
@@ -427,7 +457,7 @@ describe("executePlanAction", () => {
     const result = await executePlanAction({
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "PETR4", quantity: "100", price: "30,00", costs: "0,00" }],
     });
     expect(result).toEqual({ status: "error", error: "not_found" });
 
@@ -452,7 +482,7 @@ describe("executePlanAction", () => {
     const result = await executePlanAction({
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "ZZZZ9", quantity: "100", price: "30,00", costs: "" }],
+      fills: [{ ticker: "ZZZZ9", quantity: "100", price: "30,00", costs: "0,00" }],
     });
     expect(result).toEqual({ status: "error", error: "unknown_instrument" });
 
@@ -499,7 +529,7 @@ describe("executePlanAction", () => {
     const result = await executePlanAction({
       contemplatedOperationId: planId,
       session: "2024-01-02",
-      fills: [{ ticker: "IBOV11", quantity: "1", price: "100000,00", costs: "" }],
+      fills: [{ ticker: "IBOV11", quantity: "1", price: "100000,00", costs: "0,00" }],
     });
     expect(result).toEqual({ status: "error", error: "index_stock_leg" });
 

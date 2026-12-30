@@ -32,6 +32,7 @@ describe("order quantities", () => {
         underlying: "PETR4",
         expiry: "16/10/2026",
         underlyingClose: "31.00" as DecimalString,
+        paper: false,
         legs: [
           {
             ticker: "PETRJ300",

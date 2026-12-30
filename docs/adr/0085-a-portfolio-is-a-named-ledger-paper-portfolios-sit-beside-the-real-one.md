@@ -77,7 +77,8 @@ counted as needing review and left pending.
 Costs follow the default cost model, as every other paper fill does: an exercised or assigned leg
 delivers shares and is charged as a stock fill at the delivery price (`paperSettlementCosts`); a leg
 that expires worthless or settles in cash (ADR-0062) trades nothing and costs nothing. The
-one-by-one dialog prefills the same figure for a paper operation, and the user can still edit it.
+one-by-one dialog prefills the same figure for a paper operation, and the user can still edit it;
+left blank, the server books it (#552; a real settlement refuses a blank cost, ADR-0021).
 
 ### Risk limits
 

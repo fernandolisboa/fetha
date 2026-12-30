@@ -802,7 +802,7 @@ describe("scores of a corrected operation", () => {
           ticker: market.call,
           outcome: "assigned",
           price: "32,00",
-          costs: "",
+          costs: "0,00",
           quantity: 100,
           cashSettlementValue: null,
         },

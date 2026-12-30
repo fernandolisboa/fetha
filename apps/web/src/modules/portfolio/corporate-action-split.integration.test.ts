@@ -247,7 +247,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "30,00",
       session: tradeDay,
-      costs: "",
+      costs: "0,00",
     });
     await recordFillAction({
       portfolioId: await realId(),
@@ -256,7 +256,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "1,50",
       session: tradeDay,
-      costs: "",
+      costs: "0,00",
     });
     // A 2-for-1 split (factor 0.5) ex-dated between the trade and the expiry.
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.5");
@@ -299,7 +299,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "50",
       price: "20,00",
       session: market.sessions[0] ?? "",
-      costs: "",
+      costs: "0,00",
     });
     // Broker-recorded post-split basis: 100 shares at the halved price.
     await recordSplit(market.underlying, market.sessions[2] ?? "", "0.5");
@@ -310,7 +310,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "10,00",
       session: market.sessions[4] ?? "",
-      costs: "",
+      costs: "0,00",
     });
 
     const fills = await (await realLedger(getDb(), owner)).listFills();
@@ -345,7 +345,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "200",
       price: "10,00",
       session: market.sessions[2] ?? "",
-      costs: "",
+      costs: "0,00",
     });
 
     const fills = await (await realLedger(getDb(), owner)).listFills();
@@ -394,7 +394,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "0,50",
       session: tradeDay,
-      costs: "",
+      costs: "0,00",
     });
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.5");
 
@@ -424,7 +424,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       ticker: put,
       outcome: "expired_worthless" as const,
       price: "0",
-      costs: "",
+      costs: "0,00",
       cashSettlementValue: null,
     };
     expect(
@@ -478,7 +478,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "0,50",
       session: market.sessions[2] ?? "",
-      costs: "",
+      costs: "0,00",
     });
     // 100 ÷ 0.00001 = 10,000,000 contracts, past `Quantity`'s bound: corrupt data, not a count.
     await recordSplit(market.underlying, market.sessions[4] ?? "", "0.00001");
@@ -509,7 +509,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
             ticker: put,
             outcome: "expired_worthless",
             price: "0",
-            costs: "",
+            costs: "0,00",
             quantity: 100,
             cashSettlementValue: null,
           },
@@ -529,7 +529,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "700",
       price: "10,00",
       session: market.sessions[0] ?? "",
-      costs: "",
+      costs: "0,00",
     });
     // A 1-for-7 reverse split (factor 7): 1/7 is a non-terminating decimal, so inverting the
     // factor before dividing (review round 2's blocking finding) lands on 700.00000000000000001
@@ -543,7 +543,7 @@ describe("real positions follow a split as the broker records it (#271)", () => 
       quantity: "100",
       price: "70,00",
       session: market.sessions[4] ?? "",
-      costs: "",
+      costs: "0,00",
     });
 
     const fills = await (await realLedger(getDb(), owner)).listFills();

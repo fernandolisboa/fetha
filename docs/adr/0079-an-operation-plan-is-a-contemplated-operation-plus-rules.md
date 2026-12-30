@@ -413,7 +413,8 @@ nightly job alerts the user when the plan's own rules fire against it. No order 
 - **One transaction, atomic — and `plans` never validates a fill itself.** `recordFillsAsOperation
 (db, tx, user, session, rawFills)` — the `portfolio` module's one entry point for turning raw,
   unparsed leg input into a new operation — takes each leg exactly as the user typed it: ticker,
-  side, quantity, and price/costs still as pt-BR strings. It validates every leg through
+  side, quantity, and price/costs still as pt-BR strings. A blank cost is refused with
+  `costs_required` (#552, ADR-0021). It validates every leg through
   `resolveFillInstrument`, the same function `recordFillAction` calls for its own one fill
   (`fill-validation.ts`): asset class is always read off the option-series lookup, never a
   caller's own guess, so a stock leg gets the same unknown-instrument check (`latestCandle`) an

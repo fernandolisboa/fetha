@@ -84,6 +84,7 @@ export function SettlementAction({
       expiry={formatSessionDate(pending.proposal.expiry)}
       underlyingClose={pending.proposal.underlyingClose}
       legs={settlementLegs(pending, model.portfolio.kind === "paper")}
+      paper={model.portfolio.kind === "paper"}
     />
   );
 }

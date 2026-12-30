@@ -22,7 +22,12 @@ import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./act
 import { holdingKey, type LedgerFill } from "./bookkeeping";
 import { parseNegotiationRows, type SkipReason } from "./b3-import/parse-negotiation";
 import { readFirstSheet } from "./b3-import/read-xlsx";
-import { entrySourceFor, parseFillAmounts, resolveFillInstrument } from "./fill-validation";
+import {
+  entrySourceFor,
+  isBlankAmount,
+  parseFillAmounts,
+  resolveFillInstrument,
+} from "./fill-validation";
 import { idSchema } from "./id-schema";
 import { removeIndexStockLegs } from "./import-index-refusal";
 import { ledgerBasis } from "./operation-correction";
@@ -103,7 +108,8 @@ export type PortfolioActionResult =
         | "index_stock_leg"
         | "unpriced"
         | "not_paper_session"
-        | "price_required";
+        | "price_required"
+        | "costs_required";
     };
 
 async function optionExpiries(
@@ -211,11 +217,11 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
   if (session > todaySaoPauloDate()) {
     return { status: "error", error: "invalid_input" };
   }
-  const priceBlank = parsed.data.price.trim() === "";
-  const costsBlank = parsed.data.costs.trim() === "";
+  const priceBlank = isBlankAmount(parsed.data.price);
+  const costsBlank = isBlankAmount(parsed.data.costs);
   const amounts = parseFillAmounts({
     price: priceBlank ? "1" : parsed.data.price,
-    costs: parsed.data.costs,
+    costs: costsBlank ? "0" : parsed.data.costs,
   });
   if (!amounts) {
     return { status: "error", error: "invalid_input" };
@@ -233,6 +239,9 @@ export async function recordFillAction(input: unknown): Promise<PortfolioActionR
     }
     if (portfolio.kind === "real" && priceBlank) {
       return { status: "error" as const, error: "invalid_input" as const };
+    }
+    if (portfolio.kind === "real" && costsBlank) {
+      return { status: "error" as const, error: "costs_required" as const };
     }
     // A fill dated on a day the market has not opened yet would open an
     // operation after the mark session, which the engine refuses outright.
@@ -493,14 +502,15 @@ export async function confirmSettlementAction(input: unknown): Promise<Portfolio
   if (!parsed.success) {
     return { status: "error", error: "invalid_input" };
   }
-  const choices: LegChoice[] = [];
+  const typed: (Omit<LegChoice, "costsCentavos"> & { costsCentavos: number | null })[] = [];
   for (const choice of parsed.data.choices) {
     const price = parsePriceInput(choice.price, { allowZero: true });
-    const costs = choice.costs.trim() === "" ? 0 : parseCentavosInput(choice.costs);
-    if (price === null || costs === null) {
+    const blank = isBlankAmount(choice.costs);
+    const costs = blank ? null : parseCentavosInput(choice.costs);
+    if (price === null || (!blank && costs === null)) {
       return { status: "error", error: "invalid_input" };
     }
-    choices.push({ ticker: choice.ticker, outcome: choice.outcome, price, costsCentavos: costs });
+    typed.push({ ticker: choice.ticker, outcome: choice.outcome, price, costsCentavos: costs });
   }
 
   return withAuthenticatedAction(async () => {
@@ -512,10 +522,35 @@ export async function confirmSettlementAction(input: unknown): Promise<Portfolio
     if (!portfolio) {
       return { status: "error" as const, error: "not_found" as const };
     }
-    const result = await settleOperation(user, portfolio, parsed.data.operationId, () => ({
-      choices,
-      shown: parsed.data.choices,
-    }));
+    const costsMissing = typed.some(
+      (choice) => choice.outcome !== "expired_worthless" && choice.costsCentavos === null,
+    );
+    if (portfolio.kind === "real" && costsMissing) {
+      return { status: "error" as const, error: "costs_required" as const };
+    }
+    // What is still blank here is a worthless leg, charged nothing, or a paper delivery, charged
+    // by the cost model (docs/adr/0085 "Settlement").
+    const result = await settleOperation(
+      user,
+      portfolio,
+      parsed.data.operationId,
+      (proposal, closing) => ({
+        choices: typed.map((choice) => ({
+          ...choice,
+          costsCentavos:
+            choice.costsCentavos ??
+            paperSettlementCosts(
+              choice.outcome,
+              choice.price,
+              closing.get(choice.ticker) ?? 0,
+              proposal.legs.some(
+                (leg) => leg.leg.ticker === choice.ticker && leg.cashSettlementValue !== null,
+              ),
+            ),
+        })),
+        shown: parsed.data.choices,
+      }),
+    );
     revalidatePortfolio();
     return result;
   });

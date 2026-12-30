@@ -71,6 +71,7 @@ import {
   resolveFillInstrument,
   type RawFillInput,
   type ResolveFillInstrumentInput,
+  isBlankAmount,
 } from "./fill-validation";
 import {
   PortfolioRepository,
@@ -635,6 +636,9 @@ export type RecordFillsAsOperationResult =
         | GroupRefusal;
     };
 
+export type RecordTypedFillsResult =
+  RecordFillsAsOperationResult | { ok: false; reason: "costs_required" };
+
 // Portfolio's one entry point for turning a user's own raw leg input — ticker, side, quantity,
 // and each price/costs still as the pt-BR string the user typed — into one new operation (review
 // round 2, #381): validates every leg the same way `recordFillAction` validates its own one fill
@@ -651,9 +655,11 @@ export async function recordFillsAsOperation(
   portfolio: PortfolioRef,
   session: SessionDate,
   rawFills: readonly RawFillInput[],
-): Promise<RecordFillsAsOperationResult> {
+): Promise<RecordTypedFillsResult> {
   const parsed: ResolveFillInstrumentInput[] = [];
   for (const rawFill of rawFills) {
+    // The one caller books real fills, where a blank cost is unknown, not zero (ADR-0021).
+    if (isBlankAmount(rawFill.costs)) return { ok: false, reason: "costs_required" };
     const amounts = parseFillAmounts(rawFill);
     if (!amounts) return { ok: false, reason: "invalid_input" };
     parsed.push({ ...rawFill, ...amounts });

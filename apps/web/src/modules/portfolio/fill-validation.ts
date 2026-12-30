@@ -33,11 +33,15 @@ export interface FillAmounts {
   costsCentavos: number;
 }
 
+export function isBlankAmount(value: string): boolean {
+  return value.trim() === "";
+}
+
 // Pure (CLAUDE.md "validation at the edges"): a malformed price or costs string is rejected with
 // no database round trip, the same fast fail `recordFillAction` always had.
 export function parseFillAmounts({ price, costs }: RawFillAmounts): FillAmounts | null {
   const parsedPrice = parsePriceInput(price);
-  const parsedCosts = costs.trim() === "" ? 0 : parseCentavosInput(costs);
+  const parsedCosts = parseCentavosInput(costs);
   if (parsedPrice === null || parsedCosts === null) return null;
   return { price: parsedPrice, costsCentavos: parsedCosts };
 }

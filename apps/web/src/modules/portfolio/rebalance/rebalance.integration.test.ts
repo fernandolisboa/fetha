@@ -525,6 +525,46 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
     expect((await proposalRows(real.id))[0]?.status).toBe("executed");
   });
 
+  it("Executei asks for a blank cost and writes nothing; a trade left out needs none", async () => {
+    const market = await seedTwoTickers();
+    const owner = await signUp("execute-blank-costs");
+    currentUser = owner;
+    const real = await realPortfolio(getDb(), owner);
+    const [, second] = market.sessions;
+    if (!second) throw new Error("test setup: sessions missing");
+    await new RebalanceProposalsRepository(getDb(), owner).record(real, {
+      session: second,
+      trigger: "calendar",
+      proposal: await buyProposal(market.first),
+    });
+    const [row] = await proposalRows(real.id);
+    if (!row) throw new Error("test setup: no proposal");
+    afterCloseOf(second);
+    const trade = { ticker: market.first, side: "buy", price: "30,10" };
+    const execute = (rows: { quantity: string; costs: string }[]) =>
+      executeRebalanceProposalAction({
+        proposalId: row.id,
+        session: second,
+        fills: rows.map((fill) => ({ ...trade, ...fill })),
+      });
+    const written = () => getDb().select().from(fills).where(eq(fills.portfolioId, real.id));
+
+    expect(await execute([{ quantity: "50", costs: "" }])).toEqual({
+      status: "error",
+      error: "costs_required",
+    });
+    expect(await written()).toEqual([]);
+    expect((await proposalRows(real.id))[0]?.status).toBe("open");
+
+    expect(
+      await execute([
+        { quantity: "50", costs: "0" },
+        { quantity: "0", costs: "" },
+      ]),
+    ).toEqual({ status: "ok", portfolioId: real.id });
+    expect((await written()).map((fill) => fill.costsCentavos)).toEqual([0]);
+  });
+
   it("Executei refuses a trade the proposal did not contain", async () => {
     const market = await seedTwoTickers();
     const owner = await signUp("execute-foreign-trade");
@@ -545,7 +585,9 @@ describe("resolving a proposal (docs/adr/0093 '/sinais and the actions')", () =>
       await executeRebalanceProposalAction({
         proposalId: row.id,
         session: second,
-        fills: [{ ticker: market.second, side: "sell", quantity: "1", price: "30,00", costs: "" }],
+        fills: [
+          { ticker: market.second, side: "sell", quantity: "1", price: "30,00", costs: "0,00" },
+        ],
       }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect((await proposalRows(real.id))[0]?.status).toBe("open");
@@ -800,7 +842,9 @@ describe("tenant isolation (CLAUDE.md principle 5)", () => {
       await executeRebalanceProposalAction({
         proposalId: realProposal.id,
         session: second,
-        fills: [{ ticker: market.first, side: "buy", quantity: "1", price: "30,00", costs: "" }],
+        fills: [
+          { ticker: market.first, side: "buy", quantity: "1", price: "30,00", costs: "0,00" },
+        ],
       }),
     ).toEqual({ status: "error", error: "not_found" });
     expect(await ignoreRebalanceProposalAction(paperProposal.id)).toEqual({

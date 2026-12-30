@@ -366,12 +366,88 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "1.000",
         price: "30,00",
         session: market.sessions[2] ?? "",
-        costs: "",
+        costs: "0,00",
       }),
     ).toEqual({ status: "ok" });
 
     const [fill] = await (await realLedger(getDb(), owner)).listFills();
     expect(fill?.quantity).toBe(1000);
+  });
+
+  it("asks for a blank cost on the real portfolio and writes nothing, taking 0 as none", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("blank-costs");
+    const fill = {
+      portfolioId: await realId(),
+      ticker: market.underlying,
+      side: "buy",
+      quantity: "100",
+      price: "30,00",
+      session: market.sessions[2] ?? "",
+    };
+
+    for (const costs of ["", "  "]) {
+      expect(await recordFillAction({ ...fill, costs })).toEqual({
+        status: "error",
+        error: "costs_required",
+      });
+    }
+    expect(await (await realLedger(getDb(), owner)).listFills()).toEqual([]);
+
+    for (const costs of ["0,00", "0"]) {
+      expect(await recordFillAction({ ...fill, costs })).toEqual({ status: "ok" });
+    }
+    const recorded = await (await realLedger(getDb(), owner)).listFills();
+    expect(recorded.map((row) => row.costsCentavos)).toEqual([0, 0]);
+  });
+
+  it("asks for the blank cost of an assigned leg and leaves the operation open", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("settle-blank-costs");
+    for (const [ticker, side, price] of [
+      [market.underlying, "buy", "30,00"],
+      [market.call, "sell", "1,50"],
+    ] as const) {
+      await recordFillAction({
+        portfolioId: await realId(),
+        ticker,
+        side,
+        quantity: "100",
+        price,
+        session: market.sessions[2] ?? "",
+        costs: "0,00",
+      });
+    }
+    const ledger = await realLedger(getDb(), owner);
+    const fillIds = (await ledger.listFills()).map((fill) => fill.id);
+    await groupFillsAction({ portfolioId: await realId(), fillIds, operationId: null });
+    const [operation] = await ledger.listOperations();
+    if (!operation) throw new Error("fixture setup failed");
+    const settle = async (costs: string) =>
+      confirmSettlementAction({
+        portfolioId: await realId(),
+        operationId: operation.id,
+        choices: [
+          {
+            ticker: market.call,
+            outcome: "assigned",
+            price: "32,00",
+            costs,
+            quantity: 100,
+            cashSettlementValue: null,
+          },
+        ],
+      });
+
+    expect(await settle("")).toEqual({ status: "error", error: "costs_required" });
+    expect(await ledger.listFills()).toHaveLength(2);
+    expect(await ledger.listOperations()).toEqual([
+      expect.objectContaining({ id: operation.id, status: "open" }),
+    ]);
+
+    expect(await settle("0")).toEqual({ status: "ok" });
+    const delivered = (await ledger.listFills()).filter((fill) => fill.session === market.expiry);
+    expect(delivered.map((fill) => fill.costsCentavos)).toEqual([0, 0]);
   });
 
   it("records, groups, marks and settles a covered call", async () => {
@@ -387,7 +463,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "100",
         price: "10",
         session: tradeDay,
-        costs: "",
+        costs: "0,00",
       }),
     ).toEqual({ status: "error", error: "unknown_instrument" });
     expect(
@@ -398,7 +474,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "100",
         price: "30,00",
         session: "1999-03-06",
-        costs: "",
+        costs: "0,00",
       }),
     ).toEqual({ status: "error", error: "not_a_session" });
 
@@ -428,14 +504,14 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "1",
         price: "100000,00",
         session: tradeDay,
-        costs: "",
+        costs: "0,00",
       }),
     ).toEqual({ status: "error", error: "index_stock_leg" });
 
     for (const input of [
       { ticker: market.underlying, side: "buy", price: "30,00", costs: "5,00" },
-      { ticker: market.call, side: "sell", price: "1,50", costs: "" },
-      { ticker: market.otherCall, side: "sell", price: "1,50", costs: "" },
+      { ticker: market.call, side: "sell", price: "1,50", costs: "0,00" },
+      { ticker: market.otherCall, side: "sell", price: "1,50", costs: "0,00" },
     ]) {
       expect(
         await recordFillAction({
@@ -554,7 +630,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
             ticker: market.call,
             outcome: "exercised",
             price: "32,00",
-            costs: "",
+            costs: "0,00",
             quantity: 100,
             cashSettlementValue: null,
           },
@@ -586,7 +662,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
             ticker: market.call,
             outcome: "assigned",
             price: "32,00",
-            costs: "",
+            costs: "0,00",
             quantity: 100,
             cashSettlementValue: null,
           },
@@ -738,7 +814,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "1",
         price: "193,05",
         session: tradeDay,
-        costs: "",
+        costs: "0,00",
       }),
     ).toEqual({ status: "ok" });
 
@@ -783,7 +859,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
             ticker: optionTicker,
             outcome: "exercised",
             price: "0",
-            costs: "",
+            costs: "0,00",
             quantity: 1,
             cashSettlementValue: 1500,
           },
@@ -799,7 +875,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
             ticker: optionTicker,
             outcome: "exercised",
             price: "0",
-            costs: "",
+            costs: "0,00",
             quantity: 1,
             cashSettlementValue: 2000,
           },
@@ -832,7 +908,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
         quantity: "100",
         price: "30",
         session: tradeDay,
-        costs: "",
+        costs: "0,00",
       });
     }
     const fills = await (await realLedger(getDb(), owner)).listFills();
@@ -879,7 +955,7 @@ describe("the portfolio from fills to a confirmed settlement", () => {
       quantity: "100",
       price: "30",
       session: market.sessions[2] ?? "",
-      costs: "",
+      costs: "0,00",
     });
     const fillIds = (await (await realLedger(getDb(), owner)).listFills()).map((fill) => fill.id);
     await groupFillsAction({ portfolioId: ownerPortfolio, fillIds, operationId: null });

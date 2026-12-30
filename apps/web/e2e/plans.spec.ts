@@ -128,6 +128,11 @@ test("build a plan from a suggestion, save it, and decide on it from the portfol
   for (const price of await execute.getByLabel("Preço de execução").all()) {
     await price.fill("1,00");
   }
+  await expect(execute.getByText("se não houve, digite 0,00.")).toBeVisible();
+  for (const costs of await execute.getByLabel("Custos").all()) {
+    await expect(costs).toHaveAttribute("required", "");
+    await costs.fill("0,00");
+  }
   await execute.getByRole("button", { name: "Registrar execuções" }).click();
   await expect(execute.getByRole("alert")).toContainText("Quantidade inválida");
   await page.keyboard.press("Escape");

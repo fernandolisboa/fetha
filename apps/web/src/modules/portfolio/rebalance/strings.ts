@@ -55,6 +55,7 @@ const en = {
     date: "Date",
     quantity: "Quantity",
     costs: "Costs",
+    costsHint: "Enter the costs of each trade you record; type 0 if there were none.",
     confirmExecute: "Record fills",
     executing: "Recording…",
     ignore: "Ignore",
@@ -62,6 +63,7 @@ const en = {
     errors: {
       invalid_quantity: "Invalid quantity. Use a whole number, such as 1000 or 1.000.",
       invalid_input: "Check the quantities, prices and date.",
+      costs_required: "The costs of one or more trades are missing. If there were none, type 0.",
       not_found: "This proposal is no longer open, or its portfolio is archived.",
       rate_limited: "Too many attempts. Wait a minute and try again.",
       no_session: "No trading session is available yet.",
@@ -234,6 +236,7 @@ const ptBR = {
     date: "Data",
     quantity: "Quantidade",
     costs: "Custos",
+    costsHint: "Informe os custos de cada negociação registrada; se não houve, digite 0,00.",
     confirmExecute: "Registrar execuções",
     executing: "Registrando…",
     ignore: "Ignorar",
@@ -241,6 +244,7 @@ const ptBR = {
     errors: {
       invalid_quantity: "Quantidade inválida. Use um número inteiro, como 1000 ou 1.000.",
       invalid_input: "Confira as quantidades, os preços e a data.",
+      costs_required: "Faltam os custos de uma ou mais negociações. Se não houve, digite 0,00.",
       not_found: "Esta proposta não está mais aberta, ou a carteira foi arquivada.",
       rate_limited: "Muitas tentativas. Aguarde um minuto e tente de novo.",
       no_session: "Ainda não há pregão disponível.",

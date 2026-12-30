@@ -259,7 +259,7 @@ async function openShortCall(market: Market): Promise<string> {
     quantity: "100",
     price: "2,00",
     session: OPENED_SESSION,
-    costs: "",
+    costs: "0,00",
   });
   expect(recorded).toEqual({ status: "ok" });
   const user0 = currentUser;
@@ -297,7 +297,7 @@ async function addClosedTickerHistory(market: Market, operationId: string): Prom
     quantity: "100",
     price: "1,50",
     session: OPENED_SESSION,
-    costs: "",
+    costs: "0,00",
   });
   expect(opened).toEqual({ status: "ok" });
   const openFill = (await repository.listFills()).find(
@@ -316,7 +316,7 @@ async function addClosedTickerHistory(market: Market, operationId: string): Prom
     quantity: "100",
     price: "1,00",
     session: ANCHOR_SESSION,
-    costs: "",
+    costs: "0,00",
   });
   expect(closed).toEqual({ status: "ok" });
   const closeFill = (await repository.listFills()).find(
@@ -380,7 +380,7 @@ describe("buildRollProposalAction", () => {
       quantity: "100",
       price: "30,00",
       session: OPENED_SESSION,
-      costs: "",
+      costs: "0,00",
     });
     expect(recorded).toEqual({ status: "ok" });
     const fill = (await (await realLedger(getDb(), owner)).listFills())[0];

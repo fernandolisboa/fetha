@@ -55,6 +55,7 @@ test("imports the B3 spreadsheet, shows positions and settles an expired series"
   await recordDialog.getByLabel("Quantidade").fill("100");
   await recordDialog.getByLabel("Preço").fill(series.close.replace(".", ","));
   await recordDialog.getByLabel("Data").fill(series.session);
+  await recordDialog.getByLabel("Custos (R$)").fill("0,00");
   await recordDialog.getByRole("button", { name: "Registrar execução" }).click();
   await expect(recordDialog).not.toBeVisible();
 
@@ -62,7 +63,14 @@ test("imports the B3 spreadsheet, shows positions and settles an expired series"
   await expect(pending.getByText(series.ticker)).toBeVisible();
   await pending.getByRole("button", { name: "Criar operação" }).click();
   await pending.getByRole("button", { name: "Revisar liquidação" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Confirmar liquidação" }).click();
+  const settlement = page.getByRole("dialog");
+  const confirmSettlement = settlement.getByRole("button", { name: "Confirmar liquidação" });
+  await expect(confirmSettlement).toBeVisible();
+  // Empty when the leg expired worthless, which takes no cost.
+  for (const costs of await settlement.getByLabel(/^Custos /).all()) {
+    await costs.fill("0,00");
+  }
+  await confirmSettlement.click();
 
   // The roll agenda panel's own subtitle also contains the substring "Operações" (#382), so a
   // plain `hasText` filter can match it instead of the operations table below it; this scopes
@@ -94,6 +102,7 @@ test("a quantity of 1.000 is one thousand, and deleting a fill asks first", asyn
   await recordDialog.getByLabel("Quantidade").fill("1,5");
   await recordDialog.getByLabel("Preço").fill("30,00");
   await recordDialog.getByLabel("Data").fill(series.session);
+  await recordDialog.getByLabel("Custos (R$)").fill("0,00");
   await recordDialog.getByRole("button", { name: "Registrar execução" }).click();
   await expect(recordDialog.getByRole("alert")).toContainText("Quantidade inválida");
   await recordDialog.getByLabel("Quantidade").fill("1.000");
@@ -209,6 +218,7 @@ test("reopens a closed operation and corrects a price typed wrong", async ({
     await record.getByLabel("Quantidade").fill("100");
     await record.getByLabel("Preço").fill(price);
     await record.getByLabel("Data").fill(series.session);
+    await record.getByLabel("Custos (R$)").fill("0,00");
     await record.getByRole("button", { name: "Registrar execução" }).click();
     await expect(record).not.toBeVisible();
   }

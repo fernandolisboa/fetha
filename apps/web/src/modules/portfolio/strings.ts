@@ -217,8 +217,12 @@ const en = {
       intrinsic: "Intrinsic",
       cashSettlement: "Cash settlement",
       outcome: "Outcome",
+      price: "Price",
       stockPrice: "Stock fill price",
       costs: "Costs",
+      costsHint: "Enter the costs of each exercised or assigned leg; type 0 if there were none.",
+      paperCostsHint: "Blank costs follow the default cost model.",
+      costsRequired: "The costs of one or more legs are missing. If there were none, type 0.",
       confirm: "Confirm settlement",
       outcomes: {
         exercised: "Exercised",
@@ -334,6 +338,8 @@ const en = {
       price: "Price",
       date: "Date",
       costs: "Costs (R$)",
+      costsHint: "Enter the costs; type 0 if there were none.",
+      costsRequired: "The costs of this fill are missing. If there were none, type 0.",
       submit: "Record fill",
     },
     errors: {
@@ -909,8 +915,13 @@ const ptBR = {
       intrinsic: "Intrínseco",
       cashSettlement: "Liquidação financeira",
       outcome: "Resultado",
+      price: "Preço",
       stockPrice: "Preço da execução na ação",
       costs: "Custos",
+      costsHint:
+        "Informe os custos de cada perna exercida ou com exercício sofrido; se não houve, digite 0,00.",
+      paperCostsHint: "Custos em branco seguem o modelo de custos padrão.",
+      costsRequired: "Faltam os custos de uma ou mais pernas. Se não houve, digite 0,00.",
       confirm: "Confirmar liquidação",
       outcomes: {
         exercised: "Exercida",
@@ -1027,6 +1038,8 @@ const ptBR = {
       price: "Preço",
       date: "Data",
       costs: "Custos (R$)",
+      costsHint: "Informe os custos; se não houve, digite 0,00.",
+      costsRequired: "Faltam os custos desta execução. Se não houve, digite 0,00.",
       submit: "Registrar execução",
     },
     errors: {
