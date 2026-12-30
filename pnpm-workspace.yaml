@@ -7,7 +7,9 @@ ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
 
-# Security advisory in a build-time transitive dependency (#44):
-# @esbuild-kit/core-utils pins esbuild 0.18 (GHSA-67mh-4wv8-2f99). No upstream fix.
+# Security advisories in build-time transitive dependencies, no upstream fix:
+# @esbuild-kit/core-utils pins esbuild 0.18 (GHSA-67mh-4wv8-2f99, #44).
+# @serwist/next 9.6.0 pins semver 7.8.5 (GHSA-rfgr-cjwv-66j6, #538).
 overrides:
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
+  "@serwist/next>semver": ^7.8.6
