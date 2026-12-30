@@ -37,6 +37,14 @@ export function splitFactorProduct(
   return { ok: true, value: acc };
 }
 
+export function hasExDateBetween(
+  factors: readonly Pick<CorporateActionFactor, "exDate">[],
+  openedAt: SessionDate,
+  through: SessionDate,
+): boolean {
+  return factors.some(({ exDate }) => exDate > openedAt && exDate <= through);
+}
+
 export interface NormalizeFillsResult<T extends LedgerFill> {
   fills: T[];
   // True when at least one fill's rebase was refused: a non-positive factor, or a rebased

@@ -92,11 +92,11 @@ export type WriteResult = { ok: true } | { ok: false; reason: "not_found" | "con
 
 // A roll (#382) replaces one open operation with another: the closing fills settle every leg of
 // the source operation to zero, and the opening fills form a brand new operation that carries
-// `rolledFromOperationId` back to the source. `conflict` also covers the closing fills not
-// actually closing the source operation (the proposal the caller priced no longer matches it).
+// `rolledFromOperationId` back to the source. `not_flat`: the closing fills do not prove the
+// source operation is zeroed.
 export type RollResult =
   | { ok: true; newOperationId: string }
-  | { ok: false; reason: "not_found" | "conflict" | GroupRefusal };
+  | { ok: false; reason: "not_found" | "conflict" | "not_flat" | GroupRefusal };
 
 // A journal decision references the operation (ADR-0022 item 2): the
 // database refuses the delete, so the append-only journal never points at an
@@ -715,7 +715,7 @@ export class PortfolioRepository extends UserScopedRepository {
           throw new RollRefusal(closedPlan.reason);
         }
         if (closedPlan.state.status !== "closed") {
-          throw new RollRefusal("conflict");
+          throw new RollRefusal("not_flat");
         }
 
         const insertedOpening = await tx

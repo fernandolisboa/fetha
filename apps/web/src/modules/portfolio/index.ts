@@ -34,6 +34,7 @@ export {
   type SaveContemplatedOperationInput,
 } from "./operations-repository";
 export { getMyOperation, getMyOperations } from "./operations-queries";
+export { curveRevision } from "./curve-revision";
 export {
   getMyOperationSummary,
   getMyPortfolio,

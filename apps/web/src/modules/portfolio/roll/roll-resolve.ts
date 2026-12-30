@@ -28,6 +28,7 @@ export type RollResolveOutcome =
       ok: true;
       operationId: string;
       underlying: Ticker;
+      openedAt: SessionDate;
       expiry: SessionDate;
       fillIds: string[];
       view: MarketView;
@@ -135,6 +136,7 @@ export async function resolveRoll(operationId: string): Promise<RollResolveOutco
     ok: true,
     operationId,
     underlying: held.underlying,
+    openedAt: held.openedAt,
     expiry: held.expiry,
     fillIds: held.fillIds,
     // The raw (unfiltered) view, not `tradedView`: pricing the closing legs needs the held

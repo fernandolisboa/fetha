@@ -6,6 +6,7 @@ import { user } from "@/modules/auth/schema";
 import { structures } from "@/modules/strategies/schema";
 import { deleteTestUser } from "@/db/test/cleanup";
 
+import { PortfolioDataExport } from "./data-export";
 import { OperationsRepository, type SaveContemplatedOperationInput } from "./operations-repository";
 
 function uniqueEmail(label: string): string {
@@ -98,5 +99,43 @@ describe("OperationsRepository isolation", () => {
     const mine = await new OperationsRepository(db, testUser).listMine();
 
     expect(mine).toEqual([]);
+  });
+});
+
+describe("hiding a contemplated operation (#555)", () => {
+  async function owner(label: string) {
+    await ensureStockStructure();
+    const email = uniqueEmail(label);
+    createdEmails.push(email);
+    return insertBareUser(email);
+  }
+
+  it("leaves the list, is still found by id and stays in the export", async () => {
+    const db = getDb();
+    const testUser = await owner("hide");
+    const repository = new OperationsRepository(db, testUser);
+    const { id } = await repository.save(stockOperation("PETR4"));
+    await repository.save(stockOperation("VALE3"));
+
+    expect(await repository.hide(id)).toBe(true);
+    expect(await repository.hide(id)).toBe(true);
+
+    expect((await repository.listMine()).map((entry) => entry.underlying)).toEqual(["VALE3"]);
+    expect(await repository.findMine(id)).toMatchObject({ underlying: "PETR4" });
+    const exported = await new PortfolioDataExport(db, testUser).tables();
+    expect(exported.contemplated_operations).toHaveLength(2);
+    expect(exported.contemplated_operations).toContainEqual(
+      expect.objectContaining({ id, hiddenAt: expect.any(Date) as Date }),
+    );
+  });
+
+  it("does not let user B hide user A's operation", async () => {
+    const db = getDb();
+    const userA = await owner("hide-a");
+    const userB = await owner("hide-b");
+    const { id } = await new OperationsRepository(db, userA).save(stockOperation("PETR4"));
+
+    expect(await new OperationsRepository(db, userB).hide(id)).toBe(false);
+    expect(await new OperationsRepository(db, userA).listMine()).toHaveLength(1);
   });
 });

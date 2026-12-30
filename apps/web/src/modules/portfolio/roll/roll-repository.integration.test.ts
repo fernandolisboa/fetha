@@ -192,7 +192,7 @@ describe("PortfolioRepository.roll", () => {
       rolledAt,
       plan,
     );
-    expect(result).toEqual({ ok: false, reason: "conflict" });
+    expect(result).toEqual({ ok: false, reason: "not_flat" });
     // Before the fix, the closing fill's own insert committed anyway (#382):
     // the refusal must leave the fill set exactly as it was, not with a dangling closing fill.
     expect(await repository.listFills()).toHaveLength(1);

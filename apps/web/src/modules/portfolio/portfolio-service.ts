@@ -50,6 +50,7 @@ import {
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
 import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { ledgerBasis } from "./operation-correction";
 import {
   creditPaperDistributions,
   paperDistributionCreditsCentavos,
@@ -101,6 +102,8 @@ export interface PendingSettlement {
   operation: OperationRecord;
   state: OperationState;
   fillIds: string[];
+  // What the dialog was computed from: a confirmation sends it back.
+  basis: string;
   proposal: SettlementProposal | null;
   // #282: the count each option leg closes at (`closingQuantities`), which the dialog shows and
   // the confirm action checks against; null when a corrupt factor leaves no storable count.
@@ -443,6 +446,7 @@ export async function loadPortfolio(
         operation,
         state,
         fillIds: operationFills.map((fill) => fill.id),
+        basis: ledgerBasis(operation, operationFills),
         proposal,
         closingQuantities: closing ? Object.fromEntries(closing) : null,
         strikes: Object.fromEntries(

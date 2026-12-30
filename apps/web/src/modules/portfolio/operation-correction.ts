@@ -1,9 +1,8 @@
-import { createHash } from "node:crypto";
-
 import { Decimal } from "decimal.js";
 import type { DecimalString } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
+import { hashedFillFields, ledgerHash } from "./ledger-hash";
 import {
   planOperation,
   type GroupRefusal,
@@ -123,10 +122,5 @@ export function ledgerBasis(
   operation: Pick<OperationRecord, "status" | "closedAt">,
   fills: readonly FillRecord[],
 ): string {
-  const rows = fills
-    .map((fill) => [fill.id, fill.quantity, fill.price, fill.costsCentavos, fill.session])
-    .sort(([a], [b]) => String(a).localeCompare(String(b)));
-  return createHash("sha256")
-    .update(JSON.stringify([operation.status, operation.closedAt, rows]))
-    .digest("hex");
+  return ledgerHash([operation.status, operation.closedAt], fills.map(hashedFillFields));
 }
