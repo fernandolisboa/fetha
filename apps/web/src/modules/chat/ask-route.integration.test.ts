@@ -26,6 +26,7 @@ import { deleteTestUser } from "@/db/test/cleanup";
 import { seedStockOperation } from "@/db/test/held-operation";
 import { readBetterAuthSecret } from "@/lib/secret-box";
 import { AiSettingsRepository } from "@/modules/ai-models/ai-settings-repository";
+import { AccessLogRepository } from "@/modules/audit";
 import { openVerificationLink } from "@/modules/auth/registration-test-support";
 import { user } from "@/modules/auth/schema";
 import { signUp } from "@/modules/auth/service";
@@ -40,7 +41,7 @@ import { OperationsRepository } from "@/modules/portfolio";
 import { deleteChatConversationAction, renameChatConversationAction } from "./actions";
 import { ChatRepository } from "./chat-repository";
 import { chatExchanges } from "./schema";
-import type { AskChatBody, ChatStreamEvent } from "./types";
+import type { AskChatBody, ChatStreamEvent, ChatSubject } from "./types";
 
 let marketSession = "";
 const TICKER = tickerSchema.parse(`ZCH${crypto.randomUUID().slice(0, 5).toUpperCase()}3`);
@@ -490,5 +491,90 @@ describe("POST /api/chat/questions on an operation", () => {
       .where(eq(chatExchanges.conversationId, conversationId));
     await ask({ conversationId, subject: mine.heldSubject, question: "E depois?" });
     expect(results.at(-1)).toContain(UNWRITTEN);
+  });
+});
+
+describe("GET /api/chat/conversations/[id] access log", () => {
+  const origin = { "x-real-ip": "203.0.113.7", "user-agent": "fetha-test" };
+  const ticker = "PETR4";
+  const stored = (kind: "held_operation" | "contemplated_operation" | "suggestion") => ({
+    kind,
+    ticker,
+    id: crypto.randomUUID(),
+  });
+  const draft: ChatSubject = {
+    kind: "draft_operation",
+    ticker,
+    draft: { legs: [], recipeId: null },
+  };
+
+  async function conversationOf(owner: { id: string }, about: ChatSubject) {
+    const reserved = await new ChatRepository(getDb(), owner).reserve({
+      conversationId: null,
+      subject: about,
+      question: "Como está?",
+      newestClose: null,
+      subjectState: null,
+      promptVersion: "test",
+      modelOptionId: "anthropic:sonnet",
+      effort: "medium",
+      now: new Date(),
+    });
+    if (reserved.status !== "ok") throw new Error(reserved.status);
+    return reserved.conversation.id;
+  }
+
+  const logOf = (owner: { id: string }) => new AccessLogRepository(getDb(), owner).listRecent(50);
+
+  async function reopen(owner: { headers: Headers }, id: string) {
+    currentHeaders = new Headers(owner.headers);
+    for (const [name, value] of Object.entries(origin)) currentHeaders.set(name, value);
+    return readConversation(id);
+  }
+
+  it.each([
+    ["held_operation", stored("held_operation")],
+    ["contemplated_operation", stored("contemplated_operation")],
+    ["draft_operation", draft],
+  ])("records a portfolio read on reopening a %s conversation", async (_kind, about) => {
+    const owner = await signedInUser({ withKey: false });
+    const id = await conversationOf(owner, about);
+    const before = await logOf(owner);
+
+    expect((await reopen(owner, id)).status).toBe(200);
+
+    const after = await logOf(owner);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after[0]).toMatchObject({
+      event: "portfolio_read",
+      ipAddress: origin["x-real-ip"],
+      userAgent: origin["user-agent"],
+    });
+  });
+
+  it.each<[string, ChatSubject]>([
+    ["asset", { kind: "asset", ticker }],
+    ["option", { kind: "option", ticker: "PETRA400" }],
+    ["exchange_rate", { kind: "exchange_rate", ticker: "USDBRL" }],
+    ["suggestion", stored("suggestion")],
+  ])("records nothing on reopening a %s conversation", async (_kind, about) => {
+    const owner = await signedInUser({ withKey: false });
+    const id = await conversationOf(owner, about);
+    const before = await logOf(owner);
+
+    expect((await reopen(owner, id)).status).toBe(200);
+
+    await expect(logOf(owner)).resolves.toEqual(before);
+  });
+
+  it("records nothing when user B opens user A's operation conversation", async () => {
+    const a = await signedInUser({ withKey: false });
+    const id = await conversationOf(a, stored("held_operation"));
+    const b = await signedInUser({ withKey: false });
+    const before = await Promise.all([logOf(a), logOf(b)]);
+
+    expect((await reopen(b, id)).status).toBe(404);
+
+    await expect(Promise.all([logOf(a), logOf(b)])).resolves.toEqual(before);
   });
 });
