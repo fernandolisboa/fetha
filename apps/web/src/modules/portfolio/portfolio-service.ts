@@ -801,7 +801,7 @@ export async function insertRecordedFills(
   user: ScopedUser,
   portfolio: PortfolioRef,
   newFills: readonly NewFill[],
-  answers: RepeatAnswers,
+  answers: RepeatAnswers = NO_ANSWERS,
 ): Promise<{ ok: true; ids: string[] } | RepeatRefusal> {
   const repeats = new RecordedRepeats(db, user, portfolio);
   const checked = await repeats.check(tx, newFills, answers, "standalone");

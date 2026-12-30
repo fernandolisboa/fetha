@@ -54,8 +54,8 @@ function Side({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function priceDiffers({ fills, rows }: ReviewRepeat): boolean {
-  return rows.some((row) => fills.some((fill) => !new Decimal(row.price).equals(fill.price)));
+function priceDiffers({ stored, incoming }: ReviewRepeat): boolean {
+  return incoming.some((row) => stored.some((fill) => !new Decimal(row.price).equals(fill.price)));
 }
 
 export interface RepeatsReviewLabels {
@@ -106,12 +106,12 @@ export function ImportRepeatsReview<R extends ReviewRepeat>({
       )}
       <ul className="divide-line-soft flex max-h-[40dvh] flex-col divide-y overflow-y-auto">
         {repeats.map((repeat, index) => {
-          const [first] = repeat.fills;
+          const [first] = repeat.stored;
           return (
             <li key={repeat.id} className="flex flex-col gap-3 py-3 text-[12px]">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                 <Side title={texts.storedSide}>
-                  {repeat.fills.map((fill, position) => (
+                  {repeat.stored.map((fill, position) => (
                     <div key={position}>
                       <p>
                         <TradeLine {...fill} />
@@ -127,7 +127,7 @@ export function ImportRepeatsReview<R extends ReviewRepeat>({
                 </Side>
                 <Side title={texts.incomingSide}>
                   {first &&
-                    repeat.rows.map((row, position) => (
+                    repeat.incoming.map((row, position) => (
                       <div key={position}>
                         <p>
                           <TradeLine {...first} quantity={row.quantity} price={row.price} />

@@ -6,6 +6,12 @@ import { getDb, type Database } from "@/db/client";
 import { sheetOfPurchases } from "@/db/test/b3-sheet";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { importedFill } from "@/db/test/imported-fill";
+import {
+  afterCloseOf,
+  randomUnderlying,
+  seedPaperMarket,
+  type PaperMarket,
+} from "@/db/test/paper-market";
 import { paperPortfolio, realLedger, realPortfolio } from "@/db/test/portfolio";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import { accessLog } from "@/modules/audit/schema";
@@ -16,6 +22,7 @@ import { upsertDailyCandles } from "@/modules/market-data/repositories/candle-re
 import { candles } from "@/modules/market-data/schema";
 
 import { PortfolioRepository } from "./portfolio-repository";
+import type { RepeatAnswers } from "./repeat-answers";
 import { fillImportLinks, fills } from "./schema";
 
 let currentUser: CurrentUser | null = null;
@@ -60,6 +67,7 @@ const { deleteFillAction, groupFillsAction, importFillsAction, recordFillAction 
 
 const SESSION = "2026-09-15";
 const createdEmails: string[] = [];
+const paperMarkets: PaperMarket[] = [];
 let ticker = "";
 
 beforeEach(async () => {
@@ -85,6 +93,9 @@ afterEach(async () => {
   for (const email of createdEmails.splice(0)) {
     await deleteTestUser(getDb(), email);
   }
+  for (const market of paperMarkets.splice(0)) {
+    await market.cleanup();
+  }
   await getDb().delete(candles).where(eq(candles.ticker, ticker));
 });
 
@@ -107,12 +118,7 @@ async function signIn(label: string): Promise<CurrentUser> {
   return row;
 }
 
-interface Answers {
-  basis: string | null;
-  different: string[];
-}
-
-async function record(quantity = 100, repeats?: Answers, price = "30,60") {
+async function record(quantity = 100, repeats?: RepeatAnswers, price = "30,60") {
   if (!currentUser) throw new Error("test setup: no session");
   return recordFillAction({
     portfolioId: (await realPortfolio(getDb(), currentUser)).id,
@@ -126,7 +132,7 @@ async function record(quantity = 100, repeats?: Answers, price = "30,60") {
   });
 }
 
-async function review(quantity = 100, repeats?: Answers) {
+async function review(quantity = 100, repeats?: RepeatAnswers) {
   const result = await record(quantity, repeats);
   if (result.status !== "review") throw new Error(`expected a review, got ${result.status}`);
   return result;
@@ -167,7 +173,7 @@ async function group(owner: CurrentUser, fillIds: string[]) {
   });
 }
 
-const same = (asked: { basis: string }): Answers => ({ basis: asked.basis, different: [] });
+const same = (asked: { basis: string }): RepeatAnswers => ({ basis: asked.basis, different: [] });
 
 describe("recording by hand a trade already imported", () => {
   it("asks first, keeps one fill with the typed price and costs, and the row stays known", async () => {
@@ -181,8 +187,8 @@ describe("recording by hand a trade already imported", () => {
     expect(first.changed).toBe(false);
     expect(first.repeats).toMatchObject([
       {
-        fills: [{ quantity: 100, price: "30.500000", costsCentavos: 0, date: SESSION }],
-        rows: [{ quantity: 100, price: "30.6" }],
+        stored: [{ quantity: 100, price: "30.500000", costsCentavos: 0, date: SESSION }],
+        incoming: [{ quantity: 100, price: "30.6" }],
         operations: [],
       },
     ]);
@@ -229,7 +235,7 @@ describe("recording by hand a trade already imported", () => {
     await importPurchases([60, 30.5], [40, 30.52]);
 
     const asked = await review();
-    expect(asked.repeats[0]?.fills).toHaveLength(2);
+    expect(asked.repeats[0]?.stored).toHaveLength(2);
     expect(await record(100, same(asked))).toEqual({ status: "ok" });
     expect(await ledger(owner)).toMatchObject([{ source: "manual", quantity: 100 }]);
     expect(await links(owner)).toHaveLength(2);
@@ -328,23 +334,37 @@ describe("recording by hand a trade already imported", () => {
   it("never asks in a paper portfolio", async () => {
     const owner = await signIn("paper");
     const paper = await paperPortfolio(getDb(), owner);
+    const market = await seedPaperMarket(getDb(), randomUnderlying("P"), () => []);
+    paperMarkets.push(market);
+    const session = market.sessions[2] ?? "";
+    afterCloseOf(session);
     const repository = new PortfolioRepository(getDb(), owner, paper);
     await repository.insertFills([
-      importedFill({ ticker, side: "buy", quantity: 100, price: "30.5", session: SESSION }),
+      importedFill({
+        ticker: market.underlying,
+        side: "buy",
+        quantity: 100,
+        price: "30",
+        session,
+      }),
     ]);
-    await importPurchases([100, 30.5]);
 
-    const result = await recordFillAction({
-      portfolioId: paper.id,
-      ticker,
-      side: "buy",
-      quantity: "100",
-      price: "30,60",
-      session: SESSION,
-      costs: "0,00",
-    });
-    expect(result.status).not.toBe("review");
-    expect(await ledger(owner)).toHaveLength(1);
+    expect(
+      await recordFillAction({
+        portfolioId: paper.id,
+        ticker: market.underlying,
+        side: "buy",
+        quantity: "100",
+        price: "30,60",
+        session,
+        costs: "0,00",
+      }),
+    ).toEqual({ status: "ok" });
+    expect((await repository.listFills()).map((fill) => fill.source).sort()).toEqual([
+      "b3_import",
+      "paper",
+    ]);
+    expect(await portfolioReads(owner)).toHaveLength(0);
   });
 
   it("logs a portfolio read for the review only", async () => {
@@ -404,7 +424,7 @@ describe("tenant isolation of recording by hand", () => {
 
     currentUser = userA;
     const asked = await review();
-    expect(asked.repeats[0]?.fills).toHaveLength(1);
+    expect(asked.repeats[0]?.stored).toHaveLength(1);
     await record(100, { basis: asked.basis, different: asked.repeats.map(({ id }) => id) });
     expect(await ledger(userB)).toEqual(bBefore);
     expect(await links(userB)).toEqual([]);

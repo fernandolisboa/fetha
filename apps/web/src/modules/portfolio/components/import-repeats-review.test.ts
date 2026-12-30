@@ -15,7 +15,7 @@ const trade = {
 
 const split: ReviewRepeat = {
   id: "a",
-  fills: [
+  stored: [
     {
       ...trade,
       quantity: 100,
@@ -23,7 +23,7 @@ const split: ReviewRepeat = {
       costsCentavos: 490 as Centavos,
     },
   ],
-  rows: [
+  incoming: [
     { quantity: 60, price: "30.5" as DecimalString },
     { quantity: 40, price: "30.52" as DecimalString },
   ],
@@ -58,7 +58,7 @@ describe("the import's review step", () => {
   });
 
   it("says nothing about the price when it is the same", () => {
-    const same = { ...split, rows: [{ quantity: 100, price: "30.5" as DecimalString }] };
+    const same = { ...split, incoming: [{ quantity: 100, price: "30.5" as DecimalString }] };
     expect(review([same])).not.toContain("O preço é diferente.");
   });
 

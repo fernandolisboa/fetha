@@ -43,7 +43,8 @@ export {
   type OperationSummary,
 } from "./portfolio-queries";
 export { loadPortfolio, recordFillsAsOperation } from "./portfolio-service";
-export { NO_ANSWERS, repeatAnswersSchema, type RepeatAnswers } from "./repeat-answers";
+export { repeatAnswersSchema, type RepeatAnswers } from "./repeat-answers";
+export { recordedReview, type RecordReviewResult } from "./review-result";
 export type { RecordReview, RecordReviewRepeat } from "./recorded-repeats";
 export {
   MAX_ACTIVE_PAPER_PORTFOLIOS,

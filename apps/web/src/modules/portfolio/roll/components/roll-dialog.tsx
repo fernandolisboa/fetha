@@ -243,6 +243,7 @@ export function RollDialog({
       price: edits[keyOf(order)]?.price ?? "",
       costs: edits[keyOf(order)]?.costs ?? "",
     });
+    const receive = repeats.receiver();
     startTransition(() => {
       recordRollAction({
         portfolioId,
@@ -255,7 +256,7 @@ export function RollDialog({
         .then((result) => {
           setPending(false);
           if (result.status === "review") {
-            repeats.receive(result);
+            receive(result);
           } else if (result.status === "ok") {
             repeats.reset();
             setOpen(false);

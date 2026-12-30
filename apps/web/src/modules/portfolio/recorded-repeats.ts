@@ -16,7 +16,12 @@ import type { ReviewRepeat } from "./import-repository";
 import { lockPortfolio } from "./portfolio-lock";
 import type { NewFill } from "./portfolio-repository";
 import type { PortfolioRef } from "./portfolios-repository";
-import { namesUnknownRepeat, repeatsDigest, type RepeatAnswers } from "./repeat-answers";
+import {
+  importKeySchema,
+  namesUnknownRepeat,
+  repeatsDigest,
+  type RepeatAnswers,
+} from "./repeat-answers";
 import { fillImportLinks, fills, operations } from "./schema";
 
 // `standalone` writes leave a matched fill that is already in an operation where it is and drop
@@ -98,7 +103,8 @@ export class RecordedRepeats extends UserScopedRepository {
       ],
     );
     // An answer about repeats that are all gone writes nothing either: it may be the second send
-    // of an answer already acted on, which would record the trade twice.
+    // of a "same trade" answer already acted on, which would record the trade twice. A second send
+    // of "two trades" still finds its repeats and is not caught.
     const gone = repeats.length === 0 && answers.basis !== null;
     if (gone || (repeats.length > 0 && answers.basis !== basis)) {
       return {
@@ -198,7 +204,7 @@ export class RecordedRepeats extends UserScopedRepository {
       .orderBy(sql`${fills.operationId} is not null`, asc(fills.session), asc(fills.seq));
     return rows.map((row) => ({
       ...row,
-      importKey: row.importKey ?? "",
+      importKey: importKeySchema.parse(row.importKey),
       session: sessionDateSchema.parse(row.session),
       ticker: tickerSchema.parse(row.ticker),
       price: decimalStringSchema.parse(row.price),
@@ -239,7 +245,7 @@ export class RecordedRepeats extends UserScopedRepository {
       const stored = matched[position] ?? [];
       return {
         id: repeat.id,
-        fills: stored.map(({ session, side, ticker, quantity, price, costsCentavos }) => ({
+        stored: stored.map(({ session, side, ticker, quantity, price, costsCentavos }) => ({
           date: session,
           side,
           ticker,
@@ -247,7 +253,7 @@ export class RecordedRepeats extends UserScopedRepository {
           price,
           costsCentavos,
         })),
-        rows: repeat.fillIds.flatMap((id) => {
+        incoming: repeat.fillIds.flatMap((id) => {
           const fill = typed[Number(id)];
           return fill ? [{ quantity: fill.quantity, price: fill.price }] : [];
         }),

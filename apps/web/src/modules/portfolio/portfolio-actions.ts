@@ -53,8 +53,8 @@ import {
 } from "./paper-entry";
 import { PortfolioRepository } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
-import type { RecordReview } from "./recorded-repeats";
-import { importKeySchema, NO_ANSWERS, repeatAnswersSchema } from "./repeat-answers";
+import { importKeySchema, repeatAnswersSchema } from "./repeat-answers";
+import { recordedReview, type RecordReviewResult } from "./review-result";
 import { portfolioHref } from "./tab-links";
 import {
   corporateActionsByUnderlying,
@@ -147,7 +147,7 @@ export type PortfolioActionResult =
         | "repeat_in_operation";
     };
 
-export type RecordFillResult = PortfolioActionResult | ({ status: "review" } & RecordReview);
+export type RecordFillResult = PortfolioActionResult | RecordReviewResult;
 
 async function optionExpiries(
   fills: readonly { ticker: string; session: SessionDate; assetClass: string }[],
@@ -355,21 +355,12 @@ export async function recordFillAction(input: unknown): Promise<RecordFillResult
       return { status: "error" as const, error: resolved.reason };
     }
     const recorded = await db.transaction((tx) =>
-      insertRecordedFills(
-        db,
-        tx,
-        user,
-        portfolio,
-        [resolved.fill],
-        parsed.data.repeats ?? NO_ANSWERS,
-      ),
+      insertRecordedFills(db, tx, user, portfolio, [resolved.fill], parsed.data.repeats),
     );
     if (!recorded.ok) {
-      if (recorded.reason !== "review") {
-        return { status: "error" as const, error: recorded.reason };
-      }
-      await recordAccess("portfolio_read");
-      return { status: "review" as const, ...recorded.review };
+      return recorded.reason === "review"
+        ? recordedReview(recorded.review)
+        : { status: "error" as const, error: recorded.reason };
     }
     revalidatePortfolio();
     return { status: "ok" as const };

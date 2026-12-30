@@ -43,8 +43,8 @@ export interface RepeatFill {
 
 export interface ReviewRepeat {
   id: string;
-  fills: RepeatFill[];
-  rows: { quantity: number; price: DecimalString }[];
+  stored: RepeatFill[];
+  incoming: { quantity: number; price: DecimalString }[];
 }
 
 export interface DeletedRow {
@@ -242,13 +242,13 @@ export class FillImportRepository extends UserScopedRepository {
     const rowsByKey = new Map(rows.map((row) => [row.importKey, row]));
     return repeats.map((repeat) => ({
       id: repeat.id,
-      fills: repeat.fillIds.flatMap((id) => {
+      stored: repeat.fillIds.flatMap((id) => {
         const fill = typed.get(id);
         if (!fill) return [];
         const { session, side, ticker, quantity, price, costsCentavos } = fill;
         return [{ date: session, side, ticker, quantity, price, costsCentavos }];
       }),
-      rows: repeat.rowKeys.flatMap((key) => {
+      incoming: repeat.rowKeys.flatMap((key) => {
         const row = rowsByKey.get(key);
         return row ? [{ quantity: row.quantity, price: row.price }] : [];
       }),

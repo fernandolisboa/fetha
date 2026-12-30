@@ -39,8 +39,9 @@ import { portfolioNameSchema } from "../paper-simulation";
 import { parsePriceInput } from "../parse-price";
 import { parseStartingCash } from "../portfolio-capital";
 import { recordStandaloneFills, type RecordStandaloneFillsResult } from "../portfolio-service";
-import type { RecordReview, RepeatRefusal } from "../recorded-repeats";
-import { NO_ANSWERS, repeatAnswersSchema, type RepeatAnswers } from "../repeat-answers";
+import type { RepeatRefusal } from "../recorded-repeats";
+import { repeatAnswersSchema, type RepeatAnswers } from "../repeat-answers";
+import { recordedReview, type RecordReviewResult } from "../review-result";
 import { isBlankAmount, type ResolveFillInstrumentInput } from "../fill-validation";
 import { PortfoliosRepository, type PortfolioRef } from "../portfolios-repository";
 import { equalWeightTarget } from "./equal-weights";
@@ -226,7 +227,7 @@ export interface ApplyPriceRequest {
 
 export type ResolveProposalResult =
   | { status: "ok"; portfolioId: string }
-  | ({ status: "review" } & RecordReview)
+  | RecordReviewResult
   | { status: "error"; error: "prices_required"; tickers: ApplyPriceRequest[] }
   | {
       status: "error";
@@ -279,7 +280,7 @@ async function resolveWithFills(
         write.portfolio,
         write.session,
         write.fills,
-        write.answers ?? NO_ANSWERS,
+        write.answers,
       );
       if (!recorded.ok) {
         throw new ResolveRefusedError(recorded);
@@ -292,8 +293,7 @@ async function resolveWithFills(
     if (!(error instanceof ResolveRefusedError)) throw error;
     const { refusal } = error;
     if (refusal.reason !== "review") return { status: "error", error: refusal.reason };
-    await recordAccess("portfolio_read");
-    return { status: "review", ...refusal.review };
+    return recordedReview(refusal.review);
   }
   revalidatePath("/sinais");
   revalidatePath("/carteira");
@@ -467,7 +467,7 @@ export async function executeRebalanceProposalAction(
         portfolio,
         session: parsed.data.session,
         fills,
-        answers: parsed.data.repeats ?? NO_ANSWERS,
+        answers: parsed.data.repeats,
       },
     );
   });

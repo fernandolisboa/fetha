@@ -10,7 +10,7 @@ import { answersOf, type RepeatsReview } from "./use-repeats-review";
 
 const repeat: RecordReviewRepeat = {
   id: "a",
-  fills: [
+  stored: [
     {
       date: "2026-09-15",
       side: "buy",
@@ -20,7 +20,7 @@ const repeat: RecordReviewRepeat = {
       costsCentavos: 0 as Centavos,
     },
   ],
-  rows: [{ quantity: 100, price: "30.6" as DecimalString }],
+  incoming: [{ quantity: 100, price: "30.6" as DecimalString }],
   operations: [],
 };
 
@@ -35,7 +35,7 @@ function state(repeats: RecordReviewRepeat[] | null, gone = false): RepeatsRevie
     different: new Set(),
     gone,
     answers: undefined,
-    receive: vi.fn(),
+    receiver: () => vi.fn(),
     setSame: vi.fn(),
     back: vi.fn(),
     reset: vi.fn(),
@@ -77,11 +77,21 @@ describe("the review step of a fill recorded by hand", () => {
     );
   });
 
+  it("promises nothing typed is kept when every match is already in an operation", () => {
+    expect(text(state([grouped]))).toContain(
+      "Deixe marcado se for a mesma. Desmarque se forem duas: as duas ficam.",
+    );
+    expect(text(state([grouped]))).not.toContain("com o preço e os custos que você digitou");
+    expect(text(state([grouped, { ...repeat, id: "b" }]))).toContain(
+      "com o preço e os custos que você digitou",
+    );
+  });
+
   it("links the operation a matched fill is already in and says what happens to it", () => {
     expect(markup(state([repeat]))).not.toContain("Já está na");
     expect(markup(state([grouped]))).toContain('href="/carteira/operacoes/op-1"');
     expect(text(state([grouped]))).toContain(
-      "Já está na operação PETR4 de 15/09/2026 e continua lá, sem alteração.",
+      "Já está na operação PETR4 de 15/09/2026 e continua lá, sem alteração: o que você digitou aqui não será registrado. Para incluir os custos, corrija a operação.",
     );
     expect(text(state([grouped]), "operation")).toContain(
       "Já está na operação PETR4 de 15/09/2026. Para usá-la aqui, tire-a de lá primeiro.",

@@ -20,17 +20,16 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
-import { recordAccess } from "@/modules/audit";
 import {
   OperationsRepository,
   priceOperationNow,
-  NO_ANSWERS,
   realPortfolioFor,
+  recordedReview,
   recordFillsAsOperation,
   repeatAnswersSchema,
   type ContemplatedOperation,
   type RawFillInput,
-  type RecordReview,
+  type RecordReviewResult,
   type RecordTypedFillsResult,
 } from "@/modules/portfolio";
 
@@ -134,7 +133,7 @@ const executeInputSchema = z.strictObject({
 
 export type ExecutePlanResult =
   | { status: "ok"; operationId: string }
-  | ({ status: "review" } & RecordReview)
+  | RecordReviewResult
   | {
       status: "error";
       error:
@@ -233,7 +232,7 @@ export async function executePlanAction(input: unknown): Promise<ExecutePlanResu
           await realPortfolioFor(db, user, tx),
           session,
           rawFills,
-          parsed.data.repeats ?? NO_ANSWERS,
+          parsed.data.repeats,
         );
         if (!recorded.ok) {
           throw new ExecutePlanRefusedError(recorded);
@@ -252,8 +251,7 @@ export async function executePlanAction(input: unknown): Promise<ExecutePlanResu
       if (!(error instanceof ExecutePlanRefusedError)) throw error;
       const { refusal } = error;
       if (refusal.reason !== "review") return { status: "error", error: refusal.reason };
-      await recordAccess("portfolio_read");
-      return { status: "review", ...refusal.review };
+      return recordedReview(refusal.review);
     }
 
     revalidatePath("/carteira");

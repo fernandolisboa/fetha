@@ -392,11 +392,14 @@ const en = {
         "Leave it checked if it is the same one: only one is kept, with the price, costs and operation you are recording. Uncheck if they are two: both are kept.",
       helpTyped:
         "Leave it checked if it is the same one: only one is kept, with the price and costs you typed. Uncheck if they are two: both are kept.",
+      helpGrouped:
+        "Leave it checked if it is the same one. Uncheck if they are two: both are kept.",
       stored: "In the portfolio, from B3",
       incoming: "What you are recording",
       noteLead: "It is already in the",
       noteOperation: (underlying: string, date: string) => `${underlying} operation of ${date}`,
-      noteStays: " and stays there, unchanged. The costs can be added by correcting the operation.",
+      noteStays:
+        " and stays there, unchanged: what you typed here will not be recorded. To add the costs, correct the operation.",
       noteTakeOut: ". To use it here, take it out of there first. If they are two, uncheck.",
       gone: "The portfolio changed and there is no similar fill anymore. Nothing was recorded: check and send again.",
     },
@@ -1177,12 +1180,13 @@ const ptBR = {
         "Deixe marcado se for a mesma: fica só uma, com o preço, os custos e a operação que você está registrando. Desmarque se forem duas: as duas ficam.",
       helpTyped:
         "Deixe marcado se for a mesma: fica só uma, com o preço e os custos que você digitou. Desmarque se forem duas: as duas ficam.",
+      helpGrouped: "Deixe marcado se for a mesma. Desmarque se forem duas: as duas ficam.",
       stored: "Na carteira, vinda da B3",
       incoming: "Que você está registrando",
       noteLead: "Já está na",
       noteOperation: (underlying: string, date: string) => `operação ${underlying} de ${date}`,
       noteStays:
-        " e continua lá, sem alteração. Os custos podem ser incluídos pela correção da operação.",
+        " e continua lá, sem alteração: o que você digitou aqui não será registrado. Para incluir os custos, corrija a operação.",
       noteTakeOut: ". Para usá-la aqui, tire-a de lá primeiro. Se forem duas, desmarque.",
       gone: "A carteira mudou e não há mais execução parecida. Nada foi registrado: confira e envie de novo.",
     },

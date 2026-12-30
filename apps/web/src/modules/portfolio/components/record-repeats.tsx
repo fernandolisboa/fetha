@@ -43,6 +43,8 @@ export function RecordRepeats({
       </p>
     ) : null;
   }
+  const allGrouped = review.repeats.every((repeat) => repeat.operations.length > 0);
+  const typedHelp = allGrouped ? labels.helpGrouped : labels.helpTyped;
   return (
     <ImportRepeatsReview
       repeats={review.repeats}
@@ -53,7 +55,7 @@ export function RecordRepeats({
       labels={{
         title: labels.title,
         description: () => labels.description,
-        help: mode === "standalone" ? labels.helpTyped : labels.helpOperation,
+        help: mode === "standalone" ? typedHelp : labels.helpOperation,
         storedSide: labels.stored,
         incomingSide: labels.incoming,
       }}

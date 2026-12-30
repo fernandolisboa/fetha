@@ -138,6 +138,7 @@ export function RecordFillDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    const receive = repeats.receiver();
     startTransition(() => {
       recordFillAction({
         portfolioId,
@@ -152,7 +153,7 @@ export function RecordFillDialog({
         .then((result) => {
           setPending(false);
           if (result.status === "review") {
-            repeats.receive(result);
+            receive(result);
           } else if (result.status === "ok") {
             repeats.reset();
             setOpen(false);

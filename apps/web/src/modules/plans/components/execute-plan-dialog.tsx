@@ -90,6 +90,7 @@ export function ExecutePlanDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    const receive = repeats.receiver();
     startTransition(() => {
       executePlanAction({
         contemplatedOperationId,
@@ -105,7 +106,7 @@ export function ExecutePlanDialog({
         .then((result) => {
           setPending(false);
           if (result.status === "review") {
-            repeats.receive(result);
+            receive(result);
           } else if (result.status === "ok") {
             repeats.reset();
             setOpen(false);

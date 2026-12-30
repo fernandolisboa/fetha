@@ -161,8 +161,8 @@ describe("importing a trade already typed by hand", () => {
     expect(asked.changed).toBe(false);
     expect(asked.repeats).toMatchObject([
       {
-        fills: [{ quantity: 100, price: "30.500000", costsCentavos: 490, date: "2026-09-15" }],
-        rows: [{ quantity: 100, price: "30.5" }],
+        stored: [{ quantity: 100, price: "30.500000", costsCentavos: 490, date: "2026-09-15" }],
+        incoming: [{ quantity: 100, price: "30.5" }],
       },
     ]);
     expect(await petr4(owner)).toHaveLength(1);
@@ -206,7 +206,7 @@ describe("importing a trade already typed by hand", () => {
     const file = sheetOfPurchases("PETR4", [60, 30.5], [40, 30.52]);
 
     const asked = await review(file);
-    expect(asked.repeats[0]?.rows).toHaveLength(2);
+    expect(asked.repeats[0]?.incoming).toHaveLength(2);
     expect(await imported(file, { basis: asked.basis })).toMatchObject({
       inserted: 0,
       matched: 2,
@@ -221,7 +221,7 @@ describe("importing a trade already typed by hand", () => {
     const file = sheetOfPurchases("PETR4", [100, 30.5]);
 
     const asked = await review(file);
-    expect(asked.repeats[0]?.fills).toHaveLength(2);
+    expect(asked.repeats[0]?.stored).toHaveLength(2);
     expect(await imported(file, { basis: asked.basis })).toMatchObject({
       inserted: 0,
       matched: 1,

@@ -72,6 +72,7 @@ export function ExecuteProposalDialog({
     setPending(true);
     setError(null);
     setCostsMissing(false);
+    const receive = repeats.receiver();
     startTransition(() => {
       executeRebalanceProposalAction({
         proposalId,
@@ -88,7 +89,7 @@ export function ExecuteProposalDialog({
         .then((result) => {
           setPending(false);
           if (result.status === "review") {
-            repeats.receive(result);
+            receive(result);
           } else if (result.status === "ok") {
             repeats.reset();
             setOpen(false);

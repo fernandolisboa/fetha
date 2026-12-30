@@ -21,7 +21,6 @@ import {
   requireUser,
   withAuthenticatedAction,
 } from "@/modules/auth";
-import { recordAccess } from "@/modules/audit";
 import { tradingSessionForDate } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
@@ -34,8 +33,8 @@ import { parsePriceInput } from "../parse-price";
 import { entrySourceFor, isBlankAmount, type EntrySource } from "../fill-validation";
 import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
 import { PortfoliosRepository } from "../portfolios-repository";
-import type { RecordReview } from "../recorded-repeats";
-import { NO_ANSWERS, repeatAnswersSchema } from "../repeat-answers";
+import { repeatAnswersSchema } from "../repeat-answers";
+import { recordedReview, type RecordReviewResult } from "../review-result";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
 import { corporateActionsByUnderlying, seriesByHolding } from "../portfolio-service";
 
@@ -218,7 +217,7 @@ const recordRollInputSchema = z.strictObject({
 
 export type RecordRollResult =
   | { status: "ok"; newOperationId: string }
-  | ({ status: "review" } & RecordReview)
+  | RecordReviewResult
   | { status: "error"; error: RollActionError };
 
 function orderKey(order: { ticker: Ticker; side: Side; quantity: number }): string {
@@ -393,13 +392,12 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       opening.fills,
       parsed.data.session,
       plan,
-      parsed.data.repeats ?? NO_ANSWERS,
+      parsed.data.repeats,
     );
 
     if (!result.ok) {
       if (result.reason === "review") {
-        await recordAccess("portfolio_read");
-        return { status: "review" as const, ...result.review };
+        return recordedReview(result.review);
       }
       if (result.reason === "repeat_in_operation") {
         return { status: "error" as const, error: result.reason };
