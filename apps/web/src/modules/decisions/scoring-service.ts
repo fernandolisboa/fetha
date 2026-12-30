@@ -107,6 +107,7 @@ function scoredNewDecisionScore(
   decisionId: string,
   score: Score,
   engineVersion: string,
+  scoredAt: Date,
 ): NewDecisionScore {
   const pnlCentavos = score.pnl;
   const maxLossUnbounded = score.maxLoss === "unbounded";
@@ -128,6 +129,7 @@ function scoredNewDecisionScore(
     brier,
     counterfactualPnlCentavos,
     engineVersion,
+    scoredAt,
   };
 }
 
@@ -135,8 +137,9 @@ function unscorableNewDecisionScore(
   decisionId: string,
   reason: string,
   engineVersion: string,
+  scoredAt: Date,
 ): NewDecisionScore {
-  return { decisionId, unscorableReason: reason, engineVersion };
+  return { decisionId, unscorableReason: reason, engineVersion, scoredAt };
 }
 
 // `calendar` is resolved once per run by the caller, not once per decision
@@ -240,6 +243,7 @@ export async function scoreDueDecisions(
         }
 
         try {
+          const scoredAt = new Date();
           const built = await buildScoreInput(db, scopedUser, row, structures);
           if (!built.ok) {
             decisionsSkipped += 1;
@@ -249,6 +253,7 @@ export async function scoreDueDecisions(
                 row.id,
                 `build_failed:${built.reason}`,
                 unscorableEngineVersion,
+                scoredAt,
               ),
             );
             continue;
@@ -276,7 +281,12 @@ export async function scoreDueDecisions(
               if (exhausted) {
                 errors.push({ decisionId: row.id, kind: `unscorable:${RETRIABLE_ERROR_CODE}` });
                 await repository.insertIfAbsent(
-                  unscorableNewDecisionScore(row.id, RETRIABLE_ERROR_CODE, unscorableEngineVersion),
+                  unscorableNewDecisionScore(
+                    row.id,
+                    RETRIABLE_ERROR_CODE,
+                    unscorableEngineVersion,
+                    scoredAt,
+                  ),
                 );
               }
               continue;
@@ -287,6 +297,7 @@ export async function scoreDueDecisions(
                 row.id,
                 `engine_error:${result.error.code}`,
                 unscorableEngineVersion,
+                scoredAt,
               ),
             );
             continue;
@@ -294,7 +305,7 @@ export async function scoreDueDecisions(
 
           const engineVersion = result.value.provenance.engineVersion;
           const { inserted } = await repository.insertIfAbsent(
-            scoredNewDecisionScore(row.id, result.value, engineVersion),
+            scoredNewDecisionScore(row.id, result.value, engineVersion, scoredAt),
           );
           if (inserted) {
             decisionsScored += 1;

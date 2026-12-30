@@ -1,0 +1,1 @@
+ALTER TABLE "operations" ADD COLUMN "fills_revised_at" timestamp with time zone;

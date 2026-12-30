@@ -582,6 +582,13 @@
       "when": 1798571100201,
       "tag": "0082_nostalgic_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798601347689,
+      "tag": "0083_long_warpath",
+      "breakpoints": true
     }
   ]
 }

@@ -140,6 +140,7 @@ function scored(decisionId: string, claimHeld: boolean): NewDecisionScore {
     normalizedPnl: null,
     claimHeld,
     brier: (claimHeld ? "0.16" : "0.36") as DecimalString,
+    scoredAt: new Date(),
     counterfactualPnlCentavos: null,
     engineVersion: "test-1",
   };

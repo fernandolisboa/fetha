@@ -148,6 +148,7 @@ function newScore(
     brier: null,
     counterfactualPnlCentavos: null,
     engineVersion: "test-1",
+    scoredAt: new Date(),
     ...overrides,
   };
 }
@@ -353,6 +354,7 @@ describe("DecisionScoresRepository", () => {
       decisionId: decision.id,
       unscorableReason: "insufficient_data",
       engineVersion: "test-1",
+      scoredAt: new Date(),
     });
 
     expect(result.inserted).toBe(true);

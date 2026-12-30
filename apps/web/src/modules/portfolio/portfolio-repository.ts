@@ -13,6 +13,7 @@ import { postgresErrorOf } from "@/db/pg-error";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
+import { correctionBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
 import type { GroupRefusal } from "./operation-plan";
 import type { PortfolioRef } from "./portfolios-repository";
 import {
@@ -158,6 +159,15 @@ function toOperationRecord(row: typeof operations.$inferSelect): OperationRecord
     closedAt: row.closedAt,
     rolledFromOperationId: row.rolledFromOperationId,
   };
+}
+
+export type CorrectionResult =
+  { ok: true } | { ok: false; reason: "not_found" | "conflict" | CorrectionRefusal };
+
+export interface CorrectionLedger {
+  operation: OperationRecord;
+  fills: FillRecord[];
+  isRollSource: boolean;
 }
 
 // Thrown inside `roll`'s transaction on every post-write refusal, so Postgres rolls every write
@@ -383,6 +393,9 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(fills.portfolioId, this.portfolioId),
           ),
         );
+      if (operationId) {
+        await this.markFillsRevised(tx, operationId, "if_revised");
+      }
       return { ok: true, operationId: targetId };
     };
     if (outerTx) {
@@ -503,8 +516,115 @@ export class PortfolioRepository extends UserScopedRepository {
             eq(operations.portfolioId, this.portfolioId),
           ),
         );
+      await this.markFillsRevised(tx, operationId, "if_revised");
       return { ok: true };
     });
+  }
+
+  // Corrects an operation's fills in one transaction (ADR-0021 "correcting a closed
+  // operation"): the settlement is undone, the edits applied and the operation planned again,
+  // under row locks and only if nothing changed since the preview `basis` was taken from.
+  async correct(
+    operationId: string,
+    basis: string,
+    plan: (ledger: CorrectionLedger) => Correction,
+  ): Promise<CorrectionResult> {
+    const ofOperation = and(
+      eq(operations.id, operationId),
+      eq(operations.userId, this.userId),
+      eq(operations.portfolioId, this.portfolioId),
+    );
+    const ofItsFills = and(
+      eq(fills.operationId, operationId),
+      eq(fills.userId, this.userId),
+      eq(fills.portfolioId, this.portfolioId),
+    );
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(operations).where(ofOperation).for("update");
+      if (!row) {
+        return { ok: false, reason: "not_found" };
+      }
+      const operation = toOperationRecord(row);
+      const current = (
+        await tx
+          .select(FILL_COLUMNS)
+          .from(fills)
+          .where(ofItsFills)
+          .orderBy(asc(fills.session), asc(fills.seq))
+          .for("update")
+      ).map(toFillRecord);
+      if (correctionBasis(operation, current) !== basis) {
+        return { ok: false, reason: "conflict" };
+      }
+      const rolledTo = await tx
+        .select({ id: operations.id })
+        .from(operations)
+        .where(
+          and(
+            eq(operations.rolledFromOperationId, operationId),
+            eq(operations.userId, this.userId),
+            eq(operations.portfolioId, this.portfolioId),
+          ),
+        );
+      const planned = plan({ operation, fills: current, isRollSource: rolledTo.length > 0 });
+      if (!planned.ok) {
+        return planned;
+      }
+
+      if (planned.undoneIds.length > 0) {
+        await tx.delete(fills).where(and(ofItsFills, inArray(fills.id, planned.undoneIds)));
+      }
+      for (const { id, price, quantity, costsCentavos } of planned.edited) {
+        await tx
+          .update(fills)
+          .set({ price, quantity, costsCentavos })
+          .where(and(ofItsFills, eq(fills.id, id)));
+      }
+      if (planned.removedIds.length > 0) {
+        await tx
+          .update(fills)
+          .set({ operationId: null })
+          .where(and(ofItsFills, inArray(fills.id, planned.removedIds)));
+      }
+      const { underlying, expiry, openedAt, status, closedAt } = planned.state;
+      await tx
+        .update(operations)
+        .set({ underlying, expiry, openedAt, status, closedAt })
+        .where(ofOperation);
+      await this.markFillsRevised(tx, operationId, "always");
+      return { ok: true };
+    });
+  }
+
+  // A roll moves a covered call's stock fills to the later operation, so a decision on an
+  // earlier one reads them there: the mark goes up the whole `rolledFrom` chain.
+  private async markFillsRevised(
+    tx: Transaction,
+    operationId: string,
+    when: "always" | "if_revised",
+  ): Promise<void> {
+    const revisedAt = new Date();
+    let id: string | null = operationId;
+    let mustAlreadyBeRevised = when === "if_revised";
+    while (id) {
+      const own = and(
+        eq(operations.id, id),
+        eq(operations.userId, this.userId),
+        eq(operations.portfolioId, this.portfolioId),
+      );
+      const [row]: { rolledFrom: string | null; revisedAt: Date | null }[] = await tx
+        .select({
+          rolledFrom: operations.rolledFromOperationId,
+          revisedAt: operations.fillsRevisedAt,
+        })
+        .from(operations)
+        .where(own)
+        .for("update");
+      if (!row || (mustAlreadyBeRevised && !row.revisedAt)) return;
+      await tx.update(operations).set({ fillsRevisedAt: revisedAt }).where(own);
+      id = row.rolledFrom;
+      mustAlreadyBeRevised = false;
+    }
   }
 
   // Records a roll (#382): closes the source operation with `closingFills`, then groups
@@ -636,6 +756,7 @@ export class PortfolioRepository extends UserScopedRepository {
               eq(fills.portfolioId, this.portfolioId),
             ),
           );
+        await this.markFillsRevised(tx, operationId, "if_revised");
         return created.id;
       });
       return { ok: true, newOperationId };

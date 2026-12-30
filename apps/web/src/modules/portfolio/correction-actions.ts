@@ -1,0 +1,258 @@
+"use server";
+
+import { z } from "zod";
+import type { Centavos, DecimalString, SessionDate, Ticker } from "@fetha/contracts";
+
+import { getDb } from "@/db/client";
+import { nowInstant } from "@/lib/instant";
+import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
+import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
+import { parseCentavosInput } from "@/lib/format/parse-money";
+import { requireUser, withAuthenticatedAction } from "@/modules/auth";
+
+import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./action-guards";
+import { cashCentavos } from "./bookkeeping";
+import { idSchema } from "./id-schema";
+import {
+  correctionBasis,
+  planCorrection,
+  type CorrectionRefusal,
+  type FillEdit,
+} from "./operation-correction";
+import { heldExpiry } from "./operation-plan";
+import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
+import { parsePriceInput } from "./parse-price";
+import { PortfolioRepository, type FillRecord } from "./portfolio-repository";
+import type { PortfolioRef } from "./portfolios-repository";
+import {
+  corporateActionsByUnderlying,
+  datedDistributionsOfStocks,
+  hasExpired,
+  seriesByHolding,
+} from "./portfolio-service";
+import { realizedResultOf, type RealizedResult } from "./realized-result";
+import type { FillSide, OperationStatus } from "./schema";
+
+const editSchema = z
+  .strictObject({
+    fillId: idSchema,
+    quantity: quantityInputSchema.optional(),
+    price: z.string().max(32).optional(),
+    costs: z.string().max(32).optional(),
+    remove: z.literal(true).optional(),
+  })
+  .refine((edit) => {
+    const changes = [edit.quantity, edit.price, edit.costs].some((value) => value !== undefined);
+    return edit.remove ? !changes : changes;
+  });
+
+const previewInputSchema = z.strictObject({
+  portfolioId: idSchema,
+  operationId: idSchema,
+  edits: z.array(editSchema).max(500),
+});
+
+const correctInputSchema = previewInputSchema.extend({ basis: z.string().length(64) });
+
+export type CorrectionError =
+  CorrectionRefusal | "invalid_quantity" | "not_found" | "conflict" | "rate_limited";
+
+export interface CorrectionFill {
+  id: string;
+  side: FillSide;
+  ticker: Ticker;
+  quantity: number;
+  price: DecimalString;
+  session: SessionDate;
+}
+
+export interface CorrectionPreview {
+  basis: string;
+  before: { status: OperationStatus; result: RealizedResult | null };
+  after: {
+    status: "open" | "closed";
+    pendingSettlement: boolean;
+    result: RealizedResult | null;
+    legs: { ticker: Ticker; side: FillSide; quantity: number }[];
+  };
+  cashChangeCentavos: Centavos;
+  undoneSettlementFills: CorrectionFill[];
+  takenOutFills: CorrectionFill[];
+  rollSource: boolean;
+  importedFillEdited: boolean;
+}
+
+export type PreviewCorrectionResult =
+  { status: "ok"; preview: CorrectionPreview } | { status: "error"; error: CorrectionError };
+
+export type CorrectOperationResult = { status: "ok" } | { status: "error"; error: CorrectionError };
+
+type Parsed<T> = { ok: true; data: T; edits: FillEdit[] } | { ok: false; error: CorrectionError };
+
+function parse<T extends z.infer<typeof previewInputSchema>>(
+  schema: z.ZodType<T>,
+  input: unknown,
+): Parsed<T> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: refusesQuantity(parsed.error) ? "invalid_quantity" : "invalid_input",
+    };
+  }
+  const edits: FillEdit[] = [];
+  for (const { fillId, quantity, price, costs, remove } of parsed.data.edits) {
+    const parsedPrice = price === undefined ? undefined : parsePriceInput(price);
+    const parsedCosts = costs === undefined ? undefined : parseCentavosInput(costs);
+    if (parsedPrice === null || parsedCosts === null) {
+      return { ok: false, error: "invalid_input" };
+    }
+    edits.push({
+      fillId,
+      ...(quantity === undefined ? {} : { quantity }),
+      ...(parsedPrice === undefined ? {} : { price: parsedPrice }),
+      ...(parsedCosts === undefined ? {} : { costsCentavos: parsedCosts }),
+      ...(remove ? { remove } : {}),
+    });
+  }
+  return { ok: true, data: parsed.data, edits };
+}
+
+async function correctionContext(
+  user: { id: string },
+  portfolio: PortfolioRef,
+  operationId: string,
+) {
+  const db = getDb();
+  const repository = new PortfolioRepository(db, user, portfolio);
+  const [ledger, operations] = await Promise.all([
+    repository.listFills(),
+    repository.listOperations(),
+  ]);
+  const operation = operations.find((candidate) => candidate.id === operationId);
+  if (!operation) return null;
+  const fills = ledger.filter((fill) => fill.operationId === operation.id);
+  const [series, corporateActions] = await Promise.all([
+    seriesByHolding(db, fills),
+    corporateActionsByUnderlying(db, [
+      operation.underlying,
+      ...ledger.filter((fill) => fill.assetClass === "stock").map((fill) => fill.ticker),
+    ]),
+  ]);
+  return {
+    repository,
+    ledger,
+    operation,
+    fills,
+    series,
+    corporateActions,
+    isRollSource: operations.some((other) => other.rolledFromOperationId === operation.id),
+  };
+}
+
+function summaryOf({ id, side, ticker, quantity, price, session }: FillRecord): CorrectionFill {
+  return { id, side, ticker, quantity, price, session };
+}
+
+async function cashOf(
+  portfolio: PortfolioRef,
+  ledger: readonly FillRecord[],
+  corporateActions: Awaited<ReturnType<typeof corporateActionsByUnderlying>>,
+): Promise<number> {
+  const cash = cashCentavos(0, ledger);
+  if (portfolio.kind !== "paper") return cash;
+  const distributions = await datedDistributionsOfStocks(getDb(), ledger);
+  return (
+    cash +
+    paperDistributionCreditsCentavos(
+      creditPaperDistributions(ledger, distributions, todaySaoPauloDate(), corporateActions),
+    )
+  );
+}
+
+export async function previewCorrectionAction(input: unknown): Promise<PreviewCorrectionResult> {
+  const parsed = parse(previewInputSchema, input);
+  if (!parsed.ok) {
+    return { status: "error", error: parsed.error };
+  }
+  const { portfolioId, operationId } = parsed.data;
+  return withAuthenticatedAction(async () => {
+    const user = await requireUser();
+    if (!(await withinRateLimit(user.email, "portfolio/write"))) {
+      return { status: "error" as const, error: "rate_limited" as const };
+    }
+    const portfolio = await myWritablePortfolio(user, portfolioId);
+    const context = portfolio && (await correctionContext(user, portfolio, operationId));
+    if (!context) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const { operation, fills, ledger, corporateActions, isRollSource } = context;
+    const correction = planCorrection({ ...context, edits: parsed.edits });
+    if (!correction.ok) {
+      return { status: "error" as const, error: correction.reason };
+    }
+
+    const { state } = correction;
+    const factors = corporateActions.get(operation.underlying) ?? [];
+    const resultOf = (
+      of: readonly FillRecord[],
+      { openedAt, status }: { openedAt: SessionDate; status: OperationStatus },
+    ) => (status === "open" ? null : realizedResultOf(of, { openedAt, status }, factors));
+    const corrected = new Map(correction.edited.map((fill) => [fill.id, fill]));
+    const undone = new Set(correction.undoneIds);
+    const after = ledger
+      .filter((fill) => !undone.has(fill.id))
+      .map((fill) => corrected.get(fill.id) ?? fill);
+    const expiry = heldExpiry(state);
+    const removed = new Set(correction.removedIds);
+    return {
+      status: "ok" as const,
+      preview: {
+        basis: correctionBasis(operation, fills),
+        before: { status: operation.status, result: resultOf(fills, operation) },
+        after: {
+          status: state.status,
+          pendingSettlement:
+            state.status === "open" &&
+            expiry !== null &&
+            (await hasExpired(getDb(), expiry, nowInstant())),
+          result: resultOf(correction.fills, state),
+          legs: state.legs.map(({ ticker, side, quantity }) => ({ ticker, side, quantity })),
+        },
+        cashChangeCentavos: ((await cashOf(portfolio, after, corporateActions)) -
+          (await cashOf(portfolio, ledger, corporateActions))) as Centavos,
+        undoneSettlementFills: fills.filter((fill) => undone.has(fill.id)).map(summaryOf),
+        takenOutFills: fills.filter((fill) => removed.has(fill.id)).map(summaryOf),
+        rollSource: isRollSource,
+        importedFillEdited: correction.edited.some((fill) => fill.source === "b3_import"),
+      },
+    };
+  });
+}
+
+export async function correctOperationAction(input: unknown): Promise<CorrectOperationResult> {
+  const parsed = parse(correctInputSchema, input);
+  if (!parsed.ok) {
+    return { status: "error", error: parsed.error };
+  }
+  const { portfolioId, operationId, basis } = parsed.data;
+  return withAuthenticatedAction(async () => {
+    const user = await requireUser();
+    if (!(await withinRateLimit(user.email, "portfolio/write"))) {
+      return { status: "error" as const, error: "rate_limited" as const };
+    }
+    const portfolio = await myWritablePortfolio(user, portfolioId);
+    const context = portfolio && (await correctionContext(user, portfolio, operationId));
+    if (!context) {
+      return { status: "error" as const, error: "not_found" as const };
+    }
+    const { repository, series, corporateActions } = context;
+    const result = await repository.correct(operationId, basis, (locked) =>
+      planCorrection({ ...locked, series, corporateActions, edits: parsed.edits }),
+    );
+    revalidatePortfolio();
+    return result.ok
+      ? { status: "ok" as const }
+      : { status: "error" as const, error: result.reason };
+  });
+}
