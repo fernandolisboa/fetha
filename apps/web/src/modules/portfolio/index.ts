@@ -80,11 +80,7 @@ export type {
   EquityCurveResult,
   SplitWarning,
 } from "./paper-equity-curve";
-export type {
-  PortfolioReadModel,
-  OperationRow,
-  RecordFillsAsOperationResult,
-} from "./portfolio-service";
+export type { PortfolioReadModel, OperationRow, RecordTypedFillsResult } from "./portfolio-service";
 export { countLiveOpenOperations } from "./portfolio-service";
 export type { RawFillInput } from "./fill-validation";
 export { PortfolioDashboard } from "./components/portfolio-dashboard";

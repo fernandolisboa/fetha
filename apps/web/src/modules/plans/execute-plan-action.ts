@@ -27,7 +27,7 @@ import {
   recordFillsAsOperation,
   type ContemplatedOperation,
   type RawFillInput,
-  type RecordFillsAsOperationResult,
+  type RecordTypedFillsResult,
 } from "@/modules/portfolio";
 
 import { PlanRulesRepository } from "./plan-rules-repository";
@@ -136,7 +136,7 @@ export type ExecutePlanResult =
         | "already_executed"
         | "rate_limited"
         | "invalid_quantity"
-        | Exclude<RecordFillsAsOperationResult, { ok: true }>["reason"];
+        | Exclude<RecordTypedFillsResult, { ok: true }>["reason"];
     };
 
 const EXECUTE_RATE_LIMIT = { windowSeconds: 60, max: 20 };

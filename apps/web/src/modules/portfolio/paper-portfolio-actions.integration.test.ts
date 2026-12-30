@@ -251,6 +251,7 @@ describe("a paper fill (docs/adr/0085 'Paper fills')", () => {
         portfolioId: (await realPortfolio(getDb(), owner)).id,
         ticker: market.underlying,
         session: tradeDay,
+        costs: "0,00",
       }),
     ).toEqual({ status: "error", error: "invalid_input" });
     expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
@@ -307,6 +308,48 @@ describe("Confirmar tudo (docs/adr/0085 'Settlement')", () => {
         },
       ]),
     );
+  });
+});
+
+describe("settling one paper operation (docs/adr/0085 'Settlement')", () => {
+  it("charges the default cost model on a blank cost, at the typed delivery price", async () => {
+    const market = await seedMarket();
+    const tradeDay = market.sessions[2] ?? "";
+    afterCloseOf(tradeDay);
+    const owner = await signUp("settle-blank");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    const base = { portfolioId: paper.id, session: tradeDay, price: "", costs: "" };
+    await recordFillAction({ ...base, ticker: market.underlying, side: "buy", quantity: "100" });
+    await recordFillAction({ ...base, ticker: market.call, side: "sell", quantity: "100" });
+    const ledger = new PortfolioRepository(getDb(), owner, paper);
+    const fillIds = (await ledger.listFills()).map((fill) => fill.id);
+    await groupFillsAction({ portfolioId: paper.id, fillIds, operationId: null });
+    const [operation] = await ledger.listOperations();
+    if (!operation) throw new Error("fixture setup failed");
+    afterCloseOf(market.sessions[9] ?? "");
+
+    expect(
+      await confirmSettlementAction({
+        portfolioId: paper.id,
+        operationId: operation.id,
+        choices: [
+          {
+            ticker: market.call,
+            outcome: "assigned",
+            price: "40,00",
+            costs: "",
+            quantity: 100,
+            cashSettlementValue: null,
+          },
+        ],
+      }),
+    ).toEqual({ status: "ok" });
+    const delivered = (await ledger.listFills()).find(
+      (fill) => fill.session === market.expiry && fill.ticker === market.underlying,
+    );
+    // R$ 4.000,00 of shares delivered at 0,0300% = R$ 1,20.
+    expect(delivered?.costsCentavos).toBe(120);
   });
 });
 

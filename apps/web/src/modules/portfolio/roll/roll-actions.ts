@@ -28,7 +28,7 @@ import { idSchema } from "../id-schema";
 import { paperFillCosts } from "../paper-costs";
 import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
 import { parsePriceInput } from "../parse-price";
-import { entrySourceFor, type EntrySource } from "../fill-validation";
+import { entrySourceFor, isBlankAmount, type EntrySource } from "../fill-validation";
 import { PortfolioRepository, type NewFill, type PlanFromFills } from "../portfolio-repository";
 import { PortfoliosRepository } from "../portfolios-repository";
 import { planOperation, type SeriesByHolding } from "../operation-plan";
@@ -181,10 +181,6 @@ function sameOrders(
   return inputKeys.every((key, index) => key === expectedKeys[index]);
 }
 
-function isBlank(value: string): boolean {
-  return value.trim() === "";
-}
-
 function toNewFills(
   orders: readonly { ticker: Ticker; side: Side; quantity: number; price: string; costs: string }[],
   expiryOf: (ticker: Ticker) => SessionDate | null,
@@ -199,7 +195,7 @@ function toNewFills(
       return { ok: false };
     }
     const costs =
-      source === "paper" && isBlank(order.costs)
+      source === "paper" && isBlankAmount(order.costs)
         ? paperFillCosts("option", order.side, price, quantitySchema.parse(order.quantity))
         : parseCentavosInput(order.costs);
     if (costs === null) {
@@ -251,7 +247,7 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       return { status: "error" as const, error: "not_found" as const };
     }
     const orders = [...parsed.data.closingFills, ...parsed.data.openingFills];
-    if (portfolio.kind === "real" && orders.some((order) => isBlank(order.costs))) {
+    if (portfolio.kind === "real" && orders.some((order) => isBlankAmount(order.costs))) {
       return { status: "error" as const, error: "costs_required" as const };
     }
     const executionSession = await tradingSessionForDate(db, parsed.data.session);

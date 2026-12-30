@@ -39,7 +39,7 @@ import { portfolioNameSchema } from "../paper-simulation";
 import { parsePriceInput } from "../parse-price";
 import { parseStartingCash } from "../portfolio-capital";
 import { recordStandaloneFills, type RecordStandaloneFillsResult } from "../portfolio-service";
-import type { ResolveFillInstrumentInput } from "../fill-validation";
+import { isBlankAmount, type ResolveFillInstrumentInput } from "../fill-validation";
 import { PortfoliosRepository, type PortfolioRef } from "../portfolios-repository";
 import { equalWeightTarget } from "./equal-weights";
 import { RebalanceProposalsRepository } from "./proposals-repository";
@@ -235,6 +235,7 @@ export type ResolveProposalResult =
         | "no_session"
         | "unpriced"
         | "stale"
+        | "costs_required"
         | FillRefusal;
     };
 
@@ -404,11 +405,14 @@ export async function executeRebalanceProposalAction(
     };
   }
   const fills: ResolveFillInstrumentInput[] = [];
+  let costsMissing = false;
   for (const fill of parsed.data.fills) {
     if (fill.quantity === 0) continue;
     const price = parsePriceInput(fill.price);
-    const costs = fill.costs.trim() === "" ? 0 : parseCentavosInput(fill.costs);
+    const blank = isBlankAmount(fill.costs);
+    const costs = blank ? 0 : parseCentavosInput(fill.costs);
     if (price === null || costs === null) return { status: "error", error: "invalid_input" };
+    costsMissing ||= blank;
     fills.push({
       ticker: fill.ticker,
       side: fill.side,
@@ -417,6 +421,7 @@ export async function executeRebalanceProposalAction(
       costsCentavos: costs,
     });
   }
+  if (costsMissing) return { status: "error", error: "costs_required" };
 
   return withAuthenticatedAction(async (): Promise<ResolveProposalResult> => {
     const user = await requireUser();
