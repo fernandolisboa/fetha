@@ -93,7 +93,7 @@ describe("forexSummaryFigures", () => {
     expect(figures.costs.swap).toContain("4,50");
     expect(figures.windows).toHaveLength(1);
     expect(figures.windows[0]?.operations).toBe(4);
-    expect(figures.windows[0]?.totalReturn).toBe("4%");
+    expect(figures.windows[0]?.totalReturn).toBe("4,00%");
   });
 
   it("drops a null cagr, sharpe or win rate rather than inventing one", () => {

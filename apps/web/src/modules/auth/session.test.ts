@@ -12,7 +12,12 @@ vi.mock("next/headers", () => ({ headers: () => Promise.resolve(requestHeaders.c
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("./auth", () => ({ getAuth: () => ({ api: { getSession } }) }));
 
-import { requirePageUser, requireUser, UnauthenticatedError } from "./session";
+import {
+  requirePageUser,
+  requireUser,
+  UnauthenticatedError,
+  withAuthenticatedAction,
+} from "./session";
 
 const user = { id: "u1", name: "Nova", email: "nova@example.com", emailVerified: true };
 
@@ -56,6 +61,41 @@ describe("requirePageUser", () => {
 describe("requireUser", () => {
   it("keeps the typed error for actions and routes", async () => {
     await expect(requireUser()).rejects.toBeInstanceOf(UnauthenticatedError);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("withAuthenticatedAction", () => {
+  const ended = () => Promise.reject(new UnauthenticatedError());
+
+  it("returns what the action returns", async () => {
+    await expect(withAuthenticatedAction(() => Promise.resolve("done"))).resolves.toBe("done");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("sends an ended session to sign in, keeping the page the action was posted from", async () => {
+    requestHeaders.current = new Headers({ "x-fetha-path": "/carteira?carteira=1" });
+
+    await expect(withAuthenticatedAction(ended)).rejects.toThrow(
+      "redirect /entrar?voltar=%2Fcarteira%3Fcarteira%3D1",
+    );
+  });
+
+  it.each([
+    ["absent", new Headers()],
+    ["refused", new Headers({ "x-fetha-path": "//evil.example" })],
+  ])("sends to the plain sign-in screen when the path is %s", async (_label, headers) => {
+    requestHeaders.current = headers;
+
+    await withAuthenticatedAction(ended).catch(() => undefined);
+
+    expect(redirect).toHaveBeenCalledWith("/entrar");
+  });
+
+  it("lets any other failure through", async () => {
+    await expect(withAuthenticatedAction(() => Promise.reject(new Error("boom")))).rejects.toThrow(
+      "boom",
+    );
     expect(redirect).not.toHaveBeenCalled();
   });
 });

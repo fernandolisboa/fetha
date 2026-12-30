@@ -1,7 +1,7 @@
 import { centavosSchema, decimalStringSchema } from "@fetha/contracts";
 import { describe, expect, it } from "vitest";
 
-import { amountText, multipleText, ratioText, statementText } from "./display";
+import { amountText, multipleText, ratioColumnText, ratioText, statementText } from "./display";
 
 const decimal = (value: string) => decimalStringSchema.parse(value);
 
@@ -10,6 +10,12 @@ describe("fundamentals display", () => {
     expect(ratioText(decimal("0.128571"))).toBe("12,86%");
     expect(ratioText(decimal("-0.05"))).toBe("−5%");
     expect(multipleText(decimal("7.777778"))).toBe("7,8");
+  });
+
+  it("writes the screen's ratios with two decimals and leaves the model's text as it was", () => {
+    expect(ratioColumnText(decimal("0.18"))).toBe("18,00%");
+    expect(ratioColumnText(null)).toBe("—");
+    expect(ratioText(decimal("0.18"))).toBe("18%");
   });
 
   it("writes company-sized amounts compactly", () => {

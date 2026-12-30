@@ -11,8 +11,8 @@ const current = () => fake.current as ReturnType<typeof fakeChart>;
 
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
-  useEffect: (effect: () => void) => {
-    current().useEffect(effect);
+  useEffect: (effect: () => void, deps?: unknown[]) => {
+    current().useEffect(effect, deps);
   },
   useRef: (initial: unknown) => current().useRef(initial),
 }));
@@ -49,8 +49,7 @@ afterEach(() => {
 });
 
 function draw(props: Partial<Parameters<typeof CandleChart>[0]>) {
-  CandleChart({ candles, mode: "line", ...props });
-  current().run();
+  current().render(() => CandleChart({ candles, mode: "line", ...props }));
   return current();
 }
 
@@ -84,5 +83,58 @@ describe("the candle chart's wiring", () => {
     const chart = draw({});
 
     expect(chart.series.some((series) => series.options.visible === false)).toBe(false);
+  });
+});
+
+describe("the candle chart when its data is read again", () => {
+  const candle = (session: string, close = "30.00") =>
+    ({ session: day(session), close, tradedQuantity: 100 }) as unknown as Candle;
+  const history = () => [candle("2026-12-18"), candle("2026-12-21")];
+
+  it("keeps the live chart when the same sessions come in new arrays", () => {
+    draw({ candles: history(), ahead: [...ahead] });
+    const chart = draw({ candles: history(), ahead: [...ahead] });
+
+    expect(chart.chart.remove).not.toHaveBeenCalled();
+    expect(chart.setVisibleLogicalRange).toHaveBeenCalledOnce();
+    expect(chart.series[0]?.setData).toHaveBeenCalledTimes(2);
+  });
+
+  it("only updates the data when a session is gained and the oldest one dropped", () => {
+    draw({ candles: history(), ahead });
+    const chart = draw({
+      candles: [candle("2026-12-21"), candle("2026-12-23")],
+      ahead: [day("2026-12-28"), day("2026-12-29")],
+    });
+    const [volume] = chart.series;
+    const anchor = chart.series.find((series) => series.options.visible === false);
+
+    expect(chart.chart.remove).not.toHaveBeenCalled();
+    expect(chart.setVisibleLogicalRange).toHaveBeenCalledOnce();
+    expect(volume?.setData).toHaveBeenLastCalledWith([
+      expect.objectContaining({ time: toChartTime("2026-12-21") }),
+      expect.objectContaining({ time: toChartTime("2026-12-23") }),
+      { time: toChartTime("2026-12-28") },
+      { time: toChartTime("2026-12-29") },
+    ]);
+    expect(anchor?.setData).toHaveBeenLastCalledWith([
+      { time: toChartTime("2026-12-29"), value: 0 },
+    ]);
+  });
+
+  it("opens a new chart when the history changed", () => {
+    draw({ candles: history() });
+    const chart = draw({ candles: [candle("2026-12-18", "15.00"), candle("2026-12-21", "15.00")] });
+
+    expect(chart.chart.remove).toHaveBeenCalledOnce();
+    expect(chart.series.filter((series) => series.options.priceScaleId === "")).toHaveLength(2);
+  });
+
+  it("removes the chart on unmount, after an update too", () => {
+    draw({ candles: history() });
+    const chart = draw({ candles: history() });
+    chart.unmount();
+
+    expect(chart.chart.remove).toHaveBeenCalledOnce();
   });
 });

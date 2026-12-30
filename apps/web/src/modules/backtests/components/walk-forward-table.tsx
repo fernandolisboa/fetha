@@ -3,7 +3,7 @@ import type { BacktestMetrics, BacktestRun } from "@fetha/engine";
 import { ScrollRegion } from "@/components/scroll-region";
 import { formatDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent, formatSignedPercent } from "@/lib/format/percent";
+import { formatPercentColumn, formatSignedPercentColumn } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
 import { sessionDateToDisplayDate } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
@@ -25,18 +25,20 @@ function MetricCells({ metrics }: { metrics: BacktestMetrics }) {
           toneClass[returnTone(metrics.totalReturn)],
         )}
       >
-        {formatSignedPercent(metrics.totalReturn)}
+        {formatSignedPercentColumn(metrics.totalReturn)}
       </td>
       <td className="py-2 text-right font-mono tabular-nums">
         {formatDrawdown(metrics.maxDrawdown)}
       </td>
       <td className="py-2 text-right font-mono tabular-nums">
-        {metrics.winRate ? formatPercent(metrics.winRate) : "—"}
+        {metrics.winRate ? formatPercentColumn(metrics.winRate) : "—"}
       </td>
       <td className="py-2 text-right font-mono tabular-nums">
         {metrics.profitFactor ? formatDecimal(metrics.profitFactor) : "—"}
       </td>
-      <td className="py-2 text-right font-mono tabular-nums">{formatPercent(metrics.exposure)}</td>
+      <td className="py-2 text-right font-mono tabular-nums">
+        {formatPercentColumn(metrics.exposure)}
+      </td>
     </>
   );
 }

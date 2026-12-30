@@ -17,11 +17,13 @@ import type { ChartMode } from "../chart-mode";
 import { axisTag, axisTitleRoom, formatAxisVolume, openingRange } from "./chart-formats";
 import {
   anchorTimeAxis,
+  moveTimeAxisAnchor,
   PRICE_FORMAT,
   resolvedToken,
   swapPriceSeries,
   toChartTime,
 } from "./price-series";
+import { continuesSeries } from "./series-continuation";
 
 export interface CandleDrawing {
   id: string;
@@ -33,6 +35,16 @@ export interface CandleDrawing {
   // Whether the price scale stretches to fit this line, so it is never cut.
   inPriceScale: boolean;
 }
+
+interface LiveChart {
+  chart: IChartApi;
+  volume: ISeriesApi<"Histogram">;
+  anchor: ISeriesApi<"Line"> | null;
+  points: string[];
+}
+
+const candlePoint = ({ session, open, high, low, close, tradedQuantity }: Candle) =>
+  [session, open, high, low, close, tradedQuantity].join("|");
 
 const NO_DRAWINGS: CandleDrawing[] = [];
 const NO_SESSIONS: SessionDate[] = [];
@@ -50,19 +62,45 @@ export function CandleChart({
   ahead?: SessionDate[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
+  const liveRef = useRef<LiveChart | null>(null);
   const priceSeriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
 
+  // New data that continues the drawn one only updates the live chart, which keeps the zoom and
+  // the scroll across a `router.refresh()`.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return;
     }
 
+    const points = candles.map(candlePoint);
+    const surface2 = resolvedToken("--surface-2");
+    const volume = [
+      ...candles.map((candle) => ({
+        time: toChartTime(candle.session),
+        value: candle.tradedQuantity,
+        color: surface2,
+      })),
+      ...ahead.map((session) => ({ time: toChartTime(session) })),
+    ];
+
+    const live = liveRef.current;
+    if (
+      live &&
+      (live.anchor === null) === (ahead.length === 0) &&
+      continuesSeries(live.points, points)
+    ) {
+      live.volume.setData(volume);
+      if (live.anchor) moveTimeAxisAnchor(live.anchor, ahead);
+      live.points = points;
+      return;
+    }
+    live?.chart.remove();
+    priceSeriesRef.current = null;
+
     const line = resolvedToken("--line");
     const lineSoft = resolvedToken("--line-soft");
     const muted = resolvedToken("--muted");
-    const surface2 = resolvedToken("--surface-2");
 
     const chart = createChart(container, {
       autoSize: true,
@@ -81,15 +119,8 @@ export function CandleChart({
     });
     volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });
 
-    volumeSeries.setData([
-      ...candles.map((candle) => ({
-        time: toChartTime(candle.session),
-        value: candle.tradedQuantity,
-        color: surface2,
-      })),
-      ...ahead.map((session) => ({ time: toChartTime(session) })),
-    ]);
-    anchorTimeAxis(chart, ahead);
+    volumeSeries.setData(volume);
+    const anchor = anchorTimeAxis(chart, ahead);
     const range = openingRange(candles.length, container.clientWidth, ahead.length);
     if (range) {
       const room =
@@ -97,17 +128,21 @@ export function CandleChart({
       chart.timeScale().setVisibleLogicalRange({ from: range.from, to: range.to + room });
     }
 
-    chartRef.current = chart;
-    return () => {
-      chartRef.current = null;
-      priceSeriesRef.current = null;
-      chart.remove();
-    };
+    liveRef.current = { chart, volume: volumeSeries, anchor, points };
   }, [candles, ahead]);
+
+  useEffect(
+    () => () => {
+      liveRef.current?.chart.remove();
+      liveRef.current = null;
+      priceSeriesRef.current = null;
+    },
+    [],
+  );
 
   // Apart from the chart's creation, so changing the mode keeps the zoom and the scroll.
   useEffect(() => {
-    const chart = chartRef.current;
+    const chart = liveRef.current?.chart;
     if (!chart) {
       return;
     }
@@ -117,7 +152,7 @@ export function CandleChart({
 
   // Apart from the chart's creation, so showing or hiding a drawing keeps the zoom.
   useEffect(() => {
-    const chart = chartRef.current;
+    const chart = liveRef.current?.chart;
     if (!chart) {
       return;
     }
@@ -145,7 +180,7 @@ export function CandleChart({
 
     return () => {
       // A chart already removed took its series with it.
-      if (chartRef.current !== chart) {
+      if (liveRef.current?.chart !== chart) {
         return;
       }
       for (const line of series) {

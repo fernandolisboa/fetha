@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 
 import { t } from "../strings";
 import { isQuantityDraftInvalid } from "./leg-quantity";
@@ -167,7 +167,9 @@ export function LegsTable({
                 data-label={t.builder.legsTable.iv}
                 className="text-right font-mono tabular-nums"
               >
-                {valuation?.impliedVolatility ? formatPercent(valuation.impliedVolatility) : "—"}
+                {valuation?.impliedVolatility
+                  ? formatPercentColumn(valuation.impliedVolatility)
+                  : "—"}
               </TableCell>
             </TableRow>
           );

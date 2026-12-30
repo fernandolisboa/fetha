@@ -15,7 +15,8 @@ import type { ExchangeRateLevel, ExchangeRateReadingThresholds } from "@fetha/en
 import type { ExpectedRangeLine } from "../expected-range-projection";
 import { t } from "../strings";
 import { axisTag, axisTitleRoom, formatAxisRate } from "./chart-formats";
-import { anchorTimeAxis } from "./price-series";
+import { anchorTimeAxis, moveTimeAxisAnchor } from "./price-series";
+import { continuesSeries } from "./series-continuation";
 
 export interface RatePoint {
   date: SessionDate;
@@ -36,6 +37,14 @@ export const averageColors: Record<AverageLength, `--${string}`> = {
   50: "--greek-vega",
   200: "--greek-theta",
 };
+
+interface LiveChart {
+  chart: IChartApi;
+  rates: ISeriesApi<"Line">;
+  anchor: ISeriesApi<"Line"> | null;
+  exchangeRate: boolean;
+  points: string[];
+}
 
 const OPENING_RATES = 250;
 const PRICE_FORMAT = { type: "custom", minMove: 0.0001, formatter: formatAxisRate } as const;
@@ -73,13 +82,34 @@ export function RateLineChart({
   ahead?: SessionDate[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<{ chart: IChartApi; rates: ISeriesApi<"Line"> } | null>(null);
+  const liveRef = useRef<LiveChart | null>(null);
 
+  // As in CandleChart, data that continues the drawn one keeps the live chart.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) {
       return;
     }
+
+    const drawn = points.map((point) => `${point.date}|${point.rate}`);
+    const data = [
+      ...points.map((point) => ({ time: toChartTime(point.date), value: Number(point.rate) })),
+      ...ahead.map((date) => ({ time: toChartTime(date) })),
+    ];
+
+    const live = liveRef.current;
+    if (
+      live &&
+      live.exchangeRate === exchangeRate &&
+      (live.anchor === null) === (ahead.length === 0) &&
+      continuesSeries(live.points, drawn)
+    ) {
+      live.rates.setData(data);
+      if (live.anchor) moveTimeAxisAnchor(live.anchor, ahead);
+      live.points = drawn;
+      return;
+    }
+    live?.chart.remove();
 
     const stroke = resolvedToken("--chart-stroke");
     const line = resolvedToken("--line");
@@ -100,11 +130,8 @@ export function RateLineChart({
       lineWidth: 2,
       ...(exchangeRate && { priceFormat: PRICE_FORMAT }),
     });
-    series.setData([
-      ...points.map((point) => ({ time: toChartTime(point.date), value: Number(point.rate) })),
-      ...ahead.map((date) => ({ time: toChartTime(date) })),
-    ]);
-    anchorTimeAxis(chart, ahead);
+    series.setData(data);
+    const anchor = anchorTimeAxis(chart, ahead);
     const total = points.length + ahead.length;
     if (exchangeRate && (ahead.length > 0 || total > OPENING_RATES)) {
       const from = Math.max(0, total - OPENING_RATES);
@@ -112,16 +139,20 @@ export function RateLineChart({
       chart.timeScale().setVisibleLogicalRange({ from, to: total - 1 + room });
     }
 
-    chartRef.current = { chart, rates: series };
-    return () => {
-      chartRef.current = null;
-      chart.remove();
-    };
+    liveRef.current = { chart, rates: series, anchor, exchangeRate, points: drawn };
   }, [points, exchangeRate, ahead]);
+
+  useEffect(
+    () => () => {
+      liveRef.current?.chart.remove();
+      liveRef.current = null;
+    },
+    [],
+  );
 
   // Apart from the chart's creation, so showing or hiding a line keeps the zoom.
   useEffect(() => {
-    const current = chartRef.current;
+    const current = liveRef.current;
     if (!current) {
       return;
     }
@@ -177,7 +208,7 @@ export function RateLineChart({
 
     return () => {
       // A chart already removed took its lines with it.
-      if (chartRef.current !== current) {
+      if (liveRef.current?.chart !== chart) {
         return;
       }
       for (const series of [...lines, ...projected]) chart.removeSeries(series);

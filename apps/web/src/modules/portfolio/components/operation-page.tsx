@@ -15,7 +15,7 @@ import {
 import { getDb } from "@/db/client";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { countSessionsClosedAfter, tradingSessionForDate } from "@/modules/market-data";
@@ -210,7 +210,7 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
               data-label={columns.impliedVolatility}
               className="text-right font-mono tabular-nums"
             >
-              {leg.impliedVolatility === null ? "—" : formatPercent(leg.impliedVolatility)}
+              {leg.impliedVolatility === null ? "—" : formatPercentColumn(leg.impliedVolatility)}
             </TableCell>
           </TableRow>
         ))}

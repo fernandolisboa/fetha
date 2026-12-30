@@ -215,6 +215,12 @@ test("Ctrl K palette opens and announces its empty state once typing starts", as
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Buscar ativo, série ou estratégia" });
   await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(
+    "Digite para buscar e escolha com as setas e o Enter.",
+  );
+  await expect(dialog.getByRole("combobox")).toHaveAccessibleName(
+    "Buscar ativo, série ou estratégia",
+  );
 
   const status = dialog.getByRole("status");
   await expect(status).toHaveText("");

@@ -13,7 +13,7 @@ import {
 } from "@fetha/contracts";
 
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercent, formatPercentColumn } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
 import {
   Table,
@@ -211,7 +211,7 @@ export function TrackRecordPanel({
                     {bucket.count}
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
-                    {formatPercent(ratio(bucket.heldCount, bucket.count))}
+                    {formatPercentColumn(ratio(bucket.heldCount, bucket.count))}
                   </TableCell>
                 </TableRow>
               ))}
@@ -272,7 +272,7 @@ function AiCalibration({ stats }: { stats: AnalysisTrackRecordStats }) {
               </TableCell>
               <TableCell className="text-right font-mono tabular-nums">{bucket.count}</TableCell>
               <TableCell className="text-right font-mono tabular-nums">
-                {formatPercent(ratio(bucket.heldCount, bucket.count))}
+                {formatPercentColumn(ratio(bucket.heldCount, bucket.count))}
               </TableCell>
             </TableRow>
           ))}
