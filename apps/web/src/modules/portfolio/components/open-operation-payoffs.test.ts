@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { OperationPricing } from "@fetha/engine";
 
@@ -5,7 +7,7 @@ import type { EntryPayoff } from "../entry-payoff";
 import type { OperationRecord } from "../portfolio-repository";
 import type { OperationRow } from "../portfolio-service";
 
-import { openOperationPayoffs } from "./open-operation-payoffs";
+import { OperationPayoff, openOperationPayoffs } from "./open-operation-payoffs";
 
 const pricing = { spot: "30.000000", payoff: [], breakEvens: [] } as unknown as OperationPricing;
 const priced: EntryPayoff = { kind: "priced", pricing };
@@ -57,5 +59,18 @@ describe("openOperationPayoffs", () => {
       row("BBAS", "open", priced, true),
     ]);
     expect(result).toEqual({ charted: [], adjusted: [], unpriced: [] });
+  });
+});
+
+describe("OperationPayoff", () => {
+  it("names an unlimited loss in the risk color", () => {
+    const html = renderToStaticMarkup(
+      createElement(OperationPayoff, {
+        underlying: "PETR4",
+        pricing: { ...pricing, maxLoss: "unbounded", maxGain: "unbounded" },
+      }),
+    );
+    expect(html).toMatch(/style="color:var\(--danger\)">Ilimitada</);
+    expect(html).toContain(">Ilimitado<");
   });
 });

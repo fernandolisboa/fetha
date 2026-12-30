@@ -1,5 +1,6 @@
 "use client";
 
+import type { Centavos } from "@fetha/contracts";
 import Link from "next/link";
 
 import { ErrorNotice } from "@/components/error-notice";
@@ -7,12 +8,18 @@ import { standaloneLink } from "@/components/text-link";
 import { buttonVariants } from "@/components/ui/button";
 import { formatBRL } from "@/lib/format/brl";
 import { cn } from "@/lib/utils";
+import { maxLossFigure } from "@/modules/portfolio/client";
 import { Panel } from "@/modules/shell/client";
 
 import type { BuildPlanActionInput, BuildPlanOutcome } from "../actions";
 import { t } from "../strings";
 import { StatBlock } from "./plan-parts";
 import { PlanViewQuestion } from "./plan-view-question";
+
+function OneLotLoss({ maxLossCentavos }: { maxLossCentavos: Centavos | "unbounded" }) {
+  const loss = maxLossFigure(maxLossCentavos);
+  return <StatBlock label={t.screen.refusal.oneLot} value={loss.text} valueColor={loss.color} />;
+}
 
 export function PlanRefusal({
   input,
@@ -42,14 +49,7 @@ export function PlanRefusal({
               label={t.screen.refusal.limit}
               value={formatBRL(outcome.riskLimitCentavos)}
             />
-            <StatBlock
-              label={t.screen.refusal.oneLot}
-              value={
-                outcome.oneLotMaxLossCentavos === "unbounded"
-                  ? t.screen.numbers.unbounded
-                  : formatBRL(outcome.oneLotMaxLossCentavos)
-              }
-            />
+            <OneLotLoss maxLossCentavos={outcome.oneLotMaxLossCentavos} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link

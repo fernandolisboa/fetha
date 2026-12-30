@@ -22,6 +22,7 @@ export { mixesMoments } from "./typed-prices";
 export { getMyRollChain } from "./roll/roll-chain-queries";
 export type { RollChainRow } from "./roll/roll-chain";
 export { RiskNotice } from "./builder/risk-notice";
+export { MaxLossCell } from "./components/max-loss-cell";
 export { DEFAULT_RISK_PROFILE } from "./default-risk-profile";
 export { riskLimitCentavos } from "./risk-limit";
 export { getMyRiskContext, type RiskContext } from "./risk-context";
