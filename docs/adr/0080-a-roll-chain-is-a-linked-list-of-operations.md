@@ -198,12 +198,17 @@ flat. The proposal asks what recording asks, planning the non-stock fills plus t
 `corporate_action`, so orders that cannot close the operation are never shown. A date window would
 also refuse a covered call whose stock alone predates the event. Recording keeps its own check (the
 repository answers `not_flat`), named `corporate_action` when an ex-date falls after the opening and
-up to the execution session, which the user picks, and `conflict` otherwise. The user records the orders traded by hand, adds the
-closing ones to the operation and groups the opening ones into a new one; orders recorded that way
+up to the execution session, which the user picks, and `conflict` otherwise. The user records the
+orders traded by hand, adds the closing ones to the operation and groups the opening ones into a new one; orders recorded that way
 are not linked into a roll chain. With an inexact factor (a bonus) the traded quantity does not
 convert back to a whole share, so a remainder is left in the old operation, which is settled as
 expired worthless at expiry. That settlement writes no cash, so the realized result is what was
 actually paid and received.
+
+Known limits of the hand route: a roll traded before the ex-date and recorded after it is refused at
+the proposal too, though it would close; a covered call's shares stay in the old operation unless
+the user takes them out with a correction; and a bonus too small to change the quantity traded
+leaves an operation open with no legs (ADR-0021, #529).
 
 ## Consequences
 

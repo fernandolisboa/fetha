@@ -356,11 +356,13 @@ export function RollDialog({
           </div>
         )}
 
-        <DialogFooter>
-          <Button type="button" disabled={!proposal || pending} onClick={confirm}>
-            {labels.confirm}
-          </Button>
-        </DialogFooter>
+        {proposal && (
+          <DialogFooter>
+            <Button type="button" disabled={pending} onClick={confirm}>
+              {labels.confirm}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );
