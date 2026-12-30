@@ -17,10 +17,10 @@ import { user } from "../../auth/schema";
 
 import { portfolios } from "./portfolios";
 
-export const cashEntryKindValues = ["dividend", "jcp", "income"] as const;
+export const cashEntryKindValues = ["dividend", "jcp", "income", "fraction"] as const;
 export type CashEntryKind = (typeof cashEntryKindValues)[number];
 
-// Proventos credited to the real portfolio from the user's own B3 "Movimentação" export
+// Proventos and fraction-auction cash credited to the real portfolio from the user's own B3 "Movimentação" export
 // (docs/adr/0091): user-scoped and portfolio-scoped by the same composite foreign key as
 // `fills` (ADR-0085) — the import only ever writes to the user's real portfolio (a paper
 // portfolio is credited by `creditPaperDistributions` instead, never by an import). No
@@ -55,7 +55,10 @@ export const cashEntries = pgTable(
       columns: [table.portfolioId, table.userId],
       foreignColumns: [portfolios.id, portfolios.userId],
     }).onDelete("cascade"),
-    check("cash_entries_kind_check", sql`${table.kind} in ('dividend', 'jcp', 'income')`),
+    check(
+      "cash_entries_kind_check",
+      sql`${table.kind} in ('dividend', 'jcp', 'income', 'fraction')`,
+    ),
     check("cash_entries_source_check", sql`${table.source} in ('b3_import')`),
     check("cash_entries_amount_centavos_positive_check", sql`${table.amountCentavos} > 0`),
     check(

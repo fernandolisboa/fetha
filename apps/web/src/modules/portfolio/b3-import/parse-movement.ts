@@ -51,13 +51,14 @@ const REQUIRED: readonly (keyof typeof COLUMNS)[] = [
   "amount",
 ];
 
-// `Movimentação` is exactly one of these three (docs/adr/0091): every other
+// `Movimentação` is exactly one of these four (docs/adr/0091): every other
 // value (trades, "Transferência - Liquidação", "- Transferido" variants,
-// subscriptions, bonus shares) is `unsupported_movement`.
+// subscriptions, bonus shares, "Fração em Ativos") is `unsupported_movement`.
 const MOVEMENT_KIND: Record<string, CashEntryKind> = {
   dividendo: "dividend",
   "juros sobre capital proprio": "jcp",
   rendimento: "income",
+  "leilao de fracao": "fraction",
 };
 
 function parseEntrySide(value: string): "credit" | "debit" | null {
@@ -134,7 +135,8 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
       amount.isNegative() ||
       amountCentavos === undefined ||
       amountCentavos <= 0 ||
-      (quantity !== null && (!quantity.isInteger() || !quantity.isPositive())) ||
+      (quantity !== null &&
+        ((kind !== "fraction" && !quantity.isInteger()) || !quantity.isPositive())) ||
       (unitPrice !== null && unitPrice.isNegative())
     ) {
       return invalid;
@@ -145,7 +147,7 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
       kind,
       parsedTicker.data,
       normalize(institution),
-      quantity?.toFixed(0) ?? null,
+      quantity?.toFixed() ?? null,
       amount.toFixed(2),
     ]);
     const occurrence = occurrences.get(identity) ?? 0;
@@ -155,7 +157,8 @@ export function parseMovementRows(rows: readonly Cell[][]): ParseMovementResult 
       ticker: parsedTicker.data,
       kind,
       creditedOn,
-      quantity: quantity?.toNumber() ?? null,
+      // The column holds whole shares; the exact fraction stays in the identity above.
+      quantity: quantity?.isInteger() ? quantity.toNumber() : null,
       amountPerShare: unitPrice ? decimalStringSchema.parse(unitPrice.toFixed()) : null,
       amountCentavos,
       institution,

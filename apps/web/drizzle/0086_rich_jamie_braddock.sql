@@ -1,0 +1,2 @@
+ALTER TABLE "cash_entries" DROP CONSTRAINT "cash_entries_kind_check";--> statement-breakpoint
+ALTER TABLE "cash_entries" ADD CONSTRAINT "cash_entries_kind_check" CHECK ("cash_entries"."kind" in ('dividend', 'jcp', 'income', 'fraction'));
