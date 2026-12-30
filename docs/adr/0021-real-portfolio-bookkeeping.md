@@ -95,6 +95,7 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
      ticker, quantity, price and institution plus its occurrence index among identical rows of the
      same file, so two genuine identical trades on one day stay two fills and re-importing the
      same or an overlapping export inserts nothing twice. The key is unique per user.
+     _Amended by the addendum "(2026-12-30): the import and trades already there (#556)"._
    - _Costs._ The export has no fees, so imported fills carry zero costs; fees arrive with the
      brokerage-note import later (PRODUCT.md). Manual entry takes costs.
    - _Reading._ A minimal OOXML reader over `fflate` (already a dependency), no new package: only
@@ -384,6 +385,32 @@ cost with `costs_required` and writes nothing: booking it as zero would inflate 
 saying so. A correction refuses it too, as `invalid_input`. "0" or "0,00" states that there was none. A settlement leg that expires
 worthless and a rebalance trade left out (quantity 0) take no cost. Paper fills follow the default
 cost model instead (ADR-0085), and the B3 import still books zero, since its file carries no costs.
+
+### Addendum (2026-12-30): the import and trades already there (#556)
+
+A fill typed by hand, confirmed from a plan or created by a roll has no import key, so the import
+counted its trade a second time; and deleting an imported fill forgot its key, so an overlapping
+export brought it back with zero costs.
+
+- **A row can be known without a fill of its own.** `fill_import_links` holds `(user_id,
+import_key, fill_id)`: with a fill id, the row is the same trade as that hand-typed fill; with
+  none, the user deleted the fill the row had. A key is known when it is in `fills.import_key` or in
+  this table. `fills.import_key` still means "this fill was created from that row": nothing is
+  written on a typed fill, which keeps its source, price, costs and operation.
+- **Possible repeats are asked about before anything is written.** Candidates are the real
+  portfolio's hand-typed fills no row already stands for, grouped or not; settlement and paper
+  fills never are. Within one session, ticker and side, equal quantities are paired, then a fill
+  is matched to a set of rows that adds up to it (the broker split it) and a row to a set of fills
+  (typed in parts). Price only decides which candidate comes first. The search has a fixed work
+  budget: past it, only whole groups that add up are still found.
+- **The answer is bound to what was shown.** The review carries a fingerprint of the repeats and
+  the typed fills' values; if the portfolio changed, the import writes nothing and asks again. The
+  import and the deletion of a fill lock the portfolio row, so they cannot cross.
+- **A deleted fill stays deleted.** Deleting a fill leaves its rows as known with no fill, unless
+  another fill still stands for them. The import lists them and brings back only those the user
+  checks.
+- Two identical typed fills and one row, or a repeat the user declines, are still two fills: the
+  import never removes or edits a fill.
 
 ## Considered options
 
