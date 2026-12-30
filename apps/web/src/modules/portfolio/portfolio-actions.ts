@@ -29,6 +29,12 @@ import {
   resolveFillInstrument,
 } from "./fill-validation";
 import { idSchema } from "./id-schema";
+import {
+  FillImportRepository,
+  type DeletedRow,
+  type ImportRow,
+  type ReviewRepeat,
+} from "./import-repository";
 import { removeIndexStockLegs } from "./import-index-refusal";
 import { ledgerBasis } from "./operation-correction";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
@@ -43,7 +49,7 @@ import {
   referenceCloseIsCurrent,
   type LastClose,
 } from "./paper-entry";
-import { PortfolioRepository, type NewFill } from "./portfolio-repository";
+import { PortfolioRepository } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 import { portfolioHref } from "./tab-links";
 import {
@@ -70,16 +76,41 @@ function underlyingOfFill(fill: LedgerFill, series: SeriesByHolding): string | n
 // ADR-0021 item 7: a year of B3 trades is a few dozen kilobytes.
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
+const importKeySchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+// A sheet holds at most 20,000 rows, so no answer list is longer.
+const importKeyListSchema = z
+  .string()
+  .transform((value, context) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      context.addIssue({ code: "custom" });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.array(importKeySchema).max(20_000));
+
+const importAnswersSchema = z.strictObject({
+  basis: importKeySchema.nullable(),
+  different: importKeyListSchema.nullable(),
+  restore: importKeyListSchema.nullable(),
+});
+
 export type ImportFillsResult =
   | {
       status: "ok";
       inserted: number;
       alreadyImported: number;
+      matched: number;
+      deleted: DeletedRow[];
       skipped: Record<SkipReason | "index_stock_leg", number>;
     }
+  | { status: "review"; basis: string; repeats: ReviewRepeat[]; changed: boolean }
   | {
       status: "error";
-      error: "no_file" | "too_large" | "not_xlsx" | "missing_columns" | "rate_limited";
+      error:
+        "no_file" | "too_large" | "not_xlsx" | "missing_columns" | "rate_limited" | "invalid_input";
     }
   | { status: "error"; error: "invalid_row"; row: number };
 
@@ -130,6 +161,14 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
     if (!(await withinRateLimit(user.email, "portfolio/import"))) {
       return { status: "error" as const, error: "rate_limited" as const };
     }
+    const answers = importAnswersSchema.safeParse({
+      basis: formData.get("basis"),
+      different: formData.get("different"),
+      restore: formData.get("restore"),
+    });
+    if (!answers.success) {
+      return { status: "error" as const, error: "invalid_input" as const };
+    }
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       return { status: "error" as const, error: "no_file" as const };
@@ -153,7 +192,7 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
     );
 
     const expiries = await optionExpiries(importableFills);
-    const newFills: NewFill[] = importableFills.map((fill) => ({
+    const rows: ImportRow[] = importableFills.map((fill) => ({
       ticker: fill.ticker,
       assetClass: fill.assetClass,
       side: fill.side,
@@ -170,8 +209,18 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
     }));
     // B3's export is the real portfolio's ledger only (docs/adr/0085 "Paper fills").
     const real = await new PortfoliosRepository(getDb(), user).real();
+    const outcome = await new FillImportRepository(getDb(), user, real).import(rows, {
+      basis: answers.data.basis,
+      different: answers.data.different ?? [],
+      restore: answers.data.restore ?? [],
+    });
+    if (outcome.status === "invalid") {
+      return { status: "error" as const, error: "invalid_input" as const };
+    }
+    if (outcome.status === "review") {
+      return outcome;
+    }
     const repository = new PortfolioRepository(getDb(), user, real);
-    const { inserted } = await repository.insertFills(newFills);
     const unresolved = (await repository.listFills()).filter(
       (fill) => fill.assetClass === "option" && fill.expiry === null,
     );
@@ -184,9 +233,8 @@ export async function importFillsAction(formData: FormData): Promise<ImportFills
     );
     revalidatePortfolio();
     return {
-      status: "ok" as const,
-      inserted,
-      alreadyImported: newFills.length - inserted,
+      ...outcome,
+      alreadyImported: rows.length - outcome.inserted - outcome.matched - outcome.deleted.length,
       skipped: { ...parsed.skipped, index_stock_leg: indexStockLegSkipped },
     };
   });

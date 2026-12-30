@@ -131,6 +131,8 @@ export const fills = pgTable(
     index("fills_user_id_session_idx").on(table.userId, table.session),
     index("fills_portfolio_id_session_idx").on(table.portfolioId, table.session),
     index("fills_operation_id_idx").on(table.operationId),
+    // Target of `fill_import_links`' composite foreign key.
+    uniqueIndex("fills_id_user_id_idx").on(table.id, table.userId),
     uniqueIndex("fills_user_id_import_key_idx")
       .on(table.userId, table.importKey)
       .where(sql`${table.importKey} is not null`),

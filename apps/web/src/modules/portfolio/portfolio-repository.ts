@@ -13,6 +13,7 @@ import { postgresErrorOf } from "@/db/pg-error";
 import { UserScopedRepository, type ScopedUser } from "@/lib/user-scoped-repository";
 
 import type { LedgerFill } from "./bookkeeping";
+import { FillDeletionRepository } from "./fill-deletion-repository";
 import { ledgerBasis, type Correction, type CorrectionRefusal } from "./operation-correction";
 import type { GroupRefusal } from "./operation-plan";
 import type { PortfolioRef } from "./portfolios-repository";
@@ -291,18 +292,10 @@ export class PortfolioRepository extends UserScopedRepository {
   }
 
   async deleteUnassignedFill(id: string): Promise<WriteResult> {
-    const deleted = await this.db
-      .delete(fills)
-      .where(
-        and(
-          eq(fills.id, id),
-          eq(fills.userId, this.userId),
-          eq(fills.portfolioId, this.portfolioId),
-          isNull(fills.operationId),
-        ),
-      )
-      .returning({ id: fills.id });
-    return deleted.length === 1 ? { ok: true } : { ok: false, reason: "not_found" };
+    const deletion = new FillDeletionRepository(this.db, this.currentUser, this.portfolio);
+    return (await deletion.deleteUnassigned(id))
+      ? { ok: true }
+      : { ok: false, reason: "not_found" };
   }
 
   // Assigns unassigned fills to a new operation (operationId null) or to an

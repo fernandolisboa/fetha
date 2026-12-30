@@ -303,13 +303,42 @@ const en = {
     importDialog: {
       title: "Import B3 spreadsheet",
       description:
-        "The Negotiation export (.xlsx) from B3's investor area. Re-importing the same file adds nothing twice.",
+        "The Negotiation export (.xlsx) from B3's investor area. Rows already imported are skipped, and you are asked about one that looks like a fill recorded by hand.",
       file: "Spreadsheet",
       submit: "Import",
       result: (inserted: number, already: number) =>
         `${String(inserted)} fills imported, ${String(already)} already imported.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Skipped: ${String(exercise)} exercise rows (confirm them as settlements), ${String(unsupported)} rows from other markets, ${String(indexStockLeg)} market-index rows (a market index has no shares to hold).`,
+      reviewTitle: (count: number) =>
+        count === 1
+          ? "1 trade in the file looks like one already in the portfolio"
+          : `${String(count)} trades in the file look like ones already in the portfolio`,
+      reviewDescription: (count: number): string =>
+        count === 1
+          ? "It was recorded by hand. Nothing has been imported yet."
+          : "They were recorded by hand. Nothing has been imported yet.",
+      reviewHelp:
+        "Checked: the one already in the portfolio stays, with its costs and operation. Unchecked: both are kept.",
+      reviewChanged: "The portfolio changed and the list was updated.",
+      sameTrade: "Same trade",
+      sameTradeOf: (position: number, ticker: string, date: string) =>
+        `Same trade, item ${String(position)}: ${ticker} on ${date}`,
+      inPortfolio: "In the portfolio",
+      inFile: "In the spreadsheet",
+      tradeAt: (quantity: string, price: string) => `${quantity} at ${price}`,
+      tradeCosts: (costs: string) => `costs ${costs}`,
+      priceDiffers: "The price is different.",
+      back: "Back",
+      matched: (count: number) =>
+        count === 1
+          ? "1 row confirmed as a fill already recorded by hand."
+          : `${String(count)} rows confirmed as fills already recorded by hand.`,
+      deletedTitle: (count: number) =>
+        count === 1
+          ? "1 fill you deleted was left out"
+          : `${String(count)} fills you deleted were left out`,
+      restore: "Import the checked ones",
     },
     importCashDialog: {
       title: "Import proventos",
@@ -1002,13 +1031,42 @@ const ptBR = {
     importDialog: {
       title: "Importar planilha da B3",
       description:
-        "O extrato de Negociação (.xlsx) da Área do Investidor da B3. Importar o mesmo arquivo de novo não duplica nada.",
+        "O extrato de Negociação (.xlsx) da Área do Investidor da B3. Linhas já importadas são puladas; quando uma parece uma execução registrada à mão, o Fetha pergunta antes.",
       file: "Planilha",
       submit: "Importar",
       result: (inserted: number, already: number) =>
         `${String(inserted)} execuções importadas, ${String(already)} já estavam na carteira.`,
       skipped: (exercise: number, unsupported: number, indexStockLeg: number) =>
         `Ignoradas: ${String(exercise)} linhas de exercício (confirme-as na liquidação pendente), ${String(unsupported)} de outros mercados e ${String(indexStockLeg)} de índices de mercado (um índice não tem ações para ter em carteira).`,
+      reviewTitle: (count: number) =>
+        count === 1
+          ? "1 execução do arquivo parece já estar na carteira"
+          : `${String(count)} execuções do arquivo parecem já estar na carteira`,
+      reviewDescription: (count: number): string =>
+        count === 1
+          ? "Ela foi registrada à mão. Nada foi importado ainda."
+          : "Elas foram registradas à mão. Nada foi importado ainda.",
+      reviewHelp:
+        "Marcada: fica a que já está na carteira, com os custos e a operação dela. Desmarcada: as duas ficam.",
+      reviewChanged: "A carteira mudou e a lista foi atualizada.",
+      sameTrade: "É a mesma execução",
+      sameTradeOf: (position: number, ticker: string, date: string) =>
+        `É a mesma execução, item ${String(position)}: ${ticker} em ${date}`,
+      inPortfolio: "Na carteira",
+      inFile: "Na planilha",
+      tradeAt: (quantity: string, price: string) => `${quantity} a ${price}`,
+      tradeCosts: (costs: string) => `custos de ${costs}`,
+      priceDiffers: "O preço é diferente.",
+      back: "Voltar",
+      matched: (count: number) =>
+        count === 1
+          ? "1 linha confirmada como execução já registrada à mão."
+          : `${String(count)} linhas confirmadas como execuções já registradas à mão.`,
+      deletedTitle: (count: number) =>
+        count === 1
+          ? "1 execução que você excluiu ficou de fora"
+          : `${String(count)} execuções que você excluiu ficaram de fora`,
+      restore: "Importar as marcadas",
     },
     importCashDialog: {
       title: "Importar proventos",
