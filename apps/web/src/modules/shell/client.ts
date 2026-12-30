@@ -5,5 +5,6 @@
 // graph into its bundle.
 export { EmptyState } from "./components/empty-state";
 export { ErrorScreen } from "./components/error-screen";
+export { PageHeader } from "./components/page-header";
 export { Panel } from "./components/panel";
 export { destinations, isTabBarCell, type Destination, type DestinationHref } from "./destinations";
