@@ -54,7 +54,7 @@ export function riskUsedText(
   riskLimitCentavos: number,
 ): { text: string; color?: string } {
   if (maxLoss === "unbounded") {
-    return { text: t.screen.numbers.unbounded, color: "var(--danger)" };
+    return { text: t.screen.numbers.riskUsedUnbounded, color: "var(--danger)" };
   }
   if (riskLimitCentavos <= 0) return { text: "—" };
   return { text: `${((maxLoss / riskLimitCentavos) * 100).toFixed(0)}%` };

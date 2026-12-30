@@ -198,10 +198,10 @@ function toNewFills(
     if (price === null || expiry === null) {
       return { ok: false };
     }
-    // Only a paper roll reaches here with blank costs (docs/adr/0085 "Paper fills").
-    const costs = isBlank(order.costs)
-      ? paperFillCosts("option", order.side, price, quantitySchema.parse(order.quantity))
-      : parseCentavosInput(order.costs);
+    const costs =
+      source === "paper" && isBlank(order.costs)
+        ? paperFillCosts("option", order.side, price, quantitySchema.parse(order.quantity))
+        : parseCentavosInput(order.costs);
     if (costs === null) {
       return { ok: false };
     }

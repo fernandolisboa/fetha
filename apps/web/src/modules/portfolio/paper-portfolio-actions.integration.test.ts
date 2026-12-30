@@ -641,7 +641,9 @@ describe("a paper roll (docs/adr/0085 'Paper fills')", () => {
     const added = (await ledger.listFills()).filter((candidate) => candidate.id !== fill.id);
     const expected = (side: "buy" | "sell", price: string) =>
       paperFillCosts("option", side, decimalStringSchema.parse(price), quantitySchema.parse(100));
-    expect(Object.fromEntries(added.map((added) => [added.ticker, added.costsCentavos]))).toEqual({
+    expect(
+      Object.fromEntries(added.map((candidate) => [candidate.ticker, candidate.costsCentavos])),
+    ).toEqual({
       [market.call]: expected("buy", "1.6"),
       [nextCall]: expected("sell", "2.1"),
     });

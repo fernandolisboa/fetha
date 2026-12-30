@@ -459,11 +459,7 @@ export function PlanAdjuster({
 
       <Panel title={t.screen.numbers.title}>
         <div className="grid grid-cols-2 gap-4 @min-[48rem]:grid-cols-5">
-          <StatBlock
-            label={t.screen.numbers.maxLoss}
-            value={loss.text}
-            {...(loss.color ? { valueColor: loss.color } : {})}
-          />
+          <StatBlock label={t.screen.numbers.maxLoss} value={loss.text} valueColor={loss.color} />
           <StatBlock
             label={t.screen.numbers.maxGain}
             value={
@@ -488,7 +484,7 @@ export function PlanAdjuster({
             <StatBlock
               label={t.screen.numbers.riskUsed}
               value={riskUsed.text}
-              {...(riskUsed.color ? { valueColor: riskUsed.color } : {})}
+              valueColor={riskUsed.color}
             />
           </div>
         </div>

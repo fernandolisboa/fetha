@@ -6,7 +6,7 @@ import { riskUsedText, StatBlock } from "./plan-parts";
 
 describe("riskUsedText", () => {
   it("says the limit is exceeded without bound, in the risk color", () => {
-    const unbounded = { text: "Ilimitado", color: "var(--danger)" };
+    const unbounded = { text: "Acima de qualquer limite", color: "var(--danger)" };
     expect(riskUsedText("unbounded", 100000)).toEqual(unbounded);
     expect(riskUsedText("unbounded", 0)).toEqual(unbounded);
   });

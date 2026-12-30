@@ -102,11 +102,7 @@ export function OperationPayoff({
         )}
       >
         <Figure label={labels.maxGain} value={moneyOrUnbounded(pricing.maxGain)} />
-        <Figure
-          label={labels.maxLoss}
-          value={loss.text}
-          {...(loss.color ? { color: loss.color } : {})}
-        />
+        <Figure label={labels.maxLoss} value={loss.text} color={loss.color} />
         <Figure
           label={labels.breakEvens}
           value={

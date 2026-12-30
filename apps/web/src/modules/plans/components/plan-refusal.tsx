@@ -18,13 +18,7 @@ import { PlanViewQuestion } from "./plan-view-question";
 
 function OneLotLoss({ maxLossCentavos }: { maxLossCentavos: Centavos | "unbounded" }) {
   const loss = maxLossFigure(maxLossCentavos);
-  return (
-    <StatBlock
-      label={t.screen.refusal.oneLot}
-      value={loss.text}
-      {...(loss.color ? { valueColor: loss.color } : {})}
-    />
-  );
+  return <StatBlock label={t.screen.refusal.oneLot} value={loss.text} valueColor={loss.color} />;
 }
 
 export function PlanRefusal({

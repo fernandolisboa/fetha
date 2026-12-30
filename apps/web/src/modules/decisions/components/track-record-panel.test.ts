@@ -45,13 +45,17 @@ describe("pnlTickLabels", () => {
 });
 
 describe("pnlDateTicks", () => {
-  function ticks(sessions: string[], width: number): string[] {
+  function positionOf(sessions: string[], width: number): (session: string) => number {
     const at = (session: string) => new Date(`${session}T12:00:00.000Z`);
     const xScale = scaleTime({
       domain: [at(sessions[0] ?? ""), at(sessions.at(-1) ?? "")],
       range: [0, width],
     });
-    return pnlDateTicks(sessions, (session) => xScale(at(session)));
+    return (session) => xScale(at(session));
+  }
+
+  function ticks(sessions: string[], width: number): string[] {
+    return pnlDateTicks(sessions, positionOf(sessions, width));
   }
 
   it("labels each date once over a range of a few days", () => {
@@ -68,6 +72,9 @@ describe("pnlDateTicks", () => {
     expect(kept).toEqual(["2025-10-20", "2026-06-01", "2026-10-17"]);
     const labels = kept.map(formatSessionDate);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(DATE_TICK_SPACING).toBeGreaterThan(0);
+    const pixels = kept.map(positionOf(sessions, 400));
+    for (const [index, pixel] of pixels.slice(1).entries()) {
+      expect(pixel - (pixels[index] ?? 0)).toBeGreaterThanOrEqual(DATE_TICK_SPACING);
+    }
   });
 });

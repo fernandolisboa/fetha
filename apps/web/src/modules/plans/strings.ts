@@ -82,6 +82,7 @@ const en = {
       cashToday: "Cash today",
       riskUsed: "Share of your risk limit",
       unbounded: "Unbounded",
+      riskUsedUnbounded: "Above any limit",
     },
     orders: {
       title: "Orders",
@@ -295,6 +296,7 @@ const ptBR = {
       cashToday: "Caixa hoje",
       riskUsed: "Parte do seu limite de risco",
       unbounded: "Ilimitado",
+      riskUsedUnbounded: "Acima de qualquer limite",
     },
     orders: {
       title: "Ordens",
