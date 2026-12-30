@@ -23,8 +23,9 @@ import { SuggestionList } from "./suggestion-list";
 // to the rest; on the radar tab all of them. They stay until the radar reads a newer close, with
 // a note when that close is overdue (docs/adr/0073). The ones the viewer saw longer ago than
 // their chosen delay are listed apart, as links to their pages (docs/adr/0074). Under them,
-// "Obter sugestões" with the viewer's latest stored research (docs/adr/0076).
-export async function TodaySuggestions({ limit }: { limit?: number }) {
+// "Obter sugestões" with the viewer's latest stored research (docs/adr/0076). `wide` is the panel
+// with a whole row to itself.
+export async function TodaySuggestions({ limit, wide }: { limit?: number; wide?: boolean }) {
   const [today, research] = await Promise.all([getMyTodaySuggestions(), getMyCurrentResearch()]);
   if (today.kind === "none") {
     return (
@@ -58,7 +59,10 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
           {t.suggestions.overdue(overdueSessions)}
         </p>
       )}
-      <div className="flex flex-col gap-3" data-testid="today-suggestions">
+      <div
+        className={cn("flex flex-col gap-3", wide && twoColumns)}
+        data-testid="today-suggestions"
+      >
         {shown.length > 0 ? (
           <SuggestionList suggestions={shown} />
         ) : (
@@ -76,6 +80,11 @@ export async function TodaySuggestions({ limit }: { limit?: number }) {
     </TodaySuggestionsPanel>
   );
 }
+
+// The cards are reached as descendants because the seen tracker's `display: contents` wrapper
+// stands between them and the grid. A last card alone in its row spans both columns.
+const twoColumns =
+  "@min-[80rem]:grid @min-[80rem]:grid-cols-2 @min-[80rem]:items-start [&_[data-suggestion-id]:nth-child(odd):not(:has(~[data-suggestion-id]))]:col-span-2";
 
 function Disclaimer() {
   return <p className="text-muted-foreground text-xs text-pretty">{t.suggestions.footnote}</p>;

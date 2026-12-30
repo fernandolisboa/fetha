@@ -7,7 +7,7 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { t as marketDataStrings } from "@/modules/market-data";
 import { Panel } from "@/modules/shell";
 
-import { amountText, multipleText, ratioText } from "../display";
+import { amountText, multipleText, ratioColumnText } from "../display";
 import type { SnapshotCompany } from "../ranking-view";
 import { rankingHref, defaultRankingSettings } from "../ranking-settings";
 import { t } from "../strings";
@@ -44,10 +44,14 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
         )}
       </div>
       <dl className="grid grid-cols-3 gap-4" data-testid="fundamentals-headline">
-        <Figure name={figures.earningsYield} value={ratioText(reading.earningsYield)} headline />
+        <Figure
+          name={figures.earningsYield}
+          value={ratioColumnText(reading.earningsYield)}
+          headline
+        />
         <Figure
           name={figures.returnOnCapital}
-          value={ratioText(reading.returnOnCapital)}
+          value={ratioColumnText(reading.returnOnCapital)}
           headline
         />
         <Figure name={figures.evToEbit} value={multipleText(reading.evToEbit)} headline />
@@ -69,7 +73,7 @@ export function CompanyFundamentalsPanel({ fundamentals }: { fundamentals: Snaps
                 href={documentUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary inline-flex items-center gap-1"
+                className={cn(standaloneLink, "text-primary")}
                 aria-label={t.panel.openDocumentLabel(form, periodEnd)}
               >
                 {t.panel.openDocument}

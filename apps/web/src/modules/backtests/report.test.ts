@@ -44,7 +44,7 @@ describe("formatDrawdown", () => {
   });
 
   it("shows no sign for no fall", () => {
-    expect(formatDrawdown("0.000000" as never)).toBe("0%");
+    expect(formatDrawdown("0.000000" as never)).toBe("0,00%");
   });
 });
 

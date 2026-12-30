@@ -65,7 +65,10 @@ borrowed from good trading and analytics layouts; nothing copied. Not a fintech 
   content. "Ativos" holds "Sugestões de hoje" and the assets (table, then the chart notices,
   always below it); from 80rem of content they are two equal columns, below it they stack. The
   block with something to show comes first, in the DOM too: suggestions when there is one,
-  otherwise the assets. "Radar" lists every suggestion above its own panel, or below it when the panel has rows and
+  otherwise the assets. With an empty watchlist and at least one suggestion they stack at any
+  width, suggestions first, and from 80rem of the panel's width the cards take two columns, a
+  lone last card spanning both (compact rows and a structure's disclosure stay full width).
+  "Radar" lists every suggestion above its own panel, or below it when the panel has rows and
   there is no suggestion; the other two tabs
   show no suggestions.
   The Carteira has one accent action ("Registrar execução") and an outlined "Mais ações" menu, and
@@ -255,7 +258,7 @@ draw once on first paint (300ms); live values flash `--accent-soft` for 400ms on
 
 Follow the dataviz method. The asset chart draws the price as candles (default), bars, line or
 area, chosen in its toolbar and remembered in the browser for every asset; changing it keeps the
-zoom. It is 420px tall, 520px from 1024px up. Candles: `--up` and `--down` bodies with wicks in `--muted`; bars in `--up` and `--down`;
+zoom. A background refresh keeps the zoom and scroll of the price and exchange-rate charts while the data only gained newer sessions; a rewritten history or another theme opens the chart again. It is 420px tall, 520px from 1024px up. Candles: `--up` and `--down` bodies with wicks in `--muted`; bars in `--up` and `--down`;
 line and area draw the close as a 2px `--chart-stroke` line, the area filled flat with it at 12%
 opacity. The Ibovespa, one value a day, is always a line, with no toolbar. Volume
 bars in `--surface-2`; overlays (SMA, EMA) in `--greek-vega` and `--greek-gamma`; indicator panes
@@ -418,7 +421,8 @@ card sits over the target).
 
 - Currency: `R$ 1.234,56`; negative `−R$ 1.234,56` (true minus); credits `+ R$ 340,00`.
 - Prices: `38,42`; strikes `40,00`; two decimals for stocks and options, four for rates.
-- Percentages: comma decimal, at most two decimals (`2,08%`, `28,4%`); rates `10,65% a.a.`.
+- Percentages: comma decimal, at most two decimals in text (`2,08%`, `28,4%`), always two in a
+  column or set of figures (`2,20%`, `+2,20%`, `0,00%`); rates `10,65% a.a.`.
 - Greeks: delta and gamma to four decimals per unit, aggregated as integers per operation; theta in
   `R$ / sessão`; vega in `R$ / ponto`.
 - Dates: `17/10/2026` in tables; `17 de outubro` in prose; times `14:32`; sessions `28 sessões`.

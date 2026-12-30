@@ -1,9 +1,9 @@
-import type { APIRequestContext, Page, Request } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, skipTourWhenShown, test } from "./tour";
 
 import { registerAndSignIn } from "./helpers";
-import { isServerAction } from "./support";
+import { isRouterRefresh, isServerAction, refreshInBackground } from "./support";
 
 // Same seed as radar.spec.ts and suggestions.spec.ts (#379): one PETR4 bull call spread
 // suggestion at the newest ingested close.
@@ -17,27 +17,9 @@ test.use({ serviceWorkers: "block" });
 
 const PLAN_URL = /\/planos\/novo\?/;
 
-function isRouterRefresh(request: Request): boolean {
-  const headers = request.headers();
-  return (
-    request.method() === "GET" &&
-    headers.rsc === "1" &&
-    headers["next-router-prefetch"] === undefined &&
-    PLAN_URL.test(request.url())
-  );
-}
-
-// What a tab does when it comes back after five minutes (`ShellRefresher`).
-async function refreshInBackground(page: Page): Promise<void> {
-  const refreshed = page.waitForResponse((response) => isRouterRefresh(response.request()));
-  await page.clock.setSystemTime(Date.now() + 6 * 60_000);
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await (await refreshed).finished();
-}
-
 async function answerRefreshAtLaterClose(page: Page, atLaterClose: (body: string) => string) {
   await page.route(PLAN_URL, async (route) => {
-    if (!isRouterRefresh(route.request())) {
+    if (!isRouterRefresh(route.request(), PLAN_URL)) {
       await route.fallback();
       return;
     }
@@ -422,7 +404,7 @@ test("a background rebuild that fails leaves the plan and its edits on screen", 
   await skipTourWhenShown(other);
   await declareTinyCapital(other);
   await other.close();
-  await refreshInBackground(page);
+  await refreshInBackground(page, PLAN_URL);
 
   // The header's new capital shows the refreshed tree was applied.
   await expect(page.getByText("R$ 100,00")).toBeVisible();
@@ -444,14 +426,14 @@ test("a newer close keeps the old plan and its date until the user rebuilds it",
   await expect(page.getByText("Reprecificando...")).toHaveCount(0);
 
   await page.route(PLAN_URL, async (route) => {
-    if (!isRouterRefresh(route.request())) {
+    if (!isRouterRefresh(route.request(), PLAN_URL)) {
       await route.fallback();
       return;
     }
     const response = await route.fetch();
     await route.fulfill({ response, body: atLaterClose(await response.text()) });
   });
-  await refreshInBackground(page);
+  await refreshInBackground(page, PLAN_URL);
 
   await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
   await expect(summary).toHaveText(text);
@@ -610,7 +592,7 @@ test("a background build refused at a newer close still announces it", async ({
   await declareTinyCapital(other);
   await other.close();
   await answerRefreshAtLaterClose(page, atLaterClose);
-  await refreshInBackground(page);
+  await refreshInBackground(page, PLAN_URL);
 
   await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
   await expect(summary).toHaveText(text);
@@ -638,7 +620,7 @@ test("a newer close that lands in the middle of a drag leaves nothing of it behi
   await page.mouse.move(to.x + to.width / 2, from.y + from.height / 2, { steps: 8 });
   const preview = page.getByText("Pré-visualização, ainda não é o valor oficial.");
   await expect(preview).toBeVisible();
-  await refreshInBackground(page);
+  await refreshInBackground(page, PLAN_URL);
   await expect(page.getByText(`Já há um fechamento de ${later}.`)).toBeVisible();
   await page.mouse.up();
 

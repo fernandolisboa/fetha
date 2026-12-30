@@ -150,10 +150,10 @@ export function AddInstrumentCombobox({
           }
         />
         <PopoverContent className="w-64 p-0" align={inline ? "start" : "end"}>
-          <Command shouldFilter={false}>
+          <Command label={t.add.placeholder} shouldFilter={false}>
             <CommandInput placeholder={t.add.placeholder} value={query} onValueChange={setQuery} />
             <CommandStatus>{statusText}</CommandStatus>
-            <CommandList>
+            <CommandList label={t.add.placeholder}>
               {trimmedQuery.length > 0 &&
                 (pending ? (
                   <CommandLoading label={message}>{message}</CommandLoading>

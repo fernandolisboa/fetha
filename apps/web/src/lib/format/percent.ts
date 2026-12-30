@@ -8,24 +8,36 @@ const percentFormatter = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,
 });
 
-// The engine expresses fractions (0.0208, not 2.08); DESIGN.md's pt-BR
-// formatting rule wants the percentage form with a comma decimal, at most
-// two decimals and no forced trailing zero, e.g. "2,08%" or "28,4%", with
-// a true minus (formatBRL's own MINUS_SIGN, not Intl's default
-// hyphen-minus). The sign is read off the value *after* rounding to two
-// decimals, not the raw fraction: an unrounded "-0.00001" must render
-// "0,00%", never "−0,00%".
-export function formatPercent(fraction: DecimalString): string {
+const columnPercentFormatter = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+// The engine expresses fractions (0.0208, not 2.08). The sign is read off the value *after*
+// rounding to two decimals, so "-0.000001" never renders as a negative zero, and the minus is the
+// true one (formatBRL's MINUS_SIGN), not Intl's hyphen-minus.
+function percentText(fraction: DecimalString, formatter: Intl.NumberFormat, plus = ""): string {
   const decimal = new Decimal(fraction).times(100).toDecimalPlaces(2);
-  const formatted = percentFormatter.format(decimal.abs().toNumber());
-  const sign = decimal.isNegative() && !decimal.isZero() ? MINUS_SIGN : "";
-  return `${sign}${formatted}%`;
+  const sign = decimal.isZero() ? "" : decimal.isNegative() ? MINUS_SIGN : plus;
+  return `${sign}${formatter.format(decimal.abs().toNumber())}%`;
 }
 
-// "+2,08%", "−1,5%", "0%": the sign follows the rounded value, as formatPercent's does.
+// DESIGN.md "Formatting (pt-BR)": at most two decimals in running text, "2,08%" or "28,4%".
+export function formatPercent(fraction: DecimalString): string {
+  return percentText(fraction, percentFormatter);
+}
+
 export function formatSignedPercent(fraction: DecimalString): string {
-  const formatted = formatPercent(fraction);
-  return formatted.startsWith(MINUS_SIGN) || formatted === "0%" ? formatted : `+${formatted}`;
+  return percentText(fraction, percentFormatter, "+");
+}
+
+// Always two decimals, so values in a column or one set of figures line up.
+export function formatPercentColumn(fraction: DecimalString): string {
+  return percentText(fraction, columnPercentFormatter);
+}
+
+export function formatSignedPercentColumn(fraction: DecimalString): string {
+  return percentText(fraction, columnPercentFormatter, "+");
 }
 
 // Seeds an editable percent input from a stored fraction without the
