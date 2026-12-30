@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { tickerSchema } from "@fetha/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./plan-adjuster", () => ({ PlanAdjuster: () => "adjuster" }));
@@ -32,5 +33,24 @@ describe("PlanScreen", () => {
     expect(html).toContain("PETR4");
     expect(html).toContain("refusal");
     expect(html).not.toContain("adjuster");
+  });
+
+  it("names the asset of a refused suggestion when the refusal carries it", () => {
+    const html = render(
+      { kind: "suggestion", suggestionId: "sug-1" },
+      { status: "error", error: "no_data", underlying: tickerSchema.parse("VALE3") },
+    );
+
+    expect(html).toContain("VALE3");
+    expect(html).not.toContain("Novo plano");
+  });
+
+  it("keeps the new-plan heading for a refused suggestion with no known asset", () => {
+    const html = render(
+      { kind: "suggestion", suggestionId: "sug-1" },
+      { status: "error", error: "no_data" },
+    );
+
+    expect(html).toContain("Novo plano");
   });
 });

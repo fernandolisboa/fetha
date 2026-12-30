@@ -10,9 +10,16 @@ import { AuthField } from "./auth-field";
 import { useRefusedForm } from "./use-refused-form";
 import { initialActionState } from "../action-state";
 import { acceptTermsAction } from "../actions";
+import { RETURN_PATH_PARAM } from "../return-path";
 import { t } from "../strings";
 
-export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
+export function AcceptTermsForm({
+  showNameField,
+  returnPath,
+}: {
+  showNameField: boolean;
+  returnPath?: string;
+}) {
   const [state, formAction, isPending] = useActionState(acceptTermsAction, initialActionState);
   const { formRef, refusals, fieldErrors, values } = useRefusedForm(state);
   const labels = t.acceptTerms;
@@ -20,6 +27,8 @@ export function AcceptTermsForm({ showNameField }: { showNameField: boolean }) {
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-4">
       {state.status === "error" ? <ErrorNotice>{state.message}</ErrorNotice> : null}
+
+      {returnPath ? <input type="hidden" name={RETURN_PATH_PARAM} value={returnPath} /> : null}
 
       {showNameField ? (
         // Left empty on purpose: the name on file at this state is the

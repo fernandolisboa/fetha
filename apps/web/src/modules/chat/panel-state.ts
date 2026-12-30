@@ -134,11 +134,16 @@ function adopted(state: PanelState, subject: ChatSubject): ChatSubject {
 
 const isPending = (exchange: ChatExchange) => exchange.state.status === "pending";
 
-function draftWith(draft: string, question: string): string {
+const typedDraft = ({ draft, suggestion }: PanelState) => (draft === suggestion ? "" : draft);
+
+function joinedDraft(draft: string, question: string): string {
   if (draft.trim() === "") return question;
-  if (draft.includes(question)) return draft;
-  const joined = `${draft}\n${question}`;
-  return joined.length > MAX_QUESTION_CHARS ? draft : joined;
+  return draft.includes(question) ? draft : `${draft}\n${question}`;
+}
+
+function draftWithinLimit(draft: string, question: string): string {
+  const joined = joinedDraft(draft, question);
+  return draft.trim() !== "" && joined.length > MAX_QUESTION_CHARS ? draft : joined;
 }
 
 function withoutExchange(state: PanelState, localId: string, notice: ChatNoticeCode): PanelState {
@@ -247,8 +252,7 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
       const elsewhere =
         subjectKey(state.subject) !== subjectKey(state.screen) && !state.exchanges.some(isPending);
       const next = elsewhere ? blankConversation(state) : state;
-      const typed = next.draft === next.suggestion ? "" : next.draft;
-      const draft = draftWith(typed, event.question);
+      const draft = draftWithinLimit(typedDraft(next), event.question);
       return { ...next, draft, suggestion: draft === event.question ? draft : null };
     }
     case "asked":
@@ -327,7 +331,12 @@ export function panelReducer(state: PanelState, event: PanelEvent): PanelState {
     case "following":
       return { ...state, lost: { ...state.lost, [event.exchangeId]: undefined } };
     case "retry":
-      return { ...state, draft: event.question, notice: null };
+      return {
+        ...state,
+        draft: joinedDraft(typedDraft(state), event.question),
+        suggestion: null,
+        notice: null,
+      };
   }
 }
 

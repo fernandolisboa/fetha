@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { SendHorizontal } from "lucide-react";
 import { useEffect, useId, type ReactNode, type RefObject } from "react";
 
@@ -16,25 +17,20 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { requestPathOf } from "@/lib/request-path";
 
-import { subjectLabel, t, type ChatNoticeCode } from "../strings";
+import { subjectLabel, t } from "../strings";
 import {
   chatEfforts,
   chatMarketSubjectKinds,
   MAX_QUESTION_CHARS,
   MAX_WEB_SEARCHES,
 } from "../types";
+import { noticeLink } from "./notice-link";
 import { isSubmitKey } from "./submit-key";
 import type { Chat } from "./use-chat";
 
 const COUNTER_FROM = MAX_QUESTION_CHARS - 200;
-
-const noticeLinks: Partial<Record<ChatNoticeCode, { href: string; label: string }>> = {
-  own_key_missing: { href: "/configuracoes/ia", label: t.noticeLinks.settings },
-  own_key_unreadable: { href: "/configuracoes/ia", label: t.noticeLinks.settings },
-  terms_required: { href: "/aceitar-termos", label: t.noticeLinks.terms },
-  unauthenticated: { href: "/entrar", label: t.noticeLinks.signIn },
-};
 
 function ModelSelect({ chat }: { chat: Chat }) {
   const { models, modelId } = chat.state;
@@ -139,7 +135,10 @@ export function ChatComposer({
   const id = useId();
   const disabled = view.pending || view.blocked !== null;
   const notice = view.blocked ?? state.notice;
-  const link = notice === null ? undefined : noticeLinks[notice];
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const link =
+    notice === null ? undefined : noticeLink(notice, requestPathOf({ pathname, search }));
   const length = state.draft.length;
 
   // A disabled textarea drops the focus it had; it comes back once it can be typed in again.

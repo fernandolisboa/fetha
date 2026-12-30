@@ -252,7 +252,9 @@ jobs:
 
       - name: Start the app and wait for it
         run: |
-          nohup pnpm --filter @fetha/web run start > apps/web/next-start.log 2>&1 &
+          # Next closes an idle connection after 5 s by default; Playwright's API client then meets
+          # ECONNRESET when it reuses one at that moment.
+          nohup pnpm --filter @fetha/web run start --keepAliveTimeout 60000 > apps/web/next-start.log 2>&1 &
           disown
           timeout 60 bash -c 'until curl -sf http://localhost:3000 > /dev/null; do sleep 1; done' \
             || { cat apps/web/next-start.log; exit 1; }

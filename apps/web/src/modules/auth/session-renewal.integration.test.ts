@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { parseSetCookieHeader, toCookieOptions } from "better-auth/cookies";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -81,14 +81,16 @@ const renewThroughTheRoute = createSessionRenewal(async (url, init) => {
   return response;
 });
 
+// The frozen clock gives the registration's session and the sign-in's the same `created_at`, so
+// only the expiry tells the one in use apart.
 async function sessionExpiry(email: string): Promise<number> {
   const [row] = await getDb()
     .select({ expiresAt: session.expiresAt })
     .from(session)
     .innerJoin(user, eq(session.userId, user.id))
     .where(eq(user.email, email))
-    .orderBy(session.createdAt)
-    .then((rows) => rows.slice(-1));
+    .orderBy(desc(session.expiresAt))
+    .limit(1);
   if (!row) {
     throw new Error("the signed-in user has no session row");
   }
