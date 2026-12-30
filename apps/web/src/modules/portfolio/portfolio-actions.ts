@@ -594,7 +594,7 @@ async function settleOperation(
   ]);
   const plan = planOperation(operationFills, series, corporateActions);
   const expiry = plan.ok ? plan.state.expiry : null;
-  if (!plan.ok || !expiry) {
+  if (!plan.ok || !expiry || plan.state.legs.length === 0) {
     return { status: "error", error: "no_proposal" };
   }
   const proposal = await proposeSettlementFor(

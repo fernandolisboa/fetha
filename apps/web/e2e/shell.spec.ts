@@ -641,6 +641,38 @@ test("rail foot shows the declared capital once it is declared", async ({
   await expect(rail.getByRole("link", { name: "não declarado" })).toHaveCount(0);
 });
 
+test("a capital typed with a decimal point is refused, and one typed with R$ is saved", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+
+  const rail = page.getByRole("navigation", { name: "Navegação principal" });
+  await page.goto("/configuracoes/risco");
+  const capital = page.getByLabel("Capital declarado");
+  const save = page.getByRole("button", { name: "Salvar perfil de risco" });
+
+  await capital.fill("50000.00");
+  await save.click();
+  await expect(page.getByText("Capital inválido. Use um valor como 50.000,00.")).toBeVisible();
+  await expect(page.getByText("Perfil de risco salvo.")).toHaveCount(0);
+  await page.reload();
+  await expect(rail.getByRole("link", { name: "não declarado" })).toBeVisible();
+
+  await capital.fill("R$ 50.000,00");
+  await save.click();
+  await expect(page.getByText("Perfil de risco salvo.")).toBeVisible();
+  await expect(rail.getByText("R$ 50.000,00")).toBeVisible();
+
+  const tooMany = page.getByText("Você salvou muitas vezes seguidas.");
+  await expect(async () => {
+    await save.click();
+    await expect(tooMany).toBeVisible({ timeout: 250 });
+  }).toPass({ intervals: [0], timeout: 40_000 });
+  await expect(page.getByText("Perfil de risco salvo.")).toHaveCount(0);
+});
+
 test("PWA manifest and service worker are served", async ({ request, baseURL }) => {
   const manifestResponse = await request.get(`${baseURL ?? ""}/manifest.webmanifest`);
   expect(manifestResponse.ok()).toBe(true);

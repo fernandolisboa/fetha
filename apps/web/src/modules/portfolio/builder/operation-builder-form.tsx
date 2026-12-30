@@ -118,7 +118,9 @@ export function OperationBuilderForm({
   const structure = structures.find((candidate) => candidate.id === structureId) ?? structures[0];
   const [underlying, setUnderlying] = useState(initialUnderlying);
   const [chain, setChain] = useState<LoadedChain | null>(null);
-  const [chainState, setChainState] = useState<"idle" | "loading" | "error">("idle");
+  const [chainState, setChainState] = useState<"idle" | "loading" | "error" | "rate_limited">(
+    "idle",
+  );
   function filledLegs(filled: Structure): BuilderLeg[] {
     const templates = legsForStructure(filled, initialUnderlying);
     return filled.id === initialStructureId ? withInitialLegs(templates, initialLegs) : templates;
@@ -168,7 +170,11 @@ export function OperationBuilderForm({
     try {
       const loaded = await loadChainAction(nextUnderlying);
       if (chainRequestId.current !== requestId) return;
-      setChain({ ...loaded, underlying: nextUnderlying });
+      if (loaded.status === "error") {
+        setChainState(loaded.error);
+        return;
+      }
+      setChain({ ...loaded.chain, underlying: nextUnderlying });
       setChainState("idle");
     } catch {
       if (chainRequestId.current !== requestId) return;
@@ -493,9 +499,13 @@ export function OperationBuilderForm({
                       ? t.builder.chain.empty(chain.underlying)
                       : null}
                 </p>
-                {chainState === "error" ? (
+                {chainState === "error" || chainState === "rate_limited" ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <ErrorNotice>{t.builder.chain.error(legsUnderlying)}</ErrorNotice>
+                    <ErrorNotice>
+                      {chainState === "rate_limited"
+                        ? t.builder.chain.rateLimited
+                        : t.builder.chain.error(legsUnderlying)}
+                    </ErrorNotice>
                     <Button
                       type="button"
                       variant="outline"

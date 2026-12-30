@@ -58,6 +58,7 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
    to zero, and becomes `expired` only through a confirmed settlement. An open operation can be
    ungrouped (its fills go back to unassigned); a closed or expired one cannot. Adjusted and
    rolled lifecycles stay out of v1.
+   **Amended by #529 (addendum below):** `closed` needs the fills to prove it, not only no leg left.
    **Amended by #382 (ADR-0080):** a rolled lifecycle shipped after all: `operations` gained a
    nullable, self-referencing `rolled_from_operation_id`, and the Carteira's own "Rolar" action
    records one. Adjusted lifecycles are still out of v1.
@@ -318,6 +319,24 @@ confirm (its own message, not the missing-expiry-data one), and confirm returns 
 A leg dissolved below one unit still writes its nominal count, which read-back normalization
 inverse-rebases (nominal 1 at F = 10 reads back as 10 against a 1-share buy); that netting gap
 belongs with the residual-cash follow-up above. `dissolvedTickers`, which nothing read, is gone.
+
+### Addendum: closed only when the fills prove it (#529)
+
+A refused rebase keeps the quantities as recorded, and recorded quantities compare only between
+fills with the same ex-dates behind them. So an operation with no leg left and a refused rebase is
+`closed` only when every holding nets to zero within each such stretch
+(`netsToZeroOnEachBasis`, which reads no factor value). Otherwise it stays `open` with no legs:
+it is not sent to the engine, takes no decision or analysis, shows as "not adjusted" and can be
+ungrouped. A stored `closed` operation that fails the same proof has no realized result and shows
+the same state. A confirmed settlement (`expired`) closed the options, so only its stock fills
+need the proof.
+
+`status` is written only when fills change, never when a factor arrives. A stored `closed`
+operation whose rebased fills leave a position (`still_open`) shows the same state, with a notice
+that a corporate action recorded after the close changed its quantities, and has no realized result.
+
+A roll whose closing fills are not proven flat is refused (`conflict`): the source operation is
+never closed on quantities that only net to zero across two bases.
 
 ## Considered options
 

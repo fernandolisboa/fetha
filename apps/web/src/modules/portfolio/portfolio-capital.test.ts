@@ -6,6 +6,7 @@ import { formatBRL } from "@/lib/format/brl";
 import { DEFAULT_RISK_PROFILE } from "./default-risk-profile";
 import {
   MAX_STARTING_CASH_CENTAVOS,
+  parseDeclaredCapital,
   parseStartingCash,
   riskProfileFor,
   startingCashFor,
@@ -63,6 +64,33 @@ describe('parseStartingCash (docs/adr/0085 "Starting cash")', () => {
       "999999999999999999999,99",
     ]) {
       expect(parseStartingCash(raw), raw).toBeNull();
+    }
+  });
+});
+
+describe("parseDeclaredCapital", () => {
+  it("reads pt-BR reais, with or without the R$ the app prints", () => {
+    expect(parseDeclaredCapital("50.000,00")).toBe(5_000_000);
+    expect(parseDeclaredCapital("R$ 50.000,00")).toBe(5_000_000);
+  });
+
+  it("has no paper-portfolio cap", () => {
+    expect(parseDeclaredCapital("2.000.000.000,00")).toBe(200_000_000_000);
+  });
+
+  it("refuses a decimal point, zero, negatives, junk and anything past a safe integer", () => {
+    for (const raw of [
+      "50000.00",
+      "0",
+      "0,00",
+      "R$ 0,00",
+      "-1",
+      "abc",
+      "",
+      "90071992547409,93",
+      "999999999999999999999,99",
+    ]) {
+      expect(parseDeclaredCapital(raw), raw).toBeNull();
     }
   });
 });

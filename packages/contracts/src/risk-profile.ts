@@ -8,13 +8,16 @@ export const riskLimits = [
   "maxPremiumBought",
 ] as const;
 
+// The regex alone accepts any number of decimals, so a stored row would have no size bound (#535).
+const limitFractionSchema = leftOpenUnitIntervalSchema.max(12);
+
 export const riskProfileSchema = z.strictObject({
   declaredCapital: centavosSchema.positive(),
   limits: z.strictObject({
-    maxLossPerOperation: leftOpenUnitIntervalSchema,
-    maxExposurePerOperation: leftOpenUnitIntervalSchema,
+    maxLossPerOperation: limitFractionSchema,
+    maxExposurePerOperation: limitFractionSchema,
     maxOpenOperations: z.int().min(1),
-    maxPremiumBought: leftOpenUnitIntervalSchema,
+    maxPremiumBought: limitFractionSchema,
   }),
 });
 export type RiskProfile = z.infer<typeof riskProfileSchema>;

@@ -4,7 +4,8 @@ import { parsePtBrDecimal } from "./parse-decimal";
 
 // Only ADR-0001's "never a JavaScript number for money" shape is accepted.
 export function parseCentavosInput(raw: string): Centavos | null {
-  const decimal = parsePtBrDecimal(raw, 2)?.times(100);
+  const amount = raw.trim().replace(/^R\$\s?/, "");
+  const decimal = parsePtBrDecimal(amount, 2)?.times(100);
   if (!decimal?.isInteger()) {
     return null;
   }

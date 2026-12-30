@@ -7,7 +7,11 @@ import type { OperationRecord } from "../portfolio-repository";
 import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
-import { corporateActionNotice } from "./portfolio-dashboard";
+import {
+  corporateActionNotice,
+  operationNotice,
+  operationStatusLabel,
+} from "./portfolio-dashboard";
 import { settlementLegs } from "./settlement-legs";
 
 function baseState(corporateActionNormalizationSkipped?: boolean): OperationState {
@@ -31,6 +35,49 @@ describe("corporateActionNotice", () => {
 
   it("returns the muted pt-BR notice when a corporate-action rebase was skipped", () => {
     expect(corporateActionNotice(true)).toBe(t.dashboard.operations.corporateActionNotNormalized);
+  });
+});
+
+describe("operationStatusLabel (#529)", () => {
+  it("says an operation whose closure is unproven is not adjusted", () => {
+    const { statuses } = t.dashboard.operations;
+    const operation = operationRecord();
+    expect(operationStatusLabel({ operation, state: baseState(true), realized: null })).toBe(
+      statuses.notAdjusted,
+    );
+    expect(
+      operationStatusLabel({
+        operation: { ...operation, status: "closed" },
+        state: null,
+        realized: { kind: "not_adjusted" },
+      }),
+    ).toBe(statuses.notAdjusted);
+    expect(operationStatusLabel({ operation, state: baseState(false), realized: null })).toBe(
+      statuses.open,
+    );
+  });
+});
+
+describe("operationNotice (#529)", () => {
+  const { operations } = t.dashboard;
+  const closed = () => ({ ...operationRecord(), status: "closed" as const });
+
+  it("says a position is still open when a later corporate action left one", () => {
+    expect(
+      operationNotice({ operation: closed(), state: null, realized: { kind: "still_open" } }),
+    ).toBe(operations.closedButStillOpen);
+  });
+
+  it("says the quantities could not be adjusted otherwise", () => {
+    expect(
+      operationNotice({ operation: closed(), state: null, realized: { kind: "not_adjusted" } }),
+    ).toBe(operations.corporateActionNotNormalized);
+    expect(
+      operationNotice({ operation: operationRecord(), state: baseState(true), realized: null }),
+    ).toBe(operations.corporateActionNotNormalized);
+    expect(
+      operationNotice({ operation: operationRecord(), state: baseState(false), realized: null }),
+    ).toBeNull();
   });
 });
 

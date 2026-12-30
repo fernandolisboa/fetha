@@ -555,6 +555,8 @@ _Avoid_: skipped trade, failed fill, rejected order
 A structure instantiated for real or in simulation: concrete underlying, option series, strikes,
 expiry, quantities, entry prices and entry date. It has a lifecycle: open, adjusted, closed or
 expired. A rolled operation is a new operation that records which operation it rolled from.
+"Not adjusted" (não ajustada) is not a lifecycle state: it is shown when the fills cannot prove the
+operation closed across a corporate action.
 _Avoid_: trade (reserved for a single fill), position, order, montagem, operação (in code)
 
 **Contemplated operation**:
@@ -590,15 +592,17 @@ _Avoid_: order, trade alert, trigger
 
 **Held operation**:
 An open operation of one of the user's portfolios, real or paper (ADR-0085), whose expiry session
-has not closed, as the user sees it in `/carteira` and on its own page: its legs at average cost and the fills behind them. The one kind of operation a
-hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held.
+has not closed and that has a leg left, as the user sees it in `/carteira` and on its own page: its legs at average cost and the fills behind them. The one kind of operation a
+hold, adjust or exit decision is recorded on (ADR-0022). One pending settlement is no longer held,
+and an open operation with no leg left is not held.
 _Avoid_: position (one instrument only), open trade
 
 **Realized result** (resultado realizado):
 The net cash of the fills of an operation no longer open, costs included and distributions not.
 There is none while shares the operation delivered are outside it, or while a corporate action
-left its quantities impossible to adjust with stock involved. Not the realized P&L of a scored
-decision, nor the roll chain's monthly net.
+left its quantities impossible to adjust and the fills do not prove it flat (a settled operation
+needs that proof only of its stock). Not the realized P&L of a scored decision, nor the roll
+chain's monthly net.
 _Avoid_: profit, closed P&L
 
 **Roll**:
@@ -824,7 +828,8 @@ exposure per operation, max open operations, max option premium bought, all as f
 that capital. Max option premium bought is the net debit of the option legs, stock excluded.
 The suggestion research (ADR-0075) uses a default one (R$ 50.000,00 and the form's
 proposed limits) when the user has declared none: only for that computation, never saved, said on
-screen.
+screen. Its history is append-only: each declaration that changes the capital or a limit is a new
+record and the latest one is current; saving values equal to the current ones records nothing.
 _Avoid_: risk settings, limits (alone), appetite
 
 **Declared capital**:
