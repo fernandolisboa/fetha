@@ -503,6 +503,56 @@ describe("markToMarket", () => {
     expect(result.value.operations[0]?.unrealizedPnl).toBe(centavos(2_200_00));
   });
 
+  it.each([
+    ["a 10% bonus", "0.90909091", "11.00", "10.00", 110],
+    ["a 3-for-1 split", "0.33333333", "30.00", "10.00", 300],
+  ])(
+    "reads %s stored at 8 decimals as whole units, matching an un-split twin (#505)",
+    (_label, factor, entryBefore, entryAfter, units) => {
+      const quotes = [
+        { ticker: "PETR4", asOf: at, last: decimalString("12.34"), bid: null, ask: null },
+      ];
+      const valuationOf = (view: MarketView, held: number, entryPrice: string) => {
+        const op = stockOperation({
+          legs: [
+            {
+              role: "stock",
+              side: "buy",
+              ticker: "PETR4",
+              quantity: quantity(held),
+              entryPrice: decimalString(entryPrice),
+            },
+          ],
+        });
+        const result = markToMarket(
+          { view, at, positions: [], operations: [op], cash: centavos(0) },
+          provenanceBase,
+        );
+        if (!result.ok) throw new Error(result.error.code);
+        return result.value.operations[0];
+      };
+      const adjusted = valuationOf(
+        {
+          ...baseView,
+          quotes,
+          corporateActions: [
+            {
+              ticker: "PETR4",
+              exDate: "2024-01-02",
+              asOf: "2024-01-02T13:00:00.000Z",
+              factor: decimalString(factor),
+            },
+          ],
+        },
+        100,
+        entryBefore,
+      );
+      const twin = valuationOf({ ...baseView, quotes }, units, entryAfter);
+      expect(adjusted?.pricing.legs[0]?.leg.quantity).toBe(quantity(units));
+      expect(adjusted?.unrealizedPnl).toBe(twin?.unrealizedPnl);
+    },
+  );
+
   function preSplitCandle(close: string) {
     return {
       ticker: "PETR4",

@@ -81,7 +81,12 @@ import { codeUnitCompare, sortUnique } from "./order";
 import { rebaseExerciseFillUnits, settleLeg, truncateToWholeUnits } from "./propose-settlement";
 import { resolveSeries } from "./resolve-series";
 import { toCentavos, toQuantity } from "./scalars";
-import { rescaleStalePrice, splitFactorProduct } from "./split-factor";
+import {
+  rebaseQuantity,
+  rescaleStalePrice,
+  splitFactorProduct,
+  type SplitFactor,
+} from "./split-factor";
 import { corporateActionIntegrityError } from "./validate-view-integrity";
 import { computeWalkForward } from "./walk-forward";
 
@@ -581,11 +586,11 @@ function missedEntryReasonFor(outcome: EvaluationOutcome | undefined): MissedEnt
 function legPnlCentavos(
   leg: OperationLeg,
   exitPrice: DecimalString,
-  splitFactor: Decimal,
+  splitFactor: SplitFactor,
 ): Decimal {
   const sign = leg.side === "buy" ? 1 : -1;
-  const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(splitFactor);
-  const effectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+  const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(leg.quantity, splitFactor);
+  const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
   return parseDecimal(exitPrice)
     .sub(effectiveEntryPrice)
     .mul(sign)
@@ -769,7 +774,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
     openedAt: SessionDate,
     through: SessionDate,
     visibleAt: Instant,
-  ): Decimal {
+  ): SplitFactor {
     const result = splitFactorProduct(visibleFactorsOf(ticker, visibleAt), openedAt, through);
     // runBacktest's own upfront validation above rejects the whole, unfiltered
     // view.corporateActions with invalid_input before the session loop below ever starts
@@ -780,7 +785,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       result.ok,
       "run-backtest: the upfront corporateActions validation already rejected a non-positive factor",
     );
-    return result.value;
+    return result;
   }
 
   // A leg's or a pending settlement residual's own current mark: a stock reads the underlying's
@@ -987,9 +992,9 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
             "run-backtest: legFills has one entry per leg",
           );
           invariant(legFill.ready, "run-backtest: allLegsReady already checked every leg");
-          const rescaled = entryFactor.eq(1)
+          const rescaled = entryFactor.value.eq(1)
             ? leg.quantity
-            : Math.round(new Decimal(leg.quantity).div(entryFactor).toNumber());
+            : Math.round(new Decimal(leg.quantity).div(entryFactor.value).toNumber());
           if (
             !Number.isSafeInteger(rescaled) ||
             rescaled <= 0 ||
@@ -1144,7 +1149,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       // (`openOperations[?]`) a backtest's pending roll never actually has. Checked here, before
       // the close loop below starts moving cash, so a doomed roll never partially executes.
       const anyLegZeroed = op.legs.some(
-        (leg) => new Decimal(leg.quantity).div(splitFactor).floor().toNumber() <= 0,
+        (leg) => rebaseQuantity(leg.quantity, splitFactor).quantity.floor().toNumber() <= 0,
       );
       if (anyLegZeroed) {
         Reflect.deleteProperty(state.pendingRolls, oldOpId);
@@ -1182,7 +1187,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // (ADR-0014 Q51, #69 part 2): B3 scales an option holding by the same factor as the
         // underlying, so a split between this operation's own entry and this roll session can
         // leave a sub-one-unit residue, cash-settled right here at this same fill's price.
-        const rawEffectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+        const rawEffectiveQuantity = rebaseQuantity(leg.quantity, splitFactor).quantity;
         const effectiveUnits = Math.floor(rawEffectiveQuantity.toNumber());
         closedOptionUnits[legIndex] = effectiveUnits;
         if (
@@ -1248,7 +1253,8 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       const newStockEntryCosts: Centavos[] = [];
       for (const [legIndex, leg] of op.legs.entries()) {
         if (leg.role !== "stock") continue;
-        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(splitFactor);
+        const rebased = rebaseQuantity(leg.quantity, splitFactor);
+        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
         const effectiveEntryPriceString = toDecimalStringAtLeastScale(
           effectiveEntryPrice,
           PRICE_SCALE,
@@ -1260,7 +1266,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // the stock leg never trades on a roll (ADR-0080), so there is no fill price for it at
         // this session — netting the fractional share out of the carried position at exactly
         // the cost it was carried in at, with no gain or loss of its own.
-        const rawEffectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+        const rawEffectiveQuantity = rebased.quantity;
         const flooredQuantity = rawEffectiveQuantity.floor().toNumber();
         // `effectiveEntryPrice * rawEffectiveQuantity` always reduces to the entry's own,
         // factor-independent `price * quantity` (the `splitFactor` multiplied in and divided
@@ -1509,7 +1515,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // from the full unrounded effective quantity, so it already accounts for both the traded
         // units and the residue.
         const tradedTicker = leg.role === "stock" ? op.underlying : leg.ticker;
-        const rawEffectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+        const rawEffectiveQuantity = rebaseQuantity(leg.quantity, splitFactor).quantity;
         const effectiveUnits = Math.floor(rawEffectiveQuantity.toNumber());
         // An adversarial or corrupt factor (near-zero, e.g. 1e-15) blows this count up past what
         // a real unit count can be, or (around 1e-12) the centavos it is worth; that is
@@ -1656,7 +1662,10 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         session.date,
         session.close,
       );
-      const rawEffectiveResidual = new Decimal(pending.residualQuantity).div(residualFactor);
+      const { quantity: rawEffectiveResidual, priceFactor } = rebaseQuantity(
+        pending.residualQuantity,
+        residualFactor,
+      );
       // #271/#273: the same truncate-toward-zero-and-cash-settle-the-remainder core
       // `rebaseExerciseFillUnits` uses for an exercise/assignment fill, shared so a split factor
       // is never floored one way here and another way there.
@@ -1668,7 +1677,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
       if (!truncated.ok) return { ok: false, error: truncated.error };
       const { units: effectiveUnits, residualValueCentavos, residualSign } = truncated.value;
       const effectiveAvgCostCentavos = new Decimal(pending.residualAvgCostCentavos).mul(
-        residualFactor,
+        priceFactor,
       );
 
       let costs = toCentavos(0);
@@ -1787,8 +1796,11 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
             residualValue: toCentavos(0),
             cashSettlementValue: null,
           });
-          const effectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
-          const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(splitFactor);
+          const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(
+            leg.quantity,
+            splitFactor,
+          );
+          const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
           if (leg.side === "buy") {
             buyQty = buyQty.add(effectiveQuantity);
             buyCost = buyCost.add(
@@ -1823,8 +1835,11 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // leg is: the total premium this collapses to (`effectiveEntryPrice *
         // effectiveQuantity`) always equals `leg.entryPrice * leg.quantity`, the real cash this
         // leg's entry actually paid or received, regardless of `splitFactor`.
-        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(splitFactor);
-        const effectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+        const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(
+          leg.quantity,
+          splitFactor,
+        );
+        const effectiveEntryPrice = parseDecimal(leg.entryPrice).mul(priceFactor);
         const legPremiumPnl = new Decimal(leg.side === "buy" ? 1 : -1)
           .mul(effectiveEntryPrice)
           .mul(CENTAVOS_PER_REAL)
@@ -1841,7 +1856,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         // exercise/assignment fill's own quantity already is, below, so a factor that moved
         // between entry and expiry is reflected the same way on either settlement path.
         if (settled.value.cashSettlementValue !== null) {
-          const rebasedCashAmount = new Decimal(settled.value.cashSettlementValue).div(splitFactor);
+          const rebasedCashAmount = new Decimal(settled.value.cashSettlementValue).div(priceFactor);
           if (!isSafeCentavosAmount(rebasedCashAmount)) return unsafeRebasedAmount(op.underlying);
           const rebasedCashSettlementValue = toCentavos(rebasedCashAmount.round().toNumber());
           const cashValue = new Decimal(rebasedCashSettlementValue);
@@ -2070,7 +2085,7 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         }
         const markPrice = markPriceOrNull;
         const sign = leg.side === "buy" ? 1 : -1;
-        const effectiveQuantity = new Decimal(leg.quantity).div(splitFactor);
+        const effectiveQuantity = rebaseQuantity(leg.quantity, splitFactor).quantity;
         if (!isSafeMarkAmount(markPrice, effectiveQuantity)) {
           return unsafeRebasedAmount(op.underlying);
         }
@@ -2108,7 +2123,10 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         session.date,
         session.close,
       );
-      const effectiveResidualQuantity = new Decimal(pending.residualQuantity).div(residualFactor);
+      const effectiveResidualQuantity = rebaseQuantity(
+        pending.residualQuantity,
+        residualFactor,
+      ).quantity;
       if (!isSafeMarkAmount(markPriceOrNull, effectiveResidualQuantity)) {
         return unsafeRebasedAmount(pending.op.underlying);
       }
@@ -2277,9 +2295,12 @@ export function runBacktest(input: RunBacktestInput): Result<BacktestProgress> {
         session.date,
         session.close,
       );
-      const effectiveResidualQuantity = new Decimal(pending.residualQuantity).div(residualFactor);
-      const effectiveResidualAvgCostCentavos = new Decimal(pending.residualAvgCostCentavos).mul(
+      const { quantity: effectiveResidualQuantity, priceFactor } = rebaseQuantity(
+        pending.residualQuantity,
         residualFactor,
+      );
+      const effectiveResidualAvgCostCentavos = new Decimal(pending.residualAvgCostCentavos).mul(
+        priceFactor,
       );
       const residualPnl = parseDecimal(markPrice)
         .sub(effectiveResidualAvgCostCentavos.div(CENTAVOS_PER_REAL))

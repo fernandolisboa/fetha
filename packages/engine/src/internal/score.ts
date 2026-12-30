@@ -52,7 +52,13 @@ import {
 } from "./notes";
 import { resolveLegMarketPrice, resolveUnderlyingSpot } from "./resolve-market-price";
 import { toCentavos, toQuantity } from "./scalars";
-import { rescaleStalePrice, splitFactorProduct, visibleFactorsFor } from "./split-factor";
+import {
+  rebaseQuantity,
+  rescaleStalePrice,
+  splitFactorProduct,
+  visibleFactorsFor,
+  type SplitFactorResult,
+} from "./split-factor";
 import { validateOperationCoherence } from "./operation-coherence";
 import { validateViewIntegrity } from "./validate-view-integrity";
 import { latestVisible } from "./visible";
@@ -136,7 +142,7 @@ function legSplitFactor(
   openedAt: SessionDate,
   through: SessionDate,
   at: Instant,
-): { ok: true; value: Decimal } | { ok: false; error: EngineError } {
+): SplitFactorResult {
   return splitFactorProduct(
     visibleFactorsFor(view.corporateActions, underlying, at),
     openedAt,
@@ -211,8 +217,8 @@ function buildEntryPricedLegs(
       leg.role !== "stock" && expiry !== null && expiry < through ? expiry : through;
     const factorResult = legSplitFactor(view, underlying, openedAt, legThrough, at);
     if (!factorResult.ok) return factorResult;
-    const factor = factorResult.value;
-    const effectiveQuantity = new Decimal(leg.quantity).div(factor).floor().toNumber();
+    const rebased = rebaseQuantity(leg.quantity, factorResult);
+    const effectiveQuantity = rebased.quantity.floor().toNumber();
     // A factor large enough to dissolve a leg below one effective unit (stock or option alike,
     // #69 part 2) excludes it from this payoff's legs rather than aborting the whole call.
     if (effectiveQuantity <= 0) continue;
@@ -228,7 +234,10 @@ function buildEntryPricedLegs(
     const effectiveLeg: OperationLeg = {
       ...leg,
       quantity: toQuantity(effectiveQuantity),
-      entryPrice: toDecimalString(parseDecimal(leg.entryPrice).mul(factor), PRICE_SCALE),
+      entryPrice: toDecimalString(
+        parseDecimal(leg.entryPrice).mul(rebased.priceFactor),
+        PRICE_SCALE,
+      ),
     };
     if (leg.role === "stock") {
       legIndexes.push(legIndex);
@@ -431,9 +440,8 @@ function settlementPnl(
     const through = legSettlement.outcome === "kept" ? horizonSession.date : expiry;
     const factorResult = legSplitFactor(view, underlying, openedAt, through, horizonSession.close);
     if (!factorResult.ok) return factorResult;
-    const factor = factorResult.value;
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(factor);
-    const effectiveQuantity = new Decimal(leg.quantity).div(factor);
+    const { quantity: effectiveQuantity, priceFactor } = rebaseQuantity(leg.quantity, factorResult);
+    const effectiveEntry = parseDecimal(leg.entryPrice).mul(priceFactor);
 
     if (legSettlement.outcome === "kept") {
       const resolved = resolveLegMarketPrice(
@@ -547,14 +555,14 @@ function computeOperationPnl(
       fill.at,
     );
     if (!factorResult.ok) return factorResult;
-    const factor = factorResult.value;
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(factor);
+    const rebased = rebaseQuantity(fill.quantity, factorResult);
+    const effectiveEntry = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
     pnl = pnl.add(
       parseDecimal(fill.price)
         .sub(effectiveEntry)
         .mul(sign(leg.side))
         .mul(CENTAVOS_PER_REAL)
-        .mul(new Decimal(fill.quantity).div(factor)),
+        .mul(rebased.quantity),
     );
     pnl = pnl.sub(fill.costs);
   }
@@ -673,7 +681,7 @@ function markLegsToHorizon(
       horizonSession.close,
     );
     if (!factorResult.ok) return factorResult;
-    const factor = factorResult.value;
+    const rebased = rebaseQuantity(leg.quantity, factorResult);
     const kind = legKind(leg);
     const resolved = resolveLegMarketPrice(
       view,
@@ -696,14 +704,10 @@ function markLegsToHorizon(
       notes,
     );
     if (!rescaled.ok) return rescaled;
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(factor);
+    const effectiveEntry = parseDecimal(leg.entryPrice).mul(rebased.priceFactor);
     const mark = rescaled.value;
     pnl = pnl.add(
-      mark
-        .sub(effectiveEntry)
-        .mul(sign(leg.side))
-        .mul(CENTAVOS_PER_REAL)
-        .mul(new Decimal(leg.quantity).div(factor)),
+      mark.sub(effectiveEntry).mul(sign(leg.side)).mul(CENTAVOS_PER_REAL).mul(rebased.quantity),
     );
   }
   return { ok: true, value: pnl, notes };
@@ -843,13 +847,13 @@ function computeCounterfactual(
           exitOpportunity.session.close,
         );
         if (!factorResult.ok) return factorResult;
-        const factor = factorResult.value;
+        const rebased = rebaseQuantity(f.leg.quantity, factorResult);
         pnl = pnl.add(
           parseDecimal(f.price)
-            .sub(parseDecimal(f.leg.entryPrice).mul(factor))
+            .sub(parseDecimal(f.leg.entryPrice).mul(rebased.priceFactor))
             .mul(sign(f.leg.side))
             .mul(CENTAVOS_PER_REAL)
-            .mul(new Decimal(f.leg.quantity).div(factor)),
+            .mul(rebased.quantity),
         );
       }
       const total = pnlCentavos(pnl.sub(entryCosts).sub(exitCosts));

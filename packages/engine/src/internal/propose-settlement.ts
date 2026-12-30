@@ -37,7 +37,7 @@ import { resolvePriceFactor } from "./price-factor";
 import type { ProvenanceBase } from "./provenance";
 import { resolveExpiryClose } from "./resolve-expiry-close";
 import { toCentavos, toQuantity } from "./scalars";
-import { splitFactorProduct, visibleFactorsFor } from "./split-factor";
+import { rebaseQuantity, splitFactorProduct, visibleFactorsFor } from "./split-factor";
 import { validateViewIntegrity } from "./validate-view-integrity";
 import { latestVisible } from "./visible";
 
@@ -366,7 +366,7 @@ export function proposeSettlement(
       /* v8 ignore next */
       if (!factorResult.ok) return err(factorResult.error);
       const rebasedCashAmount = new Decimal(settled.value.cashSettlementValue).div(
-        factorResult.value,
+        rebaseQuantity(leg.quantity, factorResult).priceFactor,
       );
       if (!isSafeCentavosAmount(rebasedCashAmount)) {
         return err(
@@ -399,7 +399,7 @@ export function proposeSettlement(
     );
     const factorResult = splitFactorProduct(visibleFactors, operation.openedAt, operation.expiry);
     if (!factorResult.ok) return err(factorResult.error);
-    const effectiveQuantity = new Decimal(leg.quantity).div(factorResult.value);
+    const effectiveQuantity = rebaseQuantity(leg.quantity, factorResult).quantity;
     const rebased = rebaseExerciseFillUnits(
       bareFill,
       effectiveQuantity,

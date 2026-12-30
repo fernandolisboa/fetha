@@ -1124,6 +1124,36 @@ describe("score — remaining coverage: view integrity, coherence, short legs, u
     expect(result.error.code).toBe("invalid_input");
   });
 
+  it("measures the max loss on the whole units a 10% bonus stored at 8 decimals gives (#505)", () => {
+    const view: MarketView = {
+      ...emptyView,
+      candles: [stockCandle("2024-01-05", "10.00", "10.00")],
+      corporateActions: [
+        {
+          ticker: "PETR4",
+          exDate: "2024-01-05",
+          asOf: "2024-01-05T13:00:00.000Z",
+          factor: decimalString("0.90909091"),
+        },
+      ],
+    };
+    const operation = stockOperation({
+      legs: [
+        {
+          role: "stock",
+          side: "buy",
+          ticker: "PETR4",
+          quantity: quantity(100),
+          entryPrice: decimalString("11.00"),
+        },
+      ],
+    });
+    const result = score({ ...baseInput, view, operation }, provenanceBase);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value).toMatchObject({ maxLoss: centavos(110_000) });
+  });
+
   it("computes pnl for a short stock leg closed partly by a realized fill", () => {
     const view: MarketView = {
       ...emptyView,

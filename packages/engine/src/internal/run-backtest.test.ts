@@ -980,6 +980,42 @@ describe("runBacktest — corporate actions across an open position", () => {
     expect(op.pnl).toBe(centavos(19_290));
   });
 
+  it("exits a 10% bonus stored at 8 decimals on the true ratio's whole units (#505)", () => {
+    const alwaysTrue: Condition = {
+      kind: "compare",
+      left: { kind: "price", field: "close" },
+      comparator: ">",
+      right: { kind: "constant", value: decimalString("0") },
+    };
+    const config = baseConfig({
+      strategy: strategyVersion(
+        definition({ entry: closeAbove9, exit: [{ kind: "condition", condition: alwaysTrue }] }),
+      ),
+      period: { from: "2024-01-02", to: "2024-01-04" },
+    });
+    const view: MarketView = {
+      ...emptyView,
+      calendar: ["2024-01-02", "2024-01-03", "2024-01-04"].map(session),
+      corporateActions: [{ ...split, factor: decimalString("0.90909091") }],
+      candles: [
+        candle("PETR4", "2024-01-02", "10.00", "10.00"),
+        candle("PETR4", "2024-01-03", "10.00", "10.00"),
+        candle("PETR4", "2024-01-04", "9.50", "9.50"),
+      ],
+    };
+    const result = runBacktest({ view, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete")
+      throw new Error("expected a complete run");
+    const [entry, exit] = result.value.run.fills;
+    expect(entry?.quantity).toBe(quantity(500));
+    expect(exit?.quantity).toBe(quantity(550));
+    const gross = 550 * 950 - 500 * 1000;
+    expect(result.value.run.operations[0]?.pnl).toBe(
+      centavos(gross - (entry?.costs ?? 0) - (exit?.costs ?? 0)),
+    );
+  });
+
   it.each([
     ["at the ex-date session's open", "2024-01-04T13:00:00.000Z", true],
     ["intraday on the ex-date session", "2024-01-04T16:00:00.000Z", true],

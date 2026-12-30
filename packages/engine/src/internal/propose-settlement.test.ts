@@ -946,6 +946,31 @@ describe("proposeSettlement", () => {
       expect(result.value.legs[0]?.residualValue).toBe(0);
     });
 
+    it("delivers 110 units on 100 calls across a 10% bonus stored at 8 decimals (#505)", () => {
+      const view: MarketView = {
+        ...baseView,
+        optionSeries: [optionSeries("PETR4C28", "call", "14.00")],
+        corporateActions: [{ ...splitFactor(), factor: decimalString("0.90909091") }],
+      };
+      const op = operation({
+        openedAt: "2024-01-01",
+        legs: [
+          {
+            role: "call",
+            side: "buy",
+            ticker: "PETR4C28",
+            quantity: quantity(100),
+            entryPrice: decimalString("2.50"),
+          },
+        ],
+      });
+      const result = proposeSettlement({ view, operation: op }, provenanceBase);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.legs[0]?.fills[0]).toMatchObject({ quantity: quantity(110) });
+      expect(result.value.legs[0]?.residualValue).toBe(0);
+    });
+
     it("floors a factor that leaves a fractional unit and cash-settles the residue", () => {
       const view: MarketView = {
         ...baseView,

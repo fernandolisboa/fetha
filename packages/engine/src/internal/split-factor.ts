@@ -3,7 +3,14 @@ import type { Instant, SessionDate } from "@fetha/contracts";
 import type { CorporateActionFactor, EngineError } from "../api";
 import { isAtOrBefore } from "./instant";
 
-export type SplitFactorResult = { ok: true; value: Decimal } | { ok: false; error: EngineError };
+export type SplitFactor = { value: Decimal; relativeError: Decimal };
+
+export type SplitFactorResult = ({ ok: true } & SplitFactor) | { ok: false; error: EngineError };
+
+// Stored factors carry 8 decimals, so each is up to half a unit of the 8th off (#505).
+const FACTOR_ROUNDING = new Decimal("0.000000005");
+// Half the smallest fraction a 1% bonus can leave, so a true fraction never snaps.
+const MAX_SNAP = new Decimal("0.005");
 
 // The product of every split/reverse-split factor between an operation's own entry and a later
 // session (exclusive of the entry, inclusive of `through`): the multiplier that turns the
@@ -23,6 +30,7 @@ export function splitFactorProduct(
   through: SessionDate,
 ): SplitFactorResult {
   let acc = new Decimal(1);
+  let relativeError = new Decimal(0);
   for (const f of factors) {
     if (f.exDate <= openedAt || f.exDate > through) continue;
     const factor = new Decimal(f.factor);
@@ -37,8 +45,25 @@ export function splitFactorProduct(
       };
     }
     acc = acc.mul(factor);
+    relativeError = relativeError.add(FACTOR_ROUNDING.div(factor));
   }
-  return { ok: true, value: acc };
+  return { ok: true, value: acc, relativeError };
+}
+
+// Quantity divides by the factor. Within the factor's own rounding of a whole number it is that
+// number, and the price factor then comes from the two counts so price × quantity is unchanged.
+export function rebaseQuantity(
+  quantity: Decimal.Value,
+  splitFactor: SplitFactor,
+): { quantity: Decimal; priceFactor: Decimal } {
+  const nominal = new Decimal(quantity);
+  const rebased = nominal.div(splitFactor.value);
+  const whole = rebased.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+  const tolerance = Decimal.min(rebased.abs().mul(splitFactor.relativeError), MAX_SNAP);
+  if (whole.isZero() || whole.eq(rebased) || whole.sub(rebased).abs().gt(tolerance)) {
+    return { quantity: rebased, priceFactor: splitFactor.value };
+  }
+  return { quantity: whole, priceFactor: nominal.div(whole) };
 }
 
 // A carried-forward price (`stale`, ADR-0014 Q42) sits on the scale of its own session, which a

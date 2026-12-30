@@ -34,7 +34,12 @@ import { resolveExpiryClose } from "./resolve-expiry-close";
 import { resolveLegMarketPrice } from "./resolve-market-price";
 import { resolveSeries } from "./resolve-series";
 import { toCentavos, toQuantity } from "./scalars";
-import { rescaleStalePrice, splitFactorProduct, visibleFactorsFor } from "./split-factor";
+import {
+  rebaseQuantity,
+  rescaleStalePrice,
+  splitFactorProduct,
+  visibleFactorsFor,
+} from "./split-factor";
 import { validateViewIntegrity } from "./validate-view-integrity";
 import { latestVisible } from "./visible";
 
@@ -119,7 +124,7 @@ function priceExistingOperation(
   const rebasedLegs: {
     leg: (typeof operation.legs)[number];
     legIndex: number;
-    factor: Decimal;
+    priceFactor: Decimal;
     rawEffectiveQuantity: Decimal;
     visibleFactors: CorporateActionFactor[];
     through: SessionDate;
@@ -136,12 +141,12 @@ function priceExistingOperation(
         : markSession;
     const factorResult = splitFactorProduct(visibleFactors, operation.openedAt, through);
     if (!factorResult.ok) return { ok: false, error: factorResult.error };
-    const rawEffectiveQuantity = new Decimal(leg.quantity).div(factorResult.value);
+    const rebased = rebaseQuantity(leg.quantity, factorResult);
     rebasedLegs.push({
       leg,
       legIndex,
-      factor: factorResult.value,
-      rawEffectiveQuantity,
+      priceFactor: rebased.priceFactor,
+      rawEffectiveQuantity: rebased.quantity,
       visibleFactors,
       through,
     });
@@ -226,12 +231,12 @@ function priceExistingOperation(
   for (const {
     leg,
     legIndex,
-    factor,
+    priceFactor,
     rawEffectiveQuantity,
     visibleFactors,
     through,
   } of rebasedLegs) {
-    const effectiveEntry = parseDecimal(leg.entryPrice).mul(factor);
+    const effectiveEntry = parseDecimal(leg.entryPrice).mul(priceFactor);
     let mark: DecimalString | null;
     let staleSession: SessionDate | null = null;
     if (residueOnlyLegIndexes.has(legIndex)) {

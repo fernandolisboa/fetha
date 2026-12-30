@@ -68,7 +68,12 @@ import { toQuantity } from "./scalars";
 import { groupBy, upperBound } from "./search";
 import { latestVisible } from "./visible";
 import { sizeStockEntry } from "./sizing";
-import { rescaleStalePrice, splitFactorProduct } from "./split-factor";
+import {
+  rebaseQuantity,
+  rescaleStalePrice,
+  splitFactorProduct,
+  type SplitFactor,
+} from "./split-factor";
 import { priceStockLegs } from "./stock-pricing";
 import { validateViewIntegrity } from "./validate-view-integrity";
 
@@ -618,7 +623,7 @@ function resolveRollTarget(
   structure: EvaluateStrategyInput["strategy"]["structure"],
   rule: Extract<AdjustmentRule, { kind: "roll" }>,
   at: Instant,
-  splitFactor: Decimal,
+  splitFactor: SplitFactor,
 ): RollTargetResolution {
   const conformanceError = checkRollLegConformance(op, structure);
   if (conformanceError) return { outcome: "error", error: conformanceError };
@@ -691,7 +696,7 @@ function resolveRollTarget(
     // independently, once the roll actually fills (ADR-0014 Q51: `Operation.legs` stay
     // nominal, every consumer rebases at its own point of use), so this is this proposal's own
     // point of use, not a second source of truth for the fill.
-    const rawEffectiveQuantity = new Decimal(opLeg.quantity).div(splitFactor);
+    const rawEffectiveQuantity = rebaseQuantity(opLeg.quantity, splitFactor).quantity;
     const floored = rawEffectiveQuantity.floor().toNumber();
     // A genuinely corrupt factor (one large enough to overflow a safe integer here) is still a
     // hard `invalid_input`; a factor that merely groups this leg below one effective unit is not
@@ -1475,7 +1480,14 @@ export function createStrategyEvaluator(base: EvaluationBase): StrategyEvaluator
               }
               if (!whenOutcome.fired) continue;
 
-              const target = resolveRollTarget(view, op, strategy.structure, rule, c, splitFactor);
+              const target = resolveRollTarget(
+                view,
+                op,
+                strategy.structure,
+                rule,
+                c,
+                splitFactorResult,
+              );
               // Shares its spot/rate resolution with `bases` above it (same view, `c` and
               // underlying), which already gated this op into the loop: this op's spot and
               // rates were already resolvable at this same instant, so this branch cannot
