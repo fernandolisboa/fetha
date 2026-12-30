@@ -1,11 +1,32 @@
 import Decimal from "decimal.js";
-import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lte,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Centavos, DecimalString } from "@fetha/contracts";
 import type { DecisionKind, Score } from "@fetha/engine";
 
 import { UserScopedRepository } from "@/lib/user-scoped-repository";
 
+import { operations } from "../portfolio/schema";
+
+import { scoreIsOutdated } from "./outdated-score";
 import { decisions, decisionScores } from "./schema";
+
+// Read before the fills are, on the database's clock and at its full precision (text):
+// `scoredAt` is what the score is dated, `fillsRevisedAt` what the operation said then.
+export interface ScoringStamp {
+  scoredAt: string;
+  fillsRevisedAt: string | null;
+}
 
 // A scored row and an unscorable one are mutually exclusive (`score`/
 // `unscorableReason`, schema.ts's own check constraint):
@@ -24,12 +45,14 @@ export type NewDecisionScore =
       brier: DecimalString | null;
       counterfactualPnlCentavos: Centavos | null;
       engineVersion: string;
+      stamp: ScoringStamp;
     }
   | {
       decisionId: string;
       score?: undefined;
       unscorableReason: string;
       engineVersion: string;
+      stamp: ScoringStamp;
     };
 
 export interface DecisionScoreRow {
@@ -46,6 +69,7 @@ export interface DecisionScoreRow {
   counterfactualPnlCentavos: Centavos | null;
   engineVersion: string;
   scoredAt: Date;
+  outdated: boolean;
 }
 
 // A decision due for scoring: the fields `score-input.ts` needs to build a
@@ -65,7 +89,10 @@ export interface DueDecisionRow {
   operationId: string | null;
 }
 
-function toDecisionScoreRow(row: typeof decisionScores.$inferSelect): DecisionScoreRow {
+function toDecisionScoreRow({
+  outdated,
+  ...row
+}: typeof decisionScores.$inferSelect & { outdated: boolean }): DecisionScoreRow {
   return {
     id: row.id,
     decisionId: row.decisionId,
@@ -80,6 +107,7 @@ function toDecisionScoreRow(row: typeof decisionScores.$inferSelect): DecisionSc
     counterfactualPnlCentavos: row.counterfactualPnlCentavos as Centavos | null,
     engineVersion: row.engineVersion,
     scoredAt: row.scoredAt,
+    outdated,
   };
 }
 
@@ -105,31 +133,80 @@ export class DecisionScoresRepository extends UserScopedRepository {
   // the write outright if `input.decisionId` belongs to a different user
   // than `this.userId` — the isolation guarantee this method's own
   // `userId: this.userId` alone could not make.
-  async insertIfAbsent(input: NewDecisionScore): Promise<{ inserted: boolean }> {
-    const rows = await this.db
-      .insert(decisionScores)
-      .values({
-        userId: this.userId,
-        decisionId: input.decisionId,
-        score: input.score ?? null,
-        unscorableReason: input.unscorableReason ?? null,
-        pnlCentavos: input.score ? input.pnlCentavos : null,
-        maxLossCentavos: input.score ? input.maxLossCentavos : null,
-        maxLossUnbounded: input.score ? input.maxLossUnbounded : false,
-        normalizedPnl: input.score ? input.normalizedPnl : null,
-        claimHeld: input.score ? input.claimHeld : null,
-        brier: input.score ? input.brier : null,
-        counterfactualPnlCentavos: input.score ? input.counterfactualPnlCentavos : null,
-        engineVersion: input.engineVersion,
+  async scoringStamp(decisionId: string): Promise<ScoringStamp> {
+    const [row] = await this.db
+      .select({
+        scoredAt: sql<string>`clock_timestamp()::text`,
+        fillsRevisedAt: sql<string | null>`${operations.fillsRevisedAt}::text`,
       })
-      .onConflictDoNothing({ target: decisionScores.decisionId })
-      .returning({ id: decisionScores.id });
+      .from(decisions)
+      .leftJoin(
+        operations,
+        and(eq(operations.id, decisions.operationId), eq(operations.userId, this.userId)),
+      )
+      .where(and(eq(decisions.id, decisionId), eq(decisions.userId, this.userId)));
+    if (!row) {
+      throw new Error("decision not found for its scoring stamp");
+    }
+    return row;
+  }
+
+  // A score is never updated: an outdated one is deleted and a new one inserted in the same
+  // transaction.
+  async insertIfAbsent(input: NewDecisionScore): Promise<{ inserted: boolean }> {
+    const rows = await this.db.transaction(async (tx) => {
+      // The lock makes a correction wait; one that already committed shows here, and nothing
+      // is written, so the decision stays due.
+      const [operation] = await tx
+        .select({ fillsRevisedAt: sql<string | null>`${operations.fillsRevisedAt}::text` })
+        .from(operations)
+        .innerJoin(decisions, eq(decisions.operationId, operations.id))
+        .where(
+          and(
+            eq(decisions.id, input.decisionId),
+            eq(decisions.userId, this.userId),
+            eq(operations.userId, this.userId),
+          ),
+        )
+        .for("share", { of: operations });
+      if (operation && operation.fillsRevisedAt !== input.stamp.fillsRevisedAt) {
+        return [];
+      }
+      await tx
+        .delete(decisionScores)
+        .where(
+          and(
+            eq(decisionScores.userId, this.userId),
+            eq(decisionScores.decisionId, input.decisionId),
+            scoreIsOutdated,
+          ),
+        );
+      return tx
+        .insert(decisionScores)
+        .values({
+          userId: this.userId,
+          decisionId: input.decisionId,
+          score: input.score ?? null,
+          unscorableReason: input.unscorableReason ?? null,
+          pnlCentavos: input.score ? input.pnlCentavos : null,
+          maxLossCentavos: input.score ? input.maxLossCentavos : null,
+          maxLossUnbounded: input.score ? input.maxLossUnbounded : false,
+          normalizedPnl: input.score ? input.normalizedPnl : null,
+          claimHeld: input.score ? input.claimHeld : null,
+          brier: input.score ? input.brier : null,
+          counterfactualPnlCentavos: input.score ? input.counterfactualPnlCentavos : null,
+          engineVersion: input.engineVersion,
+          scoredAt: sql`${input.stamp.scoredAt}::timestamptz`,
+        })
+        .onConflictDoNothing({ target: decisionScores.decisionId })
+        .returning({ id: decisionScores.id });
+    });
     return { inserted: rows.length > 0 };
   }
 
   // Every decision belonging to this user whose horizon has arrived
   // (`horizon <= asOfSession`, the latest ingested session) and that has no
-  // score row yet: the scoring job's per-user due list, mirroring
+  // current score row: the scoring job's per-user due list, mirroring
   // `SignalsRepository.lastEvaluatedSession`'s "what does this user still
   // owe" shape. An unscorable row (score.ts null, `unscorableReason` set)
   // still counts as "has a score row" here — it is a terminal outcome, not a
@@ -155,7 +232,7 @@ export class DecisionScoresRepository extends UserScopedRepository {
         and(
           eq(decisions.userId, this.userId),
           lte(decisions.horizon, asOfSession),
-          isNull(decisionScores.id),
+          or(isNull(decisionScores.id), scoreIsOutdated),
         ),
       )
       .orderBy(decisions.decidedAt);
@@ -164,25 +241,25 @@ export class DecisionScoresRepository extends UserScopedRepository {
   }
 
   async listMine(): Promise<DecisionScoreRow[]> {
-    const rows = await this.db
-      .select()
-      .from(decisionScores)
-      .where(eq(decisionScores.userId, this.userId));
+    const rows = await this.selectScores();
     return rows.map(toDecisionScoreRow);
   }
 
   async findForDecisions(decisionIds: readonly string[]): Promise<Map<string, DecisionScoreRow>> {
     if (decisionIds.length === 0) return new Map();
-    const rows = await this.db
-      .select()
-      .from(decisionScores)
-      .where(
-        and(
-          eq(decisionScores.userId, this.userId),
-          inArray(decisionScores.decisionId, [...decisionIds]),
-        ),
-      );
+    const rows = await this.selectScores(inArray(decisionScores.decisionId, [...decisionIds]));
     return new Map(rows.map((row) => [row.decisionId, toDecisionScoreRow(row)]));
+  }
+
+  private selectScores(filter?: SQL) {
+    return this.db
+      .select({ ...getTableColumns(decisionScores), outdated: scoreIsOutdated })
+      .from(decisionScores)
+      .innerJoin(
+        decisions,
+        and(eq(decisions.id, decisionScores.decisionId), eq(decisions.userId, this.userId)),
+      )
+      .where(and(eq(decisionScores.userId, this.userId), filter));
   }
 
   // Server-side aggregations for the track record panel (brief item 4): hit
@@ -216,7 +293,13 @@ export class DecisionScoresRepository extends UserScopedRepository {
         decisions,
         and(eq(decisions.id, decisionScores.decisionId), eq(decisions.userId, this.userId)),
       )
-      .where(and(eq(decisionScores.userId, this.userId), eq(portfolioKind, ledger)))
+      .where(
+        and(
+          eq(decisionScores.userId, this.userId),
+          eq(portfolioKind, ledger),
+          not(scoreIsOutdated),
+        ),
+      )
       .orderBy(decisions.horizon);
 
     return computeTrackRecordStats(rows);

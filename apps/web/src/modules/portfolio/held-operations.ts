@@ -17,7 +17,7 @@ import {
   type OperationPlan,
   type SeriesByHolding,
 } from "./operation-plan";
-import { PortfolioRepository, type FillRecord } from "./portfolio-repository";
+import { PortfolioRepository, type FillRecord, type OperationRecord } from "./portfolio-repository";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
 import type { PortfolioKind } from "./schema";
 import { corporateActionsByUnderlying, hasExpired, seriesByHolding } from "./portfolio-service";
@@ -230,6 +230,17 @@ export interface HeldOperationScoringRequest {
   horizonClose: Instant;
 }
 
+function rollDescendants(id: string, operations: readonly OperationRecord[]): Set<string> {
+  const chain = new Set([id]);
+  let last = id;
+  for (;;) {
+    const next = operations.find((operation) => operation.rolledFromOperationId === last);
+    if (!next) return chain;
+    chain.add(next.id);
+    last = next.id;
+  }
+}
+
 // The engine's `Operation` and `realizedFills` for a decision on a held
 // operation (ADR-0022 item 4), read for the decision's own user by the
 // nightly scoring job, which has no session.
@@ -243,9 +254,10 @@ export async function heldOperationForScoring(
     return { ok: false, reason: "operation_not_found" };
   }
   const repository = new PortfolioRepository(db, user, portfolio);
-  const [operations, fills] = await Promise.all([
+  const [operations, fills, takenOut] = await Promise.all([
     repository.listOperations(),
     repository.listFills(),
+    repository.listTakenOutFillIds(),
   ]);
   const operation = operations.find((candidate) => candidate.id === request.operationId);
   if (!operation) {
@@ -254,11 +266,15 @@ export async function heldOperationForScoring(
   // Not only `fill.operationId === operation.id` (#382): a covered call's stock leg carries
   // forward onto a new operation's own id when the position is rolled, so a decision recorded
   // before the roll would otherwise score it as a naked short call, missing the stock leg
-  // entirely. The decision's own `heldFillIds`, recorded at decision time, names the fills that
-  // actually backed it regardless of which operation currently owns them.
+  // entirely. The decision's own `heldFillIds` count wherever they sit, except one a correction
+  // took out and left outside this operation and those rolled from it (#544).
   const heldFillIdSet = new Set(request.heldFillIds);
+  const chain = rollDescendants(operation.id, operations);
   const operationFills = fills.filter(
-    (fill) => fill.operationId === operation.id || heldFillIdSet.has(fill.id),
+    (fill) =>
+      fill.operationId === operation.id ||
+      (heldFillIdSet.has(fill.id) &&
+        (!takenOut.has(fill.id) || (fill.operationId !== null && chain.has(fill.operationId)))),
   );
   const [series, corporateActions] = await Promise.all([
     seriesByHolding(db, operationFills),

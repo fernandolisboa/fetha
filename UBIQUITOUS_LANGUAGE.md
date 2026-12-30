@@ -605,6 +605,13 @@ needs that proof only of its stock). Not the realized P&L of a scored decision, 
 chain's monthly net.
 _Avoid_: profit, closed P&L
 
+**Correction** (pt-BR: _Reabrir_ on a closed or expired operation, _Corrigir execuções_ on an open one):
+Changing the price, quantity or costs of an operation's fills, or taking one out, after they were
+recorded (ADR-0021). One atomic step, confirmed after the server says what changes; it undoes the
+operation's settlement and derives its status again. It is not a new trade and keeps no history of
+the earlier values. A score computed from the earlier fills is outdated until recalculated.
+_Avoid_: reopened (as a stored status), edit operation, adjust (a decision kind)
+
 **Roll**:
 Closing a held operation's option legs and opening a new operation at the next monthly expiry's
 nearest strike, leg by leg (ADR-0080): never by inferred structure. The new operation records the
@@ -1334,8 +1341,9 @@ terms/privacy acceptance or `REGISTRATION_MODE` (ADR-0018). pt-BR: "link mágico
 _Avoid_: passwordless login, one-time login link
 
 **Access log**:
-The per-user record of each read or export of that user's portfolio and decision data: when,
-which event, from which IP address and device. Kept 180 days and shown under Configurações
+The per-user record of each read or export of that user's portfolio, decision and forex-idea data,
+and of the owner's manual data collections and corporate actions: when, which event, from which IP
+address and device. Kept 180 days and shown under Configurações
 (ADR-0027). pt-BR: "registro de acesso".
 _Avoid_: audit trail (in copy), activity feed, history
 

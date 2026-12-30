@@ -12,6 +12,8 @@ import {
   type DecimalString,
 } from "@fetha/contracts";
 
+import { DATE_TICK_SPACING, percentTick, percentTickDecimals } from "@/lib/chart-ticks";
+import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent, formatPercentColumn } from "@/lib/format/percent";
 import { Panel } from "@/modules/shell/client";
@@ -29,7 +31,10 @@ import type { TrackRecordStats } from "../decision-scores-repository";
 import type { ScoringPanelId } from "../scoring-panels";
 import { t } from "../strings";
 
-const MARGIN = { top: 12, right: 12, bottom: 28, left: 48 };
+// The right margin holds half a dd/mm/yyyy tick label, centered on the last session.
+const MARGIN = { top: 12, right: 40, bottom: 28, left: 48 };
+const Y_TICKS = 5;
+const TICK_LABEL_PROPS = { fill: "var(--muted)", fontSize: 10, fontFamily: "var(--font-mono)" };
 
 function ratio(numerator: number, denominator: number): DecimalString {
   return decimalStringSchema.parse((numerator / denominator).toFixed(4));
@@ -44,11 +49,6 @@ function sessionDateToChartDate(session: string): Date {
   return new Date(`${session}T12:00:00.000Z`);
 }
 
-function formatSessionTick(session: string): string {
-  const [, month, day] = session.split("-");
-  return `${day ?? ""}/${month ?? ""}`;
-}
-
 // `scaleTime` cannot usefully interpolate a `LinePath` across a domain whose
 // start and end are the same instant: a single scored
 // decision is the obvious case, but several decisions sharing one horizon
@@ -58,6 +58,28 @@ export function isDegenerateChartDomain(points: readonly { at: Date }[]): boolea
   if (points.length <= 1) return true;
   const first = points[0]?.at.getTime();
   return points.every((point) => point.at.getTime() === first);
+}
+
+export function pnlTickLabels(scale: { ticks: (count: number) => number[] }) {
+  const ticks = scale.ticks(Y_TICKS);
+  const decimals = percentTickDecimals(ticks);
+  return { ticks, format: (value: number) => percentTick(value * 100, decimals) };
+}
+
+// Points are unevenly spaced in time, so the labels are thinned by pixel distance, walking back
+// from the last session, which is always kept. `sessions` come sorted.
+export function pnlDateTicks(
+  sessions: readonly string[],
+  position: (session: string) => number,
+): string[] {
+  const kept: string[] = [];
+  for (const session of [...new Set(sessions)].reverse()) {
+    const next = kept[0];
+    if (next === undefined || position(next) - position(session) >= DATE_TICK_SPACING) {
+      kept.unshift(session);
+    }
+  }
+  return kept;
 }
 
 function PnlOverTimeChart({
@@ -78,6 +100,17 @@ function PnlOverTimeChart({
   }));
   const maxAbs = Math.max(0.01, ...plot.map((point) => Math.abs(point.value)));
   const yScale = scaleLinear({ domain: [-maxAbs, maxAbs], range: [innerHeight, 0] });
+  const yLabels = pnlTickLabels(yScale);
+  const yAxis = (
+    <AxisLeft
+      scale={yScale}
+      stroke="var(--line-soft)"
+      tickStroke="var(--line-soft)"
+      numTicks={Y_TICKS}
+      tickFormat={(value) => yLabels.format(Number(value))}
+      tickLabelProps={TICK_LABEL_PROPS}
+    />
+  );
 
   // A single scored decision, or several sharing one horizon date, has no
   // time span to plot a line over — the domain start and end collapse to the
@@ -98,17 +131,7 @@ function PnlOverTimeChart({
               fill="var(--chart-stroke)"
             />
           ))}
-          <AxisLeft
-            scale={yScale}
-            stroke="var(--line-soft)"
-            tickStroke="var(--line-soft)"
-            tickFormat={(value) => `${String(Math.round(Number(value) * 100))}%`}
-            tickLabelProps={() => ({
-              fill: "var(--muted)",
-              fontSize: 10,
-              fontFamily: "var(--font-mono)",
-            })}
-          />
+          {yAxis}
         </Group>
       </svg>
     );
@@ -118,6 +141,10 @@ function PnlOverTimeChart({
     domain: [plot[0]?.at ?? new Date(), plot.at(-1)?.at ?? new Date()],
     range: [0, innerWidth],
   });
+  const dateTicks = pnlDateTicks(
+    plot.map((point) => point.horizon),
+    (session) => xScale(sessionDateToChartDate(session)),
+  );
 
   return (
     <svg width={width} height={height} role="img" aria-label={t.trackRecord.pnlOverTimeTitle}>
@@ -134,24 +161,11 @@ function PnlOverTimeChart({
           scale={xScale}
           stroke="var(--line-soft)"
           tickStroke="var(--line-soft)"
-          tickFormat={(value) => formatSessionTick((value as Date).toISOString().slice(0, 10))}
-          tickLabelProps={() => ({
-            fill: "var(--muted)",
-            fontSize: 10,
-            fontFamily: "var(--font-mono)",
-          })}
+          tickValues={dateTicks.map(sessionDateToChartDate)}
+          tickFormat={(value) => formatSessionDate((value as Date).toISOString().slice(0, 10))}
+          tickLabelProps={TICK_LABEL_PROPS}
         />
-        <AxisLeft
-          scale={yScale}
-          stroke="var(--line-soft)"
-          tickStroke="var(--line-soft)"
-          tickFormat={(value) => `${String(Math.round(Number(value) * 100))}%`}
-          tickLabelProps={() => ({
-            fill: "var(--muted)",
-            fontSize: 10,
-            fontFamily: "var(--font-mono)",
-          })}
-        />
+        {yAxis}
       </Group>
     </svg>
   );

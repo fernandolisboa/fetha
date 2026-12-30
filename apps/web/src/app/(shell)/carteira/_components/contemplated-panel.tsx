@@ -29,7 +29,7 @@ import {
   simulatePlanAction,
   t as plansT,
 } from "@/modules/plans";
-import { getMyOperations, t } from "@/modules/portfolio";
+import { getMyOperations, MaxLossCell, t } from "@/modules/portfolio";
 import { SimulateDialog } from "@/modules/portfolio/client";
 import { Panel } from "@/modules/shell";
 
@@ -109,7 +109,7 @@ export async function ContemplatedPanel({
                   data-label={t.list.columns.maxLoss}
                   className="text-right font-mono tabular-nums"
                 >
-                  {operation.maxLossCentavos === null ? "—" : formatBRL(operation.maxLossCentavos)}
+                  <MaxLossCell maxLossCentavos={operation.maxLossCentavos} />
                 </TableCell>
                 <TableCell data-label={t.list.columns.breach} className="text-right">
                   {operation.breachedLimits.length > 0 ? (

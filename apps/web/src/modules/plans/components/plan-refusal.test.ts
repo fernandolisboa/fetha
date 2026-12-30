@@ -53,7 +53,7 @@ describe("PlanRefusal", () => {
       outcome: { ...overLimit, oneLotMaxLossCentavos: "unbounded" },
     });
 
-    expect(html).toContain("Sem limite");
+    expect(html).toMatch(/color:var\(--danger\)[^>]*>Ilimitada</);
   });
 
   it("opens the builder on the asset and keeps the question for a view", () => {

@@ -145,7 +145,7 @@ uppercase or metadata and meets 4.5:1 on `--bg` and `--surface`.
 | `--up`           | `#2fb36a`                                            | buy side, gains, up candles, payoff above zero  |
 | `--down`         | `#e0524f`                                            | sell side, losses, down candles, payoff below   |
 | `--warning`      | `#e0a83a`                                            | risk-profile warnings, stale data, late signals |
-| `--danger`       | `#f0665f`                                            | destructive actions, errors                     |
+| `--danger`       | `#f0665f`                                            | destructive actions, errors, unlimited loss     |
 | `--paper`        | `#c792ea`                                            | paper (simulated) portfolio marker, text/border |
 | `--paper-soft`   | `#2a2140`                                            | paper marker background                         |
 | `--greek-delta`  | `#3fb8c8`                                            | delta series and labels                         |

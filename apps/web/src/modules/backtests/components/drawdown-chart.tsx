@@ -8,7 +8,13 @@ import { AreaClosed } from "@visx/shape";
 import { Decimal } from "decimal.js";
 import type { EquityPoint } from "@fetha/engine";
 
-import { DATE_TICK_SPACING, evenlySpaced, ticksThatFit } from "@/lib/chart-ticks";
+import {
+  DATE_TICK_SPACING,
+  evenlySpaced,
+  percentTick,
+  percentTickDecimals,
+  ticksThatFit,
+} from "@/lib/chart-ticks";
 import { formatSessionDate } from "@/lib/format/date-time";
 
 import { t } from "../strings";
@@ -18,25 +24,6 @@ const MARGIN = { top: 8, right: 40, bottom: 28, left: 64 };
 const HEIGHT = 180;
 
 const Y_TICKS = 3;
-
-// True minus and decimal comma (DESIGN.md "Formatting (pt-BR)"), not the hyphen-minus and point
-// `Number.prototype.toFixed` produces, to match formatBRL/formatPercent. A value that rounds to
-// zero never carries the sign: DESIGN.md never shows a signed zero.
-export function percentTick(value: number, decimals: number): string {
-  const magnitude = Math.abs(value).toFixed(decimals);
-  const sign = value < 0 && Number(magnitude) !== 0 ? "−" : "";
-  return `${sign}${magnitude.replace(".", ",")}%`;
-}
-
-// A run whose deepest drawdown is a couple of percent gets ticks half a point apart: whole
-// percents would print the same label twice.
-export function percentTickDecimals(ticks: number[]): number {
-  const [first, second] = ticks;
-  if (first === undefined || second === undefined) return 0;
-  const stepPercent = Math.abs(second - first) * 100;
-  if (stepPercent >= 1) return 0;
-  return Math.min(4, Math.ceil(-Math.log10(stepPercent)));
-}
 
 // EquityPoint.drawdown is a non-negative fraction (magnitude of the drop
 // from the running peak), so the domain's upper bound is the run's own

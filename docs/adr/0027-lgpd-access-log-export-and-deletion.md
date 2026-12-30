@@ -66,6 +66,9 @@ no operator path rewrites decision data today.
    databases (production and `fetha-preview`) in `iad1`, all in the United States, and Resend's
    shared onboarding sender, also in the US. Verifying a Resend domain lets its region be chosen,
    and the text changes with that choice.
+   _Amended 2026-12-30 (#537): a unit test maps every table with a `user_id` (or `…_user_id`) column
+   to the phrase of the privacy policy that names what it holds, so a new table fails the build
+   until the policy covers it._
 
 ## Considered options
 
@@ -120,3 +123,20 @@ views, hiding the reads of the portfolio itself. The value is the user's own dec
 back to the same signed-in user, not a view of positions, fills or decisions, which keep their
 rows. The privacy policy already promises a row per opened portfolio or decisions screen, not per
 read of any portfolio value, and the access-log subtitle now says the same.
+
+## Addendum (2026-12-30): reopening a chat conversation about an operation (#536)
+
+A stored chat conversation can quote the user's own positions, so reopening one whose subject is a
+held, contemplated or draft operation writes a `portfolio_read` row once the conversation is found
+under the session's user. A missing or foreign conversation writes nothing. Conversations about an
+asset, an option, an exchange rate or a suggestion (shared reference data, ADR-0067) hold no
+positions, so none of them is recorded; one may name the declared risk limits a priced structure
+breaks, never their values, and that is accepted. Asking about a held or contemplated operation
+already records, through the `portfolio` read models it goes through.
+
+While an answer is followed after a dropped connection, each read of the conversation writes its
+own row: a few for an answer that settles normally, about 50 in the worst case, a question that
+dies and stays pending for its 10 minutes. That would fill the 50-entry view under Configurações;
+the full log keeps the rest. The reads are not told apart, because a flag from the client would
+let an intruder skip the log. The privacy policy names reopened conversations at its next version
+(#537).

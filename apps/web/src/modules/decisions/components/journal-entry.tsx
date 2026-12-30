@@ -69,6 +69,10 @@ function ScoreDetails({
   decision: DecisionListItem;
   score: DecisionScoreRow;
 }) {
+  if (score.outdated) {
+    return <div className="text-muted-foreground text-[12px]">{t.journal.score.outdated}</div>;
+  }
+
   if (score.unscorableReason !== null) {
     return (
       <div className="text-muted-foreground text-[12px]">
