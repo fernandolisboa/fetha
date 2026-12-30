@@ -13,6 +13,7 @@ import { requireUser, withAuthenticatedAction } from "@/modules/auth";
 
 import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./action-guards";
 import { cashCentavos } from "./bookkeeping";
+import { factorsVisibleAt } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import {
   ledgerBasis,
@@ -20,6 +21,7 @@ import {
   type CorrectionRefusal,
   type FillEdit,
 } from "./operation-correction";
+import { legsOnTodaysBasis } from "./operation-legs";
 import { heldExpiry, planOperation, type OperationState } from "./operation-plan";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import { parsePriceInput } from "./parse-price";
@@ -242,7 +244,11 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
           status: state.status,
           pendingSettlement: await isPendingSettlement(state),
           result: resultOf(correction.remainingFills, state),
-          legs: state.legs.map(({ ticker, side, quantity }) => ({ ticker, side, quantity })),
+          legs: legsOnTodaysBasis(
+            state,
+            factorsVisibleAt(corporateActions, nowInstant()).get(operation.underlying) ?? [],
+            todaySaoPauloDate(),
+          ).map(({ ticker, side, quantity }) => ({ ticker, side, quantity })),
         },
         cashChangeCentavos: ((await cashOf(portfolio, after, corporateActions)) -
           (await cashOf(portfolio, ledger, corporateActions))) as Centavos,

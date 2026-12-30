@@ -77,6 +77,30 @@ describe("PortfolioSummary holdings left out of equity", () => {
   });
 });
 
+describe("PortfolioSummary holdings counted at the recorded quantity (#505)", () => {
+  const valuation = {
+    ok: true,
+    value: { totals: { equity: 500_000, unrealizedPnl: 0 }, limitBreaches: [], notes: [] },
+  };
+  const position = (ticker: string, skipped: boolean) => ({
+    holding: { ticker },
+    corporateActionNormalizationSkipped: skipped,
+  });
+
+  it("names each ticker that could not be adjusted", () => {
+    const html = markup({
+      valuation,
+      positions: [position("ITUB4", true), position("PETR4", false), position("DIRR3", true)],
+    });
+    expect(html).toContain(t.dashboard.equityNotAdjusted("ITUB4, DIRR3"));
+  });
+
+  it("says nothing when every holding is adjusted", () => {
+    const html = markup({ valuation, positions: [position("PETR4", false)] });
+    expect(html).not.toContain(t.dashboard.equityNotAdjusted("PETR4").slice(0, 12));
+  });
+});
+
 describe("PortfolioDashboard", () => {
   it("remounts its stateful panels when the portfolio changes", () => {
     const element = PortfolioDashboard({

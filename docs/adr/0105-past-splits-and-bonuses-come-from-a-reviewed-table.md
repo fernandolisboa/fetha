@@ -98,6 +98,7 @@ leaves out has to be shown to the owner rather than dropped, since COTAHIST mark
 - A chunked backtest in progress during the load fails with `data_version_changed` (ADR-0052).
 - A factor is stored with 8 decimals, so a holding under a bonus or a 3 for 1 split misses the whole
   number by a hair and is left as recorded, and an operation is floored one share short. That was so
-  before; the table makes it common. Follow-up #505.
+  before; the table makes it common. Follow-up #505. Done: a count within the factor's rounding of
+  a whole number is read as that number (ADR-0013, `0.25.0` addendum).
 - An event that both the service and the file's marks miss stays a price jump until someone enters it.
 - Loading prices from before 2024 (#441) needs the events of those years first.

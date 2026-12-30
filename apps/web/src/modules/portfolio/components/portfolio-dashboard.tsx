@@ -292,7 +292,7 @@ function OperationsTable({
         </TableRow>
       </TableHeader>
       {model.operations.map((row) => {
-        const { operation, state, pendingSettlement } = row;
+        const { operation, pendingSettlement } = row;
         const result = operationResultCentavos(row);
         const notice = operationNotice(row);
         const actionable = isActionable(row);
@@ -352,8 +352,8 @@ function OperationsTable({
                 data-stack="full"
                 className="font-mono text-[12px] whitespace-normal"
               >
-                {state && state.legs.length > 0
-                  ? state.legs.map((leg, index) => (
+                {row.currentLegs.length > 0
+                  ? row.currentLegs.map((leg, index) => (
                       <Fragment key={index}>
                         {index > 0 && " · "}
                         <span className="whitespace-nowrap">

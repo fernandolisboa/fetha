@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Decimal } from "decimal.js";
 import { z } from "zod";
 import {
   optionRightSchema,
@@ -32,7 +31,7 @@ import {
   tradingSessionForDate,
 } from "@/modules/market-data";
 
-import { factorsVisibleAt, splitFactorProduct } from "./corporate-action-basis";
+import { factorsVisibleAt, rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import { paperBookingSession, paperEntryWindow } from "./paper-entry";
 import { paperFillAt } from "./paper-costs";
@@ -267,7 +266,7 @@ async function exitLegs(
   if (!product.ok) return null;
   const legs: BackdatedLeg[] = [];
   for (const leg of instruments.legs) {
-    const quantity = new Decimal(leg.quantity).div(product.value);
+    const { quantity } = rebaseByFactor(leg.quantity, product, "forward");
     const parsed = quantity.isInteger() ? quantitySchema.safeParse(quantity.toNumber()) : null;
     if (!parsed?.success) return null;
     legs.push({ ...leg, quantity: parsed.data });

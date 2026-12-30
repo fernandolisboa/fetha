@@ -175,6 +175,8 @@ const en = {
     equityUnknown: "Equity could not be calculated. What is known is the cash.",
     equityExcludes:
       "Equity does not include expired holdings still to be settled or series unknown to the reference data.",
+    equityNotAdjusted: (tickers: string) =>
+      `Equity counts ${tickers} at the recorded quantity: a split, reverse split or bonus could not be applied.`,
     valuationNotes: {
       noRiskProfile: "No risk profile declared, so no limit was checked.",
       noMarketPrice: "Some positions have no market price; the figures may be incomplete.",
@@ -933,6 +935,8 @@ const ptBR = {
     equityUnknown: "Não foi possível calcular o patrimônio. O que se sabe é o Caixa.",
     equityExcludes:
       "O patrimônio não inclui posições vencidas ainda não liquidadas nem séries fora dos dados de referência.",
+    equityNotAdjusted: (tickers: string) =>
+      `O patrimônio conta ${tickers} pela quantidade registrada: um desdobramento, grupamento ou bonificação não pôde ser aplicado.`,
     valuationNotes: {
       noRiskProfile: "Sem perfil de risco declarado, nenhum limite foi conferido.",
       noMarketPrice:

@@ -193,7 +193,8 @@ contracts`); a factor that does not evenly divide a particular fill's quantity (
    holding is returned exactly as recorded, and `OperationState.corporateActionNormalizationSkipped`
    is set so a caller can surface it. This is the conservative option named in "Considered
    options" below; a future ticket may instead let the user confirm a hand override for this one
-   remaining case.
+   remaining case. Since #505 it is refused only when it is a real fraction (addendum "a factor's
+   rounding is not a fraction").
 3. **Bare positions normalize forward to today, not backward to their own earliest fill.** A stock
    or option holding never grouped into an operation (ADR item 5's `Position[]`) has no operation
    for the engine to forward-rebase at mark time — `markToMarket` takes `Position.quantity` and
@@ -437,3 +438,13 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
   is "the average price of the fills" (ADR-0013); costs stay visible in cash instead.
 - A spreadsheet library (SheetJS, exceljs, read-excel-file): SheetJS's npm build is unmaintained
   with known advisories, the others add a dependency tree for one worksheet of plain cells.
+
+### Addendum: a factor's rounding is not a fraction (2026-12-30, #505)
+
+The portfolio edge reads a rebased quantity by the engine's rule (ADR-0013, `0.25.0` addendum),
+in both directions: within the stored factors' rounding of a whole number it is that number, and
+the price is taken from the two counts so the cost is unchanged. Item 2's refusal now applies only
+to a real fraction. The operation list, the operation page and the correction preview show each
+leg's quantity and entry price on today's basis, floored; a leg under one unit keeps the recorded
+pair. When a holding still cannot be adjusted, the Carteira says under the totals that equity
+counts it at the recorded quantity.

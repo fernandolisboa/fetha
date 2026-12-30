@@ -43,6 +43,7 @@ function row(
     entryPayoff: { kind: "unpriced" },
     pendingSettlement,
     legSeries: {},
+    currentLegs: [],
     realized: null,
     coveringShares: 0,
   };
@@ -161,5 +162,19 @@ describe("an expired holding outside any operation (#555)", () => {
   it("keeps the plain hint for another series or an archived portfolio", () => {
     expect(render(loose(null, "PETRJ320"))).toContain(t.dashboard.settlements.ungroupedHint);
     expect(render(loose(new Date(), "PETRJ300"))).not.toContain(mayBelong);
+  });
+});
+
+describe("PortfolioDashboard legs on today's basis (#505)", () => {
+  it("lists the quantity of today, not the one recorded", () => {
+    const leg = { role: "stock", side: "buy", ticker: "PETR4", quantity: 100, entryPrice: "30" };
+    const value = {
+      ...row("DIRR", "open", false),
+      state: { legs: [leg], expiry: null },
+      currentLegs: [{ ...leg, quantity: 300, entryPrice: "10" }],
+    } as unknown as OperationRow;
+    const html = render(model([value]));
+    expect(html).toContain("+300 PETR4");
+    expect(html).not.toContain("+100 PETR4");
   });
 });

@@ -13,6 +13,7 @@ import {
 import {
   engine,
   type CorporateActionFactor,
+  type OperationLeg,
   type Greeks,
   type LegValuation,
   type MarketView,
@@ -49,7 +50,7 @@ import {
   type LedgerFill,
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
-import { normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { normalizeFillsForHoldingsBasis, factorsVisibleAt } from "./corporate-action-basis";
 import { ledgerBasis } from "./operation-correction";
 import {
   creditPaperDistributions,
@@ -83,7 +84,7 @@ import {
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
 import { RiskProfileRepository } from "./risk-profile-repository";
-import { legSeriesOf } from "./operation-legs";
+import { legSeriesOf, legsOnTodaysBasis } from "./operation-legs";
 import { coveringShares, type CoveringShares } from "./covering-shares";
 import { realizedResultOf, type RealizedResult } from "./realized-result";
 import { closingQuantities } from "./settlement-plan";
@@ -116,6 +117,8 @@ export interface OperationRow {
   state: OperationState | null;
   heldExpiry: SessionDate | null;
   valuation: OperationValuation | null;
+  // `state.legs` on today's basis (`legsOnTodaysBasis`), what the screens show.
+  currentLegs: OperationLeg[];
   entryPayoff: EntryPayoff;
   pendingSettlement: boolean;
   // Strike, right and expiry of each open option leg, by ticker, from the series reference data.
@@ -549,6 +552,7 @@ export async function loadPortfolio(
   }
 
   const valued = valuation?.ok ? valuation.value : null;
+  const visibleNow = factorsVisibleAt(corporateActions, at);
   return {
     at,
     portfolio,
@@ -584,6 +588,9 @@ export async function loadPortfolio(
       return {
         operation,
         state,
+        currentLegs: state
+          ? legsOnTodaysBasis(state, visibleNow.get(operation.underlying) ?? [], asOf)
+          : [],
         // No plan (an unknown series) means no held expiry either: the
         // decision action refuses that operation anyway.
         heldExpiry: state ? heldExpiry(state) : null,

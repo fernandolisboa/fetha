@@ -140,7 +140,9 @@ types in ADR-0013 encode; where a rule sharpens an earlier ADR it says so.
   operation's own `openedAt` and at or before the session in question (`splitFactorProduct`,
   shared with `evaluateStrategy`). A dividend-type factor is treated as reinvestment at the
   ex-date price: it changes `F` the same way a split does, and the run books no separate cash
-  dividend. `F` need not divide `quantity` evenly; the effective count is never rounded mid-run.
+  dividend. `F` need not divide `quantity` evenly; the effective count is never rounded mid-run,
+  except that a count within the stored factor's rounding of a whole number is that number
+  (ADR-0013, `0.25.0` addendum, #505).
   Where a fill or a close needs an integer number of shares to trade, the leg trades
   `floor(quantity / F)` shares and the fractional residue `quantity / F − floor(quantity / F)` is
   cash-settled at that same fill's own price and folded into the operation's `pnl`; it is never
