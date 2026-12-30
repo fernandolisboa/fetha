@@ -143,6 +143,8 @@ types in ADR-0013 encode; where a rule sharpens an earlier ADR it says so.
   dividend. `F` need not divide `quantity` evenly; the effective count is never rounded mid-run,
   except that a count within the stored factor's rounding of a whole number is that number
   (ADR-0013, `0.25.0` addendum, #505).
+  For a real or paper portfolio the web hands the engine legs already on today's basis, with the
+  opening moved to the last event rolled in (ADR-0021, #564).
   Where a fill or a close needs an integer number of shares to trade, the leg trades
   `floor(quantity / F)` shares and the fractional residue `quantity / F − floor(quantity / F)` is
   cash-settled at that same fill's own price and folded into the operation's `pnl`; it is never

@@ -126,3 +126,13 @@ When an issuer failed, was not reached before the hard stop or did not fit in th
 `pending`, so the day is not marked as succeeded. A later run the same day (UTC, the marker's date) asks only for
 the issuers not fetched that day. When every issuer attempted fails and none was fetched
 earlier that day, the step still fails; a later run with only failing issuers left stays `pending`.
+
+## Addendum: fraction auctions (2026-12-30, #564)
+
+`cash_entries.kind` adds `fraction`: the Movimentação credit labelled `Leilão de Fração`, the cash
+of a fraction a split or bonus left (ADR-0021, #564). Its quantity may be fractional: the column is
+then null and the exact text stays in the import key, so the other kinds' keys are unchanged. The
+debit `Fração em Ativos` stays skipped. The two labels come from two independent open-source readers
+of the export (github.com/rafaelfqueiroz/allmywallet/issues/118 and
+github.com/mateusmachado90/luiza_assets_reports/issues/63), not from a B3 document. A paper
+portfolio is never credited: the auction price is not reference data.

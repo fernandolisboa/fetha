@@ -603,7 +603,7 @@ _Avoid_: position (one instrument only), open trade
 **Realized result** (resultado realizado):
 The net cash of the fills of an operation no longer open, costs included and distributions not.
 There is none while shares the operation delivered are outside it, or while a corporate action
-left its quantities impossible to adjust and the fills do not prove it flat (a settled operation
+could not be applied to its quantities and the fills do not prove it flat (a settled operation
 needs that proof only of its stock). Not the realized P&L of a scored decision, nor the roll
 chain's monthly net.
 _Avoid_: profit, closed P&L
@@ -642,6 +642,13 @@ _Avoid_: roll history (reserved for the screen that shows it), lineage
 One executed buy or sell of one instrument at one price and quantity, on one date. Fills are the
 atomic facts behind operations and positions.
 _Avoid_: trade, execution, order
+
+**Fraction** (pt-BR: _fração_):
+What a split, reverse split or bonus leaves of a holding beyond the whole shares delivered. It
+leaves the position, B3 sells it at auction weeks later, and the cash arrives as a fraction credit
+in the "Movimentação" export. Until then the Carteira names it and states no value (ADR-0021,
+#564).
+_Avoid_: odd lot (lote fracionário, a tradable whole quantity under 100), residue
 
 **Position**:
 The net quantity a user currently holds in one instrument, with its average cost, as the result

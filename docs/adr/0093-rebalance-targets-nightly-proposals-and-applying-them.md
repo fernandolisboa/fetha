@@ -112,9 +112,9 @@ A proposal is computed against one target and one ledger; either can change befo
   that has an option leg (a covered call's or a collar's shares). Options and those operations
   are the satellite: never passed in, shown beside the target at their marked value. A short
   stock position is passed as 0 held. The locked quantity is compared with the position on
-  today's basis (#529): the operation's stock leg divided by the factors since it opened, read as
-  whole when within their rounding (#505) and otherwise rounded up. When that basis cannot be established (a refused rebase of the operation or of the
-  position, an unknown series, a refused factor), every share of the ticker is locked. A stored
+  today's basis (#529): the operation's own stock leg, already rolled to today, so a fraction locks
+  nothing (#564, ADR-0021). When that basis cannot be established (an event that cannot be applied
+  to the operation or to the position, or an unknown series), every share of the ticker is locked. A stored
   `closed` operation is planned again, since a factor recorded after the close can leave a position:
   it locks by the same rule, unless its options' expiry session has passed or the option fills alone
   are flat on each basis. A settled (`expired`) one locks nothing.

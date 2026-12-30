@@ -200,15 +200,12 @@ also refuse a covered call whose stock alone predates the event. Recording keeps
 repository answers `not_flat`), named `corporate_action` when an ex-date falls after the opening and
 up to the execution session, which the user picks, and `conflict` otherwise. The user records the
 orders traded by hand, adds the closing ones to the operation and groups the opening ones into a new one; orders recorded that way
-are not linked into a roll chain. When the traded quantity does not convert back to a whole share
-(a real fraction; a factor's own rounding is not one, #505), a remainder is left in the old operation, which is settled as
-expired worthless at expiry. That settlement writes no cash, so the realized result is what was
-actually paid and received.
+are not linked into a roll chain. A fraction left by a split or bonus is not part of any leg (ADR-0021,
+#564), so it leaves nothing behind in the old operation.
 
 Known limits of the hand route: a roll traded before the ex-date and recorded after it is refused at
-the proposal too, though it would close; a covered call's shares stay in the old operation unless
-the user takes them out with a correction; and a bonus too small to change the quantity traded
-leaves an operation open with no legs (ADR-0021, #529).
+the proposal too, though it would close; and a covered call's shares stay in the old operation
+unless the user takes them out with a correction.
 
 ## Consequences
 

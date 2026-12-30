@@ -149,6 +149,8 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
   rounded: every fill of the affected operation or holding is kept exactly as recorded, flagged
   (`OperationState.corporateActionNormalizationSkipped`), and shows its pre-event quantity until
   the user reconciles it by hand. This is intentionally conservative; see "Amended by #271" below.
+  _Replaced by the addendum "(2026-12-30): the event applies to the holding (#564)": a fraction
+  leaves the holding and nothing is refused for it._
 - An exercised or assigned option closes at zero and its premium stays in cash; it is not carried
   into the stock fill's cost, so the stock's average cost is the strike, not the tax basis. Cash
   and equity are right; a decision's score counts the premium as realized P&L (ADR-0022).
@@ -188,6 +190,8 @@ hand-adjust a position for a corporate action.
    A fill dated at or before every relevant ex-date, or a position opened on or after one (its own
    `openedAt` already post-split), needs no conversion — the window is empty by construction, so a
    hand-entered post-split position is never rebased twice.
+   _Amended by #564: fills are netted up to each ex-date and the net holding is rolled forward;
+   the legs are on today's basis, not the opening's._
 2. **Non-integer rebase is refused, not rounded.** `Quantity` is a positive integer (`packages/
 contracts`); a factor that does not evenly divide a particular fill's quantity (an odd lot
    caught by a non-integer ratio such as a 3-for-2 bonus) would otherwise manufacture a phantom
@@ -197,6 +201,8 @@ contracts`); a factor that does not evenly divide a particular fill's quantity (
    options" below; a future ticket may instead let the user confirm a hand override for this one
    remaining case. Since #505 it is refused only when it is a real fraction (addendum "a factor's
    rounding is not a fraction").
+   _Amended by #564: a fraction is no longer refused; only a non-positive factor or a count
+   outside `Quantity` is._
 3. **Bare positions normalize forward to today, not backward to their own earliest fill.** A stock
    or option holding never grouped into an operation (ADR item 5's `Position[]`) has no operation
    for the engine to forward-rebase at mark time — `markToMarket` takes `Position.quantity` and
@@ -211,6 +217,8 @@ contracts`); a factor that does not evenly divide a particular fill's quantity (
    price × factor, factor over `(fill.session, asOf]` — the per-fill formula is identical to an
    operation's own backward rebase, only the direction and the shared point (a target instead of
    an origin) differ. Average cost is computed from the same normalized fills.
+   _Amended by #564: bare holdings and operations share one roll, `rollHoldings`, and both take
+   only the factors visible at the instant read._
 4. **`proposeSettlement`'s exercise/assignment fill is rebased the same way the backtester already
    does.** The floor-to-whole-shares-and-cash-settle-the-residue logic the backtester's own expiry
    handling used inline is now the shared `rebaseExerciseFillUnits` (`packages/engine/src/
@@ -229,6 +237,8 @@ internal/propose-settlement.ts`), used by both `proposeSettlement` and `runBackt
    unit) closes at its own broker-basis quantity instead (`leg.quantity ÷ F` over
    `(openedAt, expiry]`), with the nominal `leg.quantity` as a fallback only once that rebase
    itself dissolves the leg below one effective unit.
+   _Amended by #564: the leg already carries today's count, which the closing fill uses; the
+   rebase over `(openedAt, expiry]` remains only for a plan the events could not be applied to._
 6. **Every path that nets fills into legs shares one basis.** `groupFillsAction` (forming a new
    operation, or adding fills to one) now resolves corporate-action factors the same way
    `confirmSettlementAction`, `loadPortfolio` and the held-operation planner already do, via the
@@ -241,6 +251,7 @@ internal/propose-settlement.ts`), used by both `proposeSettlement` and `runBackt
    rebase it refuses is a new `RealizedOperationRefusal`, `corporate_action_normalization_skipped`,
    never a silently wrong score. Closes the gap this ADR previously disclosed as a known
    follow-up.
+   _Amended by #564: see "Scoring" in that addendum._
 
 ### Addendum: bare holdings, shared corporate-action factors, and the settlement dialog's own figures
 
@@ -442,6 +453,8 @@ quantity and entry price on today's basis, floored, and the correction preview s
 a leg under one unit keeps the recorded pair, and an operation whose rebase was refused shows every
 leg as recorded, as its notice says. When a holding still cannot be adjusted, the Carteira says
 under the totals that equity counts it at the recorded quantity.
+_Amended by #564: there is no refusal for a fraction and no leg "keeps the recorded pair"; a leg
+under one unit is gone._
 
 ### Addendum (2026-12-30): recording by hand after the import (#561)
 
@@ -472,6 +485,40 @@ hand, with "Executei" on a plan or a rebalance, or in a roll, counted it twice.
   export's exercise rows, so no imported fill stands for them.
 - **These writes lock the portfolio row first**, the roll included, like the import and the
   deletion of a fill, so they cannot cross.
+
+### Addendum (2026-12-30): the event applies to the holding (#564)
+
+B3 applies a split or bonus to the total held at the end of the last "com" session. Whole shares
+are delivered; the fraction leaves the holding, is auctioned weeks later and paid in cash.
+
+- **One roll** (`rollHoldings`). Per `(ticker, expiry)`, fills are netted in order with the average
+  cost. Before the first fill on or after an ex-date, that date's factors (their product) apply to
+  the net quantity, with the factor's-rounding rule of #505. The whole part is kept, toward zero
+  (shorts too), at price x F; the rest leaves. Each ex-date floors on its own. An option takes no
+  event after its expiry. The average cost is rounded only at the end. A holding under one unit is
+  gone. Only a non-positive factor or a count outside `Quantity` is refused, and then the holding
+  is netted as recorded, as before.
+- **Operations** carry legs on today's basis. `openedAt` keeps its meaning; `basisAt` is the last
+  ex-date rolled in (or `openedAt`), and it is what the engine is given as the opening, so the
+  engine only rebases what comes after. Whether fills closed an operation is decided at the last
+  fill; a later event that dissolves every leg leaves it open with no legs, shown as "not
+  adjusted", never sent to the engine, and ungroupable.
+- **Entry payoff** prices a rolled operation. While B3 has listed no re-struck series, the engine
+  keeps the old strike and says so; the chart is then withheld as before.
+- **Realized result** is the fills' net cash once the roll through the last fill leaves no stock.
+- **Scoring.** The legs and the realized quantities share one basis: the decision date's, or the
+  first later ex-date (up to the horizon, or the expiry when options are involved) on which every
+  later fill is a whole count. A sale before that basis has its price rebased to it. When no basis
+  fits, the score is refused (`corporate_action_normalization_skipped`).
+- **Auction cash.** The export's "Leilão de Fração" credit is imported as a `fraction` cash entry
+  (ADR-0091); "Fração em Ativos" stays skipped. Each long stock fraction of 0,005 share or more is
+  named under the Carteira totals until a credit of its ticker, on or after the ex-date, pays it,
+  oldest first. Its value is never estimated. A paper portfolio names it and receives no cash.
+- **Limits.** B3 computes the fraction per custodian, the app per portfolio, and each operation
+  rolls its own fills, so operations' floors can add up to less than the portfolio's. The tax cost
+  B3 attributes to a bonus is not modeled. Flooring an option's count follows the engine
+  (ADR-0014 Q51); no B3 rule was found. A score with closings on both sides of an event that no
+  single basis makes whole is still refused.
 
 ## Considered options
 
