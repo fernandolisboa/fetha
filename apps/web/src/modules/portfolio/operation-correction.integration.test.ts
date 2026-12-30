@@ -18,7 +18,7 @@ import type { Database } from "@/db/client";
 import { getDb } from "@/db/client";
 import { deleteTestUser } from "@/db/test/cleanup";
 import { addStockFill, seedOperation, type FillSeed } from "@/db/test/held-operation";
-import { paperPortfolio, realPortfolio } from "@/db/test/portfolio";
+import { paperPortfolio, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
 import type { CurrentUser } from "@/modules/auth";
 import { user } from "@/modules/auth/schema";
@@ -64,7 +64,9 @@ vi.mock("@/modules/auth", async () => {
   };
 });
 
-vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+
+vi.mock("next/cache", () => ({ revalidatePath }));
 
 const { recordAccess } = vi.hoisted(() => ({ recordAccess: vi.fn(() => Promise.resolve()) }));
 
@@ -74,7 +76,8 @@ vi.mock("@/modules/audit", async () => {
 });
 
 const { correctOperationAction, previewCorrectionAction } = await import("./correction-actions");
-const { confirmSettlementAction, importFillsAction } = await import("./portfolio-actions");
+const { confirmSettlementAction, groupFillsAction, importFillsAction, recordFillAction } =
+  await import("./portfolio-actions");
 const { loadPortfolio } = await import("./portfolio-service");
 const { nowInstant } = await import("@/lib/instant");
 
@@ -496,10 +499,11 @@ describe("reopening an expired operation", () => {
       },
     ]);
     const portfolioId = (await realPortfolio(getDb(), owner)).id;
-    const settle = () =>
+    const settle = async () =>
       confirmSettlementAction({
         portfolioId,
         operationId,
+        basis: await settlementBasisOf(getDb(), currentUser, operationId),
         choices: [
           {
             ticker: market.call,
@@ -797,6 +801,7 @@ describe("scores of a corrected operation", () => {
     await confirmSettlementAction({
       portfolioId: (await realPortfolio(getDb(), owner)).id,
       operationId,
+      basis: await settlementBasisOf(getDb(), currentUser, operationId),
       choices: [
         {
           ticker: market.call,
@@ -867,6 +872,152 @@ describe("confirming a settlement", () => {
       reason: "conflict",
     });
     expect(await snapshot(owner, operationId)).toEqual(before);
+  });
+});
+
+async function record(
+  ticker: Ticker,
+  side: "buy" | "sell",
+  price: string,
+  session: SessionDate,
+): Promise<string> {
+  if (!currentUser) throw new Error("test setup: no session");
+  const owner = currentUser;
+  const portfolioId = (await realPortfolio(getDb(), owner)).id;
+  const input = { portfolioId, ticker, side, quantity: "100", price, session, costs: "0,00" };
+  expect(await recordFillAction(input)).toEqual({ status: "ok" });
+  const loose = (await (await ledger(owner)).listFills()).filter(
+    (fill) =>
+      fill.operationId === null &&
+      fill.ticker === ticker &&
+      fill.side === side &&
+      fill.session === session,
+  );
+  if (loose.length !== 1 || !loose[0]) throw new Error("test setup: fill not recorded");
+  return loose[0].id;
+}
+
+async function group(fillIds: string[], operationId: string | null) {
+  if (!currentUser) throw new Error("test setup: no session");
+  const portfolioId = (await realPortfolio(getDb(), currentUser)).id;
+  return groupFillsAction({ portfolioId, fillIds, operationId });
+}
+
+async function pendingOf(owner: CurrentUser, operationId: string) {
+  const db = getDb();
+  const model = await loadPortfolio(db, owner, await realPortfolio(db, owner), nowInstant());
+  const pending = model.pendingSettlements.find((entry) => entry.operation.id === operationId);
+  if (!pending) throw new Error("test setup: nothing pending");
+  return pending;
+}
+
+describe("a pending operation takes a fill (#555)", () => {
+  it("corrects a sale recorded on the wrong date and closes with the right one", async () => {
+    const owner = await signIn("wrong-date");
+    const market = await seedMarket();
+    const bought = await record(market.call, "buy", "1,50", S0);
+    const wrong = await record(market.call, "sell", "2,00", S1);
+    expect(await group([bought, wrong], null)).toEqual({ status: "ok" });
+    const [operation] = await (await ledger(owner)).listOperations();
+    if (!operation) throw new Error("test setup: no operation");
+    expect(operation.status).toBe("closed");
+
+    expect(await correct(operation.id, [{ fillId: wrong, remove: true }])).toEqual({
+      status: "ok",
+    });
+    expect(await snapshot(owner, operation.id)).toMatchObject({
+      pending: true,
+      operation: { status: "open" },
+    });
+
+    const right = await record(market.call, "sell", "2,00", S2);
+    expect(await group([right], operation.id)).toEqual({ status: "ok" });
+    expect(await snapshot(owner, operation.id)).toMatchObject({
+      pending: false,
+      operation: { status: "closed", closedAt: S2 },
+      realized: { kind: "realized", value: 5_000 },
+    });
+  });
+});
+
+async function shortCall(owner: CurrentUser, ticker: Ticker) {
+  const { operationId } = await seedOperation(getDb(), owner, [
+    { ticker, side: "sell", quantity: 100, price: "1.5", session: S1, expiry: EXPIRY },
+  ]);
+  return operationId;
+}
+
+async function confirmWith(operationId: string, basis: string, ticker: Ticker) {
+  if (!currentUser) throw new Error("test setup: no session");
+  return confirmSettlementAction({
+    portfolioId: (await realPortfolio(getDb(), currentUser)).id,
+    operationId,
+    basis,
+    choices: [
+      {
+        ticker,
+        outcome: "expired_worthless",
+        price: "40,00",
+        costs: "",
+        quantity: 100,
+        cashSettlementValue: null,
+      },
+    ],
+  });
+}
+
+describe("a settlement dialog open since before a fill (#555)", () => {
+  it.each([
+    { label: "closes the operation", stockOnly: false },
+    { label: "leaves the option quantity unchanged", stockOnly: true },
+  ])("is refused when the fill $label, writing nothing", async ({ stockOnly }) => {
+    const owner = await signIn("stale-dialog");
+    const market = await seedMarket();
+    const operationId = await shortCall(owner, market.otherCall);
+    const { basis } = await pendingOf(owner, operationId);
+    const added = stockOnly
+      ? await record(market.underlying, "buy", "30,00", S2)
+      : await record(market.otherCall, "buy", "0,50", S2);
+    expect(await group([added], operationId)).toEqual({ status: "ok" });
+    const before = await snapshot(owner, operationId);
+    revalidatePath.mockClear();
+
+    expect(await confirmWith(operationId, basis, market.otherCall)).toEqual({
+      status: "error",
+      error: "conflict",
+    });
+    expect(await snapshot(owner, operationId)).toEqual(before);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("answers not found for another user's operation", async () => {
+    const owner = await signIn("stale-owner");
+    const market = await seedMarket();
+    const operationId = await shortCall(owner, market.otherCall);
+    const { basis } = await pendingOf(owner, operationId);
+    await signIn("stale-intruder");
+
+    expect(await confirmWith(operationId, basis, market.otherCall)).toEqual({
+      status: "error",
+      error: "not_found",
+    });
+    currentUser = owner;
+    expect((await snapshot(owner, operationId)).operation.status).toBe("open");
+  });
+
+  it("closes on the session of a stock fill made after the expiry", async () => {
+    const owner = await signIn("late-stock");
+    const market = await seedMarket();
+    const operationId = await shortCall(owner, market.otherCall);
+    const bought = await record(market.underlying, "buy", "35,00", LAST);
+    expect(await group([bought], operationId)).toEqual({ status: "ok" });
+    const { basis } = await pendingOf(owner, operationId);
+
+    expect(await confirmWith(operationId, basis, market.otherCall)).toEqual({ status: "ok" });
+    expect((await snapshot(owner, operationId)).operation).toMatchObject({
+      status: "expired",
+      closedAt: LAST,
+    });
   });
 });
 

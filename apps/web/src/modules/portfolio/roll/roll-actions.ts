@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  decimalStringSchema,
   quantitySchema,
   sessionDateSchema,
   tickerSchema,
@@ -24,6 +25,7 @@ import { tradingSessionForDate } from "@/modules/market-data";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { holdingKey } from "../bookkeeping";
+import { hasExDateBetween } from "../corporate-action-basis";
 import { idSchema } from "../id-schema";
 import { paperFillCosts } from "../paper-costs";
 import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
@@ -49,6 +51,7 @@ export type RollActionError =
   | "strike_width_changed"
   | "unpriceable"
   | "conflict"
+  | "corporate_action"
   | "not_a_session"
   | "not_paper_session"
   | "costs_required"
@@ -120,6 +123,48 @@ function toBuildError(
 
 const buildInputSchema = z.strictObject({ portfolioId: idSchema, operationId: idSchema });
 
+function lastSessionOf(fills: readonly { session: SessionDate }[]): SessionDate | null {
+  return fills.reduce<SessionDate | null>(
+    (latest, fill) => (!latest || fill.session > latest ? fill.session : latest),
+    null,
+  );
+}
+
+// `PortfolioRepository.roll`'s own closing question, asked before the orders are shown: after a
+// corporate action the nominal legs may not be the quantities traded today.
+async function closingLegsProveFlat(
+  repository: PortfolioRepository,
+  resolved: Extract<RollResolveOutcome, { ok: true }>,
+): Promise<boolean> {
+  const operationFills = (await repository.listFills()).filter(
+    (fill) => fill.operationId === resolved.operationId,
+  );
+  const lastFillSession = lastSessionOf(operationFills);
+  const session =
+    lastFillSession && lastFillSession > resolved.sessionDate
+      ? lastFillSession
+      : resolved.sessionDate;
+  // Only quantity, side and session decide whether the plan closes.
+  const closing = resolved.legs.map(({ closingLeg }, index) => ({
+    ticker: closingLeg.ticker,
+    assetClass: "option" as const,
+    side: closingLeg.side,
+    quantity: closingLeg.quantity,
+    price: decimalStringSchema.parse("0"),
+    session,
+    seq: index,
+    expiry: resolved.expiry,
+    costsCentavos: 0,
+  }));
+  const [series, corporateActions] = await Promise.all([
+    seriesByHolding(getDb(), operationFills),
+    corporateActionsByUnderlying(getDb(), [resolved.underlying]),
+  ]);
+  const nonStockFills = operationFills.filter((fill) => fill.assetClass !== "stock");
+  const plan = planOperation([...nonStockFills, ...closing], series, corporateActions);
+  return plan.ok && plan.state.status === "closed";
+}
+
 // Builds the roll proposal for one open operation (#382): leg by leg, each closing with its side
 // reversed and reopening at the next monthly expiry's nearest strike (ADR-0080), priced
 // by the engine only. Recomputed from scratch on every call.
@@ -141,6 +186,10 @@ export async function buildRollProposalAction(input: unknown): Promise<BuildRoll
     const resolved = await resolveRoll(parsed.data.operationId);
     if (!resolved.ok) {
       return toBuildError(resolved);
+    }
+    const repository = new PortfolioRepository(getDb(), user, portfolio);
+    if (!(await closingLegsProveFlat(repository, resolved))) {
+      return { status: "error" as const, error: "corporate_action" as const };
     }
     return priceProposal(resolved);
   });
@@ -302,10 +351,7 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     // The execution session can never be earlier than the source operation's own last fill
     // (#382): closing it before it was last touched would store `closedAt < openedAt` on the new
     // operation, or close the source before a fill that opened it further.
-    const lastFillSession = operationFills.reduce<SessionDate | null>(
-      (latest, fill) => (!latest || fill.session > latest ? fill.session : latest),
-      null,
-    );
+    const lastFillSession = lastSessionOf(operationFills);
     if (lastFillSession && parsed.data.session < lastFillSession) {
       return { status: "error" as const, error: "invalid" as const };
     }
@@ -343,9 +389,21 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     );
 
     if (!result.ok) {
+      if (result.reason === "not_found") {
+        return { status: "error" as const, error: "not_found" as const };
+      }
+      // The closing quantities are the nominal legs, which an ex-date since the opening makes
+      // unprovable as flat; without one, a correction landed in between.
+      const adjusted =
+        result.reason === "not_flat" &&
+        hasExDateBetween(
+          corporateActions.get(resolved.underlying) ?? [],
+          resolved.openedAt,
+          parsed.data.session,
+        );
       return {
         status: "error" as const,
-        error: result.reason === "not_found" ? "not_found" : "conflict",
+        error: adjusted ? ("corporate_action" as const) : ("conflict" as const),
       };
     }
     revalidatePath("/carteira");

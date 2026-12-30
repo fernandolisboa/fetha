@@ -1,0 +1,1 @@
+ALTER TABLE "contemplated_operations" ADD COLUMN "hidden_at" timestamp with time zone;

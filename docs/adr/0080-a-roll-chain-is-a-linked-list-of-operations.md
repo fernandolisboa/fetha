@@ -57,8 +57,8 @@ principle 1).
 
 **Recording a roll is one atomic transaction**, the same shape `settle` already has:
 `PortfolioRepository.roll` inserts the closing fills against the source operation and re-plans it
-from its whole fill set — refusing, as a conflict, if that replan does not actually come out
-closed, since a proposal priced before a user edited the close is no longer the operation it is
+from its whole fill set — refusing, as a conflict (`not_flat` since #555, see the addendum below),
+if that replan does not actually come out closed, since a proposal priced before a user edited the close is no longer the operation it is
 closing — then it closes the source operation (`status: "closed"`), inserts the opening fills as
 a brand new operation, and groups them with `rolled_from_operation_id` set to the source. It
 throws a typed `RollRefusal` on every post-write refusal instead of returning `{ ok: false }`
@@ -190,6 +190,25 @@ takes the default cost model's charge at the order's price (ADR-0085 "Paper fill
 **Correcting a roll's source (#544, 2026-12-30).** The fills of an operation another was rolled
 from can be corrected only if it still comes out `closed` and it keeps its `openedAt`; the
 rolled-to operation is not touched (ADR-0021, "correcting a closed operation").
+
+**A roll refused across a corporate action (#555, 2026-12-30).** The closing quantities are the
+operation's nominal legs, so after a corporate action the closing fills may not prove the position
+flat. The proposal asks what recording asks, planning the non-stock fills plus the closing legs
+(dated the later of the pricing session and the last fill's): if that is not `closed` it answers
+`corporate_action`, so orders that cannot close the operation are never shown. A date window would
+also refuse a covered call whose stock alone predates the event. Recording keeps its own check (the
+repository answers `not_flat`), named `corporate_action` when an ex-date falls after the opening and
+up to the execution session, which the user picks, and `conflict` otherwise. The user records the
+orders traded by hand, adds the closing ones to the operation and groups the opening ones into a new one; orders recorded that way
+are not linked into a roll chain. With an inexact factor (a bonus) the traded quantity does not
+convert back to a whole share, so a remainder is left in the old operation, which is settled as
+expired worthless at expiry. That settlement writes no cash, so the realized result is what was
+actually paid and received.
+
+Known limits of the hand route: a roll traded before the ex-date and recorded after it is refused at
+the proposal too, though it would close; a covered call's shares stay in the old operation unless
+the user takes them out with a correction; and a bonus too small to change the quantity traded
+leaves an operation open with no legs (ADR-0021, #529).
 
 ## Consequences
 

@@ -527,6 +527,7 @@ export async function ungroupOperationAndLeaveAction(
 const settlementInputSchema = z.strictObject({
   portfolioId: idSchema,
   operationId: idSchema,
+  basis: z.string().min(1).max(64),
   choices: z
     .array(
       z.strictObject({
@@ -585,6 +586,7 @@ export async function confirmSettlementAction(input: unknown): Promise<Portfolio
       user,
       portfolio,
       parsed.data.operationId,
+      parsed.data.basis,
       (proposal, closing) => ({
         choices: typed.map((choice) => ({
           ...choice,
@@ -602,7 +604,8 @@ export async function confirmSettlementAction(input: unknown): Promise<Portfolio
         shown: parsed.data.choices,
       }),
     );
-    revalidatePortfolio();
+    // A refusal must leave the page as it is: revalidating would unmount the dialog that shows it.
+    if (result.status === "ok") revalidatePortfolio();
     return result;
   });
 }
@@ -618,6 +621,7 @@ async function settleOperation(
   user: { id: string },
   portfolio: PortfolioRef,
   operationId: string,
+  basis: string,
   choose: ChooseSettlement,
 ): Promise<PortfolioActionResult> {
   const db = getDb();
@@ -626,13 +630,14 @@ async function settleOperation(
     repository.listFills(),
     repository.listOperations(),
   ]);
-  const operation = operations.find(
-    (candidate) => candidate.id === operationId && candidate.status === "open",
-  );
+  const operation = operations.find((candidate) => candidate.id === operationId);
   if (!operation) {
     return { status: "error", error: "not_found" };
   }
   const operationFills = fills.filter((fill) => fill.operationId === operation.id);
+  if (operation.status !== "open" || ledgerBasis(operation, operationFills) !== basis) {
+    return { status: "error", error: "conflict" };
+  }
   const [series, corporateActions] = await Promise.all([
     seriesByHolding(db, operationFills),
     corporateActionsByUnderlying(db, [operation.underlying]),
@@ -683,12 +688,12 @@ async function settleOperation(
   if (!settlement.ok) {
     return { status: "error", error: settlement.reason };
   }
-  const result = await repository.settle(
-    operation.id,
-    ledgerBasis(operation, operationFills),
-    settlement.fills,
+  // A stock fill made after the expiry can be in the operation.
+  const closedAt = operationFills.reduce(
+    (latest, fill) => (fill.session > latest ? fill.session : latest),
     expiry,
   );
+  const result = await repository.settle(operation.id, basis, settlement.fills, closedAt);
   return result.ok ? { status: "ok" } : { status: "error", error: result.reason };
 }
 
@@ -723,6 +728,7 @@ export async function confirmAllSettlementsAction(input: unknown): Promise<Settl
         user,
         portfolio,
         pending.operation.id,
+        pending.basis,
         (proposal, closing) =>
           acceptProposal(proposal, closing, pending.strikes, paperSettlementCosts),
       );

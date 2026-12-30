@@ -1,5 +1,5 @@
 {
-  "id": "a3c5ab2b-1e7c-4d6e-95c2-2718491d8487",
+  "id": "c19eb44c-e252-424c-8701-d490300a4f63",
   "prevId": "0880f2ef-8408-4115-9d24-e9d6f5728ccb",
   "version": "7",
   "dialect": "postgresql",
@@ -6878,6 +6878,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "hidden_at": {
+          "name": "hidden_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -7358,27 +7364,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fills_id_user_id_idx": {
-          "name": "fills_id_user_id_idx",
-          "columns": [
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -8268,105 +8253,6 @@
           "value": "\"cash_entries\".\"quantity\" is null or \"cash_entries\".\"quantity\" > 0"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.fill_import_links": {
-      "name": "fill_import_links",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "import_key": {
-          "name": "import_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fill_id": {
-          "name": "fill_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "fill_import_links_fill_id_idx": {
-          "name": "fill_import_links_fill_id_idx",
-          "columns": [
-            {
-              "expression": "fill_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fill_import_links_user_id_user_id_fk": {
-          "name": "fill_import_links_user_id_user_id_fk",
-          "tableFrom": "fill_import_links",
-          "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fill_import_links_fill_id_user_id_fk": {
-          "name": "fill_import_links_fill_id_user_id_fk",
-          "tableFrom": "fill_import_links",
-          "tableTo": "fills",
-          "columnsFrom": [
-            "fill_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "id",
-            "user_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "fill_import_links_user_id_import_key_fill_id_unique": {
-          "name": "fill_import_links_user_id_import_key_fill_id_unique",
-          "nullsNotDistinct": true,
-          "columns": [
-            "user_id",
-            "import_key",
-            "fill_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.preferences": {

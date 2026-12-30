@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Centavos, DecimalString, SessionDate, Ticker } from "@fetha/contracts";
 
 import type { CorrectionPreview } from "../correction-actions";
+import { t } from "../strings";
 
 vi.mock("../correction-actions", () => ({
   previewCorrectionAction: vi.fn(),
@@ -176,5 +177,12 @@ describe("the correction's trigger", () => {
     expect(confirmLabel("closed", 1)).toBe("Reabrir e corrigir");
     expect(confirmLabel("expired", 0)).toBe("Reabrir");
     expect(confirmLabel("open", 1)).toBe("Corrigir");
+  });
+});
+
+describe("the summary step (#555)", () => {
+  it("has a heading that can take focus", () => {
+    const html = renderToStaticMarkup(createElement(CorrectionSummary, { preview }));
+    expect(html).toMatch(new RegExp(`<h3[^>]*tabindex="-1"[^>]*>${t.correction.changes}</h3>`));
   });
 });

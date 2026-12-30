@@ -117,7 +117,7 @@ exposing module's interface, never through its tables.
    profit (ADR-0082), max loss and max gain, checked
    against the risk profile (warn on screen, refuse in backtests unless configured to warn).
    Saving the priced structure records a Contemplated Operation, a snapshot the user can revisit
-   before deciding; it is not an Operation and opens no position.
+   before deciding, or take out of the Carteira's list (it is kept, not deleted); it is not an Operation and opens no position.
 4. **Start from a recipe.** On the asset page the user says what they expect the instrument to
    do and how much they accept to lose per operation; Fetha lists the matching recipes (ADR-0064),
    copies the chosen one into the user's strategies as a new inactive strategy, adds the

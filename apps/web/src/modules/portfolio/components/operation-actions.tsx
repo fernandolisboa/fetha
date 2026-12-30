@@ -21,6 +21,11 @@ export function isActionable({ operation, pendingSettlement }: OperationRow): bo
   return operation.status === "open" && !pendingSettlement;
 }
 
+// The one action left on a pending settlement: a wrong grouping still has to come apart.
+export function isUngroupOnly({ operation, pendingSettlement }: OperationRow): boolean {
+  return operation.status === "open" && pendingSettlement;
+}
+
 export function OperationActions({
   model,
   row,
@@ -84,6 +89,7 @@ export function SettlementAction({
       expiry={formatSessionDate(pending.proposal.expiry)}
       underlyingClose={pending.proposal.underlyingClose}
       legs={settlementLegs(pending, model.portfolio.kind === "paper")}
+      basis={pending.basis}
       paper={model.portfolio.kind === "paper"}
     />
   );
