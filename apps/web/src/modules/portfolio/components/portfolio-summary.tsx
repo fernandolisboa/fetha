@@ -43,6 +43,9 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
   const totals = valuation?.totals;
   const equity = equityOf(model);
   const leftOut = valuation !== null && unmarkedCount(model) > 0;
+  const notAdjusted = model.positions
+    .filter((row) => row.corporateActionNormalizationSkipped)
+    .map((row) => row.holding.ticker);
   return (
     <div className="@container flex flex-col gap-[14px]" data-testid="portfolio-summary">
       <Panel>
@@ -100,6 +103,11 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
         </p>
       )}
       {leftOut && <p className="text-muted-foreground text-[12px]">{labels.equityExcludes}</p>}
+      {equity !== null && notAdjusted.length > 0 && (
+        <p className="text-muted-foreground text-[12px]">
+          {labels.equityNotAdjusted([...new Set(notAdjusted)].join(", "))}
+        </p>
+      )}
       {valuation && valuation.notes.length > 0 && (
         <ul className="flex flex-col gap-1">
           {valuationNotes(valuation).map((text) => (

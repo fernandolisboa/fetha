@@ -143,8 +143,9 @@ picked the defaults below on 2026-09-25; they are pending the owner's review on 
   this replaces ("corporate actions are not applied to fills ... the user records the adjustment
   by hand") is stale now that factors are ingested (#50/ADR-0052) and the engine rebases an
   operation's legs by them (#69/ADR-0014 Q51).
-- A corporate-action factor that does not evenly divide a fill's own quantity (e.g. a bonus or
-  grouping that does not land on a whole share for that particular fill) is refused rather than
+- A corporate-action factor that leaves a real fraction of a share on a fill's own quantity (a
+  bonus or grouping that does not land on a whole share for that particular fill, beyond the stored
+  factor's rounding, #505) is refused rather than
   rounded: every fill of the affected operation or holding is kept exactly as recorded, flagged
   (`OperationState.corporateActionNormalizationSkipped`), and shows its pre-event quantity until
   the user reconciles it by hand. This is intentionally conservative; see "Amended by #271" below.
@@ -194,7 +195,8 @@ contracts`); a factor that does not evenly divide a particular fill's quantity (
    holding is returned exactly as recorded, and `OperationState.corporateActionNormalizationSkipped`
    is set so a caller can surface it. This is the conservative option named in "Considered
    options" below; a future ticket may instead let the user confirm a hand override for this one
-   remaining case.
+   remaining case. Since #505 it is refused only when it is a real fraction (addendum "a factor's
+   rounding is not a fraction").
 3. **Bare positions normalize forward to today, not backward to their own earliest fill.** A stock
    or option holding never grouped into an operation (ADR item 5's `Position[]`) has no operation
    for the engine to forward-rebase at mark time — `markToMarket` takes `Position.quantity` and
@@ -429,6 +431,17 @@ import_key, fill_id)`: with a fill id, the row is the same trade as that hand-ty
   and the import does not offer the missing quantity.
 - Two identical typed fills and one row, or a repeat the user declines, are still two fills: the
   import never removes or edits a fill.
+
+### Addendum: a factor's rounding is not a fraction (2026-12-30, #505)
+
+The portfolio edge reads a rebased quantity by the engine's rule (ADR-0013, `0.25.0` addendum),
+in both directions: within the stored factors' rounding of a whole number it is that number, and
+the price is taken from the two counts so the cost is unchanged. Item 2's refusal now applies only
+to a real fraction. The operation list and the operation page show each leg's
+quantity and entry price on today's basis, floored, and the correction preview shows that quantity;
+a leg under one unit keeps the recorded pair, and an operation whose rebase was refused shows every
+leg as recorded, as its notice says. When a holding still cannot be adjusted, the Carteira says
+under the totals that equity counts it at the recorded quantity.
 
 ### Addendum (2026-12-30): recording by hand after the import (#561)
 

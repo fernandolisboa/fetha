@@ -14,7 +14,7 @@ import type {
   SettlementProposal,
 } from "@fetha/engine";
 
-import { splitFactorProduct } from "./corporate-action-basis";
+import { rebaseByFactor, splitFactorProduct } from "./corporate-action-basis";
 import type { AssetClass, FillSide } from "./schema";
 
 export interface LegChoice {
@@ -86,7 +86,7 @@ export function closingQuantities(
   for (const settlement of proposal) {
     if (settlement.leg.role === "stock") continue;
     const delivered = settlement.fills[0]?.quantity;
-    const rebased = new Decimal(settlement.leg.quantity).div(factor.value).floor();
+    const rebased = rebaseByFactor(settlement.leg.quantity, factor, "forward").quantity.floor();
     const quantity = delivered ?? (rebased.gte(1) ? rebased.toNumber() : settlement.leg.quantity);
     if (!quantitySchema.safeParse(quantity).success) return null;
     quantities.set(settlement.leg.ticker, quantity);

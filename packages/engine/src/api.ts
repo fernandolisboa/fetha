@@ -31,7 +31,7 @@ import type {
   Timeframe,
 } from "@fetha/contracts";
 
-export const ENGINE_VERSION = "0.24.0";
+export const ENGINE_VERSION = "0.25.0";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: EngineError };
 
@@ -613,11 +613,11 @@ export const settlementOutcomes = [
   "expired_worthless",
 ] as const satisfies readonly SettlementOutcome[];
 
-// `residualValue` (#271): a corporate-action factor that does not evenly divide `leg.quantity`
-// leaves a fractional effective unit that can never actually trade; its cash value (signed, a
+// `residualValue` (#271): a corporate-action factor that does not divide `leg.quantity` evenly,
+// beyond its own rounding (#505), leaves a fractional effective unit that can never actually trade; its cash value (signed, a
 // sale positive, a purchase negative) is folded in here instead of being silently rounded away,
 // the same residue a mark-to-market or backtest exit already cash-settles. Zero for a leg whose
-// factor divides evenly (including the common factor-of-1 case) and always zero for a `kept`
+// factor divides evenly within that rounding (including the common factor-of-1 case) and always zero for a `kept`
 // stock leg, which never settles.
 // `cashSettlementValue` (ADR-0063, #307 review): the signed cash flow (a long leg's gain
 // positive, a short leg's loss negative) an in-the-money leg on a cash-settled series (e.g. an

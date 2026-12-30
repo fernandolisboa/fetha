@@ -145,7 +145,7 @@ describe("realizedResultOf", () => {
       fill("PETR4", "buy", 110, "27.00", { ...stock, session: "2026-10-16" }),
     ];
     expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
-      kind: "not_adjusted",
+      kind: "shares_remain",
     });
     expect(
       realizedResultOf(
@@ -167,16 +167,14 @@ describe("realizedResultOf", () => {
     expect(realizedResultOf(fills, settled)).toEqual({ kind: "shares_remain" });
   });
 
-  it("says the quantities could not be adjusted for a covered call assigned across a bonus", () => {
+  it("is the cash of a covered call assigned across a bonus stored at 8 decimals", () => {
     const fills = [
       fill("PETR4", "buy", 100, "30.00", stock),
       fill("PETRJ320", "sell", 100, "0.80"),
       fill("PETRJ320", "buy", 110, "0", { session: "2026-10-16" }),
       fill("PETR4", "sell", 110, "29.00", { ...stock, session: "2026-10-16" }),
     ];
-    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual({
-      kind: "not_adjusted",
-    });
+    expect(realizedResultOf(fills, settled, factorOf("0.90909091"))).toEqual(done(27000));
   });
 
   it("is not adjusted when a bonus separates stock fills that net to zero as recorded", () => {

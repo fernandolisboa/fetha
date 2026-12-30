@@ -3,7 +3,11 @@ import type { SessionDate } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
 import type { LedgerFill } from "./bookkeeping";
-import { netsToZeroOnEachBasis, splitFactorProduct } from "./corporate-action-basis";
+import {
+  netsToZeroOnEachBasis,
+  rebaseByFactor,
+  splitFactorProduct,
+} from "./corporate-action-basis";
 import type { OperationState } from "./operation-plan";
 import type { OperationRecord } from "./portfolio-repository";
 
@@ -48,7 +52,6 @@ export function coveringShares({
     if (leg.role !== "stock") continue;
     nominal = leg.side === "buy" ? nominal.add(leg.quantity) : nominal.sub(leg.quantity);
   }
-  // An 8-decimal factor (a 10% bonus) lands a hair off a whole share, and a covering share must
-  // never come out free.
-  return nominal.div(factor.value).ceil().toNumber();
+  // A covering share must never come out free.
+  return rebaseByFactor(nominal, factor, "forward").quantity.ceil().toNumber();
 }

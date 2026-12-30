@@ -980,6 +980,42 @@ describe("runBacktest — corporate actions across an open position", () => {
     expect(op.pnl).toBe(centavos(19_290));
   });
 
+  it("exits a 10% bonus stored at 8 decimals on the true ratio's whole units (#505)", () => {
+    const alwaysTrue: Condition = {
+      kind: "compare",
+      left: { kind: "price", field: "close" },
+      comparator: ">",
+      right: { kind: "constant", value: decimalString("0") },
+    };
+    const config = baseConfig({
+      strategy: strategyVersion(
+        definition({ entry: closeAbove9, exit: [{ kind: "condition", condition: alwaysTrue }] }),
+      ),
+      period: { from: "2024-01-02", to: "2024-01-04" },
+    });
+    const view: MarketView = {
+      ...emptyView,
+      calendar: ["2024-01-02", "2024-01-03", "2024-01-04"].map(session),
+      corporateActions: [{ ...split, factor: decimalString("0.90909091") }],
+      candles: [
+        candle("PETR4", "2024-01-02", "10.00", "10.00"),
+        candle("PETR4", "2024-01-03", "10.00", "10.00"),
+        candle("PETR4", "2024-01-04", "9.50", "9.50"),
+      ],
+    };
+    const result = runBacktest({ view, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete")
+      throw new Error("expected a complete run");
+    const [entry, exit] = result.value.run.fills;
+    expect(entry?.quantity).toBe(quantity(500));
+    expect(exit?.quantity).toBe(quantity(550));
+    const gross = 550 * 950 - 500 * 1000;
+    expect(result.value.run.operations[0]?.pnl).toBe(
+      centavos(gross - (entry?.costs ?? 0) - (exit?.costs ?? 0)),
+    );
+  });
+
   it.each([
     ["at the ex-date session's open", "2024-01-04T13:00:00.000Z", true],
     ["intraday on the ex-date session", "2024-01-04T16:00:00.000Z", true],
@@ -2817,6 +2853,45 @@ describe("runBacktest — roll adjustments executed (#383)", () => {
     expect(carriedStockLeg?.quantity).toBe(quantity(50));
     // The structure's own 1:1 ratio between the stock and call legs survives the grouping.
     expect(newCallLeg?.quantity).toBe(carriedStockLeg?.quantity);
+  });
+
+  it("rolls onto the whole units a 10% bonus stored at 8 decimals gives (#505)", () => {
+    const { config, view, days } = coveredCallRollFixture();
+    const bonus: CorporateActionFactor = {
+      ticker: "PETR4",
+      exDate: days[3] as string,
+      asOf: `${days[3] as string}T13:00:00.000Z`,
+      factor: decimalString("0.90909091"),
+    };
+    const result = runBacktest({ view: { ...view, corporateActions: [bonus] }, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete") throw new Error("expected complete");
+    const reopened = result.value.run.operations.find(
+      (op) => op.status === "closed" && op.closeReason.kind === "period_end",
+    );
+    expect(reopened?.legs.map((leg) => leg.quantity)).toEqual([quantity(110), quantity(110)]);
+  });
+
+  it("carries a 3-for-1 split's cost onto the roll exactly (#505)", () => {
+    const { config, view, days } = coveredCallRollFixture();
+    const split: CorporateActionFactor = {
+      ticker: "PETR4",
+      exDate: days[3] as string,
+      asOf: `${days[3] as string}T13:00:00.000Z`,
+      factor: decimalString("0.33333333"),
+    };
+    const candles = days.map((day, index) => {
+      const price = index < 3 ? "30.00" : "10.00";
+      return candle("PETR4", day, price, price);
+    });
+    const result = runBacktest({ view: { ...view, candles, corporateActions: [split] }, config });
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.status !== "complete") throw new Error("expected complete");
+    const reopened = result.value.run.operations.find(
+      (op) => op.status === "closed" && op.closeReason.kind === "period_end",
+    );
+    const stock = reopened?.legs.find((leg) => leg.role === "stock");
+    expect(stock?.entryPrice).toBe(decimalString("10.00"));
   });
 
   // #383: every operation's own pnl, summed, must equal the run's own equity change

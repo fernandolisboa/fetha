@@ -13,12 +13,20 @@ import { holdingKey, type LedgerFill } from "./bookkeeping";
 
 const NORMALIZED_PRICE_SCALE = 8;
 
-// Mirrors packages/engine/src/internal/split-factor.ts's `splitFactorProduct` by value: the
-// engine's interface is frozen (ADR-0013) and does not export this helper, so the portfolio edge
-// keeps its own copy rather than reaching into engine internals (CLAUDE.md "never depend on
-// engine internals from outside the package").
+// Mirrors packages/engine/src/internal/split-factor.ts's `splitFactorProduct` and
+// `rebaseQuantity` by value: the engine's interface is frozen (ADR-0013) and does not export
+// them, so the portfolio edge keeps its own copy rather than reaching into engine internals
+// (CLAUDE.md "never depend on engine internals from outside the package").
+export type BasisFactor = { value: Decimal; relativeError: Decimal };
+
 export type BasisFactorResult =
-  { ok: true; value: Decimal } | { ok: false; reason: "non_positive_factor" };
+  ({ ok: true } & BasisFactor) | { ok: false; reason: "non_positive_factor" };
+
+// Stored factors carry 8 decimals, so each is up to half a unit of the 8th off (#505).
+const FACTOR_ROUNDING = new Decimal("0.000000005");
+// Half the smallest fraction one factor of denominator 100 or less can leave. Compounded factors
+// or long-decimal ratios can leave a smaller one, which is then read as whole.
+const MAX_SNAP = new Decimal("0.005");
 
 export function splitFactorProduct(
   factors: readonly CorporateActionFactor[],
@@ -26,6 +34,7 @@ export function splitFactorProduct(
   through: SessionDate,
 ): BasisFactorResult {
   let acc = new Decimal(1);
+  let relativeError = new Decimal(0);
   for (const f of factors) {
     if (f.exDate <= openedAt || f.exDate > through) continue;
     const factor = new Decimal(f.factor);
@@ -33,8 +42,34 @@ export function splitFactorProduct(
       return { ok: false, reason: "non_positive_factor" };
     }
     acc = acc.mul(factor);
+    relativeError = relativeError.add(FACTOR_ROUNDING.div(factor));
   }
-  return { ok: true, value: acc };
+  return { ok: true, value: acc, relativeError };
+}
+
+// Forward is quantity ÷ factor and price × factor (ADR-0014 Q51); backward is its inverse,
+// by its own multiplication and division because `1 ÷ F` does not terminate for 3, 6, 7 or 9.
+// A result within the factors' rounding of a whole number is read as it: that moves the count by
+// at most min(q' × r, 0.005), always to one some ratio inside the stored rounding gives. The price
+// then comes from the two counts, multiplying before dividing, so the cost is unchanged.
+export function rebaseByFactor(
+  quantity: Decimal.Value,
+  factor: BasisFactor,
+  direction: "forward" | "backward",
+): { quantity: Decimal; price: (recorded: Decimal.Value) => Decimal } {
+  const nominal = new Decimal(quantity);
+  const forward = direction === "forward";
+  const rebased = forward ? nominal.div(factor.value) : nominal.mul(factor.value);
+  const whole = rebased.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+  const tolerance = Decimal.min(rebased.abs().mul(factor.relativeError), MAX_SNAP);
+  if (whole.isZero() || whole.eq(rebased) || whole.sub(rebased).abs().gt(tolerance)) {
+    return {
+      quantity: rebased,
+      price: (recorded) =>
+        forward ? new Decimal(recorded).mul(factor.value) : new Decimal(recorded).div(factor.value),
+    };
+  }
+  return { quantity: whole, price: (recorded) => new Decimal(recorded).mul(nominal).div(whole) };
 }
 
 export function hasExDateBetween(
@@ -54,41 +89,23 @@ export interface NormalizeFillsResult<T extends LedgerFill> {
   skipped: boolean;
 }
 
-function rebasedFill<T extends LedgerFill>(
+// `null` when the rebased quantity is not a whole share count or falls outside `Quantity`'s
+// bounds (`packages/contracts`).
+function rebaseFill<T extends LedgerFill>(
   fill: T,
-  rebasedQuantity: Decimal,
-  rebasedPrice: Decimal,
+  factor: BasisFactor,
+  direction: "forward" | "backward",
 ): T | null {
-  if (!rebasedQuantity.eq(rebasedQuantity.round())) return null;
-  const quantity = rebasedQuantity.toNumber();
+  if (factor.value.eq(1)) return fill;
+  const rebased = rebaseByFactor(fill.quantity, factor, direction);
+  if (!rebased.quantity.isInteger()) return null;
+  const quantity = rebased.quantity.toNumber();
   if (!quantitySchema.safeParse(quantity).success) return null;
   return {
     ...fill,
     quantity,
-    price: decimalStringSchema.parse(rebasedPrice.toFixed(NORMALIZED_PRICE_SCALE)),
+    price: decimalStringSchema.parse(rebased.price(fill.price).toFixed(NORMALIZED_PRICE_SCALE)),
   };
-}
-
-// The engine's own effective-quantity formula (ADR-0014 Q51): quantity ÷ factor, price × factor.
-// `null` when the division does not land on a whole share or falls outside `Quantity`'s bounds
-// (`packages/contracts`).
-function rebaseFillForward<T extends LedgerFill>(fill: T, factor: Decimal): T | null {
-  if (factor.eq(1)) return fill;
-  const price = new Decimal(fill.price);
-  return rebasedFill(fill, new Decimal(fill.quantity).div(factor), price.mul(factor));
-}
-
-// The inverse of the engine's formula, computed by its own explicit multiplication/division
-// rather than by inverting the factor and reusing `rebaseFillForward`: review round 2 item 1
-// caught that `1 ÷ F` is a non-terminating decimal for a factor like 7, 3, 6 or 9, so dividing a
-// fill's quantity by that inverted value introduced rounding error large enough to fail the
-// whole-share check and wrongly refuse an exact rebase (F=7, quantity=100 computed
-// 700.00000000000000001, not 700). quantity × factor and price ÷ factor are each a single exact
-// decimal.js operation on the stored factor itself.
-function rebaseFillBackward<T extends LedgerFill>(fill: T, factor: Decimal): T | null {
-  if (factor.eq(1)) return fill;
-  const price = new Decimal(fill.price);
-  return rebasedFill(fill, new Decimal(fill.quantity).mul(factor), price.div(factor));
 }
 
 // Recorded quantities compare only between fills with the same ex-dates behind them, so this
@@ -129,7 +146,7 @@ export function normalizeFillsForOperationBasis<T extends LedgerFill>(
     if (!factorResult.ok) {
       return { fills: [...fills], skipped: true };
     }
-    const rebased = rebaseFillBackward(fill, factorResult.value);
+    const rebased = rebaseFill(fill, factorResult, "backward");
     if (!rebased) {
       return { fills: [...fills], skipped: true };
     }
@@ -186,7 +203,7 @@ export function normalizeFillsForHoldingsBasis<T extends LedgerFill>(
     let skipped = false;
     for (const fill of group) {
       const factorResult = splitFactorProduct(factors, fill.session, through);
-      const rebased = factorResult.ok ? rebaseFillForward(fill, factorResult.value) : null;
+      const rebased = factorResult.ok ? rebaseFill(fill, factorResult, "forward") : null;
       if (!rebased) {
         skipped = true;
         break;

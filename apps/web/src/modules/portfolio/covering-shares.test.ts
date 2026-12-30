@@ -126,8 +126,8 @@ describe("coveringShares and freeShares (#529)", () => {
   it.each([
     ["a 1:2 split", "0.5", 100],
     ["a 10:1 reverse split", "10", 100],
-    ["a 10% bonus (locked: the position could not be adjusted)", "0.90909091", 100],
-    ["a 10% bonus on 1000 (locked: the position could not be adjusted)", "0.90909091", 1000],
+    ["a 10% bonus", "0.90909091", 100],
+    ["a 10% bonus on 1000", "0.90909091", 1000],
     ["a 25% bonus", "0.8", 100],
   ])("frees no covering share of a covered call opened before %s", (_, factor, shares) => {
     expect(freeOf(coveredCall(shares), factor)).toBe(0);
@@ -140,6 +140,12 @@ describe("coveringShares and freeShares (#529)", () => {
   it("frees only what the operation does not hold without a corporate action", () => {
     expect(freeOf(coveredCall(100), null)).toBe(0);
     expect(freeOf(coveredCall(100), null, [fill("stock", "buy", 200)])).toBe(200);
+  });
+
+  it("unlocks exactly the shares bought after a 10% bonus", () => {
+    expect(freeOf(coveredCall(100), "0.90909091", [fill("stock", "buy", 40, "2026-09-16")])).toBe(
+      40,
+    );
   });
 
   it("counts the covering shares on today's basis, rounded up", () => {

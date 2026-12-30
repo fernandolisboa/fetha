@@ -946,6 +946,31 @@ describe("proposeSettlement", () => {
       expect(result.value.legs[0]?.residualValue).toBe(0);
     });
 
+    it("delivers 110 units on 100 calls across a 10% bonus stored at 8 decimals (#505)", () => {
+      const view: MarketView = {
+        ...baseView,
+        optionSeries: [optionSeries("PETR4C28", "call", "14.00")],
+        corporateActions: [{ ...splitFactor(), factor: decimalString("0.90909091") }],
+      };
+      const op = operation({
+        openedAt: "2024-01-01",
+        legs: [
+          {
+            role: "call",
+            side: "buy",
+            ticker: "PETR4C28",
+            quantity: quantity(100),
+            entryPrice: decimalString("2.50"),
+          },
+        ],
+      });
+      const result = proposeSettlement({ view, operation: op }, provenanceBase);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.legs[0]?.fills[0]).toMatchObject({ quantity: quantity(110) });
+      expect(result.value.legs[0]?.residualValue).toBe(0);
+    });
+
     it("floors a factor that leaves a fractional unit and cash-settles the residue", () => {
       const view: MarketView = {
         ...baseView,
@@ -1230,6 +1255,39 @@ describe("proposeSettlement with an index option's priceFactor (#307)", () => {
     // 2 / 2 (the grouping) = 1: rebased cash = 4 000 / 2 = 2 000, the same single-contract
     // figure the earlier (ungrouped) test above asserts.
     expect(settled?.cashSettlementValue).toBe(2000);
+  });
+
+  it("pays a cash-settled leg on the whole units a 10% bonus stored at 8 decimals gives (#505)", () => {
+    const bonus: CorporateActionFactor = {
+      ticker: "IBOV",
+      exDate: "2024-01-03",
+      asOf: "2024-01-03T13:00:00.000Z",
+      factor: decimalString("0.90909091"),
+    };
+    const view: MarketView = {
+      ...baseView,
+      candles: [ibovCandle],
+      optionSeries: [{ ...ibovaSeries, settlementStyle: "cash" }],
+      corporateActions: [bonus],
+    };
+    const op = operation({
+      underlying: "IBOV",
+      openedAt: "2024-01-01",
+      legs: [
+        {
+          role: "call",
+          side: "buy",
+          ticker: "IBOVA183",
+          quantity: quantity(100),
+          entryPrice: decimalString("193.05"),
+        },
+      ],
+    });
+    const result = proposeSettlement({ view, operation: op }, provenanceBase);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const settled = result.value.legs[0];
+    expect(settled?.cashSettlementValue).toBe(220_000);
   });
 
   it("returns invalid_input, never throwing, when a factor leaves a cash-settled leg's rebased cash flow past a safe integer of centavos", () => {

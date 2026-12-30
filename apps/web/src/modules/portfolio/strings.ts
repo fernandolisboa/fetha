@@ -175,6 +175,8 @@ const en = {
     equityUnknown: "Equity could not be calculated. What is known is the cash.",
     equityExcludes:
       "Equity does not include expired holdings still to be settled or series unknown to the reference data.",
+    equityNotAdjusted: (tickers: string) =>
+      `Equity counts ${tickers} at the recorded quantity: a split, reverse split or bonus could not be applied.`,
     valuationNotes: {
       noRiskProfile: "No risk profile declared, so no limit was checked.",
       noMarketPrice: "Some positions have no market price; the figures may be incomplete.",
@@ -428,7 +430,7 @@ const en = {
       conflict: "The operation changed since the proposal; review it again.",
       has_decisions: "This operation has decisions in the journal, so it stays grouped.",
       corporate_action:
-        "A split, reverse split or bonus changed this operation's quantities, and the roll cannot close it. Record the orders in “Record fill”, with the quantities you traded. Then add the closing ones to this operation and group the opening ones into a new one. If a position is still left in this one, which is common with bonuses, confirm the remainder as “Expired worthless” at expiry.",
+        "A split, reverse split or bonus changed this operation's quantities, and the roll cannot close it. Record the orders in “Record fill”, with the quantities you traded. Then add the closing ones to this operation and group the opening ones into a new one. If a position is still left in this one, confirm the remainder as “Expired worthless” at expiry.",
       fills_unavailable: "One of these fills already belongs to an operation.",
       repeat_in_operation:
         "One of these fills is already in another operation. Take it out of there first, or uncheck it if they are two.",
@@ -729,7 +731,7 @@ const en = {
       impliedVolatility: "IV",
     },
     adjustedEntry:
-      "A split, reverse split or bonus changed this operation: entry prices are shown as recorded, quantities as of today.",
+      "A split, reverse split or bonus changed this operation: quantities and entry prices are shown as of today.",
     payoff: "At expiry",
     result: "Result",
     unrealized: "Unrealized result",
@@ -956,6 +958,8 @@ const ptBR = {
     equityUnknown: "Não foi possível calcular o patrimônio. O que se sabe é o Caixa.",
     equityExcludes:
       "O patrimônio não inclui posições vencidas ainda não liquidadas nem séries fora dos dados de referência.",
+    equityNotAdjusted: (tickers: string) =>
+      `O patrimônio conta ${tickers} pela quantidade registrada: um desdobramento, grupamento ou bonificação não pôde ser aplicado.`,
     valuationNotes: {
       noRiskProfile: "Sem perfil de risco declarado, nenhum limite foi conferido.",
       noMarketPrice:
@@ -1215,7 +1219,7 @@ const ptBR = {
       not_found: "Isto não está mais disponível; atualize a página.",
       conflict: "A operação mudou desde a proposta; revise de novo.",
       corporate_action:
-        "Um desdobramento, grupamento ou bonificação mudou as quantidades desta operação, e a rolagem não consegue fechá-la. Registre as ordens em “Registrar execução”, com as quantidades que você negociou. Depois adicione as de fechamento a esta operação e agrupe as de abertura em uma nova. Se ainda sobrar posição nesta, o que é comum em bonificações, confirme a sobra como “Venceu sem valor” no vencimento.",
+        "Um desdobramento, grupamento ou bonificação mudou as quantidades desta operação, e a rolagem não consegue fechá-la. Registre as ordens em “Registrar execução”, com as quantidades que você negociou. Depois adicione as de fechamento a esta operação e agrupe as de abertura em uma nova. Se ainda sobrar posição nesta, confirme a sobra como “Venceu sem valor” no vencimento.",
       has_decisions: "Esta operação tem decisões no diário, por isso continua agrupada.",
       fills_unavailable: "Uma dessas execuções já pertence a uma operação.",
       repeat_in_operation:
@@ -1522,7 +1526,7 @@ const ptBR = {
       impliedVolatility: "Vol. implícita",
     },
     adjustedEntry:
-      "Um desdobramento, grupamento ou bonificação mudou esta operação: os preços de entrada aparecem como foram registrados e as quantidades, como estão hoje.",
+      "Um desdobramento, grupamento ou bonificação mudou esta operação: as quantidades e os preços de entrada aparecem como estão hoje.",
     payoff: "No vencimento",
     result: "Resultado",
     unrealized: "Resultado não realizado",

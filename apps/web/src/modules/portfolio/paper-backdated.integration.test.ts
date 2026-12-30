@@ -672,6 +672,17 @@ describe("a backdated paper fill (docs/adr/0092 'Backdated fills')", () => {
       expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
     });
 
+    it("sells 110 after a 10% bonus stored at 8 decimals (#505)", async () => {
+      const { owner, paper, result } = await simulateAcross("0.90909091", 100);
+      expect(result.status).toBe("ok");
+      const ledger = new PortfolioRepository(getDb(), owner, paper);
+      expect((await ledger.listFills()).map(({ side, quantity }) => [side, quantity])).toEqual([
+        ["buy", 100],
+        ["sell", 110],
+      ]);
+      expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
+    });
+
     it("sells 50 after a 2:1 grouping", async () => {
       const { owner, paper, result } = await simulateAcross("2", 100);
       expect(result.status).toBe("ok");

@@ -55,6 +55,7 @@ async function realId(): Promise<string> {
 const { recordFillAction, groupFillsAction, confirmSettlementAction } =
   await import("./portfolio-actions");
 const { loadPortfolio } = await import("./portfolio-service");
+const { operationLegViews } = await import("./operation-legs");
 
 const createdEmails: string[] = [];
 const seededUnderlyings: string[] = [];
@@ -567,5 +568,81 @@ describe("real positions follow a split as the broker records it (#271)", () => 
     const operationValuation = loaded.operations[0]?.valuation;
     if (!operationValuation) throw new Error("expected an operation valuation");
     expect(operationValuation.pricing.legs[0]?.leg.quantity).toBe(200);
+  });
+});
+
+describe("legs on today's basis after a split stored at 8 decimals (#505)", () => {
+  async function groupAll(owner: CurrentUser) {
+    const fills = await (await realLedger(getDb(), owner)).listFills();
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: fills.map((fill) => fill.id),
+        operationId: null,
+      }),
+    ).toEqual({ status: "ok" });
+  }
+
+  async function rowAt(owner: CurrentUser, session: string) {
+    const model = await loadPortfolio(
+      getDb(),
+      owner,
+      await realPortfolio(getDb(), owner),
+      closeOf(session),
+    );
+    const [row] = model.operations;
+    if (!row) throw new Error("expected an operation");
+    return row;
+  }
+
+  const shown = (legs: readonly { quantity: number; entryPrice: string }[]) =>
+    legs.map(({ quantity, entryPrice }) => [quantity, Number(entryPrice)]);
+
+  it("gives the list and the page 300 at 10 for 100 bought at 30", async () => {
+    const market = await seedStockMarket();
+    const owner = await signIn("three-for-one-legs");
+    await recordFillAction({
+      portfolioId: await realId(),
+      ticker: market.underlying,
+      side: "buy",
+      quantity: "100",
+      price: "30,00",
+      session: market.sessions[2] ?? "",
+      costs: "0,00",
+    });
+    await recordSplit(market.underlying, market.sessions[4] ?? "", "0.33333333");
+    await groupAll(owner);
+
+    const row = await rowAt(owner, market.sessions[6] ?? "");
+
+    expect(shown(row.currentLegs)).toEqual([[300, 10]]);
+    expect(shown(operationLegViews(row))).toEqual([[300, 10]]);
+  });
+
+  it("does the same for an operation awaiting settlement, which has no valuation", async () => {
+    const market = await seedOptionMarket();
+    const owner = await signIn("three-for-one-pending");
+    for (const [ticker, side, price] of [
+      [market.underlying, "buy", "30,00"],
+      [market.call, "sell", "1,50"],
+    ] as const) {
+      await recordFillAction({
+        portfolioId: await realId(),
+        ticker,
+        side,
+        quantity: "100",
+        price,
+        session: market.sessions[2] ?? "",
+        costs: "0,00",
+      });
+    }
+    await recordSplit(market.underlying, market.sessions[4] ?? "", "0.33333333");
+    await groupAll(owner);
+
+    const row = await rowAt(owner, market.sessions[8] ?? "");
+
+    expect(row).toMatchObject({ pendingSettlement: true, valuation: null });
+    expect(row.currentLegs.map((leg) => leg.quantity)).toEqual([300, 300]);
+    expect(operationLegViews(row).map((leg) => leg.quantity)).toEqual([300, 300]);
   });
 });
