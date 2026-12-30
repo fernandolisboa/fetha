@@ -75,14 +75,14 @@ describe("the cost of a settlement leg", () => {
     expect(html).toContain("digite 0,00");
     const costs = input(html, "settlement-PETRA30-costs");
     expect(costs).not.toContain('placeholder="');
-    expect(costs).not.toContain("aria-invalid");
+    expect(costs).not.toContain('aria-invalid="');
     expect(costs).toContain('aria-describedby="settlement-costs-hint"');
   });
 
   it("is marked only where it is blank once the settlement was refused for it", () => {
     const html = render({ costsMissing: true });
     expect(input(html, "settlement-PETRA30-costs")).toContain('aria-invalid="true"');
-    expect(input(html, "settlement-PETRA32-costs")).not.toContain("aria-invalid");
+    expect(input(html, "settlement-PETRA32-costs")).not.toContain('aria-invalid="');
   });
 
   it("follows the default model on paper and is not asked for when every leg expires worthless", () => {
