@@ -22,7 +22,7 @@ import { formatPriceBRL } from "@/lib/format/brl";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { parsePtBrDecimal } from "@/lib/format/parse-decimal";
-import { formatSignedPercent } from "@/lib/format/percent";
+import { formatSignedPercentColumn } from "@/lib/format/percent";
 
 import { t } from "../strings";
 import {
@@ -110,7 +110,7 @@ function SeriesRowContent({ row }: { row: SeriesRow }) {
       )
     : null;
   const distanceText =
-    distance === null ? "—" : formatSignedPercent(decimalStringSchema.parse(distance));
+    distance === null ? "—" : formatSignedPercentColumn(decimalStringSchema.parse(distance));
   const moneynessText = moneyness === null ? "—" : strings.moneyness[moneyness];
   const secondLine = [
     distance === null ? null : distanceText,
@@ -338,7 +338,7 @@ export function SeriesPicker({
           </div>
 
           <CommandStatus>{strings.shown(rows.length, withUntraded.length)}</CommandStatus>
-          <CommandList className="max-h-none min-h-0 flex-1 p-1">
+          <CommandList label={strings.searchLabel} className="max-h-none min-h-0 flex-1 p-1">
             <CommandEmpty>{options.length === 0 ? strings.emptyChain : strings.empty}</CommandEmpty>
             {groupByExpiry(rows).map((group) => (
               <CommandGroup

@@ -1,4 +1,4 @@
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 
 import { t } from "../strings";
 import { SPARKLINE_HEIGHT, SPARKLINE_WIDTH, type Sparkline } from "../sparkline";
@@ -49,7 +49,7 @@ export function WatchlistSparkline({
         />
       </svg>
       <span className="font-mono whitespace-nowrap tabular-nums" style={{ color }}>
-        {formatPercent(sparkline.changeFraction)}
+        {formatPercentColumn(sparkline.changeFraction)}
       </span>
     </div>
   );

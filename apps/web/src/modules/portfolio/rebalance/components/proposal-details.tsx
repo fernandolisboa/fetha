@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 
 import { tradeTicker } from "../display";
@@ -85,26 +85,26 @@ export function ProposalDetails({
                 {line.ticker}
               </TableCell>
               <TableCell data-label={columns.target} className={numeric}>
-                {formatPercent(line.targetWeight)}
+                {formatPercentColumn(line.targetWeight)}
               </TableCell>
               <TableCell data-label={columns.before} className={numeric}>
-                {formatPercent(line.weightBefore)}
+                {formatPercentColumn(line.weightBefore)}
               </TableCell>
               <TableCell data-label={columns.after} className={numeric}>
-                {formatPercent(line.weightAfter)}
+                {formatPercentColumn(line.weightAfter)}
               </TableCell>
             </TableRow>
           ))}
           <TableRow>
             <TableCell data-stack="title">{t.detail.cash}</TableCell>
             <TableCell data-label={columns.target} className={numeric}>
-              {formatPercent(proposal.cash.targetWeight)}
+              {formatPercentColumn(proposal.cash.targetWeight)}
             </TableCell>
             <TableCell data-label={columns.before} className={numeric}>
-              {formatPercent(proposal.cash.weightBefore)}
+              {formatPercentColumn(proposal.cash.weightBefore)}
             </TableCell>
             <TableCell data-label={columns.after} className={numeric}>
-              {formatPercent(proposal.cash.weightAfter)}
+              {formatPercentColumn(proposal.cash.weightAfter)}
             </TableCell>
           </TableRow>
         </TableBody>

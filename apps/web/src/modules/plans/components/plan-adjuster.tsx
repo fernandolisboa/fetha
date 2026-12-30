@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { SessionDate, Ticker } from "@fetha/contracts";
 import type { OperationPricing } from "@fetha/engine";
+import { TriangleAlert } from "lucide-react";
 
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import type { OperationChatButton } from "@/components/operation-chat-button";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { exitText } from "@/modules/recipes/client";
 import {
+  maxLossFigure,
   PayoffChart,
   payoffChartTitle,
   RiskNotice,
@@ -21,9 +23,11 @@ import { Panel } from "@/modules/shell/client";
 
 import {
   adjustPlanAction,
+  buildPlanAction,
   type BuildPlanActionInput,
   type BuildPlanOutcome,
   type PlanActionError,
+  type PlanOk,
 } from "../actions";
 import type { PlanChainEntry } from "../chain-view";
 import {
@@ -38,6 +42,7 @@ import {
 import { LatestRequestWins } from "../latest-wins";
 import { diffPlans, type PlanDiffLeg, type PlanSnapshot } from "../plan-diff";
 import { stepLots } from "../lot-step";
+import { planChange, type PlanChangeNotice } from "../plan-change";
 import { previewPlan } from "../preview-plan";
 import {
   currentStrikeOfRank,
@@ -50,19 +55,18 @@ import { t } from "../strings";
 import { optionLegsOf } from "../template-legs";
 import { PlanOrdersTable } from "./plan-orders-table";
 import { riskUsedText, StatBlock } from "./plan-parts";
+import { PlanSummary } from "./plan-summary";
 import { SavePlanButton } from "./save-plan-button";
 
-type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
-
-function legsOf(plan: Ok["plan"]): PlanDiffLeg[] {
+function legsOf(plan: PlanOk["plan"]): PlanDiffLeg[] {
   return plan.legs.map(({ leg }) => ({ role: leg.role, side: leg.side, ticker: leg.ticker }));
 }
 
-function snapshotOf(plan: Ok["plan"]): PlanSnapshot {
+function snapshotOf(plan: PlanOk["plan"]): PlanSnapshot {
   return { lots: plan.lots, legs: legsOf(plan) };
 }
 
-function expiryOf(outcome: Ok): SessionDate | null {
+function expiryOf(outcome: PlanOk): SessionDate | null {
   const first = Object.values(outcome.seriesByTicker)[0];
   return first?.expiry ?? null;
 }
@@ -92,21 +96,29 @@ const sideLabel = { buy: t.screen.orders.buy, sell: t.screen.orders.sell } as co
 // a slow reply from an earlier edit can never overwrite a newer one. Every leg is identified by
 // its own position in `plan.legs`, which always mirrors `outcome.structure.legs`' own template
 // order: never by role+side, which collides for two legs sharing both (a butterfly's own wings).
+// A plan on screen belongs to one session (ADR-0079): `latest` and every reply are only compared
+// with it, and only the user's "rebuild" replaces it.
 export function PlanAdjuster({
-  outcome,
-  riskLimitCentavos,
+  opened,
+  latest,
   input,
   ChatButton,
-  children,
 }: {
-  outcome: Ok;
-  riskLimitCentavos: number;
+  opened: PlanOk;
+  latest: BuildPlanOutcome;
   input: BuildPlanActionInput;
   ChatButton?: OperationChatButton;
-  children?: ReactNode;
 }) {
-  const [original] = useState<Ok>(outcome);
-  const [current, setCurrent] = useState<Ok>(outcome);
+  const [original, setOriginal] = useState<PlanOk>(opened);
+  const [current, setCurrent] = useState<PlanOk>(opened);
+  const [change, setChange] = useState<PlanChangeNotice | null>(null);
+  const [seenLatest, setSeenLatest] = useState(latest);
+  const [rebuilding, setRebuilding] = useState(false);
+  const [rebuildError, setRebuildError] = useState<string | null>(null);
+  const [strikeInFlight, setStrikeInFlight] = useState<{
+    strikeRank: number;
+    value: number;
+  } | null>(null);
   const [previewPricing, setPreviewPricing] = useState<OperationPricing | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<PlanActionError | null>(null);
@@ -114,6 +126,23 @@ export function PlanAdjuster({
   const [expiryRemapFailed, setExpiryRemapFailed] = useState(false);
   const commitSequencer = useRef(new LatestRequestWins());
   const previewSequencer = useRef(new LatestRequestWins());
+
+  // A known newer close is never downgraded to a mere change.
+  function announce(notice: PlanChangeNotice | null) {
+    if (!notice) return;
+    setChange((known) => (notice.kind === "changed" ? (known ?? notice) : notice));
+  }
+
+  if (latest !== seenLatest) {
+    setSeenLatest(latest);
+    // A rebuilt plan supersedes the notice; a refusal at the same close says nothing, since the
+    // plan stays and saving re-checks it.
+    if (latest.status === "ok") setChange(planChange(original, latest));
+    else announce(planChange(original, latest));
+  }
+
+  // The server would answer an edit from another session than the one on screen.
+  const locked = change?.kind === "new_close" || rebuilding;
 
   const chain = current.chain;
   const expiry = expiryOf(current);
@@ -149,15 +178,19 @@ export function PlanAdjuster({
       });
       if (!commitSequencer.current.isCurrent(requestId)) return;
       clearPreview();
-      if (next.status === "ok") {
+      // An edit's own fingerprint is new by design: only another session makes it news.
+      const accepted = next.status === "ok" && next.session === current.session;
+      const notice = accepted ? null : planChange(current, next);
+      announce(notice);
+      if (next.status === "error") {
+        if (notice?.kind !== "new_close") setError(next.error);
+      } else if (accepted) {
         // `adjustPlanAction` never re-ships the market view (it cannot change within one
         // session); the client keeps the copy it already has.
         setCurrent({
           ...next,
           preview: { ...next.preview, marketView: current.preview.marketView },
         });
-      } else {
-        setError(next.error);
       }
     } catch {
       if (commitSequencer.current.isCurrent(requestId)) {
@@ -172,6 +205,7 @@ export function PlanAdjuster({
   function clearPreview() {
     previewSequencer.current.issue();
     setPreviewPricing(null);
+    setStrikeInFlight(null);
   }
 
   function preview(nextLegs: PlanDiffLeg[], lots: number) {
@@ -194,6 +228,7 @@ export function PlanAdjuster({
     const nextLegs = nextLegsForRankStrike(rankEditContext, rank, strikeValue);
     if (!nextLegs) return;
     preview(nextLegs, current.plan.lots);
+    setStrikeInFlight({ strikeRank: rank.strikeRank, value: strikeValue });
     void commit(nextLegs, current.plan.lots);
   }
 
@@ -206,7 +241,7 @@ export function PlanAdjuster({
   }
 
   function onRankStep(rank: RankGroup, candidates: readonly PlanChainEntry[], direction: 1 | -1) {
-    if (pending) return;
+    if (pending || locked) return;
     const currentValue = currentStrikeOfRank(rankEditContext, rank);
     if (currentValue === null) return;
     const nextValue = stepStrikeValue(candidates, currentValue, direction);
@@ -243,15 +278,45 @@ export function PlanAdjuster({
     void commit([...remapped], current.plan.lots);
   }
 
-  function onReset() {
-    setCurrent(original);
-    setPreviewPricing(null);
+  function clearErrors() {
     setError(null);
     setAdjustFailed(false);
     setExpiryRemapFailed(false);
   }
 
+  function onReset() {
+    setCurrent(original);
+    setPreviewPricing(null);
+    clearErrors();
+  }
+
+  async function rebuild() {
+    setRebuilding(true);
+    setRebuildError(null);
+    try {
+      const next = await buildPlanAction(input);
+      if (next.status === "ok") {
+        commitSequencer.current.issue();
+        clearPreview();
+        clearErrors();
+        setPending(false);
+        setChange(null);
+        setOriginal(next);
+        setCurrent(next);
+      } else {
+        announce(planChange(original, next));
+        setRebuildError(t.screen.errors[next.error]);
+      }
+    } catch {
+      setRebuildError(t.screen.change.rebuildFailed);
+    } finally {
+      setRebuilding(false);
+    }
+  }
+
   const plan = current.plan;
+  const loss = maxLossFigure(plan.maxLossCentavos);
+  const riskUsed = riskUsedText(plan.maxLossCentavos, current.riskLimitCentavos);
 
   // One strike bound per rank (not per leg): a handle or a ← → button may never cross, or land
   // on, the current strike of the rank immediately below or above this one.
@@ -288,6 +353,11 @@ export function PlanAdjuster({
     );
     const allValues = allStrikesForRank(chain, rights, expiry);
     if (allValues.length === 0) return [];
+    // The handle stays where it was released until the reply; the plan's numbers do not move.
+    const shownValue =
+      strikeInFlight?.strikeRank === rank.strikeRank ? strikeInFlight.value : currentValue;
+    const shownStrike =
+      tradedStrikes.find((entry) => Number(entry.strike) === shownValue)?.strike ?? series.strike;
     const label = rank.legIndices
       .flatMap((templateIndex) => {
         const fullIndex = optionFullIndices[templateIndex];
@@ -299,8 +369,8 @@ export function PlanAdjuster({
       {
         key: `rank-${String(rank.strikeRank)}`,
         ariaLabel: label,
-        valueText: formatPriceBRL(series.strike),
-        value: currentValue,
+        valueText: formatPriceBRL(shownStrike),
+        value: shownValue,
         min: allValues[0] ?? currentValue,
         max: allValues.at(-1) ?? currentValue,
         // Dimmed when either untraded for one of the rank's own rights or outside this rank's
@@ -309,7 +379,10 @@ export function PlanAdjuster({
           value,
           traded: tradedStrikes.some((entry) => Number(entry.strike) === value),
         })),
+        disabled: locked,
+        // A drag under way when the lock arrives ends without previewing or committing.
         onPreview: (nextValue) => {
+          if (pending || locked) return;
           if (nextValue === currentValue) {
             clearPreview();
             return;
@@ -317,6 +390,10 @@ export function PlanAdjuster({
           previewRankChange(rank, nextValue);
         },
         onCommit: (nextValue) => {
+          if (locked) {
+            clearPreview();
+            return;
+          }
           if (pending) return;
           if (nextValue === currentValue) {
             clearPreview();
@@ -327,7 +404,9 @@ export function PlanAdjuster({
         onStep: (direction) => {
           onRankStep(rank, tradedStrikes, direction);
         },
-        onAbort: clearPreview,
+        onAbort: () => {
+          if (locked || !pending) clearPreview();
+        },
       },
     ];
   });
@@ -337,19 +416,50 @@ export function PlanAdjuster({
 
   return (
     <div className="@container flex flex-col gap-[14px]">
+      <div role="status" className="empty:hidden">
+        {change && (
+          <div
+            className="flex flex-col items-start gap-2 rounded-[var(--radius)] border p-4"
+            style={{ borderColor: "var(--warning)" }}
+          >
+            <div className="flex items-start gap-2">
+              <TriangleAlert
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                style={{ color: "var(--warning)" }}
+              />
+              <p className="max-w-[72ch] text-[13px] text-pretty">
+                {change.kind === "new_close"
+                  ? t.screen.change.newClose(
+                      formatSessionDate(change.session),
+                      formatSessionDate(current.session),
+                    )
+                  : t.screen.change.changed}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={rebuilding}
+              onClick={() => void rebuild()}
+            >
+              {t.screen.change.rebuild}
+            </Button>
+            {rebuildError && <ErrorNotice>{rebuildError}</ErrorNotice>}
+          </div>
+        )}
+      </div>
       {plan.limitBreaches.length > 0 && <RiskNotice breaches={plan.limitBreaches} />}
-      {children}
+      <PlanSummary
+        summary={plan.summary}
+        structureName={current.structure.name}
+        lessonHref={current.lessonHref}
+      />
 
       <Panel title={t.screen.numbers.title}>
         <div className="grid grid-cols-2 gap-4 @min-[48rem]:grid-cols-5">
-          <StatBlock
-            label={t.screen.numbers.maxLoss}
-            value={
-              plan.maxLossCentavos === "unbounded"
-                ? t.screen.numbers.unbounded
-                : formatBRL(plan.maxLossCentavos)
-            }
-          />
+          <StatBlock label={t.screen.numbers.maxLoss} value={loss.text} valueColor={loss.color} />
           <StatBlock
             label={t.screen.numbers.maxGain}
             value={
@@ -373,7 +483,8 @@ export function PlanAdjuster({
           <div className="col-span-2 @min-[48rem]:col-span-1">
             <StatBlock
               label={t.screen.numbers.riskUsed}
-              value={riskUsedText(plan.maxLossCentavos, riskLimitCentavos)}
+              value={riskUsed.text}
+              valueColor={riskUsed.color}
             />
           </div>
         </div>
@@ -407,7 +518,7 @@ export function PlanAdjuster({
               onClick={() => {
                 onLotsStep(-1);
               }}
-              disabled={pending}
+              disabled={pending || locked}
             >
               −
             </Button>
@@ -420,7 +531,7 @@ export function PlanAdjuster({
               onClick={() => {
                 onLotsStep(1);
               }}
-              disabled={pending}
+              disabled={pending || locked}
             >
               +
             </Button>
@@ -438,7 +549,7 @@ export function PlanAdjuster({
                     type="button"
                     variant={option === expiry ? "secondary" : "outline"}
                     size="sm"
-                    disabled={pending}
+                    disabled={pending || locked}
                     onClick={() => {
                       onExpirySelect(option);
                     }}
@@ -495,7 +606,7 @@ export function PlanAdjuster({
                       variant="outline"
                       size="icon-sm"
                       aria-label={t.adjust.decreaseStrike}
-                      disabled={pending || index <= 0}
+                      disabled={pending || locked || index <= 0}
                       onClick={() => {
                         onRankStep(rank, strikes, -1);
                       }}
@@ -507,7 +618,7 @@ export function PlanAdjuster({
                       variant="outline"
                       size="icon-sm"
                       aria-label={t.adjust.increaseStrike}
-                      disabled={pending || index === -1 || index >= strikes.length - 1}
+                      disabled={pending || locked || index === -1 || index >= strikes.length - 1}
                       onClick={() => {
                         onRankStep(rank, strikes, 1);
                       }}
@@ -558,7 +669,7 @@ export function PlanAdjuster({
                 size="sm"
                 className="self-start"
                 onClick={onReset}
-                disabled={pending}
+                disabled={pending || rebuilding}
               >
                 {t.adjust.reset}
               </Button>
@@ -599,7 +710,11 @@ export function PlanAdjuster({
       <SavePlanButton
         input={input}
         fingerprint={current.fingerprint}
-        repricing={pending}
+        repricing={pending || rebuilding}
+        newerClose={change?.kind === "new_close"}
+        onRefused={(refusal) => {
+          announce(planChange(original, refusal));
+        }}
         adjustment={
           changes.length > 0 ? { legs: toAdjustmentLegs(legs), lots: plan.lots } : undefined
         }

@@ -68,6 +68,7 @@ function errorLabel(error: RollActionError, ticker?: string): string {
     case "not_a_session":
     case "not_paper_session":
     case "rate_limited":
+    case "costs_required":
       return errors[error];
   }
 }
@@ -76,11 +77,13 @@ export function OrdersList({
   title,
   orders,
   edits,
+  costsMissing = false,
   onChange,
 }: {
   title: string;
   orders: readonly RollOrder[];
   edits: Record<string, OrderEdit>;
+  costsMissing?: boolean;
   onChange: (key: string, patch: Partial<OrderEdit>) => void;
 }) {
   if (orders.length === 0) return null;
@@ -91,6 +94,7 @@ export function OrdersList({
         {orders.map((order) => {
           const key = keyOf(order);
           const edit = edits[key];
+          const id = `roll-${order.action}-${order.ticker}`;
           return (
             <div key={key} className="flex flex-col gap-2 py-2">
               <span className="text-[13px]">
@@ -101,25 +105,33 @@ export function OrdersList({
                 <span className="font-mono uppercase">{order.ticker}</span>
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <Input
-                  aria-label={`${labels.price} ${order.ticker}`}
-                  value={edit?.price ?? ""}
-                  inputMode="decimal"
-                  className="font-mono tabular-nums"
-                  onChange={(event) => {
-                    onChange(key, { price: event.target.value });
-                  }}
-                />
-                <Input
-                  aria-label={`${labels.costs} ${order.ticker}`}
-                  value={edit?.costs ?? ""}
-                  placeholder="0,00"
-                  inputMode="decimal"
-                  className="font-mono tabular-nums"
-                  onChange={(event) => {
-                    onChange(key, { costs: event.target.value });
-                  }}
-                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={`${id}-price`}>{labels.price}</Label>
+                  <Input
+                    id={`${id}-price`}
+                    aria-label={`${labels.price} ${order.ticker}`}
+                    value={edit?.price ?? ""}
+                    inputMode="decimal"
+                    className="font-mono tabular-nums"
+                    onChange={(event) => {
+                      onChange(key, { price: event.target.value });
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={`${id}-costs`}>{labels.costs}</Label>
+                  <Input
+                    id={`${id}-costs`}
+                    aria-label={`${labels.costs} ${order.ticker}`}
+                    aria-invalid={(costsMissing && !edit?.costs.trim()) || undefined}
+                    value={edit?.costs ?? ""}
+                    inputMode="decimal"
+                    className="font-mono tabular-nums"
+                    onChange={(event) => {
+                      onChange(key, { costs: event.target.value });
+                    }}
+                  />
+                </div>
               </div>
               {order.stale && (
                 <p className="text-[11px]" style={{ color: "var(--warning)" }}>
@@ -158,6 +170,7 @@ export function RollDialog({
   underlying,
   today,
   defaultSession,
+  paper,
   paperSession = null,
 }: {
   portfolioId: string;
@@ -165,6 +178,7 @@ export function RollDialog({
   underlying: string;
   today: string;
   defaultSession: string;
+  paper: boolean;
   // A paper portfolio's roll books on its one paper session (docs/adr/0085 "Paper fills").
   paperSession?: string | null;
 }) {
@@ -177,6 +191,7 @@ export function RollDialog({
   const [chosenSession, setSession] = useState(defaultSession);
   const session = paperSession ?? chosenSession;
   const [error, setError] = useState<string | null>(null);
+  const [costsMissing, setCostsMissing] = useState(false);
 
   function updateOrder(key: string, patch: Partial<OrderEdit>) {
     setEdits((current) => ({
@@ -188,6 +203,7 @@ export function RollDialog({
   function load() {
     setLoading(true);
     setError(null);
+    setCostsMissing(false);
     setProposal(null);
     startTransition(() => {
       buildRollProposalAction({ portfolioId, operationId })
@@ -211,6 +227,7 @@ export function RollDialog({
     if (!proposal) return;
     setPending(true);
     setError(null);
+    setCostsMissing(false);
     const toInput = (order: RollOrder) => ({
       ticker: order.ticker,
       side: order.side,
@@ -233,6 +250,7 @@ export function RollDialog({
             router.refresh();
           } else {
             setError(errorLabel(result.error));
+            setCostsMissing(result.error === "costs_required");
             if (result.error === "not_paper_session") router.refresh();
           }
         })
@@ -299,14 +317,19 @@ export function RollDialog({
               title={labels.toClose}
               orders={proposal.orders.filter((order) => order.action === "close")}
               edits={edits}
+              costsMissing={costsMissing}
               onChange={updateOrder}
             />
             <OrdersList
               title={labels.toOpen}
               orders={proposal.orders.filter((order) => order.action === "open")}
               edits={edits}
+              costsMissing={costsMissing}
               onChange={updateOrder}
             />
+            <p className="text-muted-foreground text-[12px]">
+              {paper ? labels.paperCostsHint : labels.costsHint}
+            </p>
             <div
               className="flex items-baseline justify-between border-t pt-2 text-[13px]"
               style={{ borderColor: "var(--line-soft)" }}

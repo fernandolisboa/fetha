@@ -19,4 +19,9 @@ describe("parsePriceInput", () => {
   it("accepts zero only when asked to", () => {
     expect(parsePriceInput("0,00", { allowZero: true })).toBe("0");
   });
+
+  it("refuses a price past the 12 integer digits the column stores", () => {
+    expect(parsePriceInput("999.999.999.999,999999")).toBe("999999999999.999999");
+    expect(parsePriceInput("1.000.000.000.000")).toBeNull();
+  });
 });

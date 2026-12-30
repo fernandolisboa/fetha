@@ -33,8 +33,8 @@ test("rank companies on the fundamentals tab, switch the ranking and open a comp
   const table = ranking("Magic Formula");
   const petr = table.getByRole("row", { name: new RegExp(TICKER) });
   await expect(petr).toContainText("PETROLEO BRASILEIRO");
-  await expect(petr).toContainText("18%");
-  await expect(petr).toContainText("22%");
+  await expect(petr).toContainText("18,00%");
+  await expect(petr).toContainText("22,00%");
   await expect(firstTicker("Magic Formula")).toHaveText(TICKER);
   await expect(
     table.getByRole("row", { name: /FTHA3/ }).getByRole("button", { name: /Ressalvas/ }),
@@ -53,5 +53,5 @@ test("rank companies on the fundamentals tab, switch the ranking and open a comp
   await ranking("Valor").getByRole("link", { name: TICKER, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/ativos/${TICKER}$`));
   await expect(page.getByRole("heading", { name: "Fundamentos", exact: true })).toBeVisible();
-  await expect(page.getByTestId("fundamentals-headline")).toContainText("18%");
+  await expect(page.getByTestId("fundamentals-headline")).toContainText("18,00%");
 });

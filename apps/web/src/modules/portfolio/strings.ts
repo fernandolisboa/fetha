@@ -94,6 +94,7 @@ const en = {
       maxGain: "Max gain",
       breakEvens: "Break-evens",
       unbounded: "Unbounded",
+      unboundedLoss: "Unbounded",
     },
     greeksPanel: {
       title: "Greeks",
@@ -246,7 +247,7 @@ const en = {
       closedButStillOpen:
         "A corporate action recorded after the close changed this operation's quantities: by the recorded fills, a position is still open.",
       corporateActionNotNormalized:
-        "A split or reverse split affects this underlying, but the fill quantities could not be rebased to whole shares; figures below are shown as recorded.",
+        "A split, reverse split or bonus affects this underlying, but the fill quantities could not be rebased to whole shares; figures below are shown as recorded.",
     },
     fills: {
       title: "Fills",
@@ -371,6 +372,7 @@ const en = {
         `Rolling would put two legs on the same series (${ticker}).`,
       strike_width_changed: "Rolling would change the strike width between the legs.",
       unpriceable: "Could not price the roll with the current data.",
+      costs_required: "The costs of one or more orders are missing. If there were none, type 0.",
       unpriced: "No reference close to start from for this instrument.",
       not_paper_session:
         "A simulated portfolio only takes fills on today's session once it has opened, otherwise on the latest closed session. Refresh the page and try again.",
@@ -392,7 +394,9 @@ const en = {
       netBeforeCosts: "Before costs",
       session: "Execution date",
       price: "Price",
-      costs: "Costs",
+      costs: "Costs (R$)",
+      costsHint: "Enter the costs of each order; type 0 if there were none.",
+      paperCostsHint: "Blank costs follow the default cost model.",
       confirm: "Record roll",
       building: "Building the roll proposal…",
       recorded: "Roll recorded.",
@@ -585,6 +589,42 @@ const en = {
     },
   },
   retroactive: "Backdated",
+  correction: {
+    reopen: "Reopen",
+    correct: "Correct fills",
+    reopenTitle: "Reopen operation",
+    correctTitle: "Correct fills",
+    description: "Change what was recorded wrong. Nothing is saved until you confirm.",
+    fillLabel: (field: string, ticker: string, date: string, position: number) =>
+      `${field} ${ticker} ${date}, fill ${String(position)}`,
+    takeOut: "Take out of the operation",
+    willBeUndone: "will be undone",
+    check: "Check changes",
+    changes: "What will change",
+    edited: "Corrected fills",
+    status: "Status",
+    result: "Realized result",
+    cash: "Cash change",
+    settlementUndone: "The settlement is undone and must be confirmed again.",
+    takenOut: "Fills taken out go back to the list, without an operation.",
+    rollSource: "This operation was closed by a roll: the next operation does not change.",
+    importedEdited:
+      "You changed an imported fill. Importing the same file again does not bring the old value back.",
+    scores:
+      "If decisions on this operation already have a score, it is recalculated on the next nightly run.",
+    positionLeft: "Position left open:",
+    back: "Back",
+    confirmReopenAndCorrect: "Reopen and correct",
+    confirmReopen: "Reopen",
+    confirmCorrect: "Correct",
+    errors: {
+      conflict: "The operation changed; check again.",
+      no_changes: "Nothing would change: edit a fill first.",
+      roll_source_open:
+        "With these quantities the operation closed by the roll would hold a position again. Make buys and sells cancel out.",
+      empty: "The operation has to keep at least one fill.",
+    },
+  },
   operationPage: {
     opened: (date: string) => `opened on ${date}`,
     expires: (date: string) => `expires on ${date}`,
@@ -745,6 +785,7 @@ const ptBR = {
       maxGain: "Ganho máximo",
       breakEvens: "Pontos de equilíbrio",
       unbounded: "Ilimitado",
+      unboundedLoss: "Ilimitada",
     },
     greeksPanel: {
       title: "Gregas",
@@ -898,7 +939,7 @@ const ptBR = {
       closedButStillOpen:
         "Um evento societário registrado depois do encerramento mudou as quantidades desta operação: pelas execuções registradas, ainda há posição aberta.",
       corporateActionNotNormalized:
-        "Houve um desdobramento ou grupamento neste ativo-objeto, mas as quantidades das execuções não puderam ser ajustadas para um número inteiro de ações; os valores abaixo aparecem como foram registrados.",
+        "Houve um desdobramento, grupamento ou bonificação neste ativo-objeto, mas as quantidades das execuções não puderam ser ajustadas para um número inteiro de ações; os valores abaixo aparecem como foram registrados.",
     },
     fills: {
       title: "Execuções",
@@ -1025,6 +1066,7 @@ const ptBR = {
         `A rolagem colocaria duas pernas na mesma série (${ticker}).`,
       strike_width_changed: "A rolagem mudaria a distância entre os strikes das pernas.",
       unpriceable: "Não foi possível precificar a rolagem com os dados atuais.",
+      costs_required: "Faltam os custos de uma ou mais ordens. Se não houve, digite 0,00.",
       unpriced: "Não há fechamento de referência para este ativo.",
       not_paper_session:
         "Uma carteira simulada só aceita execuções no pregão de hoje, depois que ele abre; antes disso, no último pregão fechado. Atualize a página e tente de novo.",
@@ -1047,7 +1089,9 @@ const ptBR = {
       netBeforeCosts: "Antes de custos",
       session: "Data de execução",
       price: "Preço",
-      costs: "Custos",
+      costs: "Custos (R$)",
+      costsHint: "Informe os custos de cada ordem; se não houve, digite 0,00.",
+      paperCostsHint: "Custos em branco seguem o modelo de custos padrão.",
       confirm: "Registrar rolagem",
       building: "Montando a proposta de rolagem…",
       recorded: "Rolagem registrada.",
@@ -1244,6 +1288,42 @@ const ptBR = {
     },
   },
   retroactive: "Retroativa",
+  correction: {
+    reopen: "Reabrir",
+    correct: "Corrigir execuções",
+    reopenTitle: "Reabrir operação",
+    correctTitle: "Corrigir execuções",
+    description: "Corrija o que foi registrado errado. Nada é salvo antes da sua confirmação.",
+    fillLabel: (field: string, ticker: string, date: string, position: number) =>
+      `${field} ${ticker} ${date}, execução ${String(position)}`,
+    takeOut: "Tirar da operação",
+    willBeUndone: "será desfeita",
+    check: "Conferir mudanças",
+    changes: "O que vai mudar",
+    edited: "Execuções corrigidas",
+    status: "Situação",
+    result: "Resultado realizado",
+    cash: "Efeito no caixa",
+    settlementUndone: "A liquidação será desfeita, e você terá de confirmá-la de novo.",
+    takenOut: "As execuções retiradas voltam para a lista, fora de qualquer operação.",
+    rollSource: "Esta operação foi encerrada por uma rolagem. A operação seguinte não muda.",
+    importedEdited:
+      "Você alterou uma execução importada. Importar o mesmo arquivo de novo não traz o valor antigo de volta.",
+    scores:
+      "Se alguma decisão sobre esta operação já tiver nota, ela será recalculada na próxima coleta.",
+    positionLeft: "Fica em aberto:",
+    back: "Voltar",
+    confirmReopenAndCorrect: "Reabrir e corrigir",
+    confirmReopen: "Reabrir",
+    confirmCorrect: "Corrigir",
+    errors: {
+      conflict: "A operação mudou. Confira as mudanças de novo.",
+      no_changes: "Nada muda. Altere alguma execução.",
+      roll_source_open:
+        "Com essas quantidades, a operação encerrada pela rolagem voltaria a ter posição. As compras e as vendas precisam se igualar.",
+      empty: "A operação precisa ficar com pelo menos uma execução.",
+    },
+  },
   operationPage: {
     opened: (date: string) => `aberta em ${date}`,
     expires: (date: string) => `vence em ${date}`,

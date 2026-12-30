@@ -189,7 +189,7 @@ export async function SuggestionList({
             onPage
               ? undefined
               : compact
-                ? "border-border overflow-hidden rounded-[var(--radius)] border"
+                ? "border-border col-span-full overflow-hidden rounded-[var(--radius)] border"
                 : "border-border rounded-[var(--radius)] border p-3"
           }
         >
@@ -221,7 +221,7 @@ function StructureOverflow({
   cardById: Map<string, ReactNode>;
 }) {
   return (
-    <Collapsible className="flex flex-col gap-3">
+    <Collapsible className="col-span-full flex flex-col gap-3">
       <CollapsibleTrigger
         className={buttonVariants({
           variant: "outline",

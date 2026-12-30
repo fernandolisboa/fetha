@@ -182,3 +182,58 @@ test("an open operation shows its payoff at expiry against the entry prices", as
   );
   expect(sideways).toBe(0);
 });
+
+test("reopens a closed operation and corrects a price typed wrong", async ({
+  page,
+  baseURL,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  await registerAndSignIn(page, request, baseURL, e2eSecret ?? "");
+  const lookup = await page.request.get("/api/e2e/expired-series", {
+    headers: { "x-e2e-secret": e2eSecret ?? "" },
+  });
+  expect(lookup.ok()).toBe(true);
+  const series = (await lookup.json()) as ExpiredSeries;
+  await page.goto("/carteira");
+
+  for (const [side, price] of [
+    ["Compra", "30,00"],
+    ["Venda", "35,00"],
+  ] as const) {
+    await page.getByRole("button", { name: "Registrar execução" }).click();
+    const record = page.getByRole("dialog");
+    await record.getByLabel("Ativo").fill("PETR4");
+    await record.getByRole("combobox", { name: "Lado" }).click();
+    await page.getByRole("option", { name: side }).click();
+    await record.getByLabel("Quantidade").fill("100");
+    await record.getByLabel("Preço").fill(price);
+    await record.getByLabel("Data").fill(series.session);
+    await record.getByRole("button", { name: "Registrar execução" }).click();
+    await expect(record).not.toBeVisible();
+  }
+
+  const selections = page.getByRole("checkbox", { name: /^Selecionar execução PETR4/ });
+  await selections.nth(0).check();
+  await selections.nth(1).check();
+  await page.getByRole("button", { name: "Agrupar em nova operação" }).click();
+  await page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Operações", exact: true }) })
+    .getByRole("link", { name: "PETR4", exact: true })
+    .click({ timeout: 30_000 });
+
+  const result = page.getByRole("main").getByTestId("operation-result");
+  await expect(result).toContainText(/R\$\s500,00/);
+
+  await page.getByRole("button", { name: "Reabrir", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Reabrir operação" });
+  await dialog.getByRole("textbox", { name: /^Preço PETR4 .* execução 1$/ }).fill("31,00");
+  await dialog.getByRole("button", { name: "Conferir mudanças" }).click();
+  await expect(dialog).toContainText("O que vai mudar");
+  await expect(dialog).toContainText(/R\$\s400,00/);
+  await dialog.getByRole("button", { name: "Reabrir e corrigir" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(result).toContainText(/R\$\s400,00/);
+});

@@ -1,4 +1,4 @@
-import type { APIRequestContext, Locator, Page, Route } from "@playwright/test";
+import type { APIRequestContext, Locator, Page, Request, Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 // `/sign-up/email` and `/sign-in/email` each get their own rate-limit
@@ -310,4 +310,22 @@ export async function openMagicLink(page: Page, link: string): Promise<void> {
 // Server actions are POSTs to the page's own URL carrying a `next-action` header.
 export function isServerAction(route: Route): boolean {
   return route.request().method() === "POST" && "next-action" in route.request().headers();
+}
+
+export function isRouterRefresh(request: Request, url: RegExp): boolean {
+  const headers = request.headers();
+  return (
+    request.method() === "GET" &&
+    headers.rsc === "1" &&
+    headers["next-router-prefetch"] === undefined &&
+    url.test(request.url())
+  );
+}
+
+// What a tab does when it comes back after five minutes (`ShellRefresher`).
+export async function refreshInBackground(page: Page, url: RegExp): Promise<void> {
+  const refreshed = page.waitForResponse((response) => isRouterRefresh(response.request(), url));
+  await page.clock.setSystemTime(Date.now() + 6 * 60_000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await (await refreshed).finished();
 }

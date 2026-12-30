@@ -9,18 +9,16 @@ import {
 import { formatBRL, formatPriceBRL } from "@/lib/format/brl";
 import { formatQuantity } from "@/lib/format/quantity";
 
-import type { BuildPlanOutcome } from "../actions";
+import type { PlanOk } from "../actions";
 import { t } from "../strings";
 import { InstrumentCell, legTotalCentavos } from "./plan-parts";
-
-type Ok = Extract<BuildPlanOutcome, { status: "ok" }>;
 
 export function PlanOrdersTable({
   legs,
   seriesByTicker,
 }: {
-  legs: Ok["plan"]["legs"];
-  seriesByTicker: Ok["seriesByTicker"];
+  legs: PlanOk["plan"]["legs"];
+  seriesByTicker: PlanOk["seriesByTicker"];
 }) {
   return (
     <Table stacked>

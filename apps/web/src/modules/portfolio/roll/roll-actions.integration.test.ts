@@ -422,7 +422,7 @@ describe("recordRollAction", () => {
       side: order.side,
       quantity: order.quantity,
       price: "1,00",
-      costs: "",
+      costs: "0,00",
     });
     const result = await recordRollAction({
       portfolioId: await realId(),
@@ -455,7 +455,7 @@ describe("recordRollAction", () => {
       side: order.side,
       quantity: order.quantity,
       price: "1,00",
-      costs: "",
+      costs: "0,00",
     });
     const result = await recordRollAction({
       portfolioId: await realId(),
@@ -502,7 +502,7 @@ describe("recordRollAction", () => {
       side: order.side,
       quantity: order.quantity,
       price: "1,00",
-      costs: "",
+      costs: "0,00",
     });
     const result = await recordRollAction({
       portfolioId: await realId(),
@@ -529,7 +529,7 @@ describe("recordRollAction", () => {
       side: order.side,
       quantity: order.quantity,
       price: "1,00",
-      costs: "",
+      costs: "0,00",
     });
     const result = await recordRollAction({
       portfolioId: await realId(),
@@ -562,7 +562,7 @@ describe("recordRollAction", () => {
       side: order.side,
       quantity: order.quantity,
       price: "1,00",
-      costs: "",
+      costs: "0,00",
     });
     const result = await recordRollAction({
       portfolioId: await realId(),
@@ -588,7 +588,7 @@ describe("recordRollAction", () => {
       operationId,
       session: EXECUTION_SESSION,
       closingFills: [
-        { ticker: market.currentTicker, side: "buy", quantity: 999, price: "1,00", costs: "" },
+        { ticker: market.currentTicker, side: "buy", quantity: 999, price: "1,00", costs: "0,00" },
       ],
       openingFills: proposal.proposal.orders
         .filter((o) => o.action === "open")
@@ -597,7 +597,7 @@ describe("recordRollAction", () => {
           side: order.side,
           quantity: order.quantity,
           price: "1,00",
-          costs: "",
+          costs: "0,00",
         })),
     });
     expect(result).toEqual({ status: "error", error: "conflict" });
@@ -614,12 +614,57 @@ describe("recordRollAction", () => {
       operationId,
       session: EXECUTION_SESSION,
       closingFills: [
-        { ticker: market.currentTicker, side: "buy", quantity: 100, price: "1,00", costs: "" },
+        { ticker: market.currentTicker, side: "buy", quantity: 100, price: "1,00", costs: "0,00" },
       ],
       openingFills: [
-        { ticker: market.nextTicker, side: "sell", quantity: 100, price: "1,00", costs: "" },
+        { ticker: market.nextTicker, side: "sell", quantity: 100, price: "1,00", costs: "0,00" },
       ],
     });
     expect(result).toEqual({ status: "error", error: "not_found" });
+  });
+
+  async function rollWithCosts(label: string, costs: string) {
+    const market = await seedMarket();
+    const owner = await signIn(label);
+    const operationId = await openShortCall(market);
+    const proposal = await buildRollProposalAction({ portfolioId: await realId(), operationId });
+    if (proposal.status !== "ok") throw new Error("fixture setup failed");
+    const toInput = (order: (typeof proposal.proposal.orders)[number]) => ({
+      ticker: order.ticker,
+      side: order.side,
+      quantity: order.quantity,
+      price: "1,00",
+      costs,
+    });
+    const result = await recordRollAction({
+      portfolioId: await realId(),
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+      openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+    });
+    const ledger = await realLedger(getDb(), owner);
+    return { result, ledger, operationId };
+  }
+
+  it("asks for a blank cost on the real portfolio and writes nothing", async () => {
+    const { result, ledger, operationId } = await rollWithCosts("record-blank-costs", "  ");
+
+    expect(result).toEqual({ status: "error", error: "costs_required" });
+    expect(await ledger.listFills()).toHaveLength(1);
+    expect(await ledger.listOperations()).toEqual([
+      expect.objectContaining({ id: operationId, status: "open" }),
+    ]);
+  });
+
+  it.each([
+    { label: "record-zero-costs", costs: "0,00", centavos: 0 },
+    { label: "record-typed-costs", costs: "1,23", centavos: 123 },
+  ])("records a cost of $costs as typed", async ({ label, costs, centavos }) => {
+    const { result, ledger } = await rollWithCosts(label, costs);
+    if (result.status !== "ok") throw new Error(`expected ok, got ${result.error}`);
+
+    const added = (await ledger.listFills()).filter((fill) => fill.session === EXECUTION_SESSION);
+    expect(added.map((fill) => fill.costsCentavos)).toEqual([centavos, centavos]);
   });
 });

@@ -20,3 +20,21 @@ export function evenlySpaced<T>(values: readonly T[], count: number): T[] {
   indexes.push(last);
   return indexes.map((index) => values[index] as T);
 }
+
+// True minus and decimal comma (DESIGN.md "Formatting (pt-BR)"), not the hyphen-minus and point
+// `Number.prototype.toFixed` produces, to match formatBRL/formatPercent. A value that rounds to
+// zero never carries the sign: DESIGN.md never shows a signed zero.
+export function percentTick(value: number, decimals: number): string {
+  const magnitude = Math.abs(value).toFixed(decimals);
+  const sign = value < 0 && Number(magnitude) !== 0 ? "−" : "";
+  return `${sign}${magnitude.replace(".", ",")}%`;
+}
+
+// Ticks closer than a point apart need decimals: whole percents would print the same label twice.
+export function percentTickDecimals(ticks: number[]): number {
+  const [first, second] = ticks;
+  if (first === undefined || second === undefined) return 0;
+  const stepPercent = Math.abs(second - first) * 100;
+  if (stepPercent >= 1) return 0;
+  return Math.min(4, Math.ceil(-Math.log10(stepPercent)));
+}

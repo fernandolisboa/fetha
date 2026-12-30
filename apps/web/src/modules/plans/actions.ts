@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
   confidenceSchema,
   tickerSchema,
+  type Centavos,
   type Confidence,
   type ContemplatedLeg,
   type DecimalString,
@@ -28,6 +29,7 @@ import {
   withAuthenticatedAction,
 } from "@/modules/auth";
 import { DEFAULT_COST_MODEL } from "@/modules/backtests";
+import { lessonHrefForStructure } from "@/modules/learning";
 import { isAnalysisAvailable } from "@/modules/ai-models";
 import {
   getMyAnalysisUsage,
@@ -89,7 +91,8 @@ export type PlanActionError =
   | "no_market_price"
   | "plan_changed"
   | "rate_limited"
-  | "invalid_adjustment";
+  | "invalid_adjustment"
+  | "unavailable";
 
 export interface PlanLegSeries {
   // The series' own underlying: the ticket's decoded order line names it, not the option
@@ -114,6 +117,8 @@ export interface PlanPreviewContext {
   openOperationCount: number;
 }
 
+// `session` on a refusal: the pricing session it was decided at, once one was resolved, so a
+// screen holding an older plan can tell that a newer close exists.
 export type BuildPlanOutcome =
   | {
       status: "ok";
@@ -129,8 +134,19 @@ export type BuildPlanOutcome =
       // by its position here (role, side, ratio, strike rank), never by role+side alone, which
       // collides for a butterfly's two same-role, same-side wings.
       structure: Structure;
+      session: SessionDate;
+      lessonHref: string | null;
     }
-  | { status: "error"; error: PlanActionError; oneLotMaxLossCentavos?: number };
+  | {
+      status: "error";
+      error: "does_not_fit";
+      riskLimitCentavos: Centavos;
+      oneLotMaxLossCentavos: Centavos | "unbounded";
+      session?: SessionDate;
+    }
+  | { status: "error"; error: Exclude<PlanActionError, "does_not_fit">; session?: SessionDate };
+
+export type PlanOk = Extract<BuildPlanOutcome, { status: "ok" }>;
 
 interface ResolvedTarget {
   recipe: Recipe;
@@ -149,7 +165,8 @@ interface ResolvedTarget {
 }
 
 type ResolveOutcome =
-  { ok: true; target: ResolvedTarget } | { ok: false; reason: "no_data" | "no_recipe" };
+  | { ok: true; target: ResolvedTarget }
+  | { ok: false; reason: "no_data" | "no_recipe"; session?: SessionDate };
 
 // The session every price in a plan comes from: the newest session this underlying actually has
 // an ingested candle for, not the newest closed session on
@@ -199,14 +216,14 @@ async function resolveFromView(underlyingInput: string, view: PlanView): Promise
   const { at } = session;
   const marketView = await buildOperationMarketView(getDb(), underlying, at);
   const reading = await engine.assetReading({ view: marketView, ticker: underlying, at });
-  if (!reading.ok) return { ok: false, reason: "no_data" };
+  if (!reading.ok) return { ok: false, reason: "no_data", session: session.date };
   const { label, ivRank } = reading.value.impliedVolatility;
   const ivRegime = ivRegimeFromReading(label, ivRank);
 
   const recipe = recipeForView(view, ivRegime, recipes);
-  if (!recipe) return { ok: false, reason: "no_recipe" };
+  if (!recipe) return { ok: false, reason: "no_recipe", session: session.date };
   const resolved = resolveStructure(recipe);
-  if (!resolved) return { ok: false, reason: "no_recipe" };
+  if (!resolved) return { ok: false, reason: "no_recipe", session: session.date };
   return {
     ok: true,
     target: {
@@ -277,7 +294,7 @@ interface PlanContext {
   expiryOptions: SessionDate[];
   riskProfile: RiskProfile;
   openOperationCount: number;
-  limitCentavos: number;
+  limitCentavos: Centavos;
 }
 
 // Everything `buildPlan` and `buildEdited` both need before they diverge into auto-sizing versus
@@ -342,7 +359,7 @@ interface BuiltPlan {
   target: ResolvedTarget;
   result: GeneratePlanResult;
   seriesByTicker: Map<string, PlanLegSeries>;
-  riskLimitCentavos: number;
+  riskLimitCentavos: Centavos;
   marketView: MarketView;
   riskProfile: RiskProfile;
   openOperationCount: number;
@@ -455,7 +472,7 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
       plan: result.plan,
       recipeId: built.target.recipe.id,
       seriesByTicker: Object.fromEntries(built.seriesByTicker),
-      fingerprint: planFingerprint(result.plan),
+      fingerprint: planFingerprint(result.plan, built.target.session.date),
       riskLimitCentavos: built.riskLimitCentavos,
       chain: built.chain,
       expiryOptions: built.expiryOptions,
@@ -466,16 +483,20 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
         openOperationCount: built.openOperationCount,
       },
       structure: built.target.structure,
+      session: built.target.session.date,
+      lessonHref: lessonHrefForStructure(result.plan.structureId),
     };
   }
   if (result.reason === "does_not_fit") {
     return {
       status: "error",
       error: "does_not_fit",
+      riskLimitCentavos: built.riskLimitCentavos,
       oneLotMaxLossCentavos: result.oneLotMaxLossCentavos,
+      session: built.target.session.date,
     };
   }
-  return { status: "error", error: result.reason };
+  return { status: "error", error: result.reason, session: built.target.session.date };
 }
 
 // `adjustPlanAction`'s own wire response: the same shape `toOutcome` builds, minus the market
@@ -484,7 +505,7 @@ function toOutcome(built: BuiltPlan): BuildPlanOutcome {
 // rather than this growing payload being re-shipped on every drag release, lot press or expiry
 // chip.
 export type AdjustPlanOutcome =
-  | (Omit<Extract<BuildPlanOutcome, { status: "ok" }>, "preview"> & {
+  | (Omit<PlanOk, "preview"> & {
       preview: Omit<PlanPreviewContext, "marketView">;
     })
   | Extract<BuildPlanOutcome, { status: "error" }>;
@@ -575,7 +596,9 @@ export async function buildPlanAction(input: unknown): Promise<BuildPlanOutcome>
     }
 
     const resolved = await resolveTarget(parsed.data);
-    if (!resolved.ok) return { status: "error", error: resolved.reason };
+    if (!resolved.ok) {
+      return { status: "error", error: resolved.reason, session: resolved.session };
+    }
     const built = await buildPlan(resolved.target);
     return toOutcome(built);
   });
@@ -707,7 +730,9 @@ export async function adjustPlanAction(input: unknown): Promise<AdjustPlanOutcom
     }
 
     const resolved = await resolveTarget(parsed.data);
-    if (!resolved.ok) return { status: "error", error: resolved.reason };
+    if (!resolved.ok) {
+      return { status: "error", error: resolved.reason, session: resolved.session };
+    }
     const built = await buildEdited(resolved.target, parsed.data.legs, parsed.data.lots);
     return toAdjustOutcome(built);
   });
@@ -720,7 +745,7 @@ export interface SavePlanAnalysisEntryPoint {
 
 export type SavePlanResult =
   | { status: "ok"; operationId: string; analysis: SavePlanAnalysisEntryPoint }
-  | { status: "error"; error: PlanActionError };
+  | { status: "error"; error: PlanActionError; session?: SessionDate };
 
 const SAVE_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
@@ -776,7 +801,9 @@ export async function savePlanAction(input: unknown): Promise<SavePlanResult> {
     }
 
     const resolved = await resolveTarget(parsed.data);
-    if (!resolved.ok) return { status: "error", error: resolved.reason };
+    if (!resolved.ok) {
+      return { status: "error", error: resolved.reason, session: resolved.session };
+    }
     const target = resolved.target;
 
     // Fetha's own plan, always recomputed, never trusted from the client (CLAUDE.md) — the
@@ -792,12 +819,16 @@ export async function savePlanAction(input: unknown): Promise<SavePlanResult> {
 
     if (!activeBuilt.result.ok) {
       const outcome = toOutcome(activeBuilt);
-      return outcome.status === "error" ? outcome : { status: "error", error: "unpriceable" };
+      return {
+        status: "error",
+        error: outcome.status === "error" ? outcome.error : "unpriceable",
+        session: target.session.date,
+      };
     }
     const { plan } = activeBuilt.result;
 
-    if (planFingerprint(plan) !== parsed.data.fingerprint) {
-      return { status: "error", error: "plan_changed" };
+    if (planFingerprint(plan, target.session.date) !== parsed.data.fingerprint) {
+      return { status: "error", error: "plan_changed", session: target.session.date };
     }
 
     const legs: ContemplatedLeg[] = plan.legs.map(({ leg }) => ({

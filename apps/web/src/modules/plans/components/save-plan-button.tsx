@@ -23,12 +23,16 @@ export function SavePlanButton({
   fingerprint,
   adjustment,
   repricing,
+  newerClose,
+  onRefused,
   children,
 }: {
   input: BuildPlanActionInput;
   fingerprint: string;
   adjustment?: AdjustmentFields;
   repricing: boolean;
+  newerClose: boolean;
+  onRefused: (refusal: Extract<SavePlanResult, { status: "error" }>) => void;
   children?: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
@@ -40,6 +44,7 @@ export function SavePlanButton({
     startTransition(async () => {
       try {
         const next = await savePlanAction({ ...input, fingerprint, adjustment });
+        if (next.status === "error") onRefused(next);
         setHistory((current) =>
           next.status === "ok"
             ? recordSaved(current, fingerprint, next)
@@ -81,9 +86,12 @@ export function SavePlanButton({
             available={view.saved.analysis.available}
           />
         ) : (
-          <Button type="button" disabled={pending || repricing} onClick={save}>
+          <Button type="button" disabled={pending || repricing || newerClose} onClick={save}>
             {pending ? t.screen.saving : t.screen.save}
           </Button>
+        )}
+        {newerClose && view.kind !== "saved" && view.error === null && (
+          <p className="text-muted-foreground text-xs text-pretty">{t.screen.saveWaits}</p>
         )}
         {children}
       </div>

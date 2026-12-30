@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { z } from "zod";
 import {
@@ -16,20 +15,17 @@ import { nowInstant } from "@/lib/instant";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { quantityInputSchema, refusesQuantity } from "@/lib/format/parse-integer";
 import { parseCentavosInput } from "@/lib/format/parse-money";
-import {
-  AccountRateLimitExceededError,
-  enforceAccountRateLimit,
-  requireUser,
-  withAuthenticatedAction,
-} from "@/modules/auth";
+import { requireUser, withAuthenticatedAction } from "@/modules/auth";
 import { optionSeriesForFills, seriesKey, tradingSessionForDate } from "@/modules/market-data";
 
+import { myWritablePortfolio, revalidatePortfolio, withinRateLimit } from "./action-guards";
 import { holdingKey, type LedgerFill } from "./bookkeeping";
 import { parseNegotiationRows, type SkipReason } from "./b3-import/parse-negotiation";
 import { readFirstSheet } from "./b3-import/read-xlsx";
 import { entrySourceFor, parseFillAmounts, resolveFillInstrument } from "./fill-validation";
 import { idSchema } from "./id-schema";
 import { removeIndexStockLegs } from "./import-index-refusal";
+import { ledgerBasis } from "./operation-correction";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
 import { paperFillCosts, paperSettlementCosts } from "./paper-costs";
 import { parsePriceInput } from "./parse-price";
@@ -109,43 +105,6 @@ export type PortfolioActionResult =
         | "not_paper_session"
         | "price_required";
     };
-
-const IMPORT_RATE_LIMIT = { windowSeconds: 60, max: 10 };
-const WRITE_RATE_LIMIT = { windowSeconds: 60, max: 60 };
-
-async function withinRateLimit(
-  email: string,
-  path: "portfolio/import" | "portfolio/write",
-): Promise<boolean> {
-  try {
-    await enforceAccountRateLimit(
-      getDb(),
-      email,
-      path,
-      path === "portfolio/import" ? IMPORT_RATE_LIMIT : WRITE_RATE_LIMIT,
-    );
-    return true;
-  } catch (error) {
-    if (error instanceof AccountRateLimitExceededError) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-function revalidatePortfolio() {
-  revalidatePath("/carteira");
-}
-
-// The portfolio an action writes to, resolved through the session user only (docs/adr/0085
-// "Every derived path takes a resolved portfolio"): another user's id, a made-up one or an
-// archived paper portfolio resolves to nothing and the action answers not found.
-async function myWritablePortfolio(
-  user: { id: string },
-  portfolioId: string,
-): Promise<PortfolioRef | null> {
-  return new PortfoliosRepository(getDb(), user).resolveWritable(portfolioId);
-}
 
 async function optionExpiries(
   fills: readonly { ticker: string; session: SessionDate; assetClass: string }[],
@@ -640,7 +599,7 @@ async function settleOperation(
   }
   const result = await repository.settle(
     operation.id,
-    operationFills.map((fill) => fill.id),
+    ledgerBasis(operation, operationFills),
     settlement.fills,
     expiry,
   );

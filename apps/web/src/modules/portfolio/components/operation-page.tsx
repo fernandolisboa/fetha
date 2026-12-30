@@ -15,7 +15,7 @@ import {
 import { getDb } from "@/db/client";
 import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
-import { formatPercent } from "@/lib/format/percent";
+import { formatPercentColumn } from "@/lib/format/percent";
 import { formatQuantity } from "@/lib/format/quantity";
 import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 import { countSessionsClosedAfter, tradingSessionForDate } from "@/modules/market-data";
@@ -30,6 +30,7 @@ import { RollChainHistory } from "../roll/components/roll-chain-history";
 import { t } from "../strings";
 import { portfolioHref } from "../tab-links";
 
+import { CorrectOperationDialog } from "./correct-operation-dialog";
 import { signColor } from "./display";
 import { FillsPanel } from "./fills-panel";
 import { OperationPayoff, UnchartedPayoffs } from "./open-operation-payoffs";
@@ -81,6 +82,9 @@ async function Header({
   const open = operation.status === "open";
   const left = open && heldExpiry && !pendingSettlement ? await sessionsLeft(heldExpiry) : null;
   const paper = summary.portfolio.kind === "paper";
+  const actionable = isActionable(row);
+  const fills = model.fills.filter((fill) => fill.operationId === operation.id);
+  const readOnly = model.portfolio.archivedAt !== null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -107,20 +111,31 @@ async function Header({
           </span>
         }
         actions={
-          isActionable(row) && (
+          (actionable || !readOnly) && (
             <div className="flex flex-wrap items-start gap-2">
-              <OperationActions
-                model={model}
-                row={row}
-                today={today}
-                rollSessionDefault={rollSessionDefault}
-                paperSession={paperSession}
-                leave
-              >
-                {analysisSlot?.(operation.id)}
-                {chatSlot?.(operation.id)}
-                {decisionSlot?.(operation.id)}
-              </OperationActions>
+              {actionable && (
+                <OperationActions
+                  model={model}
+                  row={row}
+                  today={today}
+                  rollSessionDefault={rollSessionDefault}
+                  paperSession={paperSession}
+                  leave
+                >
+                  {analysisSlot?.(operation.id)}
+                  {chatSlot?.(operation.id)}
+                  {decisionSlot?.(operation.id)}
+                </OperationActions>
+              )}
+              {fills.length > 0 && (
+                <CorrectOperationDialog
+                  portfolioId={model.portfolio.id}
+                  operationId={operation.id}
+                  status={operation.status}
+                  readOnly={readOnly}
+                  fills={fills}
+                />
+              )}
             </div>
           )
         }
@@ -210,7 +225,7 @@ function LegsTable({ legs }: { legs: OperationLegView[] }) {
               data-label={columns.impliedVolatility}
               className="text-right font-mono tabular-nums"
             >
-              {leg.impliedVolatility === null ? "—" : formatPercent(leg.impliedVolatility)}
+              {leg.impliedVolatility === null ? "—" : formatPercentColumn(leg.impliedVolatility)}
             </TableCell>
           </TableRow>
         ))}

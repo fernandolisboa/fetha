@@ -31,11 +31,19 @@ export function toChartTime(session: string): UTCTimestamp {
 
 // The view hangs from the newest bar that has a value, which empty points are not: without this
 // hidden one on the last empty session, removing a line that reaches there would move the view.
-export function anchorTimeAxis(chart: IChartApi, ahead: readonly string[]): void {
-  const end = ahead.at(-1);
-  if (!end) return;
+export function anchorTimeAxis(
+  chart: IChartApi,
+  ahead: readonly string[],
+): ISeriesApi<"Line"> | null {
+  if (ahead.length === 0) return null;
   const anchor = chart.addSeries(LineSeries, { visible: false, priceScaleId: "" });
-  anchor.setData([{ time: toChartTime(end), value: 0 }]);
+  moveTimeAxisAnchor(anchor, ahead);
+  return anchor;
+}
+
+export function moveTimeAxisAnchor(anchor: ISeriesApi<"Line">, ahead: readonly string[]): void {
+  const end = ahead.at(-1);
+  if (end) anchor.setData([{ time: toChartTime(end), value: 0 }]);
 }
 
 function addPriceSeries(

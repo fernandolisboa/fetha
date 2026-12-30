@@ -17,7 +17,7 @@ import { formatSessionDate } from "@/lib/format/date-time";
 import { t as marketDataStrings } from "@/modules/market-data";
 import { EmptyState, Panel } from "@/modules/shell";
 
-import { amountText, multipleText, ratioText, statementText } from "../display";
+import { amountText, multipleText, ratioColumnText, statementText } from "../display";
 import { loadFundamentalsRanking } from "../queries";
 import type { RankingSettings } from "../ranking-settings";
 import type { RankedCompanyView } from "../ranking-view";
@@ -38,7 +38,7 @@ function RatioWithRank({
 }) {
   return (
     <span className="inline-flex items-baseline gap-1.5">
-      <span>{ratioText(value)}</span>
+      <span>{ratioColumnText(value)}</span>
       <span className="text-faint w-8 text-left text-[11px]">
         <span aria-hidden>{t.ranking.rankOf(rank)}</span>
         <span className="sr-only">{t.ranking.rankLabel(rank)}</span>

@@ -61,6 +61,9 @@ export const operations = pgTable(
     // or at another portfolio's (docs/adr/0085).
     rolledFromOperationId: text("rolled_from_operation_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    // Set when a fill is corrected after the fact: a decision score written at or before it was
+    // computed from the earlier fills.
+    fillsRevisedAt: timestamp("fills_revised_at", { withTimezone: true }),
   },
   (table) => [
     index("operations_user_id_status_idx").on(table.userId, table.status),
@@ -119,6 +122,9 @@ export const fills = pgTable(
     expiry: date("expiry", { mode: "string" }),
     importKey: text("import_key"),
     operationId: text("operation_id"),
+    // Set when a correction takes the fill out of its operation: a decision on that operation
+    // then no longer counts it, unless it is grouped back.
+    takenOutAt: timestamp("taken_out_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

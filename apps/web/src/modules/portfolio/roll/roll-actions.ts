@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { sessionDateSchema, tickerSchema, type SessionDate, type Ticker } from "@fetha/contracts";
+import {
+  quantitySchema,
+  sessionDateSchema,
+  tickerSchema,
+  type SessionDate,
+  type Ticker,
+} from "@fetha/contracts";
 import { engine, type LegInput, type Side } from "@fetha/engine";
 
 import { getDb } from "@/db/client";
@@ -19,6 +25,7 @@ import { todaySaoPauloDate } from "@/lib/today-sao-paulo";
 
 import { holdingKey } from "../bookkeeping";
 import { idSchema } from "../id-schema";
+import { paperFillCosts } from "../paper-costs";
 import { isPaperEntrySession, paperEntryWindow } from "../paper-entry";
 import { parsePriceInput } from "../parse-price";
 import { entrySourceFor, type EntrySource } from "../fill-validation";
@@ -44,6 +51,7 @@ export type RollActionError =
   | "conflict"
   | "not_a_session"
   | "not_paper_session"
+  | "costs_required"
   | "rate_limited";
 
 export type BuildRollProposalResult =
@@ -173,6 +181,10 @@ function sameOrders(
   return inputKeys.every((key, index) => key === expectedKeys[index]);
 }
 
+function isBlank(value: string): boolean {
+  return value.trim() === "";
+}
+
 function toNewFills(
   orders: readonly { ticker: Ticker; side: Side; quantity: number; price: string; costs: string }[],
   expiryOf: (ticker: Ticker) => SessionDate | null,
@@ -182,9 +194,15 @@ function toNewFills(
   const fills: NewFill[] = [];
   for (const order of orders) {
     const price = parsePriceInput(order.price, { allowZero: true });
-    const costs = order.costs.trim() === "" ? 0 : parseCentavosInput(order.costs);
     const expiry = expiryOf(order.ticker);
-    if (price === null || costs === null || expiry === null) {
+    if (price === null || expiry === null) {
+      return { ok: false };
+    }
+    const costs =
+      source === "paper" && isBlank(order.costs)
+        ? paperFillCosts("option", order.side, price, quantitySchema.parse(order.quantity))
+        : parseCentavosInput(order.costs);
+    if (costs === null) {
       return { ok: false };
     }
     fills.push({
@@ -231,6 +249,10 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
     );
     if (!portfolio) {
       return { status: "error" as const, error: "not_found" as const };
+    }
+    const orders = [...parsed.data.closingFills, ...parsed.data.openingFills];
+    if (portfolio.kind === "real" && orders.some((order) => isBlank(order.costs))) {
+      return { status: "error" as const, error: "costs_required" as const };
     }
     const executionSession = await tradingSessionForDate(db, parsed.data.session);
     if (!executionSession || new Date(executionSession.open) > new Date(nowInstant())) {

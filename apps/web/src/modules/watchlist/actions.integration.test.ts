@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 
 let currentUser: CurrentUser | null = null;
 
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock("@/modules/auth", async () => {
   const actual = await vi.importActual<typeof import("@/modules/auth")>("@/modules/auth");
   return {

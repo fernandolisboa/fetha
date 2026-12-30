@@ -1,7 +1,8 @@
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, or } from "drizzle-orm";
 
 import type { Database } from "@/db/client";
 
+import { scoreIsOutdated } from "./outdated-score";
 import { decisions, decisionScores } from "./schema";
 
 // The nightly scoring job's loop driver (brief item 2), the same shape
@@ -16,7 +17,7 @@ export async function dueDecisionUserIds(db: Database, asOfSession: string): Pro
     .selectDistinct({ userId: decisions.userId })
     .from(decisions)
     .leftJoin(decisionScores, eq(decisionScores.decisionId, decisions.id))
-    .where(and(lte(decisions.horizon, asOfSession), isNull(decisionScores.id)))
+    .where(and(lte(decisions.horizon, asOfSession), or(isNull(decisionScores.id), scoreIsOutdated)))
     .orderBy(asc(decisions.userId));
   return rows.map((row) => row.userId);
 }

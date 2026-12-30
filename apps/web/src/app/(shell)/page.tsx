@@ -92,12 +92,15 @@ async function RadarTab() {
 }
 
 // Side by side from 80rem of content; the block with something to show comes first, in the DOM
-// too. The keys keep the suggestions panel's client state when the two swap.
+// too. With nothing on the watchlist the suggestions take the whole width instead, their cards in
+// two columns. The keys keep the suggestions panel's client state when the two swap.
 async function MyAssets() {
-  const today = await getMyTodaySuggestions();
+  const [today, items] = await Promise.all([getMyTodaySuggestions(), getMyWatchlist()]);
+  const suggesting = hasSuggestions(today);
+  const suggestionsAlone = suggesting && items.length === 0;
   const suggestions = (
     <div key="suggestions" className="@container min-w-0" data-testid="home-suggestions">
-      <TodaySuggestions limit={WATCHLIST_SUGGESTIONS} />
+      <TodaySuggestions limit={WATCHLIST_SUGGESTIONS} wide={suggestionsAlone} />
     </div>
   );
   const assets = (
@@ -106,13 +109,18 @@ async function MyAssets() {
       className="@container flex min-w-0 flex-col gap-3.5"
       data-testid="home-assets"
     >
-      <WatchlistTable />
+      <WatchlistTable items={items} />
     </div>
   );
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 items-start gap-3.5 @min-[80rem]:grid-cols-2">
-        {hasSuggestions(today) ? [suggestions, assets] : [assets, suggestions]}
+      <div
+        className={cn(
+          "grid grid-cols-1 items-start gap-3.5",
+          !suggestionsAlone && "@min-[80rem]:grid-cols-2",
+        )}
+      >
+        {suggesting ? [suggestions, assets] : [assets, suggestions]}
       </div>
     </div>
   );
@@ -136,11 +144,8 @@ async function FundamentalsRanking({
   );
 }
 
-async function WatchlistTable() {
-  const [items, hasActiveStrategy] = await Promise.all([
-    getMyWatchlist(),
-    hasMyActiveDailyStrategy(),
-  ]);
+async function WatchlistTable({ items }: { items: Awaited<ReturnType<typeof getMyWatchlist>> }) {
+  const hasActiveStrategy = await hasMyActiveDailyStrategy();
 
   if (items.length === 0) {
     return (

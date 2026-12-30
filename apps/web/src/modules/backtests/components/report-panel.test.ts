@@ -55,10 +55,10 @@ describe("declaredLimitValues", () => {
       maxPremiumBought: "0.05" as never,
     };
     expect(declaredLimitValues(limits)).toEqual({
-      maxLossPerOperation: "2%",
-      maxExposurePerOperation: "10%",
+      maxLossPerOperation: "2,00%",
+      maxExposurePerOperation: "10,00%",
       maxOpenOperations: "5",
-      maxPremiumBought: "5%",
+      maxPremiumBought: "5,00%",
     });
   });
 });
