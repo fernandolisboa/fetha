@@ -1,11 +1,17 @@
 import { getDb } from "@/db/client";
 import { listChatModelsForCurrentUser } from "@/modules/ai-models";
+import { recordAccess } from "@/modules/audit";
 import { readE2EChatReplay, type CurrentUser } from "@/modules/auth";
 
 import { ChatRepository, type StoredConversation } from "./chat-repository";
 import { E2E_CHAT_MODEL_OPTION } from "./e2e-replay-client";
 import { chatIdSchema } from "./request-schema";
-import type { ChatConversation, ChatPanelData, OpenChatConversationResult } from "./types";
+import type {
+  ChatConversation,
+  ChatPanelData,
+  ChatSubject,
+  OpenChatConversationResult,
+} from "./types";
 
 async function offeredModels(): ReturnType<typeof listChatModelsForCurrentUser> {
   if (readE2EChatReplay()) {
@@ -44,6 +50,20 @@ function toConversation(
   };
 }
 
+function isAboutOwnOperation(kind: ChatSubject["kind"]): boolean {
+  switch (kind) {
+    case "held_operation":
+    case "contemplated_operation":
+    case "draft_operation":
+      return true;
+    case "asset":
+    case "option":
+    case "exchange_rate":
+    case "suggestion":
+      return false;
+  }
+}
+
 export async function openChatConversation(
   user: CurrentUser,
   id: string,
@@ -53,6 +73,7 @@ export async function openChatConversation(
   const repository = new ChatRepository(getDb(), user);
   const stored = await repository.getConversation(parsed.data, new Date());
   if (!stored) return { status: "not_found" };
+  if (isAboutOwnOperation(stored.summary.subject.kind)) await recordAccess("portfolio_read");
   const models = await offeredModels();
   return {
     status: "ok",

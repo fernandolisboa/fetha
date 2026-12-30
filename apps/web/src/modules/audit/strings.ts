@@ -6,7 +6,7 @@ const en = {
   accessLog: {
     title: "Access log",
     subtitle:
-      "Each time a portfolio or decisions screen is opened and each data export, with the address and device it came from. Entries are kept for 180 days.",
+      "Each time a portfolio or decisions screen is opened, each time a conversation about one of your operations is reopened and each data export, with the address and device it came from. Entries are kept for 180 days.",
     empty: "No access recorded yet.",
     event: "Access",
     origin: "Origin",
@@ -48,7 +48,7 @@ const ptBR = {
   accessLog: {
     title: "Registro de acesso",
     subtitle:
-      "Cada abertura de uma tela da sua carteira ou das suas decisões e cada exportação de dados, com o endereço e o dispositivo de origem. Os registros ficam guardados por 180 dias.",
+      "Cada abertura de uma tela da sua carteira ou das suas decisões, cada conversa reaberta sobre uma operação sua e cada exportação de dados, com o endereço e o dispositivo de origem. Os registros ficam guardados por 180 dias.",
     empty: "Nenhum acesso registrado ainda.",
     event: "Acesso",
     origin: "Origem",
