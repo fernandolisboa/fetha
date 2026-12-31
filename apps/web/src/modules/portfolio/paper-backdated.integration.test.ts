@@ -694,8 +694,19 @@ describe("a backdated paper fill (docs/adr/0092 'Backdated fills')", () => {
       expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
     });
 
-    it("refuses an exit that would not be a whole share count", async () => {
+    it("sells the whole shares an event delivered, leaving the fraction", async () => {
       const { owner, paper, result } = await simulateAcross("2", 101);
+      expect(result.status).toBe("ok");
+      const ledger = new PortfolioRepository(getDb(), owner, paper);
+      expect((await ledger.listFills()).map(({ side, quantity }) => [side, quantity])).toEqual([
+        ["buy", 101],
+        ["sell", 50],
+      ]);
+      expect(await ledger.listOperations()).toMatchObject([{ status: "closed" }]);
+    });
+
+    it("refuses an exit when an event left less than one unit of the leg", async () => {
+      const { owner, paper, result } = await simulateAcross("200", 101);
       expect(result).toEqual({ status: "error", error: "fractional_exit" });
       expect(await new PortfolioRepository(getDb(), owner, paper).listFills()).toEqual([]);
     });

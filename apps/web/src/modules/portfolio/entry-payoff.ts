@@ -3,9 +3,9 @@ import { engine, type MarketView, type Operation, type OperationPricing } from "
 
 import { hasExDateBetween } from "./corporate-action-basis";
 
-// A split or other factor on the underlying since the opening puts the entry prices on another
-// scale than today's strikes, and the engine only rebases them inside `markToMarket`; such an
-// operation gets no chart rather than a wrong one.
+// An ex-date after the opening the engine is given (`basisAt`) puts the entry prices on another
+// scale than today's strikes, which the engine only rebases inside `markToMarket`: an event that
+// could not be applied. Such an operation gets no chart rather than a wrong one.
 export function adjustedSinceOpening(
   view: Pick<MarketView, "corporateActions">,
   operation: Pick<Operation, "underlying" | "openedAt">,
@@ -26,6 +26,8 @@ export async function entryPayoff(
   at: Instant,
   operation: Operation,
   today: SessionDate,
+  // The legs were rolled across a split or bonus (`OperationState.basisAt`).
+  rolled: boolean,
 ): Promise<EntryPayoff> {
   if (adjustedSinceOpening(view, operation, today)) return { kind: "adjusted" };
   const priced = await engine.priceOperation({
@@ -39,5 +41,13 @@ export async function entryPayoff(
       price: leg.entryPrice,
     })),
   });
-  return priced.ok ? { kind: "priced", pricing: priced.value } : { kind: "unpriced" };
+  if (!priced.ok) return { kind: "unpriced" };
+  // Until B3 lists the re-struck series, the engine keeps the old strike and says so: against
+  // rolled entry prices that chart would be wrong.
+  const strikeOnOldBasis =
+    rolled &&
+    [priced.value, ...priced.value.legs].some(({ notes }) =>
+      notes.some((note) => note.code === "option_strike_unadjusted_across_corporate_action"),
+    );
+  return strikeOnOldBasis ? { kind: "adjusted" } : { kind: "priced", pricing: priced.value };
 }

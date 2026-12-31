@@ -8,20 +8,33 @@ import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
 import {
+  adjustedEntryShown,
   corporateActionNotice,
   operationNotice,
   operationStatusLabel,
 } from "./portfolio-dashboard";
 import { settlementLegs } from "./settlement-legs";
 
-function baseState(corporateActionNormalizationSkipped?: boolean): OperationState {
+const heldLeg = {
+  role: "stock",
+  side: "buy",
+  ticker: "PETR4",
+  quantity: 100 as never,
+  entryPrice: "30" as DecimalString,
+} as const;
+
+function baseState(
+  corporateActionNormalizationSkipped?: boolean,
+  legs: OperationState["legs"] = [],
+): OperationState {
   return {
     underlying: "PETR4",
     expiry: null,
     openedAt: "2026-01-02",
+    basisAt: "2026-01-02",
     status: "open",
     closedAt: null,
-    legs: [],
+    legs,
     corporateActionNormalizationSkipped,
   };
 }
@@ -52,8 +65,10 @@ describe("operationStatusLabel (#529)", () => {
         realized: { kind: "not_adjusted" },
       }),
     ).toBe(statuses.notAdjusted);
+    const holding = baseState(false, [heldLeg]);
+    expect(operationStatusLabel({ operation, state: holding, realized: null })).toBe(statuses.open);
     expect(operationStatusLabel({ operation, state: baseState(false), realized: null })).toBe(
-      statuses.open,
+      statuses.notAdjusted,
     );
   });
 });
@@ -76,8 +91,54 @@ describe("operationNotice (#529)", () => {
       operationNotice({ operation: operationRecord(), state: baseState(true), realized: null }),
     ).toBe(operations.corporateActionNotNormalized);
     expect(
-      operationNotice({ operation: operationRecord(), state: baseState(false), realized: null }),
+      operationNotice({
+        operation: operationRecord(),
+        state: baseState(false, [heldLeg]),
+        realized: null,
+      }),
     ).toBeNull();
+    expect(
+      operationNotice({ operation: operationRecord(), state: baseState(false), realized: null }),
+    ).toBe(operations.corporateActionDissolved);
+  });
+});
+
+describe("operationNotice of a stored open operation without legs (#564)", () => {
+  const { operations } = t.dashboard;
+
+  it("says the recorded fills close it when they net to nothing", () => {
+    const state = { ...baseState(false), status: "closed" as const };
+    const row = { operation: operationRecord(), state, realized: null };
+    expect(operationNotice(row)).toBe(operations.corporateActionClosedByFills);
+    expect(operationStatusLabel(row)).toBe(operations.statuses.notAdjusted);
+  });
+
+  it("says it dissolved only while the fills leave it open", () => {
+    const row = { operation: operationRecord(), state: baseState(false), realized: null };
+    expect(operationNotice(row)).toBe(operations.corporateActionDissolved);
+  });
+});
+
+describe("adjustedEntryShown (#564)", () => {
+  const rolled = { ...baseState(false, [heldLeg]), basisAt: "2026-02-02" };
+  const row = (state: OperationState) => ({
+    operation: operationRecord(),
+    state,
+    realized: null,
+  });
+
+  it("says so for legs rolled past the opening", () => {
+    expect(adjustedEntryShown(row(rolled))).toBe(true);
+  });
+
+  it("stays quiet on the opening's basis, under another notice or without a state", () => {
+    expect(adjustedEntryShown(row(baseState(false, [heldLeg])))).toBe(false);
+    expect(adjustedEntryShown(row({ ...rolled, corporateActionNormalizationSkipped: true }))).toBe(
+      false,
+    );
+    expect(adjustedEntryShown({ operation: operationRecord(), state: null, realized: null })).toBe(
+      false,
+    );
   });
 });
 

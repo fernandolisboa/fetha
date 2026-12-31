@@ -28,7 +28,6 @@ function row(
     entryPayoff,
     pendingSettlement,
     legSeries: {},
-    currentLegs: [],
     realized: null,
     coveringShares: 0,
   };

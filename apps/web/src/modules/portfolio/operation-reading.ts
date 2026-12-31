@@ -154,7 +154,7 @@ export async function readHeldOperationNow(input: {
     underlying: held.underlying,
     legs: held.legs,
     expiry: held.expiry,
-    openedAt: held.openedAt,
+    openedAt: held.basisAt,
     strategyVersionId: null,
     rolledFrom: null,
   };
@@ -169,8 +169,9 @@ export async function readHeldOperationNow(input: {
   });
   const valuation = marked.ok ? marked.value.operations[0] : undefined;
 
-  // ADR-0014 Q51: stored legs stay nominal, so after a split only `markToMarket`'s own
-  // effective quantities describe the position held today.
+  // Held legs are on today's basis (ADR-0021, #564). One an event could not be applied to still
+  // opens before its ex-date, and then `markToMarket`'s effective quantities are used
+  // (ADR-0014 Q51).
   const effective = adjustedSinceOpening(overlay.plainView, operation, today)
     ? (valuation?.pricing.legs.map((leg) => leg.leg) ?? [])
     : operation.legs;
@@ -184,6 +185,6 @@ export async function readHeldOperationNow(input: {
     status: "ok",
     reading: priced.reading,
     unrealizedPnl: valuation && !marksMissing ? valuation.unrealizedPnl : null,
-    atEntry: await entryPayoff(overlay.view, at, operation, today),
+    atEntry: await entryPayoff(overlay.view, at, operation, today, held.basisAt !== held.openedAt),
   };
 }

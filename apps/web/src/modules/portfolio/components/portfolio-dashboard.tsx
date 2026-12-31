@@ -45,10 +45,22 @@ export function corporateActionNotice(skipped: boolean | null | undefined): stri
 
 export function operationNotice(row: Parameters<typeof isClosureUnproven>[0]): string | null {
   if (row.realized?.kind === "still_open") return labels.operations.closedButStillOpen;
+  if (row.state?.legs.length === 0 && row.state.corporateActionNormalizationSkipped !== true) {
+    if (!isClosureUnproven(row)) return null;
+    return row.state.status === "closed"
+      ? labels.operations.corporateActionClosedByFills
+      : labels.operations.corporateActionDissolved;
+  }
   return corporateActionNotice(
     row.state?.corporateActionNormalizationSkipped === true ||
       row.realized?.kind === "not_adjusted" ||
       isClosureUnproven(row),
+  );
+}
+
+export function adjustedEntryShown(row: Parameters<typeof isClosureUnproven>[0]): boolean {
+  return (
+    operationNotice(row) === null && row.state !== null && row.state.basisAt !== row.state.openedAt
   );
 }
 
@@ -352,8 +364,8 @@ function OperationsTable({
                 data-stack="full"
                 className="font-mono text-[12px] whitespace-normal"
               >
-                {row.currentLegs.length > 0
-                  ? row.currentLegs.map((leg, index) => (
+                {row.state && row.state.legs.length > 0
+                  ? row.state.legs.map((leg, index) => (
                       <Fragment key={index}>
                         {index > 0 && " · "}
                         <span className="whitespace-nowrap">

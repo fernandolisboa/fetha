@@ -1,8 +1,8 @@
 import type { Centavos } from "@fetha/contracts";
 import type { CorporateActionFactor } from "@fetha/engine";
 
-import { cashCentavos, holdingsFromFills, type LedgerFill } from "./bookkeeping";
-import { netsToZeroOnEachBasis, normalizeFillsForOperationBasis } from "./corporate-action-basis";
+import { cashCentavos, type LedgerFill } from "./bookkeeping";
+import { netsToZeroOnEachBasis, rollHoldings } from "./corporate-action-basis";
 import type { OperationRecord } from "./portfolio-repository";
 import type { OperationRow } from "./portfolio-service";
 
@@ -18,15 +18,18 @@ export function realizedResultOf(
   factors: readonly CorporateActionFactor[] = [],
 ): RealizedResult | null {
   if (fills.length === 0) return null;
-  const { fills: normalized, skipped } = normalizeFillsForOperationBasis(fills, openedAt, factors);
-  if (skipped) {
-    // A confirmed settlement closed the options, whatever a refused rebase makes their counts
+  const through = fills.reduce(
+    (last, fill) => (fill.session > last ? fill.session : last),
+    openedAt,
+  );
+  const { holdings: left, refused } = rollHoldings(fills, through, () => factors);
+  if (refused.size > 0) {
+    // A confirmed settlement closed the options, whatever an event that cannot be applied makes their counts
     // look like; a `closed` status was derived from the fills and proves nothing by itself.
     const mustBeFlat =
       status === "expired" ? fills.filter((fill) => fill.assetClass === "stock") : fills;
     if (!netsToZeroOnEachBasis(mustBeFlat, openedAt, factors)) return { kind: "not_adjusted" };
   } else {
-    const left = holdingsFromFills(normalized);
     // A factor recorded after the close can leave a position the stored status does not know of.
     if (status === "closed" && left.length > 0) return { kind: "still_open" };
     if (left.some((holding) => holding.assetClass === "stock")) return { kind: "shares_remain" };
@@ -39,9 +42,9 @@ export function isClosureUnproven({
   state,
   realized,
 }: Pick<OperationRow, "operation" | "state" | "realized">): boolean {
-  if (operation.status === "open") {
-    return state?.corporateActionNormalizationSkipped === true && state.legs.length === 0;
-  }
+  // Never sent to the engine: either the recorded fills prove nothing, or an event left less
+  // than one unit of each leg.
+  if (operation.status === "open") return state?.legs.length === 0;
   return (
     operation.status === "closed" &&
     (realized?.kind === "not_adjusted" || realized?.kind === "still_open")

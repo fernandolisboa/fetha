@@ -44,7 +44,8 @@ first session after `lastDatePrior`. TIMS3 on 2025-07-03 nets to 1 and has no ro
 factor is that of an ordinary bonus. The class given traded within 7% of the class held, which puts
 the factor at most 1.5% away from the exact one, against a false loss of 4% to 21% without it. For the
 quantity it is wrong: the holder did not receive more of the same share. A holding that does not
-rebase to whole shares stays as recorded, with a notice (ADR-0021). The backtester and an operation
+rebase to whole shares stays as recorded, with a notice (ADR-0021; since #564 the whole shares are
+kept and the fraction leaves). The backtester and an operation
 opened before the ex-date rebase their legs, so they count the bonus as more of the class held; the
 value is right within that 1.5%, the quantity is not.
 

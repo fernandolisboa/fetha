@@ -13,8 +13,13 @@ import {
 import { isAtOrBefore } from "@/lib/instant";
 import { cdiBenchmark, cdiRatesInto, type CashDistributionRecord } from "@/modules/market-data";
 
-import { cashCentavos, holdingKey, holdingsFromFills, type Holding } from "./bookkeeping";
-import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import { cashCentavos, holdingKey, type Holding } from "./bookkeeping";
+import {
+  factorsByFill,
+  factorsVisibleAt,
+  rollHoldings,
+  underlyingBySeries,
+} from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
 import { drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
@@ -138,28 +143,23 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
   const { view, series } = input;
   const candles = candlesBySession(view);
   const viewAt = viewsAt(view);
-  const underlyingOf = (fill: Pick<FillRecord, "assetClass" | "ticker" | "expiry">) =>
-    fill.assetClass === "stock"
-      ? fill.ticker
-      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+  const underlyingOf = underlyingBySeries(series);
 
   const marks: SessionMark[] = [];
   for (const session of input.sessions) {
     const fills = input.fills.filter((fill) => fill.session <= session.date);
     const factors = factorsVisibleAt(input.corporateActions, session.close);
     const isExpired = expiredBy(view.calendar, session);
-    const { fills: normalized } = normalizeFillsForHoldingsBasis(
-      fills,
-      session.date,
-      underlyingOf,
-      factors,
-    );
     const live = (holding: Holding) =>
       holding.assetClass === "stock" ||
       (holding.expiry !== null &&
         series.has(holdingKey(holding.ticker, holding.expiry)) &&
         !isExpired(holding.expiry));
-    const held = holdingsFromFills(normalized);
+    const { holdings: held } = rollHoldings(
+      fills,
+      session.date,
+      factorsByFill(underlyingOf, factors),
+    );
     const holdings = held.filter(live);
     const pendingSettlement = held.some(
       (holding) =>
@@ -170,7 +170,7 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
     for (const record of input.operations) {
       const own = fills.filter((fill) => fill.operationId === record.id);
       if (own.length === 0) continue;
-      const plan = planOperation(own, series, factors);
+      const plan = planOperation(own, series, factors, session.date);
       if (!plan.ok || plan.state.status !== "open" || plan.state.legs.length === 0) continue;
       const { state } = plan;
       const openOption = state.legs.some((leg) => leg.role !== "stock");

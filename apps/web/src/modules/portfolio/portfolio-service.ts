@@ -16,7 +16,6 @@ import {
   type Greeks,
   type LegValuation,
   type MarketView,
-  type OperationLeg,
   type OperationPricing,
   type OperationValuation,
   type PortfolioValuation,
@@ -45,12 +44,18 @@ import {
   cashCentavos,
   cashEntriesCentavos,
   holdingKey,
-  holdingsFromFills,
   type Holding,
   type LedgerFill,
 } from "./bookkeeping";
 import { CashEntriesRepository } from "./cash-entries-repository";
-import { factorsVisibleAt, normalizeFillsForHoldingsBasis } from "./corporate-action-basis";
+import {
+  factorsByFill,
+  factorsVisibleAt,
+  rollHoldings,
+  underlyingBySeries,
+  unpaidFractions,
+  type Fraction,
+} from "./corporate-action-basis";
 import { ledgerBasis } from "./operation-correction";
 import {
   creditPaperDistributions,
@@ -83,21 +88,21 @@ import {
 } from "./portfolio-repository";
 import { riskProfileFor, startingCashFor } from "./portfolio-capital";
 import type { PortfolioRef } from "./portfolios-repository";
+import type { CashEntryKind } from "./schema";
 import { RecordedRepeats, type RepeatRefusal } from "./recorded-repeats";
 import { NO_ANSWERS, type RepeatAnswers } from "./repeat-answers";
 import { RiskProfileRepository } from "./risk-profile-repository";
-import { legSeriesOf, legsOnTodaysBasis } from "./operation-legs";
+import { legSeriesOf } from "./operation-legs";
 import { coveringShares, type CoveringShares } from "./covering-shares";
 import { realizedResultOf, type RealizedResult } from "./realized-result";
-import { closingQuantities } from "./settlement-plan";
+import { closingQuantities, legsAsRecorded } from "./settlement-plan";
 
 export interface PositionRow {
   holding: Holding;
   series: SeriesFacts | null;
   valuation: PortfolioValuation["positions"][number] | null;
   fairValue: LegValuation["fairValue"];
-  // #271: this holding's forward rebase to today's basis was refused (a
-  // non-integer or non-positive factor); the figures above are shown exactly as recorded.
+  // An event on this holding could not be applied; the figures above are as recorded.
   corporateActionNormalizationSkipped: boolean;
 }
 
@@ -119,7 +124,6 @@ export interface OperationRow {
   state: OperationState | null;
   heldExpiry: SessionDate | null;
   valuation: OperationValuation | null;
-  currentLegs: OperationLeg[];
   entryPayoff: EntryPayoff;
   pendingSettlement: boolean;
   // Strike, right and expiry of each open option leg, by ticker, from the series reference data.
@@ -133,6 +137,10 @@ export interface ExpiredHolding {
   holding: Holding;
   fillIds: string[];
 }
+
+export type PortfolioDistribution = Omit<PaperDistributionCredit, "kind"> & {
+  kind: PaperDistributionCredit["kind"] | CashEntryKind;
+};
 
 export interface PortfolioReadModel {
   at: Instant;
@@ -151,7 +159,10 @@ export interface PortfolioReadModel {
   fills: FillRecord[];
   // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
   // "Proventos" panel (docs/adr/0091).
-  distributions: PaperDistributionCredit[];
+  distributions: PortfolioDistribution[];
+  // Fractions a split or bonus left out of the holdings and no auction credit has paid yet
+  // (#564). Their value is unknown until B3 sells them.
+  pendingFractions: Fraction[];
 }
 
 // Everything `seriesByHolding` reads off a fill: a stored `FillRecord` or a not-yet-inserted
@@ -234,8 +245,9 @@ function stateOf(
   fills: readonly LedgerFill[],
   series: SeriesByHolding,
   corporateActionsByUnderlying: ReadonlyMap<string, readonly CorporateActionFactor[]>,
+  asOf: SessionDate,
 ): OperationState | null {
-  const plan = planOperation(fills, series, corporateActionsByUnderlying);
+  const plan = planOperation(fills, series, corporateActionsByUnderlying, asOf);
   return plan.ok ? plan.state : null;
 }
 
@@ -273,7 +285,13 @@ export async function proposeSettlementFor(
   const view = await buildOperationMarketView(db, state.underlying, session.close);
   const proposal = await engine.proposeSettlement({
     view,
-    operation: toEngineOperation(id, state, rolledFromOperationId),
+    // An option leg never rolls past its own expiry, and the engine refuses an operation opened
+    // after the expiry it settles.
+    operation: toEngineOperation(
+      id,
+      { ...state, basisAt: state.basisAt < expiry ? state.basisAt : expiry },
+      rolledFromOperationId,
+    ),
   });
   return proposal.ok ? proposal.value : null;
 }
@@ -352,25 +370,17 @@ export async function loadPortfolio(
   ]);
   const riskProfile = riskProfileFor(portfolio, declaredProfile);
   const series = await seriesByHolding(db, fills);
-  const underlyingOfFill = (fill: LedgerFill): string | null =>
-    fill.assetClass === "stock"
-      ? fill.ticker
-      : (series.get(holdingKey(fill.ticker, fill.expiry))?.underlying ?? null);
+  const underlyingOfFill = underlyingBySeries(series);
   const corporateActions = await corporateActionsByUnderlying(db, [
     ...operations.map((operation) => operation.underlying),
     ...fills.map(underlyingOfFill),
   ]);
-  // #271: a bare position (never grouped into an operation) has no
-  // Operation for the engine to forward-rebase at mark time, so each (ticker, expiry) holding is
-  // rebased forward to today's basis here instead (`normalizeFillsForHoldingsBasis`) — a pre-split
-  // holding combines with a post-split fill of the same series at the real, current quantity.
+  // A bare position (never grouped into an operation) has no Operation for the engine to rebase
+  // at mark time, so each (ticker, expiry) holding is rolled to today's basis here.
   const asOf = todaySaoPauloDate(new Date(at));
-  const { fills: normalizedFills, skippedHoldingKeys } = normalizeFillsForHoldingsBasis(
-    fills,
-    asOf,
-    underlyingOfFill,
-    corporateActions,
-  );
+  const visibleNow = factorsVisibleAt(corporateActions, at);
+  const factorsOfFill = factorsByFill(underlyingOfFill, visibleNow);
+  const rolled = rollHoldings(fills, asOf, factorsOfFill);
   const expired = await expiredBy(
     db,
     [
@@ -388,7 +398,7 @@ export async function loadPortfolio(
 
   const liveHoldings: Holding[] = [];
   const unknownSeries: Holding[] = [];
-  for (const holding of holdingsFromFills(normalizedFills)) {
+  for (const holding of rolled.holdings) {
     if (holding.assetClass === "stock") {
       liveHoldings.push(holding);
     } else if (!holding.expiry || !series.has(holdingKey(holding.ticker, holding.expiry))) {
@@ -401,8 +411,9 @@ export async function loadPortfolio(
   // An expired series still held outside any operation: grouping these fills is the way to
   // its settlement (ADR-0021 item 6). One held inside an operation shows as that
   // operation's pending settlement instead.
-  const unassigned = normalizedFills.filter((fill) => fill.operationId === null);
-  const expiredHoldings: ExpiredHolding[] = holdingsFromFills(unassigned)
+  const unassigned = fills.filter((fill) => fill.operationId === null);
+  const unassignedHoldings = rollHoldings(unassigned, asOf, factorsOfFill).holdings;
+  const expiredHoldings: ExpiredHolding[] = unassignedHoldings
     .filter(isExpiredSeries)
     .map((holding) => ({
       holding,
@@ -418,7 +429,7 @@ export async function loadPortfolio(
   for (const operation of operations) {
     const operationFills = fills.filter((fill) => fill.operationId === operation.id);
     const state =
-      operation.status === "open" ? stateOf(operationFills, series, corporateActions) : null;
+      operation.status === "open" ? stateOf(operationFills, series, visibleNow, asOf) : null;
     stateById.set(operation.id, state);
     if (!state) {
       continue;
@@ -440,10 +451,8 @@ export async function loadPortfolio(
       );
       const closing = proposal
         ? closingQuantities(
-            operation.openedAt,
-            state.expiry,
-            corporateActions.get(operation.underlying) ?? [],
             proposal.legs,
+            legsAsRecorded(state, state.expiry, visibleNow.get(operation.underlying) ?? []),
           )
         : null;
       pendingSettlements.push({
@@ -482,7 +491,7 @@ export async function loadPortfolio(
   const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
     cashEntriesCentavos(cashEntries) +
     paperDistributionCreditsCentavos(paperCredits)) as Centavos;
-  const distributions: PaperDistributionCredit[] =
+  const distributions: PortfolioDistribution[] =
     portfolio.kind === "paper"
       ? paperCredits
       : cashEntries.map((entry) => ({
@@ -517,7 +526,7 @@ export async function loadPortfolio(
       cash,
       ...(riskProfile ? { riskProfile } : {}),
     });
-    const standalone = holdingsFromFills(unassigned).filter(
+    const standalone = unassignedHoldings.filter(
       (holding) => holding.assetClass === "option" && !isExpiredSeries(holding),
     );
     const [, , standaloneGreeks] = await Promise.all([
@@ -530,6 +539,7 @@ export async function loadPortfolio(
               at,
               toEngineOperation(record.id, state, record.rolledFromOperationId),
               asOf,
+              state.basisAt !== state.openedAt,
             ),
           );
         }),
@@ -553,7 +563,6 @@ export async function loadPortfolio(
   }
 
   const valued = valuation?.ok ? valuation.value : null;
-  const visibleNow = factorsVisibleAt(corporateActions, at);
   return {
     at,
     portfolio,
@@ -569,7 +578,7 @@ export async function loadPortfolio(
       valuation:
         valued?.positions.find((entry) => entry.position.ticker === holding.ticker) ?? null,
       fairValue: fairValues.get(holding.ticker) ?? null,
-      corporateActionNormalizationSkipped: skippedHoldingKeys.has(
+      corporateActionNormalizationSkipped: rolled.refused.has(
         holdingKey(holding.ticker, holding.expiry),
       ),
     })),
@@ -589,9 +598,6 @@ export async function loadPortfolio(
       return {
         operation,
         state,
-        currentLegs: state
-          ? legsOnTodaysBasis(state, visibleNow.get(operation.underlying) ?? [], asOf)
-          : [],
         // No plan (an unknown series) means no held expiry either: the
         // decision action refuses that operation anyway.
         heldExpiry: state ? heldExpiry(state) : null,
@@ -613,9 +619,8 @@ export async function loadPortfolio(
           // A closed row carries no state; only its cover needs the plan.
           state:
             operation.status === "closed"
-              ? stateOf(operationFills, series, corporateActions)
+              ? stateOf(operationFills, series, visibleNow, asOf)
               : state,
-          asOf,
           factors,
           expired,
         }),
@@ -624,6 +629,7 @@ export async function loadPortfolio(
     pendingSettlements,
     fills,
     distributions,
+    pendingFractions: unpaidFractions(rolled.fractions, cashEntries),
   };
 }
 

@@ -133,8 +133,9 @@ function lastSessionOf(fills: readonly { session: SessionDate }[]): SessionDate 
   );
 }
 
-// `PortfolioRepository.roll`'s own closing question, asked before the orders are shown: after a
-// corporate action the nominal legs may not be the quantities traded today.
+// `PortfolioRepository.roll`'s own closing question, asked before the orders are shown: the legs
+// are on today's basis, which an ex-date after the session they close at, or an event that cannot
+// be applied, makes unprovable as flat.
 async function closingLegsProveFlat(
   repository: PortfolioRepository,
   resolved: Extract<RollResolveOutcome, { ok: true }>,
@@ -408,15 +409,18 @@ export async function recordRollAction(input: unknown): Promise<RecordRollResult
       if (result.reason === "not_found") {
         return { status: "error" as const, error: "not_found" as const };
       }
-      // The closing quantities are the nominal legs, which an ex-date since the opening makes
-      // unprovable as flat; without one, a correction landed in between.
+      // The closing quantities are on today's basis, which an ex-date after the execution session
+      // or a refused event makes unprovable as flat; otherwise a correction landed in between.
+      const today = todaySaoPauloDate();
+      const current = planOperation(operationFills, series, corporateActions, today);
       const adjusted =
         result.reason === "not_flat" &&
-        hasExDateBetween(
-          corporateActions.get(resolved.underlying) ?? [],
-          resolved.openedAt,
-          parsed.data.session,
-        );
+        ((current.ok && current.state.corporateActionNormalizationSkipped === true) ||
+          hasExDateBetween(
+            corporateActions.get(resolved.underlying) ?? [],
+            parsed.data.session,
+            today,
+          ));
       return {
         status: "error" as const,
         error: adjusted ? ("corporate_action" as const) : ("conflict" as const),

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { decimalStringSchema, instantSchema, tickerSchema, type Instant } from "@fetha/contracts";
+import { sheetOfMovements } from "@/db/test/b3-sheet";
 import { realLedger, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
@@ -54,6 +55,7 @@ async function realId(): Promise<string> {
 
 const { recordFillAction, groupFillsAction, confirmSettlementAction } =
   await import("./portfolio-actions");
+const { importCashEntriesAction } = await import("./cash-entries-actions");
 const { loadPortfolio } = await import("./portfolio-service");
 const { operationLegViews } = await import("./operation-legs");
 
@@ -615,7 +617,7 @@ describe("legs on today's basis after a split stored at 8 decimals (#505)", () =
 
     const row = await rowAt(owner, market.sessions[6] ?? "");
 
-    expect(shown(row.currentLegs)).toEqual([[300, 10]]);
+    expect(shown(row.state?.legs ?? [])).toEqual([[300, 10]]);
     expect(shown(operationLegViews(row))).toEqual([[300, 10]]);
   });
 
@@ -642,7 +644,183 @@ describe("legs on today's basis after a split stored at 8 decimals (#505)", () =
     const row = await rowAt(owner, market.sessions[8] ?? "");
 
     expect(row).toMatchObject({ pendingSettlement: true, valuation: null });
-    expect(row.currentLegs.map((leg) => leg.quantity)).toEqual([300, 300]);
+    expect(row.state?.legs.map((leg) => leg.quantity)).toEqual([300, 300]);
     expect(operationLegViews(row).map((leg) => leg.quantity)).toEqual([300, 300]);
+  });
+});
+
+describe("a split or bonus applies to the holding (#564)", () => {
+  async function record(
+    ticker: string,
+    side: "buy" | "sell",
+    quantity: string,
+    price: string,
+    session: string,
+  ) {
+    await recordFillAction({
+      portfolioId: await realId(),
+      ticker,
+      side,
+      quantity,
+      price,
+      session,
+      costs: "0,00",
+    });
+  }
+
+  async function load(owner: CurrentUser, session: string) {
+    const db = getDb();
+    return loadPortfolio(db, owner, await realPortfolio(db, owner), closeOf(session));
+  }
+
+  async function fillsOf(owner: CurrentUser) {
+    return (await realLedger(getDb(), owner)).listFills();
+  }
+
+  async function group(owner: CurrentUser) {
+    expect(
+      await groupFillsAction({
+        portfolioId: await realId(),
+        fillIds: (await fillsOf(owner)).map((fill) => fill.id),
+        operationId: null,
+      }),
+    ).toEqual({ status: "ok" });
+  }
+
+  it("holds 110 after a 10% bonus on purchases of 45 and 55, with nothing pending", async () => {
+    const market = await seedStockMarket();
+    const owner = await signIn("bonus-two-purchases");
+    await record(market.underlying, "buy", "45", "30,00", market.sessions[0] ?? "");
+    await record(market.underlying, "buy", "55", "30,00", market.sessions[1] ?? "");
+    await recordSplit(market.underlying, market.sessions[3] ?? "", "0.90909091");
+
+    const model = await load(owner, market.sessions[6] ?? "");
+
+    expect(model.positions.map((row) => row.holding.position.quantity)).toEqual([110]);
+    expect(model.valuation).toMatchObject({
+      ok: true,
+      value: { totals: { equity: model.cash + 330_000 } },
+    });
+    expect(model.pendingFractions).toEqual([]);
+  });
+
+  it("names the fraction of 50 shares until the auction cash is imported", async () => {
+    const market = await seedStockMarket();
+    const owner = await signIn("bonus-fraction");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    await recordSplit(market.underlying, market.sessions[3] ?? "", "0.97087379");
+
+    const before = await load(owner, market.sessions[6] ?? "");
+    expect(before.positions.map((row) => row.holding.position.quantity)).toEqual([51]);
+    expect(before.pendingFractions).toEqual([
+      { ticker: market.underlying, exDate: market.sessions[3], fraction: "0.5" },
+    ]);
+
+    const [year, month, day] = (market.sessions[5] ?? "").split("-");
+    const form = new FormData();
+    form.set(
+      "file",
+      sheetOfMovements(`${String(day)}/${String(month)}/${String(year)}`, market.underlying),
+    );
+    expect(await importCashEntriesAction(form)).toMatchObject({
+      status: "ok",
+      inserted: 1,
+      skipped: { debit: 0, unsupported_movement: 1 },
+    });
+    expect(await importCashEntriesAction(form)).toMatchObject({
+      status: "ok",
+      inserted: 0,
+      alreadyImported: 1,
+    });
+
+    const after = await load(owner, market.sessions[6] ?? "");
+    expect(after.pendingFractions).toEqual([]);
+    expect(after.cash).toBe(before.cash + 1525);
+    expect(after.distributions).toMatchObject([{ kind: "fraction", amountCentavos: 1525 }]);
+  });
+
+  it("shows nothing of another user's fraction", async () => {
+    const market = await seedStockMarket();
+    await signIn("fraction-owner");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    await recordSplit(market.underlying, market.sessions[3] ?? "", "0.97087379");
+
+    const other = await signIn("fraction-other");
+
+    expect((await load(other, market.sessions[6] ?? "")).pendingFractions).toEqual([]);
+  });
+
+  it("leaves a user's fraction and cash alone when another imports the auction credit", async () => {
+    const market = await seedStockMarket();
+    const first = await signIn("auction-a");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    await recordSplit(market.underlying, market.sessions[3] ?? "", "0.97087379");
+    const before = await load(first, market.sessions[6] ?? "");
+
+    const second = await signIn("auction-b");
+    await record(market.underlying, "buy", "50", "30,00", market.sessions[0] ?? "");
+    const [year, month, day] = (market.sessions[5] ?? "").split("-");
+    const form = new FormData();
+    form.set(
+      "file",
+      sheetOfMovements(`${String(day)}/${String(month)}/${String(year)}`, market.underlying),
+    );
+    expect(await importCashEntriesAction(form)).toMatchObject({ status: "ok", inserted: 1 });
+    expect((await load(second, market.sessions[6] ?? "")).pendingFractions).toEqual([]);
+
+    const after = await load(first, market.sessions[6] ?? "");
+    expect(after.pendingFractions).toEqual(before.pendingFractions);
+    expect(after.pendingFractions).toHaveLength(1);
+    expect(after.cash).toBe(before.cash);
+    expect(after.distributions).toEqual([]);
+  });
+
+  it("keeps an operation open with 200 after a 3:1 split and a sale of 100", async () => {
+    const market = await seedStockMarket();
+    const owner = await signIn("partial-sale");
+    await record(market.underlying, "buy", "100", "30,00", market.sessions[0] ?? "");
+    await recordSplit(market.underlying, market.sessions[2] ?? "", "0.33333333");
+    await record(market.underlying, "sell", "100", "11,00", market.sessions[4] ?? "");
+    await group(owner);
+
+    const [row] = (await load(owner, market.sessions[6] ?? "")).operations;
+
+    expect(row?.operation.status).toBe("open");
+    expect(row?.state?.legs.map((leg) => leg.quantity)).toEqual([200]);
+    expect(row?.valuation?.pricing.legs.map((leg) => leg.leg.quantity)).toEqual([200]);
+  });
+
+  it("settles a covered call across a bonus at the counts held today", async () => {
+    const market = await seedOptionMarket();
+    const owner = await signIn("settle-across-bonus");
+    await record(market.underlying, "buy", "100", "30,00", market.sessions[2] ?? "");
+    await record(market.call, "sell", "100", "1,50", market.sessions[2] ?? "");
+    await recordSplit(market.underlying, market.sessions[4] ?? "", "0.90909091");
+    await group(owner);
+
+    const [pending] = (await load(owner, market.sessions[8] ?? "")).pendingSettlements;
+    expect(pending?.closingQuantities).toEqual({ [market.call]: 110 });
+    expect(
+      await confirmSettlementAction({
+        portfolioId: await realId(),
+        operationId: pending?.operation.id,
+        basis: await settlementBasisOf(getDb(), currentUser, pending?.operation.id ?? ""),
+        choices: [
+          {
+            ticker: market.call,
+            outcome: "assigned",
+            price: "32,00",
+            costs: "0,00",
+            quantity: 110,
+            cashSettlementValue: null,
+          },
+        ],
+      }),
+    ).toEqual({ status: "ok" });
+
+    const settled = await load(owner, market.sessions[9] ?? "");
+    expect(settled.operations[0]?.operation.status).toBe("expired");
+    expect(settled.operations[0]?.realized).toMatchObject({ kind: "realized" });
+    expect(settled.positions).toEqual([]);
   });
 });

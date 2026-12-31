@@ -13,10 +13,7 @@ const state = {
 
 function row(overrides: Record<string, unknown>): OperationRow {
   const merged = { state, legSeries: series, valuation: null, ...overrides };
-  return {
-    currentLegs: (merged.state as { legs?: unknown[] } | null)?.legs ?? [],
-    ...merged,
-  } as unknown as OperationRow;
+  return merged as unknown as OperationRow;
 }
 
 describe("operationLegViews", () => {
@@ -59,8 +56,8 @@ describe("operationLegViews", () => {
         ],
       },
     };
-    const currentLegs = [{ ...state.legs[0], quantity: 200, entryPrice: "1.000000" }];
-    expect(operationLegViews(row({ valuation, currentLegs }))[0]).toMatchObject({
+    const today = { legs: [{ ...state.legs[0], quantity: 200, entryPrice: "1.000000" }] };
+    expect(operationLegViews(row({ valuation, state: today }))[0]).toMatchObject({
       quantity: 200,
       price: "3.10",
       stale: { session: "2026-09-30" },

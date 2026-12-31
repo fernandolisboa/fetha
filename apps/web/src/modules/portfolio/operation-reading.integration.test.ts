@@ -42,7 +42,7 @@ let currentUser: CurrentUser | null = null;
 
 vi.mock("@/lib/instant", async () => {
   const actual = await vi.importActual<typeof import("@/lib/instant")>("@/lib/instant");
-  return { nowInstant: (date?: Date) => (date ? actual.nowInstant(date) : AT) };
+  return { ...actual, nowInstant: (date?: Date) => (date ? actual.nowInstant(date) : AT) };
 });
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock("@/modules/auth", async () => {
@@ -390,8 +390,10 @@ describe("typed prices on stored market data", () => {
     const result = await readHeldOperationNow({ operation: held });
 
     if (result.status !== "ok") throw new Error(result.status);
-    expect(held.legs.map((leg) => leg.quantity)).toEqual([100, 100]);
+    expect(held.legs.map((leg) => leg.quantity)).toEqual([200, 200]);
+    expect(held.basisAt).not.toBe(held.openedAt);
     expect(result.reading.pricing.legs.map((leg) => leg.leg.quantity)).toEqual([200, 200]);
+    // No re-struck series was listed, so the old strike cannot be drawn against the new premiums.
     expect(result.atEntry).toEqual({ kind: "adjusted" });
     expect(result.unrealizedPnl).not.toBeNull();
   });

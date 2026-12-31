@@ -90,7 +90,7 @@ It is computed on read and never stored.
   before `t`'s close. The engine already enforces this (`latestVisible`).
 - Corporate actions: only factors with `isAtOrBefore(factor.asOf, close(t))`. That covers the
   engine's rebase (`visibleFactorsFor`) and the edge's own forward rebase of bare holdings
-  (`normalizeFillsForHoldingsBasis`). Until now the edge read every factor with no `asOf` filter
+  (`rollHoldings`). Until now the edge read every factor with no `asOf` filter
   (ADR-0021 #271 addendum, last paragraph), which is right for "now" and a look-ahead leak for a
   past `t`. The curve passes `t` as the rebase target and filters the factors by `asOf` first. A
   factor's `asOf` is its ex-date session's open (corporate-action-actions.ts), so this matches
@@ -158,8 +158,12 @@ calendar.
   and its price. No column records how the price was found.
 - **Exit quantity.** The exit sells what the entry became: each leg's quantity divided by the
   factors ex-dated in `(s, e]` and visible at `e`'s close, option legs included, as the engine
-  rebases them. A result that is not a whole count is refused as `fractional_exit`. Option legs
+  rebases them. A result that is not a whole count is refused as `fractional_exit`. _Amended by
+  #564 (ADR-0021): the exit sells the whole count each event delivers; `fractional_exit` is left
+  for a leg under one unit or an event that cannot be applied._ Option legs
   with different expiries are refused as `mixed_expiries` before any pricing.
+- **Fractions on the curve.** The auction cash of a fraction is not simulated (ADR-0021, #564),
+  so a paper portfolio's curve loses fraction x price at each split or bonus that leaves one.
 - **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the option
   legs' single expiry; mixed expiries are refused first as `mixed_expiries`); `not_a_session` and
   `not_in_past` apply to `e` as to `s`.

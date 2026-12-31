@@ -21,7 +21,6 @@ import {
   type CorrectionRefusal,
   type FillEdit,
 } from "./operation-correction";
-import { legsOnTodaysBasis } from "./operation-legs";
 import { heldExpiry, planOperation, type OperationState } from "./operation-plan";
 import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
 import { parsePriceInput } from "./parse-price";
@@ -229,6 +228,15 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
       .filter((fill) => !undone.has(fill.id))
       .map((fill) => corrected.get(fill.id) ?? fill);
     const current = planOperation(fills, series, corporateActions);
+    const legsToday = (of: readonly FillRecord[]) => {
+      const plan = planOperation(
+        of,
+        series,
+        factorsVisibleAt(corporateActions, nowInstant()),
+        todaySaoPauloDate(),
+      );
+      return plan.ok ? plan.state.legs : [];
+    };
     const removed = new Set(correction.removedIds);
     return {
       status: "ok" as const,
@@ -244,11 +252,11 @@ export async function previewCorrectionAction(input: unknown): Promise<PreviewCo
           status: state.status,
           pendingSettlement: await isPendingSettlement(state),
           result: resultOf(correction.remainingFills, state),
-          legs: legsOnTodaysBasis(
-            state,
-            factorsVisibleAt(corporateActions, nowInstant()).get(operation.underlying) ?? [],
-            todaySaoPauloDate(),
-          ).map(({ ticker, side, quantity }) => ({ ticker, side, quantity })),
+          legs: legsToday(correction.remainingFills).map(({ ticker, side, quantity }) => ({
+            ticker,
+            side,
+            quantity,
+          })),
         },
         cashChangeCentavos: ((await cashOf(portfolio, after, corporateActions)) -
           (await cashOf(portfolio, ledger, corporateActions))) as Centavos,

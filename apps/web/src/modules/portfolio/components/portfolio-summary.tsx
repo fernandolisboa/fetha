@@ -1,6 +1,8 @@
 import type { Centavos } from "@fetha/contracts";
+import { Decimal } from "decimal.js";
 
 import { formatBRL, formatPriceBRL, formatSignedBRL } from "@/lib/format/brl";
+import { formatSessionDate } from "@/lib/format/date-time";
 import { formatDecimal } from "@/lib/format/decimal";
 import { Panel } from "@/modules/shell";
 
@@ -36,6 +38,15 @@ function equityOf(model: PortfolioReadModel): Centavos | null {
     return model.valuation.ok ? model.valuation.value.totals.equity : null;
   }
   return unmarkedCount(model) === 0 ? (model.cash as Centavos) : null;
+}
+
+function fractionList(fractions: PortfolioReadModel["pendingFractions"]): string {
+  return fractions
+    .map(
+      ({ fraction, ticker, exDate }) =>
+        `${formatDecimal(fraction, new Decimal(fraction).decimalPlaces())} ${ticker} (${formatSessionDate(exDate)})`,
+    )
+    .join(", ");
 }
 
 export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
@@ -106,6 +117,13 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
       {equity !== null && notAdjusted.length > 0 && (
         <p className="text-muted-foreground text-[12px]">
           {labels.equityNotAdjusted([...new Set(notAdjusted)].join(", "))}
+        </p>
+      )}
+      {model.pendingFractions.length > 0 && (
+        <p className="text-muted-foreground text-[12px]">
+          {model.portfolio.kind === "paper"
+            ? labels.pendingFractionsPaper(fractionList(model.pendingFractions))
+            : labels.pendingFractions(fractionList(model.pendingFractions))}
         </p>
       )}
       {valuation && valuation.notes.length > 0 && (

@@ -42,7 +42,13 @@ import {
   SettlementAction,
   type OperationDecisionSlot,
 } from "./operation-actions";
-import { fillRows, operationNotice, operationStatusLabel, PriceCell } from "./portfolio-dashboard";
+import {
+  adjustedEntryShown,
+  fillRows,
+  operationNotice,
+  operationStatusLabel,
+  PriceCell,
+} from "./portfolio-dashboard";
 import { signedMoney } from "./portfolio-summary";
 import { PaperMarker } from "./portfolio-switcher";
 import { RetroactiveMarker } from "./retroactive-marker";
@@ -367,7 +373,7 @@ function Body({ model, row }: { model: PortfolioReadModel; row: OperationRow }) 
                   {notice ? (
                     <p className="text-muted-foreground text-[12px]">{notice}</p>
                   ) : (
-                    row.entryPayoff.kind === "adjusted" && (
+                    adjustedEntryShown(row) && (
                       <p className="text-muted-foreground text-[12px]">{labels.adjustedEntry}</p>
                     )
                   )}

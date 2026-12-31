@@ -493,7 +493,7 @@ describe("read_operation", () => {
     }
   });
 
-  it("names a held operation's legs as at the opening after a split", async () => {
+  it("names a held operation's legs on today's basis after a split", async () => {
     currentUser = owner;
     const exDate = tradedAgo(2);
     await getDb()
@@ -512,15 +512,15 @@ describe("read_operation", () => {
           role: "call",
           side: "buy",
           ticker: CALL_LOW,
-          quantityAtOpening: "100",
-          entryPriceAtOpening: "R$ 1,20",
+          quantity: "200",
+          entryPrice: "R$ 0,60",
         },
         {
           role: "call",
           side: "sell",
           ticker: CALL_HIGH,
-          quantityAtOpening: "100",
-          entryPriceAtOpening: "R$ 0,60",
+          quantity: "200",
+          entryPrice: "R$ 0,30",
         },
       ]);
       expect(read).toMatchObject({ pricing: { legs: [{ quantity: "200" }, { quantity: "200" }] } });

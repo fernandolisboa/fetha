@@ -43,7 +43,6 @@ function row(
     entryPayoff: { kind: "unpriced" },
     pendingSettlement,
     legSeries: {},
-    currentLegs: [],
     realized: null,
     coveringShares: 0,
   };
@@ -170,8 +169,7 @@ describe("PortfolioDashboard legs on today's basis (#505)", () => {
     const leg = { role: "stock", side: "buy", ticker: "PETR4", quantity: 100, entryPrice: "30" };
     const value = {
       ...row("DIRR", "open", false),
-      state: { legs: [leg], expiry: null },
-      currentLegs: [{ ...leg, quantity: 300, entryPrice: "10" }],
+      state: { legs: [{ ...leg, quantity: 300, entryPrice: "10" }], expiry: null },
     } as unknown as OperationRow;
     const html = render(model([value]));
     expect(html).toContain("+300 PETR4");

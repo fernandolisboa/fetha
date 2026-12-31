@@ -219,3 +219,32 @@ describe("ledgerBasis", () => {
     expect(ledgerBasis({ ...closed, closedAt: "2031-03-06" }, [buy, sell])).not.toBe(basis);
   });
 });
+
+describe("planCorrection of an operation the recorded fills already close (#564)", () => {
+  it("takes a confirmation with no edit", () => {
+    const soldAll = fill("sold-all", {
+      side: "sell",
+      quantity: 110,
+      price: price("40.000000"),
+      session: "2031-03-12",
+    });
+    const result = plan({
+      operation: { ...closed, status: "open", closedAt: null },
+      fills: [buy, soldAll],
+      corporateActions: new Map([
+        [
+          STOCK,
+          [
+            {
+              ticker: STOCK,
+              exDate: "2031-03-10",
+              asOf: "2031-03-13T13:00:00.000Z",
+              factor: price("0.90909091"),
+            },
+          ],
+        ],
+      ]),
+    });
+    expect(result).toMatchObject({ ok: true, state: { status: "closed", legs: [] } });
+  });
+});

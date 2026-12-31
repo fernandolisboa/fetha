@@ -39,6 +39,7 @@ import {
 } from "./import-repository";
 import { removeIndexStockLegs } from "./import-index-refusal";
 import { ledgerBasis } from "./operation-correction";
+import { factorsVisibleAt } from "./corporate-action-basis";
 import { planOperation, type SeriesByHolding } from "./operation-plan";
 import { paperFillCosts, paperSettlementCosts } from "./paper-costs";
 import { parsePriceInput } from "./parse-price";
@@ -67,6 +68,7 @@ import {
 import {
   acceptProposal,
   closingQuantities,
+  legsAsRecorded,
   planSettlement,
   type LegChoice,
   type ShownSettlementLeg,
@@ -654,7 +656,10 @@ async function settleOperation(
     seriesByHolding(db, operationFills),
     corporateActionsByUnderlying(db, [operation.underlying]),
   ]);
-  const plan = planOperation(operationFills, series, corporateActions);
+  // The same inputs as `loadPortfolio`'s pending settlement: the two must agree.
+  const at = nowInstant();
+  const visible = factorsVisibleAt(corporateActions, at);
+  const plan = planOperation(operationFills, series, visible, todaySaoPauloDate(new Date(at)));
   const expiry = plan.ok ? plan.state.expiry : null;
   if (!plan.ok || !expiry || plan.state.legs.length === 0) {
     return { status: "error", error: "no_proposal" };
@@ -670,10 +675,8 @@ async function settleOperation(
     return { status: "error", error: "no_proposal" };
   }
   const closing = closingQuantities(
-    operation.openedAt,
-    expiry,
-    corporateActions.get(operation.underlying) ?? [],
     proposal.legs,
+    legsAsRecorded(plan.state, expiry, visible.get(operation.underlying) ?? []),
   );
   if (!closing) {
     return { status: "error", error: "no_proposal" };

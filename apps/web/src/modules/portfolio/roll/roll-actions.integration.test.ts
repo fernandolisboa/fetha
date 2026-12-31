@@ -240,8 +240,11 @@ afterEach(async () => {
   }
 });
 
-async function recordFactor(market: Market, factor: string): Promise<void> {
-  const exDate = SESSIONS[1] ?? "";
+async function recordFactor(
+  market: Market,
+  factor: string,
+  exDate: string = SESSIONS[1] ?? "",
+): Promise<void> {
   await upsertCorporateActionFactor(getDb(), {
     ticker: tickerSchema.parse(market.underlying),
     exDate,
@@ -732,16 +735,40 @@ describe("recordRollAction", () => {
   }
 
   it.each([
-    { label: "record-bonus-unproven", factor: "0.97087379" },
-    { label: "record-split-exact", factor: "0.500000" },
-  ])("says a corporate action refused the roll (factor $factor)", async ({ label, factor }) => {
-    const { result, ledger, operationId } = await adjustedAfterProposal(label, factor);
+    { label: "record-bonus-stale", factor: "0.97087379", error: "conflict" },
+    { label: "record-split-stale", factor: "0.500000", error: "conflict" },
+    { label: "record-factor-corrupt", factor: "0", error: "corporate_action" },
+  ])(
+    "refuses orders proposed before the factor arrived (factor $factor)",
+    async ({ label, factor, error }) => {
+      const { result, ledger, operationId } = await adjustedAfterProposal(label, factor);
+
+      expect(result).toEqual({ status: "error", error });
+      expect(await ledger.listFills()).toHaveLength(1);
+      expect(await ledger.listOperations()).toEqual([
+        expect.objectContaining({ id: operationId, status: "open" }),
+      ]);
+    },
+  );
+
+  it("says a corporate action when the ex-date falls after the executed session", async () => {
+    const market = await seedMarket();
+    const owner = await signIn("record-split-after-session");
+    const operationId = await openShortCall(market);
+    await recordFactor(market, "0.500000", SESSIONS[4] ?? "");
+    clockAfterCloseOf(SESSIONS[5] ?? "");
+    const order = { quantity: 200, price: "1,00", costs: "0,00" };
+
+    const result = await recordRollAction({
+      portfolioId: await realId(),
+      operationId,
+      session: EXECUTION_SESSION,
+      closingFills: [{ ...order, ticker: market.currentTicker, side: "buy" }],
+      openingFills: [{ ...order, ticker: market.nextTicker, side: "sell" }],
+    });
 
     expect(result).toEqual({ status: "error", error: "corporate_action" });
-    expect(await ledger.listFills()).toHaveLength(1);
-    expect(await ledger.listOperations()).toEqual([
-      expect.objectContaining({ id: operationId, status: "open" }),
-    ]);
+    expect(await (await realLedger(getDb(), owner)).listFills()).toHaveLength(1);
   });
 
   it("closes the operation by the remedy after an exact 2:1 split", async () => {
@@ -754,14 +781,24 @@ describe("recordRollAction", () => {
     expect(row.realized).toEqual({ kind: "realized", value: 10_000 });
   });
 
+  it("closes by the remedy with the whole contracts a bonus left", async () => {
+    const at = await adjustedAfterProposal("remedy-bonus-whole", "0.97560976");
+    await followTheRemedy(at, "102");
+
+    const { row } = await sourceRow(at.owner, at.operationId);
+    expect(row.operation).toMatchObject({ status: "closed", closedAt: EXECUTION_SESSION });
+    // Sold 100 at 2,00 and bought back 102 at 0,50.
+    expect(row.realized).toEqual({ kind: "realized", value: 14_900 });
+  });
+
   it.each([
     { label: "remedy-bonus-otm", close: "29.000000", proposed: "expired_worthless" },
     { label: "remedy-bonus-itm", close: "35.000000", proposed: "exercised" },
   ])(
-    "leaves a real fraction of a bonus as a remainder, settled as worthless with the underlying at $close",
+    "settles what a bigger closing order left as worthless, with the underlying at $close",
     async ({ label, close, proposed }) => {
       const at = await adjustedAfterProposal(label, "0.97560976");
-      await followTheRemedy(at, "102");
+      await followTheRemedy(at, "104");
       const { market, owner, operationId, portfolioId } = at;
 
       const left = await sourceRow(owner, operationId);
@@ -814,8 +851,8 @@ describe("recordRollAction", () => {
 
       const { row } = await sourceRow(owner, operationId);
       expect(row.operation).toMatchObject({ status: "expired", closedAt: CURRENT_EXPIRY });
-      // Sold 100 at 2,00 and bought back 102 at 0,50: the cash that actually moved.
-      expect(row.realized).toEqual({ kind: "realized", value: 14_900 });
+      // Sold 100 at 2,00 and bought back 104 at 0,50: the cash that actually moved.
+      expect(row.realized).toEqual({ kind: "realized", value: 14_800 });
     },
   );
 
@@ -869,20 +906,53 @@ describe("recordRollAction", () => {
     expect(result).toMatchObject({ status: "ok" });
   });
 
-  it.each([
-    { label: "propose-bonus", factor: "0.97087379" },
-    { label: "propose-split", factor: "0.500000" },
-  ])("is refused at the proposal too (factor $factor)", async ({ label, factor }) => {
+  it("is refused at the proposal when the factor cannot be applied", async () => {
     const market = await seedMarket();
-    await signIn(label);
+    await signIn("propose-corrupt");
     const operationId = await openShortCall(market);
-    await recordFactor(market, factor);
+    await recordFactor(market, "0");
 
     expect(await buildRollProposalAction({ portfolioId: await realId(), operationId })).toEqual({
       status: "error",
       error: "corporate_action",
     });
   });
+
+  it.each([
+    { label: "across-bonus", factor: "0.97087379", quantity: 103 },
+    { label: "across-split", factor: "0.500000", quantity: 200 },
+  ])(
+    "rolls across a split and closes the source (factor $factor)",
+    async ({ label, factor, quantity }) => {
+      const market = await seedMarket();
+      const owner = await signIn(label);
+      const operationId = await openShortCall(market);
+      await recordFactor(market, factor);
+      const portfolioId = await realId();
+
+      const proposal = await buildRollProposalAction({ portfolioId, operationId });
+      if (proposal.status !== "ok") throw new Error(`expected a proposal, got ${proposal.error}`);
+      expect(proposal.proposal.orders.map((order) => order.quantity)).toEqual([quantity, quantity]);
+      const toInput = (order: (typeof proposal.proposal.orders)[number]) => ({
+        ticker: order.ticker,
+        side: order.side,
+        quantity: order.quantity,
+        price: "1,00",
+        costs: "0,00",
+      });
+      const result = await recordRollAction({
+        portfolioId,
+        operationId,
+        session: EXECUTION_SESSION,
+        closingFills: proposal.proposal.orders.filter((o) => o.action === "close").map(toInput),
+        openingFills: proposal.proposal.orders.filter((o) => o.action === "open").map(toInput),
+      });
+
+      expect(result).toMatchObject({ status: "ok" });
+      const { row } = await sourceRow(owner, operationId);
+      expect(row.operation).toMatchObject({ status: "closed", closedAt: EXECUTION_SESSION });
+    },
+  );
 
   it("asks for a blank cost on the real portfolio and writes nothing", async () => {
     const { result, ledger, operationId } = await rollWithCosts("record-blank-costs", "  ");
