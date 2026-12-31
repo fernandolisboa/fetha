@@ -22,7 +22,8 @@ import {
 } from "./corporate-action-basis";
 import { planOperation, toEngineOperation, type SeriesByHolding } from "./operation-plan";
 import { drawdowns, ibovBenchmark } from "./paper-curve-benchmarks";
-import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
+import { creditPaperDistributions, paperCreditsCentavos } from "./paper-distributions";
+import { creditPaperFractions, type FirstCloseFrom } from "./paper-fractions";
 import type { FillRecord, OperationRecord } from "./portfolio-repository";
 
 // docs/adr/0092 "Splits without a factor".
@@ -104,6 +105,20 @@ function candlesBySession(view: MarketView): Map<string, Candle[]> {
   return bySession;
 }
 
+function firstCloseInView(
+  candles: ReadonlyMap<string, readonly Candle[]>,
+  calendar: readonly TradingSession[],
+  through: TradingSession,
+): FirstCloseFrom {
+  return (ticker, exDate) => {
+    for (const { date } of calendar) {
+      if (date < exDate || date > through.date) continue;
+      if (candles.has(`${ticker}|${date}`)) return candleAt(candles, ticker, date, through.close);
+    }
+    return null;
+  };
+}
+
 function previousSessions(calendar: readonly TradingSession[]): Map<string, TradingSession> {
   const previousOf = new Map<string, TradingSession>();
   calendar.forEach((session, index) => {
@@ -138,7 +153,7 @@ function viewsAt(view: MarketView) {
 
 // docs/adr/0092 "The equity curve": each session marked from the ledger as it stood at that
 // session's close, with every input cut at that close, as `loadPortfolio` marks today: its cash
-// includes the proventos `creditPaperDistributions` derives with `t` as today (docs/adr/0091).
+// includes the proventos and fraction credits derived with `t` as today (docs/adr/0091).
 export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityCurveResult> {
   const { view, series } = input;
   const candles = candlesBySession(view);
@@ -155,7 +170,7 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
       (holding.expiry !== null &&
         series.has(holdingKey(holding.ticker, holding.expiry)) &&
         !isExpired(holding.expiry));
-    const { holdings: held } = rollHoldings(
+    const { holdings: held, fractions } = rollHoldings(
       fills,
       session.date,
       factorsByFill(underlyingOf, factors),
@@ -180,9 +195,15 @@ export async function buildEquityCurve(input: EquityCurveInput): Promise<EquityC
     }
 
     const cash = (cashCentavos(input.startingCashCentavos, fills) +
-      paperDistributionCreditsCentavos(
-        creditPaperDistributions(fills, input.distributions, session.date, factors),
-      )) as Centavos;
+      paperCreditsCentavos([
+        ...creditPaperDistributions(fills, input.distributions, session.date, factors),
+        ...creditPaperFractions(
+          fractions,
+          firstCloseInView(candles, view.calendar, session),
+          session.close,
+          factors,
+        ),
+      ])) as Centavos;
     const valuation = await engine.markToMarket({
       view: viewAt(session.close),
       at: session.close,

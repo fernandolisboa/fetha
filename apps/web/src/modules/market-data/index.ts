@@ -50,6 +50,7 @@ export {
 // path directly (see watchlist/actions.integration.test.ts).
 export {
   candleSessionBoundsInRange,
+  firstClosesFrom,
   latestCandle,
   recentDailyCloses,
   searchInstruments,

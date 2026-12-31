@@ -111,7 +111,7 @@ describe("PortfolioSummary fractions awaiting auction (#564)", () => {
     expect(html).toContain(t.dashboard.pendingFractions(list));
   });
 
-  it("says a simulated portfolio never receives it", () => {
+  it("says when a simulated portfolio receives it", () => {
     const html = markup({
       pendingFractions,
       portfolio: { id: "portfolio-2", kind: "paper", archivedAt: null },

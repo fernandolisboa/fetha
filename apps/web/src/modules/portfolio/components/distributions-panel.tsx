@@ -11,13 +11,14 @@ import {
 import { formatBRL } from "@/lib/format/brl";
 import { formatSessionMonth } from "@/lib/format/date-time";
 
-import type { PortfolioDistribution } from "../portfolio-service";
+import type { PortfolioDistribution, PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
 const labels = t.dashboard.distributions;
 
 export interface DistributionsPanelProps {
   distributions: readonly PortfolioDistribution[];
+  portfolioKind: PortfolioReadModel["portfolio"]["kind"];
 }
 
 function chronological(a: PortfolioDistribution, b: PortfolioDistribution): number {
@@ -26,12 +27,14 @@ function chronological(a: PortfolioDistribution, b: PortfolioDistribution): numb
     : b.creditedOn.localeCompare(a.creditedOn);
 }
 
-export function DistributionsPanel({ distributions }: DistributionsPanelProps) {
+export function DistributionsPanel({ distributions, portfolioKind }: DistributionsPanelProps) {
   if (distributions.length === 0) {
     return <p className="text-muted-foreground text-[13px]">{labels.empty}</p>;
   }
   const rows = [...distributions].sort(chronological);
-  return (
+  const derivedFraction =
+    portfolioKind === "paper" && distributions.some((credit) => credit.kind === "fraction");
+  const table = (
     <Table stacked>
       <TableHeader>
         <TableRow>
@@ -62,5 +65,13 @@ export function DistributionsPanel({ distributions }: DistributionsPanelProps) {
         ))}
       </TableBody>
     </Table>
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      {table}
+      {derivedFraction && (
+        <p className="text-muted-foreground text-[12px]">{labels.paperFractionNote}</p>
+      )}
+    </div>
   );
 }

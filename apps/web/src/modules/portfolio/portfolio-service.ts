@@ -32,6 +32,7 @@ import {
   buildPortfolioMarketView,
   corporateActionFactorsForUnderlying,
   distributionsForTickers,
+  firstClosesFrom,
   isSeriesExpired,
   optionSeriesForFills,
   seriesFactsOf,
@@ -59,9 +60,14 @@ import {
 import { ledgerBasis } from "./operation-correction";
 import {
   creditPaperDistributions,
-  paperDistributionCreditsCentavos,
+  paperCreditsCentavos,
   type PaperDistributionCredit,
 } from "./paper-distributions";
+import {
+  creditPaperFractions,
+  type FirstCloseFrom,
+  type PaperFractionCredit,
+} from "./paper-fractions";
 import {
   heldExpiry,
   planOperation,
@@ -160,8 +166,8 @@ export interface PortfolioReadModel {
   // Proventos credited to this portfolio, real (imported) or paper (derived), for the Carteira
   // "Proventos" panel (docs/adr/0091).
   distributions: PortfolioDistribution[];
-  // Fractions a split or bonus left out of the holdings and no auction credit has paid yet
-  // (#564). Their value is unknown until B3 sells them.
+  // Fractions a split or bonus left out of the holdings and no credit has paid yet (#564): an
+  // imported auction credit, or for a paper portfolio the derived one (#567).
   pendingFractions: Fraction[];
 }
 
@@ -355,6 +361,45 @@ export async function datedDistributionsOfStocks(
   );
 }
 
+export async function firstCloseLookup(
+  db: Database,
+  fractions: readonly Fraction[],
+): Promise<FirstCloseFrom> {
+  const rows = await firstClosesFrom(
+    db,
+    fractions.map(({ ticker, exDate }) => ({ ticker, from: exDate })),
+  );
+  const closes = new Map(
+    rows.map((row) => [
+      `${row.ticker}|${row.from}`,
+      { session: row.session, asOf: nowInstant(row.asOf), close: row.close },
+    ]),
+  );
+  return (ticker, exDate) => closes.get(`${ticker}|${exDate}`) ?? null;
+}
+
+export async function derivedPaperCredits(
+  db: Database,
+  fills: readonly LedgerFill[],
+  corporateActions: ReadonlyMap<string, readonly CorporateActionFactor[]>,
+  at: Instant,
+): Promise<{ distributions: PaperDistributionCredit[]; fractions: PaperFractionCredit[] }> {
+  const asOf = todaySaoPauloDate(new Date(at));
+  const distributions = creditPaperDistributions(
+    fills,
+    await datedDistributionsOfStocks(db, fills),
+    asOf,
+    corporateActions,
+  );
+  const visible = factorsVisibleAt(corporateActions, at);
+  const stockFills = fills.filter((fill) => fill.assetClass === "stock");
+  const { fractions } = rollHoldings(stockFills, asOf, (fill) => visible.get(fill.ticker) ?? []);
+  return {
+    distributions,
+    fractions: creditPaperFractions(fractions, await firstCloseLookup(db, fractions), at, visible),
+  };
+}
+
 export async function loadPortfolio(
   db: Database,
   user: ScopedUser,
@@ -480,26 +525,21 @@ export async function loadPortfolio(
   }
 
   // docs/adr/0091: the real portfolio's derived cash adds every cash entry's own credited
-  // amount (the record of proventos actually paid, never reference data); a paper portfolio's
-  // derived cash instead adds the credit `creditPaperDistributions` computes for it from
-  // reference data, since it has no import of its own.
-  let paperCredits: PaperDistributionCredit[] = [];
-  if (portfolio.kind === "paper") {
-    const distributions = await datedDistributionsOfStocks(db, fills);
-    paperCredits = creditPaperDistributions(fills, distributions, asOf, corporateActions);
-  }
+  // amount (the record of what was actually paid); a paper portfolio, with no import of its
+  // own, adds the proventos and fraction credits derived from reference data.
+  const paper =
+    portfolio.kind === "paper" ? await derivedPaperCredits(db, fills, corporateActions, at) : null;
+  const distributions: PortfolioDistribution[] = paper
+    ? [...paper.distributions, ...paper.fractions]
+    : cashEntries.map((entry) => ({
+        ticker: entry.ticker,
+        kind: entry.kind,
+        creditedOn: entry.creditedOn,
+        amountCentavos: entry.amountCentavos,
+      }));
   const cash = (cashCentavos(startingCashFor(portfolio, declaredProfile), fills) +
     cashEntriesCentavos(cashEntries) +
-    paperDistributionCreditsCentavos(paperCredits)) as Centavos;
-  const distributions: PortfolioDistribution[] =
-    portfolio.kind === "paper"
-      ? paperCredits
-      : cashEntries.map((entry) => ({
-          ticker: entry.ticker,
-          kind: entry.kind,
-          creditedOn: entry.creditedOn,
-          amountCentavos: entry.amountCentavos,
-        }));
+    (paper ? paperCreditsCentavos(distributions) : 0)) as Centavos;
   const underlyings = [
     ...liveHoldings.map((holding) =>
       holding.assetClass === "stock"
@@ -629,7 +669,7 @@ export async function loadPortfolio(
     pendingSettlements,
     fills,
     distributions,
-    pendingFractions: unpaidFractions(rolled.fractions, cashEntries),
+    pendingFractions: unpaidFractions(rolled.fractions, paper ? paper.fractions : cashEntries),
   };
 }
 

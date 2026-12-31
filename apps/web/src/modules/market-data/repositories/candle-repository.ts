@@ -491,6 +491,57 @@ export async function recentDailyCloses(
   return closesByTicker;
 }
 
+export interface FirstClose {
+  ticker: Ticker;
+  from: SessionDate;
+  session: SessionDate;
+  asOf: Date;
+  close: DecimalString;
+}
+
+export async function firstClosesFrom(
+  db: Database,
+  wanted: readonly { ticker: Ticker; from: SessionDate }[],
+): Promise<FirstClose[]> {
+  if (wanted.length === 0) {
+    return [];
+  }
+  const tickers = sql.join(
+    wanted.map(({ ticker }) => sql`${ticker}`),
+    sql`, `,
+  );
+  const froms = sql.join(
+    wanted.map(({ from }) => sql`${from}`),
+    sql`, `,
+  );
+  const result = await db.execute<{
+    ticker: string;
+    from_session: string;
+    session: string;
+    as_of: string | Date;
+    close: string;
+  }>(sql`
+    select wanted.ticker, wanted.from_session::text as from_session,
+      first.session::text as session, first.as_of, first.close::text as close
+    from unnest(array[${tickers}]::text[], array[${froms}]::date[]) as wanted(ticker, from_session)
+    cross join lateral (
+      select ${candles.session} as session, ${candles.asOf} as as_of, ${candles.close} as close
+      from ${candles}
+      where ${candles.ticker} = wanted.ticker and ${candles.timeframe} = ${DAILY_TIMEFRAME}
+        and ${candles.session} >= wanted.from_session
+      order by ${candles.session} asc
+      limit 1
+    ) as first
+  `);
+  return result.rows.map((row) => ({
+    ticker: tickerSchema.parse(row.ticker),
+    from: sessionDateSchema.parse(row.from_session),
+    session: sessionDateSchema.parse(row.session),
+    asOf: new Date(row.as_of),
+    close: decimalStringSchema.parse(row.close),
+  }));
+}
+
 // Reference data only (ADR-0017): no per-user scope. `tickerPrefixQuerySchema`
 // keeps live `LIKE` wildcards out of the pattern built below. `DISTINCT ON` collapses "match + latest close per ticker" into the one
 // query a search-as-you-type call (the instrument combobox, #13) needs,

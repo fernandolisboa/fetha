@@ -657,6 +657,30 @@ describe("correcting a paper operation with a dividend", () => {
   });
 });
 
+describe("correcting a paper operation with a fraction (#567)", () => {
+  it("counts the fraction credit that goes away in the cash change", async () => {
+    const owner = await signIn("paper-fraction");
+    const market = await seedMarket();
+    const paper = await paperPortfolio(getDb(), owner);
+    const { operationId, fillIds } = await seedOperation(
+      getDb(),
+      owner,
+      [{ ...stock(market, "buy", "30", S0), quantity: 50 }],
+      paper,
+    );
+    await upsertCorporateActionFactor(getDb(), {
+      ticker: market.underlying,
+      exDate: S2,
+      asOf: new Date(`${S2}T13:00:00.000Z`),
+      factor: decimalStringSchema.parse("0.97087379"),
+    });
+
+    // 100 / 0.97087379 is a whole 103: the half share's 15,00 goes away with 50 x 30,00 more paid.
+    const seen = await preview(operationId, [{ fillId: fillIds[0], quantity: "100" }], paper.id);
+    expect(seen).toMatchObject({ status: "ok", preview: { cashChangeCentavos: -151_500 } });
+  });
+});
+
 describe("scores of a corrected operation", () => {
   async function scoredDecision(label: string) {
     const owner = await signIn(label);

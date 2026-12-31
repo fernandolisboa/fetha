@@ -256,6 +256,73 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
     expect(last?.cash).toBe(carteira.cash);
   });
 
+  async function withFraction(
+    closes: (string | null)[],
+    quantity: number,
+    factor: string,
+    label: string,
+  ) {
+    const market = await seedBackdatedMarket(getDb(), {
+      start: "1989-03-01",
+      closes,
+      factors: [{ exIndex: 3, factor }],
+    });
+    markets.push(market);
+    clockAfterCloseOf(market.sessions.at(-1) ?? "");
+    const owner = await signUp(label);
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await new PortfolioRepository(getDb(), owner, paper).insertFills([
+      {
+        ticker: market.underlying,
+        assetClass: "stock",
+        side: "buy",
+        quantity,
+        price: decimalStringSchema.parse("31"),
+        session: session(market, 1),
+        costsCentavos: 0,
+        expiry: null,
+        source: "paper",
+        importKey: null,
+      },
+    ]);
+    const body = (await (await get(paper.id)).json()) as {
+      curve: { points: { session: string; cash: number }[] };
+    };
+    const carteira = await loadPortfolio(
+      getDb(),
+      owner,
+      paper,
+      instantSchema.parse(new Date().toISOString()),
+    );
+    return { market, points: body.curve.points, carteira };
+  }
+
+  const FRACTION_CLOSES = ["30", "31", "29.5", "32", "33", "34"];
+
+  it("ends on loadPortfolio's cash with a fraction credited (#567)", async () => {
+    // 50 / 0.97087379 = 51.5: half a share at the ex-date's 32,00.
+    const { points, carteira } = await withFraction(FRACTION_CLOSES, 50, "0.97087379", "fraction");
+    expect(carteira.cash).toBe(10_000_000 - 155_000 + 1_600);
+    expect(points.at(-1)?.cash).toBe(carteira.cash);
+  });
+
+  it.each([
+    ["the ex-date's close", FRACTION_CLOSES, 3, 1_600],
+    ["the next close", ["30", "31", "29.5", null, "33", "34"], 4, 1_650],
+    ["no close yet", ["30", "31", "29.5", null, null, null], 5, 0],
+  ])(
+    "reaches %s when a grouping dissolves the only holding (#567)",
+    async (_case, closes, lastIndex, credit) => {
+      const { market, points, carteira } = await withFraction(closes, 1, "2", "dissolved");
+      expect(points.at(-1)).toMatchObject({
+        session: session(market, lastIndex),
+        cash: 10_000_000 - 3_100 + credit,
+      });
+      expect(points.at(-1)?.cash).toBe(carteira.cash);
+    },
+  );
+
   it("is not found for another user's portfolio or the real one, and unauthenticated without a session (isolation)", async () => {
     await seed();
     const owner = await signUp("owner");

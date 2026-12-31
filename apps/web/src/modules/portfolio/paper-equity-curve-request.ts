@@ -1,4 +1,4 @@
-import { tickerSchema, type Ticker } from "@fetha/contracts";
+import { tickerSchema, type SessionDate, type Ticker } from "@fetha/contracts";
 import type { DataWindow } from "@fetha/engine";
 
 import { getDb, type Database } from "@/db/client";
@@ -21,7 +21,12 @@ import {
 } from "@/modules/market-data";
 
 import { holdingKey } from "./bookkeeping";
-import { factorsByFill, rollHoldings, underlyingBySeries } from "./corporate-action-basis";
+import {
+  factorsByFill,
+  rollHoldings,
+  underlyingBySeries,
+  type Fraction,
+} from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
 import { buildEquityCurve, type EquityCurve, type EquityCurveResult } from "./paper-equity-curve";
 import { startingCashFor } from "./portfolio-capital";
@@ -29,6 +34,7 @@ import { PortfolioRepository } from "./portfolio-repository";
 import {
   corporateActionsByUnderlying,
   datedDistributionsOfStocks,
+  firstCloseLookup,
   seriesByHolding,
 } from "./portfolio-service";
 import { PortfoliosRepository, type PortfolioRef } from "./portfolios-repository";
@@ -49,10 +55,26 @@ const EMPTY_CURVE: EquityCurve = {
 
 const isTicker = (value: string | null): value is Ticker => value !== null;
 
+// A fraction can be credited after the last fill: the curve reaches that session, or the latest
+// closed one while no close exists, so its last cash is the Carteira's.
+async function lastCreditSession(
+  db: Database,
+  fractions: readonly Fraction[],
+  lastFill: SessionDate,
+  latestClosed: SessionDate,
+): Promise<SessionDate> {
+  const firstCloseFrom = await firstCloseLookup(db, fractions);
+  return fractions.reduce((last, { ticker, exDate }) => {
+    const session = firstCloseFrom(ticker, exDate)?.session;
+    const reached = session && session < latestClosed ? session : latestClosed;
+    return reached > last ? reached : last;
+  }, lastFill);
+}
+
 // docs/adr/0092 "The equity curve": from the first fill's session to the latest closed session,
-// or to the last fill's session once every operation and holding is closed. One market view
-// covers the whole window, from the session before the first (its close is the first move's
-// base, its CDI point the first session's visible rate) through the last.
+// or, once every operation and holding is closed, to the last fill's session or a later fraction
+// credit. One market view covers the whole window, from the session before the first (its close
+// is the first move's base, its CDI point the first session's visible rate) through the last.
 export async function loadPaperEquityCurve(
   db: Database,
   user: ScopedUser,
@@ -79,12 +101,17 @@ export async function loadPaperEquityCurve(
   if (underlyings.length > MAX_CURVE_UNDERLYINGS) return { ok: false, reason: "too_large" };
   const corporateActions = await corporateActionsByUnderlying(db, underlyings);
 
-  const open =
-    operations.some((operation) => operation.status === "open") ||
-    rollHoldings(fills, latestClosed.date, factorsByFill(underlyingOf, corporateActions)).holdings
-      .length > 0;
+  const { holdings, fractions } = rollHoldings(
+    fills,
+    latestClosed.date,
+    factorsByFill(underlyingOf, corporateActions),
+  );
+  const open = operations.some((operation) => operation.status === "open") || holdings.length > 0;
   const lastFill = fills.reduce((last, fill) => (fill.session > last ? fill.session : last), first);
-  const last = open || lastFill > latestClosed.date ? latestClosed.date : lastFill;
+  const last =
+    open || lastFill > latestClosed.date
+      ? latestClosed.date
+      : await lastCreditSession(db, fractions, lastFill, latestClosed.date);
 
   const [lead, end] = await Promise.all([
     previousTradingSession(db, first),
