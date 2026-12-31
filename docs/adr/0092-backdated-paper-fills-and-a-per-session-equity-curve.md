@@ -74,7 +74,8 @@ backdated studies never are, and no track record counts them.
 
 Every paper portfolio gets a per-session curve, forward or backdated. Its sessions run from the
 first fill's session to the latest closed session. When every operation and holding is closed,
-the curve stops at the session of the last closing fill. Each session `t` carries:
+the curve stops at the session of the last closing fill, or of a later fraction credit
+(ADR-0091, #567). Each session `t` carries:
 
 - equity;
 - cash;
@@ -128,8 +129,8 @@ costs one line of text.
 portfolio's Carteira cash adds credits derived from reference data instead. The curve applies
 the same credits per session: the dated distributions of the ledger's stocks are loaded once for
 the window (the loader `loadPortfolio` uses), and the cash at `t` adds what
-`creditPaperDistributions` derives with `t` as today. That credit counts only distributions whose
-payment date is on or before `t`, from the position at the end of the last "com" session (fills
+`creditPaperDistributions` derives with `t` as today, and the fraction credits read
+at `t`'s close (ADR-0091, #567). The proventos credit counts only distributions whose payment date is on or before `t`, from the position at the end of the last "com" session (fills
 of a session on or before `t`; a fill after the "com" session gets nothing), split-adjusted with
 only the factors visible at `t`'s close. The curve's last point therefore carries the Carteira's
 cash, and the "sem proventos" note is gone (ADR-0091 Display).
@@ -162,8 +163,10 @@ calendar.
   #564 (ADR-0021): the exit sells the whole count each event delivers; `fractional_exit` is left
   for a leg under one unit or an event that cannot be applied._ Option legs
   with different expiries are refused as `mixed_expiries` before any pricing.
-- **Fractions on the curve.** The auction cash of a fraction is not simulated (ADR-0021, #564),
-  so a paper portfolio's curve loses fraction x price at each split or bonus that leaves one.
+- **Fractions on the curve.** Each session's cash includes the fraction credits derived at its
+  close (ADR-0091, #567), from the session whose close prices them. When every holding is closed,
+  the curve still reaches a credit dated after the last fill, or the latest closed session while no
+  close exists.
 - **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the option
   legs' single expiry; mixed expiries are refused first as `mixed_expiries`); `not_a_session` and
   `not_in_past` apply to `e` as to `s`.

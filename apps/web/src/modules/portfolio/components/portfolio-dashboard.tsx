@@ -521,7 +521,10 @@ export function PortfolioDashboard({
       </Panel>
       {model.distributions.length > 0 && (
         <Panel title={labels.distributions.title}>
-          <DistributionsPanel distributions={model.distributions} />
+          <DistributionsPanel
+            distributions={model.distributions}
+            portfolioKind={model.portfolio.kind}
+          />
         </Panel>
       )}
     </div>

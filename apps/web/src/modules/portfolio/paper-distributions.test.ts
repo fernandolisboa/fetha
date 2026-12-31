@@ -4,7 +4,7 @@ import type { DecimalString } from "@fetha/contracts";
 import type { CashDistributionRecord } from "@/modules/market-data";
 
 import type { LedgerFill } from "./bookkeeping";
-import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
+import { creditPaperDistributions, paperCreditsCentavos } from "./paper-distributions";
 
 let seq = 0;
 function fill(overrides: Partial<LedgerFill>): LedgerFill {
@@ -219,10 +219,10 @@ describe("creditPaperDistributions", () => {
   });
 });
 
-describe("paperDistributionCreditsCentavos", () => {
+describe("paperCreditsCentavos", () => {
   it("sums every credit's amount", () => {
     expect(
-      paperDistributionCreditsCentavos([
+      paperCreditsCentavos([
         { ticker: "PETR4", kind: "dividend", creditedOn: "2026-09-20", amountCentavos: 100 },
         { ticker: "HGLG11", kind: "income", creditedOn: "2026-09-21", amountCentavos: 50 },
       ]),
@@ -230,7 +230,7 @@ describe("paperDistributionCreditsCentavos", () => {
   });
 
   it("is zero for no credits", () => {
-    expect(paperDistributionCreditsCentavos([])).toBe(0);
+    expect(paperCreditsCentavos([])).toBe(0);
   });
 });
 

@@ -135,4 +135,16 @@ then null and the exact text stays in the import key, so the other kinds' keys a
 debit `Fração em Ativos` stays skipped. The two labels come from two independent open-source readers
 of the export (github.com/rafaelfqueiroz/allmywallet/issues/118 and
 github.com/mateusmachado90/luiza_assets_reports/issues/63), not from a B3 document. A paper
-portfolio is never credited: the auction price is not reference data.
+portfolio has no import: its credit is derived (addendum below).
+
+## Addendum: fractions of a paper portfolio (2026-12-31, #567)
+
+B3's auction price is not available as reference data, and the auction happens weeks later at
+another price. A paper portfolio is therefore credited each long stock fraction times the raw daily
+close of the first session on or after the ex-date in which the ticker has a candle, on that
+session, once the candle's `asOf` is at or before the instant read. If another split is ex-dated
+after the fraction's ex-date and up to that session, the fraction is first divided by its factor, so
+both are on one basis. Half-up to centavos, derived on read, never stored. A credit of zero
+centavos still counts as paid. When a later event of the ticker cannot be applied, the holding goes
+back to its recorded quantity (ADR-0021) and its earlier fraction credits go with it. The real
+portfolio is unchanged.

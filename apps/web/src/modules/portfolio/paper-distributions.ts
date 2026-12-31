@@ -5,6 +5,7 @@ import type { CashDistributionKind, CashDistributionRecord } from "@/modules/mar
 
 import { holdingKey, type LedgerFill } from "./bookkeeping";
 import { rollHoldings } from "./corporate-action-basis";
+import type { PaperFractionCredit } from "./paper-fractions";
 
 export interface PaperDistributionCredit {
   ticker: string;
@@ -86,8 +87,8 @@ export function creditPaperDistributions(
   return credits;
 }
 
-export function paperDistributionCreditsCentavos(
-  credits: readonly PaperDistributionCredit[],
+export function paperCreditsCentavos(
+  credits: readonly (PaperDistributionCredit | PaperFractionCredit)[],
 ): number {
   return credits.reduce((total, credit) => total + credit.amountCentavos, 0);
 }

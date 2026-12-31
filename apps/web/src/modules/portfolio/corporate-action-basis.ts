@@ -250,8 +250,8 @@ export function factorsByFill(
   };
 }
 
-// Each auction credit pays the oldest fraction of its ticker that was already ex by then. The
-// amount is never estimated: an unpaid fraction is only named.
+// Each fraction credit pays the oldest fraction of its ticker that was already ex by then. An
+// unpaid fraction is only named, never valued.
 export function unpaidFractions(
   fractions: readonly Fraction[],
   credits: readonly { ticker: Ticker; kind: CashEntryKind; creditedOn: SessionDate }[],

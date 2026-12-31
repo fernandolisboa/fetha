@@ -523,7 +523,8 @@ are delivered; the fraction leaves the holding, is auctioned weeks later and pai
 - **Auction cash.** The export's "Leilão de Fração" credit is imported as a `fraction` cash entry
   (ADR-0091); "Fração em Ativos" stays skipped. Each long stock fraction of 0,005 share or more is
   named under the Carteira totals until a credit of its ticker, on or after the ex-date, pays it,
-  oldest first. Its value is never estimated. A paper portfolio names it and receives no cash.
+  oldest first. Its value is never estimated while it is unpaid. A paper portfolio is paid at the
+  close of the first session with trades from the ex-date (ADR-0091, #567).
 - **Limits.** B3 computes the fraction per custodian, the app per portfolio, and each operation
   rolls its own fills, so operations' floors can add up to less than the portfolio's. The tax cost
   B3 attributes to a bonus is not modeled. Flooring an option's count follows the engine
