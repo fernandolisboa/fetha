@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { RiskNotice } from "../builder/risk-notice";
 import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 import { PortfolioDashboard } from "./portfolio-dashboard";
@@ -58,6 +59,7 @@ describe("PortfolioSummary holdings left out of equity", () => {
     ok: true,
     value: {
       totals: { equity: 500_000, unrealizedPnl: 0 },
+      operations: [],
       limitBreaches: [],
       notes: [],
     },
@@ -81,7 +83,12 @@ describe("PortfolioSummary holdings left out of equity", () => {
 describe("PortfolioSummary holdings counted at the recorded quantity (#505)", () => {
   const valuation = {
     ok: true,
-    value: { totals: { equity: 500_000, unrealizedPnl: 0 }, limitBreaches: [], notes: [] },
+    value: {
+      totals: { equity: 500_000, unrealizedPnl: 0 },
+      operations: [],
+      limitBreaches: [],
+      notes: [],
+    },
   };
   const position = (ticker: string, skipped: boolean) => ({
     holding: { ticker },
@@ -121,6 +128,68 @@ describe("PortfolioSummary fractions awaiting auction (#564)", () => {
 
   it("says nothing with no fraction pending", () => {
     expect(markup()).not.toContain("leilão");
+  });
+});
+
+describe("PortfolioSummary limit breaches (#566)", () => {
+  const maxLoss = (value: string) => ({ limit: "maxLossPerOperation", value, allowed: "0.02" });
+  const openCount = { limit: "maxOpenOperations", value: "3", allowed: "1" };
+  const recorded = (id: string, openedAt: string) => ({
+    operation: { id, underlying: "PETR4", openedAt },
+  });
+  const valued = (id: string, value: string) => ({
+    operation: { id, underlying: "PETR4", openedAt: "2026-12-01" },
+    pricing: { limitBreaches: [maxLoss(value), openCount] },
+  });
+  const html = () =>
+    markup({
+      operations: [recorded("op-a", "2026-10-16"), recorded("op-b", "2026-10-19")],
+      valuation: {
+        ok: true,
+        value: {
+          totals: { equity: 500_000, unrealizedPnl: 0 },
+          operations: [valued("op-a", "0.2796"), valued("op-b", "0.2006")],
+          limitBreaches: [maxLoss("0.2796"), maxLoss("0.2006"), openCount],
+          notes: [],
+        },
+      },
+    });
+  const lines = () => [...html().matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((match) => match[1] ?? "");
+  const text = (line: string) => line.replace(/<[^>]*>/g, " ");
+
+  it("names each operation over a limit with its own date and link", () => {
+    const [first = "", second = ""] = lines();
+    expect(first).toContain('href="/carteira/operacoes/op-a"');
+    expect(text(first)).toContain("PETR4 · 16/10/2026");
+    expect(text(first)).toContain("27,96%");
+    expect(second).toContain('href="/carteira/operacoes/op-b"');
+    expect(text(second)).toContain("PETR4 · 19/10/2026");
+    expect(text(second)).toContain("20,06%");
+  });
+
+  it("dates an operation by its opening, not by the valuation's adjusted basis", () => {
+    expect(html()).not.toContain("01/12/2026");
+  });
+
+  it("lists the open operations limit once, last, naming no operation", () => {
+    const all = lines();
+    expect(all).toHaveLength(3);
+    const last = all[2] ?? "";
+    expect(last).toContain(t.builder.riskNotice.limits.maxOpenOperations);
+    expect(last).not.toContain("href");
+    expect(last).not.toContain("PETR4");
+  });
+});
+
+describe("RiskNotice", () => {
+  it("renders no link for a breach without an operation", () => {
+    const html = renderToStaticMarkup(
+      createElement(RiskNotice, {
+        breaches: [{ limit: "maxLossPerOperation", value: "0.2796", allowed: "0.02" }],
+      } as Parameters<typeof RiskNotice>[0]),
+    );
+    expect(html).toContain(t.builder.riskNotice.limits.maxLossPerOperation);
+    expect(html).not.toContain("<a ");
   });
 });
 

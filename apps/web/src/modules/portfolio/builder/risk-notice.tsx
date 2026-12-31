@@ -1,8 +1,11 @@
 import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import type { LimitBreach } from "@fetha/engine";
 
+import { standaloneLink } from "@/components/text-link";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
+import { cn } from "@/lib/utils";
 
 import { t } from "../strings";
 
@@ -12,11 +15,19 @@ function formatLimitValue(breach: LimitBreach): string {
     : formatPercent(breach.value);
 }
 
+export type RiskNoticeBreach = LimitBreach & {
+  operation?: { label: string; href: string } | undefined;
+};
+
+function breachText(breach: LimitBreach): string {
+  return `${t.builder.riskNotice.limits[breach.limit]}: ${formatLimitValue(breach)} > ${formatLimitValue({ ...breach, value: breach.allowed })}`;
+}
+
 export function RiskNotice({
   breaches,
   announce = true,
 }: {
-  breaches: LimitBreach[];
+  breaches: RiskNoticeBreach[];
   announce?: boolean;
 }) {
   if (breaches.length === 0) {
@@ -42,10 +53,24 @@ export function RiskNotice({
         {breaches.map((breach, index) => (
           <li
             key={`${breach.limit}-${String(index)}`}
-            className="text-muted-foreground font-mono text-[12px] tabular-nums"
+            className={cn(
+              "text-muted-foreground font-mono text-[12px] tabular-nums",
+              breach.operation && "flex flex-wrap items-center gap-x-2",
+            )}
           >
-            {t.builder.riskNotice.limits[breach.limit]}: {formatLimitValue(breach)} &gt;{" "}
-            {formatLimitValue({ ...breach, value: breach.allowed })}
+            {breach.operation ? (
+              <>
+                <Link
+                  href={breach.operation.href}
+                  className={cn(standaloneLink, "text-primary min-h-0")}
+                >
+                  {breach.operation.label}
+                </Link>
+                <span>{breachText(breach)}</span>
+              </>
+            ) : (
+              breachText(breach)
+            )}
           </li>
         ))}
       </ul>

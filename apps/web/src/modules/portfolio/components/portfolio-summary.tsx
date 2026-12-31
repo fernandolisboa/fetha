@@ -1,4 +1,5 @@
 import type { Centavos } from "@fetha/contracts";
+import type { PortfolioValuation } from "@fetha/engine";
 import { Decimal } from "decimal.js";
 
 import { formatBRL, formatPriceBRL, formatSignedBRL } from "@/lib/format/brl";
@@ -11,7 +12,7 @@ import { StatBlock } from "../builder/stat-blocks";
 import type { PortfolioReadModel } from "../portfolio-service";
 import { t } from "../strings";
 
-import { signColor } from "./display";
+import { operationLabel, signColor } from "./display";
 import { valuationNotes } from "./valuation-notes";
 
 const labels = t.dashboard;
@@ -47,6 +48,25 @@ function fractionList(fractions: PortfolioReadModel["pendingFractions"]): string
         `${formatDecimal(fraction, new Decimal(fraction).decimalPlaces())} ${ticker} (${formatSessionDate(exDate)})`,
     )
     .join(", ");
+}
+
+// The engine's flat list does not say whose breach each one is, and the valuation's
+// `openedAt` is the adjusted basis after a split, not the recorded opening.
+function breachLines(model: PortfolioReadModel, valuation: PortfolioValuation) {
+  const perOperation = valuation.operations.flatMap(({ operation: { id }, pricing }) => {
+    const recorded = model.operations.find((row) => row.operation.id === id)?.operation;
+    const named = recorded && {
+      label: operationLabel(recorded),
+      href: `/carteira/operacoes/${id}`,
+    };
+    return pricing.limitBreaches
+      .filter((breach) => breach.limit !== "maxOpenOperations")
+      .map((breach) => ({ ...breach, operation: named }));
+  });
+  return [
+    ...perOperation,
+    ...valuation.limitBreaches.filter((breach) => breach.limit === "maxOpenOperations"),
+  ];
 }
 
 export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
@@ -107,7 +127,7 @@ export function PortfolioSummary({ model }: { model: PortfolioReadModel }) {
           )}
         </div>
       </Panel>
-      {valuation && <RiskNotice breaches={valuation.limitBreaches} />}
+      {valuation && <RiskNotice breaches={breachLines(model, valuation)} />}
       {equity === null && (
         <p role="alert" className="text-[12px]" style={{ color: "var(--danger)" }}>
           {labels.equityUnknown}
