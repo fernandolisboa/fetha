@@ -2,7 +2,6 @@ import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { LimitBreach } from "@fetha/engine";
 
-import { standaloneLink } from "@/components/text-link";
 import { formatDecimal } from "@/lib/format/decimal";
 import { formatPercent } from "@/lib/format/percent";
 import { cn } from "@/lib/utils";
@@ -49,20 +48,26 @@ export function RiskNotice({
         <TriangleAlert aria-hidden="true" className="size-4" />
         {t.builder.riskNotice.title}
       </p>
-      <ul className="flex flex-col gap-1">
+      <ul
+        className={cn(
+          "flex flex-col gap-1",
+          breaches.some((breach) => breach.operation) && "touch:gap-2",
+        )}
+      >
         {breaches.map((breach, index) => (
           <li
             key={`${breach.limit}-${String(index)}`}
             className={cn(
               "text-muted-foreground font-mono text-[12px] tabular-nums",
-              breach.operation && "flex flex-wrap items-center gap-x-2",
+              breach.operation &&
+                "touch:min-h-11 relative flex min-h-8 flex-wrap content-center items-center gap-x-2",
             )}
           >
             {breach.operation ? (
               <>
                 <Link
                   href={breach.operation.href}
-                  className={cn(standaloneLink, "text-primary min-h-0")}
+                  className="text-primary no-underline underline-offset-4 after:absolute after:inset-0 hover:underline"
                 >
                   {breach.operation.label}
                 </Link>

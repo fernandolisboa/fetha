@@ -405,7 +405,8 @@ card sits over the target).
   (ADR-0014).
 - **Late signal**: chip `atrasado` in `--warning` with the evaluation time (ADR-0010).
 - **Limit breach**: RiskNotice in `--warning` border, the breached limit named with both values;
-  decisions stay enabled and the breach is recorded (ADR-0004, ADR-0014).
+  in Carteira a per-operation line starts with its operation (underlying and opening date), linked,
+  and the whole row is the target; the portfolio-wide limit names none; decisions stay enabled and the breach is recorded (ADR-0004, ADR-0014).
 - **No risk profile**: pricing proceeds with a `sem perfil de risco` chip linking to Configurações.
 - **Paper portfolio**: chip `Simulada` in `--paper` text and border on `--paper-soft`, beside the
   page headline and the portfolio switcher, on every screen that shows a paper portfolio's
