@@ -22,13 +22,13 @@ import {
   type FillEdit,
 } from "./operation-correction";
 import { heldExpiry, planOperation, type OperationState } from "./operation-plan";
-import { creditPaperDistributions, paperDistributionCreditsCentavos } from "./paper-distributions";
+import { paperCreditsCentavos } from "./paper-distributions";
 import { parsePriceInput } from "./parse-price";
 import { PortfolioRepository, type FillRecord } from "./portfolio-repository";
 import type { PortfolioRef } from "./portfolios-repository";
 import {
   corporateActionsByUnderlying,
-  datedDistributionsOfStocks,
+  derivedPaperCredits,
   hasExpired,
   seriesByHolding,
 } from "./portfolio-service";
@@ -177,13 +177,13 @@ async function cashOf(
 ): Promise<number> {
   const cash = cashCentavos(0, ledger);
   if (portfolio.kind !== "paper") return cash;
-  const distributions = await datedDistributionsOfStocks(getDb(), ledger);
-  return (
-    cash +
-    paperDistributionCreditsCentavos(
-      creditPaperDistributions(ledger, distributions, todaySaoPauloDate(), corporateActions),
-    )
+  const { distributions, fractions } = await derivedPaperCredits(
+    getDb(),
+    ledger,
+    corporateActions,
+    nowInstant(),
   );
+  return cash + paperCreditsCentavos([...distributions, ...fractions]);
 }
 
 async function isPendingSettlement(state: OperationState): Promise<boolean> {

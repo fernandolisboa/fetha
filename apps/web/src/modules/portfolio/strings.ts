@@ -178,7 +178,7 @@ const en = {
     pendingFractions: (list: string) =>
       `Fractions left over from a split, reverse split or bonus are not in equity: ${list}. B3 sells them at auction: once the money arrives, import the Movimentação export.`,
     pendingFractionsPaper: (list: string) =>
-      `Fractions left over from a split, reverse split or bonus are not in equity: ${list}. In a simulated portfolio, the auction money does not enter cash.`,
+      `Fractions left over from a split, reverse split or bonus are not in equity: ${list}. In a simulated portfolio, their value enters cash at the close of the first session with trades from the event date.`,
     equityNotAdjusted: (tickers: string) =>
       `Equity counts ${tickers} at the recorded quantity: a split, reverse split or bonus could not be applied.`,
     valuationNotes: {
@@ -321,6 +321,8 @@ const en = {
         income: "FII income",
         fraction: "Fraction auction",
       },
+      paperFractionNote:
+        "Fraction amounts use the close of the first session with trades from the event date, not B3's auction price.",
     },
     importDialog: {
       title: "Import B3 spreadsheet",
@@ -970,7 +972,7 @@ const ptBR = {
     pendingFractions: (list: string) =>
       `Frações que sobraram de desdobramento, grupamento ou bonificação não entram no patrimônio: ${list}. A B3 as vende em leilão: quando o dinheiro cair, importe o extrato de Movimentação.`,
     pendingFractionsPaper: (list: string) =>
-      `Frações que sobraram de desdobramento, grupamento ou bonificação não entram no patrimônio: ${list}. Numa carteira simulada, o dinheiro do leilão não entra no caixa.`,
+      `Frações que sobraram de desdobramento, grupamento ou bonificação não entram no patrimônio: ${list}. Numa carteira simulada, o valor entra no caixa pelo fechamento do primeiro pregão com negócios a partir da data do evento.`,
     equityNotAdjusted: (tickers: string) =>
       `O patrimônio conta ${tickers} pela quantidade registrada: um desdobramento, grupamento ou bonificação não pôde ser aplicado.`,
     valuationNotes: {
@@ -1115,6 +1117,8 @@ const ptBR = {
         income: "Rendimento de FII",
         fraction: "Leilão de fração",
       },
+      paperFractionNote:
+        "O valor da fração usa o fechamento do primeiro pregão com negócios a partir da data do evento, não o preço do leilão da B3.",
     },
     importDialog: {
       title: "Importar planilha da B3",

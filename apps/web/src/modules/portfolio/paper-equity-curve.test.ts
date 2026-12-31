@@ -316,6 +316,59 @@ describe("proventos (docs/adr/0091 'Paper portfolios: derived, never stored')", 
   });
 });
 
+describe("fraction credits (docs/adr/0091, #567)", () => {
+  const curveSessions = view([]).calendar.slice(1, 5);
+  // 50 shares across 0.97087379 are 51.5: 51 held and half a share sold.
+  const bonus = factor("2025-03-12", "0.97087379", openOf("2025-03-12"));
+  const bought = 9_689_907 + 50 * 3_100;
+
+  async function cashBySession(marketView: MarketView) {
+    const result = await buildEquityCurve(
+      input({
+        view: marketView,
+        sessions: curveSessions,
+        corporateActions: new Map([[STOCK, [bonus]]]),
+        operations: [operation({ status: "open", closedAt: null })],
+        fills: [fill({ quantity: 50 })],
+      }),
+    );
+    if (!result.ok) throw new Error(`curve refused at ${result.session}`);
+    return result.curve.points.map((point) => point.cash);
+  }
+
+  const bonusView = () => view(["30", "31", "29.5", "32", "33"], [bonus]);
+  const exCandle = (candleRow: Candle) =>
+    candleRow.ticker === STOCK && candleRow.session === "2025-03-12";
+
+  it("adds the fraction times the ex-date's close from that session on", async () => {
+    // 0.5 x 29,50 = 14,75.
+    expect(await cashBySession(bonusView())).toEqual([
+      bought,
+      bought + 1_475,
+      bought + 1_475,
+      bought + 1_475,
+    ]);
+  });
+
+  it("waits for the first session with trades when the ex-date has none", async () => {
+    const marketView = bonusView();
+    const gappy = { ...marketView, candles: marketView.candles.filter((row) => !exCandle(row)) };
+    // 0.5 x 32,00 = 16,00.
+    expect(await cashBySession(gappy)).toEqual([bought, bought, bought + 1_600, bought + 1_600]);
+  });
+
+  it("does not use a close before its asOf", async () => {
+    const marketView = bonusView();
+    const late = {
+      ...marketView,
+      candles: marketView.candles.map((row) =>
+        exCandle(row) ? { ...row, asOf: openOf("2025-03-13") } : row,
+      ),
+    };
+    expect(await cashBySession(late)).toEqual([bought, bought, bought + 1_475, bought + 1_475]);
+  });
+});
+
 describe("no look-ahead (docs/adr/0092 'Point in time')", () => {
   const curveSessions = view([]).calendar.slice(1, 5);
   // With an option operation on the same underlying too: its leg is rebased by the same factors.

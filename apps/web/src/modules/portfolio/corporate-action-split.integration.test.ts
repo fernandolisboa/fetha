@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
-import { decimalStringSchema, instantSchema, tickerSchema, type Instant } from "@fetha/contracts";
+import {
+  decimalStringSchema,
+  instantSchema,
+  sessionDateSchema,
+  tickerSchema,
+  type Instant,
+} from "@fetha/contracts";
 import { sheetOfMovements } from "@/db/test/b3-sheet";
-import { realLedger, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
+import { paperPortfolio, realLedger, realPortfolio, settlementBasisOf } from "@/db/test/portfolio";
 import type { CurrentUser } from "@/modules/auth";
 import type { Database } from "@/db/client";
 import type { UserScopedRepository } from "@/lib/user-scoped-repository";
@@ -58,6 +64,7 @@ const { recordFillAction, groupFillsAction, confirmSettlementAction } =
 const { importCashEntriesAction } = await import("./cash-entries-actions");
 const { loadPortfolio } = await import("./portfolio-service");
 const { operationLegViews } = await import("./operation-legs");
+const { PortfolioRepository } = await import("./portfolio-repository");
 
 const createdEmails: string[] = [];
 const seededUnderlyings: string[] = [];
@@ -737,6 +744,52 @@ describe("a split or bonus applies to the holding (#564)", () => {
     expect(after.pendingFractions).toEqual([]);
     expect(after.cash).toBe(before.cash + 1525);
     expect(after.distributions).toMatchObject([{ kind: "fraction", amountCentavos: 1525 }]);
+  });
+
+  it("credits a paper portfolio the fraction at the ex-date's close, and nobody else (#567)", async () => {
+    const market = await seedStockMarket();
+    const owner = await signIn("paper-fraction");
+    const db = getDb();
+    const paper = await paperPortfolio(db, owner);
+    await new PortfolioRepository(db, owner, paper).insertFills([
+      {
+        ticker: tickerSchema.parse(market.underlying),
+        assetClass: "stock",
+        side: "buy",
+        quantity: 50,
+        price: decimalStringSchema.parse("30"),
+        session: sessionDateSchema.parse(market.sessions[0]),
+        costsCentavos: 0,
+        expiry: null,
+        source: "paper",
+        importKey: null,
+      },
+    ]);
+    const exDate = market.sessions[3] ?? "";
+    await recordSplit(market.underlying, exDate, "0.97087379");
+
+    const beforeClose = await loadPortfolio(
+      db,
+      owner,
+      paper,
+      instantSchema.parse(`${exDate}T15:00:00.000Z`),
+    );
+    expect(beforeClose.pendingFractions).toEqual([
+      { ticker: market.underlying, exDate, fraction: "0.5" },
+    ]);
+    expect(beforeClose.distributions).toEqual([]);
+
+    const after = await loadPortfolio(db, owner, paper, closeOf(exDate));
+    expect(after.cash).toBe(beforeClose.cash + 1500);
+    expect(after.pendingFractions).toEqual([]);
+    expect(after.distributions).toEqual([
+      { ticker: market.underlying, kind: "fraction", creditedOn: exDate, amountCentavos: 1500 },
+    ]);
+
+    const other = await signIn("paper-fraction-other");
+    const seen = await loadPortfolio(db, other, paper, closeOf(exDate));
+    expect(seen.distributions).toEqual([]);
+    expect(seen.fills).toEqual([]);
   });
 
   it("shows nothing of another user's fraction", async () => {

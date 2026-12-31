@@ -647,7 +647,8 @@ _Avoid_: trade, execution, order
 What a split, reverse split or bonus leaves of a holding beyond the whole shares delivered. It
 leaves the position, B3 sells it at auction weeks later, and the cash arrives as a fraction credit
 in the "Movimentação" export. Until then the Carteira names it and states no value (ADR-0021,
-#564).
+#564). A paper portfolio has no auction: it is paid at the close of the first session with trades
+from the ex-date (ADR-0091, #567).
 _Avoid_: odd lot (lote fracionário, a tradable whole quantity under 100), residue
 
 **Position**:
