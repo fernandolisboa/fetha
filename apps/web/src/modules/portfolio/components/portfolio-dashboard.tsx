@@ -27,7 +27,7 @@ import { FillsPanel, type FillRow, type OpenOperationOption } from "./fills-pane
 import { RetroactiveMarker } from "./retroactive-marker";
 import { OpenOperationPayoffsPanel } from "./open-operation-payoffs";
 import { signedMoney } from "./portfolio-summary";
-import { signColor } from "./display";
+import { operationLabel, signColor } from "./display";
 import {
   isActionable,
   isUngroupOnly,
@@ -433,10 +433,7 @@ export function fillRows(
 
 function operationLabels(model: PortfolioReadModel): Map<string, string> {
   return new Map(
-    model.operations.map(({ operation }) => [
-      operation.id,
-      `${operation.underlying} · ${formatSessionDate(operation.openedAt)}`,
-    ]),
+    model.operations.map(({ operation }) => [operation.id, operationLabel(operation)]),
   );
 }
 
