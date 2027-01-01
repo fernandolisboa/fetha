@@ -110,6 +110,31 @@ async function seed(): Promise<BackdatedMarket> {
 
 const session = (market: BackdatedMarket, index: number) => market.sessions[index] ?? "";
 
+interface SeededDistribution {
+  kind: "dividend" | "jcp";
+  amountPerShare: string;
+  comIndex: number;
+  // A session index, or a date of its own.
+  paidOn: number | string;
+}
+
+async function insertDistributions(
+  market: BackdatedMarket,
+  distributions: readonly SeededDistribution[],
+) {
+  const rows = distributions.map(({ kind, amountPerShare, comIndex, paidOn }, index) => ({
+    ticker: market.underlying,
+    isin: `TEST${crypto.randomUUID().replaceAll("-", "").slice(0, 7)}${String(index)}`,
+    kind,
+    amountPerShare,
+    lastComSession: session(market, comIndex),
+    paymentDate: typeof paidOn === "number" ? session(market, paidOn) : paidOn,
+    approvedOn: session(market, 0),
+  }));
+  createdIsins.push(...rows.map((row) => row.isin));
+  await getDb().insert(cashDistributions).values(rows);
+}
+
 describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve')", () => {
   it("matches a hand-computed buy-then-sell to the centavo on every session, with both benchmarks", async () => {
     const market = await seed();
@@ -208,32 +233,11 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
         target: { kind: "existing", portfolioId: paper.id },
       });
     }
-    const isin = (suffix: string) =>
-      `TEST${crypto.randomUUID().replaceAll("-", "").slice(0, 7)}${suffix}`;
-    const isins = [isin("1"), isin("2"), isin("3")];
-    createdIsins.push(...isins);
-    const distribution = (
-      index: number,
-      kind: "dividend" | "jcp",
-      amountPerShare: string,
-      lastComSession: string,
-      paymentDate: string,
-    ) => ({
-      ticker: market.underlying,
-      isin: isins[index] ?? "",
-      kind,
-      amountPerShare,
-      lastComSession,
-      paymentDate,
-      approvedOn: session(market, 0),
-    });
-    await getDb()
-      .insert(cashDistributions)
-      .values([
-        distribution(0, "dividend", "0.50", session(market, 2), session(market, 4)),
-        distribution(1, "jcp", "0.30", session(market, 5), session(market, 7)),
-        distribution(2, "dividend", "9.00", session(market, 8), "2099-01-04"),
-      ]);
+    await insertDistributions(market, [
+      { kind: "dividend", amountPerShare: "0.50", comIndex: 2, paidOn: 4 },
+      { kind: "jcp", amountPerShare: "0.30", comIndex: 5, paidOn: 7 },
+      { kind: "dividend", amountPerShare: "9.00", comIndex: 8, paidOn: "2099-01-04" },
+    ]);
 
     const body = (await (await get(paper.id)).json()) as {
       curve: { points: { session: string; cash: number; equity: number }[] };
@@ -256,11 +260,85 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
     expect(last?.cash).toBe(carteira.cash);
   });
 
+  // 1989-03-11 is the Saturday between the sessions at index 7 and 8.
+  it.each([
+    ["on the payment session", 2, 6, 6, 5_000],
+    ["on the next session when paid on a day without one", 2, "1989-03-11", 8, 5_000],
+    ["on the last fill while the payment is still to come", 2, "2099-01-04", 3, 0],
+    ["on the last fill when the com session is after the sale", 4, 6, 3, 0],
+    ["on the last fill when bought after the com session", 0, 6, 3, 0],
+  ])(
+    "ends a closed portfolio's curve %s (#570)",
+    async (_case, comIndex, paidOn, lastIndex, credit) => {
+      const market = await seed();
+      const owner = await signUp("late-distribution");
+      currentUser = owner;
+      const paper = await paperPortfolio(getDb(), owner);
+      await simulateBackdatedAction({
+        legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+        entrySession: session(market, 1),
+        exitSession: session(market, 3),
+        target: { kind: "existing", portfolioId: paper.id },
+      });
+      await insertDistributions(market, [
+        { kind: "dividend", amountPerShare: "0.50", comIndex, paidOn },
+      ]);
+
+      const body = (await (await get(paper.id)).json()) as {
+        curve: { points: { session: string; cash: number; equity: number }[] };
+      };
+      // 10.009.811 in cash after the round trip, plus 100 × 0,50 when the dividend is paid.
+      const cash = 10_009_811 + credit;
+      const last = body.curve.points.at(-1);
+      expect(last).toMatchObject({ session: session(market, lastIndex), cash, equity: cash });
+      const carteira = await loadPortfolio(
+        getDb(),
+        owner,
+        paper,
+        instantSchema.parse(new Date().toISOString()),
+      );
+      expect(last?.cash).toBe(carteira.cash);
+    },
+  );
+
+  it("reaches a late payment only once its session closes (#570)", async () => {
+    const market = await seed();
+    const owner = await signUp("late-distribution-boundary");
+    currentUser = owner;
+    const paper = await paperPortfolio(getDb(), owner);
+    await simulateBackdatedAction({
+      legs: [{ ticker: market.underlying, side: "buy", quantity: 100 }],
+      entrySession: session(market, 1),
+      exitSession: session(market, 3),
+      target: { kind: "existing", portfolioId: paper.id },
+    });
+    await insertDistributions(market, [
+      { kind: "dividend", amountPerShare: "0.50", comIndex: 2, paidOn: 7 },
+    ]);
+    const lastPointAfterCloseOf = async (index: number) => {
+      clockAfterCloseOf(session(market, index));
+      const body = (await (await get(paper.id)).json()) as {
+        curve: { points: { session: string; cash: number }[] };
+      };
+      return body.curve.points.at(-1);
+    };
+
+    expect(await lastPointAfterCloseOf(6)).toMatchObject({
+      session: session(market, 3),
+      cash: 10_009_811,
+    });
+    expect(await lastPointAfterCloseOf(7)).toMatchObject({
+      session: session(market, 7),
+      cash: 10_009_811 + 5_000,
+    });
+  });
+
   async function withFraction(
     closes: (string | null)[],
     quantity: number,
     factor: string,
     label: string,
+    distributions: readonly SeededDistribution[] = [],
   ) {
     const market = await seedBackdatedMarket(getDb(), {
       start: "1989-03-01",
@@ -269,6 +347,7 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
     });
     markets.push(market);
     clockAfterCloseOf(market.sessions.at(-1) ?? "");
+    if (distributions.length > 0) await insertDistributions(market, distributions);
     const owner = await signUp(label);
     currentUser = owner;
     const paper = await paperPortfolio(getDb(), owner);
@@ -322,6 +401,38 @@ describe("GET /api/portfolios/[id]/equity-curve (docs/adr/0092 'The equity curve
       expect(points.at(-1)?.cash).toBe(carteira.cash);
     },
   );
+
+  it("reaches a distribution paid after a late fraction credit (#570)", async () => {
+    const { market, points, carteira } = await withFraction(
+      [...FRACTION_CLOSES, "35"],
+      1,
+      "2",
+      "fraction-then-distribution",
+      [{ kind: "dividend", amountPerShare: "0.50", comIndex: 2, paidOn: 5 }],
+    );
+    // The half share at 32,00 on session 3, then 1 × 0,50 on session 5.
+    expect(points.at(-1)).toMatchObject({
+      session: session(market, 5),
+      cash: 10_000_000 - 3_100 + 1_600 + 50,
+    });
+    expect(points.at(-1)?.cash).toBe(carteira.cash);
+  });
+
+  it("reaches a fraction priced after a late distribution (#570)", async () => {
+    const { market, points, carteira } = await withFraction(
+      ["30", "31", "29.5", null, null, "34", "35"],
+      1,
+      "2",
+      "distribution-then-fraction",
+      [{ kind: "dividend", amountPerShare: "0.50", comIndex: 2, paidOn: 4 }],
+    );
+    // 1 × 0,50 on session 4, then the half share at 34,00 on session 5.
+    expect(points.at(-1)).toMatchObject({
+      session: session(market, 5),
+      cash: 10_000_000 - 3_100 + 50 + 1_700,
+    });
+    expect(points.at(-1)?.cash).toBe(carteira.cash);
+  });
 
   it("is not found for another user's portfolio or the real one, and unauthenticated without a session (isolation)", async () => {
     await seed();

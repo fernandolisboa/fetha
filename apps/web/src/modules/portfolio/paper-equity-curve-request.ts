@@ -2,6 +2,7 @@ import { tickerSchema, type SessionDate, type Ticker } from "@fetha/contracts";
 import type { DataWindow } from "@fetha/engine";
 
 import { getDb, type Database } from "@/db/client";
+import { nowInstant } from "@/lib/instant";
 import type { ScopedUser } from "@/lib/user-scoped-repository";
 import { recordAccess } from "@/modules/audit";
 import {
@@ -18,16 +19,19 @@ import {
   MarketViewUnavailableError,
   previousTradingSession,
   tradingSessionForDate,
+  tradingSessionOnOrAfter,
 } from "@/modules/market-data";
 
 import { holdingKey } from "./bookkeeping";
 import {
   factorsByFill,
+  factorsVisibleAt,
   rollHoldings,
   underlyingBySeries,
   type Fraction,
 } from "./corporate-action-basis";
 import { idSchema } from "./id-schema";
+import { creditPaperDistributions, type PaperDistributionCredit } from "./paper-distributions";
 import { buildEquityCurve, type EquityCurve, type EquityCurveResult } from "./paper-equity-curve";
 import { startingCashFor } from "./portfolio-capital";
 import { PortfolioRepository } from "./portfolio-repository";
@@ -71,10 +75,27 @@ async function lastCreditSession(
   }, lastFill);
 }
 
+// A distribution can be paid after the last fill, on a day with or without a session (#570).
+// `credits` are those paid by `latestClosed`, so the session found never passes it.
+async function lastDistributionSession(
+  db: Database,
+  credits: readonly PaperDistributionCredit[],
+  lastFill: SessionDate,
+  latestClosed: SessionDate,
+): Promise<SessionDate> {
+  const paidOn = credits.reduce(
+    (last, { creditedOn }) => (creditedOn > last ? creditedOn : last),
+    lastFill,
+  );
+  if (paidOn === lastFill) return lastFill;
+  return (await tradingSessionOnOrAfter(db, paidOn))?.date ?? latestClosed;
+}
+
 // docs/adr/0092 "The equity curve": from the first fill's session to the latest closed session,
 // or, once every operation and holding is closed, to the last fill's session or a later fraction
-// credit. One market view covers the whole window, from the session before the first (its close
-// is the first move's base, its CDI point the first session's visible rate) through the last.
+// or distribution credit. One market view covers the whole window, from the session before the
+// first (its close is the first move's base, its CDI point the first session's visible rate)
+// through the last.
 export async function loadPaperEquityCurve(
   db: Database,
   user: ScopedUser,
@@ -99,7 +120,10 @@ export async function loadPaperEquityCurve(
     ]),
   ].filter(isTicker);
   if (underlyings.length > MAX_CURVE_UNDERLYINGS) return { ok: false, reason: "too_large" };
-  const corporateActions = await corporateActionsByUnderlying(db, underlyings);
+  const [corporateActions, distributions] = await Promise.all([
+    corporateActionsByUnderlying(db, underlyings),
+    datedDistributionsOfStocks(db, fills),
+  ]);
 
   const { holdings, fractions } = rollHoldings(
     fills,
@@ -108,10 +132,20 @@ export async function loadPaperEquityCurve(
   );
   const open = operations.some((operation) => operation.status === "open") || holdings.length > 0;
   const lastFill = fills.reduce((last, fill) => (fill.session > last ? fill.session : last), first);
-  const last =
-    open || lastFill > latestClosed.date
-      ? latestClosed.date
-      : await lastCreditSession(db, fractions, lastFill, latestClosed.date);
+  let last = latestClosed.date;
+  if (!open && lastFill <= latestClosed.date) {
+    const paid = creditPaperDistributions(
+      fills,
+      distributions,
+      latestClosed.date,
+      factorsVisibleAt(corporateActions, nowInstant(latestClosed.close)),
+    );
+    const [fraction, distribution] = await Promise.all([
+      lastCreditSession(db, fractions, lastFill, latestClosed.date),
+      lastDistributionSession(db, paid, lastFill, latestClosed.date),
+    ]);
+    last = fraction > distribution ? fraction : distribution;
+  }
 
   const [lead, end] = await Promise.all([
     previousTradingSession(db, first),
@@ -139,9 +173,8 @@ export async function loadPaperEquityCurve(
     if (assetClass === "option" && expiry)
       heldSeries.set(holdingKey(ticker, expiry), { ticker, expiry });
   }
-  const [view, distributions, cdiPoints] = await Promise.all([
+  const [view, cdiPoints] = await Promise.all([
     loadMarketView(db, window, { optionSeries: [...heldSeries.values()] }),
-    datedDistributionsOfStocks(db, fills),
     cdiPointsInRange(db, start.date, end.date),
   ]);
 

@@ -75,7 +75,8 @@ backdated studies never are, and no track record counts them.
 Every paper portfolio gets a per-session curve, forward or backdated. Its sessions run from the
 first fill's session to the latest closed session. When every operation and holding is closed,
 the curve stops at the session of the last closing fill, or of a later fraction credit
-(ADR-0091, #567). Each session `t` carries:
+(ADR-0091, #567) or distribution credit (the first session on or after its payment date, once that
+session has closed, #570). Each session `t` carries:
 
 - equity;
 - cash;
@@ -167,6 +168,11 @@ calendar.
   close (ADR-0091, #567), from the session whose close prices them. When every holding is closed,
   the curve still reaches a credit dated after the last fill, or the latest closed session while no
   close exists.
+- **Distributions on the curve (#570).** When every holding is closed, the curve also reaches the
+  first session on or after the latest payment date credited as of the latest closed session. A
+  later payment, or one the position was not entitled to, does not extend it. Until that session
+  closes, the Carteira, which credits on the calendar payment date (ADR-0091), is ahead of the curve
+  by that credit.
 - **Exit refusals.** `exit_not_after_entry` (`e ≤ s`) and `exit_after_expiry` (`e` after the option
   legs' single expiry; mixed expiries are refused first as `mixed_expiries`); `not_a_session` and
   `not_in_past` apply to `e` as to `s`.
